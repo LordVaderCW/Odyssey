@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using OdysseyEngine;
 using Odyssey.Classes.Systems.Dialogue;
 
 namespace Odyssey.Classes.Systems.FileFormats

@@ -2,9 +2,14 @@
 // Odyssey SDK - Function Examples
 // Copyright (C) 2026. LordVaderCW.
 //
-// This class provides practical implementation examples for the Odyssey
-// class library and its individual resource and file format systems.
-//
+//  This class provides practical implementation examples for the Odyssey
+//  class library and its individual resource and file format systems. 
+//  
+//  This is the biggest comprehensive function library which details all the possible
+//  functions you can execute and do inside Odyssey; The possibilities are massive. LordVaderCW. 
+//  
+//  Everything is expanded and improved upon from VB code from 20 years ago. It is transformed into something entirely new. 
+//  
 // Compatibility:
 //     C# 4.0
 //     .NET Framework 4.0
@@ -29,6 +34,8 @@ using System.Text;
 using System.Xml.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Runtime.Serialization.Formatters.Binary;
+using System.Runtime.Serialization;
 
 #endregion
 
@@ -37,6 +44,7 @@ using System.Threading.Tasks;
 // Global Imports
 
 using Odyssey.Classes.Global.Shared;
+using Odyssey.Classes.Global.Shared.MathFunctions;
 using Odyssey.Classes.Global.Settings;
 using Odyssey.Classes.Global.Security;
 
@@ -65,7 +73,12 @@ using Odyssey.Classes.Systems.ByteSystem.Storage;
 using Odyssey.Classes.Systems.ByteSystem.Search;
 using Odyssey.Classes.Systems.Walkmesh;
 using Odyssey.Classes.Systems.ErrorSystem;
-
+using Odyssey.Classes.Systems.ModelSystem.Preview;
+using Odyssey.Classes.Systems.ModelSystem.Extraction;
+using Odyssey.Classes.Systems.ModelSystem.ASCII;
+using Odyssey.Classes.Systems.ModelSystem.Geometry;
+using Odyssey.Classes.Systems.ModelSystem.Animation;
+using Odyssey.Classes.Systems.ModelSystem.Export;
 
 // Editor Imports
 
@@ -86,6 +99,12 @@ using Odyssey.Classes.Systems.Editor.Sounds;
 using Odyssey.Classes.Systems.Editor.Placeables;
 using Odyssey.Classes.Systems.Editor.Merchants;
 using Odyssey.Classes.Systems.Editor.Doors;
+using Odyssey.Classes.Systems.Editor.Creatures;
+using Odyssey.Classes.Systems.Editor.Text;
+using Odyssey.Classes.Systems.Editor.Modules;
+using Odyssey.Classes.Global.Application;
+using Odyssey.Classes.Systems.Resources;
+
 
 #endregion
 
@@ -30214,7 +30233,6 @@ namespace Odyssey.Examples
 
         #endregion
 
-
         #region Trigger Editor System
 
         public static clsUTTEditor CreateTriggerEditor(
@@ -35196,7 +35214,6 @@ namespace Odyssey.Examples
 
         #endregion
 
-
         #region Placeable Editor System
 
         public static clsUTPEditor CreatePlaceableEditor(
@@ -39861,6 +39878,6823 @@ namespace Odyssey.Examples
 
         #endregion
 
+        #region UTC Creature Editor System
+
+        public static clsUTCEditor CreateUTCEditor(
+            clsUTC resource,
+            int gameIndex)
+        {
+            return new clsUTCEditor(
+                resource,
+                gameIndex);
+        }
+
+        public static clsUTCEditor CreateUTCEditorWithTalkTable(
+            clsUTC resource,
+            int gameIndex,
+            clsDialogTlk talkTable)
+        {
+            return new clsUTCEditor(
+                resource,
+                gameIndex,
+                talkTable);
+        }
+
+        public static clsUTCEditor OpenUTCEditor(
+            string filePath,
+            int gameIndex)
+        {
+            return new clsUTCEditor(
+                filePath,
+                gameIndex);
+        }
+
+        public static clsUTCEditor OpenUTCEditorFromBytes(
+            byte[] data,
+            int gameIndex)
+        {
+            return new clsUTCEditor(
+                data,
+                gameIndex);
+        }
+
+        public static clsUTCEditor CreateUTCEditorWithDefinitions(
+            clsUTC resource,
+            int gameIndex,
+            clsDialogTlk talkTable,
+            Func<string, byte[]> resourceLoader)
+        {
+            return new clsUTCEditor(
+                resource,
+                gameIndex,
+                talkTable,
+                resourceLoader);
+        }
+
+        public static void ConfigureUTCCreatureIdentity(
+            clsUTCEditor editor,
+            string firstName,
+            string lastName,
+            string tag,
+            string templateResRef)
+        {
+            editor.SetCreatureName(firstName, lastName);
+            editor.Tag = tag;
+            editor.TemplateResRef = templateResRef;
+        }
+
+        public static void SetUTCCreatureDescription(
+            clsUTCEditor editor,
+            string description,
+            int languageID)
+        {
+            editor.SetDescription(
+                description,
+                languageID);
+        }
+
+        public static void ConfigureUTCCreatureAppearance(
+            clsUTCEditor editor,
+            int appearanceID,
+            int portraitID,
+            int genderID,
+            int raceID)
+        {
+            editor.AppearanceID = appearanceID;
+            editor.PortraitID = portraitID;
+            editor.GenderID = genderID;
+            editor.RaceID = raceID;
+        }
+
+        public static void ConfigureUTCCreatureAbilities(
+            clsUTCEditor editor,
+            int strength,
+            int dexterity,
+            int constitution,
+            int intelligence,
+            int wisdom,
+            int charisma)
+        {
+            editor.ConfigureAbilities(
+                strength,
+                dexterity,
+                constitution,
+                intelligence,
+                wisdom,
+                charisma);
+        }
+
+        public static int GetUTCCreatureAbilityModifier(
+            clsUTCEditor editor,
+            CreatureAbility ability)
+        {
+            return editor.GetAbilityModifier(ability);
+        }
+
+        public static void ConfigureUTCCreatureHealth(
+            clsUTCEditor editor,
+            int baseHP,
+            int maximumHP,
+            int currentHP)
+        {
+            editor.ConfigureHitPoints(
+                baseHP,
+                maximumHP,
+                currentHP);
+        }
+
+        public static void ConfigureUTCCreatureForce(
+            clsUTCEditor editor,
+            int maximumForce,
+            int currentForce)
+        {
+            editor.ConfigureForcePoints(
+                maximumForce,
+                currentForce);
+        }
+
+        public static void RestoreUTCCreatureHealthAndForce(
+            clsUTCEditor editor)
+        {
+            editor.RestoreHealthAndForce();
+        }
+
+        public static void SetUTCCreatureAlignment(
+            clsUTCEditor editor,
+            int alignment)
+        {
+            editor.Alignment = alignment;
+        }
+
+        public static void SetUTCCreatureLightSide(
+            clsUTCEditor editor)
+        {
+            editor.SetLightSideAlignment();
+        }
+
+        public static void SetUTCCreatureDarkSide(
+            clsUTCEditor editor)
+        {
+            editor.SetDarkSideAlignment();
+        }
+
+        public static void SetUTCCreatureSkill(
+            clsUTCEditor editor,
+            CreatureSkill skill,
+            int rank)
+        {
+            editor.SetSkillRank(skill, rank);
+        }
+
+        public static int GetUTCCreatureSkill(
+            clsUTCEditor editor,
+            CreatureSkill skill)
+        {
+            return editor.GetSkillRank(skill);
+        }
+
+        public static void ConfigureUTCCreatureClass(
+            clsUTCEditor editor,
+            int classIndex,
+            int classID,
+            int level)
+        {
+            editor.ConfigureClass(
+                classIndex,
+                classID,
+                level);
+        }
+
+        public static int GetUTCCreatureTotalLevel(
+            clsUTCEditor editor)
+        {
+            return editor.TotalClassLevel;
+        }
+
+        public static void SetUTCCreatureScript(
+            clsUTCEditor editor,
+            CreatureScriptEvent scriptEvent,
+            string resourceReference)
+        {
+            editor.SetScript(
+                scriptEvent,
+                resourceReference);
+        }
+
+        public static string GetUTCCreatureScript(
+            clsUTCEditor editor,
+            CreatureScriptEvent scriptEvent)
+        {
+            return editor.GetScript(scriptEvent);
+        }
+
+        public static void ClearUTCCreatureScripts(
+            clsUTCEditor editor)
+        {
+            editor.ClearScripts();
+        }
+
+        public static IList<CreatureTableOption>
+            GetUTCAvailableAppearances(
+                clsUTCEditor editor)
+        {
+            return editor.GetAppearances();
+        }
+
+        public static IList<CreatureTableOption>
+            GetUTCAvailableClasses(
+                clsUTCEditor editor)
+        {
+            return editor.GetClasses();
+        }
+
+        public static IList<CreatureTableOption>
+            GetUTCAvailableFeats(
+                clsUTCEditor editor)
+        {
+            return editor.GetAvailableFeats();
+        }
+
+        public static IList<CreatureTableOption>
+            GetUTCAvailableForcePowers(
+                clsUTCEditor editor)
+        {
+            return editor.GetAvailableForcePowers();
+        }
+
+        public static IList<CreatureTableOption>
+            GetUTCAvailableSpecialAbilities(
+                clsUTCEditor editor)
+        {
+            return editor.GetAvailableSpecialAbilities();
+        }
+
+        public static bool AddUTCCreatureFeat(
+            clsUTCEditor editor,
+            ushort featID)
+        {
+            return editor.AddFeat(featID);
+        }
+
+        public static bool RemoveUTCCreatureFeat(
+            clsUTCEditor editor,
+            ushort featID)
+        {
+            return editor.RemoveFeat(featID);
+        }
+
+        public static void SelectAllUTCCreatureFeats(
+            clsUTCEditor editor)
+        {
+            editor.SelectAllFeats();
+        }
+
+        public static void ClearUTCCreatureFeats(
+            clsUTCEditor editor)
+        {
+            editor.ClearFeats();
+        }
+
+        public static bool AddUTCCreatureForcePower(
+            clsUTCEditor editor,
+            int classIndex,
+            ushort spellID)
+        {
+            return editor.AddForcePower(
+                classIndex,
+                spellID);
+        }
+
+        public static bool AddUTCCreatureForcePowerWithMetadata(
+            clsUTCEditor editor,
+            int classIndex,
+            ushort spellID,
+            byte metaMagic,
+            byte flags)
+        {
+            CreatureSpellEntry entry =
+                new CreatureSpellEntry(
+                    spellID,
+                    metaMagic,
+                    flags);
+
+            return editor.AddForcePower(
+                classIndex,
+                entry);
+        }
+
+        public static bool RemoveUTCCreatureForcePower(
+            clsUTCEditor editor,
+            int classIndex,
+            ushort spellID)
+        {
+            return editor.RemoveForcePower(
+                classIndex,
+                spellID);
+        }
+
+        public static void SelectAllUTCCreatureForcePowers(
+            clsUTCEditor editor,
+            int classIndex)
+        {
+            editor.SelectAllForcePowers(classIndex);
+        }
+
+        public static void ClearUTCCreatureForcePowers(
+            clsUTCEditor editor,
+            int classIndex)
+        {
+            editor.ClearForcePowers(classIndex);
+        }
+
+        public static void AddUTCCreatureInventoryItem(
+            clsUTCEditor editor,
+            string resourceReference,
+            int quantity,
+            bool dropable)
+        {
+            editor.AddInventoryItem(
+                resourceReference,
+                quantity,
+                dropable);
+        }
+
+        public static int RemoveUTCCreatureInventoryItems(
+            clsUTCEditor editor,
+            string resourceReference)
+        {
+            return editor.RemoveInventoryItems(
+                resourceReference);
+        }
+
+        public static IList<CreatureInventoryEntry>
+            GetUTCCreatureInventory(
+                clsUTCEditor editor)
+        {
+            return editor.GetInventory();
+        }
+
+        public static int CountUTCCreatureInventoryItems(
+            clsUTCEditor editor,
+            string resourceReference)
+        {
+            return editor.CountInventoryItems(
+                resourceReference);
+        }
+
+        public static void ClearUTCCreatureInventory(
+            clsUTCEditor editor)
+        {
+            editor.ClearInventory();
+        }
+
+        public static void EquipUTCCreatureItem(
+            clsUTCEditor editor,
+            string resourceReference,
+            int equipmentSlot,
+            bool dropable)
+        {
+            editor.EquipItem(
+                resourceReference,
+                equipmentSlot,
+                dropable);
+        }
+
+        public static bool UnequipUTCCreatureItem(
+            clsUTCEditor editor,
+            int equipmentSlot,
+            bool moveToInventory)
+        {
+            return editor.UnequipItem(
+                equipmentSlot,
+                moveToInventory);
+        }
+
+        public static IList<CreatureInventoryEntry>
+            GetUTCCreatureEquipment(
+                clsUTCEditor editor)
+        {
+            return editor.GetEquipment();
+        }
+
+        public static void ClearUTCCreatureEquipment(
+            clsUTCEditor editor)
+        {
+            editor.ClearEquipment();
+        }
+
+        public static void ConfigureUTCKotor2Creature(
+            clsUTCEditor editor,
+            float blindSpot,
+            int multiplierSet,
+            bool hologram,
+            bool ignoreCreaturePath,
+            bool notReorienting)
+        {
+            editor.BlindSpot = blindSpot;
+            editor.MultiplierSet = multiplierSet;
+            editor.IsHologram = hologram;
+            editor.IgnoreCreaturePath = ignoreCreaturePath;
+            editor.NotReorienting = notReorienting;
+        }
+
+        public static bool HasUTCCreatureChanges(
+            clsUTCEditor editor)
+        {
+            return editor.HasChanges;
+        }
+
+        public static IList<string> GetUTCModifiedFields(
+            clsUTCEditor editor)
+        {
+            return editor.GetModifiedFields();
+        }
+
+        public static void ResetUTCCreatureChanges(
+            clsUTCEditor editor)
+        {
+            editor.ResetChanges();
+        }
+
+        public static IList<string> ValidateUTCCreature(
+            clsUTCEditor editor)
+        {
+            return editor.GetValidationErrors();
+        }
+
+        public static clsUTC BuildUTCCreatureResource(
+            clsUTCEditor editor)
+        {
+            return editor.BuildResource();
+        }
+
+        public static void ApplyUTCCreatureChanges(
+            clsUTCEditor editor)
+        {
+            editor.ApplyChanges();
+        }
+
+        public static void SaveUTCCreature(
+            clsUTCEditor editor)
+        {
+            editor.Save();
+        }
+
+        public static void SaveUTCCreatureAs(
+            clsUTCEditor editor,
+            string filePath,
+            bool overwrite)
+        {
+            editor.SaveAs(
+                filePath,
+                overwrite);
+        }
+
+        public static string GetUTCCreatureInformation(
+            clsUTCEditor editor)
+        {
+            return editor.GetInformation();
+        }
+
+        public static string GetUTCCreatureFeatSummary(
+            clsUTCEditor editor)
+        {
+            return editor.GetFeatSummary();
+        }
+
+        public static string GetUTCCreatureForcePowerSummary(
+            clsUTCEditor editor,
+            int classIndex)
+        {
+            return editor.GetForcePowerSummary(classIndex);
+        }
+
+        public static string GetUTCCreatureInventoryInformation(
+            clsUTCEditor editor)
+        {
+            return editor.GetInventoryInformation();
+        }
+
+        public static void ExportUTCCreatureInformation(
+            clsUTCEditor editor,
+            string filePath)
+        {
+            editor.ExportInformation(filePath);
+        }
+
+        #endregion
+
+        #region Texture Save Configuration
+
+        public static clsTPCFileSaveType CreateTextureSaveConfiguration(
+            int detectedCount)
+        {
+            return new clsTPCFileSaveType(detectedCount);
+        }
+
+        public static clsTPCFileSaveType ConfigureTextureExtraction(
+            int detectedCount,
+            int extractionCount,
+            TextureSaveFormat format)
+        {
+            clsTPCFileSaveType configuration =
+                new clsTPCFileSaveType();
+
+            configuration.Configure(
+                detectedCount,
+                extractionCount,
+                format);
+
+            return configuration;
+        }
+
+        public static clsTPCFileSaveType ConfigurePNGExtraction(
+            int detectedCount)
+        {
+            clsTPCFileSaveType configuration =
+                new clsTPCFileSaveType(
+                    detectedCount,
+                    TextureSaveFormat.PNG);
+
+            configuration.SelectAllTextures();
+
+            return configuration;
+        }
+
+        public static void SelectTextureExtractionFormat(
+            clsTPCFileSaveType configuration,
+            string format)
+        {
+            configuration.SetSaveType(format);
+        }
+
+        public static void SetTextureExtractionCount(
+            clsTPCFileSaveType configuration,
+            int count)
+        {
+            configuration.NumberOfTexturesToExtract = count;
+        }
+
+        public static void SelectAllTexturesForExtraction(
+            clsTPCFileSaveType configuration)
+        {
+            configuration.SelectAllTextures();
+        }
+
+        public static void SelectSingleTextureForExtraction(
+            clsTPCFileSaveType configuration)
+        {
+            configuration.SelectSingleTexture();
+        }
+
+        public static string GetTextureExtractionExtension(
+            clsTPCFileSaveType configuration)
+        {
+            return configuration.FileExtension;
+        }
+
+        public static int GetRemainingTextureExtractionCount(
+            clsTPCFileSaveType configuration)
+        {
+            return configuration.RemainingTextureCount;
+        }
+
+        public static TextureSaveFormat[] GetSupportedTextureSaveFormats()
+        {
+            return clsTPCFileSaveType.GetSupportedFormats();
+        }
+
+        public static clsTPCFileSaveType CloneTextureSaveConfiguration(
+            clsTPCFileSaveType configuration)
+        {
+            return configuration.Clone();
+        }
+
+        public static string GetTextureSaveConfigurationInformation(
+            clsTPCFileSaveType configuration)
+        {
+            return configuration.GetInformation();
+        }
+
+        #endregion
+
+        #region Text Editor Find And Replace
+
+        public static clsTextEditorFind CreateTextEditorFind(
+            string findText)
+        {
+            return new clsTextEditorFind(findText);
+        }
+
+        public static clsTextEditorFind ConfigureTextEditorFind(
+            string findText,
+            string replacementText,
+            bool matchCase,
+            bool wholeWord,
+            bool searchUp,
+            bool allowWrap)
+        {
+            clsTextEditorFind finder =
+                new clsTextEditorFind();
+
+            finder.Configure(
+                findText,
+                replacementText,
+                matchCase,
+                wholeWord,
+                searchUp,
+                allowWrap);
+
+            return finder;
+        }
+
+        public static TextEditorFindResult FindFirstTextMatch(
+            string text,
+            string searchText)
+        {
+            clsTextEditorFind finder =
+                new clsTextEditorFind(searchText);
+
+            return finder.FindFirst(text);
+        }
+
+        public static TextEditorFindResult FindLastTextMatch(
+            string text,
+            string searchText)
+        {
+            clsTextEditorFind finder =
+                new clsTextEditorFind(searchText);
+
+            return finder.FindLast(text);
+        }
+
+        public static TextEditorFindResult FindNextTextMatch(
+            clsTextEditorFind finder,
+            string text,
+            int selectionStart,
+            int selectionLength)
+        {
+            return finder.FindNext(
+                text,
+                selectionStart,
+                selectionLength);
+        }
+
+        public static TextEditorFindResult FindPreviousTextMatch(
+            string text,
+            string searchText,
+            int startIndex)
+        {
+            clsTextEditorFind finder =
+                new clsTextEditorFind(searchText);
+
+            finder.SearchUp = true;
+
+            return finder.FindNext(
+                text,
+                startIndex);
+        }
+
+        public static TextEditorFindResult[] FindAllTextMatches(
+            string text,
+            string searchText)
+        {
+            clsTextEditorFind finder =
+                new clsTextEditorFind(searchText);
+
+            return finder.FindAll(text);
+        }
+
+        public static TextEditorFindResult[] FindWholeWordMatches(
+            string text,
+            string searchText)
+        {
+            clsTextEditorFind finder =
+                new clsTextEditorFind(searchText);
+
+            finder.MatchWholeWord = true;
+
+            return finder.FindAll(text);
+        }
+
+        public static int CountTextMatches(
+            string text,
+            string searchText)
+        {
+            clsTextEditorFind finder =
+                new clsTextEditorFind(searchText);
+
+            return finder.CountMatches(text);
+        }
+
+        public static bool ContainsTextMatch(
+            string text,
+            string searchText)
+        {
+            clsTextEditorFind finder =
+                new clsTextEditorFind(searchText);
+
+            return finder.ContainsMatch(text);
+        }
+
+        public static bool TextSelectionMatches(
+            clsTextEditorFind finder,
+            string text,
+            int selectionStart,
+            int selectionLength)
+        {
+            return finder.SelectionMatches(
+                text,
+                selectionStart,
+                selectionLength);
+        }
+
+        public static string ReplaceNextTextMatch(
+            clsTextEditorFind finder,
+            string text,
+            int selectionStart,
+            int selectionLength,
+            out TextEditorFindResult replacedMatch)
+        {
+            return finder.ReplaceNext(
+                text,
+                selectionStart,
+                selectionLength,
+                out replacedMatch);
+        }
+
+        public static string ReplaceAllTextMatches(
+            string text,
+            string searchText,
+            string replacementText,
+            out int replacementCount)
+        {
+            clsTextEditorFind finder =
+                new clsTextEditorFind(
+                    searchText,
+                    replacementText,
+                    TextEditorFindOptions.None);
+
+            return finder.ReplaceAll(
+                text,
+                out replacementCount);
+        }
+
+        public static string ReplaceScriptIdentifier(
+            string script,
+            string oldIdentifier,
+            string newIdentifier)
+        {
+            clsTextEditorFind finder =
+                new clsTextEditorFind(
+                    oldIdentifier,
+                    newIdentifier,
+                    TextEditorFindOptions.MatchCase |
+                    TextEditorFindOptions.WholeWord);
+
+            return finder.ReplaceAll(script);
+        }
+
+        public static void ConfigureTextSearchWrapping(
+            clsTextEditorFind finder,
+            bool enabled)
+        {
+            finder.AllowWrap = enabled;
+        }
+
+        public static void CancelTextEditorFind(
+            clsTextEditorFind finder)
+        {
+            finder.Cancel();
+        }
+
+        public static void ResetTextEditorFind(
+            clsTextEditorFind finder)
+        {
+            finder.Reset();
+        }
+
+        public static clsTextEditorFind CloneTextEditorFind(
+            clsTextEditorFind finder)
+        {
+            return finder.Clone();
+        }
+
+        public static string GetTextEditorFindInformation(
+            clsTextEditorFind finder)
+        {
+            return finder.GetInformation();
+        }
+
+        #endregion
+
+        #region Text Editor System
+
+        #region Document Creation
+
+        public static clsTextEditor CreateTextEditor()
+        {
+            return new clsTextEditor();
+        }
+
+        public static clsTextEditor CreateNamedTextEditor(
+            string filename)
+        {
+            return new clsTextEditor(filename);
+        }
+
+        public static clsTextEditor CreateTextDocument(
+            string filename,
+            string content)
+        {
+            clsTextEditor editor = new clsTextEditor();
+
+            editor.NewDocument(filename, content);
+
+            return editor;
+        }
+
+        public static clsTextEditor CreateScriptDocument(
+            string filename,
+            int gameIndex)
+        {
+            clsTextEditor editor = new clsTextEditor();
+
+            editor.KotorVersionIndex = gameIndex;
+
+            editor.NewDocument(
+                filename,
+                "void main()\r\n{\r\n    \r\n}");
+
+            return editor;
+        }
+
+        public static clsTextEditor CreateRTFDocument(
+            string filename,
+            string rtfContent)
+        {
+            clsTextEditor editor = new clsTextEditor();
+
+            editor.LoadRTF(rtfContent, filename);
+
+            return editor;
+        }
+
+        #endregion
+
+        #region Document Loading
+
+        public static clsTextEditor OpenTextDocument(
+            string filePath)
+        {
+            clsTextEditor editor = new clsTextEditor();
+
+            editor.LoadDocumentFromPath(filePath);
+
+            return editor;
+        }
+
+        public static clsTextEditor OpenScriptDocument(
+            string filePath,
+            int gameIndex)
+        {
+            return new clsTextEditor(
+                filePath,
+                gameIndex,
+                true);
+        }
+
+        public static clsTextEditor OpenTextDocumentWithEncoding(
+            string filePath,
+            Encoding encoding)
+        {
+            clsTextEditor editor = new clsTextEditor();
+
+            editor.LoadDocumentFromPath(
+                filePath,
+                encoding);
+
+            return editor;
+        }
+
+        public static clsTextEditor LoadTextDocumentFromBytes(
+            byte[] data,
+            string filename)
+        {
+            clsTextEditor editor = new clsTextEditor();
+
+            editor.LoadDocument(data, filename);
+
+            return editor;
+        }
+
+        public static clsTextEditor LoadTextDocumentFromStream(
+            Stream stream,
+            string filename)
+        {
+            clsTextEditor editor = new clsTextEditor();
+
+            editor.LoadDocument(stream, filename);
+
+            return editor;
+        }
+
+        public static void ReloadTextDocument(
+            clsTextEditor editor)
+        {
+            editor.Reload();
+        }
+
+        #endregion
+
+        #region Document Editing
+
+        public static void SetTextDocumentContent(
+            clsTextEditor editor,
+            string content)
+        {
+            editor.Text = content;
+        }
+
+        public static string GetTextDocumentContent(
+            clsTextEditor editor)
+        {
+            return editor.Text;
+        }
+
+        public static void AppendTextDocumentContent(
+            clsTextEditor editor,
+            string content)
+        {
+            editor.AppendText(content);
+        }
+
+        public static void AppendTextDocumentLine(
+            clsTextEditor editor,
+            string content)
+        {
+            editor.AppendLine(content);
+        }
+
+        public static void InsertTextDocumentContent(
+            clsTextEditor editor,
+            int index,
+            string content)
+        {
+            editor.InsertText(index, content);
+        }
+
+        public static void DeleteTextDocumentContent(
+            clsTextEditor editor,
+            int index,
+            int length)
+        {
+            editor.DeleteText(index, length);
+        }
+
+        public static void ReplaceTextDocumentContent(
+            clsTextEditor editor,
+            int index,
+            int length,
+            string replacement)
+        {
+            editor.ReplaceText(
+                index,
+                length,
+                replacement);
+        }
+
+        public static void ClearTextDocument(
+            clsTextEditor editor)
+        {
+            editor.Clear();
+        }
+
+        #endregion
+
+        #region Document Selection
+
+        public static void SelectTextDocumentContent(
+            clsTextEditor editor,
+            int start,
+            int length)
+        {
+            editor.Select(start, length);
+        }
+
+        public static void SelectEntireTextDocument(
+            clsTextEditor editor)
+        {
+            editor.SelectAll();
+        }
+
+        public static void ClearTextDocumentSelection(
+            clsTextEditor editor)
+        {
+            editor.DeselectAll();
+        }
+
+        public static string GetTextDocumentSelection(
+            clsTextEditor editor)
+        {
+            return editor.SelectedText;
+        }
+
+        public static void ReplaceTextDocumentSelection(
+            clsTextEditor editor,
+            string replacement)
+        {
+            editor.ReplaceSelection(replacement);
+        }
+
+        public static void DeleteTextDocumentSelection(
+            clsTextEditor editor)
+        {
+            editor.DeleteSelection();
+        }
+
+        public static string CopyTextDocumentSelection(
+            clsTextEditor editor)
+        {
+            return editor.CopySelection();
+        }
+
+        public static string CutTextDocumentSelection(
+            clsTextEditor editor)
+        {
+            return editor.CutSelection();
+        }
+
+        public static void PasteTextDocumentContent(
+            clsTextEditor editor,
+            string content)
+        {
+            editor.PasteText(content);
+        }
+
+        #endregion
+
+        #region Document Navigation
+
+        public static int GoToTextDocumentLine(
+            clsTextEditor editor,
+            int lineNumber)
+        {
+            return editor.GoToLine(lineNumber);
+        }
+
+        public static int GoToTextDocumentPosition(
+            clsTextEditor editor,
+            int lineNumber,
+            int columnNumber)
+        {
+            return editor.GoToLine(
+                lineNumber,
+                columnNumber);
+        }
+
+        public static int GetTextDocumentCurrentLine(
+            clsTextEditor editor)
+        {
+            return editor.CurrentLine;
+        }
+
+        public static int GetTextDocumentCurrentColumn(
+            clsTextEditor editor)
+        {
+            return editor.CurrentColumn;
+        }
+
+        public static string GetTextDocumentLine(
+            clsTextEditor editor,
+            int lineNumber)
+        {
+            return editor.GetLine(lineNumber);
+        }
+
+        public static string[] GetTextDocumentLines(
+            clsTextEditor editor)
+        {
+            return editor.GetLines();
+        }
+
+        public static void SelectTextDocumentLine(
+            clsTextEditor editor,
+            int lineNumber)
+        {
+            editor.SelectLine(lineNumber);
+        }
+
+        public static void MoveToTextDocumentStart(
+            clsTextEditor editor)
+        {
+            editor.MoveToStart();
+        }
+
+        public static void MoveToTextDocumentEnd(
+            clsTextEditor editor)
+        {
+            editor.MoveToEnd();
+        }
+
+        #endregion
+
+        #region Document History
+
+        public static bool UndoTextDocumentChanges(
+            clsTextEditor editor)
+        {
+            return editor.Undo();
+        }
+
+        public static bool RedoTextDocumentChanges(
+            clsTextEditor editor)
+        {
+            return editor.Redo();
+        }
+
+        public static bool CanUndoTextDocumentChanges(
+            clsTextEditor editor)
+        {
+            return editor.CanUndo;
+        }
+
+        public static bool CanRedoTextDocumentChanges(
+            clsTextEditor editor)
+        {
+            return editor.CanRedo;
+        }
+
+        public static void SetTextDocumentHistoryLimit(
+            clsTextEditor editor,
+            int limit)
+        {
+            editor.HistoryLimit = limit;
+        }
+
+        public static void ClearTextDocumentHistory(
+            clsTextEditor editor)
+        {
+            editor.ClearHistory();
+        }
+
+        #endregion
+
+        #region Document Find And Replace
+
+        public static void ConfigureTextDocumentSearch(
+            clsTextEditor editor,
+            string findText,
+            bool matchCase,
+            bool wholeWord,
+            bool searchUp,
+            bool allowWrap)
+        {
+            editor.ConfigureFind(
+                findText,
+                matchCase,
+                wholeWord,
+                searchUp,
+                allowWrap);
+        }
+
+        public static TextEditorFindResult FindNextInTextDocument(
+            clsTextEditor editor,
+            string findText)
+        {
+            return editor.FindNext(findText);
+        }
+
+        public static TextEditorFindResult FindPreviousInTextDocument(
+            clsTextEditor editor)
+        {
+            return editor.FindPrevious();
+        }
+
+        public static TextEditorFindResult FindFirstInTextDocument(
+            clsTextEditor editor,
+            string findText)
+        {
+            editor.FindText = findText;
+
+            return editor.FindFirst();
+        }
+
+        public static TextEditorFindResult FindLastInTextDocument(
+            clsTextEditor editor,
+            string findText)
+        {
+            editor.FindText = findText;
+
+            return editor.FindLast();
+        }
+
+        public static TextEditorFindResult[] FindAllInTextDocument(
+            clsTextEditor editor,
+            string findText)
+        {
+            return editor.FindAll(findText);
+        }
+
+        public static int CountTextDocumentMatches(
+            clsTextEditor editor,
+            string findText)
+        {
+            editor.FindText = findText;
+
+            return editor.CountMatches();
+        }
+
+        public static bool ReplaceNextInTextDocument(
+            clsTextEditor editor,
+            string findText,
+            string replacement)
+        {
+            editor.FindText = findText;
+
+            return editor.ReplaceNext(replacement);
+        }
+
+        public static int ReplaceAllInTextDocument(
+            clsTextEditor editor,
+            string findText,
+            string replacement)
+        {
+            return editor.ReplaceAllMatches(
+                findText,
+                replacement);
+        }
+
+        public static int ReplaceWholeWordInTextDocument(
+            clsTextEditor editor,
+            string findText,
+            string replacement)
+        {
+            editor.ConfigureFindReplace(
+                findText,
+                replacement,
+                true,
+                true,
+                false,
+                false);
+
+            return editor.ReplaceAllMatches();
+        }
+
+        public static TextEditorFindResult FindSelectedTextInDocument(
+            clsTextEditor editor)
+        {
+            return editor.FindSelection();
+        }
+
+        public static int ExecuteTextDocumentFindAction(
+            clsTextEditor editor,
+            TextEditorFindAction action)
+        {
+            editor.Finder.RequestedAction = action;
+
+            return editor.ExecuteFindAction();
+        }
+
+        #endregion
+
+        #region Document Encoding
+
+        public static Encoding DetectTextDocumentEncoding(
+            string filePath)
+        {
+            return clsTextEditor.DetectTextEncoding(
+                filePath);
+        }
+
+        public static void SetTextDocumentUTF8(
+            clsTextEditor editor,
+            bool includeBOM)
+        {
+            editor.SetUTF8Encoding(includeBOM);
+        }
+
+        public static void SetTextDocumentASCII(
+            clsTextEditor editor)
+        {
+            editor.SetASCIIEncoding();
+        }
+
+        public static void SetTextDocumentWindows1252(
+            clsTextEditor editor)
+        {
+            editor.SetWindows1252Encoding();
+        }
+
+        public static void SetTextDocumentUnicode(
+            clsTextEditor editor,
+            bool bigEndian,
+            bool includeBOM)
+        {
+            editor.SetUnicodeEncoding(
+                bigEndian,
+                includeBOM);
+        }
+
+        public static void SetTextDocumentCodePage(
+            clsTextEditor editor,
+            int codePage)
+        {
+            editor.SetEncoding(codePage);
+        }
+
+        public static bool ValidateTextDocumentEncoding(
+            clsTextEditor editor)
+        {
+            return editor.CanEncodeDocument();
+        }
+
+        public static void ConvertTextDocumentToWindowsLineEndings(
+            clsTextEditor editor)
+        {
+            editor.ConvertToWindowsLineEndings();
+        }
+
+        public static void ConvertTextDocumentToUnixLineEndings(
+            clsTextEditor editor)
+        {
+            editor.ConvertToUnixLineEndings();
+        }
+
+        #endregion
+
+        #region Document Change Tracking
+
+        public static bool HasTextDocumentChanges(
+            clsTextEditor editor)
+        {
+            return editor.HasChanges;
+        }
+
+        public static string GetOriginalTextDocumentContent(
+            clsTextEditor editor)
+        {
+            return editor.OriginalText;
+        }
+
+        public static void AcceptTextDocumentChanges(
+            clsTextEditor editor)
+        {
+            editor.AcceptChanges();
+        }
+
+        public static void ResetTextDocumentChanges(
+            clsTextEditor editor)
+        {
+            editor.ResetChanges();
+        }
+
+        public static void CancelTextDocumentChanges(
+            clsTextEditor editor)
+        {
+            editor.CancelChanges();
+        }
+
+        #endregion
+
+        #region Document Saving
+
+        public static bool SaveTextDocument(
+            clsTextEditor editor)
+        {
+            return editor.Save();
+        }
+
+        public static bool SaveTextDocumentAs(
+            clsTextEditor editor,
+            string filePath,
+            bool overwrite)
+        {
+            return editor.SaveAs(
+                filePath,
+                overwrite);
+        }
+
+        public static bool SaveTextDocumentToDirectory(
+            clsTextEditor editor,
+            string directory,
+            bool overwrite)
+        {
+            return editor.SaveToDirectory(
+                directory,
+                overwrite);
+        }
+
+        public static bool TrySaveTextDocument(
+            clsTextEditor editor,
+            out string error)
+        {
+            return editor.TrySave(out error);
+        }
+
+        public static byte[] SerializeTextDocument(
+            clsTextEditor editor)
+        {
+            return editor.ToByteArray();
+        }
+
+        public static byte[] SerializeWindowsTextDocument(
+            clsTextEditor editor)
+        {
+            return editor.ToByteArray(true);
+        }
+
+        public static void WriteTextDocumentToStream(
+            clsTextEditor editor,
+            Stream stream)
+        {
+            editor.WriteDocument(stream);
+        }
+
+        #endregion
+
+        #region Text Editor GFF Navigation
+
+        public static TextEditorFindResult FindGFFTextSection(
+            clsTextEditor editor,
+            string sectionName)
+        {
+            return editor.SearchForSection(sectionName);
+        }
+
+        public static TextEditorFindResult FindGFFEncounterSection(
+            clsTextEditor editor)
+        {
+            return editor.FindEncounterList();
+        }
+
+        public static TextEditorFindResult FindGFFPlaceableSection(
+            clsTextEditor editor)
+        {
+            return editor.FindPlaceableList();
+        }
+
+        public static TextEditorFindResult FindGFFCameraSection(
+            clsTextEditor editor)
+        {
+            return editor.FindCameraList();
+        }
+
+        public static TextEditorFindResult FindGFFDoorSection(
+            clsTextEditor editor)
+        {
+            return editor.FindDoorList();
+        }
+
+        public static TextEditorFindResult FindGFFSoundSection(
+            clsTextEditor editor)
+        {
+            return editor.FindSoundList();
+        }
+
+        public static TextEditorFindResult FindGFFTriggerSection(
+            clsTextEditor editor)
+        {
+            return editor.FindTriggerList();
+        }
+
+        public static TextEditorFindResult FindGFFWaypointSection(
+            clsTextEditor editor)
+        {
+            return editor.FindWaypointList();
+        }
+
+        public static TextEditorFindResult FindGFFCreatureSection(
+            clsTextEditor editor)
+        {
+            return editor.FindCreatureList();
+        }
+
+        public static TextEditorFindResult FindGFFStoreSection(
+            clsTextEditor editor)
+        {
+            return editor.FindStoreList();
+        }
+
+        public static string[] GetTextEditorGFFSections()
+        {
+            return clsTextEditor.GetSupportedSections();
+        }
+
+        #endregion
+
+        #region Text Editor Script Integration
+
+        public static void ConfigureTextEditorCompiler(
+            clsTextEditor editor,
+            Func<string, int, string> compiler)
+        {
+            editor.ConfigureScriptCompiler(compiler);
+        }
+
+        public static void ConfigureTextEditorNWScriptResolver(
+            clsTextEditor editor,
+            Func<int, string> resolver)
+        {
+            editor.ConfigureNWScriptPathResolver(resolver);
+        }
+
+        public static void ConfigureTextEditorScriptSystem(
+            clsTextEditor editor,
+            Func<string, int, string> compiler,
+            Func<int, string> resolver)
+        {
+            editor.ConfigureScriptSystem(
+                compiler,
+                resolver);
+        }
+
+        public static void SetTextEditorKotor1Target(
+            clsTextEditor editor)
+        {
+            editor.SetKotor1ScriptTarget();
+        }
+
+        public static void SetTextEditorKotor2Target(
+            clsTextEditor editor)
+        {
+            editor.SetKotor2ScriptTarget();
+        }
+
+        public static string CompileTextEditorNSS(
+            clsTextEditor editor)
+        {
+            return editor.CompileNSS();
+        }
+
+        public static string GetTextEditorCompiledScriptPath(
+            clsTextEditor editor)
+        {
+            return editor.CompiledScriptPath;
+        }
+
+        public static string GetTextEditorCompilerOutput(
+            clsTextEditor editor)
+        {
+            return editor.LastCompilerOutput;
+        }
+
+        public static void PrepareTextEditorForScriptEditing(
+            clsTextEditor editor)
+        {
+            editor.PrepareForScriptEditing();
+        }
+
+        #endregion
+
+        #region NWScript Function Browser
+
+        public static void LoadTextEditorNWScript(
+            clsTextEditor editor,
+            string filePath)
+        {
+            editor.LoadNWScriptFromPath(filePath);
+        }
+
+        public static void LoadTextEditorNWScriptSource(
+            clsTextEditor editor,
+            string source)
+        {
+            editor.LoadNWScriptSource(source);
+        }
+
+        public static clsTextEditor.func[] GetTextEditorScriptFunctions(
+            clsTextEditor editor)
+        {
+            return editor.GetFunctions();
+        }
+
+        public static clsTextEditor.func[] FilterTextEditorScriptFunctions(
+            clsTextEditor editor,
+            string filterText)
+        {
+            return editor.FilterFunctions(filterText);
+        }
+
+        public static string[] GetTextEditorScriptFunctionNames(
+            clsTextEditor editor)
+        {
+            return editor.GetFunctionNames();
+        }
+
+        public static string[] FilterTextEditorScriptFunctionNames(
+            clsTextEditor editor,
+            string filterText)
+        {
+            return editor.GetFunctionNames(filterText);
+        }
+
+        public static int GetTextEditorScriptFunctionCount(
+            clsTextEditor editor)
+        {
+            return editor.FunctionCount;
+        }
+
+        public static bool TextEditorContainsScriptFunction(
+            clsTextEditor editor,
+            string functionName)
+        {
+            return editor.ContainsFunction(functionName);
+        }
+
+        public static string GetTextEditorScriptFunctionDeclaration(
+            clsTextEditor editor,
+            string functionName)
+        {
+            return editor.GetFunctionDeclaration(
+                functionName);
+        }
+
+        public static string GetTextEditorScriptFunctionComment(
+            clsTextEditor editor,
+            string functionName)
+        {
+            return editor.GetFunctionComment(
+                functionName);
+        }
+
+        public static string GetTextEditorScriptFunctionDefinition(
+            clsTextEditor editor,
+            string functionName)
+        {
+            return editor.GetFunctionDefinition(
+                functionName);
+        }
+
+        public static void InsertTextEditorScriptFunction(
+            clsTextEditor editor,
+            string functionName)
+        {
+            editor.InsertFunction(
+                functionName,
+                false);
+        }
+
+        public static void InsertTextEditorScriptFunctionDeclaration(
+            clsTextEditor editor,
+            string functionName)
+        {
+            editor.InsertFunction(
+                functionName,
+                true);
+        }
+
+        public static string GetSelectedTextEditorFunctionDefinition(
+            clsTextEditor editor)
+        {
+            return editor.GetSelectedFunctionDefinition();
+        }
+
+        public static void ClearTextEditorScriptFunctions(
+            clsTextEditor editor)
+        {
+            editor.ClearScriptFunctions();
+        }
+
+        #endregion
+
+        #region Document Statistics And Pagination
+
+        public static int GetTextDocumentCharacterCount(
+            clsTextEditor editor)
+        {
+            return editor.CharacterCount;
+        }
+
+        public static int GetTextDocumentWordCount(
+            clsTextEditor editor)
+        {
+            return editor.WordCount;
+        }
+
+        public static int GetTextDocumentLineCount(
+            clsTextEditor editor)
+        {
+            return editor.LineCount;
+        }
+
+        public static int GetTextDocumentByteCount(
+            clsTextEditor editor)
+        {
+            return editor.ByteCount;
+        }
+
+        public static string[] PaginateTextDocument(
+            clsTextEditor editor,
+            int linesPerPage)
+        {
+            return editor.GetDocumentPages(
+                linesPerPage);
+        }
+
+        public static int GetTextDocumentPageCount(
+            clsTextEditor editor,
+            int linesPerPage)
+        {
+            return editor.GetPageCount(
+                linesPerPage);
+        }
+
+        #endregion
+
+        #region Text Editor Information
+
+        public static string GetTextEditorTitle(
+            clsTextEditor editor)
+        {
+            return editor.GetEditorTitle();
+        }
+
+        public static string GetTextEditorStatus(
+            clsTextEditor editor)
+        {
+            return editor.GetStatus();
+        }
+
+        public static string GetTextEditorInformation(
+            clsTextEditor editor)
+        {
+            return editor.GetInformation();
+        }
+
+        public static string GetTextEditorDocumentStatistics(
+            clsTextEditor editor)
+        {
+            return editor.GetDocumentStatistics();
+        }
+
+        public static string GetTextEditorScriptInformation(
+            clsTextEditor editor)
+        {
+            return editor.GetScriptInformation();
+        }
+
+        public static void ExportTextEditorInformation(
+            clsTextEditor editor,
+            string filePath)
+        {
+            editor.ExportInformation(filePath);
+        }
+
+        #endregion
+
+        #region Text Editor Events
+
+        public static void RegisterTextEditorChangedEvent(
+            clsTextEditor editor,
+            EventHandler handler)
+        {
+            editor.DocumentChanged += handler;
+        }
+
+        public static void RegisterTextEditorLoadedEvent(
+            clsTextEditor editor,
+            EventHandler handler)
+        {
+            editor.DocumentLoaded += handler;
+        }
+
+        public static void RegisterTextEditorSavedEvent(
+            clsTextEditor editor,
+            EventHandler handler)
+        {
+            editor.DocumentSaved += handler;
+        }
+
+        public static void RegisterTextEditorSelectionEvent(
+            clsTextEditor editor,
+            EventHandler handler)
+        {
+            editor.SelectionChanged += handler;
+        }
+
+        public static void RegisterTextEditorDirtyStateEvent(
+            clsTextEditor editor,
+            EventHandler handler)
+        {
+            editor.DirtyStateChanged += handler;
+        }
+
+        public static void RegisterTextEditorScriptFunctionsEvent(
+            clsTextEditor editor,
+            EventHandler handler)
+        {
+            editor.ScriptFunctionsLoaded += handler;
+        }
+
+        public static void RegisterTextEditorCompilationEvent(
+            clsTextEditor editor,
+            EventHandler handler)
+        {
+            editor.ScriptCompilationCompleted += handler;
+        }
+
+        #endregion
+
+        #region Complete Text Editor Usage Examples
+
+        public static string InspectTextFile(string filePath)
+        {
+            clsTextEditor editor =
+                OpenTextDocument(filePath);
+
+            return editor.GetInformation();
+        }
+
+        public static int ReplaceTextInFile(
+            string filePath,
+            string findText,
+            string replacement)
+        {
+            clsTextEditor editor =
+                OpenTextDocument(filePath);
+
+            int count = editor.ReplaceAllMatches(
+                findText,
+                replacement);
+
+            if (editor.IsDirty)
+            {
+                editor.Save();
+            }
+
+            return count;
+        }
+
+        public static void ConvertTextFileToUTF8(
+            string filePath,
+            string outputPath,
+            bool includeBOM)
+        {
+            clsTextEditor editor =
+                OpenTextDocument(filePath);
+
+            editor.SetUTF8Encoding(includeBOM);
+
+            editor.SaveAs(outputPath, true);
+        }
+
+        public static void NormalizeTextFileLineEndings(
+            string filePath)
+        {
+            clsTextEditor editor =
+                OpenTextDocument(filePath);
+
+            editor.ConvertToWindowsLineEndings();
+
+            if (editor.IsDirty)
+            {
+                editor.Save();
+            }
+        }
+
+        public static void CreateEmptyNSSFile(
+            string filePath,
+            int gameIndex)
+        {
+            clsTextEditor editor = new clsTextEditor();
+
+            editor.KotorVersionIndex = gameIndex;
+
+            editor.NewDocument(
+                Path.GetFileName(filePath),
+                "void main()\r\n{\r\n    \r\n}");
+
+            editor.SaveAs(filePath);
+        }
+
+        public static string CompileNSSUsingTextEditor(
+            string filePath,
+            int gameIndex,
+            Func<string, int, string> compiler)
+        {
+            clsTextEditor editor =
+                OpenScriptDocument(
+                    filePath,
+                    gameIndex);
+
+            editor.ConfigureScriptCompiler(compiler);
+
+            return editor.CompileNSS();
+        }
+
+        public static string[] SearchNWScriptFunctionLibrary(
+            string nwScriptPath,
+            string filterText)
+        {
+            clsTextEditor editor = new clsTextEditor();
+
+            editor.LoadNWScriptFromPath(
+                nwScriptPath);
+
+            return editor.GetFunctionNames(
+                filterText);
+        }
+
+        public static string InspectNWScriptFunction(
+            string nwScriptPath,
+            string functionName)
+        {
+            clsTextEditor editor = new clsTextEditor();
+
+            editor.LoadNWScriptFromPath(
+                nwScriptPath);
+
+            return editor.GetFunctionDefinition(
+                functionName);
+        }
+
+        public static bool TestTextEditorUndoRedo()
+        {
+            clsTextEditor editor = new clsTextEditor();
+
+            editor.NewDocument(
+                "Test.txt",
+                "Original");
+
+            editor.AppendText(" Modified");
+
+            if (!editor.IsDirty)
+            {
+                return false;
+            }
+
+            if (!editor.Undo())
+            {
+                return false;
+            }
+
+            if (editor.Text != "Original" ||
+                editor.IsDirty)
+            {
+                return false;
+            }
+
+            if (!editor.Redo())
+            {
+                return false;
+            }
+
+            return editor.Text == "Original Modified" &&
+                editor.IsDirty;
+        }
+
+        public static bool TestTextEditorReplaceAll()
+        {
+            clsTextEditor editor = new clsTextEditor();
+
+            editor.NewDocument(
+                "Test.txt",
+                "object object object_name");
+
+            editor.ConfigureFindReplace(
+                "object",
+                "creature",
+                true,
+                true,
+                false,
+                false);
+
+            int count = editor.ReplaceAllMatches();
+
+            return count == 2 &&
+                editor.Text ==
+                    "creature creature object_name";
+        }
+
+        #endregion
+
+        #endregion
+
+        #region SSF Editor System
+
+        #region Sound Set Creation And Loading
+
+        public static clsSSFEditor CreateSSFEditor()
+        {
+            return new clsSSFEditor();
+        }
+
+        public static clsSSFEditor CreateSSFEditor(int gameIndex)
+        {
+            return new clsSSFEditor(gameIndex);
+        }
+
+        public static clsSSFEditor CreateSSFEditor(
+            clsSSF resource)
+        {
+            return new clsSSFEditor(resource);
+        }
+
+        public static clsSSFEditor OpenSSFEditor(
+            string filePath,
+            int gameIndex)
+        {
+            return new clsSSFEditor(
+                filePath,
+                gameIndex);
+        }
+
+        public static clsSSFEditor OpenSSFEditorWithDialogTlk(
+            string filePath,
+            clsDialogTlk dialogTlk,
+            int gameIndex)
+        {
+            return new clsSSFEditor(
+                filePath,
+                dialogTlk,
+                gameIndex);
+        }
+
+        public static clsSSFEditor LoadSSFEditorFromBytes(
+            byte[] data,
+            int gameIndex)
+        {
+            return new clsSSFEditor(
+                data,
+                gameIndex);
+        }
+
+        public static clsSSFEditor LoadSSFEditorFromStream(
+            FileStream stream,
+            int gameIndex)
+        {
+            return new clsSSFEditor(
+                stream,
+                gameIndex);
+        }
+
+        public static void CreateNewSoundSet(
+            clsSSFEditor editor,
+            int gameIndex)
+        {
+            editor.NewSoundSet(gameIndex);
+        }
+
+        public static void ReloadSSFEditor(
+            clsSSFEditor editor)
+        {
+            editor.Reload();
+        }
+
+        #endregion
+
+        #region SSF Dialog TLK Management
+
+        public static void AttachSSFEditorDialogTlk(
+            clsSSFEditor editor,
+            clsDialogTlk dialogTlk)
+        {
+            editor.AttachDialogTlk(dialogTlk);
+        }
+
+        public static void DetachSSFEditorDialogTlk(
+            clsSSFEditor editor)
+        {
+            editor.DetachDialogTlk();
+        }
+
+        public static void ConfigureSSFEditorGameResolver(
+            clsSSFEditor editor,
+            Func<int, string> resolver)
+        {
+            editor.ConfigureGameDirectoryResolver(
+                resolver);
+        }
+
+        public static void ConfigureSSFEditorDialogTlkLoader(
+            clsSSFEditor editor,
+            Func<string, clsDialogTlk> loader)
+        {
+            editor.ConfigureDialogTlkLoader(loader);
+        }
+
+        public static void LoadSSFEditorDialogTlk(
+            clsSSFEditor editor,
+            string filePath,
+            int gameIndex)
+        {
+            editor.LoadDialogTlk(
+                filePath,
+                gameIndex);
+        }
+
+        public static void LoadSSFEditorKotor1DialogTlk(
+            clsSSFEditor editor)
+        {
+            editor.UseKotor1DialogTlk();
+        }
+
+        public static void LoadSSFEditorKotor2DialogTlk(
+            clsSSFEditor editor)
+        {
+            editor.UseKotor2DialogTlk();
+        }
+
+        public static void LoadSSFEditorExternalDialogTlk(
+            clsSSFEditor editor,
+            string filePath)
+        {
+            editor.UseExternalDialogTlk(filePath);
+        }
+
+        public static void SetSSFEditorDialogTlkMode(
+            clsSSFEditor editor,
+            SoundSetDialogTlkMode mode)
+        {
+            editor.DialogTlkMode = mode;
+        }
+
+        public static string GetSSFEditorDialogTlkInformation(
+            clsSSFEditor editor)
+        {
+            return editor.GetDialogTlkInformation();
+        }
+
+        #endregion
+
+        #region SSF Reference Management
+
+        public static int GetSSFEditorReference(
+            clsSSFEditor editor,
+            int index)
+        {
+            return editor.GetReference(index);
+        }
+
+        public static void SetSSFEditorReference(
+            clsSSFEditor editor,
+            int index,
+            int stringReference)
+        {
+            editor.SetReference(
+                index,
+                stringReference);
+        }
+
+        public static int[] GetSSFEditorReferences(
+            clsSSFEditor editor)
+        {
+            return editor.GetReferences();
+        }
+
+        public static void SetSSFEditorReferences(
+            clsSSFEditor editor,
+            int[] references)
+        {
+            editor.SetReferences(references);
+        }
+
+        public static bool HasSSFEditorReference(
+            clsSSFEditor editor,
+            int index)
+        {
+            return editor.HasReference(index);
+        }
+
+        public static void ClearSSFEditorReference(
+            clsSSFEditor editor,
+            int index)
+        {
+            editor.ClearReference(index);
+        }
+
+        public static void ClearSSFEditorReferences(
+            clsSSFEditor editor)
+        {
+            editor.ClearReferences();
+        }
+
+        public static void CopySSFEditorReference(
+            clsSSFEditor editor,
+            int sourceIndex,
+            int destinationIndex)
+        {
+            editor.CopyReference(
+                sourceIndex,
+                destinationIndex);
+        }
+
+        public static void SwapSSFEditorReferences(
+            clsSSFEditor editor,
+            int firstIndex,
+            int secondIndex)
+        {
+            editor.SwapReferences(
+                firstIndex,
+                secondIndex);
+        }
+
+        public static void CopySSFEditorReferences(
+            clsSSFEditor source,
+            clsSSFEditor destination)
+        {
+            destination.CopyReferencesFrom(source);
+        }
+
+        public static int ReplaceSSFEditorReference(
+            clsSSFEditor editor,
+            int originalReference,
+            int replacementReference)
+        {
+            return editor.ReplaceReference(
+                originalReference,
+                replacementReference);
+        }
+
+        public static int[] FindSSFEditorReference(
+            clsSSFEditor editor,
+            int reference)
+        {
+            return editor.FindReference(reference);
+        }
+
+        public static int[] GetSSFEditorAssignedIndices(
+            clsSSFEditor editor)
+        {
+            return editor.GetAssignedIndices();
+        }
+
+        public static int[] GetSSFEditorEmptyIndices(
+            clsSSFEditor editor)
+        {
+            return editor.GetEmptyIndices();
+        }
+
+        public static int[] GetSSFEditorUniqueReferences(
+            clsSSFEditor editor)
+        {
+            return editor.GetUniqueReferences();
+        }
+
+        #endregion
+
+        #region SSF Entry Resolution
+
+        public static SoundSetEntry GetSSFEditorEntry(
+            clsSSFEditor editor,
+            int index)
+        {
+            return editor.GetEntry(index);
+        }
+
+        public static SoundSetEntry[] GetSSFEditorEntries(
+            clsSSFEditor editor)
+        {
+            return editor.GetEntries();
+        }
+
+        public static SoundSetEntry[] GetSSFEditorLegacyEntries(
+            clsSSFEditor editor)
+        {
+            return editor.GetLegacyEditorEntries();
+        }
+
+        public static SoundSetEntry[] GetSSFEditorAssignedEntries(
+            clsSSFEditor editor)
+        {
+            return editor.GetAssignedEntries();
+        }
+
+        public static SoundSetEntry[] GetSSFEditorEmptyEntries(
+            clsSSFEditor editor)
+        {
+            return editor.GetEmptyEntries();
+        }
+
+        public static string GetSSFEditorReferenceDescription(
+            clsSSFEditor editor,
+            int index)
+        {
+            return editor.GetReferenceDescription(index);
+        }
+
+        public static string GetSSFEditorSoundResRef(
+            clsSSFEditor editor,
+            int index)
+        {
+            return editor.GetSoundResRef(index);
+        }
+
+        public static string GetSSFEditorSoundFilename(
+            clsSSFEditor editor,
+            int index)
+        {
+            return editor.GetSoundFilename(index);
+        }
+
+        public static double GetSSFEditorSoundLength(
+            clsSSFEditor editor,
+            int index)
+        {
+            return editor.GetSoundLength(index);
+        }
+
+        public static bool HasSSFEditorSound(
+            clsSSFEditor editor,
+            int index)
+        {
+            return editor.HasSound(index);
+        }
+
+        public static string[] GetSSFEditorSoundReferences(
+            clsSSFEditor editor)
+        {
+            return editor.GetSoundReferences();
+        }
+
+        public static string[] GetSSFEditorUniqueSoundReferences(
+            clsSSFEditor editor)
+        {
+            return editor.GetUniqueSoundReferences();
+        }
+
+        public static SoundSetEntry[] SearchSSFEditorEntries(
+            clsSSFEditor editor,
+            string filter)
+        {
+            return editor.SearchEntries(filter);
+        }
+
+        public static SoundSetEntry[] FindSSFEditorEntriesBySound(
+            clsSSFEditor editor,
+            string soundResRef)
+        {
+            return editor.FindEntriesBySound(soundResRef);
+        }
+
+        #endregion
+
+        #region SSF Change Tracking
+
+        public static bool HasSSFEditorChanges(
+            clsSSFEditor editor)
+        {
+            return editor.HasChanges;
+        }
+
+        public static int GetSSFEditorOriginalReference(
+            clsSSFEditor editor,
+            int index)
+        {
+            return editor.GetOriginalReference(index);
+        }
+
+        public static int[] GetSSFEditorOriginalReferences(
+            clsSSFEditor editor)
+        {
+            return editor.GetOriginalReferences();
+        }
+
+        public static bool IsSSFEditorReferenceModified(
+            clsSSFEditor editor,
+            int index)
+        {
+            return editor.IsReferenceModified(index);
+        }
+
+        public static int[] GetSSFEditorModifiedIndices(
+            clsSSFEditor editor)
+        {
+            return editor.GetModifiedIndices();
+        }
+
+        public static void ResetSSFEditorReference(
+            clsSSFEditor editor,
+            int index)
+        {
+            editor.ResetReference(index);
+        }
+
+        public static void ResetSSFEditorChanges(
+            clsSSFEditor editor)
+        {
+            editor.ResetChanges();
+        }
+
+        public static void ApplySSFEditorChanges(
+            clsSSFEditor editor)
+        {
+            editor.ApplyChanges();
+        }
+
+        public static void CancelSSFEditorChanges(
+            clsSSFEditor editor)
+        {
+            editor.CancelChanges();
+        }
+
+        #endregion
+
+        #region SSF Validation
+
+        public static bool ValidateSSFEditor(
+            clsSSFEditor editor)
+        {
+            return editor.IsValid;
+        }
+
+        public static string[] GetSSFEditorValidationErrors(
+            clsSSFEditor editor)
+        {
+            return editor.GetValidationErrors();
+        }
+
+        public static string[] GetSSFEditorValidationWarnings(
+            clsSSFEditor editor)
+        {
+            return editor.GetValidationWarnings();
+        }
+
+        public static string GetSSFEditorValidationInformation(
+            clsSSFEditor editor)
+        {
+            return editor.GetValidationInformation();
+        }
+
+        #endregion
+
+        #region SSF Serialization And Saving
+
+        public static clsSSF BuildSSFEditorResource(
+            clsSSFEditor editor)
+        {
+            return editor.BuildResource();
+        }
+
+        public static byte[] SerializeSSFEditorResource(
+            clsSSFEditor editor)
+        {
+            return editor.ToByteArray();
+        }
+
+        public static void WriteSSFEditorResource(
+            clsSSFEditor editor,
+            Stream stream)
+        {
+            editor.Write(stream);
+        }
+
+        public static bool SaveSSFEditor(
+            clsSSFEditor editor)
+        {
+            return editor.Save();
+        }
+
+        public static bool SaveSSFEditorAs(
+            clsSSFEditor editor,
+            string filePath,
+            bool overwrite)
+        {
+            return editor.SaveAs(
+                filePath,
+                overwrite);
+        }
+
+        public static bool SaveSSFEditorToDirectory(
+            clsSSFEditor editor,
+            string directory,
+            string filename,
+            bool overwrite)
+        {
+            return editor.SaveToDirectory(
+                directory,
+                filename,
+                overwrite);
+        }
+
+        #endregion
+
+        #region SSF Information
+
+        public static string GetSSFEditorTitle(
+            clsSSFEditor editor)
+        {
+            return editor.GetEditorTitle();
+        }
+
+        public static string GetSSFEditorInformation(
+            clsSSFEditor editor)
+        {
+            return editor.GetInformation();
+        }
+
+        public static string GetSSFEditorReferencesInformation(
+            clsSSFEditor editor)
+        {
+            return editor.GetReferencesInformation();
+        }
+
+        public static string GetSSFEditorReferenceInformation(
+            clsSSFEditor editor,
+            int index)
+        {
+            return editor.GetReferenceInformation(index);
+        }
+
+        public static void ExportSSFEditorInformation(
+            clsSSFEditor editor,
+            string filePath)
+        {
+            editor.ExportInformation(filePath);
+        }
+
+        #endregion
+
+        #region SSF Events
+
+        public static void RegisterSSFEditorChangedEvent(
+            clsSSFEditor editor,
+            EventHandler handler)
+        {
+            editor.SoundSetChanged += handler;
+        }
+
+        public static void RegisterSSFEditorReferenceChangedEvent(
+            clsSSFEditor editor,
+            EventHandler handler)
+        {
+            editor.ReferenceChanged += handler;
+        }
+
+        public static void RegisterSSFEditorDialogTlkChangedEvent(
+            clsSSFEditor editor,
+            EventHandler handler)
+        {
+            editor.DialogTlkChanged += handler;
+        }
+
+        public static void RegisterSSFEditorSavedEvent(
+            clsSSFEditor editor,
+            EventHandler handler)
+        {
+            editor.SoundSetSaved += handler;
+        }
+
+        #endregion
+
+        #region Complete SSF Usage Examples
+
+        public static void CreateEmptySSFFile(
+            string filePath,
+            int gameIndex)
+        {
+            clsSSFEditor editor =
+                new clsSSFEditor(gameIndex);
+
+            editor.NewSoundSet(gameIndex);
+
+            editor.SaveAs(filePath);
+        }
+
+        public static void CreateConfiguredSSFFile(
+            string filePath,
+            int gameIndex,
+            IDictionary<int, int> references)
+        {
+            clsSSFEditor editor =
+                new clsSSFEditor(gameIndex);
+
+            editor.NewSoundSet(gameIndex);
+
+            foreach (KeyValuePair<int, int> reference
+                in references)
+            {
+                editor.SetReference(
+                    reference.Key,
+                    reference.Value);
+            }
+
+            editor.SaveAs(filePath);
+        }
+
+        public static void UpdateSSFFileReference(
+            string filePath,
+            int gameIndex,
+            int index,
+            int reference)
+        {
+            clsSSFEditor editor =
+                new clsSSFEditor(
+                    filePath,
+                    gameIndex);
+
+            editor.SetReference(
+                index,
+                reference);
+
+            editor.Save();
+        }
+
+        public static void CopySSFFile(
+            string sourcePath,
+            string destinationPath,
+            int gameIndex)
+        {
+            clsSSFEditor editor =
+                new clsSSFEditor(
+                    sourcePath,
+                    gameIndex);
+
+            editor.SaveAs(destinationPath);
+        }
+
+        public static string InspectSSFFile(
+            string filePath,
+            int gameIndex)
+        {
+            clsSSFEditor editor =
+                new clsSSFEditor(
+                    filePath,
+                    gameIndex);
+
+            return editor.GetInformation();
+        }
+
+        public static string InspectLocalizedSSFFile(
+            string filePath,
+            clsDialogTlk dialogTlk,
+            int gameIndex)
+        {
+            clsSSFEditor editor =
+                new clsSSFEditor(
+                    filePath,
+                    dialogTlk,
+                    gameIndex);
+
+            return editor.GetInformation();
+        }
+
+        public static string[] FindSSFFileSoundReferences(
+            string filePath,
+            clsDialogTlk dialogTlk,
+            int gameIndex)
+        {
+            clsSSFEditor editor =
+                new clsSSFEditor(
+                    filePath,
+                    dialogTlk,
+                    gameIndex);
+
+            return editor.GetUniqueSoundReferences();
+        }
+
+        public static bool TestSSFEditorReset()
+        {
+            clsSSFEditor editor =
+                new clsSSFEditor(0);
+
+            editor.NewSoundSet(0);
+
+            editor.SetReference(0, 1000);
+
+            if (!editor.HasChanges)
+            {
+                return false;
+            }
+
+            editor.ResetChanges();
+
+            return editor.GetReference(0) == -1 &&
+                !editor.HasChanges;
+        }
+
+        public static bool TestSSFEditorSerialization()
+        {
+            clsSSFEditor editor =
+                new clsSSFEditor(0);
+
+            editor.NewSoundSet(0);
+
+            editor.SetReference(0, 1000);
+            editor.SetReference(27, 2000);
+            editor.SetReference(39, 3000);
+
+            byte[] data = editor.ToByteArray();
+
+            clsSSFEditor restored =
+                new clsSSFEditor(data, 0);
+
+            return restored.GetReference(0) == 1000 &&
+                restored.GetReference(27) == 2000 &&
+                restored.GetReference(39) == 3000 &&
+                restored.GetReference(1) == -1;
+        }
+
+        #endregion
+
+        #endregion
+
+        #region Sound Chooser System
+
+        #region Sound Chooser Creation
+
+        public static clsSoundChooser CreateSoundChooser()
+        {
+            return new clsSoundChooser();
+        }
+
+        public static clsSoundChooser CreateSoundChooser(
+            Hashtable archivedSounds,
+            Hashtable streamedSounds)
+        {
+            return new clsSoundChooser(
+                archivedSounds,
+                streamedSounds);
+        }
+
+        public static clsSoundChooser CreateSoundChooser(
+            clsUTSEditor editor)
+        {
+            return new clsSoundChooser(editor);
+        }
+
+        public static clsSoundChooser CreateSoundChooser(
+            clsSoundResourceResolver resolver)
+        {
+            return new clsSoundChooser(resolver);
+        }
+
+        public static clsSoundChooser CreateGameSoundChooser(
+            string gameDirectory,
+            int gameIndex)
+        {
+            clsSoundChooser chooser =
+                new clsSoundChooser();
+
+            try
+            {
+                chooser.ConfigureGame(
+                    gameDirectory,
+                    gameIndex);
+
+                return chooser;
+            }
+            catch
+            {
+                chooser.Dispose();
+
+                throw;
+            }
+        }
+
+        #endregion
+
+        #region Sound Chooser Resource Management
+
+        public static void SetSoundChooserFileHashes(
+            clsSoundChooser chooser,
+            Hashtable archivedSounds,
+            Hashtable streamedSounds)
+        {
+            chooser.SetSoundFileHashes(
+                archivedSounds,
+                streamedSounds);
+        }
+
+        public static void SetSoundChooserArchivedResources(
+            clsSoundChooser chooser,
+            Hashtable archivedSounds)
+        {
+            chooser.SoundBifFilesHash = archivedSounds;
+        }
+
+        public static void SetSoundChooserStreamedResources(
+            clsSoundChooser chooser,
+            Hashtable streamedSounds)
+        {
+            chooser.StreamSoundsFilesHash = streamedSounds;
+        }
+
+        public static void AttachSoundChooserResourceResolver(
+            clsSoundChooser chooser,
+            clsSoundResourceResolver resolver)
+        {
+            chooser.AttachResourceResolver(resolver);
+        }
+
+        public static void LoadSoundChooserResources(
+            clsSoundChooser chooser)
+        {
+            chooser.LoadSoundResources();
+        }
+
+        public static void ReloadSoundChooserResources(
+            clsSoundChooser chooser)
+        {
+            chooser.ReloadSoundResources();
+        }
+
+        public static clsSoundResource ResolveSoundChooserResource(
+            clsSoundChooser chooser,
+            string soundName)
+        {
+            return chooser.ResolveSound(soundName);
+        }
+
+        public static clsSoundResource ResolveSoundChooserSelection(
+            clsSoundChooser chooser)
+        {
+            return chooser.ResolveSelectedSound();
+        }
+
+        public static void ClearSoundChooserResources(
+            clsSoundChooser chooser)
+        {
+            chooser.ClearSoundFileHashes();
+        }
+
+        #endregion
+
+        #region Sound Chooser Filtering
+
+        public static string[] GetSoundChooserFilterNames(
+            clsSoundChooser chooser)
+        {
+            return chooser.GetFilterNames();
+        }
+
+        public static void SetSoundChooserFilterText(
+            clsSoundChooser chooser,
+            string filterText)
+        {
+            chooser.FilterText = filterText;
+        }
+
+        public static void SelectSoundChooserFilter(
+            clsSoundChooser chooser,
+            string name)
+        {
+            chooser.SelectFilter(name);
+        }
+
+        public static void SelectSoundChooserFilterByPrefix(
+            clsSoundChooser chooser,
+            string prefix)
+        {
+            chooser.SelectFilterByPrefix(prefix);
+        }
+
+        public static void AddSoundChooserFilter(
+            clsSoundChooser chooser,
+            string name,
+            string prefix)
+        {
+            chooser.AddFilter(
+                name,
+                prefix);
+        }
+
+        public static void ConfigureSoundChooserFilter(
+            clsSoundChooser chooser,
+            string prefix,
+            string filterText,
+            bool includeArchived,
+            bool includeStreamed)
+        {
+            chooser.ConfigureFilter(
+                prefix,
+                filterText,
+                includeArchived,
+                includeStreamed);
+        }
+
+        public static void ShowSoundChooserAmbientSounds(
+            clsSoundChooser chooser)
+        {
+            chooser.SelectFilterByPrefix("as_");
+        }
+
+        public static void ShowSoundChooserLoopingSounds(
+            clsSoundChooser chooser)
+        {
+            chooser.SelectFilterByPrefix("al_");
+        }
+
+        public static void ShowSoundChooserArchivedSounds(
+            clsSoundChooser chooser)
+        {
+            chooser.ShowArchivedSoundsOnly();
+        }
+
+        public static void ShowSoundChooserStreamedSounds(
+            clsSoundChooser chooser)
+        {
+            chooser.ShowStreamedSoundsOnly();
+        }
+
+        public static void ShowSoundChooserAllSources(
+            clsSoundChooser chooser)
+        {
+            chooser.ShowAllSoundSources();
+        }
+
+        public static void SetSoundChooserDuplicatePolicy(
+            clsSoundChooser chooser,
+            bool allowDuplicates)
+        {
+            chooser.AllowDuplicateSounds =
+                allowDuplicates;
+        }
+
+        public static void ResetSoundChooserFilters(
+            clsSoundChooser chooser)
+        {
+            chooser.ResetFilters();
+        }
+
+        #endregion
+
+        #region Sound Chooser Sound Lists
+
+        public static SoundChooserEntry[] GetSoundChooserSounds(
+            clsSoundChooser chooser)
+        {
+            return chooser.GetSounds();
+        }
+
+        public static string[] GetSoundChooserSoundNames(
+            clsSoundChooser chooser)
+        {
+            return chooser.GetSoundNames();
+        }
+
+        public static string[] GetSoundChooserSoundFilenames(
+            clsSoundChooser chooser)
+        {
+            return chooser.GetSoundFilenames();
+        }
+
+        public static int GetSoundChooserSoundCount(
+            clsSoundChooser chooser)
+        {
+            return chooser.SoundCount;
+        }
+
+        public static SoundChooserEntry GetSoundChooserSound(
+            clsSoundChooser chooser,
+            int index)
+        {
+            return chooser.GetSound(index);
+        }
+
+        public static int FindSoundChooserSound(
+            clsSoundChooser chooser,
+            string soundName)
+        {
+            return chooser.FindSound(soundName);
+        }
+
+        public static SoundChooserEntry[] SearchSoundChooserSounds(
+            clsSoundChooser chooser,
+            string filter)
+        {
+            return chooser.FindSounds(filter);
+        }
+
+        public static SoundChooserEntry[] GetSoundChooserSoundsBySource(
+            clsSoundChooser chooser,
+            SoundResourceSource source)
+        {
+            return chooser.GetSoundsBySource(source);
+        }
+
+        #endregion
+
+        #region Sound Chooser Selection
+
+        public static void SelectSoundChooserSound(
+            clsSoundChooser chooser,
+            int index)
+        {
+            chooser.SelectSound(index);
+        }
+
+        public static void SelectSoundChooserSound(
+            clsSoundChooser chooser,
+            string soundName)
+        {
+            chooser.SelectSound(soundName);
+        }
+
+        public static void AddSoundChooserSelection(
+            clsSoundChooser chooser,
+            int index)
+        {
+            chooser.AddSelectedSound(index);
+        }
+
+        public static void SelectSoundChooserSounds(
+            clsSoundChooser chooser,
+            IEnumerable<int> indices)
+        {
+            chooser.SelectSounds(indices);
+        }
+
+        public static void SelectAllSoundChooserSounds(
+            clsSoundChooser chooser)
+        {
+            chooser.SelectAllSounds();
+        }
+
+        public static void ClearSoundChooserSelection(
+            clsSoundChooser chooser)
+        {
+            chooser.ClearSelection();
+        }
+
+        public static void ToggleSoundChooserSelection(
+            clsSoundChooser chooser,
+            int index)
+        {
+            chooser.ToggleSoundSelection(index);
+        }
+
+        public static SoundChooserEntry[] GetSoundChooserSelection(
+            clsSoundChooser chooser)
+        {
+            return chooser.GetSelectedSounds();
+        }
+
+        public static string[] GetSoundChooserSelectedNames(
+            clsSoundChooser chooser)
+        {
+            return chooser.GetSelectedSoundNames();
+        }
+
+        public static string[] GetSoundChooserSelectedFilenames(
+            clsSoundChooser chooser)
+        {
+            return chooser.GetSelectedSoundFilenames();
+        }
+
+        public static int[] GetSoundChooserSelectedIndices(
+            clsSoundChooser chooser)
+        {
+            return chooser.GetSelectedIndices();
+        }
+
+        public static void SetSoundChooserMultipleSelection(
+            clsSoundChooser chooser,
+            bool enabled)
+        {
+            chooser.AllowMultipleSelection = enabled;
+        }
+
+        public static SoundChooserEntry[] AcceptSoundChooserSelection(
+            clsSoundChooser chooser)
+        {
+            return chooser.AcceptSelection();
+        }
+
+        public static void CancelSoundChooserSelection(
+            clsSoundChooser chooser)
+        {
+            chooser.CancelSelection();
+        }
+
+        #endregion
+
+        #region Sound Chooser Playback
+
+        public static void AttachSoundChooserEditor(
+            clsSoundChooser chooser,
+            clsUTSEditor editor)
+        {
+            chooser.AttachSoundEditor(editor);
+        }
+
+        public static void DetachSoundChooserEditor(
+            clsSoundChooser chooser)
+        {
+            chooser.DetachSoundEditor();
+        }
+
+        public static bool PlaySoundChooserSelection(
+            clsSoundChooser chooser)
+        {
+            return chooser.PlaySelectedSound();
+        }
+
+        public static bool PlaySoundChooserSound(
+            clsSoundChooser chooser,
+            string soundName)
+        {
+            return chooser.PlaySound(soundName);
+        }
+
+        public static void StopSoundChooserPlayback(
+            clsSoundChooser chooser)
+        {
+            chooser.StopSound();
+        }
+
+        public static bool RestartSoundChooserPlayback(
+            clsSoundChooser chooser)
+        {
+            return chooser.RestartSelectedSound();
+        }
+
+        public static bool IsSoundChooserPlaying(
+            clsSoundChooser chooser)
+        {
+            return chooser.IsSoundPlaying;
+        }
+
+        public static int AddSoundChooserSelectionToUTS(
+            clsSoundChooser chooser,
+            clsUTSEditor editor)
+        {
+            return chooser.AddSelectedSoundsToEditor(
+                editor);
+        }
+
+        #endregion
+
+        #region Sound Chooser Information
+
+        public static string GetSoundChooserInformation(
+            clsSoundChooser chooser)
+        {
+            return chooser.GetInformation();
+        }
+
+        public static string GetSoundChooserFilterInformation(
+            clsSoundChooser chooser)
+        {
+            return chooser.GetFilterInformation();
+        }
+
+        public static string GetSoundChooserSelectionInformation(
+            clsSoundChooser chooser)
+        {
+            return chooser.GetSelectionInformation();
+        }
+
+        public static string GetSoundChooserSoundListInformation(
+            clsSoundChooser chooser)
+        {
+            return chooser.GetSoundListInformation();
+        }
+
+        public static void ExportSoundChooserSoundList(
+            clsSoundChooser chooser,
+            string filePath)
+        {
+            chooser.ExportSoundList(filePath);
+        }
+
+        public static void ExportSoundChooserInformation(
+            clsSoundChooser chooser,
+            string filePath)
+        {
+            chooser.ExportInformation(filePath);
+        }
+
+        #endregion
+
+        #region Sound Chooser Events
+
+        public static void RegisterSoundChooserListChangedEvent(
+            clsSoundChooser chooser,
+            EventHandler handler)
+        {
+            chooser.SoundListChanged += handler;
+        }
+
+        public static void RegisterSoundChooserFilterChangedEvent(
+            clsSoundChooser chooser,
+            EventHandler handler)
+        {
+            chooser.FilterChanged += handler;
+        }
+
+        public static void RegisterSoundChooserSelectionChangedEvent(
+            clsSoundChooser chooser,
+            EventHandler handler)
+        {
+            chooser.SelectionChanged += handler;
+        }
+
+        public static void RegisterSoundChooserPlaybackStartedEvent(
+            clsSoundChooser chooser,
+            EventHandler handler)
+        {
+            chooser.PlaybackStarted += handler;
+        }
+
+        public static void RegisterSoundChooserPlaybackStoppedEvent(
+            clsSoundChooser chooser,
+            EventHandler handler)
+        {
+            chooser.StoppedPlaying += handler;
+        }
+
+        public static void RegisterSoundChooserAcceptedEvent(
+            clsSoundChooser chooser,
+            EventHandler handler)
+        {
+            chooser.SelectionAccepted += handler;
+        }
+
+        #endregion
+
+        #region Complete Sound Chooser Usage Examples
+
+        public static string[] BrowseGameAmbientSounds(
+            string gameDirectory,
+            int gameIndex)
+        {
+            using (clsSoundChooser chooser =
+                CreateGameSoundChooser(
+                    gameDirectory,
+                    gameIndex))
+            {
+                chooser.SelectFilterByPrefix("as_");
+
+                return chooser.GetSoundNames();
+            }
+        }
+
+        public static string[] BrowseGameLoopingSounds(
+            string gameDirectory,
+            int gameIndex)
+        {
+            using (clsSoundChooser chooser =
+                CreateGameSoundChooser(
+                    gameDirectory,
+                    gameIndex))
+            {
+                chooser.SelectFilterByPrefix("al_");
+
+                return chooser.GetSoundNames();
+            }
+        }
+
+        public static string[] BrowseGameMechanicalSounds(
+            string gameDirectory,
+            int gameIndex,
+            bool looping)
+        {
+            using (clsSoundChooser chooser =
+                CreateGameSoundChooser(
+                    gameDirectory,
+                    gameIndex))
+            {
+                chooser.SelectFilterByPrefix(
+                    looping ? "al_me_" : "as_me_");
+
+                return chooser.GetSoundNames();
+            }
+        }
+
+        public static string[] SearchGameSoundLibrary(
+            string gameDirectory,
+            int gameIndex,
+            string filter)
+        {
+            using (clsSoundChooser chooser =
+                CreateGameSoundChooser(
+                    gameDirectory,
+                    gameIndex))
+            {
+                chooser.FilterText = filter;
+
+                chooser.AllowDuplicateSounds = false;
+
+                return chooser.GetSoundNames();
+            }
+        }
+
+        public static int AddFilteredSoundsToUTSEditor(
+            clsUTSEditor editor,
+            string gameDirectory,
+            int gameIndex,
+            string prefix,
+            string filter)
+        {
+            using (clsSoundChooser chooser =
+                CreateGameSoundChooser(
+                    gameDirectory,
+                    gameIndex))
+            {
+                chooser.ConfigureFilter(
+                    prefix,
+                    filter,
+                    true,
+                    true);
+
+                chooser.AllowDuplicateSounds = false;
+
+                chooser.SelectAllSounds();
+
+                return chooser.AddSelectedSoundsToEditor(
+                    editor);
+            }
+        }
+
+        public static void ExportGameSoundLibrary(
+            string gameDirectory,
+            int gameIndex,
+            string outputPath)
+        {
+            using (clsSoundChooser chooser =
+                CreateGameSoundChooser(
+                    gameDirectory,
+                    gameIndex))
+            {
+                chooser.AllowDuplicateSounds = false;
+
+                chooser.ExportSoundList(outputPath);
+            }
+        }
+
+        public static bool TestSoundChooserFiltering()
+        {
+            Hashtable archived = new Hashtable();
+
+            archived.Add("as_me_test01.wav", null);
+            archived.Add("as_me_test02.wav", null);
+            archived.Add("al_me_test01.wav", null);
+            archived.Add("as_an_test01.wav", null);
+
+            using (clsSoundChooser chooser =
+                new clsSoundChooser(
+                    archived,
+                    null))
+            {
+                chooser.SelectFilterByPrefix("as_me_");
+
+                return chooser.SoundCount == 2;
+            }
+        }
+
+        public static bool TestSoundChooserDuplicateFiltering()
+        {
+            Hashtable archived = new Hashtable();
+
+            Hashtable streamed = new Hashtable();
+
+            archived.Add("as_me_test01.wav", null);
+
+            streamed.Add("as_me_test01.wav", null);
+
+            using (clsSoundChooser chooser =
+                new clsSoundChooser(
+                    archived,
+                    streamed))
+            {
+                if (chooser.SoundCount != 2)
+                {
+                    return false;
+                }
+
+                chooser.AllowDuplicateSounds = false;
+
+                return chooser.SoundCount == 1;
+            }
+        }
+
+        #endregion
+
+        #endregion
+
+        #region Path Manager Examples
+
+        public static void Example_CreatePathManager()
+        {
+            clsPathManager manager = new clsPathManager();
+
+            Console.WriteLine(manager.Kotor1Path);
+            Console.WriteLine(manager.Kotor2Path);
+            Console.WriteLine(manager.ImportPath);
+            Console.WriteLine(manager.SavePath);
+            Console.WriteLine(manager.ModelExportPath);
+        }
+
+        public static void Example_LoadPathManagerFromOptions()
+        {
+            Options options = UserSettings.GetSettings();
+
+            clsPathManager manager =
+                new clsPathManager(options);
+
+            Console.WriteLine(manager.InstalledGameCount);
+        }
+
+        public static void Example_ConfigureKotorPaths()
+        {
+            clsPathManager manager = new clsPathManager();
+
+            manager.Kotor1Path = @"C:\Games\KOTOR";
+            manager.Kotor2Path = @"C:\Games\KOTOR2";
+
+            manager.SaveSettings();
+        }
+
+        public static void Example_ConfigureWorkingDirectories()
+        {
+            clsPathManager manager = new clsPathManager();
+
+            manager.ImportPath = @"C:\Odyssey\Import";
+            manager.SavePath = @"C:\Odyssey\Export";
+            manager.ModelExportPath = @"C:\Odyssey\Models";
+
+            manager.EnsureWorkingDirectories();
+            manager.SaveSettings();
+        }
+
+        public static void Example_DetectKotor1Path()
+        {
+            string path = clsPathManager.DetectKotor1Path();
+
+            Console.WriteLine(path);
+        }
+
+        public static void Example_DetectKotor2Path()
+        {
+            string path = clsPathManager.DetectKotor2Path();
+
+            Console.WriteLine(path);
+        }
+
+        public static void Example_AutoDetectAllGames()
+        {
+            clsPathManager manager = new clsPathManager();
+
+            int detected = manager.AutoDetectAll();
+
+            Console.WriteLine("Detected games: " + detected);
+
+            Console.WriteLine(manager.Kotor1Path);
+            Console.WriteLine(manager.Kotor2Path);
+
+            manager.SaveSettings();
+        }
+
+        public static void Example_AutoDetectMissingGames()
+        {
+            clsPathManager manager = new clsPathManager();
+
+            int detected = manager.AutoDetectMissingGames();
+
+            Console.WriteLine("Newly detected games: " + detected);
+
+            manager.SaveSettings();
+        }
+
+        public static void Example_DetectSpecificGame()
+        {
+            string path = clsPathManager.DetectGamePath(0);
+
+            Console.WriteLine(path);
+        }
+
+        public static void Example_CheckInstalledGames()
+        {
+            clsPathManager manager = new clsPathManager();
+
+            Console.WriteLine("KotOR I: " + manager.HasKotor1);
+            Console.WriteLine("KotOR II: " + manager.HasKotor2);
+            Console.WriteLine("Both: " + manager.HasBothGames);
+            Console.WriteLine("Count: " + manager.InstalledGameCount);
+        }
+
+        public static void Example_GetInstalledGameVersions()
+        {
+            clsPathManager manager = new clsPathManager();
+
+            foreach (int version in manager.GetInstalledGameVersions())
+            {
+                Console.WriteLine(version);
+            }
+        }
+
+        public static void Example_GetOnlyInstalledGame()
+        {
+            clsPathManager manager = new clsPathManager();
+
+            int version = manager.GetOnlyInstalledGameVersion();
+
+            if (version == -1)
+            {
+                Console.WriteLine(
+                    "Either both games or neither game is installed.");
+            }
+            else
+            {
+                Console.WriteLine("Game version: " + version);
+            }
+        }
+
+        public static void Example_ValidateGamePath()
+        {
+            bool valid = clsPathManager.IsValidGamePath(
+                @"C:\Games\KOTOR",
+                0);
+
+            Console.WriteLine(valid);
+        }
+
+        public static void Example_CheckChitinKey()
+        {
+            bool exists = clsPathManager.HasChitinKey(
+                @"C:\Games\KOTOR");
+
+            Console.WriteLine(exists);
+        }
+
+        public static void Example_NormaliseGamePath()
+        {
+            string path = clsPathManager.NormaliseGamePath(
+                @"C:\Games\KOTOR\");
+
+            Console.WriteLine(path);
+        }
+
+        public static void Example_GetGameResourcePaths()
+        {
+            clsPathManager manager = new clsPathManager();
+
+            Console.WriteLine(manager.GetChitinPath(0));
+            Console.WriteLine(manager.GetDialogTlkPath(0));
+            Console.WriteLine(manager.GetOverridePath(0));
+            Console.WriteLine(manager.GetModulesPath(0));
+            Console.WriteLine(manager.GetDataPath(0));
+            Console.WriteLine(manager.GetRimsPath(0));
+            Console.WriteLine(manager.GetTexturePacksPath(0));
+            Console.WriteLine(manager.GetStreamSoundsPath(0));
+            Console.WriteLine(manager.GetStreamMusicPath(0));
+            Console.WriteLine(manager.GetExecutablePath(0));
+        }
+
+        public static void Example_GetCustomGameResourcePath()
+        {
+            clsPathManager manager = new clsPathManager();
+
+            string path = manager.GetGameResourcePath(
+                0,
+                @"Override\appearance.2da");
+
+            Console.WriteLine(path);
+        }
+
+        public static void Example_GetFixedDriveRoots()
+        {
+            string[] drives = clsPathManager.GetFixedDriveRoots();
+
+            foreach (string drive in drives)
+            {
+                Console.WriteLine(drive);
+            }
+        }
+
+        public static void Example_GetSteamInstallations()
+        {
+            string[] installations =
+                clsPathManager.GetSteamInstallCandidates();
+
+            foreach (string installation in installations)
+            {
+                Console.WriteLine(installation);
+            }
+        }
+
+        public static void Example_GetSteamLibraries()
+        {
+            string[] libraries =
+                clsPathManager.GetAllSteamLibraries();
+
+            foreach (string library in libraries)
+            {
+                Console.WriteLine(library);
+            }
+        }
+
+        public static void Example_GetSpecificSteamLibraries()
+        {
+            string[] libraries =
+                clsPathManager.GetSteamLibraryFoldersFromSteamPath(
+                    @"C:\Program Files (x86)\Steam");
+
+            foreach (string library in libraries)
+            {
+                Console.WriteLine(library);
+            }
+        }
+
+        public static void Example_GetInvalidConfiguredPaths()
+        {
+            clsPathManager manager = new clsPathManager();
+
+            string[] invalidPaths =
+                manager.GetInvalidConfiguredPaths();
+
+            foreach (string path in invalidPaths)
+            {
+                Console.WriteLine("Invalid setting: " + path);
+            }
+        }
+
+        public static void Example_ApplyPathSettings()
+        {
+            Options options = UserSettings.GetSettings();
+
+            clsPathManager manager =
+                new clsPathManager(options);
+
+            manager.Kotor1Path = @"C:\Games\KOTOR";
+
+            manager.ApplySettings(options);
+
+            UserSettings.SaveSettings(options);
+        }
+
+        public static void Example_ReloadPathSettings()
+        {
+            clsPathManager manager = new clsPathManager();
+
+            manager.ReloadSettings();
+
+            Console.WriteLine(manager.Kotor1Path);
+            Console.WriteLine(manager.Kotor2Path);
+        }
+
+        public static void Example_ClearGamePath()
+        {
+            clsPathManager manager = new clsPathManager();
+
+            manager.ClearGamePath(0);
+
+            manager.SaveSettings();
+        }
+
+        #endregion
+
+        #region Module Editor Supporting Systems
+
+        #region Module Editor Options
+
+        public static void Example_CreateModuleEditorOptions()
+        {
+            clsModuleEditorOptions options =
+                new clsModuleEditorOptions();
+
+            Console.WriteLine(
+                options.ModuleElementIndicatorSize);
+
+            Console.WriteLine(options.ConfirmDeletes);
+
+            Console.WriteLine(options.ShowLocatorRay);
+        }
+
+        public static void Example_ConfigureModuleEditorOptions()
+        {
+            clsModuleEditorOptions options =
+                new clsModuleEditorOptions(
+                    3M,
+                    true,
+                    true,
+                    @"C:\Odyssey\Modules\example.mod");
+
+            Console.WriteLine(options.ModuleExportPath);
+        }
+
+        public static void Example_ModuleIndicatorSize()
+        {
+            clsModuleEditorOptions options =
+                new clsModuleEditorOptions();
+
+            options.ModuleElementIndicatorSize = 10M;
+
+            Console.WriteLine(
+                options.ModuleElementIndicatorSize);
+
+            options.ModuleElementIndicatorSize = 0M;
+
+            Console.WriteLine(
+                options.ModuleElementIndicatorSize);
+        }
+
+        public static void Example_SetModuleExportPath()
+        {
+            clsModuleEditorOptions options =
+                new clsModuleEditorOptions();
+
+            options.SetModuleExportPath(
+                @"C:\Odyssey\Modules",
+                "example");
+
+            Console.WriteLine(options.ModuleExportPath);
+        }
+
+        public static void Example_ValidateModuleExportPath()
+        {
+            string error;
+
+            bool valid =
+                clsModuleEditorOptions.TryValidateExportPath(
+                    @"C:\Odyssey\Modules\example.mod",
+                    true,
+                    out error);
+
+            Console.WriteLine(valid);
+
+            if (!valid)
+            {
+                Console.WriteLine(error);
+            }
+        }
+
+        public static void Example_PrepareModuleExport()
+        {
+            clsModuleEditorOptions options =
+                new clsModuleEditorOptions();
+
+            options.SetModuleExportPath(
+                @"C:\Odyssey\Modules\example.mod");
+
+            options.EnsureExportDirectory();
+
+            string exportPath =
+                options.GetValidatedExportPath(false);
+
+            Console.WriteLine(exportPath);
+        }
+
+        public static void Example_ModuleExportInformation()
+        {
+            clsModuleEditorOptions options =
+                new clsModuleEditorOptions();
+
+            options.ModuleExportPath =
+                @"C:\Odyssey\Modules\example.mod";
+
+            Console.WriteLine(options.ModuleExportDirectory);
+            Console.WriteLine(options.ModuleExportFileName);
+            Console.WriteLine(options.ModuleExportName);
+            Console.WriteLine(options.ExportDirectoryExists);
+            Console.WriteLine(options.ExportFileExists);
+        }
+
+        public static void Example_CloneModuleEditorOptions()
+        {
+            clsModuleEditorOptions original =
+                new clsModuleEditorOptions();
+
+            clsModuleEditorOptions copy =
+                original.Clone();
+
+            copy.ModuleElementIndicatorSize = 4M;
+
+            Console.WriteLine(
+                original.ModuleElementIndicatorSize);
+
+            Console.WriteLine(
+                copy.ModuleElementIndicatorSize);
+        }
+
+        #endregion
+
+        #region Missing Module Item Selection
+
+        public static void Example_CreateMissingItemSelector()
+        {
+            clsModuleEditorMissingItemSelector selector =
+                new clsModuleEditorMissingItemSelector(
+                    @"C:\Odyssey\Projects\Example");
+
+            Console.WriteLine(selector.ProjectPath);
+        }
+
+        public static void Example_ConfigureMissingItemSources()
+        {
+            clsModuleEditorMissingItemSelector selector =
+                new clsModuleEditorMissingItemSelector();
+
+            selector.ConfigureAvailability(
+                true,
+                true,
+                false);
+
+            Console.WriteLine(
+                selector.AvailableSourceCount);
+        }
+
+        public static void Example_SelectUserPalette()
+        {
+            clsModuleEditorMissingItemSelector selector =
+                new clsModuleEditorMissingItemSelector();
+
+            selector.UserPaletteAvailable = true;
+
+            selector.SelectUserPalette();
+
+            Console.WriteLine(
+                selector.ConfirmSelection());
+        }
+
+        public static void Example_SelectGlobalTemplates()
+        {
+            clsModuleEditorMissingItemSelector selector =
+                new clsModuleEditorMissingItemSelector();
+
+            selector.GlobalTemplatesAvailable = true;
+
+            selector.SelectGlobalTemplates();
+
+            Console.WriteLine(
+                selector.GetSelectedSourceName());
+        }
+
+        public static void Example_SelectTemplatesBif()
+        {
+            clsModuleEditorMissingItemSelector selector =
+                new clsModuleEditorMissingItemSelector();
+
+            selector.TemplatesBifAvailable = true;
+
+            selector.SelectTemplatesBif();
+
+            Console.WriteLine(
+                selector.TemplatesBifChecked);
+        }
+
+        public static void Example_GetAvailableModuleItemSources()
+        {
+            clsModuleEditorMissingItemSelector selector =
+                new clsModuleEditorMissingItemSelector();
+
+            selector.ConfigureAvailability(
+                true,
+                true,
+                true);
+
+            foreach (ModuleItemSource source
+                in selector.GetAvailableSources())
+            {
+                Console.WriteLine(
+                    clsModuleEditorMissingItemSelector
+                        .GetSourceName(source));
+            }
+        }
+
+        public static void Example_AutomaticMissingItemSelection()
+        {
+            clsModuleEditorMissingItemSelector selector =
+                new clsModuleEditorMissingItemSelector();
+
+            selector.TemplatesBifAvailable = true;
+
+            if (selector.SelectOnlyAvailableSource())
+            {
+                Console.WriteLine(
+                    selector.SelectedSource);
+            }
+        }
+
+        public static void Example_TrySelectMissingItemSource()
+        {
+            clsModuleEditorMissingItemSelector selector =
+                new clsModuleEditorMissingItemSelector();
+
+            bool selected = selector.TrySelectSource(
+                ModuleItemSource.UserPalette);
+
+            Console.WriteLine(selected);
+        }
+
+        public static void Example_MissingItemSelectionChanged()
+        {
+            clsModuleEditorMissingItemSelector selector =
+                new clsModuleEditorMissingItemSelector();
+
+            selector.SelectionChanged +=
+                delegate(object sender, EventArgs e)
+                {
+                    Console.WriteLine(
+                        selector.GetSelectedSourceName());
+                };
+
+            selector.UserPaletteAvailable = true;
+
+            selector.SelectUserPalette();
+
+            selector.CancelSelection();
+        }
+
+        #endregion
+
+        #region Orientation Mathematics
+
+        public static void Example_DegreesToRadians()
+        {
+            double radians =
+                clsModuleOrientation.DegreesToRadians(
+                    90.0);
+
+            Console.WriteLine(radians);
+        }
+
+        public static void Example_RadiansToDegrees()
+        {
+            double degrees =
+                clsModuleOrientation.RadiansToDegrees(
+                    Math.PI);
+
+            Console.WriteLine(degrees);
+        }
+
+        public static void Example_NormaliseOrientationAngle()
+        {
+            Console.WriteLine(
+                clsModuleOrientation.NormaliseDegrees(
+                    450.0));
+
+            Console.WriteLine(
+                clsModuleOrientation.NormaliseDegrees(
+                    -90.0));
+        }
+
+        public static void Example_AngleToOrientationVector()
+        {
+            float x;
+            float y;
+
+            clsModuleOrientation.AngleToOrientation(
+                90.0,
+                out x,
+                out y);
+
+            Console.WriteLine(x);
+            Console.WriteLine(y);
+        }
+
+        public static void Example_OrientationVectorToAngle()
+        {
+            double angle =
+                clsModuleOrientation.OrientationToAngle(
+                    1.0F,
+                    0.0F);
+
+            Console.WriteLine(angle);
+        }
+
+        public static void Example_NormaliseOrientationVector()
+        {
+            float x = 5.0F;
+            float y = 5.0F;
+
+            clsModuleOrientation.NormaliseOrientation(
+                ref x,
+                ref y);
+
+            Console.WriteLine(x);
+            Console.WriteLine(y);
+        }
+
+        public static void Example_ConvertDoorBearing()
+        {
+            float bearing =
+                clsModuleOrientation.AngleToDoorBearing(
+                    90.0);
+
+            double angle =
+                clsModuleOrientation.DoorBearingToAngle(
+                    bearing);
+
+            Console.WriteLine(bearing);
+            Console.WriteLine(angle);
+        }
+
+        public static void Example_ConvertPlaceableBearing()
+        {
+            float bearing =
+                clsModuleOrientation
+                    .AngleToPlaceableBearing(
+                        90.0);
+
+            double angle =
+                clsModuleOrientation
+                    .PlaceableBearingToAngle(
+                        bearing);
+
+            Console.WriteLine(bearing);
+            Console.WriteLine(angle);
+        }
+
+        public static void Example_ConvertSpawnPointBearing()
+        {
+            float bearing =
+                clsModuleOrientation
+                    .AngleToSpawnPointBearing(
+                        270.0);
+
+            Console.WriteLine(bearing);
+
+            Console.WriteLine(
+                clsModuleOrientation
+                    .SpawnPointBearingToAngle(
+                        bearing));
+        }
+
+        public static void Example_EulerToQuaternion()
+        {
+            GFFType16 quaternion =
+                clsModuleOrientation.EulerToQuaternion(
+                    15.0F,
+                    30.0F,
+                    90.0F);
+
+            Console.WriteLine(quaternion.W);
+            Console.WriteLine(quaternion.X);
+            Console.WriteLine(quaternion.Y);
+            Console.WriteLine(quaternion.Z);
+        }
+
+        public static void Example_QuaternionToEuler()
+        {
+            GFFType16 quaternion =
+                clsModuleOrientation.IdentityQuaternion();
+
+            GFFType17 angles =
+                clsModuleOrientation.QuaternionToEuler(
+                    quaternion);
+
+            Console.WriteLine(angles.X);
+            Console.WriteLine(angles.Y);
+            Console.WriteLine(angles.Z);
+        }
+
+        public static void Example_CompareCameraQuaternions()
+        {
+            GFFType16 first =
+                clsModuleOrientation.EulerToQuaternion(
+                    0.0F,
+                    0.0F,
+                    90.0F);
+
+            GFFType16 second =
+                clsModuleOrientation.EulerToQuaternion(
+                    0.0F,
+                    0.0F,
+                    450.0F);
+
+            Console.WriteLine(
+                clsModuleOrientation
+                    .AreEquivalentQuaternions(
+                        first,
+                        second));
+        }
+
+        #endregion
+
+        #region Module Item Editing
+
+        public static void Example_CreateModuleItemEditor()
+        {
+            clsModuleItemBaseEditor editor =
+                new clsModuleItemBaseEditor(
+                    ModuleItemType.Creature);
+
+            editor.ResRef = "n_sithsoldier";
+
+            editor.SetPosition(
+                10.0F,
+                20.0F,
+                0.0F);
+
+            Console.WriteLine(editor.EditorTitle);
+        }
+
+        public static void Example_GetSupportedModuleItemTypes()
+        {
+            foreach (ModuleItemType type
+                in clsModuleItemBaseEditor
+                    .GetSupportedItemTypes())
+            {
+                Console.WriteLine(
+                    (int)type + ": " + type);
+            }
+        }
+
+        public static void Example_ModuleItemCapabilities()
+        {
+            clsModuleItemBaseEditor editor =
+                new clsModuleItemBaseEditor(
+                    ModuleItemType.Door);
+
+            Console.WriteLine(editor.SupportsOrientation);
+            Console.WriteLine(editor.UsesScalarBearing);
+            Console.WriteLine(editor.SupportsLinkedTo);
+            Console.WriteLine(editor.SupportsSpawnPoints);
+        }
+
+        public static void Example_MoveModuleItem()
+        {
+            clsModuleItemBaseEditor editor =
+                new clsModuleItemBaseEditor(
+                    ModuleItemType.Placeable);
+
+            editor.SetPosition(
+                10.0F,
+                20.0F,
+                0.0F);
+
+            editor.Translate(
+                5.0F,
+                -2.0F,
+                1.0F);
+
+            Console.WriteLine(editor.XPosition);
+            Console.WriteLine(editor.YPosition);
+            Console.WriteLine(editor.ZPosition);
+        }
+
+        public static void Example_RotateModuleCreature()
+        {
+            clsModuleItemBaseEditor editor =
+                new clsModuleItemBaseEditor(
+                    ModuleItemType.Creature);
+
+            editor.XYAngle = 90.0F;
+
+            editor.Rotate(45.0);
+
+            Console.WriteLine(editor.XYAngle);
+            Console.WriteLine(editor.XOrientation);
+            Console.WriteLine(editor.YOrientation);
+        }
+
+        public static void Example_SetModuleDoorBearing()
+        {
+            clsModuleItemBaseEditor editor =
+                new clsModuleItemBaseEditor(
+                    ModuleItemType.Door);
+
+            editor.Bearing = (float)Math.PI;
+
+            Console.WriteLine(editor.XYAngle);
+            Console.WriteLine(editor.Bearing);
+        }
+
+        public static void Example_SetModulePlaceableBearing()
+        {
+            clsModuleItemBaseEditor editor =
+                new clsModuleItemBaseEditor(
+                    ModuleItemType.Placeable);
+
+            editor.SetBearing(
+                2044,
+                0.0F);
+
+            Console.WriteLine(editor.XYAngle);
+        }
+
+        public static void Example_ConfigureModuleTransition()
+        {
+            clsModuleItemBaseEditor editor =
+                new clsModuleItemBaseEditor(
+                    ModuleItemType.Door);
+
+            editor.ConfigureTransition(
+                "entry_door",
+                2,
+                "example_module",
+                "Enter the next area");
+
+            Console.WriteLine(editor.DoorLinkedTo);
+            Console.WriteLine(editor.DoorLinkedToModule);
+        }
+
+        public static void Example_DisableModuleTransitionEditing()
+        {
+            clsModuleItemBaseEditor editor =
+                new clsModuleItemBaseEditor(
+                    ModuleItemType.Door);
+
+            editor.DisableLinkedToFields();
+
+            Console.WriteLine(
+                editor.LinkedToFieldsEnabled);
+        }
+
+        public static void Example_GetModuleResourceInformation()
+        {
+            clsModuleItemBaseEditor editor =
+                new clsModuleItemBaseEditor(
+                    ModuleItemType.Creature);
+
+            editor.ResRef = "n_sithsoldier";
+
+            Console.WriteLine(editor.GetResourceExtension());
+            Console.WriteLine(editor.GetResourceFileName());
+            Console.WriteLine(editor.GetGITListName());
+        }
+
+        #endregion
+
+        #region Module Camera Editing
+
+        public static void Example_CreateModuleCamera()
+        {
+            clsModuleItemBaseEditor editor =
+                new clsModuleItemBaseEditor(
+                    ModuleItemType.Camera);
+
+            editor.ConfigureCamera(
+                1,
+                55.0F,
+                2.0F,
+                10.0F,
+                0.0F);
+
+            editor.SetPosition(
+                15.0F,
+                20.0F,
+                5.0F);
+
+            Console.WriteLine(editor.CameraID);
+        }
+
+        public static void Example_SetModuleCameraEulerAngles()
+        {
+            clsModuleItemBaseEditor editor =
+                new clsModuleItemBaseEditor(
+                    ModuleItemType.Camera);
+
+            editor.SetCameraEulerAngles(
+                15.0F,
+                0.0F,
+                90.0F);
+
+            GFFType16 quaternion =
+                editor.CameraOrientationQuat;
+
+            Console.WriteLine(quaternion.W);
+            Console.WriteLine(quaternion.X);
+            Console.WriteLine(quaternion.Y);
+            Console.WriteLine(quaternion.Z);
+        }
+
+        public static void Example_SetModuleCameraQuaternion()
+        {
+            clsModuleItemBaseEditor editor =
+                new clsModuleItemBaseEditor(
+                    ModuleItemType.Camera);
+
+            editor.CameraOrientationQuat =
+                clsModuleOrientation.IdentityQuaternion();
+
+            Console.WriteLine(editor.CameraOrientationX);
+            Console.WriteLine(editor.CameraOrientationY);
+            Console.WriteLine(editor.CameraOrientationZ);
+        }
+
+        public static void Example_RotateModuleCamera()
+        {
+            clsModuleItemBaseEditor editor =
+                new clsModuleItemBaseEditor(
+                    ModuleItemType.Camera);
+
+            editor.RotateCamera(
+                10.0F,
+                20.0F,
+                30.0F);
+
+            Console.WriteLine(editor.CameraOrientationX);
+            Console.WriteLine(editor.CameraOrientationY);
+            Console.WriteLine(editor.CameraOrientationZ);
+        }
+
+        #endregion
+
+        #region Encounter Spawn Points
+
+        public static void Example_CreateEncounterSpawnPoints()
+        {
+            clsModuleItemBaseEditor editor =
+                new clsModuleItemBaseEditor(
+                    ModuleItemType.Encounter);
+
+            editor.AddSpawnPoint(
+                10.0F,
+                20.0F,
+                0.0F,
+                0.0F);
+
+            editor.AddSpawnPointFromAngle(
+                15.0F,
+                25.0F,
+                0.0F,
+                90.0);
+
+            Console.WriteLine(editor.SpawnPointCount);
+        }
+
+        public static void Example_SelectEncounterSpawnPoint()
+        {
+            clsModuleItemBaseEditor editor =
+                new clsModuleItemBaseEditor(
+                    ModuleItemType.Encounter);
+
+            editor.AddSpawnPoint(
+                10.0F,
+                20.0F,
+                0.0F,
+                0.0F);
+
+            editor.SelectSpawnPoint(0);
+
+            GFFType16 point =
+                editor.SelectedSpawnPoint;
+
+            Console.WriteLine(point.X);
+            Console.WriteLine(point.Y);
+            Console.WriteLine(point.Z);
+            Console.WriteLine(point.W);
+        }
+
+        public static void Example_MoveEncounterSpawnPoint()
+        {
+            clsModuleItemBaseEditor editor =
+                new clsModuleItemBaseEditor(
+                    ModuleItemType.Encounter);
+
+            int index = editor.AddSpawnPoint(
+                0.0F,
+                0.0F,
+                0.0F,
+                0.0F);
+
+            editor.SetSpawnPointPosition(
+                index,
+                10.0F,
+                20.0F,
+                1.0F);
+
+            editor.TranslateSpawnPoint(
+                index,
+                5.0F,
+                0.0F,
+                0.0F);
+
+            Console.WriteLine(
+                editor.GetSpawnPoint(index).X);
+        }
+
+        public static void Example_RotateEncounterSpawnPoint()
+        {
+            clsModuleItemBaseEditor editor =
+                new clsModuleItemBaseEditor(
+                    ModuleItemType.Encounter);
+
+            editor.AddSpawnPoint(
+                0.0F,
+                0.0F,
+                0.0F,
+                0.0F);
+
+            editor.SelectSpawnPoint(0);
+
+            editor.SpawnPointXYAngle = 270.0F;
+
+            Console.WriteLine(editor.SpawnPointBearing);
+
+            Console.WriteLine(
+                editor.GetSpawnPoint(0).W);
+        }
+
+        public static void Example_DuplicateEncounterSpawnPoint()
+        {
+            clsModuleItemBaseEditor editor =
+                new clsModuleItemBaseEditor(
+                    ModuleItemType.Encounter);
+
+            int index = editor.AddSpawnPoint(
+                10.0F,
+                20.0F,
+                0.0F,
+                0.0F);
+
+            int duplicate =
+                editor.DuplicateSpawnPoint(index);
+
+            editor.TranslateSpawnPoint(
+                duplicate,
+                5.0F,
+                5.0F,
+                0.0F);
+
+            Console.WriteLine(editor.SpawnPointCount);
+        }
+
+        #endregion
+
+        #region Validation And Testing
+
+        public static void Example_ValidateModuleItem()
+        {
+            clsModuleItemBaseEditor editor =
+                new clsModuleItemBaseEditor(
+                    ModuleItemType.Creature);
+
+            editor.ResRef = "n_sithsoldier";
+
+            foreach (string error
+                in editor.GetValidationErrors())
+            {
+                Console.WriteLine(error);
+            }
+
+            Console.WriteLine(editor.IsValid);
+        }
+
+        public static void Test_ModuleOrientationRoundTrip()
+        {
+            for (int angle = 0; angle < 360; angle++)
+            {
+                float x;
+                float y;
+
+                clsModuleOrientation.AngleToOrientation(
+                    angle,
+                    out x,
+                    out y);
+
+                double result =
+                    clsModuleOrientation.OrientationToAngle(
+                        x,
+                        y);
+
+                double difference = Math.Abs(
+                    clsModuleOrientation
+                        .NormaliseSignedDegrees(
+                            result - angle));
+
+                if (difference > 0.001)
+                {
+                    throw new InvalidOperationException(
+                        "Orientation round-trip failed.");
+                }
+            }
+
+            Console.WriteLine(
+                "Orientation round-trip test passed.");
+        }
+
+        #endregion
+
+        #endregion
+
+        #region Model Preview, Extraction and Map Status Systems
+
+        #region Model Extraction Options
+
+        public static clsMdlOpsSwitches CreateModelExtractionOptions()
+        {
+            clsMdlOpsSwitches options =
+                new clsMdlOpsSwitches(
+                    "c_bantha",
+                    25,
+                    @"C:\Exports\Models");
+
+            options.SelectAsciiOutput();
+
+            options.ExtractAnimations = true;
+            options.ConvertSkin = true;
+            options.ExportTextures = true;
+            options.KeepIntermediateFiles = false;
+
+            return options;
+        }
+
+        public static clsMdlOpsSwitches CreateBinaryModelOptions()
+        {
+            clsMdlOpsSwitches options =
+                new clsMdlOpsSwitches(
+                    "c_bantha",
+                    1,
+                    @"C:\Exports\Binary");
+
+            options.SelectBinaryOutput();
+
+            return options;
+        }
+
+        public static void ConfigureModelExtractionCount()
+        {
+            clsMdlOpsSwitches options =
+                new clsMdlOpsSwitches("c_bantha", 100);
+
+            options.NumberToExtract = 25;
+
+            Console.WriteLine(options.NumberToExtract);
+            Console.WriteLine(options.RemainingModelCount);
+        }
+
+        public static void SelectAllModelsForExtraction()
+        {
+            clsMdlOpsSwitches options =
+                new clsMdlOpsSwitches("c_bantha", 100);
+
+            options.SelectAllModels();
+
+            Console.WriteLine(options.ExtractAllModels);
+        }
+
+        public static void SelectSingleModelForExtraction()
+        {
+            clsMdlOpsSwitches options =
+                new clsMdlOpsSwitches("c_bantha", 100);
+
+            options.SelectSingleModel();
+
+            Console.WriteLine(options.NumberToExtract);
+        }
+
+        public static void ConfigureModelConversion()
+        {
+            clsMdlOpsSwitches options =
+                new clsMdlOpsSwitches();
+
+            options.ConfigureConversion(
+                true,
+                true,
+                true,
+                false);
+
+            Console.WriteLine(options.GetInformation());
+        }
+
+        public static void ConfigureModelAlignmentExport()
+        {
+            clsMdlOpsSwitches options =
+                new clsMdlOpsSwitches();
+
+            options.ExportMdlAlignData = true;
+
+            Console.WriteLine(options.ExportMdlAlignData);
+            Console.WriteLine(options.MdlAlignDataOnly);
+        }
+
+        public static void ConfigureAlignmentDataOnly()
+        {
+            clsMdlOpsSwitches options =
+                new clsMdlOpsSwitches();
+
+            options.MdlAlignDataOnly = true;
+
+            Console.WriteLine(options.MdlAlignDataOnly);
+        }
+
+        public static void CreateModelExtractionDirectory()
+        {
+            clsMdlOpsSwitches options =
+                new clsMdlOpsSwitches();
+
+            options.ModelExtractionPath =
+                @"C:\Exports\Models";
+
+            options.EnsureExtractionDirectory();
+        }
+
+        public static void GetModelOutputPaths()
+        {
+            clsMdlOpsSwitches options =
+                new clsMdlOpsSwitches(
+                    "c_bantha",
+                    1,
+                    @"C:\Exports\Models");
+
+            Console.WriteLine(options.GetMdlOutputPath());
+            Console.WriteLine(options.GetMdxOutputPath());
+        }
+
+        public static void CloneModelExtractionOptions()
+        {
+            clsMdlOpsSwitches original =
+                CreateModelExtractionOptions();
+
+            clsMdlOpsSwitches copy = original.Clone();
+
+            copy.SelectBinaryOutput();
+
+            Console.WriteLine(original.OutputFormat);
+            Console.WriteLine(copy.OutputFormat);
+        }
+
+        public static void ValidateModelExtractionOptions()
+        {
+            clsMdlOpsSwitches options =
+                CreateModelExtractionOptions();
+
+            options.Validate();
+        }
+
+        public static void ResetModelExtractionOptions()
+        {
+            clsMdlOpsSwitches options =
+                CreateModelExtractionOptions();
+
+            options.Reset();
+
+            Console.WriteLine(options.GetInformation());
+        }
+
+        public static void TestBinaryModelOptions()
+        {
+            clsMdlOpsSwitches options =
+                CreateModelExtractionOptions();
+
+            options.SelectBinaryOutput();
+
+            if (options.RequiresMdlOps ||
+                options.ExtractAnimations ||
+                options.ConvertSkin ||
+                options.ExportTextures ||
+                !options.KeepIntermediateFiles)
+            {
+                throw new InvalidOperationException(
+                    "Binary model options test failed.");
+            }
+        }
+
+        #endregion
+
+        #region Map Information Status
+
+        public static clsMapInfoStatus CreateMapStatus()
+        {
+            return new clsMapInfoStatus(
+                @"C:\Odyssey");
+        }
+
+        public static clsMapInfoStatus LoadMapStatus()
+        {
+            clsMapInfoStatus status =
+                CreateMapStatus();
+
+            // Only load a trusted legacy MapInfo.bfd file.
+            status.LoadMapInfo();
+
+            return status;
+        }
+
+        public static void LoadMapStatusFromFile()
+        {
+            clsMapInfoStatus status =
+                new clsMapInfoStatus(@"C:\Odyssey");
+
+            status.LoadMapInfo(
+                @"C:\Odyssey\MapInfo.bfd");
+
+            Console.WriteLine(status.GetInformation());
+        }
+
+        public static void ConfigureCustomMapsDirectory()
+        {
+            clsMapInfoStatus status =
+                CreateMapStatus();
+
+            status.MapsPath =
+                @"D:\OdysseyResources\Maps";
+
+            Console.WriteLine(status.MapsPath);
+        }
+
+        public static void RefreshMapStatus()
+        {
+            clsMapInfoStatus status =
+                LoadMapStatus();
+
+            status.RefreshStatus();
+
+            Console.WriteLine(status.MapCount);
+        }
+
+        public static void EnumerateMapStatusEntries()
+        {
+            clsMapInfoStatus status =
+                LoadMapStatus();
+
+            foreach (MapStatusEntry entry in status.GetEntries())
+            {
+                Console.WriteLine(entry.ToString());
+            }
+        }
+
+        public static void GetAvailableMaps()
+        {
+            clsMapInfoStatus status =
+                LoadMapStatus();
+
+            foreach (MapStatusEntry entry in
+                status.GetAvailableMaps())
+            {
+                Console.WriteLine(entry.MapName);
+            }
+        }
+
+        public static void GetMissingMaps()
+        {
+            clsMapInfoStatus status =
+                LoadMapStatus();
+
+            foreach (MapStatusEntry entry in
+                status.GetMissingMaps())
+            {
+                Console.WriteLine(entry.MapName);
+            }
+        }
+
+        public static void GetUnsupportedMaps()
+        {
+            clsMapInfoStatus status =
+                LoadMapStatus();
+
+            foreach (MapStatusEntry entry in
+                status.GetUnsupportedMaps())
+            {
+                Console.WriteLine(entry.MapName);
+            }
+        }
+
+        public static void SearchModuleMaps()
+        {
+            clsMapInfoStatus status =
+                LoadMapStatus();
+
+            foreach (MapStatusEntry entry in
+                status.SearchMaps("Taris"))
+            {
+                Console.WriteLine(entry.ToString());
+            }
+        }
+
+        public static void GetSpecificMapStatus()
+        {
+            clsMapInfoStatus status =
+                LoadMapStatus();
+
+            MapStatusEntry entry =
+                status.GetMap("tar_m02aa");
+
+            if (entry != null)
+            {
+                Console.WriteLine(entry.ModuleName);
+                Console.WriteLine(entry.SmallMapStatusText);
+                Console.WriteLine(entry.LargeMapStatusText);
+            }
+        }
+
+        public static void CheckSmallMapAvailability()
+        {
+            clsMapInfoStatus status =
+                LoadMapStatus();
+
+            bool available =
+                status.IsSmallMapAvailable("tar_m02aa");
+
+            Console.WriteLine(available);
+        }
+
+        public static void CheckLargeMapAvailability()
+        {
+            clsMapInfoStatus status =
+                LoadMapStatus();
+
+            bool available =
+                status.IsLargeMapAvailable("tar_m02aa");
+
+            Console.WriteLine(available);
+        }
+
+        public static void GetMapFilePaths()
+        {
+            clsMapInfoStatus status =
+                CreateMapStatus();
+
+            Console.WriteLine(
+                status.GetSmallMapPath("tar_m02aa"));
+
+            Console.WriteLine(
+                status.GetLargeMapPath("tar_m02aa"));
+        }
+
+        public static void EnumerateMissingMapFiles()
+        {
+            clsMapInfoStatus status =
+                LoadMapStatus();
+
+            foreach (string filePath in
+                status.GetMissingFilePaths())
+            {
+                Console.WriteLine(filePath);
+            }
+        }
+
+        public static DataTable BuildMapStatusDataTable()
+        {
+            clsMapInfoStatus status =
+                LoadMapStatus();
+
+            return status.BuildDataTable();
+        }
+
+        public static DataView BuildMapStatusDataView()
+        {
+            clsMapInfoStatus status =
+                LoadMapStatus();
+
+            return status.BuildDataView();
+        }
+
+        public static void GetMapStatusStatistics()
+        {
+            clsMapInfoStatus status =
+                LoadMapStatus();
+
+            Console.WriteLine(status.MapCount);
+            Console.WriteLine(status.AvailableMapCount);
+            Console.WriteLine(status.MissingMapCount);
+            Console.WriteLine(status.UnsupportedMapCount);
+
+            Console.WriteLine(
+                status.AvailableSmallMapCount);
+
+            Console.WriteLine(
+                status.AvailableLargeMapCount);
+        }
+
+        public static void ExportMapStatusReport()
+        {
+            clsMapInfoStatus status =
+                LoadMapStatus();
+
+            status.ExportInformation(
+                @"C:\Odyssey\MapStatus.txt");
+        }
+
+        public static void HandleMapStatusEvents()
+        {
+            clsMapInfoStatus status =
+                CreateMapStatus();
+
+            status.MapInfoLoaded +=
+                delegate(object sender, EventArgs args)
+                {
+                    Console.WriteLine("Map information loaded.");
+                };
+
+            status.StatusRefreshed +=
+                delegate(object sender, EventArgs args)
+                {
+                    Console.WriteLine("Map status refreshed.");
+                };
+
+            status.LoadMapInfo();
+        }
+
+        #endregion
+
+        #region Model Preview Configuration
+
+        public static clsMDLPreview CreateModelPreview()
+        {
+            return new clsMDLPreview(
+                @"C:\Exports\Models",
+                "c_bantha");
+        }
+
+        public static clsMDLPreview CreateControlledModelPreview(
+            IModelPreviewController controller)
+        {
+            return new clsMDLPreview(
+                @"C:\Exports\Models",
+                "c_bantha",
+                controller);
+        }
+
+        public static void ConfigureModelPreviewSoundPlayer(
+            clsMDLPreview preview,
+            IModelPreviewSoundPlayer player)
+        {
+            preview.SetSoundPlayer(player, false);
+        }
+
+        public static void ConfigureOwnedPreviewSoundPlayer(
+            clsMDLPreview preview,
+            IModelPreviewSoundPlayer player)
+        {
+            preview.SetSoundPlayer(player, true);
+        }
+
+        public static void ConfigurePreviewTalkTable(
+            clsMDLPreview preview,
+            Func<int, string> stringReader,
+            Func<int, string> soundReader)
+        {
+            preview.ConfigureTalkTableReaders(
+                stringReader,
+                soundReader);
+        }
+
+        public static void ConfigureKotorModelAudio(
+            clsMDLPreview preview,
+            Func<string, int, byte[]> reader)
+        {
+            preview.ConfigureAudio(
+                0,
+                "c_bantha",
+                reader);
+        }
+
+        public static void ConfigureKotor2ModelAudio(
+            clsMDLPreview preview,
+            Func<string, int, byte[]> reader)
+        {
+            preview.ConfigureAudio(
+                1,
+                "c_bantha",
+                reader);
+        }
+
+        public static void ConfigureCompleteModelAudio(
+            clsMDLPreview preview,
+            Func<string, int, byte[]> resourceReader,
+            Func<int, string> tlkStringReader,
+            Func<int, string> tlkSoundReader)
+        {
+            preview.ConfigureAudio(
+                0,
+                "c_bantha",
+                resourceReader,
+                tlkStringReader,
+                tlkSoundReader);
+        }
+
+        public static void DetectModelAudioCategory(
+            clsMDLPreview preview)
+        {
+            ModelAudioCategory category =
+                preview.DetectAudioCategory();
+
+            Console.WriteLine(category);
+        }
+
+        #endregion
+
+        #region Model Audio Categories
+
+        public static void BrowseCreatureSoundsets(
+            clsMDLPreview preview)
+        {
+            preview.AudioCategory =
+                ModelAudioCategory.CreatureSoundsets;
+        }
+
+        public static void BrowseDoorAudio(
+            clsMDLPreview preview)
+        {
+            preview.AudioCategory =
+                ModelAudioCategory.Doors;
+        }
+
+        public static void BrowsePlaceableAudio(
+            clsMDLPreview preview)
+        {
+            preview.AudioCategory =
+                ModelAudioCategory.Placeables;
+        }
+
+        public static void BrowseWeaponAudio(
+            clsMDLPreview preview)
+        {
+            preview.AudioCategory =
+                ModelAudioCategory.ItemsAndWeapons;
+        }
+
+        public static void BrowseAmbientAudio(
+            clsMDLPreview preview)
+        {
+            preview.AudioCategory =
+                ModelAudioCategory.AmbientAudio;
+        }
+
+        public static void BrowseGuiAudio(
+            clsMDLPreview preview)
+        {
+            preview.AudioCategory =
+                ModelAudioCategory.GuiSounds;
+        }
+
+        public static void EnumerateModelAudioGroups(
+            clsMDLPreview preview)
+        {
+            foreach (ModelAudioGroup group in
+                preview.GetAudioGroups())
+            {
+                Console.WriteLine(group.ToString());
+            }
+        }
+
+        public static void SearchModelAudioGroups(
+            clsMDLPreview preview)
+        {
+            foreach (ModelAudioGroup group in
+                preview.SearchAudioGroups("door"))
+            {
+                Console.WriteLine(group.ToString());
+            }
+        }
+
+        public static void SelectSuggestedModelAudio(
+            clsMDLPreview preview)
+        {
+            bool selected =
+                preview.SelectSuggestedAudioGroup();
+
+            Console.WriteLine(selected);
+        }
+
+        public static void SelectFirstModelAudioGroup(
+            clsMDLPreview preview)
+        {
+            if (preview.AudioGroupCount > 0)
+            {
+                preview.SelectAudioGroup(0);
+            }
+        }
+
+        public static void SelectModelSoundsetByResRef(
+            clsMDLPreview preview,
+            string resRef)
+        {
+            preview.AudioCategory =
+                ModelAudioCategory.CreatureSoundsets;
+
+            bool selected =
+                preview.SelectAudioGroup(resRef);
+
+            Console.WriteLine(selected);
+        }
+
+        public static void EnumerateModelAudioEvents(
+            clsMDLPreview preview)
+        {
+            foreach (ModelAudioEvent item in
+                preview.GetAudioEvents())
+            {
+                Console.WriteLine(item.ToString());
+            }
+        }
+
+        public static void EnumerateAvailableAudioEvents(
+            clsMDLPreview preview)
+        {
+            foreach (ModelAudioEvent item in
+                preview.GetAvailableAudioEvents())
+            {
+                Console.WriteLine(item.ResRef);
+            }
+        }
+
+        public static void SelectBattlecryAudio(
+            clsMDLPreview preview)
+        {
+            preview.SelectAudioEvent("Battlecry 1");
+        }
+
+        public static void ClearModelAudioCache(
+            clsMDLPreview preview)
+        {
+            preview.ClearAudioTableCache();
+
+            preview.LoadAudioCategory();
+        }
+
+        #endregion
+
+        #region Soundset Resources
+
+        public static void EnumerateSoundsetLabels()
+        {
+            foreach (string label in
+                clsMDLPreview.GetSoundsetLabels())
+            {
+                Console.WriteLine(label);
+            }
+        }
+
+        public static void ValidateAudioResourceName()
+        {
+            bool valid =
+                clsMDLPreview.IsValidAudioName(
+                    "n_bastila_bat1");
+
+            Console.WriteLine(valid);
+        }
+
+        public static void ReadSoundsetAudioEvents(
+            string ssfPath,
+            Func<int, string> soundReader)
+        {
+            byte[] bytes = File.ReadAllBytes(ssfPath);
+
+            ModelAudioEvent[] events =
+                clsMDLPreview.ReadSoundsetEvents(
+                    bytes,
+                    soundReader);
+
+            foreach (ModelAudioEvent item in events)
+            {
+                Console.WriteLine(item.ToString());
+            }
+        }
+
+        public static void ConfigureStandaloneSoundsets(
+            clsMDLPreview preview,
+            string soundsetTablePath,
+            Func<string, byte[]> ssfReader,
+            Func<int, string> tlkSoundReader)
+        {
+            preview.ConfigureTalkTableReaders(
+                null,
+                tlkSoundReader);
+
+            preview.ConfigureSoundsets(
+                0,
+                "c_bantha",
+                File.ReadAllBytes(soundsetTablePath),
+                ssfReader);
+        }
+
+        #endregion
+
+        #region Model Preview Audio Playback
+
+        public static void PlayModelPreviewAudio(
+            clsMDLPreview preview)
+        {
+            if (preview.CanPlaySound)
+            {
+                preview.PlayPreviewSound();
+            }
+        }
+
+        public static void StopModelPreviewAudio(
+            clsMDLPreview preview)
+        {
+            preview.StopPreviewSound();
+        }
+
+        public static void PauseModelPreviewAudio(
+            clsMDLPreview preview)
+        {
+            preview.PausePreviewSound();
+        }
+
+        public static void ResumeModelPreviewAudio(
+            clsMDLPreview preview)
+        {
+            preview.ResumePreviewSound();
+        }
+
+        public static void LoopModelPreviewAudio(
+            clsMDLPreview preview)
+        {
+            preview.SoundWithClip = false;
+            preview.SoundLoop = true;
+
+            preview.PlayPreviewSound();
+        }
+
+        public static void LinkAudioToAnimation(
+            clsMDLPreview preview)
+        {
+            preview.SoundWithClip = true;
+        }
+
+        public static void NotifyAnimationSelected(
+            clsMDLPreview preview)
+        {
+            preview.HandleAnimationPlaybackChanged(
+                "select",
+                true);
+        }
+
+        public static void NotifyAnimationLooped(
+            clsMDLPreview preview)
+        {
+            preview.HandleAnimationPlaybackChanged(
+                "loop",
+                true);
+        }
+
+        public static void NotifyAnimationPaused(
+            clsMDLPreview preview)
+        {
+            preview.HandleAnimationPlaybackChanged(
+                "toggle",
+                false);
+        }
+
+        public static void NotifyAnimationResumed(
+            clsMDLPreview preview)
+        {
+            preview.HandleAnimationPlaybackChanged(
+                "toggle",
+                true);
+        }
+
+        public static void NotifyAnimationStopped(
+            clsMDLPreview preview)
+        {
+            preview.HandleAnimationPlaybackChanged(
+                "stop",
+                false);
+        }
+
+        public static void NotifyAnimationSeek(
+            clsMDLPreview preview)
+        {
+            preview.HandleAnimationPlaybackChanged(
+                "seek",
+                false);
+        }
+
+        public static void NotifyPreviewSoundFinished(
+            clsMDLPreview preview)
+        {
+            preview.NotifySoundFinished();
+        }
+
+        #endregion
+
+        #region Model Preview Lifecycle
+
+        public static void ShowModelPreviewLoading(
+            clsMDLPreview preview)
+        {
+            preview.ShowLoading("c_bantha");
+        }
+
+        public static void ShowModelPreviewError(
+            clsMDLPreview preview)
+        {
+            preview.ShowLoadError(
+                "The model could not be loaded.");
+        }
+
+        public static void CancelModelPreviewLoading(
+            clsMDLPreview preview)
+        {
+            preview.CancelLoading();
+        }
+
+        public static void ReplacePreviewModel(
+            clsMDLPreview preview)
+        {
+            preview.ReplaceModel(
+                @"C:\Exports\Models",
+                "c_rancor");
+        }
+
+        public static void NotifyPreviewModelLoaded(
+            clsMDLPreview preview)
+        {
+            preview.NotifyModelLoaded();
+        }
+
+        public static void GetModelPreviewInformation(
+            clsMDLPreview preview)
+        {
+            Console.WriteLine(preview.GetInformation());
+        }
+
+        public static void RegisterSendToMaxHandler(
+            clsMDLPreview preview)
+        {
+            preview.SendToMax +=
+                delegate(bool includeAnimations)
+                {
+                    Console.WriteLine(
+                        "Export requested for " +
+                        preview.ModelName);
+
+                    Console.WriteLine(
+                        "Include animations: " +
+                        includeAnimations);
+                };
+        }
+
+        public static void SendPreviewModelToMax(
+            clsMDLPreview preview)
+        {
+            if (preview.CanSendToMax)
+            {
+                preview.RequestSendToMax(false);
+            }
+        }
+
+        public static void SendAnimatedModelToMax(
+            clsMDLPreview preview)
+        {
+            if (preview.CanSendToMax)
+            {
+                preview.RequestSendToMax(true);
+            }
+        }
+
+        public static void RegisterModelPreviewEvents(
+            clsMDLPreview preview)
+        {
+            preview.StatusChanged +=
+                delegate(object sender, EventArgs args)
+                {
+                    Console.WriteLine(preview.Status);
+                };
+
+            preview.AudioGroupsChanged +=
+                delegate(object sender, EventArgs args)
+                {
+                    Console.WriteLine(
+                        "Groups: " + preview.AudioGroupCount);
+                };
+
+            preview.AudioSelectionChanged +=
+                delegate(object sender, EventArgs args)
+                {
+                    Console.WriteLine(
+                        "Events: " + preview.AudioEventCount);
+                };
+
+            preview.ModelChanged +=
+                delegate(object sender, EventArgs args)
+                {
+                    Console.WriteLine(preview.ModelName);
+                };
+        }
+
+        public static Task PrepareModelPreviewClose(
+            clsMDLPreview preview)
+        {
+            return preview.PrepareForCloseAsync();
+        }
+
+        public static Task CloseAndDisposeModelPreview(
+            clsMDLPreview preview)
+        {
+            return preview.PrepareForCloseAsync()
+                .ContinueWith(
+                    delegate(Task task)
+                    {
+                        if (task.IsCanceled)
+                        {
+                            throw new TaskCanceledException(task);
+                        }
+
+                        if (task.IsFaulted)
+                        {
+                            throw task.Exception;
+                        }
+
+                        preview.Dispose();
+                    },
+                    TaskScheduler.Default);
+        }
+
+        #endregion
+
+        #endregion
+
+        #region Map Information Serialization Migration
+
+        public static MyMapInfoSurrogate CreateMapInfoSurrogate()
+        {
+            return new MyMapInfoSurrogate(
+                typeof(MapInfo).Assembly);
+        }
+
+        public static BinaryFormatter CreateMapInfoMigrationFormatter()
+        {
+            return clsMapInfoStatus.CreateMapInfoFormatter(
+                typeof(MapInfo));
+        }
+
+        public static bool CanMigrateMapInfoType()
+        {
+            MyMapInfoSurrogate surrogate =
+                new MyMapInfoSurrogate(
+                    typeof(MapInfo).Assembly);
+
+            ISurrogateSelector selector;
+
+            ISerializationSurrogate result =
+                surrogate.GetSurrogate(
+                    typeof(MapInfo),
+                    new StreamingContext(
+                        StreamingContextStates.All),
+                    out selector);
+
+            return result != null &&
+                   selector == surrogate;
+        }
+
+        public static string GetMapInfoMigrationAssembly()
+        {
+            MyMapInfoSurrogate surrogate =
+                new MyMapInfoSurrogate(
+                    typeof(MapInfo).Assembly);
+
+            return surrogate.AssemblyToMigrate.FullName;
+        }
+
+        public static MapInfo DeserializeTrustedMapInfoFile(
+            string filePath)
+        {
+            if (String.IsNullOrWhiteSpace(filePath))
+            {
+                throw new ArgumentException(
+                    "A map information file path is required.",
+                    "filePath");
+            }
+
+            BinaryFormatter formatter =
+                clsMapInfoStatus.CreateMapInfoFormatter(
+                    typeof(MapInfo));
+
+            using (FileStream stream = File.OpenRead(filePath))
+            {
+                return (MapInfo)formatter.Deserialize(stream);
+            }
+        }
+
+        #endregion
+
+        #region Main Application System
+
+        public static void Example_InitializeOdyssey()
+        {
+            using (clsMain main = new clsMain())
+            {
+                OdysseyInitializationResult result =
+                    main.Initialize();
+
+                Console.WriteLine(
+                    result.HasAnyGame);
+            }
+        }
+
+        public static void Example_InitializeOdysseyWithPaths()
+        {
+            Options options = new Options();
+
+            options.defaultKotORLocation =
+                KotorDirectory;
+
+            options.defaultKotORLocation2 =
+                Kotor2Directory;
+
+            using (clsMain main = new clsMain())
+            {
+                Console.WriteLine(
+                    main.Initialize(options).HasAnyGame);
+            }
+        }
+
+        public static void Example_GetOdysseyGameResource()
+        {
+            using (clsMain main = new clsMain())
+            {
+                main.Initialize();
+
+                byte[] data = main.GetGameResource(
+                    0,
+                    "appearance",
+                    "2da");
+
+                if (data != null)
+                {
+                    Console.WriteLine(data.Length);
+                }
+            }
+        }
+
+        public static void Example_GetOdysseyResourceType()
+        {
+            Console.WriteLine(
+                clsMain.GetIDForRsrcType("utc"));
+
+            Console.WriteLine(
+                clsMain.GetRsrcTypeForID(2027));
+        }
+
+        public static void Example_ListOdysseyKeyResources()
+        {
+            using (clsMain main = new clsMain())
+            {
+                main.Initialize();
+
+                OdysseyGameContext game =
+                    main.GetGame(0);
+
+                foreach (clsResourceCatalog.Entry entry
+                    in main.Resources.Catalog.ReadKey(game))
+                {
+                    Console.WriteLine(entry.FileName);
+                }
+            }
+        }
+
+        public static void Example_ExtractOdysseyArchive(
+            string archivePath,
+            string outputDirectory)
+        {
+            using (clsMain main = new clsMain())
+            {
+                main.Initialize();
+
+                main.Extractor.ExtractArchive(
+                    archivePath,
+                    outputDirectory,
+                    null,
+                    false,
+                    CancellationToken.None,
+                    delegate(int count, string path)
+                    {
+                        Console.WriteLine(path);
+                    });
+            }
+        }
+
+        public static void Example_ExtractOdysseyTemplates(
+            string archivePath,
+            string outputDirectory)
+        {
+            using (clsMain main = new clsMain())
+            {
+                main.Initialize();
+
+                main.Extractor.ExtractArchive(
+                    archivePath,
+                    outputDirectory,
+                    new int[]
+            {
+                2027,
+                2025
+            },
+                    false,
+                    CancellationToken.None,
+                    null);
+            }
+        }
+
+        #endregion
+
+        #region Model Mathematics Examples
+
+        public static void Example_ModelVector2()
+        {
+            ModelVector2 uv = new ModelVector2(0.5, 0.75);
+
+            Console.WriteLine(uv.X);
+            Console.WriteLine(uv.Y);
+        }
+
+        public static void Example_ModelVector3()
+        {
+            ModelVector3 position = new ModelVector3(10, 20, 30);
+
+            Console.WriteLine(position.Length);
+        }
+
+        public static void Example_ModelVector4()
+        {
+            ModelVector4 value = new ModelVector4(1, 2, 3, 4);
+
+            Console.WriteLine(value.Length);
+        }
+
+        public static void Example_NormalizeModelVector()
+        {
+            ModelVector3 direction = new ModelVector3(10, 20, 30);
+
+            ModelVector3 normalized = direction.Normalized();
+
+            Console.WriteLine(normalized.Length);
+        }
+
+        public static void Example_ModelVectorDistance()
+        {
+            ModelVector3 a = new ModelVector3(0, 0, 0);
+            ModelVector3 b = new ModelVector3(10, 10, 10);
+
+            Console.WriteLine(ModelVector3.Distance(a, b));
+        }
+
+        public static void Example_ModelVectorDotProduct()
+        {
+            double result = ModelVector3.Dot(
+                ModelVector3.UnitX,
+                ModelVector3.UnitY);
+
+            Console.WriteLine(result);
+        }
+
+        public static void Example_ModelVectorCrossProduct()
+        {
+            ModelVector3 result = ModelVector3.Cross(
+                ModelVector3.UnitX,
+                ModelVector3.UnitY);
+
+            Console.WriteLine(result.Z);
+        }
+
+        public static void Example_ModelVectorInterpolation()
+        {
+            ModelVector3 a = ModelVector3.Zero;
+            ModelVector3 b = new ModelVector3(100, 100, 100);
+
+            ModelVector3 result = ModelVector3.Lerp(a, b, 0.5);
+
+            Console.WriteLine(result.X);
+        }
+
+        public static void Example_ModelQuaternionAxisAngle()
+        {
+            ModelQuaternion rotation =
+                ModelQuaternion.FromAxisAngle(
+                    ModelVector3.UnitZ,
+                    System.Math.PI / 2.0);
+
+            Console.WriteLine(rotation.W);
+        }
+
+        public static void Example_ModelQuaternionRotation()
+        {
+            ModelQuaternion rotation =
+                ModelQuaternion.FromAxisAngle(
+                    ModelVector3.UnitZ,
+                    System.Math.PI / 2.0);
+
+            ModelVector3 result =
+                rotation.Rotate(ModelVector3.UnitX);
+
+            Console.WriteLine(result.X);
+            Console.WriteLine(result.Y);
+            Console.WriteLine(result.Z);
+        }
+
+        public static void Example_ModelQuaternionInterpolation()
+        {
+            ModelQuaternion a = ModelQuaternion.Identity;
+
+            ModelQuaternion b =
+                ModelQuaternion.FromAxisAngle(
+                    ModelVector3.UnitZ,
+                    System.Math.PI);
+
+            ModelQuaternion result =
+                ModelQuaternion.Slerp(a, b, 0.5);
+
+            Console.WriteLine(result.W);
+        }
+
+        public static void Example_ModelQuaternionInverse()
+        {
+            ModelQuaternion rotation =
+                ModelQuaternion.FromAxisAngle(
+                    ModelVector3.UnitX,
+                    System.Math.PI / 4.0);
+
+            ModelQuaternion inverse = rotation.Inverse();
+
+            ModelQuaternion identity = rotation * inverse;
+
+            Console.WriteLine(identity.W);
+        }
+
+        public static void Example_ModelTranslationMatrix()
+        {
+            ModelMatrix4x4 matrix =
+                ModelMatrix4x4.CreateTranslation(
+                    new ModelVector3(10, 20, 30));
+
+            ModelVector3 result =
+                matrix.TransformPoint(ModelVector3.Zero);
+
+            Console.WriteLine(result.X);
+            Console.WriteLine(result.Y);
+            Console.WriteLine(result.Z);
+        }
+
+        public static void Example_ModelScaleMatrix()
+        {
+            ModelMatrix4x4 matrix =
+                ModelMatrix4x4.CreateScale(
+                    new ModelVector3(2, 2, 2));
+
+            ModelVector3 result =
+                matrix.TransformPoint(
+                    new ModelVector3(1, 1, 1));
+
+            Console.WriteLine(result.X);
+        }
+
+        public static void Example_ModelRotationMatrix()
+        {
+            ModelQuaternion rotation =
+                ModelQuaternion.FromAxisAngle(
+                    ModelVector3.UnitZ,
+                    System.Math.PI / 2.0);
+
+            ModelMatrix4x4 matrix =
+                ModelMatrix4x4.CreateRotation(rotation);
+
+            ModelVector3 result =
+                matrix.TransformPoint(ModelVector3.UnitX);
+
+            Console.WriteLine(result.Y);
+        }
+
+        public static void Example_ModelTransform()
+        {
+            ModelTransform transform = new ModelTransform(
+                new ModelVector3(10, 20, 30),
+                ModelQuaternion.Identity,
+                1.0);
+
+            ModelVector3 result =
+                transform.TransformPoint(ModelVector3.Zero);
+
+            Console.WriteLine(result.X);
+        }
+
+        public static void Example_ModelTransformHierarchy()
+        {
+            ModelTransform parent = new ModelTransform(
+                new ModelVector3(10, 0, 0),
+                ModelQuaternion.Identity,
+                1.0);
+
+            ModelTransform child = new ModelTransform(
+                new ModelVector3(5, 0, 0),
+                ModelQuaternion.Identity,
+                1.0);
+
+            ModelMatrix4x4 world =
+                ModelTransform.Combine(parent, child);
+
+            ModelVector3 position =
+                world.TransformPoint(ModelVector3.Zero);
+
+            Console.WriteLine(position.X);
+        }
+
+        public static void Example_ModelTransformInterpolation()
+        {
+            ModelTransform start = ModelTransform.Identity;
+
+            ModelTransform end = new ModelTransform(
+                new ModelVector3(100, 0, 0),
+                ModelQuaternion.Identity,
+                2.0);
+
+            ModelTransform result =
+                ModelTransform.Interpolate(start, end, 0.5);
+
+            Console.WriteLine(result.Position.X);
+            Console.WriteLine(result.Scale.X);
+        }
+
+        public static void Example_ModelMatrixGLTFArray()
+        {
+            ModelMatrix4x4 matrix = ModelMatrix4x4.Identity;
+
+            double[] values = matrix.ToColumnMajorArray();
+
+            Console.WriteLine(values.Length);
+        }
+
+        public static void Example_ModelMatrixTranspose()
+        {
+            ModelMatrix4x4 matrix =
+                ModelMatrix4x4.CreateTranslation(
+                    new ModelVector3(10, 20, 30));
+
+            ModelMatrix4x4 transposed = matrix.Transpose();
+
+            Console.WriteLine(transposed.M41);
+        }
+
+        #endregion
+
+        #region Model System Examples
+
+        #region Geometry Examples
+
+        public static void Example_CreateModelFace()
+        {
+            ModelFace face = new ModelFace(
+                0, 1, 2,
+                1,
+                0, 1, 2,
+                0);
+
+            Console.WriteLine(face.VertexA);
+            Console.WriteLine(face.SmoothingGroup);
+        }
+
+        public static void Example_CreateModelSkinWeight()
+        {
+            ModelSkinWeight weight =
+                new ModelSkinWeight("pelvis", 0.75);
+
+            Console.WriteLine(weight.BoneName);
+            Console.WriteLine(weight.Weight);
+        }
+
+        public static void Example_CreateModelMesh()
+        {
+            ModelMesh mesh = new ModelMesh();
+
+            mesh.Vertices.Add(
+                new ModelVector3(0, 0, 0));
+
+            mesh.Vertices.Add(
+                new ModelVector3(1, 0, 0));
+
+            mesh.Vertices.Add(
+                new ModelVector3(0, 1, 0));
+
+            mesh.Faces.Add(
+                new ModelFace
+                {
+                    VertexA = 0,
+                    VertexB = 1,
+                    VertexC = 2
+                });
+
+            mesh.Validate();
+
+            Console.WriteLine(mesh.VertexCount);
+            Console.WriteLine(mesh.FaceCount);
+        }
+
+        public static void Example_CreateModelNode()
+        {
+            ModelNode node =
+                new ModelNode("pelvis", "dummy");
+
+            node.LocalTransform =
+                new ModelTransform(
+                    new ModelVector3(0, 0, 1),
+                    ModelQuaternion.Identity,
+                    1.0);
+
+            Console.WriteLine(node.Name);
+        }
+
+        public static void Example_CreateModelDocument()
+        {
+            ModelDocument document =
+                new ModelDocument();
+
+            document.Name = "example_model";
+
+            document.Nodes.Add(
+                new ModelNode("example_model", "dummy"));
+
+            document.Validate();
+
+            Console.WriteLine(document.ToString());
+        }
+
+        public static void Example_ModelHierarchy()
+        {
+            ModelDocument document =
+                new ModelDocument();
+
+            ModelNode root =
+                new ModelNode("root", "dummy");
+
+            ModelNode child =
+                new ModelNode("child", "dummy");
+
+            child.ParentName = "root";
+
+            document.Nodes.Add(root);
+            document.Nodes.Add(child);
+
+            document.ResolveHierarchy();
+
+            Console.WriteLine(child.ParentIndex);
+        }
+
+        public static void Example_ModelWorldMatrix()
+        {
+            ModelDocument document =
+                new ModelDocument();
+
+            ModelNode root =
+                new ModelNode("root", "dummy");
+
+            root.LocalTransform =
+                new ModelTransform(
+                    new ModelVector3(10, 0, 0),
+                    ModelQuaternion.Identity,
+                    1.0);
+
+            ModelNode child =
+                new ModelNode("child", "dummy");
+
+            child.ParentName = "root";
+
+            child.LocalTransform =
+                new ModelTransform(
+                    new ModelVector3(5, 0, 0),
+                    ModelQuaternion.Identity,
+                    1.0);
+
+            document.Nodes.Add(root);
+            document.Nodes.Add(child);
+
+            document.ResolveHierarchy();
+
+            ModelVector3 position =
+                document.GetWorldPosition(1);
+
+            Console.WriteLine(position.X);
+        }
+
+        public static void Example_ModelTriangleNormal()
+        {
+            ModelVector3 normal =
+                ModelGeometryMath.CalculateFaceNormal(
+                    ModelVector3.Zero,
+                    ModelVector3.UnitX,
+                    ModelVector3.UnitY);
+
+            Console.WriteLine(normal.Z);
+        }
+
+        public static void Example_ModelTriangleArea()
+        {
+            double area =
+                ModelGeometryMath.CalculateTriangleArea(
+                    ModelVector3.Zero,
+                    ModelVector3.UnitX,
+                    ModelVector3.UnitY);
+
+            Console.WriteLine(area);
+        }
+
+        public static void Example_ModelInverseBindMatrix()
+        {
+            ModelMatrix4x4 bone =
+                ModelMatrix4x4.CreateTranslation(
+                    new ModelVector3(0, 0, 1));
+
+            ModelMatrix4x4 mesh =
+                ModelMatrix4x4.Identity;
+
+            ModelMatrix4x4 inverseBind =
+                ModelGeometryMath.CalculateInverseBindMatrix(
+                    bone, mesh);
+
+            Console.WriteLine(inverseBind.M34);
+        }
+
+        #endregion
+
+        #region ASCII Model Examples
+
+        public static void Example_LoadAsciiModel()
+        {
+            ModelDocument model =
+                AsciiModel.Read(@"C:\Models\model-ascii.mdl");
+
+            Console.WriteLine(model.Name);
+            Console.WriteLine(model.NodeCount);
+            Console.WriteLine(model.MeshCount);
+        }
+
+        public static void Example_LoadAsciiGeometryOnly()
+        {
+            ModelDocument model =
+                AsciiModel.Read(
+                    @"C:\Models\model-ascii.mdl",
+                    null,
+                    false);
+
+            Console.WriteLine(model.VertexCount);
+            Console.WriteLine(model.FaceCount);
+        }
+
+        public static void Example_LoadAsciiSupermodels()
+        {
+            ModelDocument model =
+                AsciiModel.Read(
+                    @"C:\Models\model-ascii.mdl",
+
+                    delegate(string resref)
+                    {
+                        string path = Path.Combine(
+                            @"C:\Models\Supermodels",
+                            resref + "-ascii.mdl");
+
+                        return File.Exists(path)
+                            ? path
+                            : null;
+                    });
+
+            Console.WriteLine(model.AnimationCount);
+        }
+
+        public static void Example_GetModelNodes()
+        {
+            ModelDocument model =
+                AsciiModel.Read(@"C:\Models\model-ascii.mdl");
+
+            foreach (ModelNode node in model.Nodes)
+            {
+                Console.WriteLine(
+                    node.Name + " : " + node.NodeType);
+            }
+        }
+
+        public static void Example_GetModelMeshes()
+        {
+            ModelDocument model =
+                AsciiModel.Read(@"C:\Models\model-ascii.mdl");
+
+            foreach (ModelNode node in model.Nodes)
+            {
+                if (!node.HasMesh)
+                    continue;
+
+                Console.WriteLine(node.Name);
+                Console.WriteLine(node.Mesh.VertexCount);
+                Console.WriteLine(node.Mesh.FaceCount);
+            }
+        }
+
+        public static void Example_GetModelTextureNames()
+        {
+            ModelDocument model =
+                AsciiModel.Read(@"C:\Models\model-ascii.mdl");
+
+            foreach (ModelNode node in model.Nodes)
+            {
+                if (node.Mesh != null)
+                    Console.WriteLine(node.Mesh.Bitmap);
+            }
+        }
+
+        public static void Example_GetModelEmitters()
+        {
+            ModelDocument model =
+                AsciiModel.Read(@"C:\Models\model-ascii.mdl");
+
+            foreach (ModelNode node in model.Nodes)
+            {
+                if (!node.IsEmitter)
+                    continue;
+
+                Console.WriteLine(node.Name);
+
+                foreach (var property in node.Properties)
+                {
+                    Console.WriteLine(
+                        property.Key + " = " + property.Value);
+                }
+            }
+        }
+
+        public static void Example_GetModelBounds()
+        {
+            ModelDocument model =
+                AsciiModel.Read(@"C:\Models\model-ascii.mdl");
+
+            ModelVector3 minimum;
+            ModelVector3 maximum;
+
+            model.GetWorldBounds(
+                out minimum,
+                out maximum);
+
+            Console.WriteLine(minimum.X);
+            Console.WriteLine(maximum.X);
+        }
+
+        public static void Example_GetModelWarnings()
+        {
+            ModelDocument model =
+                AsciiModel.Read(@"C:\Models\model-ascii.mdl");
+
+            foreach (string warning in model.Warnings)
+                Console.WriteLine(warning);
+        }
+
+        #endregion
+
+        #region Animation Examples
+
+        public static void Example_CreateAnimationKeyframe()
+        {
+            ModelAnimationKeyframe key =
+                new ModelAnimationKeyframe(
+                    0.5,
+                    new ModelVector3(10, 0, 0));
+
+            Console.WriteLine(key.Time);
+        }
+
+        public static void Example_CreateAnimationTrack()
+        {
+            ModelAnimationTrack track =
+                new ModelAnimationTrack(
+                    0,
+                    "root",
+                    ModelAnimationTrackType.Translation);
+
+            track.AddKeyframe(
+                new ModelAnimationKeyframe(
+                    0.0,
+                    ModelVector3.Zero));
+
+            track.AddKeyframe(
+                new ModelAnimationKeyframe(
+                    1.0,
+                    new ModelVector3(10, 0, 0)));
+
+            ModelVector3 value =
+                track.EvaluateVector3(0.5);
+
+            Console.WriteLine(value.X);
+        }
+
+        public static void Example_CreateRotationTrack()
+        {
+            ModelAnimationTrack track =
+                new ModelAnimationTrack(
+                    0,
+                    "root",
+                    ModelAnimationTrackType.Rotation);
+
+            track.AddKeyframe(
+                new ModelAnimationKeyframe(
+                    0.0,
+                    ModelQuaternion.Identity));
+
+            track.AddKeyframe(
+                new ModelAnimationKeyframe(
+                    1.0,
+                    ModelQuaternion.FromAxisAngle(
+                        ModelVector3.UnitZ,
+                        System.Math.PI)));
+
+            ModelQuaternion rotation =
+                track.EvaluateQuaternion(0.5);
+
+            Console.WriteLine(rotation.W);
+        }
+
+        public static void Example_CreateAnimationClip()
+        {
+            ModelAnimationClip clip =
+                new ModelAnimationClip("walk");
+
+            clip.Length = 1.5;
+
+            Console.WriteLine(clip.Duration);
+        }
+
+        public static void Example_GetModelAnimations()
+        {
+            ModelDocument model =
+                AsciiModel.Read(@"C:\Models\model-ascii.mdl");
+
+            foreach (ModelAnimationClip clip in model.Animations)
+            {
+                Console.WriteLine(clip.Name);
+                Console.WriteLine(clip.Duration);
+                Console.WriteLine(clip.SourceModel);
+                Console.WriteLine(clip.Inherited);
+            }
+        }
+
+        public static void Example_FindModelAnimation()
+        {
+            ModelDocument model =
+                AsciiModel.Read(@"C:\Models\model-ascii.mdl");
+
+            ModelAnimationClip clip =
+                model.FindAnimation("walk");
+
+            if (clip != null)
+                Console.WriteLine(clip.Duration);
+        }
+
+        public static void Example_GetAnimationTracks()
+        {
+            ModelDocument model =
+                AsciiModel.Read(@"C:\Models\model-ascii.mdl");
+
+            foreach (ModelAnimationClip clip in model.Animations)
+            {
+                foreach (ModelAnimationTrack track in clip.Tracks)
+                {
+                    Console.WriteLine(track.NodeName);
+                    Console.WriteLine(track.TrackType);
+                    Console.WriteLine(track.KeyframeCount);
+                }
+            }
+        }
+
+        public static void Example_PlayModelAnimation()
+        {
+            ModelDocument model =
+                AsciiModel.Read(@"C:\Models\model-ascii.mdl");
+
+            if (model.AnimationCount == 0)
+                return;
+
+            ModelAnimationController controller =
+                new ModelAnimationController(model);
+
+            controller.SelectClip(0);
+
+            controller.Play();
+
+            controller.Update(1.0 / 60.0);
+
+            Console.WriteLine(controller.Position);
+        }
+
+        public static void Example_LoopModelAnimation()
+        {
+            ModelDocument model =
+                AsciiModel.Read(@"C:\Models\model-ascii.mdl");
+
+            if (model.AnimationCount == 0)
+                return;
+
+            ModelAnimationController controller =
+                new ModelAnimationController(model);
+
+            controller.SelectClip(0);
+            controller.Loop = true;
+
+            controller.Play();
+            controller.Update(10.0);
+
+            Console.WriteLine(controller.Position);
+        }
+
+        public static void Example_SeekModelAnimation()
+        {
+            ModelDocument model =
+                AsciiModel.Read(@"C:\Models\model-ascii.mdl");
+
+            if (model.AnimationCount == 0)
+                return;
+
+            ModelAnimationController controller =
+                new ModelAnimationController(model);
+
+            controller.SelectClip(0);
+            controller.SeekNormalized(0.5);
+
+            Console.WriteLine(controller.Position);
+        }
+
+        public static void Example_EvaluateModelPose()
+        {
+            ModelDocument model =
+                AsciiModel.Read(@"C:\Models\model-ascii.mdl");
+
+            ModelAnimationController controller =
+                new ModelAnimationController(model);
+
+            if (model.AnimationCount > 0)
+            {
+                controller.SelectClip(0);
+                controller.SeekNormalized(0.5);
+            }
+
+            ModelMatrix4x4[] pose =
+                controller.EvaluatePose();
+
+            Console.WriteLine(pose.Length);
+        }
+
+        public static void Example_ModelPlaybackEvents()
+        {
+            ModelDocument model =
+                AsciiModel.Read(@"C:\Models\model-ascii.mdl");
+
+            ModelAnimationController controller =
+                new ModelAnimationController(model);
+
+            controller.PlaybackChanged +=
+                delegate(string reason, bool playing)
+                {
+                    Console.WriteLine(
+                        reason + " : " + playing);
+                };
+
+            if (model.AnimationCount > 0)
+            {
+                controller.SelectClip(0);
+                controller.Play();
+                controller.Pause();
+                controller.Stop();
+            }
+        }
+
+        #endregion
+
+        #region GLTF Export Examples
+
+        public static void Example_ExportModelGLTF()
+        {
+            ModelDocument model =
+                AsciiModel.Read(@"C:\Models\model-ascii.mdl");
+
+            clsGLTFExporter exporter =
+                new clsGLTFExporter();
+
+            exporter.ExportToFile(
+                model,
+                @"C:\Models\model.gltf");
+        }
+
+        public static void Example_ExportModelGLTFString()
+        {
+            ModelDocument model =
+                AsciiModel.Read(@"C:\Models\model-ascii.mdl");
+
+            clsGLTFExporter exporter =
+                new clsGLTFExporter();
+
+            string json = exporter.Export(model);
+
+            Console.WriteLine(json.Length);
+        }
+
+        public static void Example_ExportModelGLTFBytes()
+        {
+            ModelDocument model =
+                AsciiModel.Read(@"C:\Models\model-ascii.mdl");
+
+            clsGLTFExporter exporter =
+                new clsGLTFExporter();
+
+            byte[] bytes = exporter.ExportBytes(model);
+
+            Console.WriteLine(bytes.Length);
+        }
+
+        public static void Example_ExportModelWithTextures()
+        {
+            ModelDocument model =
+                AsciiModel.Read(@"C:\Models\model-ascii.mdl");
+
+            clsGLTFExporter exporter =
+                new clsGLTFExporter();
+
+            exporter.ExportToFile(
+                model,
+                @"C:\Models\textured-model.gltf",
+
+                delegate(string resref)
+                {
+                    string path = Path.Combine(
+                        @"C:\Models\Textures",
+                        resref + ".png");
+
+                    return File.Exists(path)
+                        ? File.ReadAllBytes(path)
+                        : null;
+                },
+
+                true);
+        }
+
+        public static void Example_ExportStaticModel()
+        {
+            ModelDocument model =
+                AsciiModel.Read(@"C:\Models\model-ascii.mdl");
+
+            clsGLTFExporter exporter =
+                new clsGLTFExporter();
+
+            exporter.IncludeAnimations = false;
+
+            exporter.ExportToFile(
+                model,
+                @"C:\Models\static-model.gltf");
+        }
+
+        public static void Example_ExportModelWithoutSkinning()
+        {
+            ModelDocument model =
+                AsciiModel.Read(@"C:\Models\model-ascii.mdl");
+
+            clsGLTFExporter exporter =
+                new clsGLTFExporter();
+
+            exporter.IncludeSkinning = false;
+
+            exporter.ExportToFile(
+                model,
+                @"C:\Models\unskinned-model.gltf");
+        }
+
+        public static void Example_ExportModelWithoutTextures()
+        {
+            ModelDocument model =
+                AsciiModel.Read(@"C:\Models\model-ascii.mdl");
+
+            clsGLTFExporter exporter =
+                new clsGLTFExporter();
+
+            exporter.IncludeTextures = false;
+
+            exporter.ExportToFile(
+                model,
+                @"C:\Models\geometry-only.gltf");
+        }
+
+        public static void Example_ExportModelPreserveZUp()
+        {
+            ModelDocument model =
+                AsciiModel.Read(@"C:\Models\model-ascii.mdl");
+
+            clsGLTFExporter exporter =
+                new clsGLTFExporter();
+
+            exporter.ConvertToYUp = false;
+
+            exporter.ExportToFile(
+                model,
+                @"C:\Models\z-up-model.gltf");
+        }
+
+        public static void Example_ConvertAsciiDirectlyToGLTF()
+        {
+            string json =
+                AsciiModel.Convert(
+                    @"C:\Models\model-ascii.mdl",
+                    null);
+
+            File.WriteAllText(
+                @"C:\Models\converted.gltf",
+                json);
+        }
+
+        #endregion
+
+        #region Model Preview Examples
+
+        public static void Example_CreateModelPreview()
+        {
+            using (ModelPreviewController preview =
+                new ModelPreviewController())
+            {
+                preview.LoadModel(
+                    @"C:\Models\model-ascii.mdl");
+
+                Console.WriteLine(preview.ModelName);
+                Console.WriteLine(preview.State);
+            }
+        }
+
+        public static void Example_TryLoadModelPreview()
+        {
+            using (ModelPreviewController preview =
+                new ModelPreviewController())
+            {
+                string error;
+
+                if (!preview.TryLoadModel(
+                    @"C:\Models\model-ascii.mdl",
+                    out error))
+                {
+                    Console.WriteLine(error);
+                }
+            }
+        }
+
+        public static void Example_ReplacePreviewModel()
+        {
+            using (ModelPreviewController preview =
+                new ModelPreviewController())
+            {
+                preview.LoadModel(
+                    @"C:\Models\model1-ascii.mdl");
+
+                preview.ReplaceModel(
+                    @"C:\Models\model2-ascii.mdl");
+
+                Console.WriteLine(preview.ModelName);
+            }
+        }
+
+        public static void Example_ModelPreviewWireframe()
+        {
+            using (ModelPreviewController preview =
+                new ModelPreviewController())
+            {
+                preview.DisplaySettings.Wireframe = true;
+
+                Console.WriteLine(
+                    preview.DisplaySettings.Wireframe);
+            }
+        }
+
+        public static void Example_ModelPreviewSkeleton()
+        {
+            using (ModelPreviewController preview =
+                new ModelPreviewController())
+            {
+                preview.DisplaySettings.ShowSkeleton = true;
+            }
+        }
+
+        public static void Example_ModelPreviewAutoRotation()
+        {
+            using (ModelPreviewController preview =
+                new ModelPreviewController(
+                    @"C:\Models\model-ascii.mdl"))
+            {
+                preview.DisplaySettings.AutoRotate = true;
+
+                preview.DisplaySettings.RotationAxis =
+                    ModelPreviewAxis.Z;
+
+                preview.DisplaySettings.RotationSpeed = 0.5;
+
+                preview.Update(1.0 / 60.0);
+            }
+        }
+
+        public static void Example_ModelPreviewCamera()
+        {
+            using (ModelPreviewController preview =
+                new ModelPreviewController(
+                    @"C:\Models\model-ascii.mdl"))
+            {
+                preview.FrameModel();
+
+                ModelVector3 position =
+                    preview.DisplaySettings.CameraPosition;
+
+                Console.WriteLine(position.X);
+                Console.WriteLine(position.Y);
+                Console.WriteLine(position.Z);
+            }
+        }
+
+        public static void Example_ModelPreviewAnimation()
+        {
+            using (ModelPreviewController preview =
+                new ModelPreviewController(
+                    @"C:\Models\model-ascii.mdl"))
+            {
+                if (!preview.HasAnimations)
+                    return;
+
+                preview.SelectAnimation(0);
+
+                preview.SetLoop(true);
+
+                preview.Play();
+
+                preview.Update(1.0 / 60.0);
+
+                preview.Pause();
+            }
+        }
+
+        public static void Example_ModelPreviewPose()
+        {
+            using (ModelPreviewController preview =
+                new ModelPreviewController(
+                    @"C:\Models\model-ascii.mdl"))
+            {
+                ModelMatrix4x4[] pose =
+                    preview.GetCurrentPose();
+
+                Console.WriteLine(pose.Length);
+            }
+        }
+
+        public static void Example_ModelPreviewExport()
+        {
+            using (ModelPreviewController preview =
+                new ModelPreviewController(
+                    @"C:\Models\model-ascii.mdl"))
+            {
+                preview.ExportGLTF(
+                    @"C:\Models\preview.gltf",
+                    true,
+                    true);
+            }
+        }
+
+        public static void Example_ModelPreviewSendToMax()
+        {
+            using (ModelPreviewController preview =
+                new ModelPreviewController(
+                    @"C:\Models\model-ascii.mdl"))
+            {
+                preview.SendToMax +=
+                    delegate(bool includeAnimations)
+                    {
+                        Console.WriteLine(
+                            "Export requested.");
+
+                        Console.WriteLine(
+                            "Include animations: " +
+                            includeAnimations);
+                    };
+
+                preview.RequestSendToMax(true);
+            }
+        }
+
+        public static void Example_ModelPreviewEvents()
+        {
+            using (ModelPreviewController preview =
+                new ModelPreviewController())
+            {
+                preview.ModelChanged +=
+                    delegate(object sender, EventArgs args)
+                    {
+                        Console.WriteLine(
+                            "Model changed.");
+                    };
+
+                preview.StateChanged +=
+                    delegate(object sender, EventArgs args)
+                    {
+                        Console.WriteLine(preview.State);
+                    };
+
+                preview.FrameUpdated +=
+                    delegate(object sender, EventArgs args)
+                    {
+                        Console.WriteLine(
+                            "Preview frame updated.");
+                    };
+
+                preview.LoadModel(
+                    @"C:\Models\model-ascii.mdl");
+
+                preview.Update(1.0 / 60.0);
+            }
+        }
+
+        public static void Example_CloseModelPreview()
+        {
+            ModelPreviewController preview =
+                new ModelPreviewController();
+
+            preview.PrepareCloseAsync().Wait();
+
+            Console.WriteLine(preview.IsDisposed);
+        }
+
+        #endregion
+
+        #endregion
+
+        #region Model Preview Interface Examples
+
+        public static void Example_CreateModelPreviewInterface()
+        {
+            using (IModelPreviewController preview =
+                new ModelPreviewController())
+            {
+                Console.WriteLine(preview.State);
+                Console.WriteLine(preview.HasModel);
+                Console.WriteLine(preview.IsReady);
+            }
+        }
+
+        public static void Example_PreviewInterfaceLoadModel()
+        {
+            using (IModelPreviewController preview =
+                new ModelPreviewController())
+            {
+                preview.LoadModel(
+                    @"C:\Models\model-ascii.mdl");
+
+                Console.WriteLine(preview.ModelName);
+                Console.WriteLine(preview.AnimationCount);
+            }
+        }
+
+        public static void Example_PreviewInterfaceReplaceModel()
+        {
+            using (IModelPreviewController preview =
+                new ModelPreviewController())
+            {
+                preview.ReplaceModel(
+                    @"C:\Models",
+                    "model");
+
+                Console.WriteLine(preview.ModelName);
+            }
+        }
+
+        public static void Example_PreviewInterfacePlayback()
+        {
+            using (IModelPreviewController preview =
+                new ModelPreviewController())
+            {
+                preview.LoadModel(
+                    @"C:\Models\model-ascii.mdl");
+
+                if (!preview.HasAnimations)
+                    return;
+
+                preview.SelectAnimation(0);
+                preview.SetLoop(true);
+                preview.Play();
+
+                preview.Update(1.0 / 60.0);
+
+                Console.WriteLine(
+                    preview.Animation.Position);
+            }
+        }
+
+        public static void Example_PreviewInterfaceEvents()
+        {
+            using (IModelPreviewController preview =
+                new ModelPreviewController())
+            {
+                preview.PlaybackChanged +=
+                    delegate(string reason, bool playing)
+                    {
+                        Console.WriteLine(reason);
+                        Console.WriteLine(playing);
+                    };
+
+                preview.StateChanged +=
+                    delegate(object sender, EventArgs args)
+                    {
+                        Console.WriteLine(preview.State);
+                    };
+
+                preview.LoadModel(
+                    @"C:\Models\model-ascii.mdl");
+
+                if (preview.HasAnimations)
+                {
+                    preview.SelectAnimation(0);
+                    preview.Play();
+                    preview.Stop();
+                }
+            }
+        }
+
+        public static void Example_PreviewInterfaceExport()
+        {
+            using (IModelPreviewController preview =
+                new ModelPreviewController())
+            {
+                preview.LoadModel(
+                    @"C:\Models\model-ascii.mdl");
+
+                preview.ExportGLTF(
+                    @"C:\Models\exported.gltf",
+                    true,
+                    true);
+            }
+        }
+
+        public static void Example_PreviewInterfaceClose()
+        {
+            IModelPreviewController preview =
+                new ModelPreviewController();
+
+            preview.PrepareCloseAsync().Wait();
+
+            Console.WriteLine(preview.IsDisposed);
+        }
+
+        #endregion
 
 
 
@@ -39889,120 +46723,106 @@ namespace Odyssey.Examples
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+        // END OF FILE. LORDVADERCW.
 
     }
 }
