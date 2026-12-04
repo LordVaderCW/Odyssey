@@ -85,6 +85,7 @@ using Odyssey.Classes.Systems.Editor.Triggers;
 using Odyssey.Classes.Systems.Editor.Sounds;
 using Odyssey.Classes.Systems.Editor.Placeables;
 using Odyssey.Classes.Systems.Editor.Merchants;
+using Odyssey.Classes.Systems.Editor.Doors;
 
 #endregion
 
@@ -39067,6 +39068,799 @@ namespace Odyssey.Examples
         }
 
         #endregion
+
+        #region UTD Door Editor - Initialization
+
+        public static clsUTDEditor CreateDoorEditor(
+            clsUTD resource,
+            int gameIndex)
+        {
+            return new clsUTDEditor(
+                resource,
+                gameIndex
+            );
+        }
+
+        public static clsUTDEditor OpenDoorEditor(
+            string filePath,
+            int gameIndex)
+        {
+            return new clsUTDEditor(
+                filePath,
+                gameIndex
+            );
+        }
+
+        public static clsUTDEditor OpenDoorEditor(
+            byte[] data,
+            int gameIndex)
+        {
+            return new clsUTDEditor(
+                data,
+                gameIndex
+            );
+        }
+
+        public static clsUTDEditor OpenDoorEditor(
+            FileStream stream,
+            int gameIndex)
+        {
+            return new clsUTDEditor(
+                stream,
+                gameIndex
+            );
+        }
+
+        public static clsUTDEditor CreateConfiguredDoorEditor(
+            clsUTD resource,
+            int gameIndex,
+            clsDialogTlk dialogTlk,
+            Func<string, byte[]> resourceLoader)
+        {
+            return new clsUTDEditor(
+                resource,
+                gameIndex,
+                dialogTlk,
+                resourceLoader
+            );
+        }
+
+        public static clsUTDEditor CreateDirectDoorEditor(
+            clsUTD resource,
+            int gameIndex,
+            clsDialogTlk dialogTlk,
+            Func<string, byte[]> resourceLoader,
+            string filePath)
+        {
+            return new clsUTDEditor(
+                resource,
+                gameIndex,
+                dialogTlk,
+                resourceLoader,
+                true,
+                filePath
+            );
+        }
+
+        #endregion
+
+        #region UTD Door Editor - General Properties
+
+        public static void SetDoorIdentity(
+            clsUTDEditor editor,
+            string templateResRef,
+            string tag,
+            string localizedName)
+        {
+            editor.TemplateResRef = templateResRef;
+            editor.Tag = tag;
+            editor.LocalizedName = localizedName;
+        }
+
+        public static string GetDoorName(
+            clsUTDEditor editor)
+        {
+            return editor.LocalizedName;
+        }
+
+        public static string GetDoorTag(
+            clsUTDEditor editor)
+        {
+            return editor.Tag;
+        }
+
+        public static void SetDoorComment(
+            clsUTDEditor editor,
+            string comment)
+        {
+            editor.Comment = comment;
+        }
+
+        public static void SetDoorStatic(
+            clsUTDEditor editor,
+            bool isStatic)
+        {
+            editor.IsStatic = isStatic;
+        }
+
+        public static void SetDoorAnimationState(
+            clsUTDEditor editor,
+            int animationState)
+        {
+            editor.AnimationState = animationState;
+        }
+
+        #endregion
+
+        #region UTD Door Editor - Localized Strings
+
+        public static void SetDoorLocalizedName(
+            clsUTDEditor editor,
+            string name,
+            int languageID)
+        {
+            editor.SetLocalizedName(
+                name,
+                languageID
+            );
+        }
+
+        public static void SetDoorDescription(
+            clsUTDEditor editor,
+            string description,
+            int languageID)
+        {
+            editor.SetDescription(
+                description,
+                languageID
+            );
+        }
+
+        public static int GetDoorNameLanguage(
+            clsUTDEditor editor)
+        {
+            return editor.NameLanguage;
+        }
+
+        public static int GetDoorDescriptionLanguage(
+            clsUTDEditor editor)
+        {
+            return editor.DescriptionLanguage;
+        }
+
+        public static string GetDoorDescription(
+            clsUTDEditor editor)
+        {
+            return editor.Description;
+        }
+
+        #endregion
+
+        #region UTD Door Editor - Door Types
+
+        public static string[] GetAvailableDoorTypes(
+            clsUTDEditor editor)
+        {
+            List<string> result = new List<string>(
+                editor.DoorTypes
+            );
+
+            return result.ToArray();
+        }
+
+        public static void SelectDoorType(
+            clsUTDEditor editor,
+            int index)
+        {
+            editor.SelectDoorType(index);
+        }
+
+        public static void SelectDoorType(
+            clsUTDEditor editor,
+            string name)
+        {
+            editor.SelectDoorType(name);
+        }
+
+        public static string GetSelectedDoorType(
+            clsUTDEditor editor)
+        {
+            return editor.DoorTypeName;
+        }
+
+        public static string[] SearchDoorTypes(
+            clsUTDEditor editor,
+            string searchText)
+        {
+            return editor.SearchDoorTypes(
+                searchText
+            );
+        }
+
+        public static bool IsValidDoorType(
+            clsUTDEditor editor,
+            int index)
+        {
+            return editor.IsValidDoorType(index);
+        }
+
+        #endregion
+
+        #region UTD Door Editor - Factions
+
+        public static string[] GetAvailableDoorFactions(
+            clsUTDEditor editor)
+        {
+            List<string> result = new List<string>(
+                editor.Factions
+            );
+
+            return result.ToArray();
+        }
+
+        public static void SelectDoorFaction(
+            clsUTDEditor editor,
+            int index)
+        {
+            editor.SelectFaction(index);
+        }
+
+        public static void SelectDoorFaction(
+            clsUTDEditor editor,
+            string factionName)
+        {
+            editor.SelectFaction(factionName);
+        }
+
+        public static string GetSelectedDoorFaction(
+            clsUTDEditor editor)
+        {
+            return editor.FactionName;
+        }
+
+        public static string[] SearchDoorFactions(
+            clsUTDEditor editor,
+            string searchText)
+        {
+            return editor.SearchFactions(
+                searchText
+            );
+        }
+
+        #endregion
+
+        #region UTD Door Editor - Durability
+
+        public static void ConfigureDoorDurability(
+            clsUTDEditor editor,
+            int hitPoints,
+            int hardness)
+        {
+            editor.ConfigureDurability(
+                hitPoints,
+                hardness
+            );
+        }
+
+        public static void ConfigureDoorSavingThrows(
+            clsUTDEditor editor,
+            int fortitude,
+            int reflex,
+            int will)
+        {
+            editor.ConfigureSavingThrows(
+                fortitude,
+                reflex,
+                will
+            );
+        }
+
+        public static int GetDoorHitPoints(
+            clsUTDEditor editor)
+        {
+            return editor.HitPoints;
+        }
+
+        public static int GetDoorHardness(
+            clsUTDEditor editor)
+        {
+            return editor.Hardness;
+        }
+
+        #endregion
+
+        #region UTD Door Editor - Locking
+
+        public static void ConfigureDoorLock(
+            clsUTDEditor editor,
+            bool locked,
+            bool lockable,
+            int openLockDC,
+            int closeLockDC)
+        {
+            editor.ConfigureLock(
+                locked,
+                lockable,
+                openLockDC,
+                closeLockDC
+            );
+        }
+
+        public static void LockDoor(
+            clsUTDEditor editor)
+        {
+            editor.LockDoor();
+        }
+
+        public static void UnlockDoor(
+            clsUTDEditor editor)
+        {
+            editor.UnlockDoor();
+        }
+
+        public static bool IsDoorLocked(
+            clsUTDEditor editor)
+        {
+            return editor.Locked;
+        }
+
+        public static bool IsDoorLockable(
+            clsUTDEditor editor)
+        {
+            return editor.Lockable;
+        }
+
+        public static void DisableDoorLocking(
+            clsUTDEditor editor)
+        {
+            editor.DisableLocking();
+        }
+
+        public static void ConfigureDoorKey(
+            clsUTDEditor editor,
+            string keyTag,
+            bool required,
+            bool removeAfterUse)
+        {
+            editor.ConfigureKey(
+                keyTag,
+                required,
+                removeAfterUse
+            );
+        }
+
+        public static void RemoveDoorKey(
+            clsUTDEditor editor)
+        {
+            editor.ClearKey();
+        }
+
+        public static bool DoesDoorRequireKey(
+            clsUTDEditor editor)
+        {
+            return editor.KeyRequired;
+        }
+
+        #endregion
+
+        #region UTD Door Editor - KotOR II
+
+        public static void SetDoorOpenState(
+            clsUTDEditor editor,
+            DoorOpenState openState)
+        {
+            editor.OpenState = openState;
+        }
+
+        public static void OpenDoor(
+            clsUTDEditor editor)
+        {
+            editor.OpenDoor();
+        }
+
+        public static void CloseDoor(
+            clsUTDEditor editor)
+        {
+            editor.CloseDoor();
+        }
+
+        public static bool IsDoorOpen(
+            clsUTDEditor editor)
+        {
+            return editor.IsOpen;
+        }
+
+        public static void SetDoorNotBlastable(
+            clsUTDEditor editor,
+            bool notBlastable)
+        {
+            editor.NotBlastable = notBlastable;
+        }
+
+        public static bool SupportsDoorOpenState(
+            clsUTDEditor editor)
+        {
+            return editor.SupportsOpenState;
+        }
+
+        public static bool SupportsDoorBlastProtection(
+            clsUTDEditor editor)
+        {
+            return editor.SupportsNotBlastable;
+        }
+
+        #endregion
+
+        #region UTD Door Editor - Conversations
+
+        public static void ConfigureDoorConversation(
+            clsUTDEditor editor,
+            string conversationResRef,
+            bool interruptable)
+        {
+            editor.ConfigureConversation(
+                conversationResRef,
+                interruptable
+            );
+        }
+
+        public static string GetDoorConversation(
+            clsUTDEditor editor)
+        {
+            return editor.Conversation;
+        }
+
+        public static void ClearDoorConversation(
+            clsUTDEditor editor)
+        {
+            editor.ClearConversation();
+        }
+
+        public static bool HasDoorConversation(
+            clsUTDEditor editor)
+        {
+            return editor.HasConversation;
+        }
+
+        #endregion
+
+        #region UTD Door Editor - Scripts
+
+        public static void SetDoorScript(
+            clsUTDEditor editor,
+            DoorScriptEvent scriptEvent,
+            string scriptResRef)
+        {
+            editor.SetScript(
+                scriptEvent,
+                scriptResRef
+            );
+        }
+
+        public static string GetDoorScript(
+            clsUTDEditor editor,
+            DoorScriptEvent scriptEvent)
+        {
+            return editor.GetScript(
+                scriptEvent
+            );
+        }
+
+        public static bool HasDoorScript(
+            clsUTDEditor editor,
+            DoorScriptEvent scriptEvent)
+        {
+            return editor.HasScript(
+                scriptEvent
+            );
+        }
+
+        public static void ClearDoorScript(
+            clsUTDEditor editor,
+            DoorScriptEvent scriptEvent)
+        {
+            editor.ClearScript(
+                scriptEvent
+            );
+        }
+
+        public static void ClearAllDoorScripts(
+            clsUTDEditor editor)
+        {
+            editor.ClearScripts();
+        }
+
+        public static Dictionary<DoorScriptEvent, string>
+            GetDoorScripts(clsUTDEditor editor)
+        {
+            return editor.GetScripts();
+        }
+
+        public static Dictionary<DoorScriptEvent, string>
+            GetAssignedDoorScripts(clsUTDEditor editor)
+        {
+            return editor.GetAssignedScripts();
+        }
+
+        public static int GetAssignedDoorScriptCount(
+            clsUTDEditor editor)
+        {
+            return editor.AssignedScriptCount;
+        }
+
+        public static DoorScriptEvent[] GetDoorScriptEvents()
+        {
+            return clsUTDEditor.GetScriptEvents();
+        }
+
+        #endregion
+
+        #region UTD Door Editor - 2DA Resources
+
+        public static cls2DA ReadDoorEditor2DA(
+            clsUTDEditor editor,
+            string tableName)
+        {
+            return editor.ReadCls2DA(tableName);
+        }
+
+        public static cls2DA GetCachedDoorEditor2DA(
+            clsUTDEditor editor,
+            string tableName)
+        {
+            return editor.GetCls2DA(tableName);
+        }
+
+        public static void ReloadDoorEditor2DAs(
+            clsUTDEditor editor)
+        {
+            editor.Reload2DAs();
+        }
+
+        public static void ClearDoorEditor2DACache(
+            clsUTDEditor editor)
+        {
+            editor.ClearTableCache();
+        }
+
+        public static string[] GetDoorEditorCachedTables(
+            clsUTDEditor editor)
+        {
+            return editor.GetCachedTableNames();
+        }
+
+        #endregion
+
+        #region UTD Door Editor - Change Tracking
+
+        public static bool IsDoorEditorModified(
+            clsUTDEditor editor)
+        {
+            return editor.IsModified;
+        }
+
+        public static string[] GetDoorModifiedFields(
+            clsUTDEditor editor)
+        {
+            return editor.GetModifiedFields();
+        }
+
+        public static void ResetDoorEditor(
+            clsUTDEditor editor)
+        {
+            editor.Reset();
+        }
+
+        public static void ReloadDoorEditor(
+            clsUTDEditor editor)
+        {
+            editor.Reload();
+        }
+
+        public static void AcceptDoorEditorChanges(
+            clsUTDEditor editor)
+        {
+            editor.ApplyChanges();
+            editor.AcceptChanges();
+        }
+
+        #endregion
+
+        #region UTD Door Editor - Validation
+
+        public static bool ValidateDoorEditor(
+            clsUTDEditor editor)
+        {
+            return editor.IsValid;
+        }
+
+        public static string[] GetDoorValidationErrors(
+            clsUTDEditor editor)
+        {
+            return editor.GetValidationErrors();
+        }
+
+        public static string GetDoorValidationInformation(
+            clsUTDEditor editor)
+        {
+            return editor.GetValidationInformation();
+        }
+
+        public static bool DoorResourceHasField(
+            clsUTDEditor editor,
+            string fieldName)
+        {
+            return editor.HasField(fieldName);
+        }
+
+        #endregion
+
+        #region UTD Door Editor - Serialization
+
+        public static clsUTD BuildDoorResource(
+            clsUTDEditor editor)
+        {
+            return editor.BuildResource();
+        }
+
+        public static void ApplyDoorEditorChanges(
+            clsUTDEditor editor)
+        {
+            editor.ApplyChanges();
+        }
+
+        public static void SaveDoorResource(
+            clsUTDEditor editor)
+        {
+            editor.Save();
+        }
+
+        public static void SaveDoorResource(
+            clsUTDEditor editor,
+            string outputPath)
+        {
+            editor.SaveAs(outputPath);
+        }
+
+        public static void SetDoorEditingPath(
+            clsUTDEditor editor,
+            string filePath)
+        {
+            editor.SetEditingFilePath(
+                filePath,
+                true
+            );
+        }
+
+        #endregion
+
+        #region UTD Door Editor - Information
+
+        public static string GetDoorResourceInformation(
+            clsUTDEditor editor)
+        {
+            return editor.GetInformation();
+        }
+
+        public static string GetDoorDebugInformation(
+            clsUTDEditor editor)
+        {
+            return editor.GetDebugInformation();
+        }
+
+        #endregion
+
+        #region UTD Door Editor - Complete Examples
+
+        public static void ConfigureSecurityDoor(
+            clsUTDEditor editor)
+        {
+            editor.TemplateResRef = "security_door";
+            editor.Tag = "SECURITY_DOOR";
+
+            editor.SetLocalizedName(
+                "Security Door",
+                0
+            );
+
+            editor.SetDescription(
+                "A reinforced security door protecting " +
+                "a restricted installation.",
+                0
+            );
+
+            editor.ConfigureDurability(
+                250,
+                20
+            );
+
+            editor.ConfigureSavingThrows(
+                15,
+                5,
+                10
+            );
+
+            editor.ConfigureLock(
+                true,
+                true,
+                30,
+                20
+            );
+
+            editor.ConfigureKey(
+                "SECURITY_KEY",
+                true,
+                false
+            );
+
+            editor.OnOpen = "secdoor_open";
+            editor.OnClosed = "secdoor_close";
+            editor.OnUnlock = "secdoor_unlock";
+
+            if (editor.IsKotor2)
+            {
+                editor.NotBlastable = true;
+                editor.OpenState = DoorOpenState.Closed;
+            }
+
+            editor.Validate();
+        }
+
+        public static void ConfigureAutomaticDoor(
+            clsUTDEditor editor)
+        {
+            editor.DisableLocking();
+
+            editor.IsStatic = false;
+
+            editor.SetScript(
+                DoorScriptEvent.OnClick,
+                "autodoor_click"
+            );
+
+            editor.SetScript(
+                DoorScriptEvent.OnHeartbeat,
+                "autodoor_heart"
+            );
+
+            editor.SetScript(
+                DoorScriptEvent.OnOpen,
+                "autodoor_open"
+            );
+        }
+
+        public static void ConfigureConversationDoor(
+            clsUTDEditor editor,
+            string conversationResRef)
+        {
+            editor.ConfigureConversation(
+                conversationResRef,
+                false
+            );
+
+            editor.SetScript(
+                DoorScriptEvent.OnClick,
+                "door_dialogue"
+            );
+        }
+
+        public static void EditAndSaveSecurityDoor(
+            string inputPath,
+            string outputPath,
+            int gameIndex)
+        {
+            clsUTDEditor editor = new clsUTDEditor(
+                inputPath,
+                gameIndex
+            );
+
+            ConfigureSecurityDoor(editor);
+
+            editor.SaveAs(outputPath);
+        }
+
+        #endregion
+
 
 
 

@@ -90,6 +90,9 @@
     <Compile Include="Classes\Systems\Editor\Dialogue\DialogueNodeCapabilities.cs" />
     <Compile Include="Classes\Systems\Editor\Dialogue\DialogueRootSettings.cs" />
     <Compile Include="Classes\Systems\Editor\Dialogue\DialogueStuntEntry.cs" />
+    <Compile Include="Classes\Systems\Editor\Doors\clsUTDEditor.cs" />
+    <Compile Include="Classes\Systems\Editor\Doors\DoorOpenState.cs" />
+    <Compile Include="Classes\Systems\Editor\Doors\DoorScriptEvent.cs" />
     <Compile Include="Classes\Systems\Editor\Filtering\clsFilterDesigner.cs" />
     <Compile Include="Classes\Systems\Editor\GlobalVariables\clsGlobalVarEditor.cs" />
     <Compile Include="Classes\Systems\Editor\Images\clsImageViewer.cs" />
@@ -203,6 +206,7 @@
     <Compile Include="Examples\ErrorHandleExample.cs" />
     <Compile Include="Examples\FunctionLibrary.cs" />
     <Compile Include="Examples\HowToInitErrorSystem.cs" />
+    <Compile Include="Examples\ItemCreationExample.cs" />
     <Compile Include="Examples\ModuleBuildingExample.cs" />
     <Compile Include="Examples\PluginSystemExample.cs" />
     <Compile Include="Templates\BlankClass.cs" />
