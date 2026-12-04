@@ -10,8 +10,12 @@ namespace Odyssey.Classes.Systems.MapSystem
 {
     public sealed class clsMapInfoStatus
     {
+        // Retained for callers that explicitly refer to the legacy filename.
         public const string DefaultMapInfoFileName =
             "MapInfo.bfd";
+
+        public const string DefaultXmlMapInfoFileName =
+            clsMapInfoCreator.DefaultMapInfoFilename;
 
         public const string DefaultMapsDirectoryName =
             "maps";
@@ -19,6 +23,7 @@ namespace Odyssey.Classes.Systems.MapSystem
         private string _applicationRootPath;
         private string _mapsPath;
         private string _mapInfoFilePath;
+        private bool _useDefaultMapInfoPath;
 
         private MapInfo _mapInfo;
 
@@ -72,9 +77,26 @@ namespace Odyssey.Classes.Systems.MapSystem
             }
         }
 
+        /// <summary>
+        /// Uses MapInfo.xml when present, otherwise MapInfo.bfd. Setting a path
+        /// explicitly disables discovery until ConfigureApplicationRoot is called.
+        /// </summary>
         public string MapInfoFilePath
         {
-            get { return _mapInfoFilePath; }
+            get
+            {
+                if (!_useDefaultMapInfoPath)
+                    return _mapInfoFilePath;
+
+                string xmlPath = Path.Combine(
+                    _applicationRootPath, DefaultXmlMapInfoFileName);
+                string binaryPath = Path.Combine(
+                    _applicationRootPath, DefaultMapInfoFileName);
+
+                return File.Exists(xmlPath) || !File.Exists(binaryPath)
+                    ? xmlPath
+                    : binaryPath;
+            }
 
             set
             {
@@ -87,6 +109,7 @@ namespace Odyssey.Classes.Systems.MapSystem
 
                 _mapInfoFilePath =
                     Path.GetFullPath(value);
+                _useDefaultMapInfoPath = false;
             }
         }
 
@@ -102,7 +125,7 @@ namespace Odyssey.Classes.Systems.MapSystem
 
         public bool MapInfoFileExists
         {
-            get { return File.Exists(_mapInfoFilePath); }
+            get { return File.Exists(MapInfoFilePath); }
         }
 
         public bool MapsDirectoryExists
@@ -195,7 +218,8 @@ namespace Odyssey.Classes.Systems.MapSystem
 
             _mapInfoFilePath = Path.Combine(
                 _applicationRootPath,
-                DefaultMapInfoFileName);
+                DefaultXmlMapInfoFileName);
+            _useDefaultMapInfoPath = true;
         }
 
         public static BinaryFormatter CreateMapInfoFormatter(
@@ -226,6 +250,10 @@ namespace Odyssey.Classes.Systems.MapSystem
                 null);
         }
 
+        /// <summary>
+        /// Reads XML or a legacy BFD by content. BinaryFormatter-based BFD files
+        /// must come from a trusted source; XML is preferred for new databases.
+        /// </summary>
         public static MapInfo ReadMapInfoFile(
             string filePath,
             IFormatter legacyFormatter)
@@ -240,6 +268,12 @@ namespace Odyssey.Classes.Systems.MapSystem
             using (FileStream stream =
                 File.OpenRead(filePath))
             {
+                // Detect the BinaryFormatter stream header, not the extension.
+                // XML is passed straight to XmlReader so its encoding detection
+                // and validation also apply to renamed files and BOMs.
+                if (!HasBinaryMapHeader(stream))
+                    return clsMapInfoSerializer.Load(stream);
+
                 try
                 {
                     BinaryFormatter formatter =
@@ -283,10 +317,33 @@ namespace Odyssey.Classes.Systems.MapSystem
             }
         }
 
+        private static bool HasBinaryMapHeader(Stream stream)
+        {
+            byte[] header = new byte[17];
+            int count = 0;
+            while (count < header.Length)
+            {
+                int read = stream.Read(header, count, header.Length - count);
+                if (read == 0)
+                    break;
+                count += read;
+            }
+            stream.Position = 0;
+
+            // SerializedStreamHeader, root/header IDs, major version 1,
+            // minor version 0. IDs intentionally remain unrestricted.
+            if (count != header.Length || header[0] != 0 || header[9] != 1)
+                return false;
+            for (int i = 10; i < header.Length; i++)
+                if (header[i] != 0)
+                    return false;
+            return true;
+        }
+
         public void LoadMapInfo()
         {
             LoadMapInfo(
-                ReadMapInfoFile(_mapInfoFilePath));
+                ReadMapInfoFile(MapInfoFilePath));
         }
 
         public void LoadMapInfo(string filePath)
@@ -304,7 +361,7 @@ namespace Odyssey.Classes.Systems.MapSystem
 
             LoadMapInfo(
                 ReadMapInfoFile(
-                    _mapInfoFilePath,
+                    MapInfoFilePath,
                     legacyFormatter));
         }
 

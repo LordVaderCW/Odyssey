@@ -2,12 +2,183 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System.Globalization;
 using Odyssey.Classes.Global.Application;
 
 namespace Odyssey.Classes.Systems.Resources
 {
     public sealed class clsResourceCatalog
     {
+        #region Catalogue Cache
+
+        private sealed class CachedCatalog
+        {
+            internal long Length;
+            internal DateTime LastWriteTimeUtc;
+            internal DateTime CreationTimeUtc;
+            internal Entry[] Entries;
+            internal readonly Dictionary<string, Entry> Names =
+                new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
+            internal readonly Dictionary<string, Entry> Templates =
+                new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
+            internal readonly Dictionary<uint, Entry> IDs =
+                new Dictionary<uint, Entry>();
+
+            internal bool Matches(FileInfo file)
+            {
+                return file.Exists && Length == file.Length &&
+                    LastWriteTimeUtc == file.LastWriteTimeUtc &&
+                    CreationTimeUtc == file.CreationTimeUtc;
+            }
+        }
+
+        private readonly object cacheLock = new object();
+        private readonly Dictionary<string, CachedCatalog> cache =
+            new Dictionary<string, CachedCatalog>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// Discards parsed KEY, BIF and archive indexes. No resource payloads
+        /// or open file handles are cached. Files normally refresh automatically
+        /// when their size, creation time or last-write time changes; call this
+        /// after an edit that deliberately preserves all of those attributes.
+        /// </summary>
+        public void ClearCache()
+        {
+            lock (cacheLock)
+                cache.Clear();
+        }
+
+        private static string LookupKey(string name, int type)
+        {
+            return type.ToString(CultureInfo.InvariantCulture) + "\0" + name;
+        }
+
+        private CachedCatalog GetCatalog(
+            string kind, string path, Func<Entry[]> read)
+        {
+            string cacheKey = kind + "\0" + Path.GetFullPath(path);
+            lock (cacheLock)
+            {
+                FileInfo file = new FileInfo(path);
+                CachedCatalog existing;
+                if (cache.TryGetValue(cacheKey, out existing) &&
+                    existing.Matches(file))
+                    return existing;
+
+                cache.Remove(cacheKey);
+                if (!file.Exists)
+                    throw new FileNotFoundException("Resource catalogue not found.", path);
+
+                CachedCatalog candidate = new CachedCatalog();
+                candidate.Length = file.Length;
+                candidate.LastWriteTimeUtc = file.LastWriteTimeUtc;
+                candidate.CreationTimeUtc = file.CreationTimeUtc;
+                candidate.Entries = read();
+
+                // Never publish a catalogue observed changing during parsing.
+                if (!candidate.Matches(new FileInfo(path)))
+                    throw new IOException("Resource catalogue changed while being read: " + path);
+
+                foreach (Entry entry in candidate.Entries)
+                {
+                    string key = LookupKey(entry.ResRef, entry.ResourceType);
+                    // Preserve the previous first-match lookup behaviour.
+                    if (!candidate.Names.ContainsKey(key))
+                        candidate.Names.Add(key, entry);
+                    if (String.Equals(Path.GetFileName(entry.ArchivePath),
+                        "templates.bif", StringComparison.OrdinalIgnoreCase) &&
+                        !candidate.Templates.ContainsKey(key))
+                        candidate.Templates.Add(key, entry);
+                    if (!candidate.IDs.ContainsKey(entry.ResourceID))
+                        candidate.IDs.Add(entry.ResourceID, entry);
+                }
+
+                cache.Add(cacheKey, candidate);
+                return candidate;
+            }
+        }
+
+        private CachedCatalog GetKeyCatalog(OdysseyGameContext game)
+        {
+            if (game == null)
+                throw new ArgumentNullException("game");
+            return GetCatalog("KEY", game.KeyPath,
+                delegate { return ReadKeyCore(game); });
+        }
+
+        internal Entry FindKey(
+            OdysseyGameContext game, string name, int type, bool templatesOnly)
+        {
+            CachedCatalog catalog = GetKeyCatalog(game);
+            Entry result;
+            (templatesOnly ? catalog.Templates : catalog.Names).TryGetValue(
+                LookupKey(name, type), out result);
+            return result;
+        }
+
+        internal Entry FindArchive(string path, string name, int type)
+        {
+            CachedCatalog catalog = GetArchiveCatalog(path);
+            Entry result;
+            catalog.Names.TryGetValue(LookupKey(name, type), out result);
+            return result;
+        }
+
+        private CachedCatalog GetArchiveCatalog(string path)
+        {
+            path = Path.GetFullPath(path);
+            return GetCatalog("Archive", path,
+                delegate { return ReadArchiveCore(path); });
+        }
+
+        internal Entry GetArchiveEntry(string path, int index)
+        {
+            Entry[] entries = GetArchiveCatalog(path).Entries;
+            if (index < 0 || index >= entries.Length)
+                throw new ArgumentOutOfRangeException("index");
+            return entries[index];
+        }
+
+        internal Entry FindBiff(string path, uint id)
+        {
+            path = Path.GetFullPath(path);
+            CachedCatalog catalog = GetCatalog("BIF", path,
+                delegate { return ReadBiffCore(path); });
+            Entry result;
+            if (!catalog.IDs.TryGetValue(id, out result))
+                throw new FileNotFoundException("BIF resource not found.");
+            return result;
+        }
+
+        private static Entry[] ReadBiffCore(string path)
+        {
+            using (BinaryReader reader = new BinaryReader(File.OpenRead(path)))
+            {
+                if (ReadName(reader, 4) != "BIFF" || ReadName(reader, 4) != "V1  ")
+                    throw new InvalidDataException("Unsupported BIF header.");
+
+                uint count = reader.ReadUInt32();
+                reader.ReadUInt32();
+                uint table = reader.ReadUInt32();
+                CheckRange(reader.BaseStream, table, 16L * count);
+                reader.BaseStream.Position = table;
+                Entry[] entries = new Entry[checked((int)count)];
+                for (int i = 0; i < entries.Length; i++)
+                {
+                    uint id = reader.ReadUInt32();
+                    uint offset = reader.ReadUInt32();
+                    uint length = reader.ReadUInt32();
+                    uint type = reader.ReadUInt32();
+                    CheckRange(reader.BaseStream, offset, length);
+                    entries[i] = new Entry(String.Empty, unchecked((int)type),
+                        path, id & 0xFFFFF, offset, length);
+                }
+                return entries;
+            }
+        }
+
+        #endregion
+
         #region Resource Entry
 
         public sealed class Entry
@@ -127,6 +298,13 @@ namespace Odyssey.Classes.Systems.Resources
         #region KEY Resource Catalogue
 
         public Entry[] ReadKey(OdysseyGameContext game)
+        {
+            // Entries are immutable; clone the array so callers cannot corrupt
+            // the cached ordering or replace entries seen by other callers.
+            return (Entry[])GetKeyCatalog(game).Entries.Clone();
+        }
+
+        private static Entry[] ReadKeyCore(OdysseyGameContext game)
         {
             if (game == null)
             {
@@ -255,6 +433,11 @@ namespace Odyssey.Classes.Systems.Resources
         #region Archive Resource Catalogue
 
         public Entry[] ReadArchive(string path)
+        {
+            return (Entry[])GetArchiveCatalog(path).Entries.Clone();
+        }
+
+        private static Entry[] ReadArchiveCore(string path)
         {
             path = Path.GetFullPath(path);
 

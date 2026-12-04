@@ -6,3 +6,5 @@
 /Odyssey/obj/Debug
 *.dll
 *.dll
+*.exe
+*.pdb

@@ -60,6 +60,15 @@ namespace Odyssey.Classes.Systems.Resources
 
         #region Game Resource Retrieval
 
+        /// <summary>
+        /// Clears this manager's parsed resource catalogues and lookup indexes.
+        /// Use after edits that preserve file size and timestamps.
+        /// </summary>
+        public void ClearCache()
+        {
+            Catalog.ClearCache();
+        }
+
         public byte[] GetGameResource(
             int version,
             string resRef,
@@ -109,20 +118,9 @@ namespace Odyssey.Classes.Systems.Resources
             OdysseyGameContext game =
                 context.GetGame(version);
 
-            foreach (clsResourceCatalog.Entry entry
-                in Catalog.ReadKey(game))
-            {
-                if (entry.ResourceType == type &&
-                    String.Equals(
-                        entry.ResRef,
-                        resRef,
-                        StringComparison.OrdinalIgnoreCase))
-                {
-                    return Read(entry);
-                }
-            }
-
-            return null;
+            clsResourceCatalog.Entry entry =
+                Catalog.FindKey(game, resRef, type, false);
+            return entry == null ? null : Read(entry);
         }
 
         public byte[] GetTemplateBifResourceData(
@@ -133,24 +131,9 @@ namespace Odyssey.Classes.Systems.Resources
             OdysseyGameContext game =
                 context.GetGame(version);
 
-            foreach (clsResourceCatalog.Entry entry
-                in Catalog.ReadKey(game))
-            {
-                if (entry.ResourceType == type &&
-                    String.Equals(
-                        entry.ResRef,
-                        resRef,
-                        StringComparison.OrdinalIgnoreCase) &&
-                    String.Equals(
-                        Path.GetFileName(entry.ArchivePath),
-                        "templates.bif",
-                        StringComparison.OrdinalIgnoreCase))
-                {
-                    return Read(entry);
-                }
-            }
-
-            return null;
+            clsResourceCatalog.Entry entry =
+                Catalog.FindKey(game, resRef, type, true);
+            return entry == null ? null : Read(entry);
         }
 
         #endregion
@@ -166,9 +149,7 @@ namespace Odyssey.Classes.Systems.Resources
 
             if (entry.Offset < 0)
             {
-                return GetBIFFResource(
-                    entry.ArchivePath,
-                    checked((int)entry.ResourceID));
+                entry = Catalog.FindBiff(entry.ArchivePath, entry.ResourceID);
             }
 
             using (BinaryReader reader =
@@ -273,15 +254,7 @@ namespace Odyssey.Classes.Systems.Resources
             string path,
             int index)
         {
-            clsResourceCatalog.Entry[] entries =
-                Catalog.ReadArchive(path);
-
-            if (index < 0 || index >= entries.Length)
-            {
-                throw new ArgumentOutOfRangeException("index");
-            }
-
-            return Read(entries[index]);
+            return Read(Catalog.GetArchiveEntry(path, index));
         }
 
         public byte[] GetArchiveResource(
@@ -289,20 +262,8 @@ namespace Odyssey.Classes.Systems.Resources
             string resRef,
             int type)
         {
-            foreach (clsResourceCatalog.Entry entry
-                in Catalog.ReadArchive(path))
-            {
-                if (entry.ResourceType == type &&
-                    String.Equals(
-                        entry.ResRef,
-                        resRef,
-                        StringComparison.OrdinalIgnoreCase))
-                {
-                    return Read(entry);
-                }
-            }
-
-            return null;
+            clsResourceCatalog.Entry entry = Catalog.FindArchive(path, resRef, type);
+            return entry == null ? null : Read(entry);
         }
 
         #endregion

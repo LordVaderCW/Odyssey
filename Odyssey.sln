@@ -3,16 +3,30 @@ Microsoft Visual Studio Solution File, Format Version 11.00
 # Visual Studio 2010
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Odyssey", "Odyssey\Odyssey.csproj", "{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OdysseyDeveloperTerminal", "OdysseyDeveloperTerminal\OdysseyDeveloperTerminal.csproj", "{0CDE5BCC-6646-48F6-B011-039CE175856E}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
+		Debug|x86 = Debug|x86
 		Release|Any CPU = Release|Any CPU
+		Release|x86 = Release|x86
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
 		{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}.Debug|x86.ActiveCfg = Debug|x86
+		{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}.Debug|x86.Build.0 = Debug|x86
 		{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}.Release|x86.ActiveCfg = Release|x86
+		{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}.Release|x86.Build.0 = Release|x86
+		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Debug|Any CPU.ActiveCfg = Debug|x86
+		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Debug|x86.ActiveCfg = Debug|x86
+		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Debug|x86.Build.0 = Debug|x86
+		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Release|Any CPU.ActiveCfg = Release|x86
+		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Release|x86.ActiveCfg = Release|x86
+		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Release|x86.Build.0 = Release|x86
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

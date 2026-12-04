@@ -1,0 +1,9 @@
+P:\OAI\Agent\Odyssey\Odyssey\OdysseyDeveloperTerminal\bin\Debug\OdysseyDeveloperTerminal.exe
+P:\OAI\Agent\Odyssey\Odyssey\OdysseyDeveloperTerminal\bin\Debug\OdysseyDeveloperTerminal.pdb
+P:\OAI\Agent\Odyssey\Odyssey\OdysseyDeveloperTerminal\obj\x86\Debug\OdysseyDeveloperTerminal.exe
+P:\OAI\Agent\Odyssey\Odyssey\OdysseyDeveloperTerminal\obj\x86\Debug\OdysseyDeveloperTerminal.pdb
+P:\OAI\Agent\Odyssey\Odyssey\OdysseyDeveloperTerminal\obj\x86\Debug\OdysseyDeveloperTerminal.csprojResolveAssemblyReference.cache
+P:\OAI\Agent\Odyssey\Odyssey\OdysseyDeveloperTerminal\bin\Debug\fmodex.dll
+P:\OAI\Agent\Odyssey\Odyssey\OdysseyDeveloperTerminal\bin\Debug\Odyssey.dll
+P:\OAI\Agent\Odyssey\Odyssey\OdysseyDeveloperTerminal\bin\Debug\fmodcl.dll
+P:\OAI\Agent\Odyssey\Odyssey\OdysseyDeveloperTerminal\bin\Debug\Odyssey.pdb
