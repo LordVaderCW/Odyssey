@@ -1,3 +1,8 @@
+// Odyssey Unreal adapter: OdysseyBridge.cpp
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under GNU GPL version 3 only; see LICENSE. No warranty.
+
 #include "OdysseyBridge.h"
 #include "Async/Async.h"
 #include "Dom/JsonObject.h"
@@ -10,6 +15,7 @@
 
 namespace
 {
+    /** Decodes the buffered UTF-8 protocol bytes into an Unreal string. */
     FString DecodeUtf8(const TArray<uint8>& Bytes)
     {
         if (Bytes.IsEmpty()) return FString();
@@ -18,6 +24,7 @@ namespace
     }
 }
 
+/** Creates the worker thread and wake event; clamps the timeout to 1-600 seconds. */
 FOdysseyBridge::FOdysseyBridge(FString InExecutable, float InTimeout)
     : Executable(MoveTemp(InExecutable)), Timeout(FMath::Clamp(InTimeout, 1.0f, 600.0f))
 {
@@ -25,13 +32,16 @@ FOdysseyBridge::FOdysseyBridge(FString InExecutable, float InTimeout)
     Thread = FRunnableThread::Create(this, TEXT("Odyssey SDK Bridge"));
 }
 
+/** Stops and joins the worker before releasing the pooled wake event. */
 FOdysseyBridge::~FOdysseyBridge()
 {
+    /** Requests worker shutdown and wakes the queue so pending work can be cancelled. */
     Stop();
     if (Thread) { Thread->WaitForCompletion(); delete Thread; }
     FPlatformProcess::ReturnSynchEventToPool(Wake);
 }
 
+/** Queues a tool call; returns false when stopping, unavailable, or at the 64-request limit. */
 bool FOdysseyBridge::Enqueue(const FString& Tool, const FString& Value, FOdysseyResultCallback Callback)
 {
     if (!Thread || bStopping || Pending.GetValue() >= 64) return false;
@@ -41,8 +51,10 @@ bool FOdysseyBridge::Enqueue(const FString& Tool, const FString& Value, FOdyssey
     return true;
 }
 
+/** Requests worker shutdown and wakes the queue so pending work can be cancelled. */
 void FOdysseyBridge::Stop() { bStopping = true; Wake->Trigger(); }
 
+/** Dispatches the completion callback on the Unreal game thread. */
 void FOdysseyBridge::Deliver(FOdysseyResultCallback Callback, FOdysseyCommandResult Result)
 {
     AsyncTask(ENamedThreads::GameThread, [Callback = MoveTemp(Callback), Result = MoveTemp(Result)]() mutable {
@@ -50,6 +62,7 @@ void FOdysseyBridge::Deliver(FOdysseyResultCallback Callback, FOdysseyCommandRes
     });
 }
 
+/** Processes requests sequentially until stopped, then fails remaining queued requests. */
 uint32 FOdysseyBridge::Run()
 {
     while (!bStopping)
@@ -57,23 +70,28 @@ uint32 FOdysseyBridge::Run()
         FRequest Request;
         if (!Queue.Dequeue(Request)) { Wake->Wait(50); continue; }
         FOdysseyCommandResult Result = Execute(Request);
+        /** Dispatches the completion callback on the Unreal game thread. */
         Deliver(MoveTemp(Request.Callback), MoveTemp(Result));
         Pending.Decrement();
     }
+    /** Closes process and pipe resources owned by this bridge. */
     Close();
     FRequest Request;
     while (Queue.Dequeue(Request))
     {
+        /** Dispatches the completion callback on the Unreal game thread. */
         Deliver(MoveTemp(Request.Callback), FOdysseyCommandResult::Failure(TEXT("Odyssey connection closed. The command was not run.")));
         Pending.Decrement();
     }
     return 0;
 }
 
+/** Starts and initializes the private terminal process, or reports a lost/failed session. */
 bool FOdysseyBridge::Connect(FString& Error)
 {
     if (Process.IsValid() && FPlatformProcess::IsProcRunning(Process)) return true;
     if (Process.IsValid()) bSessionLost = true;
+    /** Closes process and pipe resources owned by this bridge. */
     Close();
     if (bSessionLost)
     {
@@ -116,6 +134,7 @@ bool FOdysseyBridge::Connect(FString& Error)
     return true;
 }
 
+/** Closes process and pipe resources owned by this bridge. */
 void FOdysseyBridge::Close()
 {
     FPlatformProcess::ClosePipe(nullptr, WriteIn); WriteIn = nullptr;
@@ -133,6 +152,7 @@ void FOdysseyBridge::Close()
     Incoming.Reset(); Diagnostics.Reset();
 }
 
+/** Serializes a JSON-RPC message to the child input pipe; reports transport errors. */
 bool FOdysseyBridge::Send(const TSharedRef<FJsonObject>& Message, FString& Error)
 {
     FString Text;
@@ -146,6 +166,7 @@ bool FOdysseyBridge::Send(const TSharedRef<FJsonObject>& Message, FString& Error
     return true;
 }
 
+/** Sends a numbered request and waits for its matching response on the worker thread. */
 bool FOdysseyBridge::Exchange(const FString& Method, const TSharedRef<FJsonObject>& Params, TSharedPtr<FJsonObject>& Result, FString& Error)
 {
     const int32 Id = ++NextId;
@@ -154,9 +175,11 @@ bool FOdysseyBridge::Exchange(const FString& Method, const TSharedRef<FJsonObjec
     Message->SetNumberField(TEXT("id"), Id);
     Message->SetStringField(TEXT("method"), Method);
     Message->SetObjectField(TEXT("params"), Params);
+    /** Serializes a JSON-RPC message to the child input pipe; reports transport errors. */
     return Send(Message, Error) && ReadResponse(Id, Result, Error);
 }
 
+/** Reads the matching response while enforcing timeout and process-lifetime checks. */
 bool FOdysseyBridge::ReadResponse(int32 Id, TSharedPtr<FJsonObject>& Result, FString& Error)
 {
     const double Deadline = FPlatformTime::Seconds() + Timeout;
@@ -202,6 +225,7 @@ bool FOdysseyBridge::ReadResponse(int32 Id, TSharedPtr<FJsonObject>& Result, FSt
     return false;
 }
 
+/** Executes a queued MCP tool request and converts its response to an Unreal result. */
 FOdysseyCommandResult FOdysseyBridge::Execute(const FRequest& Request)
 {
     FString Error;
@@ -224,6 +248,7 @@ FOdysseyCommandResult FOdysseyBridge::Execute(const FRequest& Request)
         !(*Data)->TryGetStringField(TEXT("stderr"), Result.Error) ||
         !(*Data)->TryGetBoolField(TEXT("truncated"), Result.bTruncated) ||
         !Response->TryGetBoolField(TEXT("isError"), bIsError))
+        /** Constructs an unsuccessful command result containing the supplied error message. */
         return FOdysseyCommandResult::Failure(TEXT("Odyssey returned an incomplete tool result."));
     Result.ExitCode = static_cast<int32>(ExitCode);
     Result.bSuccess = !bIsError && Result.ExitCode == 0;

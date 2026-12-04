@@ -1,3 +1,11 @@
+// Odyssey SDK: ReadGameData.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
 // Read-only integration check. Arguments: game number (1 or 2), installation directory.
 if (args.Length != 2) throw new ArgumentException("Expected: <1|2> <game-directory>");
 int game = Int32.Parse(args[0]) - 1;

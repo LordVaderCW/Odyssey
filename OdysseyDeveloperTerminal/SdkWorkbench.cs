@@ -1,3 +1,11 @@
+// Odyssey SDK: SdkWorkbench.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
 using System;
 using System.CodeDom.Compiler;
 using System.Collections.Generic;
@@ -10,10 +18,14 @@ using Odyssey.Classes.Global.Application;
 
 namespace OdysseyDeveloperTerminal
 {
+    /// <summary>Provides sdk workbench functionality in the OdysseyDeveloperTerminal namespace.</summary>
     internal static class SdkWorkbench
     {
+        /// <summary>Stores the sdk.</summary>
         private static readonly Assembly Sdk = typeof(clsMain).Assembly;
 
+        /// <summary>Performs the types operation.</summary>
+        /// <param name="filter">The filter value.</param>
         internal static void Types(string filter)
         {
             Type[] matches = Sdk.GetExportedTypes().OrderBy(t => t.FullName)
@@ -22,6 +34,10 @@ namespace OdysseyDeveloperTerminal
             TerminalOutput.Note("Matching types: " + matches.Length);
         }
 
+        /// <summary>Performs the members operation.</summary>
+        /// <param name="name">The name value.</param>
+        /// <param name="filter">The filter value.</param>
+        /// <exception cref="ArgumentException">An explicit validation or operation check in this member fails.</exception>
         internal static void Members(string name, string filter)
         {
             Type[] matches = Sdk.GetExportedTypes().Where(t =>
@@ -44,6 +60,11 @@ namespace OdysseyDeveloperTerminal
             TerminalOutput.Table(new[] { "Kind", "Signature" }, rows);
         }
 
+        /// <summary>Runs the current object.</summary>
+        /// <param name="session">The session value.</param>
+        /// <param name="statements">The statements value.</param>
+        /// <param name="arguments">The arguments value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: Demo compilation failed..</exception>
         internal static void Run(DemoSession session, string statements, string[] arguments)
         {
             StringBuilder source = new StringBuilder();
@@ -65,7 +86,7 @@ namespace OdysseyDeveloperTerminal
                 CompilerParameters parameters = new CompilerParameters();
                 parameters.GenerateInMemory = true;
                 parameters.GenerateExecutable = false;
-                parameters.CompilerOptions = "/langversion:4 /platform:x86";
+                parameters.CompilerOptions = "/langversion:4 /platform:" + (IntPtr.Size == 8 ? "x64" : "x86");
                 parameters.TempFiles = temporary;
                 HashSet<string> references = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 references.Add(Sdk.Location);

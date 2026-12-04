@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsPathManager.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
@@ -7,36 +15,48 @@ using Microsoft.Win32;
 
 namespace Odyssey.Classes.Global.Settings
 {
+    /// <summary>Provides path manager functionality in the Odyssey.Classes.Global.Settings namespace.</summary>
     public sealed class clsPathManager
     {
         #region Constants
 
+        /// <summary>Stores the kotor1 version index.</summary>
         public const int Kotor1VersionIndex = 0;
+        /// <summary>Stores the kotor2 version index.</summary>
         public const int Kotor2VersionIndex = 1;
 
+        /// <summary>Stores the kotor1 steam app id.</summary>
         public const string Kotor1SteamAppID = "32370";
+        /// <summary>Stores the kotor2 steam app id.</summary>
         public const string Kotor2SteamAppID = "208580";
 
+        /// <summary>Stores the kotor1 executable.</summary>
         public const string Kotor1Executable = "swkotor.exe";
+        /// <summary>Stores the kotor2 executable.</summary>
         public const string Kotor2Executable = "swkotor2.exe";
 
+        /// <summary>Stores the chitin file name.</summary>
         public const string ChitinFileName = "chitin.key";
 
         #endregion
 
         #region Fields
 
+        /// <summary>Stores the options.</summary>
         private Options _options;
 
         #endregion
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>clsPathManager</c>.</summary>
         public clsPathManager()
             : this(UserSettings.GetSettings())
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsPathManager</c>.</summary>
+        /// <param name="options">The options value.</param>
         public clsPathManager(Options options)
         {
             LoadSettings(options);
@@ -46,21 +66,28 @@ namespace Odyssey.Classes.Global.Settings
 
         #region Properties
 
+        /// <summary>Gets the current options.</summary>
         public Options CurrentOptions
         {
             get { return this._options; }
         }
 
+        /// <summary>Gets or sets the kotor1 path.</summary>
         public string Kotor1Path { get; set; }
 
+        /// <summary>Gets or sets the kotor2 path.</summary>
         public string Kotor2Path { get; set; }
 
+        /// <summary>Gets or sets the import path.</summary>
         public string ImportPath { get; set; }
 
+        /// <summary>Gets or sets the save path.</summary>
         public string SavePath { get; set; }
 
+        /// <summary>Gets or sets the model export path.</summary>
         public string ModelExportPath { get; set; }
 
+        /// <summary>Gets whether this object has kotor1.</summary>
         public bool HasKotor1
         {
             get
@@ -71,6 +98,7 @@ namespace Odyssey.Classes.Global.Settings
             }
         }
 
+        /// <summary>Gets whether this object has kotor2.</summary>
         public bool HasKotor2
         {
             get
@@ -81,21 +109,25 @@ namespace Odyssey.Classes.Global.Settings
             }
         }
 
+        /// <summary>Gets whether this object has any game.</summary>
         public bool HasAnyGame
         {
             get { return this.HasKotor1 || this.HasKotor2; }
         }
 
+        /// <summary>Gets whether this object has both games.</summary>
         public bool HasBothGames
         {
             get { return this.HasKotor1 && this.HasKotor2; }
         }
 
+        /// <summary>Gets whether this object has only one game.</summary>
         public bool HasOnlyOneGame
         {
             get { return this.HasKotor1 != this.HasKotor2; }
         }
 
+        /// <summary>Gets the installed game count.</summary>
         public int InstalledGameCount
         {
             get
@@ -120,16 +152,21 @@ namespace Odyssey.Classes.Global.Settings
 
         #region Settings Management
 
+        /// <summary>Creates new.</summary>
         public void CreateNew()
         {
             LoadSettings(UserSettings.GetSettings());
         }
 
+        /// <summary>Loads settings.</summary>
         public void LoadSettings()
         {
             LoadSettings(UserSettings.GetSettings());
         }
 
+        /// <summary>Loads settings.</summary>
+        /// <param name="options">The options value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: options.</exception>
         public void LoadSettings(Options options)
         {
             if (options == null)
@@ -155,6 +192,8 @@ namespace Odyssey.Classes.Global.Settings
                 options.ModelExportLocation);
         }
 
+        /// <summary>Applies settings.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No settings instance has been loaded..</exception>
         public void ApplySettings()
         {
             if (this._options == null)
@@ -166,6 +205,9 @@ namespace Odyssey.Classes.Global.Settings
             ApplySettings(this._options);
         }
 
+        /// <summary>Applies settings.</summary>
+        /// <param name="options">The options value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: options.</exception>
         public void ApplySettings(Options options)
         {
             if (options == null)
@@ -191,6 +233,7 @@ namespace Odyssey.Classes.Global.Settings
             this._options = options;
         }
 
+        /// <summary>Saves settings.</summary>
         public void SaveSettings()
         {
             ApplySettings();
@@ -198,6 +241,7 @@ namespace Odyssey.Classes.Global.Settings
             clsOptionsValidator.SaveValidated(this._options);
         }
 
+        /// <summary>Reloads settings.</summary>
         public void ReloadSettings()
         {
             LoadSettings();
@@ -207,6 +251,9 @@ namespace Odyssey.Classes.Global.Settings
 
         #region Game Path Management
 
+        /// <summary>Gets game path.</summary>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetGamePath(int kotorVersionIndex)
         {
             ValidateGameVersion(kotorVersionIndex);
@@ -219,6 +266,9 @@ namespace Odyssey.Classes.Global.Settings
             return this.Kotor2Path;
         }
 
+        /// <summary>Sets game path.</summary>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="gamePath">The game path value.</param>
         public void SetGamePath(
             int kotorVersionIndex,
             string gamePath)
@@ -237,6 +287,9 @@ namespace Odyssey.Classes.Global.Settings
             }
         }
 
+        /// <summary>Evaluates the IsGameInstalled predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <returns>The value of <c>IsValidGamePath( GetGamePath(kotorVersionIndex), kotorVersionIndex)</c>.</returns>
         public bool IsGameInstalled(int kotorVersionIndex)
         {
             ValidateGameVersion(kotorVersionIndex);
@@ -246,6 +299,8 @@ namespace Odyssey.Classes.Global.Settings
                 kotorVersionIndex);
         }
 
+        /// <summary>Gets installed game versions.</summary>
+        /// <returns>The value of <c>versions.ToArray()</c>.</returns>
         public int[] GetInstalledGameVersions()
         {
             List<int> versions = new List<int>();
@@ -263,6 +318,8 @@ namespace Odyssey.Classes.Global.Settings
             return versions.ToArray();
         }
 
+        /// <summary>Gets only installed game version.</summary>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int GetOnlyInstalledGameVersion()
         {
             if (this.HasKotor1 && !this.HasKotor2)
@@ -278,6 +335,8 @@ namespace Odyssey.Classes.Global.Settings
             return -1;
         }
 
+        /// <summary>Clears game path.</summary>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public void ClearGamePath(int kotorVersionIndex)
         {
             SetGamePath(kotorVersionIndex, String.Empty);
@@ -287,6 +346,9 @@ namespace Odyssey.Classes.Global.Settings
 
         #region Game Resource Paths
 
+        /// <summary>Gets chitin path.</summary>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <returns>The value of <c>GetGameResourcePath( kotorVersionIndex, ChitinFileName)</c>.</returns>
         public string GetChitinPath(int kotorVersionIndex)
         {
             return GetGameResourcePath(
@@ -294,6 +356,9 @@ namespace Odyssey.Classes.Global.Settings
                 ChitinFileName);
         }
 
+        /// <summary>Gets dialog tlk path.</summary>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <returns>The value of <c>GetGameResourcePath( kotorVersionIndex, &quot;dialog.tlk&quot;)</c>.</returns>
         public string GetDialogTlkPath(int kotorVersionIndex)
         {
             return GetGameResourcePath(
@@ -301,6 +366,9 @@ namespace Odyssey.Classes.Global.Settings
                 "dialog.tlk");
         }
 
+        /// <summary>Gets override path.</summary>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <returns>The value of <c>GetGameResourcePath( kotorVersionIndex, &quot;Override&quot;)</c>.</returns>
         public string GetOverridePath(int kotorVersionIndex)
         {
             return GetGameResourcePath(
@@ -308,6 +376,9 @@ namespace Odyssey.Classes.Global.Settings
                 "Override");
         }
 
+        /// <summary>Gets modules path.</summary>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <returns>The value of <c>GetGameResourcePath( kotorVersionIndex, &quot;Modules&quot;)</c>.</returns>
         public string GetModulesPath(int kotorVersionIndex)
         {
             return GetGameResourcePath(
@@ -315,6 +386,9 @@ namespace Odyssey.Classes.Global.Settings
                 "Modules");
         }
 
+        /// <summary>Gets data path.</summary>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <returns>The value of <c>GetGameResourcePath( kotorVersionIndex, &quot;Data&quot;)</c>.</returns>
         public string GetDataPath(int kotorVersionIndex)
         {
             return GetGameResourcePath(
@@ -322,6 +396,9 @@ namespace Odyssey.Classes.Global.Settings
                 "Data");
         }
 
+        /// <summary>Gets rims path.</summary>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <returns>The value of <c>GetGameResourcePath( kotorVersionIndex, &quot;Rims&quot;)</c>.</returns>
         public string GetRimsPath(int kotorVersionIndex)
         {
             return GetGameResourcePath(
@@ -329,6 +406,9 @@ namespace Odyssey.Classes.Global.Settings
                 "Rims");
         }
 
+        /// <summary>Gets texture packs path.</summary>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <returns>The value of <c>GetGameResourcePath( kotorVersionIndex, &quot;TexturePacks&quot;)</c>.</returns>
         public string GetTexturePacksPath(int kotorVersionIndex)
         {
             return GetGameResourcePath(
@@ -336,6 +416,9 @@ namespace Odyssey.Classes.Global.Settings
                 "TexturePacks");
         }
 
+        /// <summary>Gets stream sounds path.</summary>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <returns>The value of <c>GetGameResourcePath( kotorVersionIndex, &quot;StreamSounds&quot;)</c>.</returns>
         public string GetStreamSoundsPath(int kotorVersionIndex)
         {
             return GetGameResourcePath(
@@ -343,6 +426,9 @@ namespace Odyssey.Classes.Global.Settings
                 "StreamSounds");
         }
 
+        /// <summary>Gets stream music path.</summary>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <returns>The value of <c>GetGameResourcePath( kotorVersionIndex, &quot;StreamMusic&quot;)</c>.</returns>
         public string GetStreamMusicPath(int kotorVersionIndex)
         {
             return GetGameResourcePath(
@@ -350,6 +436,9 @@ namespace Odyssey.Classes.Global.Settings
                 "StreamMusic");
         }
 
+        /// <summary>Gets executable path.</summary>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <returns>The value of <c>GetGameResourcePath( kotorVersionIndex, executable)</c>.</returns>
         public string GetExecutablePath(int kotorVersionIndex)
         {
             ValidateGameVersion(kotorVersionIndex);
@@ -364,6 +453,11 @@ namespace Odyssey.Classes.Global.Settings
                 executable);
         }
 
+        /// <summary>Gets game resource path.</summary>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="relativePath">The relative path value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: A relative resource path is required.; The resource path must be relative.; The resource path is outside the game directory..</exception>
         public string GetGameResourcePath(
             int kotorVersionIndex,
             string relativePath)
@@ -420,6 +514,9 @@ namespace Odyssey.Classes.Global.Settings
 
         #region Path Validation
 
+        /// <summary>Validates game version.</summary>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: kotorVersionIndex.</exception>
         public static void ValidateGameVersion(
             int kotorVersionIndex)
         {
@@ -432,6 +529,9 @@ namespace Odyssey.Classes.Global.Settings
             }
         }
 
+        /// <summary>Performs the normalise game path operation.</summary>
+        /// <param name="gamePath">The game path value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string NormaliseGamePath(string gamePath)
         {
             if (String.IsNullOrWhiteSpace(gamePath))
@@ -466,6 +566,9 @@ namespace Odyssey.Classes.Global.Settings
             return gamePath;
         }
 
+        /// <summary>Performs the safe directory exists operation.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool SafeDirectoryExists(string path)
         {
             if (String.IsNullOrWhiteSpace(path))
@@ -476,6 +579,9 @@ namespace Odyssey.Classes.Global.Settings
             return Directory.Exists(path);
         }
 
+        /// <summary>Performs the safe file exists operation.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool SafeFileExists(string path)
         {
             if (String.IsNullOrWhiteSpace(path))
@@ -486,6 +592,9 @@ namespace Odyssey.Classes.Global.Settings
             return File.Exists(path);
         }
 
+        /// <summary>Evaluates the HasChitinKey predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="gamePath">The game path value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool HasChitinKey(string gamePath)
         {
             if (String.IsNullOrWhiteSpace(gamePath))
@@ -506,11 +615,18 @@ namespace Odyssey.Classes.Global.Settings
             }
         }
 
+        /// <summary>Evaluates the IsValidGamePath predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="gamePath">The game path value.</param>
+        /// <returns>The value of <c>HasChitinKey(gamePath)</c>.</returns>
         public static bool IsValidGamePath(string gamePath)
         {
             return HasChitinKey(gamePath);
         }
 
+        /// <summary>Evaluates the IsValidGamePath predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="gamePath">The game path value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool IsValidGamePath(
             string gamePath,
             int kotorVersionIndex)
@@ -533,11 +649,17 @@ namespace Odyssey.Classes.Global.Settings
                 Path.Combine(gamePath, executable));
         }
 
+        /// <summary>Evaluates the IsValidDirectory predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>SafeDirectoryExists(path)</c>.</returns>
         public static bool IsValidDirectory(string path)
         {
             return SafeDirectoryExists(path);
         }
 
+        /// <summary>Evaluates the IsValidFile predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>SafeFileExists(path)</c>.</returns>
         public static bool IsValidFile(string path)
         {
             return SafeFileExists(path);
@@ -547,6 +669,7 @@ namespace Odyssey.Classes.Global.Settings
 
         #region Working Directories
 
+        /// <summary>Checks working directories.</summary>
         public void EnsureWorkingDirectories()
         {
             EnsureDirectory(this.ImportPath);
@@ -554,6 +677,8 @@ namespace Odyssey.Classes.Global.Settings
             EnsureDirectory(this.ModelExportPath);
         }
 
+        /// <summary>Checks directory.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
         public static void EnsureDirectory(string path)
         {
             if (String.IsNullOrWhiteSpace(path))
@@ -565,6 +690,8 @@ namespace Odyssey.Classes.Global.Settings
                 NormaliseGamePath(path));
         }
 
+        /// <summary>Gets invalid configured paths.</summary>
+        /// <returns>The value of <c>invalidPaths.ToArray()</c>.</returns>
         public string[] GetInvalidConfiguredPaths()
         {
             List<string> invalidPaths = new List<string>();
@@ -606,6 +733,9 @@ namespace Odyssey.Classes.Global.Settings
 
         #region Path Collection Helpers
 
+        /// <summary>Adds unique path.</summary>
+        /// <param name="paths">The paths value.</param>
+        /// <param name="path">The file-system path used by this operation.</param>
         private static void AddUniquePath(
             List<string> paths,
             string path)
@@ -653,6 +783,8 @@ namespace Odyssey.Classes.Global.Settings
             }
         }
 
+        /// <summary>Gets fixed drive roots.</summary>
+        /// <returns>The value of <c>roots.ToArray()</c>.</returns>
         public static string[] GetFixedDriveRoots()
         {
             List<string> roots = new List<string>();
@@ -684,6 +816,12 @@ namespace Odyssey.Classes.Global.Settings
 
         #region Registry Detection
 
+        /// <summary>Attempts to registry path.</summary>
+        /// <param name="hive">The hive value.</param>
+        /// <param name="registryPath">The registry path value.</param>
+        /// <param name="valueName">The value name value.</param>
+        /// <param name="valueIsFile">The value is file value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string TryRegistryPath(
             RegistryKey hive,
             string registryPath,
@@ -739,6 +877,12 @@ namespace Odyssey.Classes.Global.Settings
             return String.Empty;
         }
 
+        /// <summary>Attempts to game registry path.</summary>
+        /// <param name="hive">The hive value.</param>
+        /// <param name="registryPath">The registry path value.</param>
+        /// <param name="valueName">The value name value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string TryGameRegistryPath(
             RegistryKey hive,
             string registryPath,
@@ -761,6 +905,9 @@ namespace Odyssey.Classes.Global.Settings
             return String.Empty;
         }
 
+        /// <summary>Performs the detect registry game path operation.</summary>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string DetectRegistryGamePath(
             int kotorVersionIndex)
         {
@@ -838,6 +985,10 @@ namespace Odyssey.Classes.Global.Settings
 
         #region Steam VDF Parsing
 
+        /// <summary>Extracts vdf value.</summary>
+        /// <param name="line">The line value.</param>
+        /// <param name="keyName">The key name value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string ExtractVdfValue(
             string line,
             string keyName)
@@ -868,6 +1019,9 @@ namespace Odyssey.Classes.Global.Settings
                 "\\");
         }
 
+        /// <summary>Extracts legacy library path.</summary>
+        /// <param name="line">The line value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string ExtractLegacyLibraryPath(
             string line)
         {
@@ -901,6 +1055,8 @@ namespace Odyssey.Classes.Global.Settings
 
         #region Steam Installation Detection
 
+        /// <summary>Gets steam install candidates.</summary>
+        /// <returns>The value of <c>steamPaths.ToArray()</c>.</returns>
         public static string[] GetSteamInstallCandidates()
         {
             List<string> steamPaths = new List<string>();
@@ -961,6 +1117,9 @@ namespace Odyssey.Classes.Global.Settings
             return steamPaths.ToArray();
         }
 
+        /// <summary>Gets steam library folders from steam path.</summary>
+        /// <param name="steamPath">The steam path value.</param>
+        /// <returns>The resulting <c>string[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string[] GetSteamLibraryFoldersFromSteamPath(
             string steamPath)
         {
@@ -1016,6 +1175,8 @@ namespace Odyssey.Classes.Global.Settings
             return libraries.ToArray();
         }
 
+        /// <summary>Gets all steam libraries.</summary>
+        /// <returns>The value of <c>libraries.ToArray()</c>.</returns>
         public static string[] GetAllSteamLibraries()
         {
             List<string> libraries = new List<string>();
@@ -1037,6 +1198,11 @@ namespace Odyssey.Classes.Global.Settings
             return libraries.ToArray();
         }
 
+        /// <summary>Attempts to steam game path.</summary>
+        /// <param name="appID">The app id value.</param>
+        /// <param name="defaultFolderNames">The default folder names value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string TrySteamGamePath(
             string appID,
             string[] defaultFolderNames,
@@ -1141,6 +1307,10 @@ namespace Odyssey.Classes.Global.Settings
 
         #region Common Installation Detection
 
+        /// <summary>Attempts to common game path every drive.</summary>
+        /// <param name="relativeCandidates">The relative candidates value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string TryCommonGamePathEveryDrive(
             string[] relativeCandidates,
             int kotorVersionIndex)
@@ -1170,6 +1340,10 @@ namespace Odyssey.Classes.Global.Settings
 
         #region Limited Directory Scanning
 
+        /// <summary>Performs the matches folder hint operation.</summary>
+        /// <param name="folderName">The folder name value.</param>
+        /// <param name="folderNameHints">The folder name hints value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static bool MatchesFolderHint(
             string folderName,
             string[] folderNameHints)
@@ -1187,6 +1361,10 @@ namespace Odyssey.Classes.Global.Settings
             return false;
         }
 
+        /// <summary>Attempts to limited folder scan.</summary>
+        /// <param name="folderNameHints">The folder name hints value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string TryLimitedFolderScan(
             string[] folderNameHints,
             int kotorVersionIndex)
@@ -1228,6 +1406,13 @@ namespace Odyssey.Classes.Global.Settings
             return String.Empty;
         }
 
+        /// <summary>Attempts to limited folder scan recursive.</summary>
+        /// <param name="currentPath">The current path value.</param>
+        /// <param name="folderNameHints">The folder name hints value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="depth">The depth value.</param>
+        /// <param name="maximumDepth">The maximum depth value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string TryLimitedFolderScanRecursive(
             string currentPath,
             string[] folderNameHints,
@@ -1322,6 +1507,8 @@ namespace Odyssey.Classes.Global.Settings
 
         #region KotOR I Detection
 
+        /// <summary>Performs the detect kotor1 path operation.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string DetectKotor1Path()
         {
             string detectedPath =
@@ -1381,6 +1568,8 @@ namespace Odyssey.Classes.Global.Settings
 
         #region KotOR II Detection
 
+        /// <summary>Performs the detect kotor2 path operation.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string DetectKotor2Path()
         {
             string detectedPath =
@@ -1443,6 +1632,9 @@ namespace Odyssey.Classes.Global.Settings
 
         #region Automatic Detection
 
+        /// <summary>Performs the detect game path operation.</summary>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string DetectGamePath(
             int kotorVersionIndex)
         {
@@ -1456,6 +1648,8 @@ namespace Odyssey.Classes.Global.Settings
             return DetectKotor2Path();
         }
 
+        /// <summary>Performs the auto detect kotor1 operation.</summary>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool AutoDetectKotor1()
         {
             string detectedPath = DetectKotor1Path();
@@ -1470,6 +1664,8 @@ namespace Odyssey.Classes.Global.Settings
             return true;
         }
 
+        /// <summary>Performs the auto detect kotor2 operation.</summary>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool AutoDetectKotor2()
         {
             string detectedPath = DetectKotor2Path();
@@ -1484,6 +1680,9 @@ namespace Odyssey.Classes.Global.Settings
             return true;
         }
 
+        /// <summary>Performs the auto detect game operation.</summary>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool AutoDetectGame(int kotorVersionIndex)
         {
             ValidateGameVersion(kotorVersionIndex);
@@ -1496,6 +1695,8 @@ namespace Odyssey.Classes.Global.Settings
             return AutoDetectKotor2();
         }
 
+        /// <summary>Performs the auto detect all operation.</summary>
+        /// <returns>The value of <c>detectedCount</c>.</returns>
         public int AutoDetectAll()
         {
             int detectedCount = 0;
@@ -1513,6 +1714,8 @@ namespace Odyssey.Classes.Global.Settings
             return detectedCount;
         }
 
+        /// <summary>Performs the auto detect missing games operation.</summary>
+        /// <returns>The value of <c>detectedCount</c>.</returns>
         public int AutoDetectMissingGames()
         {
             int detectedCount = 0;

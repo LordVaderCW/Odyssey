@@ -1,3 +1,6 @@
+# Copyright (C) 2026 LordVaderCW
+# SPDX-License-Identifier: GPL-3.0-only
+# Licensed under GNU GPL version 3 only; see LICENSE. No warranty.
 # Run with: run "Demos\QuickStart.odyssey"
 # Everything in this walkthrough stays in memory.
 version

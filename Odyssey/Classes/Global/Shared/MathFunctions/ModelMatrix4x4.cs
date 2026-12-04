@@ -1,14 +1,44 @@
-﻿using System;
+// Odyssey SDK: ModelMatrix4x4.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 
 namespace Odyssey.Classes.Global.Shared.MathFunctions
 {
+    /// <summary>Provides model matrix4x4 functionality in the Odyssey.Classes.Global.Shared.MathFunctions namespace.</summary>
     public struct ModelMatrix4x4
     {
+        /// <summary>Stores the m11, m12, m13, m14.</summary>
         public double M11, M12, M13, M14;
+        /// <summary>Stores the m21, m22, m23, m24.</summary>
         public double M21, M22, M23, M24;
+        /// <summary>Stores the m31, m32, m33, m34.</summary>
         public double M31, M32, M33, M34;
+        /// <summary>Stores the m41, m42, m43, m44.</summary>
         public double M41, M42, M43, M44;
 
+        /// <summary>Initializes a new instance of <c>ModelMatrix4x4</c>.</summary>
+        /// <param name="m11">The m11 value.</param>
+        /// <param name="m12">The m12 value.</param>
+        /// <param name="m13">The m13 value.</param>
+        /// <param name="m14">The m14 value.</param>
+        /// <param name="m21">The m21 value.</param>
+        /// <param name="m22">The m22 value.</param>
+        /// <param name="m23">The m23 value.</param>
+        /// <param name="m24">The m24 value.</param>
+        /// <param name="m31">The m31 value.</param>
+        /// <param name="m32">The m32 value.</param>
+        /// <param name="m33">The m33 value.</param>
+        /// <param name="m34">The m34 value.</param>
+        /// <param name="m41">The m41 value.</param>
+        /// <param name="m42">The m42 value.</param>
+        /// <param name="m43">The m43 value.</param>
+        /// <param name="m44">The m44 value.</param>
         public ModelMatrix4x4(
             double m11, double m12, double m13, double m14,
             double m21, double m22, double m23, double m24,
@@ -36,6 +66,7 @@ namespace Odyssey.Classes.Global.Shared.MathFunctions
             M44 = m44;
         }
 
+        /// <summary>Gets the identity.</summary>
         public static ModelMatrix4x4 Identity
         {
             get
@@ -48,6 +79,9 @@ namespace Odyssey.Classes.Global.Shared.MathFunctions
             }
         }
 
+        /// <summary>Creates translation.</summary>
+        /// <param name="position">The position value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
         public static ModelMatrix4x4 CreateTranslation(
             ModelVector3 position)
         {
@@ -60,6 +94,9 @@ namespace Odyssey.Classes.Global.Shared.MathFunctions
             return result;
         }
 
+        /// <summary>Creates scale.</summary>
+        /// <param name="scale">The scale value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
         public static ModelMatrix4x4 CreateScale(
             ModelVector3 scale)
         {
@@ -72,6 +109,9 @@ namespace Odyssey.Classes.Global.Shared.MathFunctions
             return result;
         }
 
+        /// <summary>Creates rotation.</summary>
+        /// <param name="quaternion">The quaternion value.</param>
+        /// <returns>The resulting <c>ModelMatrix4x4</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static ModelMatrix4x4 CreateRotation(
             ModelQuaternion quaternion)
         {
@@ -108,6 +148,11 @@ namespace Odyssey.Classes.Global.Shared.MathFunctions
                 0, 0, 0, 1);
         }
 
+        /// <summary>Creates transform.</summary>
+        /// <param name="position">The position value.</param>
+        /// <param name="rotation">The rotation value.</param>
+        /// <param name="scale">The scale value.</param>
+        /// <returns>The value of <c>CreateTranslation(position) * CreateRotation(rotation) * CreateScale(scale)</c>.</returns>
         public static ModelMatrix4x4 CreateTransform(
             ModelVector3 position,
             ModelQuaternion rotation,
@@ -118,6 +163,10 @@ namespace Odyssey.Classes.Global.Shared.MathFunctions
                    CreateScale(scale);
         }
 
+        /// <summary>Performs the transform point operation.</summary>
+        /// <param name="point">The point value.</param>
+        /// <returns>The resulting <c>ModelVector3</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="InvalidOperationException">An explicit check fails: Invalid homogeneous coordinate..</exception>
         public ModelVector3 TransformPoint(
             ModelVector3 point)
         {
@@ -145,6 +194,9 @@ namespace Odyssey.Classes.Global.Shared.MathFunctions
                 x / w, y / w, z / w);
         }
 
+        /// <summary>Performs the transform direction operation.</summary>
+        /// <param name="direction">The direction value.</param>
+        /// <returns>The resulting <c>ModelVector3</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public ModelVector3 TransformDirection(
             ModelVector3 direction)
         {
@@ -162,6 +214,8 @@ namespace Odyssey.Classes.Global.Shared.MathFunctions
                 M33 * direction.Z);
         }
 
+        /// <summary>Performs the to row major array operation.</summary>
+        /// <returns>The resulting <c>double[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public double[] ToRowMajorArray()
         {
             return new double[]
@@ -173,6 +227,8 @@ namespace Odyssey.Classes.Global.Shared.MathFunctions
             };
         }
 
+        /// <summary>Performs the to column major array operation.</summary>
+        /// <returns>The resulting <c>double[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public double[] ToColumnMajorArray()
         {
             return new double[]
@@ -184,6 +240,8 @@ namespace Odyssey.Classes.Global.Shared.MathFunctions
             };
         }
 
+        /// <summary>Performs the transpose operation.</summary>
+        /// <returns>The resulting <c>ModelMatrix4x4</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public ModelMatrix4x4 Transpose()
         {
             return new ModelMatrix4x4(
@@ -193,6 +251,10 @@ namespace Odyssey.Classes.Global.Shared.MathFunctions
                 M14, M24, M34, M44);
         }
 
+        /// <summary>Applies the <c>*</c> operator to the supplied operands.</summary>
+        /// <param name="a">The a value.</param>
+        /// <param name="b">The b value.</param>
+        /// <returns>The resulting <c>ModelMatrix4x4</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static ModelMatrix4x4 operator *(
             ModelMatrix4x4 a,
             ModelMatrix4x4 b)
@@ -224,6 +286,11 @@ namespace Odyssey.Classes.Global.Shared.MathFunctions
                 result[12], result[13], result[14], result[15]);
         }
 
+        /// <summary>Performs the from column major array operation.</summary>
+        /// <param name="values">The values value.</param>
+        /// <returns>The resulting <c>ModelMatrix4x4</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: values.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: A matrix requires sixteen values..</exception>
         public static ModelMatrix4x4 FromColumnMajorArray(
     double[] values)
         {
@@ -241,6 +308,9 @@ namespace Odyssey.Classes.Global.Shared.MathFunctions
                 values[3], values[7], values[11], values[15]);
         }
 
+        /// <summary>Performs the inverse operation.</summary>
+        /// <returns>The value of <c>FromColumnMajorArray(result)</c>.</returns>
+        /// <exception cref="InvalidOperationException">An explicit check fails: The matrix is singular or invalid..</exception>
         public ModelMatrix4x4 Inverse()
         {
             double[] source = ToRowMajorArray();

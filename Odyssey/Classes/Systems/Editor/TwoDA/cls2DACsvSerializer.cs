@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: cls2DACsvSerializer.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections.Generic;
 using System.Data;
 using System.IO;
@@ -11,10 +19,15 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
     /// </summary>
     public static class cls2DACsvSerializer
     {
+        /// <summary>Stores the file extension.</summary>
         public const string FileExtension = "csv";
 
         #region Row Serialization
 
+        /// <summary>Serializes row.</summary>
+        /// <param name="values">The values value.</param>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: values.</exception>
         public static string SerializeRow(
             IEnumerable<string> values)
         {
@@ -39,6 +52,10 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
             return builder.ToString();
         }
 
+        /// <summary>Serializes row.</summary>
+        /// <param name="row">The row value.</param>
+        /// <returns>The value of <c>SerializeRow(values)</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: row.</exception>
         public static string SerializeRow(DataRow row)
         {
             if (row == null)
@@ -58,6 +75,11 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
             return SerializeRow(values);
         }
 
+        /// <summary>Deserializes row.</summary>
+        /// <param name="csv">The csv value.</param>
+        /// <returns>The resulting <c>string[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: csv.</exception>
+        /// <exception cref="FormatException">An explicit check fails: Exactly one CSV record is required..</exception>
         public static string[] DeserializeRow(string csv)
         {
             if (csv == null)
@@ -80,6 +102,10 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
 
         #region Table Serialization
 
+        /// <summary>Serializes table.</summary>
+        /// <param name="table">The table value.</param>
+        /// <param name="includeHeader">The include header value. The default is true.</param>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public static string SerializeTable(
             DataTable table,
             bool includeHeader = true)
@@ -118,6 +144,12 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
             return builder.ToString();
         }
 
+        /// <summary>Deserializes table.</summary>
+        /// <param name="csv">The csv value.</param>
+        /// <param name="tableName">The table name value.</param>
+        /// <returns>The value of <c>table</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: csv.</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: The CSV resource is empty..</exception>
         public static DataTable DeserializeTable(
             string csv,
             string tableName)
@@ -199,6 +231,10 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
             }
         }
 
+        /// <summary>Reads file.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <returns>The resulting <c>DataTable</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: A file path is required..</exception>
         public static DataTable ReadFile(string path)
         {
             if (String.IsNullOrWhiteSpace(path))
@@ -210,6 +246,11 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
                 Path.GetFileNameWithoutExtension(path));
         }
 
+        /// <summary>Writes file.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="table">The table value.</param>
+        /// <param name="includeHeader">The include header value. The default is true.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A file path is required..</exception>
         public static void WriteFile(
             string path,
             DataTable table,
@@ -233,6 +274,11 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
 
         #region CSV Parsing
 
+        /// <summary>Deserializes records.</summary>
+        /// <param name="csv">The csv value.</param>
+        /// <returns>The value of <c>records</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: csv.</exception>
+        /// <exception cref="FormatException">An explicit check fails: Unexpected content after a quoted CSV field.; Unexpected quotation mark in CSV data.; An unterminated quoted CSV field was encountered..</exception>
         public static List<string[]> DeserializeRecords(
             string csv)
         {
@@ -355,6 +401,9 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
             return records;
         }
 
+        /// <summary>Performs the escape value operation.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string EscapeValue(string value)
         {
             if (value == null)

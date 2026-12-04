@@ -1,0 +1,824 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>OdysseyDeveloperTerminal</name>
+    </assembly>
+    <members>
+        <member name="T:OdysseyDeveloperTerminal.Program">
+            <summary>Provides program functionality in the OdysseyDeveloperTerminal namespace.</summary>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.Program.Main(System.String[])">
+            <summary>Performs the main operation.</summary>
+            <param name="args">The args value.</param>
+            <returns>The value of <c>exitCode</c>.</returns>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.Program.Run(System.String[])">
+            <summary>Runs the current object.</summary>
+            <param name="args">The args value.</param>
+            <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        </member>
+        <member name="T:OdysseyDeveloperTerminal.TerminalOutput">
+            <summary>Provides terminal output functionality in the OdysseyDeveloperTerminal namespace.</summary>
+        </member>
+        <member name="F:OdysseyDeveloperTerminal.TerminalOutput.Sync">
+            <summary>Stores the sync.</summary>
+        </member>
+        <member name="F:OdysseyDeveloperTerminal.TerminalOutput.StandardOutput">
+            <summary>Stores the standard output.</summary>
+        </member>
+        <member name="F:OdysseyDeveloperTerminal.TerminalOutput.StandardError">
+            <summary>Stores the standard error.</summary>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalOutput.GetStdHandle(System.Int32)">
+            <summary>Gets std handle.</summary>
+            <param name="handle">The handle value.</param>
+            <returns>The resulting <c>IntPtr</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalOutput.GetConsoleMode(System.IntPtr,System.UInt32@)">
+            <summary>Gets console mode.</summary>
+            <param name="handle">The handle value.</param>
+            <param name="mode">Receives mode when the operation returns; inspect the result before using this value.</param>
+            <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalOutput.Initialize">
+            <summary>Initializes the current object.</summary>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalOutput.IsConsole(System.Boolean)">
+            <summary>Evaluates the IsConsole predicate. Detailed predicate conditions are not yet documented.</summary>
+            <param name="error">The error value.</param>
+            <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        </member>
+        <member name="P:OdysseyDeveloperTerminal.TerminalOutput.Width">
+            <summary>Gets the width.</summary>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalOutput.Write(System.String,System.Nullable{System.ConsoleColor},System.Boolean,System.Boolean)">
+            <summary>Writes the current object.</summary>
+            <param name="text">The text value.</param>
+            <param name="color">The color value.</param>
+            <param name="error">The error value.</param>
+            <param name="newline">The newline value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalOutput.Banner">
+            <summary>Performs the banner operation.</summary>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalOutput.Prompt(System.String)">
+            <summary>Performs the prompt operation.</summary>
+            <param name="command">The command value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalOutput.Heading(System.String)">
+            <summary>Performs the heading operation.</summary>
+            <param name="title">The title value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalOutput.Line(System.Object)">
+            <summary>Performs the line operation.</summary>
+            <param name="value">The value value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalOutput.Line(System.String,System.Object[])">
+            <summary>Performs the line operation.</summary>
+            <param name="format">The format value.</param>
+            <param name="args">The args value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalOutput.Note(System.String)">
+            <summary>Performs the note operation.</summary>
+            <param name="text">The text value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalOutput.Success(System.String)">
+            <summary>Performs the success operation.</summary>
+            <param name="text">The text value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalOutput.Success(System.String,System.Object[])">
+            <summary>Performs the success operation.</summary>
+            <param name="format">The format value.</param>
+            <param name="args">The args value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalOutput.Warning(System.String)">
+            <summary>Performs the warning operation.</summary>
+            <param name="text">The text value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalOutput.Error(System.String)">
+            <summary>Performs the error operation.</summary>
+            <param name="text">The text value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalOutput.Diagnostic(System.String,System.Boolean)">
+            <summary>Performs the diagnostic operation.</summary>
+            <param name="text">The text value.</param>
+            <param name="warning">The warning value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalOutput.KeyValue(System.String,System.Object)">
+            <summary>Performs the key value operation.</summary>
+            <param name="label">The label value.</param>
+            <param name="value">The value value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalOutput.Help(System.String,System.String)">
+            <summary>Performs the help operation.</summary>
+            <param name="syntax">The syntax value.</param>
+            <param name="description">The description value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalOutput.Block(System.String,System.String,System.Nullable{System.ConsoleColor},System.Boolean)">
+            <summary>Performs the block operation.</summary>
+            <param name="text">The text value.</param>
+            <param name="indent">The indent value.</param>
+            <param name="color">The color value.</param>
+            <param name="error">The error value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalOutput.Table(System.String[],System.Collections.Generic.IEnumerable{System.String[]})">
+            <summary>Performs the table operation.</summary>
+            <param name="headers">The headers value.</param>
+            <param name="values">The values value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalOutput.Cell(System.String)">
+            <summary>Performs the cell operation.</summary>
+            <param name="value">The value value.</param>
+            <returns>The value of <c>(value ?? &quot;&quot;).Replace(&quot;\r&quot;, &quot;\\r&quot;).Replace(&quot;\n&quot;, &quot;\\n&quot;).Replace(&quot;\t&quot;, &quot;\\t&quot;)</c>.</returns>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalOutput.TableRow(System.String[],System.Int32[],System.Nullable{System.ConsoleColor})">
+            <summary>Performs the table row operation.</summary>
+            <param name="cells">The cells value.</param>
+            <param name="widths">The widths value.</param>
+            <param name="color">The color value.</param>
+        </member>
+        <member name="T:OdysseyDeveloperTerminal.McpServer">
+            <summary>Provides mcp server functionality in the OdysseyDeveloperTerminal namespace.</summary>
+        </member>
+        <member name="F:OdysseyDeveloperTerminal.McpServer.MaximumRequest">
+            <summary>Stores the maximum request.</summary>
+        </member>
+        <member name="F:OdysseyDeveloperTerminal.McpServer.MaximumOutput">
+            <summary>Stores the maximum output.</summary>
+        </member>
+        <member name="F:OdysseyDeveloperTerminal.McpServer.json">
+            <summary>Stores the json.</summary>
+        </member>
+        <member name="F:OdysseyDeveloperTerminal.McpServer.shell">
+            <summary>Stores the shell.</summary>
+        </member>
+        <member name="F:OdysseyDeveloperTerminal.McpServer.initialized">
+            <summary>Stores the initialized.</summary>
+        </member>
+        <member name="F:OdysseyDeveloperTerminal.McpServer.ready">
+            <summary>Stores the ready.</summary>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.McpServer.Run">
+            <summary>Runs the current object.</summary>
+            <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.McpServer.Serve(System.IO.TextReader,System.IO.TextWriter)">
+            <summary>Performs the serve operation.</summary>
+            <param name="input">The input value.</param>
+            <param name="output">The output value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.McpServer.ReadMessage(System.IO.TextReader,System.Boolean@)">
+            <summary>Reads message.</summary>
+            <param name="reader">The reader value.</param>
+            <param name="oversized">Receives oversized when the operation returns; inspect the result before using this value.</param>
+            <returns>The value of <c>c == -1 &amp;&amp; buffer.Length == 0 ? null : buffer.ToString()</c>.</returns>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.McpServer.Handle(System.Object)">
+            <summary>Handles the current object.</summary>
+            <param name="message">The message value.</param>
+            <returns>The resulting <c>object</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+            <exception cref="T:OdysseyDeveloperTerminal.McpServer.RpcException">An explicit check fails: Parameters must be an object.; This connection is already initialized.; Initialization requires capabilities and clientInfo objects..</exception>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.McpServer.Tools">
+            <summary>Performs the tools operation.</summary>
+            <returns>The resulting <c>object[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.McpServer.Tool(System.String,System.String,System.String,System.Boolean,System.Boolean)">
+            <summary>Performs the tool operation.</summary>
+            <param name="name">The name value.</param>
+            <param name="description">The description value.</param>
+            <param name="argument">The argument value.</param>
+            <param name="required">The required value.</param>
+            <param name="readOnly">The read only value.</param>
+            <returns>The resulting <c>object</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.McpServer.Call(System.Collections.Generic.Dictionary{System.String,System.Object})">
+            <summary>Performs the call operation.</summary>
+            <param name="parameters">The parameters value.</param>
+            <returns>The resulting <c>object</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+            <exception cref="T:OdysseyDeveloperTerminal.McpServer.RpcException">An explicit check fails: Tool arguments must be an object.; Unexpected tool argument.; Tool input exceeds 32768 characters..</exception>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.McpServer.RequiredString(System.Collections.Generic.Dictionary{System.String,System.Object},System.String)">
+            <summary>Performs the required string operation.</summary>
+            <param name="values">The values value.</param>
+            <param name="name">The name value.</param>
+            <returns>The value of <c>(string)value</c>.</returns>
+            <exception cref="T:OdysseyDeveloperTerminal.McpServer.RpcException">An explicit validation or operation check in this member fails.</exception>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.McpServer.Failure(System.Object,System.Int32,System.String)">
+            <summary>Performs the failure operation.</summary>
+            <param name="id">The id value.</param>
+            <param name="code">The code value.</param>
+            <param name="message">The message value.</param>
+            <returns>The value of <c>new { jsonrpc = &quot;2.0&quot;, id = id, error = new { code = code, message = message } }</c>.</returns>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.McpServer.Dispose">
+            <summary>Releases this object's resources and updates its disposed state.</summary>
+        </member>
+        <member name="T:OdysseyDeveloperTerminal.McpServer.RpcException">
+            <summary>Provides rpc exception functionality in the OdysseyDeveloperTerminal namespace.</summary>
+        </member>
+        <member name="F:OdysseyDeveloperTerminal.McpServer.RpcException.Code">
+            <summary>Stores the code.</summary>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.McpServer.RpcException.#ctor(System.Int32,System.String)">
+            <summary>Initializes a new instance of <c>RpcException</c>.</summary>
+            <param name="code">The code value.</param>
+            <param name="message">The message value.</param>
+        </member>
+        <member name="T:OdysseyDeveloperTerminal.McpServer.BoundedWriter">
+            <summary>Provides bounded writer functionality in the OdysseyDeveloperTerminal namespace.</summary>
+        </member>
+        <member name="F:OdysseyDeveloperTerminal.McpServer.BoundedWriter.buffer">
+            <summary>Stores the buffer.</summary>
+        </member>
+        <member name="F:OdysseyDeveloperTerminal.McpServer.BoundedWriter.limit">
+            <summary>Stores the limit.</summary>
+        </member>
+        <member name="P:OdysseyDeveloperTerminal.McpServer.BoundedWriter.Truncated">
+            <summary>Gets the truncated.</summary>
+        </member>
+        <member name="P:OdysseyDeveloperTerminal.McpServer.BoundedWriter.Encoding">
+            <summary>Gets the encoding.</summary>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.McpServer.BoundedWriter.#ctor(System.Int32)">
+            <summary>Initializes a new instance of <c>BoundedWriter</c>.</summary>
+            <param name="limit">The limit value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.McpServer.BoundedWriter.Write(System.Char)">
+            <summary>Writes the current object.</summary>
+            <param name="value">The value value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.McpServer.BoundedWriter.Write(System.String)">
+            <summary>Writes the current object.</summary>
+            <param name="value">The value value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.McpServer.BoundedWriter.Write(System.Char[],System.Int32,System.Int32)">
+            <summary>Writes the current object.</summary>
+            <param name="value">The value value.</param>
+            <param name="index">The index value.</param>
+            <param name="count">The count value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.McpServer.BoundedWriter.ToString">
+            <summary>Returns the text representation of this object.</summary>
+            <returns>The value of <c>buffer.ToString()</c>.</returns>
+        </member>
+        <member name="T:OdysseyDeveloperTerminal.CommandLine">
+            <summary>Provides command line functionality in the OdysseyDeveloperTerminal namespace.</summary>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.CommandLine.Parse(System.String)">
+            <summary>Parses the current object.</summary>
+            <param name="line">The line value.</param>
+            <returns>The value of <c>result.ToArray()</c>.</returns>
+            <exception cref="T:System.ArgumentException">An explicit check fails: Unclosed quote in command..</exception>
+        </member>
+        <member name="T:OdysseyDeveloperTerminal.DemoSession">
+            <summary>Owns the demonstration terminal's in-memory SDK settings, selected game and loaded resources.</summary>
+            <remarks>Built-in save helpers refuse existing destinations. Direct SDK scripts and external tools keep their normal filesystem access. Disposing the session releases its loaded objects; it does not persist global UserSettings.</remarks>
+        </member>
+        <member name="F:OdysseyDeveloperTerminal.DemoSession.settings">
+            <summary>Stores the settings.</summary>
+        </member>
+        <member name="F:OdysseyDeveloperTerminal.DemoSession.audioGate">
+            <summary>Stores the audio gate.</summary>
+        </member>
+        <member name="F:OdysseyDeveloperTerminal.DemoSession.audio">
+            <summary>Stores the audio.</summary>
+        </member>
+        <member name="F:OdysseyDeveloperTerminal.DemoSession.audioTimer">
+            <summary>Stores the audio timer.</summary>
+        </member>
+        <member name="P:OdysseyDeveloperTerminal.DemoSession.App">
+            <summary>Gets the app.</summary>
+        </member>
+        <member name="P:OdysseyDeveloperTerminal.DemoSession.GameIndex">
+            <summary>Gets or sets the SDK game index used by this session: 0 for KotOR or 1 for KotOR II.</summary>
+        </member>
+        <member name="P:OdysseyDeveloperTerminal.DemoSession.Gff">
+            <summary>Gets or sets the gff.</summary>
+        </member>
+        <member name="P:OdysseyDeveloperTerminal.DemoSession.Table">
+            <summary>Gets or sets the table.</summary>
+        </member>
+        <member name="P:OdysseyDeveloperTerminal.DemoSession.TalkTable">
+            <summary>Gets or sets the talk table.</summary>
+        </member>
+        <member name="P:OdysseyDeveloperTerminal.DemoSession.Maps">
+            <summary>Gets or sets the maps.</summary>
+        </member>
+        <member name="P:OdysseyDeveloperTerminal.DemoSession.Model">
+            <summary>Gets or sets the model.</summary>
+        </member>
+        <member name="P:OdysseyDeveloperTerminal.DemoSession.Image">
+            <summary>Gets or sets the image.</summary>
+        </member>
+        <member name="P:OdysseyDeveloperTerminal.DemoSession.Walkmesh">
+            <summary>Gets or sets the walkmesh.</summary>
+        </member>
+        <member name="P:OdysseyDeveloperTerminal.DemoSession.Editor">
+            <summary>Gets or sets the editor.</summary>
+        </member>
+        <member name="P:OdysseyDeveloperTerminal.DemoSession.Plugins">
+            <summary>Gets or sets the plugins.</summary>
+        </member>
+        <member name="P:OdysseyDeveloperTerminal.DemoSession.Variables">
+            <summary>Gets the variables.</summary>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.DemoSession.#ctor">
+            <summary>Initializes a new instance of <c>DemoSession</c>.</summary>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.DemoSession.SetGameDirectory(System.Int32,System.String)">
+            <summary>Sets game directory.</summary>
+            <param name="index">The index value.</param>
+            <param name="path">The file-system path used by this operation.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.DemoSession.SaveBytes(System.String,System.Byte[])">
+            <summary>Writes a new output file, refusing to overwrite any existing file.</summary>
+            <param name="path">The file-system path used by this operation.</param>
+            <param name="data">The data bytes.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.DemoSession.SaveText(System.String,System.String)">
+            <summary>Saves text.</summary>
+            <param name="path">The file-system path used by this operation.</param>
+            <param name="text">The text value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.DemoSession.SaveGenerated(System.String,System.Action{System.String})">
+            <summary>Saves generated.</summary>
+            <param name="path">The file-system path used by this operation.</param>
+            <param name="generate">The generate callback.</param>
+            <exception cref="T:System.IO.IOException">An explicit validation or operation check in this member fails.</exception>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.DemoSession.UseAudio(System.Action{Odyssey.Classes.Systems.SoundSystem.Playback.AudioPlaybackBackend})">
+            <summary>Performs the use audio operation.</summary>
+            <param name="action">The action callback.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.DemoSession.Dispose">
+            <summary>Releases this object's resources and updates its disposed state.</summary>
+        </member>
+        <member name="T:OdysseyDeveloperTerminal.EditorCommands">
+            <summary>Provides editor commands functionality in the OdysseyDeveloperTerminal namespace.</summary>
+        </member>
+        <member name="F:OdysseyDeveloperTerminal.EditorCommands.Types">
+            <summary>Stores the types.</summary>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.EditorCommands.Execute(OdysseyDeveloperTerminal.DemoSession,System.String[])">
+            <summary>Executes the current object.</summary>
+            <param name="session">The session value.</param>
+            <param name="a">The a value.</param>
+            <exception cref="T:System.ArgumentException">An explicit check fails: Type &apos;help editor&apos; for usage.; Supported editors: utc uti utd utp utm uts utt utw.; Usage: editor properties [filter].</exception>
+            <exception cref="T:System.InvalidOperationException">An explicit check fails: Open or create an editor document first..</exception>
+            <exception cref="T:System.IO.IOException">An explicit validation or operation check in this member fails.</exception>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.EditorCommands.IsScalar(System.Type)">
+            <summary>Evaluates the IsScalar predicate. Detailed predicate conditions are not yet documented.</summary>
+            <param name="type">The type value.</param>
+            <returns>The value of <c>type.IsPrimitive || type.IsEnum || type == typeof(string) || type == typeof(decimal)</c>.</returns>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.EditorCommands.CreateWaypoint(System.Int32)">
+            <summary>Creates waypoint.</summary>
+            <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
+            <returns>The resulting <c>clsUTWEditor</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.EditorCommands.Require(System.String[],System.Int32)">
+            <summary>Performs the require operation.</summary>
+            <param name="a">The a value.</param>
+            <param name="count">The count value.</param>
+            <exception cref="T:System.ArgumentException">An explicit check fails: Type &apos;help editor&apos; for usage..</exception>
+        </member>
+        <member name="T:OdysseyDeveloperTerminal.UnrealCommands">
+            <summary>Provides unreal commands functionality in the OdysseyDeveloperTerminal namespace.</summary>
+        </member>
+        <member name="F:OdysseyDeveloperTerminal.UnrealCommands.session">
+            <summary>Stores the session.</summary>
+        </member>
+        <member name="F:OdysseyDeveloperTerminal.UnrealCommands.workspace">
+            <summary>Stores the workspace.</summary>
+        </member>
+        <member name="F:OdysseyDeveloperTerminal.UnrealCommands.RequiredPackageFiles">
+            <summary>Stores the required package files.</summary>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.UnrealCommands.#ctor(OdysseyDeveloperTerminal.DemoSession)">
+            <summary>Initializes a new instance of <c>UnrealCommands</c>.</summary>
+            <param name="session">The session value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.UnrealCommands.Execute(System.String[])">
+            <summary>Executes the current object.</summary>
+            <param name="args">The args value.</param>
+            <exception cref="T:System.ArgumentException">An explicit check fails: Select the directory containing Odyssey.sln and Unreal/OdysseySDK.; Unknown Unreal command. Type &apos;help unreal&apos;..</exception>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.UnrealCommands.Count(System.String[],System.Int32,System.Int32,System.String)">
+            <summary>Performs the count operation.</summary>
+            <param name="args">The args value.</param>
+            <param name="min">The min value.</param>
+            <param name="max">The max value.</param>
+            <param name="usage">The usage value.</param>
+            <exception cref="T:System.ArgumentException">An explicit validation or operation check in this member fails.</exception>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.UnrealCommands.IsWorkspace(System.String)">
+            <summary>Evaluates the IsWorkspace predicate. Detailed predicate conditions are not yet documented.</summary>
+            <param name="path">The file-system path used by this operation.</param>
+            <returns>The value of <c>File.Exists(Path.Combine(path, "Odyssey.sln")) &amp;&amp; File.Exists(Path.Combine(path, "Unreal/OdysseySDK/OdysseySDK.uplugin"))</c>.</returns>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.UnrealCommands.FindWorkspace(System.String)">
+            <summary>Finds workspace.</summary>
+            <param name="path">The file-system path used by this operation.</param>
+            <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.UnrealCommands.DefaultPlugin">
+            <summary>Performs the default plugin operation.</summary>
+            <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+            <exception cref="T:System.InvalidOperationException">An explicit check fails: Select a workspace with &apos;unreal workspace &lt;directory&gt;&apos;, or supply the built plugin directory..</exception>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.UnrealCommands.Status">
+            <summary>Performs the status operation.</summary>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.UnrealCommands.ReadDescriptor(System.String,System.String)">
+            <summary>Reads descriptor.</summary>
+            <param name="path">The file-system path used by this operation.</param>
+            <param name="extension">The extension value.</param>
+            <returns>The value of <c>data</c>.</returns>
+            <exception cref="T:System.ArgumentException">An explicit check fails: The descriptor exceeds 4 MiB.; The descriptor must contain a JSON object..</exception>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.UnrealCommands.Field(System.Collections.Generic.Dictionary{System.String,System.Object},System.String)">
+            <summary>Performs the field operation.</summary>
+            <param name="data">The data value.</param>
+            <param name="name">The name value.</param>
+            <returns>The value of <c>data.TryGetValue(name, out value) &amp;&amp; value != null ? Convert.ToString(value) : &quot;Not specified&quot;</c>.</returns>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.UnrealCommands.MissingFiles(System.String)">
+            <summary>Performs the missing files operation.</summary>
+            <param name="plugin">The plugin value.</param>
+            <returns>The value of <c>RequiredPackageFiles.Where(file =&gt; !File.Exists(Path.Combine(plugin, file))).ToArray()</c>.</returns>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.UnrealCommands.Plugin(System.String)">
+            <summary>Performs the plugin operation.</summary>
+            <param name="path">The file-system path used by this operation.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.UnrealCommands.Project(System.String)">
+            <summary>Performs the project operation.</summary>
+            <param name="path">The file-system path used by this operation.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.UnrealCommands.RejectLink(System.String)">
+            <summary>Performs the reject link operation.</summary>
+            <param name="path">The file-system path used by this operation.</param>
+            <exception cref="T:System.IO.IOException">An explicit validation or operation check in this member fails.</exception>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.UnrealCommands.CopyTree(System.String,System.String)">
+            <summary>Copies tree.</summary>
+            <param name="source">The source value.</param>
+            <param name="destination">The destination value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.UnrealCommands.Install(System.String,System.String)">
+            <summary>Installs the current object.</summary>
+            <param name="projectPath">The project path value.</param>
+            <param name="pluginPath">The plugin path value.</param>
+            <exception cref="T:System.ArgumentException">An explicit check fails: The destination cannot be inside the source plugin..</exception>
+            <exception cref="T:System.InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
+            <exception cref="T:System.IO.IOException">An explicit check fails: Unexpected plugin installation path.; Installation staging path already exists..</exception>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.UnrealCommands.Texture(System.String,System.String)">
+            <summary>Performs the texture operation.</summary>
+            <param name="source">The source value.</param>
+            <param name="destination">The destination value.</param>
+            <exception cref="T:System.ArgumentException">An explicit check fails: Use a new .png output file..</exception>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.UnrealCommands.Model(System.String,System.String)">
+            <summary>Performs the model operation.</summary>
+            <param name="source">The source value.</param>
+            <param name="destination">The destination value.</param>
+            <exception cref="T:System.ArgumentException">An explicit check fails: Use a new .gltf output file..</exception>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.UnrealCommands.Blueprints">
+            <summary>Performs the blueprints operation.</summary>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.UnrealCommands.Workflow">
+            <summary>Performs the workflow operation.</summary>
+        </member>
+        <member name="T:OdysseyDeveloperTerminal.SdkWorkbench">
+            <summary>Provides sdk workbench functionality in the OdysseyDeveloperTerminal namespace.</summary>
+        </member>
+        <member name="F:OdysseyDeveloperTerminal.SdkWorkbench.Sdk">
+            <summary>Stores the sdk.</summary>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.SdkWorkbench.Types(System.String)">
+            <summary>Performs the types operation.</summary>
+            <param name="filter">The filter value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.SdkWorkbench.Members(System.String,System.String)">
+            <summary>Performs the members operation.</summary>
+            <param name="name">The name value.</param>
+            <param name="filter">The filter value.</param>
+            <exception cref="T:System.ArgumentException">An explicit validation or operation check in this member fails.</exception>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.SdkWorkbench.Run(OdysseyDeveloperTerminal.DemoSession,System.String,System.String[])">
+            <summary>Runs the current object.</summary>
+            <param name="session">The session value.</param>
+            <param name="statements">The statements value.</param>
+            <param name="arguments">The arguments value.</param>
+            <exception cref="T:System.ArgumentException">An explicit check fails: Demo compilation failed..</exception>
+        </member>
+        <member name="T:OdysseyDeveloperTerminal.TerminalShell">
+            <summary>Provides terminal shell functionality in the OdysseyDeveloperTerminal namespace.</summary>
+        </member>
+        <member name="F:OdysseyDeveloperTerminal.TerminalShell.Session">
+            <summary>Stores the session.</summary>
+        </member>
+        <member name="P:OdysseyDeveloperTerminal.TerminalShell.ExitRequested">
+            <summary>Gets the exit requested.</summary>
+        </member>
+        <member name="F:OdysseyDeveloperTerminal.TerminalShell.batchDepth">
+            <summary>Stores the batch depth.</summary>
+        </member>
+        <member name="F:OdysseyDeveloperTerminal.TerminalShell.interactiveControls">
+            <summary>Stores the interactive controls.</summary>
+        </member>
+        <member name="F:OdysseyDeveloperTerminal.TerminalShell.commands">
+            <summary>Stores the commands.</summary>
+        </member>
+        <member name="F:OdysseyDeveloperTerminal.TerminalShell.Help">
+            <summary>Stores the help.</summary>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalShell.#ctor(System.Boolean)">
+            <summary>Initializes a new instance of <c>TerminalShell</c>.</summary>
+            <param name="interactiveControls">The interactive controls value. The default is true.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalShell.ExecuteLine(System.String)">
+            <summary>Executes line.</summary>
+            <param name="line">The line value.</param>
+            <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalShell.Execute(System.String[])">
+            <summary>Executes the current object.</summary>
+            <param name="args">The args value.</param>
+            <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+            <exception cref="T:System.ArgumentException">An explicit check fails: Close the MCP connection to end the session, or use terminal_reset to start a new session.; Clearing the screen is only available in the interactive terminal..</exception>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalShell.PrintHelp(System.String)">
+            <summary>Prints help.</summary>
+            <param name="topic">The topic value.</param>
+            <exception cref="T:System.ArgumentException">An explicit validation or operation check in this member fails.</exception>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalShell.Count(System.String[],System.Int32,System.Int32,System.String)">
+            <summary>Performs the count operation.</summary>
+            <param name="a">The a value.</param>
+            <param name="min">The min value.</param>
+            <param name="max">The max value.</param>
+            <param name="usage">The usage value.</param>
+            <exception cref="T:System.ArgumentException">An explicit validation or operation check in this member fails.</exception>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalShell.Action(System.String[])">
+            <summary>Performs the action operation.</summary>
+            <param name="a">The a value.</param>
+            <returns>The value of <c>a[1].ToLowerInvariant()</c>.</returns>
+            <exception cref="T:System.ArgumentException">An explicit validation or operation check in this member fails.</exception>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalShell.Unknown(System.String)">
+            <summary>Performs the unknown operation.</summary>
+            <param name="group">The group value.</param>
+            <exception cref="T:System.ArgumentException">An explicit validation or operation check in this member fails.</exception>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalShell.Loaded``1(``0,System.String)">
+            <summary>Performs the loaded operation.</summary>
+            <param name="value">The value value.</param>
+            <param name="name">The name value.</param>
+            <typeparam name="T">The type used for T.</typeparam>
+            <returns>The value of <c>value</c>.</returns>
+            <exception cref="T:System.InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalShell.Number(System.String)">
+            <summary>Performs the number operation.</summary>
+            <param name="text">The text value.</param>
+            <returns>The value of <c>Int32.Parse(text, CultureInfo.InvariantCulture)</c>.</returns>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalShell.Limit(System.String[],System.Int32,System.Int32)">
+            <summary>Performs the limit operation.</summary>
+            <param name="a">The a value.</param>
+            <param name="position">The position value.</param>
+            <param name="fallback">The fallback value.</param>
+            <returns>The value of <c>value</c>.</returns>
+            <exception cref="T:System.ArgumentException">An explicit check fails: Limit must be between 1 and 10000..</exception>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalShell.Contains(System.String,System.String)">
+            <summary>Performs the contains operation.</summary>
+            <param name="value">The value value.</param>
+            <param name="filter">The filter value.</param>
+            <returns>The value of <c>(value ?? &quot;&quot;).IndexOf(filter, StringComparison.OrdinalIgnoreCase) &gt;= 0</c>.</returns>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalShell.GameNumber(System.String)">
+            <summary>Performs the game number operation.</summary>
+            <param name="value">The value value.</param>
+            <returns>The value of <c>number - 1</c>.</returns>
+            <exception cref="T:System.ArgumentException">An explicit check fails: Game must be 1 or 2..</exception>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalShell.Game(System.String[])">
+            <summary>Performs the game operation.</summary>
+            <param name="a">The a value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalShell.Cache(System.String[])">
+            <summary>Performs the cache operation.</summary>
+            <param name="a">The a value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalShell.Types(System.String[])">
+            <summary>Performs the types operation.</summary>
+            <param name="a">The a value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalShell.Entries(System.Collections.Generic.IEnumerable{Odyssey.Classes.Systems.Resources.clsResourceCatalog.Entry},System.String,System.Int32)">
+            <summary>Performs the entries operation.</summary>
+            <param name="entries">The entries value.</param>
+            <param name="filter">The filter value.</param>
+            <param name="limit">The limit value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalShell.Resource(System.String[])">
+            <summary>Performs the resource operation.</summary>
+            <param name="a">The a value.</param>
+            <exception cref="T:System.IO.FileNotFoundException">An explicit check fails: Resource not found..</exception>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalShell.Archive(System.String[])">
+            <summary>Performs the archive operation.</summary>
+            <param name="a">The a value.</param>
+            <exception cref="T:System.ArgumentException">An explicit check fails: Unknown resource type..</exception>
+            <exception cref="T:System.IO.FileNotFoundException">An explicit check fails: Resource not found..</exception>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalShell.Gff(System.String[])">
+            <summary>Performs the gff operation.</summary>
+            <param name="a">The a value.</param>
+            <exception cref="T:System.ArgumentException">An explicit check fails: This field is structured. Use sdk eval/run for structured edits..</exception>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalShell.Value(System.Object)">
+            <summary>Performs the value operation.</summary>
+            <param name="value">The value value.</param>
+            <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalShell.Table(System.String[])">
+            <summary>Performs the table operation.</summary>
+            <param name="a">The a value.</param>
+            <exception cref="T:System.ArgumentOutOfRangeException">An explicit check fails: start.</exception>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalShell.Tlk(System.String[])">
+            <summary>Performs the tlk operation.</summary>
+            <param name="a">The a value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalShell.Maps(System.String[])">
+            <summary>Performs the maps operation.</summary>
+            <param name="a">The a value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalShell.Model(System.String[])">
+            <summary>Performs the model operation.</summary>
+            <param name="a">The a value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalShell.Image(System.String[])">
+            <summary>Performs the image operation.</summary>
+            <param name="a">The a value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalShell.Walkmesh(System.String[])">
+            <summary>Performs the walkmesh operation.</summary>
+            <param name="a">The a value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalShell.Bytes(System.String[])">
+            <summary>Performs the bytes operation.</summary>
+            <param name="a">The a value.</param>
+            <exception cref="T:System.ArgumentOutOfRangeException">An explicit check fails: offset.</exception>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalShell.Audio(System.String[])">
+            <summary>Performs the audio operation.</summary>
+            <param name="a">The a value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalShell.Plugin(System.String[])">
+            <summary>Performs the plugin operation.</summary>
+            <param name="a">The a value.</param>
+            <exception cref="T:System.InvalidOperationException">An explicit check fails: Terminal exports require a plugin that waits for completion..</exception>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalShell.Sdk(System.String[])">
+            <summary>Performs the sdk operation.</summary>
+            <param name="a">The a value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalShell.Demo(System.String[])">
+            <summary>Performs the demo operation.</summary>
+            <param name="a">The a value.</param>
+            <exception cref="T:System.ArgumentException">An explicit check fails: Unknown demo. Type &apos;demo&apos; for choices..</exception>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalShell.Batch(System.String[])">
+            <summary>Performs the batch operation.</summary>
+            <param name="a">The a value.</param>
+            <exception cref="T:System.InvalidOperationException">An explicit check fails: Command file nesting limit reached..</exception>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalShell.Dispose">
+            <summary>Releases this object's resources and updates its disposed state.</summary>
+        </member>
+        <member name="T:OdysseyDeveloperTerminal.TerminalRegressionTests">
+            <summary>Provides terminal regression tests functionality in the OdysseyDeveloperTerminal namespace.</summary>
+        </member>
+        <member name="F:OdysseyDeveloperTerminal.TerminalRegressionTests.checks">
+            <summary>Stores the checks.</summary>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalRegressionTests.Check(System.Boolean,System.String)">
+            <summary>Checks the current object.</summary>
+            <param name="condition">The condition value.</param>
+            <param name="message">The message value.</param>
+            <exception cref="T:System.InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalRegressionTests.Quote(System.String)">
+            <summary>Performs the quote operation.</summary>
+            <param name="path">The file-system path used by this operation.</param>
+            <returns>The value of <c>&quot;\&quot;&quot; + path.Replace(&quot;\&quot;&quot;, &quot;\&quot;\&quot;&quot;) + &quot;\&quot;&quot;</c>.</returns>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalRegressionTests.Command(OdysseyDeveloperTerminal.TerminalShell,System.String,System.Boolean)">
+            <summary>Performs the command operation.</summary>
+            <param name="shell">The shell value.</param>
+            <param name="command">The command value.</param>
+            <param name="succeeds">The succeeds value.</param>
+            <returns>The value of <c>output.ToString()</c>.</returns>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.TerminalRegressionTests.Run(System.String)">
+            <summary>Runs the current object.</summary>
+            <param name="root">The root value.</param>
+            <returns>The value of <c>checks</c>.</returns>
+        </member>
+        <member name="T:OdysseyDeveloperTerminal.RegressionTests">
+            <summary>
+            Regression fixtures are generated beneath a unique temporary directory.
+            No game discovery, persisted settings, native audio or plugins are invoked.
+            </summary>
+        </member>
+        <member name="F:OdysseyDeveloperTerminal.RegressionTests.assertions">
+            <summary>Stores the assertions.</summary>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.RegressionTests.Run">
+            <summary>Runs the current object.</summary>
+            <returns>The value of <c>exitCode</c>.</returns>
+            <exception cref="T:System.IO.IOException">An explicit check fails: Unexpected self-test cleanup path..</exception>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.RegressionTests.Check(System.Boolean,System.String)">
+            <summary>Checks the current object.</summary>
+            <param name="condition">The condition value.</param>
+            <param name="message">The message value.</param>
+            <exception cref="T:System.InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.RegressionTests.Throws``1(System.Action,System.String)">
+            <summary>Performs the throws operation.</summary>
+            <param name="action">The action value.</param>
+            <param name="message">The message value.</param>
+            <typeparam name="T">The type used for T.</typeparam>
+            <exception cref="T:System.InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.RegressionTests.MakeMap(System.String)">
+            <summary>Performs the make map operation.</summary>
+            <param name="version">The version value.</param>
+            <returns>The value of <c>map</c>.</returns>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.RegressionTests.TestMaps(System.String)">
+            <summary>Tests maps.</summary>
+            <param name="root">The root value.</param>
+        </member>
+        <member name="T:OdysseyDeveloperTerminal.RegressionTests.FixtureMapBinder">
+            <summary>Provides fixture map binder functionality in the OdysseyDeveloperTerminal namespace.</summary>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.RegressionTests.FixtureMapBinder.BindToName(System.Type,System.String@,System.String@)">
+            <summary>Performs the bind to name operation.</summary>
+            <param name="type">The type value.</param>
+            <param name="assemblyName">Receives assembly name when the operation returns; inspect the result before using this value.</param>
+            <param name="typeName">Receives type name when the operation returns; inspect the result before using this value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.RegressionTests.FixtureMapBinder.BindToType(System.String,System.String)">
+            <summary>Performs the bind to type operation.</summary>
+            <param name="assemblyName">The assembly name value.</param>
+            <param name="typeName">The type name value.</param>
+            <returns>The value of <c>typeName == &quot;Legacy.MapInfo&quot; ? typeof(MapInfo) : Type.GetType(typeName + &quot;, &quot; + assemblyName, true)</c>.</returns>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.RegressionTests.TestResources(System.String)">
+            <summary>Tests resources.</summary>
+            <param name="root">The root value.</param>
+            <exception cref="T:System.InvalidOperationException">An explicit check fails: Concurrent lookup returned incorrect data..</exception>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.RegressionTests.WriteGame(System.String,System.String,System.Byte)">
+            <summary>Writes game.</summary>
+            <param name="root">The root value.</param>
+            <param name="name">The name value.</param>
+            <param name="value">The value value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.RegressionTests.WriteName(System.IO.BinaryWriter,System.String)">
+            <summary>Writes name.</summary>
+            <param name="writer">The writer used for I/O. Ownership and final position are not yet documented for this overload.</param>
+            <param name="name">The name value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.RegressionTests.WriteKey(System.String,System.String)">
+            <summary>Writes key.</summary>
+            <param name="root">The root value.</param>
+            <param name="name">The name value.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.RegressionTests.WriteBiff(System.String,System.Byte,System.Int32,System.Boolean)">
+            <summary>Writes biff.</summary>
+            <param name="path">The file-system path used by this operation.</param>
+            <param name="value">The value value.</param>
+            <param name="padding">The padding value.</param>
+            <param name="reverse">The reverse value. The default is false.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.RegressionTests.WriteRim(System.String,System.String,System.Byte,System.Int32)">
+            <summary>Writes rim.</summary>
+            <param name="path">The file-system path used by this operation.</param>
+            <param name="name">The name value.</param>
+            <param name="value">The value value.</param>
+            <param name="padding">The padding value.</param>
+        </member>
+    </members>
+</doc>

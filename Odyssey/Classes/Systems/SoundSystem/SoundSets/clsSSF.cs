@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsSSF.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 using System.Text;
 using Odyssey.Classes.Systems.Dialogue;
@@ -13,23 +21,33 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
     {
         #region Constants
 
+        /// <summary>Stores the header size.</summary>
         public const int HeaderSize = 12;
+        /// <summary>Stores the reference count.</summary>
         public const int ReferenceCount = 40;
+        /// <summary>Stores the empty reference.</summary>
         public const int EmptyReference = -1;
+        /// <summary>Stores the invalid reference.</summary>
         public const int InvalidReference = -999;
 
+        /// <summary>Stores the file signature.</summary>
         public const string FileSignature = "SSF ";
+        /// <summary>Stores the file version.</summary>
         public const string FileVersion = "V1.1";
+        /// <summary>Stores the resource extension.</summary>
         public const string ResourceExtension = "ssf";
 
         #endregion
 
         #region Private Fields
 
+        /// <summary>Stores the ref array.</summary>
         private readonly int[] m_RefArray;
 
+        /// <summary>Stores the dialog tlk.</summary>
         private clsDialogTlk m_DialogTlk;
 
+        /// <summary>Stores the kotor version index.</summary>
         private int m_KotorVersionIndex;
 
         #endregion
@@ -48,18 +66,25 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
             Clear();
         }
 
+        /// <summary>Initializes a new instance of <c>clsSSF</c>.</summary>
+        /// <param name="KotorVerIndex">The kotor ver index value.</param>
         public clsSSF(int KotorVerIndex)
             : this()
         {
             KotorVersionIndex = KotorVerIndex;
         }
 
+        /// <summary>Initializes a new instance of <c>clsSSF</c>.</summary>
+        /// <param name="DialogTlk">The dialog tlk value.</param>
         public clsSSF(clsDialogTlk DialogTlk)
             : this()
         {
             m_DialogTlk = DialogTlk;
         }
 
+        /// <summary>Initializes a new instance of <c>clsSSF</c>.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <param name="KotorVerIndex">The kotor ver index value.</param>
         public clsSSF(
             byte[] data,
             int KotorVerIndex)
@@ -68,6 +93,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
             Load(data);
         }
 
+        /// <summary>Initializes a new instance of <c>clsSSF</c>.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <param name="DialogTlk">The dialog tlk value.</param>
         public clsSSF(
             byte[] data,
             clsDialogTlk DialogTlk)
@@ -76,6 +104,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
             Load(data);
         }
 
+        /// <summary>Initializes a new instance of <c>clsSSF</c>.</summary>
+        /// <param name="fs">The fs used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="KotorVerIndex">The kotor ver index value.</param>
         public clsSSF(
             FileStream fs,
             int KotorVerIndex)
@@ -84,6 +115,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
             Load(fs);
         }
 
+        /// <summary>Initializes a new instance of <c>clsSSF</c>.</summary>
+        /// <param name="fs">The fs used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="DialogTlk">The dialog tlk value.</param>
         public clsSSF(
             FileStream fs,
             clsDialogTlk DialogTlk)
@@ -92,6 +126,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
             Load(fs);
         }
 
+        /// <summary>Initializes a new instance of <c>clsSSF</c>.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="DialogTlk">The dialog tlk value.</param>
         public clsSSF(
             Stream stream,
             clsDialogTlk DialogTlk)
@@ -100,6 +137,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
             Load(stream);
         }
 
+        /// <summary>Initializes a new instance of <c>clsSSF</c>.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="KotorVerIndex">The kotor ver index value.</param>
         public clsSSF(
             string filePath,
             int KotorVerIndex)
@@ -108,6 +148,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
             Load(filePath);
         }
 
+        /// <summary>Initializes a new instance of <c>clsSSF</c>.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="DialogTlk">The dialog tlk value.</param>
         public clsSSF(
             string filePath,
             clsDialogTlk DialogTlk)
@@ -116,12 +159,16 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
             Load(filePath);
         }
 
+        /// <summary>Initializes a new instance of <c>clsSSF</c>.</summary>
+        /// <param name="data">The data bytes.</param>
         public clsSSF(byte[] data)
             : this()
         {
             Load(data);
         }
 
+        /// <summary>Initializes a new instance of <c>clsSSF</c>.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public clsSSF(string filePath)
             : this()
         {
@@ -148,6 +195,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
             }
         }
 
+        /// <summary>Gets or sets the kotor version index.</summary>
         public int KotorVersionIndex
         {
             get
@@ -166,6 +214,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
             }
         }
 
+        /// <summary>Gets the count.</summary>
         public int Count
         {
             get
@@ -174,6 +223,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
             }
         }
 
+        /// <summary>Gets the assigned reference count.</summary>
         public int AssignedReferenceCount
         {
             get
@@ -194,6 +244,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
             }
         }
 
+        /// <summary>Gets the empty reference count.</summary>
         public int EmptyReferenceCount
         {
             get
@@ -203,6 +254,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
             }
         }
 
+        /// <summary>Gets whether this object has dialog tlk.</summary>
         public bool HasDialogTlk
         {
             get
@@ -211,6 +263,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
             }
         }
 
+        /// <summary>Gets whether the empty condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsEmpty
         {
             get
@@ -226,6 +279,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
         /// <summary>
         /// Gets or sets a soundset string reference.
         /// </summary>
+        /// <param name="index">The index value.</param>
         public int this[int index]
         {
             get
@@ -242,12 +296,18 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
 
         #region Reference Access
 
+        /// <summary>Evaluates the IsValidIndex predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>index &gt;= 0 &amp;&amp; index &lt; ReferenceCount</c>.</returns>
         public bool IsValidIndex(int index)
         {
             return index >= 0 &&
                    index < ReferenceCount;
         }
 
+        /// <summary>Validates index.</summary>
+        /// <param name="index">The index value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: index.</exception>
         private void ValidateIndex(int index)
         {
             if (!IsValidIndex(index))
@@ -257,6 +317,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
             }
         }
 
+        /// <summary>Gets reference.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>m_RefArray[index]</c>.</returns>
         public int GetReference(int index)
         {
             ValidateIndex(index);
@@ -264,6 +327,10 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
             return m_RefArray[index];
         }
 
+        /// <summary>Sets reference.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="stringReference">The string reference value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: stringReference.</exception>
         public void SetReference(
             int index,
             int stringReference)
@@ -279,6 +346,10 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
             m_RefArray[index] = stringReference;
         }
 
+        /// <summary>Attempts to get reference.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="stringReference">Receives string reference when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TryGetReference(
             int index,
             out int stringReference)
@@ -295,16 +366,22 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
             return true;
         }
 
+        /// <summary>Evaluates the HasReference predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>GetReference(index) != EmptyReference</c>.</returns>
         public bool HasReference(int index)
         {
             return GetReference(index) != EmptyReference;
         }
 
+        /// <summary>Clears reference.</summary>
+        /// <param name="index">The index value.</param>
         public void ClearReference(int index)
         {
             SetReference(index, EmptyReference);
         }
 
+        /// <summary>Clears the current object.</summary>
         public void Clear()
         {
             for (int index = 0;
@@ -315,11 +392,17 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
             }
         }
 
+        /// <summary>Gets references.</summary>
+        /// <returns>The value of <c>(int[])m_RefArray.Clone()</c>.</returns>
         public int[] GetReferences()
         {
             return (int[])m_RefArray.Clone();
         }
 
+        /// <summary>Sets references.</summary>
+        /// <param name="references">The references value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: references.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: references.</exception>
         public void SetReferences(int[] references)
         {
             if (references == null)
@@ -492,6 +575,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
 
         #region Talk Table Integration
 
+        /// <summary>Performs the require dialog tlk operation.</summary>
+        /// <returns>The value of <c>m_DialogTlk</c>.</returns>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No dialog talk table has been assigned..</exception>
         private clsDialogTlk RequireDialogTlk()
         {
             if (m_DialogTlk == null)
@@ -506,6 +592,8 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
         /// <summary>
         /// Resolves the text associated with a soundset entry.
         /// </summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetReferenceString(int index)
         {
             int reference = GetReference(index);
@@ -522,6 +610,8 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
         /// Resolves the audio resource reference associated
         /// with a soundset entry.
         /// </summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetSoundResRef(int index)
         {
             int reference = GetReference(index);
@@ -535,6 +625,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
                 reference);
         }
 
+        /// <summary>Gets sound length.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The resulting <c>float</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public float GetSoundLength(int index)
         {
             int reference = GetReference(index);
@@ -548,6 +641,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
                 reference);
         }
 
+        /// <summary>Evaluates the HasSound predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>!string.IsNullOrEmpty( GetSoundResRef(index))</c>.</returns>
         public bool HasSound(int index)
         {
             return !string.IsNullOrEmpty(
@@ -558,6 +654,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
 
         #region Loading
 
+        /// <summary>Loads the current object.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A soundset file path is required..</exception>
         public void Load(string filePath)
         {
             if (string.IsNullOrWhiteSpace(filePath))
@@ -577,6 +676,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
             }
         }
 
+        /// <summary>Loads the current object.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: data.</exception>
         public void Load(byte[] data)
         {
             if (data == null)
@@ -595,6 +697,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
         /// Loads a soundset from the current stream position.
         /// The caller retains ownership of the stream.
         /// </summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
         public void Load(Stream stream)
         {
             if (stream == null)
@@ -696,6 +799,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
 
         #region Writing
 
+        /// <summary>Writes file.</summary>
+        /// <param name="filepath">The file-system path used by this operation.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: An output file path is required..</exception>
         public void WriteFile(string filepath)
         {
             if (string.IsNullOrWhiteSpace(filepath))
@@ -719,6 +825,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
         /// Writes an SSF resource without closing the
         /// caller-owned output stream.
         /// </summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
         public void Write(Stream stream)
         {
             if (stream == null)
@@ -750,6 +857,8 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
             }
         }
 
+        /// <summary>Performs the to byte array operation.</summary>
+        /// <returns>The value of <c>stream.ToArray()</c>.</returns>
         public byte[] ToByteArray()
         {
             using (MemoryStream stream = new MemoryStream())
@@ -764,6 +873,11 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
 
         #region Binary Helpers
 
+        /// <summary>Reads exact bytes.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="count">The count value.</param>
+        /// <returns>The value of <c>buffer</c>.</returns>
+        /// <exception cref="EndOfStreamException">An explicit check fails: Unexpected end of SSF data..</exception>
         private static byte[] ReadExactBytes(
             Stream stream,
             int count)
@@ -791,6 +905,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
             return buffer;
         }
 
+        /// <summary>Reads u int32.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <returns>The resulting <c>uint</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static uint ReadUInt32(Stream stream)
         {
             byte[] data = ReadExactBytes(stream, 4);
@@ -801,6 +918,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
                    ((uint)data[3] << 24);
         }
 
+        /// <summary>Writes u int32.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="value">The value value.</param>
         private static void WriteUInt32(
             Stream stream,
             uint value)
@@ -819,6 +939,8 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
 
         #region General Operations
 
+        /// <summary>Clones the current object.</summary>
+        /// <returns>The value of <c>result</c>.</returns>
         public clsSSF Clone()
         {
             clsSSF result = new clsSSF(
@@ -834,6 +956,8 @@ namespace Odyssey.Classes.Systems.SoundSystem.SoundSets
             return result;
         }
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public override string ToString()
         {
             return string.Format(

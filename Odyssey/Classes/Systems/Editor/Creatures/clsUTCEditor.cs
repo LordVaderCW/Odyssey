@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsUTCEditor.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -10,77 +18,116 @@ using Odyssey.Classes.Systems.Dialogue;
 
 namespace Odyssey.Classes.Systems.Editor.Creatures
 {
+    /// <summary>Provides utc editor functionality in the Odyssey.Classes.Systems.Editor.Creatures namespace.</summary>
     public sealed class clsUTCEditor
     {
+        /// <summary>Stores the resource extension.</summary>
         public const string ResourceExtension = ".utc";
+        /// <summary>Stores the maximum res ref length.</summary>
         public const int MaximumResRefLength = 16;
+        /// <summary>Stores the default language id.</summary>
         public const int DefaultLanguageID = 0;
+        /// <summary>Stores the no sound set.</summary>
         public const int NoSoundSet = 65535;
+        /// <summary>Stores the perception range offset.</summary>
         public const int PerceptionRangeOffset = 9;
+        /// <summary>Stores the minimum alignment.</summary>
         public const int MinimumAlignment = 0;
+        /// <summary>Stores the maximum alignment.</summary>
         public const int MaximumAlignment = 100;
+        /// <summary>Stores the skill count.</summary>
         public const int SkillCount = 8;
 
+        /// <summary>Stores the utc.</summary>
         private readonly clsUTC _utc;
+        /// <summary>Stores the dialog tlk.</summary>
         private readonly clsDialogTlk _dialogTlk;
+        /// <summary>Stores the kotor version index.</summary>
         private readonly int _kotorVersionIndex;
 
+        /// <summary>Stores the values.</summary>
         private readonly Dictionary<string, object> _values =
             new Dictionary<string, object>(
                 StringComparer.Ordinal);
 
+        /// <summary>Stores the original values.</summary>
         private readonly Dictionary<string, object> _originalValues =
             new Dictionary<string, object>(
                 StringComparer.Ordinal);
 
+        /// <summary>Stores the localized languages.</summary>
         private readonly Dictionary<string, int> _localizedLanguages =
             new Dictionary<string, int>(
                 StringComparer.Ordinal);
 
+        /// <summary>Stores the original languages.</summary>
         private readonly Dictionary<string, int> _originalLanguages =
             new Dictionary<string, int>(
                 StringComparer.Ordinal);
 
+        /// <summary>Stores the tables.</summary>
         private readonly Dictionary<string, cls2DA> _tables =
             new Dictionary<string, cls2DA>(
                 StringComparer.OrdinalIgnoreCase);
 
+        /// <summary>Stores the feats.</summary>
         private readonly List<ushort> _feats =
             new List<ushort>();
 
+        /// <summary>Stores the force powers.</summary>
         private readonly Dictionary<int, List<CreatureSpellEntry>>
             _forcePowers =
                 new Dictionary<int, List<CreatureSpellEntry>>();
 
+        /// <summary>Stores the inventory.</summary>
         private readonly List<CreatureInventoryEntry> _inventory =
             new List<CreatureInventoryEntry>();
 
+        /// <summary>Stores the equipment.</summary>
         private readonly List<CreatureInventoryEntry> _equipment =
             new List<CreatureInventoryEntry>();
 
+        /// <summary>Stores the resource loader.</summary>
         private Func<string, byte[]> _resourceLoader;
 
+        /// <summary>Stores the feats modified.</summary>
         private bool _featsModified;
+        /// <summary>Stores the inventory modified.</summary>
         private bool _inventoryModified;
+        /// <summary>Stores the equipment modified.</summary>
         private bool _equipmentModified;
 
+        /// <summary>Stores the modified spell lists.</summary>
         private readonly HashSet<int> _modifiedSpellLists =
             new HashSet<int>();
 
+        /// <summary>Stores the editing file path.</summary>
         private string _editingFilePath = String.Empty;
+        /// <summary>Stores the is direct edit.</summary>
         private bool _isDirectEdit;
 
+        /// <summary>Notifies subscribers about the creature changed.</summary>
         public event EventHandler CreatureChanged;
+        /// <summary>Notifies subscribers about the feats changed.</summary>
         public event EventHandler FeatsChanged;
+        /// <summary>Notifies subscribers about the force powers changed.</summary>
         public event EventHandler ForcePowersChanged;
+        /// <summary>Notifies subscribers about the inventory changed.</summary>
         public event EventHandler InventoryChanged;
+        /// <summary>Notifies subscribers about the equipment changed.</summary>
         public event EventHandler EquipmentChanged;
+        /// <summary>Notifies subscribers about the creature loaded.</summary>
         public event EventHandler CreatureLoaded;
+        /// <summary>Notifies subscribers about the creature saved.</summary>
         public event EventHandler CreatureSaved;
+        /// <summary>Notifies subscribers about the changes applied.</summary>
         public event EventHandler ChangesApplied;
+        /// <summary>Notifies subscribers about the changes reset.</summary>
         public event EventHandler ChangesReset;
+        /// <summary>Notifies subscribers about the tables loaded.</summary>
         public event EventHandler TablesLoaded;
 
+        /// <summary>Stores the ability fields.</summary>
         private static readonly string[] AbilityFields =
         {
             "Str",
@@ -91,6 +138,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             "Cha"
         };
 
+        /// <summary>Stores the script fields.</summary>
         private static readonly string[] ScriptFields =
         {
             "ScriptAttacked",
@@ -109,6 +157,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             "ScriptUserDefine"
         };
 
+        /// <summary>Stores the localized fields.</summary>
         private static readonly string[] LocalizedFields =
         {
             "FirstName",
@@ -118,6 +167,8 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>clsUTCEditor</c>.</summary>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsUTCEditor(int kotorVersionIndex)
             : this(
                 new clsUTC(kotorVersionIndex),
@@ -126,6 +177,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTCEditor</c>.</summary>
+        /// <param name="utc">The utc value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsUTCEditor(
             clsUTC utc,
             int kotorVersionIndex)
@@ -133,6 +187,12 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTCEditor</c>.</summary>
+        /// <param name="utc">The utc value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="dialogTlk">The dialog tlk value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: utc.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: kotorVersionIndex.</exception>
         public clsUTCEditor(
             clsUTC utc,
             int kotorVersionIndex,
@@ -157,6 +217,11 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             Setup();
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTCEditor</c>.</summary>
+        /// <param name="utc">The utc value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="isDirectEdit">The is direct edit value.</param>
+        /// <param name="editingPath">The editing path value.</param>
         public clsUTCEditor(
             clsUTC utc,
             int kotorVersionIndex,
@@ -168,6 +233,11 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             EditingFilePath = editingPath;
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTCEditor</c>.</summary>
+        /// <param name="utc">The utc value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="dialogTlk">The dialog tlk value.</param>
+        /// <param name="resourceLoader">The resource loader callback.</param>
         public clsUTCEditor(
             clsUTC utc,
             int kotorVersionIndex,
@@ -179,6 +249,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             LoadDefinitionTables();
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTCEditor</c>.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsUTCEditor(
             string filePath,
             int kotorVersionIndex)
@@ -186,6 +259,10 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTCEditor</c>.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="dialogTlk">The dialog tlk value.</param>
         public clsUTCEditor(
             string filePath,
             int kotorVersionIndex,
@@ -199,6 +276,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             IsDirectEdit = true;
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTCEditor</c>.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsUTCEditor(
             byte[] data,
             int kotorVersionIndex)
@@ -209,6 +289,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTCEditor</c>.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsUTCEditor(
             FileStream stream,
             int kotorVersionIndex)
@@ -223,36 +306,43 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
 
         #region Resource Properties
 
+        /// <summary>Gets the utc.</summary>
         public clsUTC UTC
         {
             get { return _utc; }
         }
 
+        /// <summary>Gets the dialog tlk.</summary>
         public clsDialogTlk DialogTlk
         {
             get { return _dialogTlk; }
         }
 
+        /// <summary>Gets whether this object has talk table.</summary>
         public bool HasTalkTable
         {
             get { return _dialogTlk != null; }
         }
 
+        /// <summary>Gets the kotor version index.</summary>
         public int KotorVersionIndex
         {
             get { return _kotorVersionIndex; }
         }
 
+        /// <summary>Gets whether the kotor1 condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsKotor1
         {
             get { return _kotorVersionIndex == 0; }
         }
 
+        /// <summary>Gets whether the kotor2 condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsKotor2
         {
             get { return _kotorVersionIndex == 1; }
         }
 
+        /// <summary>Gets the game name.</summary>
         public string GameName
         {
             get
@@ -261,16 +351,19 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Gets whether this object has resource loader.</summary>
         public bool HasResourceLoader
         {
             get { return _resourceLoader != null; }
         }
 
+        /// <summary>Gets whether this object has definition tables.</summary>
         public bool HasDefinitionTables
         {
             get { return _tables.Count > 0; }
         }
 
+        /// <summary>Gets the definition table count.</summary>
         public int DefinitionTableCount
         {
             get { return _tables.Count; }
@@ -280,6 +373,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
 
         #region Editing Properties
 
+        /// <summary>Gets or sets the editing file path.</summary>
         public string EditingFilePath
         {
             get { return _editingFilePath; }
@@ -293,6 +387,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Gets the editing file name.</summary>
         public string EditingFileName
         {
             get
@@ -301,6 +396,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Gets whether this object has editing path.</summary>
         public bool HasEditingPath
         {
             get
@@ -310,6 +406,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Gets the editing file exists.</summary>
         public bool EditingFileExists
         {
             get
@@ -319,18 +416,21 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Gets or sets the is direct edit.</summary>
         public bool IsDirectEdit
         {
             get { return _isDirectEdit; }
             set { _isDirectEdit = value; }
         }
 
+        /// <summary>Gets or sets the is save game mode.</summary>
         public bool IsSaveGameMode
         {
             get { return IsDirectEdit; }
             set { IsDirectEdit = value; }
         }
 
+        /// <summary>Gets whether this object has changes.</summary>
         public bool HasChanges
         {
             get
@@ -343,6 +443,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Gets whether the valid condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsValid
         {
             get
@@ -351,6 +452,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Gets the can save.</summary>
         public bool CanSave
         {
             get { return HasEditingPath && IsValid; }
@@ -360,18 +462,21 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
 
         #region Identity Properties
 
+        /// <summary>Gets or sets the first name.</summary>
         public string FirstName
         {
             get { return GetString("FirstName"); }
             set { SetValue("FirstName", value); }
         }
 
+        /// <summary>Gets or sets the last name.</summary>
         public string LastName
         {
             get { return GetString("LastName"); }
             set { SetValue("LastName", value); }
         }
 
+        /// <summary>Gets the full name.</summary>
         public string FullName
         {
             get
@@ -380,6 +485,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Gets the display name.</summary>
         public string DisplayName
         {
             get
@@ -398,18 +504,21 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Gets or sets the description.</summary>
         public string Description
         {
             get { return GetString("Description"); }
             set { SetValue("Description", value); }
         }
 
+        /// <summary>Gets or sets the tag.</summary>
         public string Tag
         {
             get { return GetString("Tag"); }
             set { SetValue("Tag", value); }
         }
 
+        /// <summary>Gets or sets the template res ref.</summary>
         public string TemplateResRef
         {
             get { return GetString("TemplateResRef"); }
@@ -422,6 +531,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Gets or sets the conversation.</summary>
         public string Conversation
         {
             get { return GetString("Conversation"); }
@@ -434,30 +544,35 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Gets or sets the deity.</summary>
         public string Deity
         {
             get { return GetString("Deity"); }
             set { SetValue("Deity", value); }
         }
 
+        /// <summary>Gets or sets the comment.</summary>
         public string Comment
         {
             get { return GetString("Comment"); }
             set { SetValue("Comment", value); }
         }
 
+        /// <summary>Gets or sets the interruptable.</summary>
         public bool Interruptable
         {
             get { return GetBoolean("Interruptable"); }
             set { SetValue("Interruptable", value); }
         }
 
+        /// <summary>Gets or sets the not interruptable.</summary>
         public bool NotInterruptable
         {
             get { return !Interruptable; }
             set { Interruptable = !value; }
         }
 
+        /// <summary>Gets or sets the first name language id.</summary>
         public int FirstNameLanguageID
         {
             get { return GetLanguageID("FirstName"); }
@@ -468,6 +583,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Gets or sets the last name language id.</summary>
         public int LastNameLanguageID
         {
             get { return GetLanguageID("LastName"); }
@@ -478,6 +594,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Gets or sets the description language id.</summary>
         public int DescriptionLanguageID
         {
             get { return GetLanguageID("Description"); }
@@ -492,65 +609,76 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
 
         #region Appearance Properties
 
+        /// <summary>Gets or sets the appearance id.</summary>
         public int AppearanceID
         {
             get { return GetInteger("Appearance_Type"); }
             set { SetValue("Appearance_Type", value); }
         }
 
+        /// <summary>Gets or sets the gender id.</summary>
         public int GenderID
         {
             get { return GetInteger("Gender"); }
             set { SetValue("Gender", value); }
         }
 
+        /// <summary>Gets or sets the race id.</summary>
         public int RaceID
         {
             get { return GetInteger("Race"); }
             set { SetValue("Race", value); }
         }
 
+        /// <summary>Gets or sets the subrace id.</summary>
         public int SubraceID
         {
             get { return GetInteger("SubraceIndex"); }
             set { SetValue("SubraceIndex", value); }
         }
 
+        /// <summary>Gets or sets the phenotype id.</summary>
         public int PhenotypeID
         {
             get { return GetInteger("Phenotype"); }
             set { SetValue("Phenotype", value); }
         }
 
+        /// <summary>Gets or sets the portrait id.</summary>
         public int PortraitID
         {
             get { return GetInteger("PortraitId"); }
             set { SetValue("PortraitId", value); }
         }
 
+        /// <summary>Gets or sets the body bag id.</summary>
         public int BodyBagID
         {
             get { return GetInteger("BodyBag"); }
             set { SetValue("BodyBag", value); }
         }
 
+        /// <summary>Gets or sets the faction id.</summary>
         public int FactionID
         {
             get { return GetInteger("FactionID"); }
             set { SetValue("FactionID", value); }
         }
 
+        /// <summary>Gets or sets the sound set id.</summary>
         public int SoundSetID
         {
             get { return GetInteger("SoundSetFile"); }
             set { SetValue("SoundSetFile", value); }
         }
 
+        /// <summary>Gets whether this object has sound set.</summary>
         public bool HasSoundSet
         {
             get { return SoundSetID != NoSoundSet; }
         }
 
+        /// <summary>Gets or sets the movement rate id.</summary>
         public int MovementRateID
         {
             get
@@ -586,12 +714,14 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Gets or sets the perception range.</summary>
         public int PerceptionRange
         {
             get { return GetInteger("PerceptionRange"); }
             set { SetValue("PerceptionRange", value); }
         }
 
+        /// <summary>Gets or sets the perception range index.</summary>
         public int PerceptionRangeIndex
         {
             get
@@ -611,66 +741,77 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
 
         #region Attribute Properties
 
+        /// <summary>Gets or sets the strength.</summary>
         public int Strength
         {
             get { return GetAbility(CreatureAbility.Strength); }
             set { SetAbility(CreatureAbility.Strength, value); }
         }
 
+        /// <summary>Gets or sets the dexterity.</summary>
         public int Dexterity
         {
             get { return GetAbility(CreatureAbility.Dexterity); }
             set { SetAbility(CreatureAbility.Dexterity, value); }
         }
 
+        /// <summary>Gets or sets the constitution.</summary>
         public int Constitution
         {
             get { return GetAbility(CreatureAbility.Constitution); }
             set { SetAbility(CreatureAbility.Constitution, value); }
         }
 
+        /// <summary>Gets or sets the intelligence.</summary>
         public int Intelligence
         {
             get { return GetAbility(CreatureAbility.Intelligence); }
             set { SetAbility(CreatureAbility.Intelligence, value); }
         }
 
+        /// <summary>Gets or sets the wisdom.</summary>
         public int Wisdom
         {
             get { return GetAbility(CreatureAbility.Wisdom); }
             set { SetAbility(CreatureAbility.Wisdom, value); }
         }
 
+        /// <summary>Gets or sets the charisma.</summary>
         public int Charisma
         {
             get { return GetAbility(CreatureAbility.Charisma); }
             set { SetAbility(CreatureAbility.Charisma, value); }
         }
 
+        /// <summary>Gets or sets the fortitude bonus.</summary>
         public int FortitudeBonus
         {
             get { return GetInteger("fortbonus"); }
             set { SetValue("fortbonus", value); }
         }
 
+        /// <summary>Gets or sets the reflex bonus.</summary>
         public int ReflexBonus
         {
             get { return GetInteger("refbonus"); }
             set { SetValue("refbonus", value); }
         }
 
+        /// <summary>Gets or sets the will bonus.</summary>
         public int WillBonus
         {
             get { return GetInteger("willbonus"); }
             set { SetValue("willbonus", value); }
         }
 
+        /// <summary>Gets or sets the natural ac.</summary>
         public int NaturalAC
         {
             get { return GetInteger("NaturalAC"); }
             set { SetValue("NaturalAC", value); }
         }
 
+        /// <summary>Gets or sets the challenge rating.</summary>
         public float ChallengeRating
         {
             get { return GetSingle("ChallengeRating"); }
@@ -681,36 +822,42 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
 
         #region Health and Force Properties
 
+        /// <summary>Gets or sets the base hit points.</summary>
         public int BaseHitPoints
         {
             get { return GetInteger("HitPoints"); }
             set { SetValue("HitPoints", value); }
         }
 
+        /// <summary>Gets or sets the maximum hit points.</summary>
         public int MaximumHitPoints
         {
             get { return GetInteger("MaxHitPoints"); }
             set { SetValue("MaxHitPoints", value); }
         }
 
+        /// <summary>Gets or sets the current hit points.</summary>
         public int CurrentHitPoints
         {
             get { return GetInteger("CurrentHitPoints"); }
             set { SetValue("CurrentHitPoints", value); }
         }
 
+        /// <summary>Gets or sets the force points.</summary>
         public int ForcePoints
         {
             get { return GetInteger("ForcePoints"); }
             set { SetValue("ForcePoints", value); }
         }
 
+        /// <summary>Gets or sets the current force points.</summary>
         public int CurrentForcePoints
         {
             get { return GetInteger("CurrentForce"); }
             set { SetValue("CurrentForce", value); }
         }
 
+        /// <summary>Gets the health percentage.</summary>
         public double HealthPercentage
         {
             get
@@ -729,6 +876,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Gets the force percentage.</summary>
         public double ForcePercentage
         {
             get
@@ -747,6 +895,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Gets whether the dead condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsDead
         {
             get { return CurrentHitPoints <= 0; }
@@ -756,6 +905,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
 
         #region Alignment Properties
 
+        /// <summary>Gets or sets the alignment.</summary>
         public int Alignment
         {
             get { return GetInteger("GoodEvil"); }
@@ -773,16 +923,19 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Gets whether the light side condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsLightSide
         {
             get { return Alignment > 50; }
         }
 
+        /// <summary>Gets whether the dark side condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsDarkSide
         {
             get { return Alignment < 50; }
         }
 
+        /// <summary>Gets whether the neutral condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsNeutral
         {
             get { return Alignment == 50; }
@@ -792,30 +945,35 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
 
         #region Creature Flags
 
+        /// <summary>Gets or sets the disarmable.</summary>
         public bool Disarmable
         {
             get { return GetBoolean("Disarmable"); }
             set { SetValue("Disarmable", value); }
         }
 
+        /// <summary>Gets or sets the plot.</summary>
         public bool Plot
         {
             get { return GetBoolean("Plot"); }
             set { SetValue("Plot", value); }
         }
 
+        /// <summary>Gets or sets the no permanent death.</summary>
         public bool NoPermanentDeath
         {
             get { return GetBoolean("NoPermDeath"); }
             set { SetValue("NoPermDeath", value); }
         }
 
+        /// <summary>Gets or sets the minimum one hit point.</summary>
         public bool MinimumOneHitPoint
         {
             get { return GetBoolean("Min1HP"); }
             set { SetValue("Min1HP", value); }
         }
 
+        /// <summary>Gets or sets the is player character.</summary>
         public bool IsPlayerCharacter
         {
             get { return GetBoolean("IsPC"); }
@@ -826,11 +984,13 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
 
         #region KotOR II Properties
 
+        /// <summary>Gets the supports kotor2 fields.</summary>
         public bool SupportsKotor2Fields
         {
             get { return IsKotor2; }
         }
 
+        /// <summary>Gets or sets the blind spot.</summary>
         public float BlindSpot
         {
             get { return GetSingle("BlindSpot"); }
@@ -842,6 +1002,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Gets or sets the multiplier set.</summary>
         public int MultiplierSet
         {
             get { return GetInteger("MultiplierSet"); }
@@ -853,6 +1014,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Gets or sets the ignore creature path.</summary>
         public bool IgnoreCreaturePath
         {
             get { return GetBoolean("IgnoreCrePath"); }
@@ -864,6 +1026,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Gets or sets the is hologram.</summary>
         public bool IsHologram
         {
             get { return GetBoolean("Hologram"); }
@@ -875,6 +1038,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Gets or sets the not reorienting.</summary>
         public bool NotReorienting
         {
             get { return GetBoolean("NotReorienting"); }
@@ -886,6 +1050,8 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Performs the require kotor2 operation.</summary>
+        /// <exception cref="NotSupportedException">An explicit check fails: This field is specific to KotOR II..</exception>
         private void RequireKotor2()
         {
             if (!IsKotor2)
@@ -899,6 +1065,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
 
         #region Class Properties
 
+        /// <summary>Gets the class count.</summary>
         public int ClassCount
         {
             get
@@ -907,23 +1074,27 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Gets whether this object has classes.</summary>
         public bool HasClasses
         {
             get { return ClassCount > 0; }
         }
 
+        /// <summary>Gets or sets the primary class id.</summary>
         public int PrimaryClassID
         {
             get { return GetClassID(0); }
             set { SetClassID(0, value); }
         }
 
+        /// <summary>Gets or sets the primary class level.</summary>
         public int PrimaryClassLevel
         {
             get { return GetClassLevel(0); }
             set { SetClassLevel(0, value); }
         }
 
+        /// <summary>Gets the total class level.</summary>
         public int TotalClassLevel
         {
             get
@@ -943,11 +1114,13 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
 
         #region Collection Properties
 
+        /// <summary>Gets the feat count.</summary>
         public int FeatCount
         {
             get { return _feats.Count; }
         }
 
+        /// <summary>Gets the force power count.</summary>
         public int ForcePowerCount
         {
             get
@@ -965,31 +1138,37 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Gets the inventory count.</summary>
         public int InventoryCount
         {
             get { return _inventory.Count; }
         }
 
+        /// <summary>Gets the equipment count.</summary>
         public int EquipmentCount
         {
             get { return _equipment.Count; }
         }
 
+        /// <summary>Gets whether this object has feats.</summary>
         public bool HasFeats
         {
             get { return FeatCount > 0; }
         }
 
+        /// <summary>Gets whether this object has force powers.</summary>
         public bool HasForcePowers
         {
             get { return ForcePowerCount > 0; }
         }
 
+        /// <summary>Gets whether this object has inventory.</summary>
         public bool HasInventory
         {
             get { return InventoryCount > 0; }
         }
 
+        /// <summary>Gets whether this object has equipment.</summary>
         public bool HasEquipment
         {
             get { return EquipmentCount > 0; }
@@ -999,6 +1178,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
 
         #region Setup and Loading
 
+        /// <summary>Performs the setup operation.</summary>
         public void Setup()
         {
             _values.Clear();
@@ -1115,11 +1295,15 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             RaiseEvent(CreatureLoaded);
         }
 
+        /// <summary>Reloads the current object.</summary>
         public void Reload()
         {
             Setup();
         }
 
+        /// <summary>Loads field.</summary>
+        /// <param name="field">The field value.</param>
+        /// <param name="defaultValue">The default value value.</param>
         private void LoadField(
             string field,
             object defaultValue)
@@ -1139,6 +1323,8 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
                 CultureInfo.InvariantCulture);
         }
 
+        /// <summary>Loads localized field.</summary>
+        /// <param name="field">The field value.</param>
         private void LoadLocalizedField(string field)
         {
             string value = String.Empty;
@@ -1165,6 +1351,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             _localizedLanguages[field] = languageID;
         }
 
+        /// <summary>Loads feats.</summary>
         private void LoadFeats()
         {
             _feats.Clear();
@@ -1181,6 +1368,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Loads force powers.</summary>
         private void LoadForcePowers()
         {
             _forcePowers.Clear();
@@ -1221,6 +1409,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Loads inventory.</summary>
         private void LoadInventory()
         {
             _inventory.Clear();
@@ -1237,6 +1426,10 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
                 _equipment);
         }
 
+        /// <summary>Loads inventory list.</summary>
+        /// <param name="listPath">The list path value.</param>
+        /// <param name="equipped">The equipped value.</param>
+        /// <param name="destination">The destination value.</param>
         private void LoadInventoryList(
             string listPath,
             bool equipped,
@@ -1292,6 +1485,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
 
         #region Field Access
 
+        /// <summary>Gets value.</summary>
+        /// <param name="field">The field value.</param>
+        /// <returns>The value of <c>_values.TryGetValue(field, out value) ? value : null</c>.</returns>
         private object GetValue(string field)
         {
             object value;
@@ -1301,6 +1497,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
                 : null;
         }
 
+        /// <summary>Gets string.</summary>
+        /// <param name="field">The field value.</param>
+        /// <returns>The value of <c>Convert.ToString( GetValue(field), CultureInfo.InvariantCulture)</c>.</returns>
         private string GetString(string field)
         {
             return Convert.ToString(
@@ -1308,6 +1507,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
                 CultureInfo.InvariantCulture);
         }
 
+        /// <summary>Gets integer.</summary>
+        /// <param name="field">The field value.</param>
+        /// <returns>The value of <c>Convert.ToInt32( GetValue(field), CultureInfo.InvariantCulture)</c>.</returns>
         private int GetInteger(string field)
         {
             return Convert.ToInt32(
@@ -1315,6 +1517,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
                 CultureInfo.InvariantCulture);
         }
 
+        /// <summary>Gets single.</summary>
+        /// <param name="field">The field value.</param>
+        /// <returns>The value of <c>Convert.ToSingle( GetValue(field), CultureInfo.InvariantCulture)</c>.</returns>
         private float GetSingle(string field)
         {
             return Convert.ToSingle(
@@ -1322,6 +1527,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
                 CultureInfo.InvariantCulture);
         }
 
+        /// <summary>Gets boolean.</summary>
+        /// <param name="field">The field value.</param>
+        /// <returns>The value of <c>Convert.ToBoolean( GetValue(field), CultureInfo.InvariantCulture)</c>.</returns>
         private bool GetBoolean(string field)
         {
             return Convert.ToBoolean(
@@ -1329,6 +1537,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
                 CultureInfo.InvariantCulture);
         }
 
+        /// <summary>Sets value.</summary>
+        /// <param name="field">The field value.</param>
+        /// <param name="value">The value value.</param>
         private void SetValue(
             string field,
             object value)
@@ -1351,6 +1562,11 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             RaiseEvent(CreatureChanged);
         }
 
+        /// <summary>Gets field value.</summary>
+        /// <param name="field">The field value.</param>
+        /// <returns>The value of <c>GetValue(field)</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: A field name is required..</exception>
+        /// <exception cref="KeyNotFoundException">An explicit validation or operation check in this member fails.</exception>
         public object GetFieldValue(string field)
         {
             if (String.IsNullOrWhiteSpace(field))
@@ -1368,16 +1584,24 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             return GetValue(field);
         }
 
+        /// <summary>Evaluates the HasResourceField predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="field">The field value.</param>
+        /// <returns>The value of <c>_utc.VerifyNodeExists(field)</c>.</returns>
         public bool HasResourceField(string field)
         {
             return _utc.VerifyNodeExists(field);
         }
 
+        /// <summary>Evaluates the HasEditableField predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="field">The field value.</param>
+        /// <returns>The value of <c>_values.ContainsKey(field)</c>.</returns>
         public bool HasEditableField(string field)
         {
             return _values.ContainsKey(field);
         }
 
+        /// <summary>Gets editable fields.</summary>
+        /// <returns>The resulting <c>IDictionary&lt;string, object&gt;</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public IDictionary<string, object> GetEditableFields()
         {
             return new Dictionary<string, object>(
@@ -1389,6 +1613,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
 
         #region Localized Strings
 
+        /// <summary>Gets language id.</summary>
+        /// <param name="field">The field value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private int GetLanguageID(string field)
         {
             int languageID;
@@ -1400,6 +1627,10 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
                 : DefaultLanguageID;
         }
 
+        /// <summary>Sets language id.</summary>
+        /// <param name="field">The field value.</param>
+        /// <param name="languageID">The language id value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: languageID.</exception>
         private void SetLanguageID(
             string field,
             int languageID)
@@ -1420,6 +1651,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             RaiseEvent(CreatureChanged);
         }
 
+        /// <summary>Sets creature name.</summary>
+        /// <param name="firstName">The first name value.</param>
+        /// <param name="lastName">The last name value.</param>
         public void SetCreatureName(
             string firstName,
             string lastName)
@@ -1428,6 +1662,10 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             LastName = lastName;
         }
 
+        /// <summary>Sets creature name.</summary>
+        /// <param name="firstName">The first name value.</param>
+        /// <param name="lastName">The last name value.</param>
+        /// <param name="languageID">The language id value.</param>
         public void SetCreatureName(
             string firstName,
             string lastName,
@@ -1439,6 +1677,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             SetCreatureName(firstName, lastName);
         }
 
+        /// <summary>Sets description.</summary>
+        /// <param name="description">The description value.</param>
+        /// <param name="languageID">The language id value.</param>
         public void SetDescription(
             string description,
             int languageID)
@@ -1451,6 +1692,10 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
 
         #region Ability Management
 
+        /// <summary>Gets ability field.</summary>
+        /// <param name="ability">The ability value.</param>
+        /// <returns>The value of <c>AbilityFields[index]</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: ability.</exception>
         private static string GetAbilityField(
             CreatureAbility ability)
         {
@@ -1466,11 +1711,18 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             return AbilityFields[index];
         }
 
+        /// <summary>Gets ability.</summary>
+        /// <param name="ability">The ability value.</param>
+        /// <returns>The value of <c>GetInteger(GetAbilityField(ability))</c>.</returns>
         public int GetAbility(CreatureAbility ability)
         {
             return GetInteger(GetAbilityField(ability));
         }
 
+        /// <summary>Sets ability.</summary>
+        /// <param name="ability">The ability value.</param>
+        /// <param name="value">The value value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: value.</exception>
         public void SetAbility(
             CreatureAbility ability,
             int value)
@@ -1484,6 +1736,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             SetValue(GetAbilityField(ability), value);
         }
 
+        /// <summary>Gets ability modifier.</summary>
+        /// <param name="ability">The ability value.</param>
+        /// <returns>The value of <c>(int)Math.Floor( (GetAbility(ability) - 10) / 2.0)</c>.</returns>
         public int GetAbilityModifier(
             CreatureAbility ability)
         {
@@ -1491,6 +1746,14 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
                 (GetAbility(ability) - 10) / 2.0);
         }
 
+        /// <summary>Configures abilities.</summary>
+        /// <param name="strength">The strength value.</param>
+        /// <param name="dexterity">The dexterity value.</param>
+        /// <param name="constitution">The constitution value.</param>
+        /// <param name="intelligence">The intelligence value.</param>
+        /// <param name="wisdom">The wisdom value.</param>
+        /// <param name="charisma">The charisma value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: Ability values must fit a GFF BYTE..</exception>
         public void ConfigureAbilities(
             int strength,
             int dexterity,
@@ -1526,6 +1789,8 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             Charisma = charisma;
         }
 
+        /// <summary>Resets abilities.</summary>
+        /// <param name="value">The value value.</param>
         public void ResetAbilities(int value)
         {
             ConfigureAbilities(
@@ -1533,6 +1798,8 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
                 value, value, value);
         }
 
+        /// <summary>Gets abilities.</summary>
+        /// <returns>The value of <c>result</c>.</returns>
         public IDictionary<CreatureAbility, int> GetAbilities()
         {
             Dictionary<CreatureAbility, int> result =
@@ -1552,11 +1819,18 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
 
         #region Skill Management
 
+        /// <summary>Gets skill path.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>&quot;SkillList(&quot; + index + &quot;).Rank&quot;</c>.</returns>
         private static string GetSkillPath(int index)
         {
             return "SkillList(" + index + ").Rank";
         }
 
+        /// <summary>Validates skill.</summary>
+        /// <param name="skill">The skill value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: skill.</exception>
+        /// <exception cref="InvalidOperationException">An explicit check fails: The creature does not contain this skill..</exception>
         private void ValidateSkill(CreatureSkill skill)
         {
             int index = (int)skill;
@@ -1574,6 +1848,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Gets skill rank.</summary>
+        /// <param name="skill">The skill value.</param>
+        /// <returns>The value of <c>GetInteger( GetSkillPath((int)skill))</c>.</returns>
         public int GetSkillRank(CreatureSkill skill)
         {
             ValidateSkill(skill);
@@ -1582,6 +1859,10 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
                 GetSkillPath((int)skill));
         }
 
+        /// <summary>Sets skill rank.</summary>
+        /// <param name="skill">The skill value.</param>
+        /// <param name="rank">The rank value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: rank.</exception>
         public void SetSkillRank(
             CreatureSkill skill,
             int rank)
@@ -1599,6 +1880,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
                 rank);
         }
 
+        /// <summary>Clears skills.</summary>
         public void ClearSkills()
         {
             for (int i = 0; i < SkillCount; i++)
@@ -1610,6 +1892,8 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Gets skills.</summary>
+        /// <returns>The value of <c>result</c>.</returns>
         public IDictionary<CreatureSkill, int> GetSkills()
         {
             Dictionary<CreatureSkill, int> result =
@@ -1632,6 +1916,10 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
 
         #region Health and Alignment Management
 
+        /// <summary>Configures hit points.</summary>
+        /// <param name="baseHitPoints">The base hit points value.</param>
+        /// <param name="maximumHitPoints">The maximum hit points value.</param>
+        /// <param name="currentHitPoints">The current hit points value.</param>
         public void ConfigureHitPoints(
             int baseHitPoints,
             int maximumHitPoints,
@@ -1642,6 +1930,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             CurrentHitPoints = currentHitPoints;
         }
 
+        /// <summary>Configures force points.</summary>
+        /// <param name="maximumForce">The maximum force value.</param>
+        /// <param name="currentForce">The current force value.</param>
         public void ConfigureForcePoints(
             int maximumForce,
             int currentForce)
@@ -1650,37 +1941,44 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             CurrentForcePoints = currentForce;
         }
 
+        /// <summary>Performs the restore health operation.</summary>
         public void RestoreHealth()
         {
             CurrentHitPoints = MaximumHitPoints;
         }
 
+        /// <summary>Performs the restore force operation.</summary>
         public void RestoreForce()
         {
             CurrentForcePoints = ForcePoints;
         }
 
+        /// <summary>Performs the restore health and force operation.</summary>
         public void RestoreHealthAndForce()
         {
             RestoreHealth();
             RestoreForce();
         }
 
+        /// <summary>Sets light side alignment.</summary>
         public void SetLightSideAlignment()
         {
             Alignment = MaximumAlignment;
         }
 
+        /// <summary>Sets dark side alignment.</summary>
         public void SetDarkSideAlignment()
         {
             Alignment = MinimumAlignment;
         }
 
+        /// <summary>Sets neutral alignment.</summary>
         public void SetNeutralAlignment()
         {
             Alignment = 50;
         }
 
+        /// <summary>Clears sound set.</summary>
         public void ClearSoundSet()
         {
             SoundSetID = NoSoundSet;
@@ -1690,11 +1988,17 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
 
         #region Class Management
 
+        /// <summary>Gets class path.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>&quot;ClassList(&quot; + index + &quot;)&quot;</c>.</returns>
         private static string GetClassPath(int index)
         {
             return "ClassList(" + index + ")";
         }
 
+        /// <summary>Validates class index.</summary>
+        /// <param name="index">The index value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: index.</exception>
         private void ValidateClassIndex(int index)
         {
             if (index < 0 || index >= ClassCount)
@@ -1704,6 +2008,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Gets class id.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>GetInteger( GetClassPath(index) + &quot;.Class&quot;)</c>.</returns>
         public int GetClassID(int index)
         {
             ValidateClassIndex(index);
@@ -1712,6 +2019,10 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
                 GetClassPath(index) + ".Class");
         }
 
+        /// <summary>Sets class id.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="classID">The class id value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: classID.</exception>
         public void SetClassID(
             int index,
             int classID)
@@ -1729,6 +2040,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
                 classID);
         }
 
+        /// <summary>Gets class level.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>GetInteger( GetClassPath(index) + &quot;.ClassLevel&quot;)</c>.</returns>
         public int GetClassLevel(int index)
         {
             ValidateClassIndex(index);
@@ -1737,6 +2051,10 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
                 GetClassPath(index) + ".ClassLevel");
         }
 
+        /// <summary>Sets class level.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="level">The level value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: level.</exception>
         public void SetClassLevel(
             int index,
             int level)
@@ -1754,6 +2072,10 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
                 level);
         }
 
+        /// <summary>Configures class.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="classID">The class id value.</param>
+        /// <param name="level">The level value.</param>
         public void ConfigureClass(
             int index,
             int classID,
@@ -1763,6 +2085,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             SetClassLevel(index, level);
         }
 
+        /// <summary>Finds class index.</summary>
+        /// <param name="classID">The class id value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int FindClassIndex(int classID)
         {
             for (int i = 0; i < ClassCount; i++)
@@ -1776,6 +2101,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             return -1;
         }
 
+        /// <summary>Evaluates the HasClass predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="classID">The class id value.</param>
+        /// <returns>The value of <c>FindClassIndex(classID) &gt;= 0</c>.</returns>
         public bool HasClass(int classID)
         {
             return FindClassIndex(classID) >= 0;
@@ -1785,6 +2113,10 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
 
         #region Script Management
 
+        /// <summary>Gets script field.</summary>
+        /// <param name="scriptEvent">The script event value.</param>
+        /// <returns>The value of <c>ScriptFields[index]</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: scriptEvent.</exception>
         private static string GetScriptField(
             CreatureScriptEvent scriptEvent)
         {
@@ -1800,6 +2132,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             return ScriptFields[index];
         }
 
+        /// <summary>Gets script.</summary>
+        /// <param name="scriptEvent">The script event value.</param>
+        /// <returns>The value of <c>GetString( GetScriptField(scriptEvent))</c>.</returns>
         public string GetScript(
             CreatureScriptEvent scriptEvent)
         {
@@ -1807,6 +2142,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
                 GetScriptField(scriptEvent));
         }
 
+        /// <summary>Sets script.</summary>
+        /// <param name="scriptEvent">The script event value.</param>
+        /// <param name="resourceReference">The resource reference value.</param>
         public void SetScript(
             CreatureScriptEvent scriptEvent,
             string resourceReference)
@@ -1816,6 +2154,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
                 NormalizeResRef(resourceReference, true));
         }
 
+        /// <summary>Evaluates the HasScript predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="scriptEvent">The script event value.</param>
+        /// <returns>The value of <c>!String.IsNullOrEmpty( GetScript(scriptEvent))</c>.</returns>
         public bool HasScript(
             CreatureScriptEvent scriptEvent)
         {
@@ -1823,12 +2164,15 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
                 GetScript(scriptEvent));
         }
 
+        /// <summary>Clears script.</summary>
+        /// <param name="scriptEvent">The script event value.</param>
         public void ClearScript(
             CreatureScriptEvent scriptEvent)
         {
             SetScript(scriptEvent, String.Empty);
         }
 
+        /// <summary>Clears scripts.</summary>
         public void ClearScripts()
         {
             foreach (
@@ -1840,6 +2184,8 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Gets scripts.</summary>
+        /// <returns>The value of <c>result</c>.</returns>
         public IDictionary<CreatureScriptEvent, string>
             GetScripts()
         {
@@ -1863,6 +2209,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
 
         #region 2DA Resource Management
 
+        /// <summary>Sets resource loader.</summary>
+        /// <param name="resourceLoader">The resource loader callback.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: resourceLoader.</exception>
         public void SetResourceLoader(
             Func<string, byte[]> resourceLoader)
         {
@@ -1876,6 +2225,11 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             _tables.Clear();
         }
 
+        /// <summary>Reads cls2 da.</summary>
+        /// <param name="tableName">The table name value.</param>
+        /// <returns>The resulting <c>cls2DA</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No 2DA resource loader has been configured..</exception>
+        /// <exception cref="FileNotFoundException">An explicit check fails: Unable to load the requested 2DA..</exception>
         public cls2DA ReadCls2DA(string tableName)
         {
             tableName = NormalizeResRef(
@@ -1911,6 +2265,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             return table;
         }
 
+        /// <summary>Loads definition tables.</summary>
         public void LoadDefinitionTables()
         {
             string[] names =
@@ -1938,23 +2293,30 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             RaiseEvent(TablesLoaded);
         }
 
+        /// <summary>Clears definition tables.</summary>
         public void ClearDefinitionTables()
         {
             _tables.Clear();
         }
 
+        /// <summary>Reloads definition tables.</summary>
         public void ReloadDefinitionTables()
         {
             ClearDefinitionTables();
             LoadDefinitionTables();
         }
 
+        /// <summary>Evaluates the IsDefinitionTableLoaded predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="tableName">The table name value.</param>
+        /// <returns>The value of <c>_tables.ContainsKey(tableName)</c>.</returns>
         public bool IsDefinitionTableLoaded(
             string tableName)
         {
             return _tables.ContainsKey(tableName);
         }
 
+        /// <summary>Gets loaded definition tables.</summary>
+        /// <returns>The value of <c>names.ToArray()</c>.</returns>
         public string[] GetLoadedDefinitionTables()
         {
             List<string> names =
@@ -1965,6 +2327,10 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             return names.ToArray();
         }
 
+        /// <summary>Resolves table name.</summary>
+        /// <param name="rawValue">The raw value value.</param>
+        /// <param name="localize">The localize value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private string ResolveTableName(
             string rawValue,
             bool localize)
@@ -1987,6 +2353,11 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             return rawValue;
         }
 
+        /// <summary>Gets table options.</summary>
+        /// <param name="tableName">The table name value.</param>
+        /// <param name="columnName">The column name value.</param>
+        /// <param name="localize">The localize value.</param>
+        /// <returns>The value of <c>result.AsReadOnly()</c>.</returns>
         public IList<CreatureTableOption> GetTableOptions(
             string tableName,
             string columnName,
@@ -2013,78 +2384,108 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             return result.AsReadOnly();
         }
 
+        /// <summary>Gets appearances.</summary>
+        /// <returns>The value of <c>GetTableOptions( &quot;appearance&quot;, &quot;label&quot;, false)</c>.</returns>
         public IList<CreatureTableOption> GetAppearances()
         {
             return GetTableOptions(
                 "appearance", "label", false);
         }
 
+        /// <summary>Gets factions.</summary>
+        /// <returns>The value of <c>GetTableOptions( &quot;repute&quot;, &quot;label&quot;, false)</c>.</returns>
         public IList<CreatureTableOption> GetFactions()
         {
             return GetTableOptions(
                 "repute", "label", false);
         }
 
+        /// <summary>Gets body bags.</summary>
+        /// <returns>The value of <c>GetTableOptions( &quot;bodybag&quot;, &quot;label&quot;, false)</c>.</returns>
         public IList<CreatureTableOption> GetBodyBags()
         {
             return GetTableOptions(
                 "bodybag", "label", false);
         }
 
+        /// <summary>Gets genders.</summary>
+        /// <returns>The value of <c>GetTableOptions( &quot;gender&quot;, &quot;name&quot;, true)</c>.</returns>
         public IList<CreatureTableOption> GetGenders()
         {
             return GetTableOptions(
                 "gender", "name", true);
         }
 
+        /// <summary>Gets races.</summary>
+        /// <returns>The value of <c>GetTableOptions( &quot;racialtypes&quot;, &quot;name&quot;, true)</c>.</returns>
         public IList<CreatureTableOption> GetRaces()
         {
             return GetTableOptions(
                 "racialtypes", "name", true);
         }
 
+        /// <summary>Gets subraces.</summary>
+        /// <returns>The value of <c>GetTableOptions( &quot;subrace&quot;, &quot;label&quot;, false)</c>.</returns>
         public IList<CreatureTableOption> GetSubraces()
         {
             return GetTableOptions(
                 "subrace", "label", false);
         }
 
+        /// <summary>Gets phenotypes.</summary>
+        /// <returns>The value of <c>GetTableOptions( &quot;phenotype&quot;, &quot;label&quot;, false)</c>.</returns>
         public IList<CreatureTableOption> GetPhenotypes()
         {
             return GetTableOptions(
                 "phenotype", "label", false);
         }
 
+        /// <summary>Gets movement rates.</summary>
+        /// <returns>The value of <c>GetTableOptions( &quot;creaturespeed&quot;, &quot;label&quot;, false)</c>.</returns>
         public IList<CreatureTableOption> GetMovementRates()
         {
             return GetTableOptions(
                 "creaturespeed", "label", false);
         }
 
+        /// <summary>Gets classes.</summary>
+        /// <returns>The value of <c>GetTableOptions( &quot;classes&quot;, &quot;name&quot;, true)</c>.</returns>
         public IList<CreatureTableOption> GetClasses()
         {
             return GetTableOptions(
                 "classes", "name", true);
         }
 
+        /// <summary>Gets sound sets.</summary>
+        /// <returns>The value of <c>GetTableOptions( &quot;soundset&quot;, &quot;label&quot;, true)</c>.</returns>
         public IList<CreatureTableOption> GetSoundSets()
         {
             return GetTableOptions(
                 "soundset", "label", true);
         }
 
+        /// <summary>Gets portraits.</summary>
+        /// <returns>The value of <c>GetTableOptions( &quot;portraits&quot;, &quot;baseresref&quot;, false)</c>.</returns>
         public IList<CreatureTableOption> GetPortraits()
         {
             return GetTableOptions(
                 "portraits", "baseresref", false);
         }
 
+        /// <summary>Gets available feats.</summary>
+        /// <returns>The value of <c>GetTableOptions( &quot;feat&quot;, &quot;name&quot;, true)</c>.</returns>
         public IList<CreatureTableOption> GetAvailableFeats()
         {
             return GetTableOptions(
                 "feat", "name", true);
         }
 
+        /// <summary>Gets table option name.</summary>
+        /// <param name="tableName">The table name value.</param>
+        /// <param name="columnName">The column name value.</param>
+        /// <param name="id">The id value.</param>
+        /// <param name="localize">The localize value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetTableOptionName(
             string tableName,
             string columnName,
@@ -2105,6 +2506,8 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             return ResolveTableName(raw, localize);
         }
 
+        /// <summary>Gets appearance name.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetAppearanceName()
         {
             return GetTableOptionName(
@@ -2114,6 +2517,8 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
                 false);
         }
 
+        /// <summary>Gets faction name.</summary>
+        /// <returns>The value of <c>GetTableOptionName( &quot;repute&quot;, &quot;label&quot;, FactionID, false)</c>.</returns>
         public string GetFactionName()
         {
             return GetTableOptionName(
@@ -2123,6 +2528,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
                 false);
         }
 
+        /// <summary>Gets class name.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetClassName(int index)
         {
             return GetTableOptionName(
@@ -2132,6 +2540,8 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
                 true);
         }
 
+        /// <summary>Gets portrait res ref.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetPortraitResRef()
         {
             return GetTableOptionName(
@@ -2145,17 +2555,25 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
 
         #region Feat Management
 
+        /// <summary>Gets feats.</summary>
+        /// <returns>The value of <c>new List&lt;ushort&gt;( _feats).AsReadOnly()</c>.</returns>
         public IList<ushort> GetFeats()
         {
             return new List<ushort>(
                 _feats).AsReadOnly();
         }
 
+        /// <summary>Evaluates the HasFeat predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="featID">The feat id value.</param>
+        /// <returns>The value of <c>_feats.Contains(featID)</c>.</returns>
         public bool HasFeat(ushort featID)
         {
             return _feats.Contains(featID);
         }
 
+        /// <summary>Adds feat.</summary>
+        /// <param name="featID">The feat id value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool AddFeat(ushort featID)
         {
             if (HasFeat(featID))
@@ -2172,6 +2590,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             return true;
         }
 
+        /// <summary>Removes feat.</summary>
+        /// <param name="featID">The feat id value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool RemoveFeat(ushort featID)
         {
             bool removed = false;
@@ -2194,6 +2615,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             return true;
         }
 
+        /// <summary>Clears feats.</summary>
         public void ClearFeats()
         {
             if (_feats.Count == 0)
@@ -2208,6 +2630,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             RaiseEvent(CreatureChanged);
         }
 
+        /// <summary>Adds feats.</summary>
+        /// <param name="featIDs">The feat i ds value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: featIDs.</exception>
         public void AddFeats(IEnumerable<ushort> featIDs)
         {
             if (featIDs == null)
@@ -2221,6 +2646,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Selects all feats.</summary>
         public void SelectAllFeats()
         {
             foreach (
@@ -2235,6 +2661,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Gets feat name.</summary>
+        /// <param name="featID">The feat id value.</param>
+        /// <returns>The value of <c>GetTableOptionName( &quot;feat&quot;, &quot;name&quot;, featID, true)</c>.</returns>
         public string GetFeatName(ushort featID)
         {
             return GetTableOptionName(
@@ -2244,6 +2673,8 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
                 true);
         }
 
+        /// <summary>Gets feat summary.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetFeatSummary()
         {
             StringBuilder builder = new StringBuilder();
@@ -2263,6 +2694,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
 
         #region Force Power Definitions
 
+        /// <summary>Evaluates the IsForcePowerUserType predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="userType">The user type value.</param>
+        /// <returns>The value of <c>userType == 1 || userType == -2 || userType == 6</c>.</returns>
         public static bool IsForcePowerUserType(
             int userType)
         {
@@ -2271,12 +2705,18 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
                    userType == 6;
         }
 
+        /// <summary>Evaluates the IsSpecialAbilityUserType predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="userType">The user type value.</param>
+        /// <returns>The value of <c>userType == 2</c>.</returns>
         public static bool IsSpecialAbilityUserType(
             int userType)
         {
             return userType == 2;
         }
 
+        /// <summary>Gets spell options.</summary>
+        /// <param name="specialAbilities">The special abilities value.</param>
+        /// <returns>The value of <c>result.AsReadOnly()</c>.</returns>
         private IList<CreatureTableOption> GetSpellOptions(
             bool specialAbilities)
         {
@@ -2331,18 +2771,25 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             return result.AsReadOnly();
         }
 
+        /// <summary>Gets available force powers.</summary>
+        /// <returns>The value of <c>GetSpellOptions(false)</c>.</returns>
         public IList<CreatureTableOption>
             GetAvailableForcePowers()
         {
             return GetSpellOptions(false);
         }
 
+        /// <summary>Gets available special abilities.</summary>
+        /// <returns>The value of <c>GetSpellOptions(true)</c>.</returns>
         public IList<CreatureTableOption>
             GetAvailableSpecialAbilities()
         {
             return GetSpellOptions(true);
         }
 
+        /// <summary>Gets spell name.</summary>
+        /// <param name="spellID">The spell id value.</param>
+        /// <returns>The value of <c>GetTableOptionName( &quot;spells&quot;, &quot;name&quot;, spellID, true)</c>.</returns>
         public string GetSpellName(ushort spellID)
         {
             return GetTableOptionName(
@@ -2356,6 +2803,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
 
         #region Force Power Management
 
+        /// <summary>Gets spell list.</summary>
+        /// <param name="classIndex">The class index value.</param>
+        /// <returns>The value of <c>entries</c>.</returns>
         private List<CreatureSpellEntry> GetSpellList(
             int classIndex)
         {
@@ -2375,6 +2825,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             return entries;
         }
 
+        /// <summary>Gets force powers.</summary>
+        /// <param name="classIndex">The class index value.</param>
+        /// <returns>The value of <c>result.AsReadOnly()</c>.</returns>
         public IList<CreatureSpellEntry> GetForcePowers(
             int classIndex)
         {
@@ -2391,16 +2844,25 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             return result.AsReadOnly();
         }
 
+        /// <summary>Gets force powers.</summary>
+        /// <returns>The value of <c>GetForcePowers(0)</c>.</returns>
         public IList<CreatureSpellEntry> GetForcePowers()
         {
             return GetForcePowers(0);
         }
 
+        /// <summary>Gets force power count.</summary>
+        /// <param name="classIndex">The class index value.</param>
+        /// <returns>The value of <c>GetSpellList(classIndex).Count</c>.</returns>
         public int GetForcePowerCount(int classIndex)
         {
             return GetSpellList(classIndex).Count;
         }
 
+        /// <summary>Evaluates the HasForcePower predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="classIndex">The class index value.</param>
+        /// <param name="spellID">The spell id value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool HasForcePower(
             int classIndex,
             ushort spellID)
@@ -2418,6 +2880,10 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             return false;
         }
 
+        /// <summary>Adds force power.</summary>
+        /// <param name="classIndex">The class index value.</param>
+        /// <param name="spellID">The spell id value.</param>
+        /// <returns>The value of <c>AddForcePower( classIndex, new CreatureSpellEntry(spellID))</c>.</returns>
         public bool AddForcePower(
             int classIndex,
             ushort spellID)
@@ -2427,11 +2893,19 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
                 new CreatureSpellEntry(spellID));
         }
 
+        /// <summary>Adds force power.</summary>
+        /// <param name="spellID">The spell id value.</param>
+        /// <returns>The value of <c>AddForcePower(0, spellID)</c>.</returns>
         public bool AddForcePower(ushort spellID)
         {
             return AddForcePower(0, spellID);
         }
 
+        /// <summary>Adds force power.</summary>
+        /// <param name="classIndex">The class index value.</param>
+        /// <param name="entry">The entry value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: entry.</exception>
         public bool AddForcePower(
             int classIndex,
             CreatureSpellEntry entry)
@@ -2455,6 +2929,10 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             return true;
         }
 
+        /// <summary>Removes force power.</summary>
+        /// <param name="classIndex">The class index value.</param>
+        /// <param name="spellID">The spell id value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool RemoveForcePower(
             int classIndex,
             ushort spellID)
@@ -2476,6 +2954,12 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             return true;
         }
 
+        /// <summary>Sets force power metadata.</summary>
+        /// <param name="classIndex">The class index value.</param>
+        /// <param name="spellID">The spell id value.</param>
+        /// <param name="metaMagic">The meta magic value.</param>
+        /// <param name="flags">The flags value.</param>
+        /// <exception cref="KeyNotFoundException">An explicit check fails: The creature does not know this spell..</exception>
         public void SetForcePowerMetadata(
             int classIndex,
             ushort spellID,
@@ -2500,6 +2984,8 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
                 "The creature does not know this spell.");
         }
 
+        /// <summary>Clears force powers.</summary>
+        /// <param name="classIndex">The class index value.</param>
         public void ClearForcePowers(int classIndex)
         {
             List<CreatureSpellEntry> entries =
@@ -2515,11 +3001,14 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             MarkSpellListModified(classIndex);
         }
 
+        /// <summary>Clears force powers.</summary>
         public void ClearForcePowers()
         {
             ClearForcePowers(0);
         }
 
+        /// <summary>Selects all force powers.</summary>
+        /// <param name="classIndex">The class index value.</param>
         public void SelectAllForcePowers(int classIndex)
         {
             foreach (
@@ -2535,6 +3024,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Gets force power summary.</summary>
+        /// <param name="classIndex">The class index value.</param>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetForcePowerSummary(int classIndex)
         {
             StringBuilder builder = new StringBuilder();
@@ -2552,6 +3044,8 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             return builder.ToString();
         }
 
+        /// <summary>Performs the mark spell list modified operation.</summary>
+        /// <param name="classIndex">The class index value.</param>
         private void MarkSpellListModified(int classIndex)
         {
             _modifiedSpellLists.Add(classIndex);
@@ -2564,6 +3058,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
 
         #region Inventory Management
 
+        /// <summary>Copies inventory list.</summary>
+        /// <param name="entries">The entries value.</param>
+        /// <returns>The value of <c>result.AsReadOnly()</c>.</returns>
         private static IList<CreatureInventoryEntry>
             CopyInventoryList(
                 IEnumerable<CreatureInventoryEntry> entries)
@@ -2579,16 +3076,23 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             return result.AsReadOnly();
         }
 
+        /// <summary>Gets inventory.</summary>
+        /// <returns>The value of <c>CopyInventoryList(_inventory)</c>.</returns>
         public IList<CreatureInventoryEntry> GetInventory()
         {
             return CopyInventoryList(_inventory);
         }
 
+        /// <summary>Gets equipment.</summary>
+        /// <returns>The value of <c>CopyInventoryList(_equipment)</c>.</returns>
         public IList<CreatureInventoryEntry> GetEquipment()
         {
             return CopyInventoryList(_equipment);
         }
 
+        /// <summary>Adds inventory item.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <param name="dropable">The dropable value.</param>
         public void AddInventoryItem(
             string resourceReference,
             bool dropable)
@@ -2599,6 +3103,12 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
                 dropable);
         }
 
+        /// <summary>Adds inventory item.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <param name="quantity">The quantity value.</param>
+        /// <param name="dropable">The dropable value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: quantity.</exception>
+        /// <exception cref="InvalidOperationException">An explicit check fails: The inventory exceeds repository limits..</exception>
         public void AddInventoryItem(
             string resourceReference,
             int quantity,
@@ -2641,6 +3151,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             MarkInventoryModified();
         }
 
+        /// <summary>Adds inventory item.</summary>
+        /// <param name="entry">The entry value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: entry.</exception>
         public void AddInventoryItem(
             CreatureInventoryEntry entry)
         {
@@ -2662,6 +3175,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             MarkInventoryModified();
         }
 
+        /// <summary>Performs the count inventory items operation.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <returns>The value of <c>count</c>.</returns>
         public int CountInventoryItems(
             string resourceReference)
         {
@@ -2687,6 +3203,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             return count;
         }
 
+        /// <summary>Evaluates the ContainsInventoryItem predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <returns>The value of <c>CountInventoryItems( resourceReference) &gt; 0</c>.</returns>
         public bool ContainsInventoryItem(
             string resourceReference)
         {
@@ -2694,6 +3213,8 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
                 resourceReference) > 0;
         }
 
+        /// <summary>Removes inventory item at.</summary>
+        /// <param name="index">The index value.</param>
         public void RemoveInventoryItemAt(int index)
         {
             _inventory.RemoveAt(index);
@@ -2701,6 +3222,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             MarkInventoryModified();
         }
 
+        /// <summary>Removes inventory items.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int RemoveInventoryItems(
             string resourceReference)
         {
@@ -2725,6 +3249,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             return removed;
         }
 
+        /// <summary>Clears inventory.</summary>
         public void ClearInventory()
         {
             if (_inventory.Count == 0)
@@ -2737,6 +3262,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             MarkInventoryModified();
         }
 
+        /// <summary>Sets inventory item dropable.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="dropable">The dropable value.</param>
         public void SetInventoryItemDropable(
             int index,
             bool dropable)
@@ -2746,6 +3274,8 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             MarkInventoryModified();
         }
 
+        /// <summary>Performs the reindex inventory operation.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: The inventory exceeds repository limits..</exception>
         public void ReindexInventory()
         {
             if (_inventory.Count > UInt16.MaxValue + 1L)
@@ -2764,6 +3294,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             MarkInventoryModified();
         }
 
+        /// <summary>Performs the mark inventory modified operation.</summary>
         private void MarkInventoryModified()
         {
             _inventoryModified = true;
@@ -2776,6 +3307,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
 
         #region Equipment Management
 
+        /// <summary>Gets equipped item.</summary>
+        /// <param name="equipmentSlot">The equipment slot value.</param>
+        /// <returns>The resulting <c>CreatureInventoryEntry</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public CreatureInventoryEntry GetEquippedItem(
             int equipmentSlot)
         {
@@ -2792,12 +3326,20 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             return null;
         }
 
+        /// <summary>Evaluates the IsEquipmentSlotOccupied predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="equipmentSlot">The equipment slot value.</param>
+        /// <returns>The value of <c>GetEquippedItem(equipmentSlot) != null</c>.</returns>
         public bool IsEquipmentSlotOccupied(
             int equipmentSlot)
         {
             return GetEquippedItem(equipmentSlot) != null;
         }
 
+        /// <summary>Performs the equip item operation.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <param name="equipmentSlot">The equipment slot value.</param>
+        /// <param name="dropable">The dropable value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: equipmentSlot.</exception>
         public void EquipItem(
             string resourceReference,
             int equipmentSlot,
@@ -2832,11 +3374,18 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             MarkEquipmentModified();
         }
 
+        /// <summary>Performs the unequip item operation.</summary>
+        /// <param name="equipmentSlot">The equipment slot value.</param>
+        /// <returns>The value of <c>UnequipItem(equipmentSlot, false)</c>.</returns>
         public bool UnequipItem(int equipmentSlot)
         {
             return UnequipItem(equipmentSlot, false);
         }
 
+        /// <summary>Performs the unequip item operation.</summary>
+        /// <param name="equipmentSlot">The equipment slot value.</param>
+        /// <param name="moveToInventory">The move to inventory value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool UnequipItem(
             int equipmentSlot,
             bool moveToInventory)
@@ -2868,6 +3417,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             return true;
         }
 
+        /// <summary>Clears equipment.</summary>
         public void ClearEquipment()
         {
             if (_equipment.Count == 0)
@@ -2880,6 +3430,10 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             MarkEquipmentModified();
         }
 
+        /// <summary>Sets equipment dropable.</summary>
+        /// <param name="equipmentSlot">The equipment slot value.</param>
+        /// <param name="dropable">The dropable value.</param>
+        /// <exception cref="KeyNotFoundException">An explicit check fails: The equipment slot is empty..</exception>
         public void SetEquipmentDropable(
             int equipmentSlot,
             bool dropable)
@@ -2901,6 +3455,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
                 "The equipment slot is empty.");
         }
 
+        /// <summary>Performs the mark equipment modified operation.</summary>
         private void MarkEquipmentModified()
         {
             _equipmentModified = true;
@@ -2913,6 +3468,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
 
         #region Change Tracking
 
+        /// <summary>Performs the capture original values operation.</summary>
         private void CaptureOriginalValues()
         {
             _originalValues.Clear();
@@ -2943,6 +3499,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             _modifiedSpellLists.Clear();
         }
 
+        /// <summary>Evaluates the IsFieldModified predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="field">The field value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool IsFieldModified(string field)
         {
             object current;
@@ -2982,6 +3541,8 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             return false;
         }
 
+        /// <summary>Gets modified fields.</summary>
+        /// <returns>The value of <c>result.AsReadOnly()</c>.</returns>
         public IList<string> GetModifiedFields()
         {
             List<string> result = new List<string>();
@@ -2999,6 +3560,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             return result.AsReadOnly();
         }
 
+        /// <summary>Gets original field value.</summary>
+        /// <param name="field">The field value.</param>
+        /// <returns>The value of <c>_originalValues.TryGetValue( field, out value) ? value : null</c>.</returns>
         public object GetOriginalFieldValue(string field)
         {
             object value;
@@ -3010,6 +3574,8 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
                 : null;
         }
 
+        /// <summary>Resets field.</summary>
+        /// <param name="field">The field value.</param>
         public void ResetField(string field)
         {
             object value;
@@ -3037,6 +3603,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             RaiseEvent(CreatureChanged);
         }
 
+        /// <summary>Resets changes.</summary>
         public void ResetChanges()
         {
             Setup();
@@ -3045,6 +3612,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             RaiseEvent(CreatureChanged);
         }
 
+        /// <summary>Cancels changes.</summary>
         public void CancelChanges()
         {
             ResetChanges();
@@ -3054,6 +3622,10 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
 
         #region Validation
 
+        /// <summary>Evaluates the IsValidResRef predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="value">The value value.</param>
+        /// <param name="allowEmpty">The allow empty value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool IsValidResRef(
             string value,
             bool allowEmpty)
@@ -3085,6 +3657,11 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             return true;
         }
 
+        /// <summary>Normalizes res ref.</summary>
+        /// <param name="value">The value value.</param>
+        /// <param name="allowEmpty">The allow empty value.</param>
+        /// <returns>The value of <c>value</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: Invalid resource reference..</exception>
         private static string NormalizeResRef(
             string value,
             bool allowEmpty)
@@ -3101,6 +3678,11 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             return value;
         }
 
+        /// <summary>Validates table index.</summary>
+        /// <param name="errors">The errors value.</param>
+        /// <param name="tableName">The table name value.</param>
+        /// <param name="fieldName">The field name value.</param>
+        /// <param name="id">The id value.</param>
         private void ValidateTableIndex(
             List<string> errors,
             string tableName,
@@ -3125,6 +3707,11 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Validates integer range.</summary>
+        /// <param name="errors">The errors value.</param>
+        /// <param name="field">The field value.</param>
+        /// <param name="minimum">The minimum value.</param>
+        /// <param name="maximum">The maximum value.</param>
         private void ValidateIntegerRange(
             List<string> errors,
             string field,
@@ -3141,6 +3728,8 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Gets validation errors.</summary>
+        /// <returns>The value of <c>errors.AsReadOnly()</c>.</returns>
         public IList<string> GetValidationErrors()
         {
             List<string> errors = new List<string>();
@@ -3371,6 +3960,8 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             return errors.AsReadOnly();
         }
 
+        /// <summary>Gets validation warnings.</summary>
+        /// <returns>The value of <c>warnings.AsReadOnly()</c>.</returns>
         public IList<string> GetValidationWarnings()
         {
             List<string> warnings = new List<string>();
@@ -3418,6 +4009,8 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             return warnings.AsReadOnly();
         }
 
+        /// <summary>Validates the current object.</summary>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public void Validate()
         {
             IList<string> errors = GetValidationErrors();
@@ -3431,6 +4024,8 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Gets validation information.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetValidationInformation()
         {
             StringBuilder builder = new StringBuilder();
@@ -3460,6 +4055,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
 
         #region GFF Serialization
 
+        /// <summary>Checks list.</summary>
+        /// <param name="parentPath">The parent path value.</param>
+        /// <param name="fieldName">The field name value.</param>
         private void EnsureList(
             string parentPath,
             string fieldName)
@@ -3475,6 +4073,8 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Writes localized field.</summary>
+        /// <param name="field">The field value.</param>
         private void WriteLocalizedField(string field)
         {
             if (!IsFieldModified(field))
@@ -3510,6 +4110,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Evaluates the IsLocalizedField predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="field">The field value.</param>
+        /// <returns>The value of <c>Array.IndexOf( LocalizedFields, field) &gt;= 0</c>.</returns>
         private bool IsLocalizedField(string field)
         {
             return Array.IndexOf(
@@ -3517,6 +4120,9 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
                 field) >= 0;
         }
 
+        /// <summary>Writes scalar field.</summary>
+        /// <param name="field">The field value.</param>
+        /// <param name="value">The value value.</param>
         private void WriteScalarField(
             string field,
             object value)
@@ -3559,6 +4165,10 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             WriteMissingField(field, value);
         }
 
+        /// <summary>Writes missing field.</summary>
+        /// <param name="field">The field value.</param>
+        /// <param name="value">The value value.</param>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         private void WriteMissingField(
             string field,
             object value)
@@ -3638,6 +4248,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
                 value);
         }
 
+        /// <summary>Writes feat list.</summary>
         private void WriteFeatList()
         {
             if (!_featsModified)
@@ -3666,6 +4277,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Writes force power lists.</summary>
         private void WriteForcePowerLists()
         {
             foreach (int classIndex in _modifiedSpellLists)
@@ -3712,6 +4324,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Writes inventory list.</summary>
         private void WriteInventoryList()
         {
             if (!_inventoryModified)
@@ -3762,6 +4375,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Writes equipment list.</summary>
         private void WriteEquipmentList()
         {
             if (!_equipmentModified)
@@ -3802,6 +4416,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Sets gff node values.</summary>
         public void SetGFFNodeValues()
         {
             Validate();
@@ -3821,6 +4436,7 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             WriteEquipmentList();
         }
 
+        /// <summary>Applies changes.</summary>
         public void ApplyChanges()
         {
             SetGFFNodeValues();
@@ -3829,6 +4445,8 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             RaiseEvent(ChangesApplied);
         }
 
+        /// <summary>Builds resource.</summary>
+        /// <returns>The value of <c>_utc</c>.</returns>
         public clsUTC BuildResource()
         {
             ApplyChanges();
@@ -3840,6 +4458,8 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
 
         #region File Saving
 
+        /// <summary>Sets direct edit mode.</summary>
+        /// <param name="editingPath">The editing path value.</param>
         public void SetDirectEditMode(
             string editingPath)
         {
@@ -3847,12 +4467,15 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             IsDirectEdit = true;
         }
 
+        /// <summary>Clears editing file path.</summary>
         public void ClearEditingFilePath()
         {
             EditingFilePath = String.Empty;
             IsDirectEdit = false;
         }
 
+        /// <summary>Saves the current object.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No editing file path has been assigned..</exception>
         public void Save()
         {
             if (!HasEditingPath)
@@ -3864,11 +4487,19 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             Save(EditingFilePath, true);
         }
 
+        /// <summary>Saves the current object.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void Save(string filePath)
         {
             Save(filePath, true);
         }
 
+        /// <summary>Saves the current object.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A file path is required.; The output file must use the UTC extension..</exception>
+        /// <exception cref="DirectoryNotFoundException">An explicit validation or operation check in this member fails.</exception>
+        /// <exception cref="IOException">An explicit check fails: The output file already exists..</exception>
         public void Save(
             string filePath,
             bool overwrite)
@@ -3955,11 +4586,16 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             }
         }
 
+        /// <summary>Saves as.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void SaveAs(string filePath)
         {
             Save(filePath, false);
         }
 
+        /// <summary>Saves as.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced.</param>
         public void SaveAs(
             string filePath,
             bool overwrite)
@@ -3967,6 +4603,12 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             Save(filePath, overwrite);
         }
 
+        /// <summary>Saves to directory.</summary>
+        /// <param name="directory">The directory value.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced.</param>
+        /// <returns>The value of <c>path</c>.</returns>
+        /// <exception cref="DirectoryNotFoundException">An explicit validation or operation check in this member fails.</exception>
+        /// <exception cref="InvalidOperationException">An explicit check fails: A valid template ResRef is required..</exception>
         public string SaveToDirectory(
             string directory,
             bool overwrite)
@@ -3996,16 +4638,23 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
 
         #region Information
 
+        /// <summary>Gets editor title.</summary>
+        /// <returns>The value of <c>&quot;Creature Editor - &quot; + GameName</c>.</returns>
         public string GetEditorTitle()
         {
             return "Creature Editor - " + GameName;
         }
 
+        /// <summary>Gets editor title.</summary>
+        /// <param name="name">The name value.</param>
+        /// <returns>The value of <c>&quot;Creature Editor - &quot; + name</c>.</returns>
         public string GetEditorTitle(string name)
         {
             return "Creature Editor - " + name;
         }
 
+        /// <summary>Gets ability information.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetAbilityInformation()
         {
             StringBuilder builder = new StringBuilder();
@@ -4025,6 +4674,8 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             return builder.ToString();
         }
 
+        /// <summary>Gets class information.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetClassInformation()
         {
             StringBuilder builder = new StringBuilder();
@@ -4046,6 +4697,8 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             return builder.ToString();
         }
 
+        /// <summary>Gets inventory information.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetInventoryInformation()
         {
             StringBuilder builder = new StringBuilder();
@@ -4082,6 +4735,8 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             return builder.ToString();
         }
 
+        /// <summary>Gets script information.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetScriptInformation()
         {
             StringBuilder builder = new StringBuilder();
@@ -4097,6 +4752,8 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             return builder.ToString();
         }
 
+        /// <summary>Gets information.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetInformation()
         {
             StringBuilder builder = new StringBuilder();
@@ -4141,11 +4798,15 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
             return builder.ToString();
         }
 
+        /// <summary>Gets gff information.</summary>
+        /// <returns>The value of <c>_utc.ToString()</c>.</returns>
         public string GetGFFInformation()
         {
             return _utc.ToString();
         }
 
+        /// <summary>Exports information.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void ExportInformation(string filePath)
         {
             File.WriteAllText(
@@ -4154,6 +4815,8 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
                 Encoding.UTF8);
         }
 
+        /// <summary>Exports gff information.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void ExportGFFInformation(string filePath)
         {
             File.WriteAllText(
@@ -4162,6 +4825,8 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
                 Encoding.UTF8);
         }
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>GetInformation()</c>.</returns>
         public override string ToString()
         {
             return GetInformation();
@@ -4171,6 +4836,8 @@ namespace Odyssey.Classes.Systems.Editor.Creatures
 
         #region Events
 
+        /// <summary>Performs the raise event operation.</summary>
+        /// <param name="handler">The handler value.</param>
         private void RaiseEvent(EventHandler handler)
         {
             if (handler != null)

@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsSoundResource.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 
 namespace Odyssey.Classes.Systems.SoundSystem.Resources
@@ -10,13 +18,21 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
     /// </summary>
     public enum SoundResourceSource
     {
+        /// <summary>Selects unknown (0).</summary>
         Unknown = 0,
+        /// <summary>Selects biff (1).</summary>
         BIFF = 1,
+        /// <summary>Selects override (2).</summary>
         Override = 2,
+        /// <summary>Selects stream sounds (3).</summary>
         StreamSounds = 3,
+        /// <summary>Selects stream voice (4).</summary>
         StreamVoice = 4,
+        /// <summary>Selects stream waves (5).</summary>
         StreamWaves = 5,
+        /// <summary>Selects stream music (6).</summary>
         StreamMusic = 6,
+        /// <summary>Selects external file (7).</summary>
         ExternalFile = 7
     }
 
@@ -30,12 +46,18 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
     {
         #region Private Fields
 
+        /// <summary>Stores the filename.</summary>
         private readonly string m_Filename;
+        /// <summary>Stores the source path.</summary>
         private readonly string m_SourcePath;
+        /// <summary>Stores the source.</summary>
         private readonly SoundResourceSource m_Source;
+        /// <summary>Stores the sound info.</summary>
         private readonly KTSoundInfo m_SoundInfo;
+        /// <summary>Stores the kotor version index.</summary>
         private readonly int m_KotorVersionIndex;
 
+        /// <summary>Stores the copy buffer size.</summary>
         private const int CopyBufferSize = 65536;
 
         #endregion
@@ -46,6 +68,11 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// Initializes an audio resource using its source
         /// file and detected audio payload information.
         /// </summary>
+        /// <param name="filename">The file-system path used by this operation.</param>
+        /// <param name="sourcePath">The source path value.</param>
+        /// <param name="source">The source value.</param>
+        /// <param name="soundInfo">The sound info value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsSoundResource(
             string filename,
             string sourcePath,
@@ -234,6 +261,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
 
         #region Audio Format Properties
 
+        /// <summary>Gets the audio format.</summary>
         public string AudioFormat
         {
             get
@@ -242,6 +270,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
             }
         }
 
+        /// <summary>Gets the audio format description.</summary>
         public string AudioFormatDescription
         {
             get
@@ -250,6 +279,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
             }
         }
 
+        /// <summary>Gets the audio extension.</summary>
         public string AudioExtension
         {
             get
@@ -270,6 +300,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
             }
         }
 
+        /// <summary>Gets the audio data size.</summary>
         public int AudioDataSize
         {
             get
@@ -278,6 +309,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
             }
         }
 
+        /// <summary>Gets the audio data offset.</summary>
         public int AudioDataOffset
         {
             get
@@ -286,6 +318,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
             }
         }
 
+        /// <summary>Gets the audio end offset.</summary>
         public long AudioEndOffset
         {
             get
@@ -294,6 +327,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
             }
         }
 
+        /// <summary>Gets the audio size kb.</summary>
         public double AudioSizeKB
         {
             get
@@ -302,6 +336,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
             }
         }
 
+        /// <summary>Gets the audio size mb.</summary>
         public double AudioSizeMB
         {
             get
@@ -310,6 +345,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
             }
         }
 
+        /// <summary>Gets whether this object has audio data.</summary>
         public bool HasAudioData
         {
             get
@@ -318,6 +354,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
             }
         }
 
+        /// <summary>Gets whether the known format condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsKnownFormat
         {
             get
@@ -326,6 +363,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
             }
         }
 
+        /// <summary>Gets whether the wave condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsWave
         {
             get
@@ -334,6 +372,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
             }
         }
 
+        /// <summary>Gets whether the mpeg condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsMPEG
         {
             get
@@ -342,6 +381,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
             }
         }
 
+        /// <summary>Gets whether the mp1 condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsMP1
         {
             get
@@ -350,6 +390,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
             }
         }
 
+        /// <summary>Gets whether the mp2 condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsMP2
         {
             get
@@ -358,6 +399,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
             }
         }
 
+        /// <summary>Gets whether the mp3 condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsMP3
         {
             get
@@ -366,6 +408,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
             }
         }
 
+        /// <summary>Gets whether the ogg condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsOGG
         {
             get
@@ -394,6 +437,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// Determines whether the resource currently has
         /// valid payload boundaries.
         /// </summary>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool IsValidResource()
         {
             if (!SourceExists)
@@ -415,6 +459,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// <summary>
         /// Reads the playable audio payload into memory.
         /// </summary>
+        /// <returns>The value of <c>data</c>.</returns>
         public byte[] ReadData()
         {
             using (FileStream stream = OpenSourceFile())
@@ -456,6 +501,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         ///
         /// The caller is responsible for disposing the stream.
         /// </summary>
+        /// <returns>The resulting <c>MemoryStream</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public MemoryStream OpenAudioStream()
         {
             return new MemoryStream(
@@ -470,6 +516,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         ///
         /// The destination stream remains open.
         /// </summary>
+        /// <param name="destination">The destination used for I/O. Ownership and final position are not yet documented for this overload.</param>
         public void CopyTo(Stream destination)
         {
             if (destination == null)
@@ -500,6 +547,8 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
             }
         }
 
+        /// <summary>Opens source file.</summary>
+        /// <returns>The resulting <c>FileStream</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private FileStream OpenSourceFile()
         {
             return new FileStream(
@@ -509,6 +558,11 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
                 FileShare.Read);
         }
 
+        /// <summary>Copies payload.</summary>
+        /// <param name="source">The source used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="destination">The destination used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="length">The length value.</param>
+        /// <exception cref="EndOfStreamException">An explicit check fails: Unexpected end of audio resource..</exception>
         private static void CopyPayload(
             Stream source,
             Stream destination,
@@ -553,6 +607,8 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// Extracts the playable audio payload to the
         /// specified output file.
         /// </summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced. The default is false.</param>
         public void Extract(
             string outputPath,
             bool overwrite = false)
@@ -635,6 +691,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// Extracts the audio payload using its original
         /// resource filename.
         /// </summary>
+        /// <param name="outputDirectory">The output directory value.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced. The default is false.</param>
+        /// <returns>The value of <c>outputPath</c>.</returns>
         public string ExtractOriginalFilename(
             string outputDirectory,
             bool overwrite = false)
@@ -662,6 +721,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// Extracts the audio payload using the filename
         /// extension appropriate for its detected format.
         /// </summary>
+        /// <param name="outputDirectory">The output directory value.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced. The default is false.</param>
+        /// <returns>The value of <c>outputPath</c>.</returns>
         public string ExtractAudio(
             string outputDirectory,
             bool overwrite = false)
@@ -692,6 +754,8 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// <summary>
         /// Creates an audio resource from an external file.
         /// </summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The resulting <c>clsSoundResource</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static clsSoundResource FromFile(
             string filePath)
         {
@@ -722,6 +786,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// Creates an independent copy of this resource
         /// descriptor.
         /// </summary>
+        /// <returns>The resulting <c>clsSoundResource</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public clsSoundResource Clone()
         {
             return new clsSoundResource(
@@ -732,6 +797,8 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
                 m_KotorVersionIndex);
         }
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public override string ToString()
         {
             return string.Format(

@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsByteViewer.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -19,16 +27,21 @@ namespace Odyssey.Classes.Systems.ByteSystem
     {
         #region Constants
 
+        /// <summary>Stores the default bytes per row.</summary>
         public const int DefaultBytesPerRow = 16;
 
+        /// <summary>Stores the maximum bytes per row.</summary>
         public const int MaximumBytesPerRow = 256;
 
+        /// <summary>Stores the default export buffer size.</summary>
         public const int DefaultExportBufferSize =
             64 * 1024;
 
+        /// <summary>Stores the maximum materialized bytes.</summary>
         public const int MaximumMaterializedBytes =
             16 * 1024 * 1024;
 
+        /// <summary>Stores the maximum materialized hex dump bytes.</summary>
         public const int MaximumMaterializedHexDumpBytes =
             1024 * 1024;
 
@@ -36,59 +49,83 @@ namespace Odyssey.Classes.Systems.ByteSystem
 
         #region Private Fields
 
+        /// <summary>Stores the state lock.</summary>
         private readonly object _stateLock =
             new object();
 
+        /// <summary>Stores the source.</summary>
         private SourceHandle _source;
 
+        /// <summary>Stores the disposed.</summary>
         private bool _disposed;
 
+        /// <summary>Stores the source generation.</summary>
         private long _sourceGeneration;
+        /// <summary>Stores the search generation.</summary>
         private long _searchGeneration;
 
+        /// <summary>Stores the current offset.</summary>
         private long _currentOffset = -1L;
+        /// <summary>Stores the last find offset.</summary>
         private long _lastFindOffset = -1L;
 
+        /// <summary>Stores the last pattern.</summary>
         private byte[] _lastPattern;
 
+        /// <summary>Stores the selection.</summary>
         private ByteRange _selection =
             ByteRange.Empty;
 
+        /// <summary>Stores the visible range.</summary>
         private ByteRange _visibleRange =
             ByteRange.Empty;
 
+        /// <summary>Stores the display mode.</summary>
         private ByteDisplayMode _displayMode =
             ByteDisplayMode.Hexdump;
 
+        /// <summary>Stores the find mode.</summary>
         private ByteFindMode _findMode =
             ByteFindMode.Hex;
 
+        /// <summary>Stores the byte order.</summary>
         private ByteOrder _byteOrder =
             ByteOrder.LittleEndian;
 
+        /// <summary>Stores the bytes per row.</summary>
         private int _bytesPerRow =
             DefaultBytesPerRow;
 
+        /// <summary>Stores the ansi code page.</summary>
         private int _ansiCodePage =
             Encoding.Default.CodePage;
 
+        /// <summary>Stores the include hex dump header.</summary>
         private bool _includeHexDumpHeader = true;
 
+        /// <summary>Stores the event context.</summary>
         private SynchronizationContext _eventContext;
 
         #endregion
 
         #region Source Lifetime Management
 
+        /// <summary>Provides source handle functionality in the Odyssey.Classes.Systems.ByteSystem namespace.</summary>
         private sealed class SourceHandle
         {
+            /// <summary>Stores the sync.</summary>
             private readonly object _sync =
                 new object();
 
+            /// <summary>Stores the owns source.</summary>
             private readonly bool _ownsSource;
 
+            /// <summary>Stores the references.</summary>
             private int _references = 1;
 
+            /// <summary>Initializes a new instance of <c>SourceHandle</c>.</summary>
+            /// <param name="source">The source value.</param>
+            /// <param name="ownsSource">The owns source value.</param>
             public SourceHandle(
                 IByteDataSource source,
                 bool ownsSource)
@@ -97,12 +134,15 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 _ownsSource = ownsSource;
             }
 
+            /// <summary>Gets the source.</summary>
             public IByteDataSource Source
             {
                 get;
                 private set;
             }
 
+            /// <summary>Performs the acquire operation.</summary>
+            /// <exception cref="ObjectDisposedException">An explicit check fails: SourceHandle.</exception>
             public void Acquire()
             {
                 lock (_sync)
@@ -120,6 +160,8 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 }
             }
 
+            /// <summary>Releases the current object.</summary>
+            /// <exception cref="InvalidOperationException">An explicit check fails: Invalid source reference count..</exception>
             public void Release()
             {
                 bool dispose;
@@ -146,10 +188,15 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Provides source lease functionality in the Odyssey.Classes.Systems.ByteSystem namespace.</summary>
         private sealed class SourceLease : IDisposable
         {
+            /// <summary>Stores the handle.</summary>
             private SourceHandle _handle;
 
+            /// <summary>Initializes a new instance of <c>SourceLease</c>.</summary>
+            /// <param name="handle">The handle value.</param>
+            /// <param name="generation">The generation value.</param>
             public SourceLease(
                 SourceHandle handle,
                 long generation)
@@ -160,12 +207,14 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 Generation = generation;
             }
 
+            /// <summary>Gets the generation.</summary>
             public long Generation
             {
                 get;
                 private set;
             }
 
+            /// <summary>Gets the source.</summary>
             public IByteDataSource Source
             {
                 get
@@ -180,6 +229,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 }
             }
 
+            /// <summary>Releases this object's resources and updates its disposed state.</summary>
             public void Dispose()
             {
                 SourceHandle handle =
@@ -194,6 +244,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Performs the acquire source operation.</summary>
+        /// <returns>The resulting <c>SourceLease</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No binary resource is loaded..</exception>
         private SourceLease AcquireSource()
         {
             lock (_stateLock)
@@ -216,49 +269,66 @@ namespace Odyssey.Classes.Systems.ByteSystem
 
         #region Events
 
+        /// <summary>Notifies subscribers about the source changed.</summary>
         public event EventHandler<ByteSourceChangedEventArgs>
             SourceChanged;
 
+        /// <summary>Notifies subscribers about the current byte changed.</summary>
         public event EventHandler<ByteOffsetChangedEventArgs>
             CurrentByteChanged;
 
+        /// <summary>Notifies subscribers about the selection changed.</summary>
         public event EventHandler<ByteRangeChangedEventArgs>
             SelectionChanged;
 
+        /// <summary>Notifies subscribers about the visible range changed.</summary>
         public event EventHandler<ByteRangeChangedEventArgs>
             VisibleRangeChanged;
 
+        /// <summary>Notifies subscribers about the search completed.</summary>
         public event EventHandler<ByteSearchCompletedEventArgs>
             SearchCompleted;
 
+        /// <summary>Notifies subscribers about the operation progress.</summary>
         public event EventHandler<ByteOperationProgressEventArgs>
             OperationProgress;
 
+        /// <summary>Notifies subscribers about the display mode changed.</summary>
         public event EventHandler DisplayModeChanged;
 
+        /// <summary>Notifies subscribers about the find mode changed.</summary>
         public event EventHandler FindModeChanged;
 
+        /// <summary>Notifies subscribers about the byte order changed.</summary>
         public event EventHandler ByteOrderChanged;
 
+        /// <summary>Notifies subscribers about the bytes per row changed.</summary>
         public event EventHandler BytesPerRowChanged;
 
+        /// <summary>Notifies subscribers about the ansi code page changed.</summary>
         public event EventHandler AnsiCodePageChanged;
 
+        /// <summary>Notifies subscribers about the hex dump options changed.</summary>
         public event EventHandler HexDumpOptionsChanged;
 
         #endregion
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>clsByteViewer</c>.</summary>
         public clsByteViewer()
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsByteViewer</c>.</summary>
+        /// <param name="bytes">The bytes bytes.</param>
         public clsByteViewer(byte[] bytes)
         {
             Load(bytes);
         }
 
+        /// <summary>Initializes a new instance of <c>clsByteViewer</c>.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
         public clsByteViewer(string path)
         {
             Load(
@@ -266,6 +336,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 ByteStorageMode.Automatic);
         }
 
+        /// <summary>Initializes a new instance of <c>clsByteViewer</c>.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="storageMode">The storage mode value.</param>
         public clsByteViewer(
             string path,
             ByteStorageMode storageMode)
@@ -273,11 +346,16 @@ namespace Odyssey.Classes.Systems.ByteSystem
             Load(path, storageMode);
         }
 
+        /// <summary>Initializes a new instance of <c>clsByteViewer</c>.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
         public clsByteViewer(Stream stream)
             : this(stream, false)
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsByteViewer</c>.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="ownsStream">The owns stream value.</param>
         public clsByteViewer(
             Stream stream,
             bool ownsStream)
@@ -285,11 +363,16 @@ namespace Odyssey.Classes.Systems.ByteSystem
             Load(stream, ownsStream);
         }
 
+        /// <summary>Initializes a new instance of <c>clsByteViewer</c>.</summary>
+        /// <param name="source">The source value.</param>
         public clsByteViewer(IByteDataSource source)
             : this(source, false)
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsByteViewer</c>.</summary>
+        /// <param name="source">The source value.</param>
+        /// <param name="ownsSource">The owns source value.</param>
         public clsByteViewer(
             IByteDataSource source,
             bool ownsSource)
@@ -301,6 +384,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
 
         #region Source Properties
 
+        /// <summary>Gets whether the disposed condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsDisposed
         {
             get
@@ -312,6 +396,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets whether this object has source.</summary>
         public bool HasSource
         {
             get
@@ -324,6 +409,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets whether this object has data.</summary>
         public bool HasData
         {
             get
@@ -332,6 +418,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets the length.</summary>
         public long Length
         {
             get
@@ -347,6 +434,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets the source path.</summary>
         public string SourcePath
         {
             get
@@ -362,6 +450,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets the storage mode.</summary>
         public ByteStorageMode StorageMode
         {
             get
@@ -377,6 +466,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets the can materialize resource.</summary>
         public bool CanMaterializeResource
         {
             get
@@ -392,6 +482,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets the resource type.</summary>
         public string ResourceType
         {
             get
@@ -422,6 +513,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
 
         #region Navigation Properties
 
+        /// <summary>Gets the current offset.</summary>
         public long CurrentOffset
         {
             get
@@ -435,6 +527,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets the current offset hex.</summary>
         public string CurrentOffsetHex
         {
             get
@@ -443,6 +536,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets the current byte.</summary>
         public byte? CurrentByte
         {
             get
@@ -465,6 +559,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets whether this object has current byte.</summary>
         public bool HasCurrentByte
         {
             get
@@ -485,6 +580,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
 
         #region Selection Properties
 
+        /// <summary>Gets the selection.</summary>
         public ByteRange Selection
         {
             get
@@ -498,6 +594,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets the selection start.</summary>
         public long SelectionStart
         {
             get
@@ -510,6 +607,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets the selection length.</summary>
         public long SelectionLength
         {
             get
@@ -518,6 +616,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets the selection end.</summary>
         public long SelectionEnd
         {
             get
@@ -530,6 +629,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets whether this object has selection.</summary>
         public bool HasSelection
         {
             get
@@ -542,6 +642,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
 
         #region Visible Range Properties
 
+        /// <summary>Gets the visible range.</summary>
         public ByteRange VisibleRange
         {
             get
@@ -555,6 +656,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets the first visible offset.</summary>
         public long FirstVisibleOffset
         {
             get
@@ -567,6 +669,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets the last visible offset.</summary>
         public long LastVisibleOffset
         {
             get
@@ -579,6 +682,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets the visible byte count.</summary>
         public long VisibleByteCount
         {
             get
@@ -587,6 +691,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets whether this object has visible range.</summary>
         public bool HasVisibleRange
         {
             get
@@ -599,6 +704,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
 
         #region Search Properties
 
+        /// <summary>Gets the last find offset.</summary>
         public long LastFindOffset
         {
             get
@@ -612,6 +718,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets the last search pattern.</summary>
         public byte[] LastSearchPattern
         {
             get
@@ -627,6 +734,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets whether this object has search pattern.</summary>
         public bool HasSearchPattern
         {
             get
@@ -641,6 +749,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets or sets the find mode.</summary>
         public ByteFindMode FindMode
         {
             get
@@ -686,6 +795,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
 
         #region Configuration Properties
 
+        /// <summary>Gets or sets the display mode.</summary>
         public ByteDisplayMode DisplayMode
         {
             get
@@ -725,6 +835,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets or sets the byte order.</summary>
         public ByteOrder ByteOrder
         {
             get
@@ -758,6 +869,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets or sets the bytes per row.</summary>
         public int BytesPerRow
         {
             get
@@ -791,6 +903,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets or sets the ansi code page.</summary>
         public int AnsiCodePage
         {
             get
@@ -832,6 +945,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets the ansi encoding.</summary>
         public Encoding AnsiEncoding
         {
             get
@@ -841,6 +955,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets or sets the include hex dump header.</summary>
         public bool IncludeHexDumpHeader
         {
             get
@@ -872,6 +987,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets or sets the event synchronization context.</summary>
         public SynchronizationContext
             EventSynchronizationContext
         {
@@ -899,6 +1015,8 @@ namespace Odyssey.Classes.Systems.ByteSystem
 
         #region Resource Loading
 
+        /// <summary>Loads the current object.</summary>
+        /// <param name="bytes">The bytes bytes.</param>
         public void Load(byte[] bytes)
         {
             IByteDataSource source =
@@ -907,6 +1025,8 @@ namespace Odyssey.Classes.Systems.ByteSystem
             AdoptSource(source);
         }
 
+        /// <summary>Loads the current object.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
         public void Load(string path)
         {
             Load(
@@ -914,6 +1034,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 ByteStorageMode.Automatic);
         }
 
+        /// <summary>Loads the current object.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="storageMode">The storage mode value.</param>
         public void Load(
             string path,
             ByteStorageMode storageMode)
@@ -926,11 +1049,16 @@ namespace Odyssey.Classes.Systems.ByteSystem
             AdoptSource(source);
         }
 
+        /// <summary>Loads the current object.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
         public void Load(Stream stream)
         {
             Load(stream, false);
         }
 
+        /// <summary>Loads the current object.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="ownsStream">The owns stream value.</param>
         public void Load(
             Stream stream,
             bool ownsStream)
@@ -943,11 +1071,16 @@ namespace Odyssey.Classes.Systems.ByteSystem
             AdoptSource(source);
         }
 
+        /// <summary>Loads file.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
         public void LoadFile(string path)
         {
             Load(path);
         }
 
+        /// <summary>Loads file.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="storageMode">The storage mode value.</param>
         public void LoadFile(
             string path,
             ByteStorageMode storageMode)
@@ -955,16 +1088,23 @@ namespace Odyssey.Classes.Systems.ByteSystem
             Load(path, storageMode);
         }
 
+        /// <summary>Sets bytes.</summary>
+        /// <param name="bytes">The bytes bytes.</param>
         public void SetBytes(byte[] bytes)
         {
             Load(bytes);
         }
 
+        /// <summary>Loads stream.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
         public void LoadStream(Stream stream)
         {
             Load(stream, false);
         }
 
+        /// <summary>Loads stream.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="ownsStream">The owns stream value.</param>
         public void LoadStream(
             Stream stream,
             bool ownsStream)
@@ -972,6 +1112,12 @@ namespace Odyssey.Classes.Systems.ByteSystem
             Load(stream, ownsStream);
         }
 
+        /// <summary>Loads stream region.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="offset">The offset value.</param>
+        /// <param name="length">The length value.</param>
+        /// <param name="ownsStream">The owns stream value.</param>
+        /// <param name="sourcePath">The source path value.</param>
         public void LoadStreamRegion(
             Stream stream,
             long offset,
@@ -990,6 +1136,8 @@ namespace Odyssey.Classes.Systems.ByteSystem
             AdoptSource(source);
         }
 
+        /// <summary>Performs the adopt source operation.</summary>
+        /// <param name="source">The source value.</param>
         private void AdoptSource(IByteDataSource source)
         {
             bool adopted = false;
@@ -1010,6 +1158,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Sets data source.</summary>
+        /// <param name="source">The source value.</param>
+        /// <param name="ownsSource">The owns source value.</param>
         public void SetDataSource(
             IByteDataSource source,
             bool ownsSource)
@@ -1022,6 +1173,14 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 out adopted);
         }
 
+        /// <summary>Replaces source.</summary>
+        /// <param name="source">The source value.</param>
+        /// <param name="ownsSource">The owns source value.</param>
+        /// <param name="adopted">Receives adopted when the operation returns; inspect the result before using this value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: source.</exception>
+        /// <exception cref="ObjectDisposedException">An explicit check fails: source.</exception>
+        /// <exception cref="InvalidOperationException">An explicit check fails: The source is already attached..</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: The source length is invalid..</exception>
         private void ReplaceSource(
             IByteDataSource source,
             bool ownsSource,
@@ -1144,6 +1303,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 visibleArgs);
         }
 
+        /// <summary>Clears the current object.</summary>
         public void Clear()
         {
             SourceHandle previous;
@@ -1203,6 +1363,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
 
         #region Offset Formatting
 
+        /// <summary>Attempts to parse offset.</summary>
+        /// <param name="text">The text value.</param>
+        /// <param name="offset">Receives offset when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool TryParseOffset(
             string text,
             out long offset)
@@ -1259,6 +1423,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
             return true;
         }
 
+        /// <summary>Parses offset.</summary>
+        /// <param name="text">The text value.</param>
+        /// <returns>The value of <c>offset</c>.</returns>
+        /// <exception cref="FormatException">An explicit check fails: The byte offset is invalid..</exception>
         public static long ParseOffset(string text)
         {
             long offset;
@@ -1274,6 +1442,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
             return offset;
         }
 
+        /// <summary>Formats offset.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string FormatOffset(long offset)
         {
             if (offset < 0L)
@@ -1290,6 +1461,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
 
         #region Navigation
 
+        /// <summary>Evaluates the IsValidOffset predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <returns>The value of <c>_source != null &amp;&amp; offset &gt;= 0L &amp;&amp; offset &lt; _source.Source.Length</c>.</returns>
         public bool IsValidOffset(long offset)
         {
             lock (_stateLock)
@@ -1302,11 +1476,16 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Performs the jump to offset operation.</summary>
+        /// <param name="offset">The offset value.</param>
         public void JumpToOffset(long offset)
         {
             JumpToOffset(offset, true);
         }
 
+        /// <summary>Performs the jump to offset operation.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <param name="selectByte">The select byte value.</param>
         public void JumpToOffset(
             long offset,
             bool selectByte)
@@ -1357,6 +1536,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Attempts to jump to offset.</summary>
+        /// <param name="text">The text value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TryJumpToOffset(string text)
         {
             long offset;
@@ -1371,6 +1553,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
             return TryJumpToOffset(offset);
         }
 
+        /// <summary>Attempts to jump to offset.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <returns>The value of <c>TryNavigate( offset, false, false)</c>.</returns>
         public bool TryJumpToOffset(long offset)
         {
             return TryNavigate(
@@ -1379,6 +1564,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 false);
         }
 
+        /// <summary>Moves offset.</summary>
+        /// <param name="displacement">The displacement value.</param>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No current byte is available..</exception>
         public void MoveOffset(long displacement)
         {
             ByteOffsetChangedEventArgs offsetArgs;
@@ -1429,6 +1617,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 selectionArgs);
         }
 
+        /// <summary>Attempts to move offset.</summary>
+        /// <param name="displacement">The displacement value.</param>
+        /// <returns>The value of <c>TryNavigate( displacement, true, false)</c>.</returns>
         public bool TryMoveOffset(long displacement)
         {
             return TryNavigate(
@@ -1437,6 +1628,8 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 false);
         }
 
+        /// <summary>Moves next byte.</summary>
+        /// <returns>The value of <c>TryNavigate( 1L, true, false)</c>.</returns>
         public bool MoveNextByte()
         {
             return TryNavigate(
@@ -1445,6 +1638,8 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 false);
         }
 
+        /// <summary>Moves previous byte.</summary>
+        /// <returns>The value of <c>TryNavigate( -1L, true, false)</c>.</returns>
         public bool MovePreviousByte()
         {
             return TryNavigate(
@@ -1453,6 +1648,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 false);
         }
 
+        /// <summary>Moves to start.</summary>
         public void MoveToStart()
         {
             TryNavigate(
@@ -1461,6 +1657,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 false);
         }
 
+        /// <summary>Moves to end.</summary>
         public void MoveToEnd()
         {
             TryNavigate(
@@ -1469,6 +1666,8 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 true);
         }
 
+        /// <summary>Moves next row.</summary>
+        /// <returns>The value of <c>TryNavigate( BytesPerRow, true, false)</c>.</returns>
         public bool MoveNextRow()
         {
             return TryNavigate(
@@ -1477,6 +1676,8 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 false);
         }
 
+        /// <summary>Moves previous row.</summary>
+        /// <returns>The value of <c>TryNavigate( -BytesPerRow, true, false)</c>.</returns>
         public bool MovePreviousRow()
         {
             return TryNavigate(
@@ -1485,6 +1686,11 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 false);
         }
 
+        /// <summary>Attempts to navigate.</summary>
+        /// <param name="value">The value value.</param>
+        /// <param name="relative">The relative value.</param>
+        /// <param name="moveToEnd">The move to end value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private bool TryNavigate(
             long value,
             bool relative,
@@ -1576,6 +1782,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
 
         #region Selection Management
 
+        /// <summary>Selects range.</summary>
+        /// <param name="startOffset">The start offset value.</param>
+        /// <param name="length">The length value.</param>
         public void SelectRange(
             long startOffset,
             long length)
@@ -1586,6 +1795,8 @@ namespace Odyssey.Classes.Systems.ByteSystem
                     length));
         }
 
+        /// <summary>Selects range.</summary>
+        /// <param name="range">The range value.</param>
         public void SelectRange(ByteRange range)
         {
             ByteRange selection;
@@ -1609,6 +1820,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
                     selection));
         }
 
+        /// <summary>Selects offsets.</summary>
+        /// <param name="firstOffset">The first offset value.</param>
+        /// <param name="lastOffset">The last offset value.</param>
         public void SelectOffsets(
             long firstOffset,
             long lastOffset)
@@ -1624,6 +1838,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
                     firstOffset + 1L));
         }
 
+        /// <summary>Selects all.</summary>
         public void SelectAll()
         {
             ByteRange range;
@@ -1649,6 +1864,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
                     range));
         }
 
+        /// <summary>Clears selection.</summary>
         public void ClearSelection()
         {
             lock (_stateLock)
@@ -1664,6 +1880,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
                     ByteRange.Empty));
         }
 
+        /// <summary>Evaluates the IsSelected predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool IsSelected(long offset)
         {
             lock (_stateLock)
@@ -1682,6 +1901,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
 
         #region Visible Range Management
 
+        /// <summary>Sets visible range.</summary>
+        /// <param name="startOffset">The start offset value.</param>
+        /// <param name="length">The length value.</param>
         public void SetVisibleRange(
             long startOffset,
             long length)
@@ -1692,6 +1914,8 @@ namespace Odyssey.Classes.Systems.ByteSystem
                     length));
         }
 
+        /// <summary>Sets visible range.</summary>
+        /// <param name="range">The range value.</param>
         public void SetVisibleRange(ByteRange range)
         {
             lock (_stateLock)
@@ -1709,6 +1933,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
                     range));
         }
 
+        /// <summary>Sets visible offsets.</summary>
+        /// <param name="firstOffset">The first offset value.</param>
+        /// <param name="lastOffset">The last offset value.</param>
         public void SetVisibleOffsets(
             long firstOffset,
             long lastOffset)
@@ -1724,6 +1951,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
                     firstOffset + 1L));
         }
 
+        /// <summary>Sets visible window.</summary>
+        /// <param name="startOffset">The start offset value.</param>
+        /// <param name="maximumLength">The maximum length value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: startOffset; maximumLength.</exception>
         public void SetVisibleWindow(
             long startOffset,
             long maximumLength)
@@ -1771,6 +2002,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
                     range));
         }
 
+        /// <summary>Sets entire resource visible.</summary>
         public void SetEntireResourceVisible()
         {
             ByteRange range;
@@ -1796,6 +2028,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
                     range));
         }
 
+        /// <summary>Clears visible range.</summary>
         public void ClearVisibleRange()
         {
             lock (_stateLock)
@@ -1811,6 +2044,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
                     ByteRange.Empty));
         }
 
+        /// <summary>Evaluates the IsVisible predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool IsVisible(long offset)
         {
             lock (_stateLock)
@@ -1825,6 +2061,8 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets visible range text.</summary>
+        /// <returns>The value of <c>VisibleRange.ToString()</c>.</returns>
         public string GetVisibleRangeText()
         {
             return VisibleRange.ToString();
@@ -1834,6 +2072,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
 
         #region Binary Reading
 
+        /// <summary>Reads byte.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <returns>The value of <c>lease.Source.ReadByte(offset)</c>.</returns>
         public byte ReadByte(long offset)
         {
             using (SourceLease lease = AcquireSource())
@@ -1842,11 +2083,18 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets byte.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <returns>The value of <c>ReadByte(offset)</c>.</returns>
         public byte GetByte(long offset)
         {
             return ReadByte(offset);
         }
 
+        /// <summary>Attempts to get byte.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <param name="value">Receives value when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TryGetByte(
             long offset,
             out byte value)
@@ -1878,6 +2126,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Attempts to read byte.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <param name="value">Receives value when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The value of <c>TryGetByte( offset, out value)</c>.</returns>
         public bool TryReadByte(
             long offset,
             out byte value)
@@ -1887,6 +2139,14 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 out value);
         }
 
+        /// <summary>Reads the current object.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <param name="buffer">The buffer bytes.</param>
+        /// <param name="bufferOffset">The buffer offset value.</param>
+        /// <param name="count">The count value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: offset.</exception>
+        /// <exception cref="IOException">An explicit check fails: Invalid source read count..</exception>
         public int Read(
             long offset,
             byte[] buffer,
@@ -1933,6 +2193,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Reads bytes.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <param name="count">The count value.</param>
+        /// <returns>The value of <c>ReadBytes( new ByteRange( offset, count))</c>.</returns>
         public byte[] ReadBytes(
             long offset,
             int count)
@@ -1943,6 +2207,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
                     count));
         }
 
+        /// <summary>Reads bytes.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <param name="count">The count value.</param>
+        /// <returns>The value of <c>ReadBytes( new ByteRange( offset, count))</c>.</returns>
         public byte[] ReadBytes(
             long offset,
             long count)
@@ -1953,6 +2221,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
                     count));
         }
 
+        /// <summary>Reads bytes.</summary>
+        /// <param name="range">The range value.</param>
+        /// <returns>The value of <c>ReadRangeCore( lease.Source, range)</c>.</returns>
         public byte[] ReadBytes(ByteRange range)
         {
             using (SourceLease lease = AcquireSource())
@@ -1963,6 +2234,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets bytes.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <param name="length">The length value.</param>
+        /// <returns>The value of <c>ReadBytes( offset, length)</c>.</returns>
         public byte[] GetBytes(
             long offset,
             long length)
@@ -1972,26 +2247,38 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 length);
         }
 
+        /// <summary>Gets bytes.</summary>
+        /// <param name="range">The range value.</param>
+        /// <returns>The value of <c>ReadBytes(range)</c>.</returns>
         public byte[] GetBytes(ByteRange range)
         {
             return ReadBytes(range);
         }
 
+        /// <summary>Gets data.</summary>
+        /// <returns>The value of <c>GetRangeBytes(0)</c>.</returns>
         public byte[] GetData()
         {
             return GetRangeBytes(0);
         }
 
+        /// <summary>Gets selected bytes.</summary>
+        /// <returns>The value of <c>GetRangeBytes(1)</c>.</returns>
         public byte[] GetSelectedBytes()
         {
             return GetRangeBytes(1);
         }
 
+        /// <summary>Gets visible bytes.</summary>
+        /// <returns>The value of <c>GetRangeBytes(2)</c>.</returns>
         public byte[] GetVisibleBytes()
         {
             return GetRangeBytes(2);
         }
 
+        /// <summary>Gets range bytes.</summary>
+        /// <param name="rangeType">The range type value.</param>
+        /// <returns>The resulting <c>byte[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private byte[] GetRangeBytes(int rangeType)
         {
             SourceLease lease;
@@ -2022,6 +2309,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Evaluates the CanReadValue predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <param name="byteCount">The byte count value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool CanReadValue(
             long offset,
             int byteCount)
@@ -2046,6 +2337,11 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Reads exactly.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <param name="buffer">The buffer bytes.</param>
+        /// <param name="bufferOffset">The buffer offset value.</param>
+        /// <param name="count">The count value.</param>
         public void ReadExactly(
             long offset,
             byte[] buffer,
@@ -2074,6 +2370,11 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Reads range core.</summary>
+        /// <param name="source">The source value.</param>
+        /// <param name="range">The range value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         private static byte[] ReadRangeCore(
             IByteDataSource source,
             ByteRange range)
@@ -2107,6 +2408,13 @@ namespace Odyssey.Classes.Systems.ByteSystem
             return result;
         }
 
+        /// <summary>Reads exactly.</summary>
+        /// <param name="source">The source value.</param>
+        /// <param name="offset">The offset value.</param>
+        /// <param name="buffer">The buffer bytes.</param>
+        /// <param name="bufferOffset">The buffer offset value.</param>
+        /// <param name="count">The count value.</param>
+        /// <exception cref="EndOfStreamException">An explicit validation or operation check in this member fails.</exception>
         private static void ReadExactly(
             IByteDataSource source,
             long offset,
@@ -2140,6 +2448,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
 
         #region Byte Inspection
 
+        /// <summary>Performs the inspect operation.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <returns>The value of <c>InspectCore( lease.Source, offset, order)</c>.</returns>
         public ByteInspectionResult Inspect(long offset)
         {
             SourceLease lease;
@@ -2162,6 +2473,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Performs the inspect operation.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <param name="byteOrder">The byte order value.</param>
+        /// <returns>The value of <c>InspectCore( lease.Source, offset, byteOrder)</c>.</returns>
         public ByteInspectionResult Inspect(
             long offset,
             ByteOrder byteOrder)
@@ -2175,12 +2490,19 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Performs the inspect byte operation.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <returns>The value of <c>Inspect(offset)</c>.</returns>
         public ByteInspectionResult InspectByte(
             long offset)
         {
             return Inspect(offset);
         }
 
+        /// <summary>Performs the inspect byte operation.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <param name="byteOrder">The byte order value.</param>
+        /// <returns>The value of <c>Inspect( offset, byteOrder)</c>.</returns>
         public ByteInspectionResult InspectByte(
             long offset,
             ByteOrder byteOrder)
@@ -2190,6 +2512,8 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 byteOrder);
         }
 
+        /// <summary>Performs the inspect current byte operation.</summary>
+        /// <returns>The resulting <c>ByteInspectionResult</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public ByteInspectionResult InspectCurrentByte()
         {
             SourceLease lease;
@@ -2224,6 +2548,12 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Performs the inspect core operation.</summary>
+        /// <param name="source">The source value.</param>
+        /// <param name="offset">The offset value.</param>
+        /// <param name="order">The order value.</param>
+        /// <returns>The resulting <c>ByteInspectionResult</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: offset.</exception>
         private static ByteInspectionResult InspectCore(
             IByteDataSource source,
             long offset,
@@ -2262,6 +2592,11 @@ namespace Odyssey.Classes.Systems.ByteSystem
 
         #region Numerical Reading
 
+        /// <summary>Reads numerical bytes.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <param name="count">The count value.</param>
+        /// <param name="byteOrder">The byte order value.</param>
+        /// <returns>The value of <c>bytes</c>.</returns>
         private byte[] ReadNumericalBytes(
             long offset,
             int count,
@@ -2305,17 +2640,26 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Reads u int8.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <returns>The value of <c>ReadByte(offset)</c>.</returns>
         public byte ReadUInt8(long offset)
         {
             return ReadByte(offset);
         }
 
+        /// <summary>Reads int8.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <returns>The value of <c>unchecked( (sbyte)ReadByte(offset))</c>.</returns>
         public sbyte ReadInt8(long offset)
         {
             return unchecked(
                 (sbyte)ReadByte(offset));
         }
 
+        /// <summary>Reads u int16.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <returns>The value of <c>BitConverter.ToUInt16( ReadNumericalBytes( offset, 2, null), 0)</c>.</returns>
         public ushort ReadUInt16(long offset)
         {
             return BitConverter.ToUInt16(
@@ -2324,6 +2668,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 0);
         }
 
+        /// <summary>Reads u int16.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <param name="byteOrder">The byte order value.</param>
+        /// <returns>The value of <c>BitConverter.ToUInt16( ReadNumericalBytes( offset, 2, byteOrder), 0)</c>.</returns>
         public ushort ReadUInt16(
             long offset,
             ByteOrder byteOrder)
@@ -2334,6 +2682,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 0);
         }
 
+        /// <summary>Reads int16.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <returns>The value of <c>BitConverter.ToInt16( ReadNumericalBytes( offset, 2, null), 0)</c>.</returns>
         public short ReadInt16(long offset)
         {
             return BitConverter.ToInt16(
@@ -2342,6 +2693,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 0);
         }
 
+        /// <summary>Reads int16.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <param name="byteOrder">The byte order value.</param>
+        /// <returns>The value of <c>BitConverter.ToInt16( ReadNumericalBytes( offset, 2, byteOrder), 0)</c>.</returns>
         public short ReadInt16(
             long offset,
             ByteOrder byteOrder)
@@ -2352,6 +2707,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 0);
         }
 
+        /// <summary>Reads u int32.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <returns>The value of <c>BitConverter.ToUInt32( ReadNumericalBytes( offset, 4, null), 0)</c>.</returns>
         public uint ReadUInt32(long offset)
         {
             return BitConverter.ToUInt32(
@@ -2360,6 +2718,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 0);
         }
 
+        /// <summary>Reads u int32.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <param name="byteOrder">The byte order value.</param>
+        /// <returns>The value of <c>BitConverter.ToUInt32( ReadNumericalBytes( offset, 4, byteOrder), 0)</c>.</returns>
         public uint ReadUInt32(
             long offset,
             ByteOrder byteOrder)
@@ -2370,6 +2732,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 0);
         }
 
+        /// <summary>Reads int32.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <returns>The value of <c>BitConverter.ToInt32( ReadNumericalBytes( offset, 4, null), 0)</c>.</returns>
         public int ReadInt32(long offset)
         {
             return BitConverter.ToInt32(
@@ -2378,6 +2743,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 0);
         }
 
+        /// <summary>Reads int32.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <param name="byteOrder">The byte order value.</param>
+        /// <returns>The value of <c>BitConverter.ToInt32( ReadNumericalBytes( offset, 4, byteOrder), 0)</c>.</returns>
         public int ReadInt32(
             long offset,
             ByteOrder byteOrder)
@@ -2388,6 +2757,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 0);
         }
 
+        /// <summary>Reads u int64.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <returns>The value of <c>BitConverter.ToUInt64( ReadNumericalBytes( offset, 8, null), 0)</c>.</returns>
         public ulong ReadUInt64(long offset)
         {
             return BitConverter.ToUInt64(
@@ -2396,6 +2768,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 0);
         }
 
+        /// <summary>Reads u int64.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <param name="byteOrder">The byte order value.</param>
+        /// <returns>The value of <c>BitConverter.ToUInt64( ReadNumericalBytes( offset, 8, byteOrder), 0)</c>.</returns>
         public ulong ReadUInt64(
             long offset,
             ByteOrder byteOrder)
@@ -2406,6 +2782,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 0);
         }
 
+        /// <summary>Reads int64.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <returns>The value of <c>BitConverter.ToInt64( ReadNumericalBytes( offset, 8, null), 0)</c>.</returns>
         public long ReadInt64(long offset)
         {
             return BitConverter.ToInt64(
@@ -2414,6 +2793,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 0);
         }
 
+        /// <summary>Reads int64.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <param name="byteOrder">The byte order value.</param>
+        /// <returns>The value of <c>BitConverter.ToInt64( ReadNumericalBytes( offset, 8, byteOrder), 0)</c>.</returns>
         public long ReadInt64(
             long offset,
             ByteOrder byteOrder)
@@ -2424,6 +2807,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 0);
         }
 
+        /// <summary>Reads single.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <returns>The value of <c>BitConverter.ToSingle( ReadNumericalBytes( offset, 4, null), 0)</c>.</returns>
         public float ReadSingle(long offset)
         {
             return BitConverter.ToSingle(
@@ -2432,6 +2818,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 0);
         }
 
+        /// <summary>Reads single.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <param name="byteOrder">The byte order value.</param>
+        /// <returns>The value of <c>BitConverter.ToSingle( ReadNumericalBytes( offset, 4, byteOrder), 0)</c>.</returns>
         public float ReadSingle(
             long offset,
             ByteOrder byteOrder)
@@ -2442,6 +2832,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 0);
         }
 
+        /// <summary>Reads double.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <returns>The value of <c>BitConverter.ToDouble( ReadNumericalBytes( offset, 8, null), 0)</c>.</returns>
         public double ReadDouble(long offset)
         {
             return BitConverter.ToDouble(
@@ -2450,6 +2843,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 0);
         }
 
+        /// <summary>Reads double.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <param name="byteOrder">The byte order value.</param>
+        /// <returns>The value of <c>BitConverter.ToDouble( ReadNumericalBytes( offset, 8, byteOrder), 0)</c>.</returns>
         public double ReadDouble(
             long offset,
             ByteOrder byteOrder)
@@ -2464,45 +2861,69 @@ namespace Odyssey.Classes.Systems.ByteSystem
 
         #region Byte Classification
 
+        /// <summary>Evaluates the IsPrintableAscii predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The value of <c>value &gt;= 32 &amp;&amp; value &lt;= 126</c>.</returns>
         public static bool IsPrintableAscii(byte value)
         {
             return value >= 32 &&
                 value <= 126;
         }
 
+        /// <summary>Evaluates the IsControlByte predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The value of <c>value &lt; 32 || value == 127</c>.</returns>
         public static bool IsControlByte(byte value)
         {
             return value < 32 ||
                 value == 127;
         }
 
+        /// <summary>Evaluates the IsHighAscii predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The value of <c>value &gt;= 128</c>.</returns>
         public static bool IsHighAscii(byte value)
         {
             return value >= 128;
         }
 
+        /// <summary>Evaluates the IsNullByte predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The value of <c>value == 0</c>.</returns>
         public static bool IsNullByte(byte value)
         {
             return value == 0;
         }
 
+        /// <summary>Evaluates the IsNonPrintableByte predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The value of <c>!IsPrintableAscii(value)</c>.</returns>
         public static bool IsNonPrintableByte(byte value)
         {
             return !IsPrintableAscii(value);
         }
 
+        /// <summary>Evaluates the IsWhitespaceByte predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The value of <c>value == 32 || (value &gt;= 9 &amp;&amp; value &lt;= 13)</c>.</returns>
         public static bool IsWhitespaceByte(byte value)
         {
             return value == 32 ||
                 (value >= 9 && value <= 13);
         }
 
+        /// <summary>Evaluates the IsNumericByte predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The value of <c>value &gt;= 48 &amp;&amp; value &lt;= 57</c>.</returns>
         public static bool IsNumericByte(byte value)
         {
             return value >= 48 &&
                 value <= 57;
         }
 
+        /// <summary>Evaluates the IsAlphabeticByte predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The value of <c>(value &gt;= 65 &amp;&amp; value &lt;= 90) || (value &gt;= 97 &amp;&amp; value &lt;= 122)</c>.</returns>
         public static bool IsAlphabeticByte(byte value)
         {
             return
@@ -2510,6 +2931,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 (value >= 97 && value <= 122);
         }
 
+        /// <summary>Evaluates the IsPunctuationByte predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool IsPunctuationByte(byte value)
         {
             return IsPrintableAscii(value) &&
@@ -2518,6 +2942,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 !IsAlphabeticByte(value);
         }
 
+        /// <summary>Performs the to printable ascii operation.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The value of <c>IsPrintableAscii(value) ? (char)value : &apos;.&apos;</c>.</returns>
         public static char ToPrintableAscii(byte value)
         {
             return IsPrintableAscii(value)
@@ -2525,6 +2952,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 : '.';
         }
 
+        /// <summary>Performs the classify byte operation.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The value of <c>classification</c>.</returns>
         public static ByteClassification ClassifyByte(
             byte value)
         {
@@ -2587,6 +3017,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
             return classification;
         }
 
+        /// <summary>Gets byte classification.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <returns>The value of <c>ClassifyByte( ReadByte(offset))</c>.</returns>
         public ByteClassification GetByteClassification(
             long offset)
         {
@@ -2594,6 +3027,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 ReadByte(offset));
         }
 
+        /// <summary>Evaluates the HasByteClassification predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <param name="classification">The classification value.</param>
+        /// <returns>The value of <c>(actual &amp; classification) == classification</c>.</returns>
         public bool HasByteClassification(
             long offset,
             ByteClassification classification)
@@ -2609,6 +3046,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
 
         #region Search Pattern Construction
 
+        /// <summary>Parses hex pattern.</summary>
+        /// <param name="text">The text value.</param>
+        /// <returns>The value of <c>pattern</c>.</returns>
+        /// <exception cref="FormatException">An explicit check fails: The hexadecimal pattern is invalid..</exception>
         public static byte[] ParseHexPattern(string text)
         {
             byte[] pattern;
@@ -2624,6 +3065,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
             return pattern;
         }
 
+        /// <summary>Attempts to parse hex pattern.</summary>
+        /// <param name="text">The text value.</param>
+        /// <param name="pattern">Receives pattern when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool TryParseHexPattern(
             string text,
             out byte[] pattern)
@@ -2710,6 +3155,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
             return true;
         }
 
+        /// <summary>Gets hexadecimal nibble.</summary>
+        /// <param name="character">The character value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static int GetHexadecimalNibble(
             char character)
         {
@@ -2734,6 +3182,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
             return -1;
         }
 
+        /// <summary>Builds find pattern.</summary>
+        /// <param name="text">The text value.</param>
+        /// <returns>The value of <c>BuildFindPatternCore( text, mode, codePage)</c>.</returns>
         public byte[] BuildFindPattern(string text)
         {
             ByteFindMode mode;
@@ -2755,6 +3206,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 codePage);
         }
 
+        /// <summary>Builds find pattern.</summary>
+        /// <param name="text">The text value.</param>
+        /// <param name="mode">The mode value.</param>
+        /// <returns>The value of <c>BuildFindPatternCore( text, mode, AnsiCodePage)</c>.</returns>
         public byte[] BuildFindPattern(
             string text,
             ByteFindMode mode)
@@ -2765,6 +3220,13 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 AnsiCodePage);
         }
 
+        /// <summary>Builds find pattern core.</summary>
+        /// <param name="text">The text value.</param>
+        /// <param name="mode">The mode value.</param>
+        /// <param name="ansiCodePage">The ansi code page value.</param>
+        /// <returns>The resulting <c>byte[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: text.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: mode.</exception>
         private static byte[] BuildFindPatternCore(
             string text,
             ByteFindMode mode,
@@ -2812,6 +3274,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
 
         #region Binary Searching
 
+        /// <summary>Resets search.</summary>
         public void ResetSearch()
         {
             lock (_stateLock)
@@ -2822,6 +3285,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Resets search core.</summary>
         private void ResetSearchCore()
         {
             _lastFindOffset = -1L;
@@ -2834,12 +3298,19 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Finds the current object.</summary>
+        /// <param name="text">The text value.</param>
+        /// <returns>The value of <c>Find( BuildFindPattern(text))</c>.</returns>
         public long Find(string text)
         {
             return Find(
                 BuildFindPattern(text));
         }
 
+        /// <summary>Finds the current object.</summary>
+        /// <param name="text">The text value.</param>
+        /// <param name="mode">The mode value.</param>
+        /// <returns>The value of <c>Find( text, mode, CancellationToken.None)</c>.</returns>
         public long Find(
             string text,
             ByteFindMode mode)
@@ -2850,6 +3321,11 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 CancellationToken.None);
         }
 
+        /// <summary>Finds the current object.</summary>
+        /// <param name="text">The text value.</param>
+        /// <param name="mode">The mode value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
+        /// <returns>The resulting <c>long</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public long Find(
             string text,
             ByteFindMode mode,
@@ -2863,6 +3339,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 cancellationToken);
         }
 
+        /// <summary>Finds the current object.</summary>
+        /// <param name="pattern">The pattern bytes.</param>
+        /// <returns>The resulting <c>long</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public long Find(byte[] pattern)
         {
             return ExecuteSearch(
@@ -2873,6 +3352,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 CancellationToken.None);
         }
 
+        /// <summary>Finds the current object.</summary>
+        /// <param name="pattern">The pattern bytes.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
+        /// <returns>The resulting <c>long</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public long Find(
             byte[] pattern,
             CancellationToken cancellationToken)
@@ -2885,6 +3368,11 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 cancellationToken);
         }
 
+        /// <summary>Finds the current object.</summary>
+        /// <param name="pattern">The pattern bytes.</param>
+        /// <param name="startOffset">The start offset value.</param>
+        /// <param name="wrap">The wrap value.</param>
+        /// <returns>The value of <c>Find( pattern, startOffset, wrap, CancellationToken.None)</c>.</returns>
         public long Find(
             byte[] pattern,
             long startOffset,
@@ -2897,6 +3385,12 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 CancellationToken.None);
         }
 
+        /// <summary>Finds the current object.</summary>
+        /// <param name="pattern">The pattern bytes.</param>
+        /// <param name="startOffset">The start offset value.</param>
+        /// <param name="wrap">The wrap value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
+        /// <returns>The resulting <c>long</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public long Find(
             byte[] pattern,
             long startOffset,
@@ -2911,6 +3405,12 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 cancellationToken);
         }
 
+        /// <summary>Finds the current object.</summary>
+        /// <param name="text">The text value.</param>
+        /// <param name="mode">The mode value.</param>
+        /// <param name="startOffset">The start offset value.</param>
+        /// <param name="wrap">The wrap value.</param>
+        /// <returns>The resulting <c>long</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public long Find(
             string text,
             ByteFindMode mode,
@@ -2925,6 +3425,13 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 CancellationToken.None);
         }
 
+        /// <summary>Finds the current object.</summary>
+        /// <param name="text">The text value.</param>
+        /// <param name="mode">The mode value.</param>
+        /// <param name="startOffset">The start offset value.</param>
+        /// <param name="wrap">The wrap value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
+        /// <returns>The resulting <c>long</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public long Find(
             string text,
             ByteFindMode mode,
@@ -2939,11 +3446,16 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 cancellationToken);
         }
 
+        /// <summary>Finds next.</summary>
+        /// <returns>The value of <c>FindNext(true)</c>.</returns>
         public long FindNext()
         {
             return FindNext(true);
         }
 
+        /// <summary>Finds next.</summary>
+        /// <param name="wrap">The wrap value.</param>
+        /// <returns>The value of <c>FindNext( wrap, CancellationToken.None)</c>.</returns>
         public long FindNext(bool wrap)
         {
             return FindNext(
@@ -2951,6 +3463,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 CancellationToken.None);
         }
 
+        /// <summary>Finds next.</summary>
+        /// <param name="wrap">The wrap value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
+        /// <returns>The resulting <c>long</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public long FindNext(
             bool wrap,
             CancellationToken cancellationToken)
@@ -2963,6 +3479,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 cancellationToken);
         }
 
+        /// <summary>Finds next.</summary>
+        /// <param name="text">The text value.</param>
+        /// <returns>The resulting <c>long</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public long FindNext(string text)
         {
             return ExecuteSearch(
@@ -2973,6 +3492,11 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 CancellationToken.None);
         }
 
+        /// <summary>Finds next.</summary>
+        /// <param name="text">The text value.</param>
+        /// <param name="mode">The mode value.</param>
+        /// <param name="wrap">The wrap value.</param>
+        /// <returns>The value of <c>FindNext( text, mode, wrap, CancellationToken.None)</c>.</returns>
         public long FindNext(
             string text,
             ByteFindMode mode,
@@ -2985,6 +3509,12 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 CancellationToken.None);
         }
 
+        /// <summary>Finds next.</summary>
+        /// <param name="text">The text value.</param>
+        /// <param name="mode">The mode value.</param>
+        /// <param name="wrap">The wrap value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
+        /// <returns>The resulting <c>long</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public long FindNext(
             string text,
             ByteFindMode mode,
@@ -2999,6 +3529,17 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 cancellationToken);
         }
 
+        /// <summary>Executes search.</summary>
+        /// <param name="pattern">The pattern bytes.</param>
+        /// <param name="findNext">The find next value.</param>
+        /// <param name="wrap">The wrap value.</param>
+        /// <param name="explicitStartOffset">The explicit start offset value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
+        /// <returns>The resulting <c>long</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: pattern.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The search pattern cannot be empty..</exception>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No binary resource is loaded..</exception>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: startOffset.</exception>
         private long ExecuteSearch(
             byte[] pattern,
             bool findNext,
@@ -3245,6 +3786,11 @@ namespace Odyssey.Classes.Systems.ByteSystem
             return foundOffset;
         }
 
+        /// <summary>Finds all.</summary>
+        /// <param name="text">The text value.</param>
+        /// <param name="mode">The mode value.</param>
+        /// <param name="maximumResults">The maximum results value.</param>
+        /// <returns>The value of <c>FindAll( text, mode, maximumResults, CancellationToken.None)</c>.</returns>
         public IList<long> FindAll(
             string text,
             ByteFindMode mode,
@@ -3257,6 +3803,12 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 CancellationToken.None);
         }
 
+        /// <summary>Finds all.</summary>
+        /// <param name="text">The text value.</param>
+        /// <param name="mode">The mode value.</param>
+        /// <param name="maximumResults">The maximum results value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
+        /// <returns>The resulting <c>IList&lt;long&gt;</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public IList<long> FindAll(
             string text,
             ByteFindMode mode,
@@ -3270,6 +3822,15 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 cancellationToken);
         }
 
+        /// <summary>Finds all.</summary>
+        /// <param name="pattern">The pattern bytes.</param>
+        /// <param name="startOffset">The start offset value.</param>
+        /// <param name="maximumResults">The maximum results value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
+        /// <returns>The resulting <c>IList&lt;long&gt;</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: pattern.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The pattern cannot be empty..</exception>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: maximumResults; startOffset.</exception>
         public IList<long> FindAll(
             byte[] pattern,
             long startOffset,
@@ -3326,6 +3887,13 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Finds bytes.</summary>
+        /// <param name="source">The source bytes.</param>
+        /// <param name="pattern">The pattern bytes.</param>
+        /// <param name="startOffset">The start offset value.</param>
+        /// <returns>The resulting <c>long</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: source; pattern.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: startOffset.</exception>
         public static long FindBytes(
             byte[] source,
             byte[] pattern,
@@ -3373,6 +3941,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Performs the patterns equal operation.</summary>
+        /// <param name="first">The first bytes.</param>
+        /// <param name="second">The second bytes.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static bool PatternsEqual(
             byte[] first,
             byte[] second)
@@ -3399,6 +3971,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
             return true;
         }
 
+        /// <summary>Validates search generation.</summary>
+        /// <param name="sourceGeneration">The source generation value.</param>
+        /// <param name="searchGeneration">The search generation value.</param>
         private void ValidateSearchGeneration(
             long sourceGeneration,
             long searchGeneration)
@@ -3411,6 +3986,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Validates search generation core.</summary>
+        /// <param name="sourceGeneration">The source generation value.</param>
+        /// <param name="searchGeneration">The search generation value.</param>
+        /// <exception cref="OperationCanceledException">An explicit validation or operation check in this member fails.</exception>
         private void ValidateSearchGenerationCore(
             long sourceGeneration,
             long searchGeneration)
@@ -3431,6 +4010,11 @@ namespace Odyssey.Classes.Systems.ByteSystem
 
         #region Asynchronous Searching
 
+        /// <summary>Finds async.</summary>
+        /// <param name="text">The text value.</param>
+        /// <param name="mode">The mode value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
+        /// <returns>The value of <c>FindAsync( pattern, 0L, false, cancellationToken)</c>.</returns>
         public Task<long> FindAsync(
             string text,
             ByteFindMode mode,
@@ -3446,6 +4030,13 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 cancellationToken);
         }
 
+        /// <summary>Finds async.</summary>
+        /// <param name="pattern">The pattern bytes.</param>
+        /// <param name="startOffset">The start offset value.</param>
+        /// <param name="wrap">The wrap value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
+        /// <returns>The resulting <c>Task&lt;long&gt;</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: pattern.</exception>
         public Task<long> FindAsync(
             byte[] pattern,
             long startOffset,
@@ -3475,6 +4066,13 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 TaskScheduler.Default);
         }
 
+        /// <summary>Finds async.</summary>
+        /// <param name="text">The text value.</param>
+        /// <param name="mode">The mode value.</param>
+        /// <param name="startOffset">The start offset value.</param>
+        /// <param name="wrap">The wrap value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
+        /// <returns>The resulting <c>Task&lt;long&gt;</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public Task<long> FindAsync(
             string text,
             ByteFindMode mode,
@@ -3489,6 +4087,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 cancellationToken);
         }
 
+        /// <summary>Finds next async.</summary>
+        /// <param name="wrap">The wrap value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
+        /// <returns>The resulting <c>Task&lt;long&gt;</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public Task<long> FindNextAsync(
             bool wrap,
             CancellationToken cancellationToken)
@@ -3505,6 +4107,12 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 TaskScheduler.Default);
         }
 
+        /// <summary>Finds all async.</summary>
+        /// <param name="text">The text value.</param>
+        /// <param name="mode">The mode value.</param>
+        /// <param name="maximumResults">The maximum results value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
+        /// <returns>The resulting <c>Task&lt;IList&lt;long&gt;&gt;</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public Task<IList<long>> FindAllAsync(
             string text,
             ByteFindMode mode,
@@ -3518,6 +4126,13 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 cancellationToken);
         }
 
+        /// <summary>Finds all async.</summary>
+        /// <param name="pattern">The pattern bytes.</param>
+        /// <param name="startOffset">The start offset value.</param>
+        /// <param name="maximumResults">The maximum results value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
+        /// <returns>The resulting <c>Task&lt;IList&lt;long&gt;&gt;</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: pattern.</exception>
         public Task<IList<long>> FindAllAsync(
             byte[] pattern,
             long startOffset,
@@ -3551,11 +4166,16 @@ namespace Odyssey.Classes.Systems.ByteSystem
 
         #region Resource Detection
 
+        /// <summary>Performs the detect resource type operation.</summary>
+        /// <returns>The value of <c>ResourceType</c>.</returns>
         public string DetectResourceType()
         {
             return ResourceType;
         }
 
+        /// <summary>Performs the detect resource type core operation.</summary>
+        /// <param name="source">The source value.</param>
+        /// <returns>The value of <c>DetectResourceType(header)</c>.</returns>
         private static string DetectResourceTypeCore(
             IByteDataSource source)
         {
@@ -3576,6 +4196,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
             return DetectResourceType(header);
         }
 
+        /// <summary>Performs the detect resource type operation.</summary>
+        /// <param name="bytes">The bytes bytes.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string DetectResourceType(
             byte[] bytes)
         {
@@ -3736,6 +4359,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Performs the detect file resource type operation.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>DetectResourceType(header)</c>.</returns>
         public static string DetectFileResourceType(
             string path)
         {
@@ -3777,6 +4403,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Evaluates the HasSignature predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="bytes">The bytes bytes.</param>
+        /// <param name="signature">The signature value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static bool HasSignature(
             byte[] bytes,
             string signature)
@@ -3801,6 +4431,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
             return true;
         }
 
+        /// <summary>Gets file header.</summary>
+        /// <param name="maximumLength">The maximum length value.</param>
+        /// <returns>The resulting <c>byte[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: maximumLength.</exception>
         public byte[] GetFileHeader(int maximumLength)
         {
             if (maximumLength < 0 ||
@@ -3825,17 +4459,24 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets file signature.</summary>
+        /// <returns>The value of <c>GetFileSignature(4)</c>.</returns>
         public string GetFileSignature()
         {
             return GetFileSignature(4);
         }
 
+        /// <summary>Gets file signature.</summary>
+        /// <param name="length">The length value.</param>
+        /// <returns>The value of <c>Encoding.ASCII.GetString( GetFileHeader(length))</c>.</returns>
         public string GetFileSignature(int length)
         {
             return Encoding.ASCII.GetString(
                 GetFileHeader(length));
         }
 
+        /// <summary>Gets file version.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetFileVersion()
         {
             using (SourceLease lease = AcquireSource())
@@ -3861,6 +4502,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
 
         #region Text Decoding
 
+        /// <summary>Decodes text.</summary>
+        /// <param name="encoding">The encoding value.</param>
+        /// <returns>The value of <c>encoding.GetString( GetData())</c>.</returns>
         public string DecodeText(Encoding encoding)
         {
             ValidateEncoding(encoding);
@@ -3869,6 +4513,11 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 GetData());
         }
 
+        /// <summary>Decodes text.</summary>
+        /// <param name="startOffset">The start offset value.</param>
+        /// <param name="count">The count value.</param>
+        /// <param name="encoding">The encoding value.</param>
+        /// <returns>The value of <c>DecodeText( startOffset, (long)count, encoding)</c>.</returns>
         public string DecodeText(
             long startOffset,
             int count,
@@ -3880,6 +4529,11 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 encoding);
         }
 
+        /// <summary>Decodes text.</summary>
+        /// <param name="startOffset">The start offset value.</param>
+        /// <param name="count">The count value.</param>
+        /// <param name="encoding">The encoding value.</param>
+        /// <returns>The value of <c>encoding.GetString( ReadBytes( startOffset, count))</c>.</returns>
         public string DecodeText(
             long startOffset,
             long count,
@@ -3893,6 +4547,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
                     count));
         }
 
+        /// <summary>Decodes text.</summary>
+        /// <param name="range">The range value.</param>
+        /// <param name="encoding">The encoding value.</param>
+        /// <returns>The value of <c>encoding.GetString( ReadBytes(range))</c>.</returns>
         public string DecodeText(
             ByteRange range,
             Encoding encoding)
@@ -3903,6 +4561,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 ReadBytes(range));
         }
 
+        /// <summary>Decodes selected text.</summary>
+        /// <param name="encoding">The encoding value.</param>
+        /// <returns>The value of <c>encoding.GetString( GetSelectedBytes())</c>.</returns>
         public string DecodeSelectedText(
             Encoding encoding)
         {
@@ -3912,6 +4573,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 GetSelectedBytes());
         }
 
+        /// <summary>Decodes visible text.</summary>
+        /// <param name="encoding">The encoding value.</param>
+        /// <returns>The value of <c>encoding.GetString( GetVisibleBytes())</c>.</returns>
         public string DecodeVisibleText(
             Encoding encoding)
         {
@@ -3921,6 +4585,8 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 GetVisibleBytes());
         }
 
+        /// <summary>Gets display encoding.</summary>
+        /// <returns>The value of <c>GetDisplayEncodingCore( mode, codePage)</c>.</returns>
         public Encoding GetDisplayEncoding()
         {
             ByteDisplayMode mode;
@@ -3941,6 +4607,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 codePage);
         }
 
+        /// <summary>Gets display encoding.</summary>
+        /// <param name="mode">The mode value.</param>
+        /// <returns>The value of <c>GetDisplayEncodingCore( mode, Encoding.Default.CodePage)</c>.</returns>
         public static Encoding GetDisplayEncoding(
             ByteDisplayMode mode)
         {
@@ -3949,6 +4618,11 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 Encoding.Default.CodePage);
         }
 
+        /// <summary>Gets display encoding core.</summary>
+        /// <param name="mode">The mode value.</param>
+        /// <param name="ansiCodePage">The ansi code page value.</param>
+        /// <returns>The resulting <c>Encoding</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: mode.</exception>
         private static Encoding GetDisplayEncodingCore(
             ByteDisplayMode mode,
             int ansiCodePage)
@@ -3979,21 +4653,30 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets display text.</summary>
+        /// <returns>The value of <c>GetDisplayTextCore(0)</c>.</returns>
         public string GetDisplayText()
         {
             return GetDisplayTextCore(0);
         }
 
+        /// <summary>Gets selected display text.</summary>
+        /// <returns>The value of <c>GetDisplayTextCore(1)</c>.</returns>
         public string GetSelectedDisplayText()
         {
             return GetDisplayTextCore(1);
         }
 
+        /// <summary>Gets visible display text.</summary>
+        /// <returns>The value of <c>GetDisplayTextCore(2)</c>.</returns>
         public string GetVisibleDisplayText()
         {
             return GetDisplayTextCore(2);
         }
 
+        /// <summary>Gets display text core.</summary>
+        /// <param name="rangeType">The range type value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private string GetDisplayTextCore(
             int rangeType)
         {
@@ -4062,24 +4745,34 @@ namespace Odyssey.Classes.Systems.ByteSystem
 
         #region Printable ASCII Formatting
 
+        /// <summary>Gets ascii text.</summary>
+        /// <returns>The value of <c>BuildAsciiTextCore( GetData())</c>.</returns>
         public string GetAsciiText()
         {
             return BuildAsciiTextCore(
                 GetData());
         }
 
+        /// <summary>Gets selected ascii text.</summary>
+        /// <returns>The value of <c>BuildAsciiTextCore( GetSelectedBytes())</c>.</returns>
         public string GetSelectedAsciiText()
         {
             return BuildAsciiTextCore(
                 GetSelectedBytes());
         }
 
+        /// <summary>Gets visible ascii text.</summary>
+        /// <returns>The value of <c>BuildAsciiTextCore( GetVisibleBytes())</c>.</returns>
         public string GetVisibleAsciiText()
         {
             return BuildAsciiTextCore(
                 GetVisibleBytes());
         }
 
+        /// <summary>Builds ascii text.</summary>
+        /// <param name="startOffset">The start offset value.</param>
+        /// <param name="length">The length value.</param>
+        /// <returns>The value of <c>BuildAsciiTextCore( ReadBytes( startOffset, length))</c>.</returns>
         public string BuildAsciiText(
             long startOffset,
             long length)
@@ -4090,12 +4783,20 @@ namespace Odyssey.Classes.Systems.ByteSystem
                     length));
         }
 
+        /// <summary>Builds ascii text.</summary>
+        /// <param name="bytes">The bytes bytes.</param>
+        /// <returns>The value of <c>BuildAsciiTextCore(bytes)</c>.</returns>
         public static string BuildAsciiText(
             byte[] bytes)
         {
             return BuildAsciiTextCore(bytes);
         }
 
+        /// <summary>Builds ascii text core.</summary>
+        /// <param name="bytes">The bytes bytes.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: bytes.</exception>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         private static string BuildAsciiTextCore(
             byte[] bytes)
         {
@@ -4131,6 +4832,8 @@ namespace Odyssey.Classes.Systems.ByteSystem
 
         #region Hexadecimal String Formatting
 
+        /// <summary>Gets hex string.</summary>
+        /// <returns>The value of <c>BuildHexString( GetData(), &quot; &quot;)</c>.</returns>
         public string GetHexString()
         {
             return BuildHexString(
@@ -4138,6 +4841,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 " ");
         }
 
+        /// <summary>Gets hex string.</summary>
+        /// <param name="separator">The separator value.</param>
+        /// <returns>The value of <c>BuildHexString( GetData(), separator)</c>.</returns>
         public string GetHexString(string separator)
         {
             return BuildHexString(
@@ -4145,6 +4851,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 separator);
         }
 
+        /// <summary>Gets hex string.</summary>
+        /// <param name="startOffset">The start offset value.</param>
+        /// <param name="length">The length value.</param>
+        /// <returns>The value of <c>BuildHexString( ReadBytes( startOffset, length), &quot; &quot;)</c>.</returns>
         public string GetHexString(
             long startOffset,
             long length)
@@ -4156,6 +4866,8 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 " ");
         }
 
+        /// <summary>Gets selected hex string.</summary>
+        /// <returns>The value of <c>BuildHexString( GetSelectedBytes(), &quot; &quot;)</c>.</returns>
         public string GetSelectedHexString()
         {
             return BuildHexString(
@@ -4163,6 +4875,8 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 " ");
         }
 
+        /// <summary>Gets visible hex string.</summary>
+        /// <returns>The value of <c>BuildHexString( GetVisibleBytes(), &quot; &quot;)</c>.</returns>
         public string GetVisibleHexString()
         {
             return BuildHexString(
@@ -4170,6 +4884,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 " ");
         }
 
+        /// <summary>Builds hex string.</summary>
+        /// <param name="bytes">The bytes bytes.</param>
+        /// <returns>The value of <c>BuildHexString( bytes, &quot; &quot;)</c>.</returns>
         public static string BuildHexString(
             byte[] bytes)
         {
@@ -4178,6 +4895,12 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 " ");
         }
 
+        /// <summary>Builds hex string.</summary>
+        /// <param name="bytes">The bytes bytes.</param>
+        /// <param name="separator">The separator value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: bytes; separator.</exception>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public static string BuildHexString(
             byte[] bytes,
             string separator)
@@ -4246,11 +4969,17 @@ namespace Odyssey.Classes.Systems.ByteSystem
 
         #region Hexadecimal Dump Formatting
 
+        /// <summary>Gets hex dump.</summary>
+        /// <returns>The value of <c>GetHexDumpCore(0)</c>.</returns>
         public string GetHexDump()
         {
             return GetHexDumpCore(0);
         }
 
+        /// <summary>Gets hex dump.</summary>
+        /// <param name="startOffset">The start offset value.</param>
+        /// <param name="length">The length value.</param>
+        /// <returns>The value of <c>BuildHexDumpText( startOffset, length)</c>.</returns>
         public string GetHexDump(
             long startOffset,
             long length)
@@ -4260,16 +4989,23 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 length);
         }
 
+        /// <summary>Gets selected hex dump.</summary>
+        /// <returns>The value of <c>GetHexDumpCore(1)</c>.</returns>
         public string GetSelectedHexDump()
         {
             return GetHexDumpCore(1);
         }
 
+        /// <summary>Gets visible hex dump.</summary>
+        /// <returns>The value of <c>GetHexDumpCore(2)</c>.</returns>
         public string GetVisibleHexDump()
         {
             return GetHexDumpCore(2);
         }
 
+        /// <summary>Gets hex dump core.</summary>
+        /// <param name="rangeType">The range type value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private string GetHexDumpCore(
             int rangeType)
         {
@@ -4313,6 +5049,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Builds hex dump text.</summary>
+        /// <param name="startOffset">The start offset value.</param>
+        /// <param name="length">The length value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string BuildHexDumpText(
             long startOffset,
             long length)
@@ -4346,6 +5086,12 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Builds hex dump text.</summary>
+        /// <param name="startOffset">The start offset value.</param>
+        /// <param name="length">The length value.</param>
+        /// <param name="bytesPerRow">The bytes per row value.</param>
+        /// <param name="includeHeader">The include header value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string BuildHexDumpText(
             long startOffset,
             long length,
@@ -4364,6 +5110,11 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Builds hex dump text.</summary>
+        /// <param name="bytes">The bytes bytes.</param>
+        /// <param name="startOffset">The start offset value.</param>
+        /// <param name="length">The length value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string BuildHexDumpText(
             byte[] bytes,
             long startOffset,
@@ -4377,6 +5128,14 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 true);
         }
 
+        /// <summary>Builds hex dump text.</summary>
+        /// <param name="bytes">The bytes bytes.</param>
+        /// <param name="startOffset">The start offset value.</param>
+        /// <param name="length">The length value.</param>
+        /// <param name="bytesPerRow">The bytes per row value.</param>
+        /// <param name="includeHeader">The include header value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: bytes.</exception>
         public static string BuildHexDumpText(
             byte[] bytes,
             long startOffset,
@@ -4403,6 +5162,13 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Builds hex dump core.</summary>
+        /// <param name="source">The source value.</param>
+        /// <param name="range">The range value.</param>
+        /// <param name="bytesPerRow">The bytes per row value.</param>
+        /// <param name="includeHeader">The include header value.</param>
+        /// <returns>The value of <c>writer.ToString()</c>.</returns>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         private static string BuildHexDumpCore(
             IByteDataSource source,
             ByteRange range,
@@ -4442,6 +5208,16 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Writes hex dump core.</summary>
+        /// <param name="source">The source value.</param>
+        /// <param name="range">The range value.</param>
+        /// <param name="writer">The writer value.</param>
+        /// <param name="bytesPerRow">The bytes per row value.</param>
+        /// <param name="includeHeader">The include header value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
+        /// <param name="progress">The callback receiving progress updates.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: writer.</exception>
+        /// <exception cref="EndOfStreamException">An explicit check fails: Invalid source read count..</exception>
         private static void WriteHexDumpCore(
             IByteDataSource source,
             ByteRange range,
@@ -4660,6 +5436,8 @@ namespace Odyssey.Classes.Systems.ByteSystem
 
         #region Streaming Hexadecimal Export
 
+        /// <summary>Exports hex dump.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
         public void ExportHexDump(string path)
         {
             ExportHexDumpRange(
@@ -4668,6 +5446,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 CancellationToken.None);
         }
 
+        /// <summary>Exports hex dump.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="range">The range value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
         public void ExportHexDump(
             string path,
             ByteRange range,
@@ -4702,6 +5484,8 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Exports visible hex dump.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
         public void ExportVisibleHexDump(string path)
         {
             ExportHexDumpRange(
@@ -4710,6 +5494,8 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 CancellationToken.None);
         }
 
+        /// <summary>Exports selected hex dump.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
         public void ExportSelectedHexDump(string path)
         {
             ExportHexDumpRange(
@@ -4718,11 +5504,17 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 CancellationToken.None);
         }
 
+        /// <summary>Exports dump.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
         public void ExportDump(string path)
         {
             ExportHexDump(path);
         }
 
+        /// <summary>Exports dump.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="startOffset">The start offset value.</param>
+        /// <param name="length">The length value.</param>
         public void ExportDump(
             string path,
             long startOffset,
@@ -4736,16 +5528,24 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 CancellationToken.None);
         }
 
+        /// <summary>Exports visible dump.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
         public void ExportVisibleDump(string path)
         {
             ExportVisibleHexDump(path);
         }
 
+        /// <summary>Exports selected dump.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
         public void ExportSelectedDump(string path)
         {
             ExportSelectedHexDump(path);
         }
 
+        /// <summary>Exports hex dump range.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="rangeType">The range type value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
         private void ExportHexDumpRange(
             string path,
             int rangeType,
@@ -4786,6 +5586,13 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Exports hex dump core.</summary>
+        /// <param name="source">The source value.</param>
+        /// <param name="range">The range value.</param>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="bytesPerRow">The bytes per row value.</param>
+        /// <param name="includeHeader">The include header value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
         private void ExportHexDumpCore(
             IByteDataSource source,
             ByteRange range,
@@ -4830,6 +5637,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 });
         }
 
+        /// <summary>Writes hex dump.</summary>
+        /// <param name="writer">The writer value.</param>
+        /// <param name="range">The range value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
         public void WriteHexDump(
             TextWriter writer,
             ByteRange range,
@@ -4869,6 +5680,8 @@ namespace Odyssey.Classes.Systems.ByteSystem
 
         #region Streaming Binary Export
 
+        /// <summary>Exports binary.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
         public void ExportBinary(string path)
         {
             ExportBinaryRange(
@@ -4877,6 +5690,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 CancellationToken.None);
         }
 
+        /// <summary>Exports binary.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="startOffset">The start offset value.</param>
+        /// <param name="length">The length value.</param>
         public void ExportBinary(
             string path,
             long startOffset,
@@ -4890,6 +5707,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 CancellationToken.None);
         }
 
+        /// <summary>Exports binary.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="range">The range value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
         public void ExportBinary(
             string path,
             ByteRange range,
@@ -4905,6 +5726,8 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Exports selected binary.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
         public void ExportSelectedBinary(string path)
         {
             ExportBinaryRange(
@@ -4913,6 +5736,8 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 CancellationToken.None);
         }
 
+        /// <summary>Exports visible binary.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
         public void ExportVisibleBinary(string path)
         {
             ExportBinaryRange(
@@ -4921,6 +5746,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 CancellationToken.None);
         }
 
+        /// <summary>Exports binary range.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="rangeType">The range type value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
         private void ExportBinaryRange(
             string path,
             int rangeType,
@@ -4949,6 +5778,11 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Exports binary core.</summary>
+        /// <param name="source">The source value.</param>
+        /// <param name="range">The range value.</param>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
         private void ExportBinaryCore(
             IByteDataSource source,
             ByteRange range,
@@ -4982,6 +5816,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 });
         }
 
+        /// <summary>Copies to.</summary>
+        /// <param name="destination">The destination used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="range">The range value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
         public void CopyTo(
             Stream destination,
             ByteRange range,
@@ -4998,6 +5836,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Copies to.</summary>
+        /// <param name="destination">The destination used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
         public void CopyTo(
             Stream destination,
             CancellationToken cancellationToken)
@@ -5015,6 +5856,15 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Copies range core.</summary>
+        /// <param name="source">The source value.</param>
+        /// <param name="range">The range value.</param>
+        /// <param name="destination">The destination used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
+        /// <param name="progress">The callback receiving progress updates.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: destination.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: destination.</exception>
+        /// <exception cref="EndOfStreamException">An explicit check fails: Invalid source read count..</exception>
         private static void CopyRangeCore(
             IByteDataSource source,
             ByteRange range,
@@ -5104,6 +5954,8 @@ namespace Odyssey.Classes.Systems.ByteSystem
 
         #region Streaming ASCII Export
 
+        /// <summary>Exports ascii.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
         public void ExportAscii(string path)
         {
             ExportAsciiRange(
@@ -5112,6 +5964,8 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 CancellationToken.None);
         }
 
+        /// <summary>Exports selected ascii.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
         public void ExportSelectedAscii(string path)
         {
             ExportAsciiRange(
@@ -5120,6 +5974,8 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 CancellationToken.None);
         }
 
+        /// <summary>Exports visible ascii.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
         public void ExportVisibleAscii(string path)
         {
             ExportAsciiRange(
@@ -5128,6 +5984,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 CancellationToken.None);
         }
 
+        /// <summary>Exports ascii.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="range">The range value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
         public void ExportAscii(
             string path,
             ByteRange range,
@@ -5143,6 +6003,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Exports ascii range.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="rangeType">The range type value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
         private void ExportAsciiRange(
             string path,
             int rangeType,
@@ -5171,6 +6035,11 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Exports ascii core.</summary>
+        /// <param name="source">The source value.</param>
+        /// <param name="range">The range value.</param>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
         private void ExportAsciiCore(
             IByteDataSource source,
             ByteRange range,
@@ -5211,6 +6080,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 });
         }
 
+        /// <summary>Writes ascii.</summary>
+        /// <param name="writer">The writer value.</param>
+        /// <param name="range">The range value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
         public void WriteAscii(
             TextWriter writer,
             ByteRange range,
@@ -5227,6 +6100,14 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Writes ascii core.</summary>
+        /// <param name="source">The source value.</param>
+        /// <param name="range">The range value.</param>
+        /// <param name="writer">The writer value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
+        /// <param name="progress">The callback receiving progress updates.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: writer.</exception>
+        /// <exception cref="EndOfStreamException">An explicit check fails: Invalid source read count..</exception>
         private static void WriteAsciiCore(
             IByteDataSource source,
             ByteRange range,
@@ -5318,6 +6199,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
 
         #region Streaming Decoded Text Export
 
+        /// <summary>Exports decoded text.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="sourceEncoding">The source encoding value.</param>
+        /// <param name="outputEncoding">The output encoding value.</param>
         public void ExportDecodedText(
             string path,
             Encoding sourceEncoding,
@@ -5331,6 +6216,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 CancellationToken.None);
         }
 
+        /// <summary>Exports selected decoded text.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="sourceEncoding">The source encoding value.</param>
+        /// <param name="outputEncoding">The output encoding value.</param>
         public void ExportSelectedDecodedText(
             string path,
             Encoding sourceEncoding,
@@ -5344,6 +6233,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 CancellationToken.None);
         }
 
+        /// <summary>Exports visible decoded text.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="sourceEncoding">The source encoding value.</param>
+        /// <param name="outputEncoding">The output encoding value.</param>
         public void ExportVisibleDecodedText(
             string path,
             Encoding sourceEncoding,
@@ -5357,6 +6250,12 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 CancellationToken.None);
         }
 
+        /// <summary>Exports decoded text.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="range">The range value.</param>
+        /// <param name="sourceEncoding">The source encoding value.</param>
+        /// <param name="outputEncoding">The output encoding value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
         public void ExportDecodedText(
             string path,
             ByteRange range,
@@ -5376,6 +6275,12 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Exports decoded text range.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="rangeType">The range type value.</param>
+        /// <param name="sourceEncoding">The source encoding value.</param>
+        /// <param name="outputEncoding">The output encoding value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
         private void ExportDecodedTextRange(
             string path,
             int rangeType,
@@ -5408,6 +6313,14 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Exports decoded text core.</summary>
+        /// <param name="source">The source value.</param>
+        /// <param name="range">The range value.</param>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="sourceEncoding">The source encoding value.</param>
+        /// <param name="outputEncoding">The output encoding value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: sourceEncoding; outputEncoding.</exception>
         private void ExportDecodedTextCore(
             IByteDataSource source,
             ByteRange range,
@@ -5469,6 +6382,11 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 });
         }
 
+        /// <summary>Writes decoded text.</summary>
+        /// <param name="writer">The writer value.</param>
+        /// <param name="range">The range value.</param>
+        /// <param name="encoding">The encoding value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
         public void WriteDecodedText(
             TextWriter writer,
             ByteRange range,
@@ -5487,6 +6405,16 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Writes decoded text core.</summary>
+        /// <param name="source">The source value.</param>
+        /// <param name="range">The range value.</param>
+        /// <param name="writer">The writer value.</param>
+        /// <param name="encoding">The encoding value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
+        /// <param name="progress">The callback receiving progress updates.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: writer.</exception>
+        /// <exception cref="EndOfStreamException">An explicit check fails: Invalid source read count..</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: The decoder made no progress..</exception>
         private static void WriteDecodedTextCore(
             IByteDataSource source,
             ByteRange range,
@@ -5655,6 +6583,15 @@ namespace Odyssey.Classes.Systems.ByteSystem
 
         #region Output File Management
 
+        /// <summary>Writes output file.</summary>
+        /// <param name="source">The source value.</param>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
+        /// <param name="writer">The writer callback.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A valid output path is required..</exception>
+        /// <exception cref="ArgumentNullException">An explicit check fails: writer.</exception>
+        /// <exception cref="IOException">An explicit validation or operation check in this member fails.</exception>
+        /// <exception cref="DirectoryNotFoundException">An explicit validation or operation check in this member fails.</exception>
         private static void WriteOutputFile(
             IByteDataSource source,
             string path,
@@ -5757,6 +6694,11 @@ namespace Odyssey.Classes.Systems.ByteSystem
 
         #region Asynchronous Export
 
+        /// <summary>Exports hex dump async.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="range">The range value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
+        /// <returns>The resulting <c>Task</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public Task ExportHexDumpAsync(
             string path,
             ByteRange range,
@@ -5775,6 +6717,11 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 TaskScheduler.Default);
         }
 
+        /// <summary>Exports binary async.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="range">The range value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
+        /// <returns>The resulting <c>Task</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public Task ExportBinaryAsync(
             string path,
             ByteRange range,
@@ -5793,6 +6740,11 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 TaskScheduler.Default);
         }
 
+        /// <summary>Exports ascii async.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="range">The range value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
+        /// <returns>The resulting <c>Task</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public Task ExportAsciiAsync(
             string path,
             ByteRange range,
@@ -5811,6 +6763,14 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 TaskScheduler.Default);
         }
 
+        /// <summary>Exports decoded text async.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="range">The range value.</param>
+        /// <param name="sourceEncoding">The source encoding value.</param>
+        /// <param name="outputEncoding">The output encoding value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
+        /// <returns>The resulting <c>Task</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: sourceEncoding; outputEncoding.</exception>
         public Task ExportDecodedTextAsync(
             string path,
             ByteRange range,
@@ -5855,6 +6815,8 @@ namespace Odyssey.Classes.Systems.ByteSystem
 
         #region Status Information
 
+        /// <summary>Gets status text.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetStatusText()
         {
             lock (_stateLock)
@@ -5889,11 +6851,16 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets status.</summary>
+        /// <returns>The value of <c>GetStatusText()</c>.</returns>
         public string GetStatus()
         {
             return GetStatusText();
         }
 
+        /// <summary>Gets status.</summary>
+        /// <param name="message">The message value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetStatus(string message)
         {
             string status =
@@ -5911,6 +6878,11 @@ namespace Odyssey.Classes.Systems.ByteSystem
 
         #region Internal Range Management
 
+        /// <summary>Resolves range core.</summary>
+        /// <param name="rangeType">The range type value.</param>
+        /// <param name="sourceLength">The source length value.</param>
+        /// <returns>The resulting <c>ByteRange</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: rangeType.</exception>
         private ByteRange ResolveRangeCore(
             int rangeType,
             long sourceLength)
@@ -5942,6 +6914,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
 
         #region Validation
 
+        /// <summary>Validates offset core.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: offset.</exception>
         private void ValidateOffsetCore(long offset)
         {
             if (_source == null ||
@@ -5953,6 +6928,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Validates range core.</summary>
+        /// <param name="range">The range value.</param>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No binary resource is loaded..</exception>
         private void ValidateRangeCore(ByteRange range)
         {
             if (_source == null)
@@ -5966,6 +6944,11 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 range);
         }
 
+        /// <summary>Validates range.</summary>
+        /// <param name="source">The source value.</param>
+        /// <param name="range">The range value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: source; range.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: range.</exception>
         private static void ValidateRange(
             IByteDataSource source,
             ByteRange range)
@@ -5991,6 +6974,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Validates inclusive offsets.</summary>
+        /// <param name="firstOffset">The first offset value.</param>
+        /// <param name="lastOffset">The last offset value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: firstOffset; lastOffset.</exception>
         private static void ValidateInclusiveOffsets(
             long firstOffset,
             long lastOffset)
@@ -6008,6 +6995,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Validates bytes per row.</summary>
+        /// <param name="bytesPerRow">The bytes per row value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: bytesPerRow.</exception>
         private static void ValidateBytesPerRow(
             int bytesPerRow)
         {
@@ -6019,6 +7009,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Validates byte order.</summary>
+        /// <param name="byteOrder">The byte order value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: byteOrder.</exception>
         private static void ValidateByteOrder(
             ByteOrder byteOrder)
         {
@@ -6031,6 +7024,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Validates encoding.</summary>
+        /// <param name="encoding">The encoding value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: encoding.</exception>
         private static void ValidateEncoding(
             Encoding encoding)
         {
@@ -6041,6 +7037,12 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Validates buffer.</summary>
+        /// <param name="buffer">The buffer bytes.</param>
+        /// <param name="bufferOffset">The buffer offset value.</param>
+        /// <param name="count">The count value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: buffer.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: bufferOffset; count.</exception>
         private static void ValidateBuffer(
             byte[] buffer,
             int bufferOffset,
@@ -6068,6 +7070,8 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Performs the throw if disposed operation.</summary>
+        /// <exception cref="ObjectDisposedException">An explicit validation or operation check in this member fails.</exception>
         private void ThrowIfDisposed()
         {
             if (_disposed)
@@ -6081,6 +7085,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
 
         #region Event Dispatch
 
+        /// <summary>Performs the report progress operation.</summary>
+        /// <param name="operation">The operation value.</param>
+        /// <param name="processed">The processed value.</param>
+        /// <param name="total">The total value.</param>
         private void ReportProgress(
             string operation,
             long processed,
@@ -6094,6 +7102,10 @@ namespace Odyssey.Classes.Systems.ByteSystem
                     total));
         }
 
+        /// <summary>Performs the raise event operation.</summary>
+        /// <param name="handler">The handler value.</param>
+        /// <param name="arguments">The arguments value.</param>
+        /// <typeparam name="T">The type used for T.</typeparam>
         private void RaiseEvent<T>(
             EventHandler<T> handler,
             T arguments)
@@ -6143,6 +7155,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Performs the raise event operation.</summary>
+        /// <param name="handler">The handler value.</param>
+        /// <param name="arguments">The arguments value.</param>
         private void RaiseEvent(
             EventHandler handler,
             EventArgs arguments)
@@ -6195,6 +7210,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
 
         #region Disposal
 
+        /// <summary>Releases this object's resources and updates its disposed state.</summary>
         public void Dispose()
         {
             SourceHandle previous;

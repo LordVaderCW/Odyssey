@@ -1,3 +1,8 @@
+// Odyssey Unreal adapter: SOdysseyPanel.cpp
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under GNU GPL version 3 only; see LICENSE. No warranty.
+
 #include "SOdysseyPanel.h"
 #include "OdysseySettings.h"
 #include "OdysseySubsystem.h"
@@ -14,6 +19,7 @@
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Text/STextBlock.h"
 
+/** Builds the Slate editor controls for game selection, commands and texture import. */
 void SOdysseyPanel::Construct(const FArguments& Arguments)
 {
     ChildSlot
@@ -72,6 +78,7 @@ void SOdysseyPanel::Construct(const FArguments& Arguments)
     ];
 }
 
+/** Appends human-readable text to the editor transcript. */
 void SOdysseyPanel::Append(const FString& Text)
 {
     Transcript += Text;
@@ -79,12 +86,14 @@ void SOdysseyPanel::Append(const FString& Text)
     Output->SetText(FText::FromString(Transcript));
 }
 
+/** Opens the Odyssey plugin section of Unreal Project Settings. */
 FReply SOdysseyPanel::ShowSettings()
 {
     FModuleManager::LoadModuleChecked<ISettingsModule>(TEXT("Settings")).ShowViewer(TEXT("Project"), TEXT("Plugins"), TEXT("OdysseySettings"));
     return FReply::Handled();
 }
 
+/** Disconnects the shared SDK session and discards unsaved host state. */
 FReply SOdysseyPanel::Disconnect()
 {
     GEngine->GetEngineSubsystem<UOdysseySubsystem>()->Disconnect();
@@ -92,31 +101,39 @@ FReply SOdysseyPanel::Disconnect()
     return FReply::Handled();
 }
 
+/** Submits the command text from the editor panel and marks the panel busy. */
 void SOdysseyPanel::Run(const FString& Text)
 {
     bBusy = true; Status = TEXT("Running command..."); StatusColor = FLinearColor(0.25f, 0.8f, 1.0f);
+    /** Appends human-readable text to the editor transcript. */
     Append(TEXT("\nodyssey> ") + Text + TEXT("\n"));
     GEngine->GetEngineSubsystem<UOdysseySubsystem>()->ExecuteCommand(Text, FOdysseyResultCallback::CreateSP(this, &SOdysseyPanel::Receive));
 }
 
+/** Displays command results and restores the editor panel to its ready state. */
 void SOdysseyPanel::Receive(const FOdysseyCommandResult& Result)
 {
     bBusy = false;
+    /** Appends human-readable text to the editor transcript. */
     Append(Result.Output + Result.Error + (Result.bTruncated ? TEXT("\n[Output truncated; use a smaller limit.]\n") : TEXT("")));
     Status = Result.bSuccess ? TEXT("Command completed.") : TEXT("Command failed. See the message below.");
     StatusColor = Result.bSuccess ? FLinearColor::Green : FLinearColor(1.0f, 0.3f, 0.25f);
 }
 
+/** Submits the selected game directory from the editor controls. */
 FReply SOdysseyPanel::Configure()
 {
+    /** Submits the command text from the editor panel and marks the panel busy. */
     Run(UOdysseySubsystem::GameCommand(Game, GameDirectory->GetText().ToString()));
     return FReply::Handled();
 }
 
+/** Starts SDK texture conversion and import from the selected source file. */
 FReply SOdysseyPanel::ImportTexture()
 {
     bBusy = true; Status = TEXT("Decoding and importing texture...");
     const TWeakPtr<SOdysseyPanel> Weak = SharedThis(this);
+    /** Converts through the SDK, then creates a new unsaved texture asset; reports completion on the game thread. */
     FOdysseyTextureImporter::Import(TextureFile->GetText().ToString(), FOdysseyTextureImported::CreateLambda(
         [Weak](UTexture2D* Texture, const FString& Message) {
             if (const auto Panel = Weak.Pin())

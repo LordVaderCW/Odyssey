@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsImageViewer.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -11,66 +19,90 @@ using Odyssey.Classes.Systems.FileFormats.Media;
 
 namespace Odyssey.Classes.Systems.Editor.Images
 {
+    /// <summary>Provides image viewer functionality in the Odyssey.Classes.Systems.Editor.Images namespace.</summary>
     public sealed class clsImageViewer : IDisposable
     {
         #region Constants
 
+        /// <summary>Stores the min preview zoom.</summary>
         public const double MinPreviewZoom = 0.1;
 
+        /// <summary>Stores the max preview zoom.</summary>
         public const double MaxPreviewZoom = 16.0;
 
+        /// <summary>Stores the default preview zoom.</summary>
         public const double DefaultPreviewZoom = 1.0;
 
+        /// <summary>Stores the default zoom step.</summary>
         public const double DefaultZoomStep = 1.1;
 
+        /// <summary>Stores the custom preview mode.</summary>
         public const string CustomPreviewMode = "Custom Zoom";
 
+        /// <summary>Stores the default export format.</summary>
         public const string DefaultExportFormat = "TGA";
 
         #endregion
 
         #region Private Fields
 
+        /// <summary>Stores the m image system.</summary>
         private readonly clsImageSystem m_imageSystem;
 
+        /// <summary>Stores the m image.</summary>
         private Bitmap m_image;
 
+        /// <summary>Stores the m decode result.</summary>
         private clsImageDecodeResult m_decodeResult;
 
+        /// <summary>Stores the m preview mode.</summary>
         private ImagePreviewMode m_previewMode;
 
+        /// <summary>Stores the m preview zoom.</summary>
         private double m_previewZoom;
 
+        /// <summary>Stores the m fixed preview size.</summary>
         private Size m_fixedPreviewSize;
 
+        /// <summary>Stores the m viewport size.</summary>
         private Size m_viewportSize;
 
+        /// <summary>Stores the m export format.</summary>
         private string m_exportFormat;
 
+        /// <summary>Stores the m image info text.</summary>
         private string m_imageInfoText;
 
+        /// <summary>Stores the m bytes per pixel.</summary>
         private int m_bytesPerPixel;
 
+        /// <summary>Stores the m is disposed.</summary>
         private bool m_isDisposed;
 
         #endregion
 
         #region Events
 
+        /// <summary>Notifies subscribers about the image changed.</summary>
         public event EventHandler ImageChanged;
 
+        /// <summary>Notifies subscribers about the image decoded.</summary>
         public event EventHandler ImageDecoded;
 
+        /// <summary>Notifies subscribers about the image cleared.</summary>
         public event EventHandler ImageCleared;
 
+        /// <summary>Notifies subscribers about the preview changed.</summary>
         public event EventHandler PreviewChanged;
 
+        /// <summary>Notifies subscribers about the image exported.</summary>
         public event EventHandler ImageExported;
 
         #endregion
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>clsImageViewer</c>.</summary>
         public clsImageViewer()
         {
             this.m_imageSystem = new clsImageSystem();
@@ -94,6 +126,9 @@ namespace Odyssey.Classes.Systems.Editor.Images
                 string.Empty;
         }
 
+        /// <summary>Initializes a new instance of <c>clsImageViewer</c>.</summary>
+        /// <param name="data">The data value.</param>
+        /// <param name="fileName">The file-system path used by this operation.</param>
         public clsImageViewer(
             Array data,
             string fileName)
@@ -117,6 +152,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
 
         #region Image System Properties
 
+        /// <summary>Gets the image system.</summary>
         public clsImageSystem ImageSystem
         {
             get
@@ -127,6 +163,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets the decode result.</summary>
         public clsImageDecodeResult DecodeResult
         {
             get
@@ -137,6 +174,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets whether this object has image.</summary>
         public bool HasImage
         {
             get
@@ -146,6 +184,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets whether the decoded condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsDecoded
         {
             get
@@ -155,6 +194,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets whether the disposed condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsDisposed
         {
             get
@@ -167,6 +207,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
 
         #region Image Properties
 
+        /// <summary>Gets the file name.</summary>
         public string FileName
         {
             get
@@ -178,6 +219,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets the width.</summary>
         public int Width
         {
             get
@@ -188,6 +230,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets the height.</summary>
         public int Height
         {
             get
@@ -198,6 +241,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets the image size.</summary>
         public Size ImageSize
         {
             get
@@ -208,6 +252,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets the bytes per pixel.</summary>
         public int BytesPerPixel
         {
             get
@@ -218,6 +263,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets the bits per pixel.</summary>
         public int BitsPerPixel
         {
             get
@@ -226,6 +272,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets the pixel format.</summary>
         public PixelFormat PixelFormat
         {
             get
@@ -236,6 +283,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets the pixel count.</summary>
         public long PixelCount
         {
             get
@@ -245,6 +293,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets the pixel data size.</summary>
         public long PixelDataSize
         {
             get
@@ -254,6 +303,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets the aspect ratio.</summary>
         public double AspectRatio
         {
             get
@@ -268,6 +318,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets whether the square condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsSquare
         {
             get
@@ -277,6 +328,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets whether the landscape condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsLandscape
         {
             get
@@ -286,6 +338,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets whether the portrait condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsPortrait
         {
             get
@@ -295,6 +348,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets whether the power of two condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsPowerOfTwo
         {
             get
@@ -305,6 +359,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets whether this object has alpha channel.</summary>
         public bool HasAlphaChannel
         {
             get
@@ -319,6 +374,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
 
         #region Image Metadata
 
+        /// <summary>Gets or sets the image info text.</summary>
         public string ImageInfoText
         {
             get
@@ -337,6 +393,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets the mip map count.</summary>
         public int MipMapCount
         {
             get
@@ -348,6 +405,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets the flag1.</summary>
         public int Flag1
         {
             get
@@ -359,6 +417,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets the flag2.</summary>
         public int Flag2
         {
             get
@@ -370,6 +429,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets the flag3.</summary>
         public int Flag3
         {
             get
@@ -381,6 +441,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets the flag4.</summary>
         public int Flag4
         {
             get
@@ -392,6 +453,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets the flag1 hex.</summary>
         public string Flag1Hex
         {
             get
@@ -400,6 +462,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets the flag2 hex.</summary>
         public string Flag2Hex
         {
             get
@@ -408,6 +471,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets the flag3 hex.</summary>
         public string Flag3Hex
         {
             get
@@ -416,6 +480,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets the flag4 hex.</summary>
         public string Flag4Hex
         {
             get
@@ -428,6 +493,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
 
         #region Preview Properties
 
+        /// <summary>Gets or sets the preview mode.</summary>
         public ImagePreviewMode PreviewMode
         {
             get
@@ -441,6 +507,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets or sets the preview zoom.</summary>
         public double PreviewZoom
         {
             get
@@ -454,6 +521,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets the preview zoom percentage.</summary>
         public double PreviewZoomPercentage
         {
             get
@@ -462,6 +530,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets or sets the fixed preview size.</summary>
         public Size FixedPreviewSize
         {
             get
@@ -475,6 +544,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets or sets the viewport size.</summary>
         public Size ViewportSize
         {
             get
@@ -488,6 +558,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets the preview size.</summary>
         public Size PreviewSize
         {
             get
@@ -496,6 +567,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets the preview location.</summary>
         public Point PreviewLocation
         {
             get
@@ -504,6 +576,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets the preview bounds.</summary>
         public Rectangle PreviewBounds
         {
             get
@@ -512,6 +585,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets the effective preview zoom.</summary>
         public double EffectivePreviewZoom
         {
             get
@@ -520,6 +594,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets the can zoom in.</summary>
         public bool CanZoomIn
         {
             get
@@ -530,6 +605,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets the can zoom out.</summary>
         public bool CanZoomOut
         {
             get
@@ -544,6 +620,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
 
         #region Export Properties
 
+        /// <summary>Gets or sets the export format.</summary>
         public string ExportFormat
         {
             get
@@ -557,6 +634,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets the export extension.</summary>
         public string ExportExtension
         {
             get
@@ -568,6 +646,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets the default export name.</summary>
         public string DefaultExportName
         {
             get
@@ -583,6 +662,9 @@ namespace Odyssey.Classes.Systems.Editor.Images
 
         #region Image Loading
 
+        /// <summary>Performs the setup pixel array operation.</summary>
+        /// <param name="data">The data value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: data.</exception>
         public void SetupPixelArray(Array data)
         {
             this.EnsureNotDisposed();
@@ -597,6 +679,11 @@ namespace Odyssey.Classes.Systems.Editor.Images
             this.m_imageSystem.SetupPixelArray(data);
         }
 
+        /// <summary>Performs the setup tpc data operation.</summary>
+        /// <param name="data">The data value.</param>
+        /// <param name="fileName">The file-system path used by this operation.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: data.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: An image file name is required..</exception>
         public void SetupTPCData(
             Array data,
             string fileName)
@@ -622,6 +709,10 @@ namespace Odyssey.Classes.Systems.Editor.Images
                 fileName);
         }
 
+        /// <summary>Opens tpc file.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: An image file path is required..</exception>
+        /// <exception cref="FileNotFoundException">An explicit check fails: The TPC image file was not found..</exception>
         public void OpenTPCFile(string filePath)
         {
             this.EnsureNotDisposed();
@@ -649,6 +740,9 @@ namespace Odyssey.Classes.Systems.Editor.Images
             this.DecodeImage();
         }
 
+        /// <summary>Loads tpc image.</summary>
+        /// <param name="data">The data value.</param>
+        /// <param name="fileName">The file-system path used by this operation.</param>
         public void LoadTPCImage(
             Array data,
             string fileName)
@@ -664,6 +758,9 @@ namespace Odyssey.Classes.Systems.Editor.Images
 
         #region Image Decoding
 
+        /// <summary>Decodes image.</summary>
+        /// <returns>The value of <c>result</c>.</returns>
+        /// <exception cref="InvalidDataException">An explicit check fails: The image decoder returned no result..</exception>
         public clsImageDecodeResult DecodeImage()
         {
             this.EnsureNotDisposed();
@@ -697,6 +794,9 @@ namespace Odyssey.Classes.Systems.Editor.Images
             return result;
         }
 
+        /// <summary>Shows image.</summary>
+        /// <param name="bytesPerPixel">The bytes per pixel value.</param>
+        /// <param name="pixelFormat">The pixel format value.</param>
         public void ShowImage(
             int bytesPerPixel,
             PixelFormat pixelFormat)
@@ -716,6 +816,9 @@ namespace Odyssey.Classes.Systems.Editor.Images
             this.OnPreviewChanged();
         }
 
+        /// <summary>Creates and replace image.</summary>
+        /// <param name="bytesPerPixel">The bytes per pixel value.</param>
+        /// <param name="pixelFormat">The pixel format value.</param>
         private void CreateAndReplaceImage(
             int bytesPerPixel,
             PixelFormat pixelFormat)
@@ -759,6 +862,17 @@ namespace Odyssey.Classes.Systems.Editor.Images
 
         #region Bitmap Construction
 
+        /// <summary>Creates bitmap.</summary>
+        /// <param name="pixelData">The pixel data value.</param>
+        /// <param name="width">The width value.</param>
+        /// <param name="height">The height value.</param>
+        /// <param name="bytesPerPixel">The bytes per pixel value.</param>
+        /// <param name="pixelFormat">The pixel format value.</param>
+        /// <returns>The value of <c>bitmap</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: pixelData.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: width; height; bytesPerPixel.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: pixelFormat.</exception>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         public static Bitmap CreateBitmap(
             Array pixelData,
             int width,
@@ -888,6 +1002,11 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Converts pixel array to bytes.</summary>
+        /// <param name="pixelData">The pixel data value.</param>
+        /// <returns>The resulting <c>byte[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: pixelData.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: pixelData.</exception>
         private static byte[] ConvertPixelArrayToBytes(
             Array pixelData)
         {
@@ -931,6 +1050,8 @@ namespace Odyssey.Classes.Systems.Editor.Images
             return result;
         }
 
+        /// <summary>Applies grayscale palette.</summary>
+        /// <param name="bitmap">The bitmap value.</param>
         private static void ApplyGrayscalePalette(
             Bitmap bitmap)
         {
@@ -955,6 +1076,8 @@ namespace Odyssey.Classes.Systems.Editor.Images
 
         #region Bitmap Access
 
+        /// <summary>Gets bitmap.</summary>
+        /// <returns>The value of <c>(Bitmap)this.m_image.Clone()</c>.</returns>
         public Bitmap GetBitmap()
         {
             this.EnsureImageAvailable();
@@ -962,6 +1085,8 @@ namespace Odyssey.Classes.Systems.Editor.Images
             return (Bitmap)this.m_image.Clone();
         }
 
+        /// <summary>Gets pixel data.</summary>
+        /// <returns>The value of <c>(byte[])bytes.Clone()</c>.</returns>
         public byte[] GetPixelData()
         {
             this.EnsureImageAvailable();
@@ -972,6 +1097,11 @@ namespace Odyssey.Classes.Systems.Editor.Images
             return (byte[])bytes.Clone();
         }
 
+        /// <summary>Gets pixel.</summary>
+        /// <param name="x">The x value.</param>
+        /// <param name="y">The y value.</param>
+        /// <returns>The value of <c>this.m_image.GetPixel(x, y)</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: x; y.</exception>
         public Color GetPixel(
             int x,
             int y)
@@ -993,12 +1123,17 @@ namespace Odyssey.Classes.Systems.Editor.Images
             return this.m_image.GetPixel(x, y);
         }
 
+        /// <summary>Gets preview bitmap.</summary>
+        /// <returns>The value of <c>this.GetPreviewBitmap( InterpolationMode.HighQualityBicubic)</c>.</returns>
         public Bitmap GetPreviewBitmap()
         {
             return this.GetPreviewBitmap(
                 InterpolationMode.HighQualityBicubic);
         }
 
+        /// <summary>Gets preview bitmap.</summary>
+        /// <param name="interpolationMode">The interpolation mode value.</param>
+        /// <returns>The resulting <c>Bitmap</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public Bitmap GetPreviewBitmap(
             InterpolationMode interpolationMode)
         {
@@ -1013,6 +1148,10 @@ namespace Odyssey.Classes.Systems.Editor.Images
                 interpolationMode);
         }
 
+        /// <summary>Creates resized bitmap.</summary>
+        /// <param name="width">The width value.</param>
+        /// <param name="height">The height value.</param>
+        /// <returns>The value of <c>this.CreateResizedBitmap( width, height, InterpolationMode.HighQualityBicubic)</c>.</returns>
         public Bitmap CreateResizedBitmap(
             int width,
             int height)
@@ -1023,6 +1162,12 @@ namespace Odyssey.Classes.Systems.Editor.Images
                 InterpolationMode.HighQualityBicubic);
         }
 
+        /// <summary>Creates resized bitmap.</summary>
+        /// <param name="width">The width value.</param>
+        /// <param name="height">The height value.</param>
+        /// <param name="interpolationMode">The interpolation mode value.</param>
+        /// <returns>The resulting <c>Bitmap</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: width; height.</exception>
         public Bitmap CreateResizedBitmap(
             int width,
             int height,
@@ -1106,6 +1251,9 @@ namespace Odyssey.Classes.Systems.Editor.Images
 
         #region Preview Mode Management
 
+        /// <summary>Sets preview mode.</summary>
+        /// <param name="mode">The mode value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: mode.</exception>
         public void SetPreviewMode(
             ImagePreviewMode mode)
         {
@@ -1130,6 +1278,9 @@ namespace Odyssey.Classes.Systems.Editor.Images
             this.OnPreviewChanged();
         }
 
+        /// <summary>Sets preview mode.</summary>
+        /// <param name="mode">The mode value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A preview mode is required.; mode.</exception>
         public void SetPreviewMode(string mode)
         {
             this.EnsureNotDisposed();
@@ -1186,18 +1337,23 @@ namespace Odyssey.Classes.Systems.Editor.Images
             this.SetFixedPreviewSize(size);
         }
 
+        /// <summary>Shows actual size.</summary>
         public void ShowActualSize()
         {
             this.SetPreviewMode(
                 ImagePreviewMode.Actual);
         }
 
+        /// <summary>Shows fit size.</summary>
         public void ShowFitSize()
         {
             this.SetPreviewMode(
                 ImagePreviewMode.Fit);
         }
 
+        /// <summary>Sets fixed preview size.</summary>
+        /// <param name="width">The width value.</param>
+        /// <param name="height">The height value.</param>
         public void SetFixedPreviewSize(
             int width,
             int height)
@@ -1206,6 +1362,8 @@ namespace Odyssey.Classes.Systems.Editor.Images
                 new Size(width, height));
         }
 
+        /// <summary>Sets fixed preview size.</summary>
+        /// <param name="size">The size value.</param>
         public void SetFixedPreviewSize(
             Size size)
         {
@@ -1221,6 +1379,9 @@ namespace Odyssey.Classes.Systems.Editor.Images
             this.OnPreviewChanged();
         }
 
+        /// <summary>Sets viewport size.</summary>
+        /// <param name="width">The width value.</param>
+        /// <param name="height">The height value.</param>
         public void SetViewportSize(
             int width,
             int height)
@@ -1229,6 +1390,9 @@ namespace Odyssey.Classes.Systems.Editor.Images
                 new Size(width, height));
         }
 
+        /// <summary>Sets viewport size.</summary>
+        /// <param name="size">The size value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: size.</exception>
         public void SetViewportSize(Size size)
         {
             this.EnsureNotDisposed();
@@ -1249,6 +1413,9 @@ namespace Odyssey.Classes.Systems.Editor.Images
 
         #region Zoom Management
 
+        /// <summary>Sets preview zoom.</summary>
+        /// <param name="zoom">The zoom value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: zoom.</exception>
         public void SetPreviewZoom(double zoom)
         {
             this.EnsureNotDisposed();
@@ -1270,6 +1437,8 @@ namespace Odyssey.Classes.Systems.Editor.Images
             this.OnPreviewChanged();
         }
 
+        /// <summary>Sets preview zoom percentage.</summary>
+        /// <param name="percentage">The percentage value.</param>
         public void SetPreviewZoomPercentage(
             double percentage)
         {
@@ -1277,11 +1446,14 @@ namespace Odyssey.Classes.Systems.Editor.Images
                 percentage / 100.0);
         }
 
+        /// <summary>Performs the zoom in operation.</summary>
         public void ZoomIn()
         {
             this.ZoomIn(DefaultZoomStep);
         }
 
+        /// <summary>Performs the zoom in operation.</summary>
+        /// <param name="factor">The factor value.</param>
         public void ZoomIn(double factor)
         {
             this.EnsureImageAvailable();
@@ -1292,11 +1464,14 @@ namespace Odyssey.Classes.Systems.Editor.Images
                 this.EffectivePreviewZoom * factor);
         }
 
+        /// <summary>Performs the zoom out operation.</summary>
         public void ZoomOut()
         {
             this.ZoomOut(DefaultZoomStep);
         }
 
+        /// <summary>Performs the zoom out operation.</summary>
+        /// <param name="factor">The factor value.</param>
         public void ZoomOut(double factor)
         {
             this.EnsureImageAvailable();
@@ -1307,6 +1482,8 @@ namespace Odyssey.Classes.Systems.Editor.Images
                 this.EffectivePreviewZoom / factor);
         }
 
+        /// <summary>Applies wheel zoom.</summary>
+        /// <param name="delta">The delta value.</param>
         public void ApplyWheelZoom(int delta)
         {
             this.EnsureImageAvailable();
@@ -1330,11 +1507,16 @@ namespace Odyssey.Classes.Systems.Editor.Images
                 ClampPreviewZoom(zoom));
         }
 
+        /// <summary>Resets zoom.</summary>
         public void ResetZoom()
         {
             this.ShowActualSize();
         }
 
+        /// <summary>Performs the clamp preview zoom operation.</summary>
+        /// <param name="zoom">The zoom value.</param>
+        /// <returns>The resulting <c>double</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: zoom.</exception>
         public static double ClampPreviewZoom(
             double zoom)
         {
@@ -1351,6 +1533,9 @@ namespace Odyssey.Classes.Systems.Editor.Images
                     zoom));
         }
 
+        /// <summary>Validates zoom factor.</summary>
+        /// <param name="factor">The factor value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: factor.</exception>
         private static void ValidateZoomFactor(
             double factor)
         {
@@ -1368,6 +1553,9 @@ namespace Odyssey.Classes.Systems.Editor.Images
 
         #region Preview Calculations
 
+        /// <summary>Gets preview layout.</summary>
+        /// <returns>The resulting <c>ImagePreviewLayout</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="InvalidOperationException">An explicit check fails: Invalid image preview mode..</exception>
         public ImagePreviewLayout GetPreviewLayout()
         {
             this.EnsureNotDisposed();
@@ -1452,6 +1640,11 @@ namespace Odyssey.Classes.Systems.Editor.Images
                 zoom);
         }
 
+        /// <summary>Calculates fit zoom.</summary>
+        /// <param name="imageSize">The image size value.</param>
+        /// <param name="targetSize">The target size value.</param>
+        /// <returns>The resulting <c>double</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: targetSize.</exception>
         public static double CalculateFitZoom(
             Size imageSize,
             Size targetSize)
@@ -1486,6 +1679,11 @@ namespace Odyssey.Classes.Systems.Editor.Images
                 verticalScale);
         }
 
+        /// <summary>Calculates scaled size.</summary>
+        /// <param name="imageSize">The image size value.</param>
+        /// <param name="zoom">The zoom value.</param>
+        /// <returns>The resulting <c>Size</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: zoom.</exception>
         public static Size CalculateScaledSize(
             Size imageSize,
             double zoom)
@@ -1515,6 +1713,11 @@ namespace Odyssey.Classes.Systems.Editor.Images
             return new Size(width, height);
         }
 
+        /// <summary>Calculates centered location.</summary>
+        /// <param name="previewSize">The preview size value.</param>
+        /// <param name="viewportSize">The viewport size value.</param>
+        /// <returns>The resulting <c>Point</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: previewSize; viewportSize.</exception>
         public static Point CalculateCenteredLocation(
             Size previewSize,
             Size viewportSize)
@@ -1554,6 +1757,9 @@ namespace Odyssey.Classes.Systems.Editor.Images
             return new Point(x, y);
         }
 
+        /// <summary>Parses preview size.</summary>
+        /// <param name="previewMode">The preview mode value.</param>
+        /// <returns>The resulting <c>Size</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static Size ParsePreviewSize(
             string previewMode)
         {
@@ -1605,6 +1811,9 @@ namespace Odyssey.Classes.Systems.Editor.Images
 
         #region Preview Coordinate Conversion
 
+        /// <summary>Performs the image to preview point operation.</summary>
+        /// <param name="imagePoint">The image point value.</param>
+        /// <returns>The resulting <c>Point</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public Point ImageToPreviewPoint(
             Point imagePoint)
         {
@@ -1632,6 +1841,9 @@ namespace Odyssey.Classes.Systems.Editor.Images
                         imagePoint.Y * scaleY)));
         }
 
+        /// <summary>Performs the preview to image point operation.</summary>
+        /// <param name="previewPoint">The preview point value.</param>
+        /// <returns>The resulting <c>Point</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public Point PreviewToImagePoint(
             Point previewPoint)
         {
@@ -1657,6 +1869,9 @@ namespace Odyssey.Classes.Systems.Editor.Images
                     layout.PreviewLocation.Y) / scaleY)));
         }
 
+        /// <summary>Evaluates the IsPointInsideImage predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="imagePoint">The image point value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool IsPointInsideImage(
             Point imagePoint)
         {
@@ -1667,6 +1882,9 @@ namespace Odyssey.Classes.Systems.Editor.Images
                 imagePoint.Y < this.Height;
         }
 
+        /// <summary>Evaluates the IsPointInsidePreview predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="previewPoint">The preview point value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool IsPointInsidePreview(
             Point previewPoint)
         {
@@ -1676,6 +1894,9 @@ namespace Odyssey.Classes.Systems.Editor.Images
                         previewPoint);
         }
 
+        /// <summary>Gets preview pixel.</summary>
+        /// <param name="previewPoint">The preview point value.</param>
+        /// <returns>The value of <c>this.GetPixel( imagePoint.X, imagePoint.Y)</c>.</returns>
         public Color GetPreviewPixel(
             Point previewPoint)
         {
@@ -1692,6 +1913,11 @@ namespace Odyssey.Classes.Systems.Editor.Images
 
         #region TPC and Pixel Utilities
 
+        /// <summary>Performs the mip level2 bytes operation.</summary>
+        /// <param name="mipLevel">The mip level value.</param>
+        /// <param name="dxtBytesPerTexel">The dxt bytes per texel value.</param>
+        /// <returns>The value of <c>tpcSystem.MipLevel2Bytes( mipLevel, dxtBytesPerTexel)</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: mipLevel; dxtBytesPerTexel.</exception>
         public int MipLevel2Bytes(
             int mipLevel,
             int dxtBytesPerTexel)
@@ -1718,6 +1944,12 @@ namespace Odyssey.Classes.Systems.Editor.Images
                 dxtBytesPerTexel);
         }
 
+        /// <summary>Performs the flip image vertically operation.</summary>
+        /// <param name="pixelData">The pixel data value.</param>
+        /// <param name="stride">The stride value.</param>
+        /// <param name="ySize">The y size value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: pixelData.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: stride; ySize.</exception>
         public static void FlipImageVertically(
             ref Array pixelData,
             int stride,
@@ -1747,6 +1979,9 @@ namespace Odyssey.Classes.Systems.Editor.Images
                 ySize);
         }
 
+        /// <summary>Evaluates the IsPowerOfTwoDimension predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The value of <c>value &gt; 0 &amp;&amp; (value &amp; (value - 1)) == 0</c>.</returns>
         public static bool IsPowerOfTwoDimension(
             int value)
         {
@@ -1758,6 +1993,10 @@ namespace Odyssey.Classes.Systems.Editor.Images
 
         #region Export Configuration
 
+        /// <summary>Sets export format.</summary>
+        /// <param name="format">The format value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: An export format is required..</exception>
+        /// <exception cref="NotSupportedException">An explicit validation or operation check in this member fails.</exception>
         public void SetExportFormat(string format)
         {
             this.EnsureNotDisposed();
@@ -1785,6 +2024,10 @@ namespace Odyssey.Classes.Systems.Editor.Images
             this.m_exportFormat = format;
         }
 
+        /// <summary>Gets export extension.</summary>
+        /// <param name="format">The format value.</param>
+        /// <returns>The value of <c>this.m_imageSystem.ExportExtension( format.Trim().ToUpperInvariant())</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: An export format is required..</exception>
         public string GetExportExtension(
             string format)
         {
@@ -1801,6 +2044,10 @@ namespace Odyssey.Classes.Systems.Editor.Images
                 format.Trim().ToUpperInvariant());
         }
 
+        /// <summary>Gets default export name.</summary>
+        /// <param name="format">The format value.</param>
+        /// <returns>The value of <c>this.m_imageSystem.DefaultExportName( format.Trim().ToUpperInvariant())</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: An export format is required..</exception>
         public string GetDefaultExportName(
             string format)
         {
@@ -1821,6 +2068,8 @@ namespace Odyssey.Classes.Systems.Editor.Images
 
         #region Image Exporting
 
+        /// <summary>Exports image.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
         public void ExportImage(string outputPath)
         {
             this.ExportImage(
@@ -1828,6 +2077,9 @@ namespace Odyssey.Classes.Systems.Editor.Images
                 this.m_exportFormat);
         }
 
+        /// <summary>Exports image.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="format">The format value.</param>
         public void ExportImage(
             string outputPath,
             string format)
@@ -1845,6 +2097,10 @@ namespace Odyssey.Classes.Systems.Editor.Images
             this.OnImageExported();
         }
 
+        /// <summary>Exports image.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="format">The format value.</param>
+        /// <param name="exportTXI">The export txi value.</param>
         public void ExportImage(
             string outputPath,
             string format,
@@ -1874,6 +2130,11 @@ namespace Odyssey.Classes.Systems.Editor.Images
             this.OnImageExported();
         }
 
+        /// <summary>Exports image with txi selection.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="format">The format value.</param>
+        /// <param name="selectionStart">The selection start value.</param>
+        /// <param name="selectionLength">The selection length value.</param>
         public void ExportImageWithTXISelection(
             string outputPath,
             string format,
@@ -1907,6 +2168,8 @@ namespace Odyssey.Classes.Systems.Editor.Images
             this.OnImageExported();
         }
 
+        /// <summary>Writes tga file.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
         public void WriteTGAFile(
             string outputPath)
         {
@@ -1920,6 +2183,10 @@ namespace Odyssey.Classes.Systems.Editor.Images
             this.OnImageExported();
         }
 
+        /// <summary>Saves bitmap.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="format">The format value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: format.</exception>
         public void SaveBitmap(
             string outputPath,
             ImageFormat format)
@@ -1941,6 +2208,10 @@ namespace Odyssey.Classes.Systems.Editor.Images
             this.OnImageExported();
         }
 
+        /// <summary>Saves preview bitmap.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="format">The format value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: format.</exception>
         public void SavePreviewBitmap(
             string outputPath,
             ImageFormat format)
@@ -1966,6 +2237,10 @@ namespace Odyssey.Classes.Systems.Editor.Images
             this.OnImageExported();
         }
 
+        /// <summary>Gets image bytes.</summary>
+        /// <param name="format">The format value.</param>
+        /// <returns>The value of <c>stream.ToArray()</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: format.</exception>
         public byte[] GetImageBytes(
             ImageFormat format)
         {
@@ -1988,6 +2263,10 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Gets preview image bytes.</summary>
+        /// <param name="format">The format value.</param>
+        /// <returns>The value of <c>stream.ToArray()</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: format.</exception>
         public byte[] GetPreviewImageBytes(
             ImageFormat format)
         {
@@ -2018,6 +2297,11 @@ namespace Odyssey.Classes.Systems.Editor.Images
 
         #region TXI Metadata Exporting
 
+        /// <summary>Gets image info selection.</summary>
+        /// <param name="selectionStart">The selection start value.</param>
+        /// <param name="selectionLength">The selection length value.</param>
+        /// <returns>The value of <c>this.m_imageInfoText.Substring( selectionStart, selectionLength)</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: selectionStart; selectionLength.</exception>
         public string GetImageInfoSelection(
             int selectionStart,
             int selectionLength)
@@ -2046,6 +2330,8 @@ namespace Odyssey.Classes.Systems.Editor.Images
                 selectionLength);
         }
 
+        /// <summary>Writes txi file.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
         public void WriteTXIFile(
             string outputPath)
         {
@@ -2054,6 +2340,9 @@ namespace Odyssey.Classes.Systems.Editor.Images
                 this.m_imageInfoText);
         }
 
+        /// <summary>Writes txi file.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="text">The text value.</param>
         public void WriteTXIFile(
             string outputPath,
             string text)
@@ -2067,6 +2356,10 @@ namespace Odyssey.Classes.Systems.Editor.Images
                 text ?? string.Empty);
         }
 
+        /// <summary>Writes txi selection.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="selectionStart">The selection start value.</param>
+        /// <param name="selectionLength">The selection length value.</param>
         public void WriteTXISelection(
             string outputPath,
             int selectionStart,
@@ -2086,6 +2379,8 @@ namespace Odyssey.Classes.Systems.Editor.Images
 
         #region Image Information
 
+        /// <summary>Performs the image summary operation.</summary>
+        /// <returns>The value of <c>this.m_imageSystem.ImageSummary()</c>.</returns>
         public string ImageSummary()
         {
             this.EnsureImageAvailable();
@@ -2093,6 +2388,8 @@ namespace Odyssey.Classes.Systems.Editor.Images
             return this.m_imageSystem.ImageSummary();
         }
 
+        /// <summary>Gets information.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetInformation()
         {
             this.EnsureNotDisposed();
@@ -2145,12 +2442,16 @@ namespace Odyssey.Classes.Systems.Editor.Images
                 this.ExportFormat);
         }
 
+        /// <summary>Gets preview information.</summary>
+        /// <returns>The value of <c>this.GetPreviewLayout() .GetInformation()</c>.</returns>
         public string GetPreviewInformation()
         {
             return this.GetPreviewLayout()
                 .GetInformation();
         }
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>this.GetInformation()</c>.</returns>
         public override string ToString()
         {
             return this.GetInformation();
@@ -2160,6 +2461,10 @@ namespace Odyssey.Classes.Systems.Editor.Images
 
         #region Validation
 
+        /// <summary>Validates size.</summary>
+        /// <param name="size">The size value.</param>
+        /// <param name="parameterName">The parameter name value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: Image dimensions must be positive..</exception>
         private static void ValidateSize(
             Size size,
             string parameterName)
@@ -2173,6 +2478,11 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Validates output path.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: An output path is required..</exception>
+        /// <exception cref="DirectoryNotFoundException">An explicit validation or operation check in this member fails.</exception>
+        /// <exception cref="IOException">An explicit check fails: The output path refers to a directory..</exception>
         private static void ValidateOutputPath(
             string outputPath)
         {
@@ -2202,6 +2512,8 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Checks not disposed.</summary>
+        /// <exception cref="ObjectDisposedException">An explicit check fails: clsImageViewer.</exception>
         private void EnsureNotDisposed()
         {
             if (this.m_isDisposed)
@@ -2211,6 +2523,8 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Checks image available.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No image is currently loaded..</exception>
         private void EnsureImageAvailable()
         {
             this.EnsureNotDisposed();
@@ -2226,6 +2540,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
 
         #region Event Management
 
+        /// <summary>Performs the on image changed operation.</summary>
         private void OnImageChanged()
         {
             EventHandler handler =
@@ -2237,6 +2552,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Performs the on image decoded operation.</summary>
         private void OnImageDecoded()
         {
             EventHandler handler =
@@ -2248,6 +2564,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Performs the on image cleared operation.</summary>
         private void OnImageCleared()
         {
             EventHandler handler =
@@ -2259,6 +2576,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Performs the on preview changed operation.</summary>
         private void OnPreviewChanged()
         {
             EventHandler handler =
@@ -2270,6 +2588,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Performs the on image exported operation.</summary>
         private void OnImageExported()
         {
             EventHandler handler =
@@ -2285,6 +2604,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
 
         #region Image Management
 
+        /// <summary>Clears image.</summary>
         public void ClearImage()
         {
             this.EnsureNotDisposed();
@@ -2313,6 +2633,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             }
         }
 
+        /// <summary>Resets the current object.</summary>
         public void Reset()
         {
             this.EnsureNotDisposed();
@@ -2337,6 +2658,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
             this.OnPreviewChanged();
         }
 
+        /// <summary>Releases resources used by current image.</summary>
         private void DisposeCurrentImage()
         {
             if (this.m_image != null)
@@ -2351,6 +2673,7 @@ namespace Odyssey.Classes.Systems.Editor.Images
 
         #region Disposal
 
+        /// <summary>Releases this object's resources and updates its disposed state.</summary>
         public void Dispose()
         {
             if (this.m_isDisposed)

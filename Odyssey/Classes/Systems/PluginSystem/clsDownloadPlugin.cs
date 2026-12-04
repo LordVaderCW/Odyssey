@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsDownloadPlugin.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 using System.Net;
 using System.Text;
@@ -18,8 +26,10 @@ namespace Odyssey.Classes.Systems.PluginSystem
     {
         #region Constants
 
+        /// <summary>Stores the buffer size.</summary>
         private const int BufferSize = 32768;
 
+        /// <summary>Stores the user agent text.</summary>
         private const string UserAgentText =
             "Odyssey-SDK-PluginManager/1.0";
 
@@ -27,6 +37,7 @@ namespace Odyssey.Classes.Systems.PluginSystem
 
         #region Events
 
+        /// <summary>Notifies subscribers about the progress changed.</summary>
         public event EventHandler<clsPluginProgressEventArgs>
             ProgressChanged;
 
@@ -34,30 +45,35 @@ namespace Odyssey.Classes.Systems.PluginSystem
 
         #region Properties
 
+        /// <summary>Gets or sets the timeout milliseconds.</summary>
         public int TimeoutMilliseconds
         {
             get;
             set;
         }
 
+        /// <summary>Gets or sets the maximum download bytes.</summary>
         public long MaximumDownloadBytes
         {
             get;
             set;
         }
 
+        /// <summary>Gets or sets the overwrite existing package.</summary>
         public bool OverwriteExistingPackage
         {
             get;
             set;
         }
 
+        /// <summary>Gets or sets the allow latest release fallback.</summary>
         public bool AllowLatestReleaseFallback
         {
             get;
             set;
         }
 
+        /// <summary>Gets or sets the expected sha256.</summary>
         public string ExpectedSHA256
         {
             get;
@@ -68,6 +84,7 @@ namespace Odyssey.Classes.Systems.PluginSystem
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>clsDownloadPlugin</c>.</summary>
         public clsDownloadPlugin()
         {
             TimeoutMilliseconds = 30000;
@@ -86,6 +103,16 @@ namespace Odyssey.Classes.Systems.PluginSystem
 
         #region Download Management
 
+        /// <summary>Downloads plugin.</summary>
+        /// <param name="plugin">The plugin value.</param>
+        /// <param name="downloadRoot">The download root value.</param>
+        /// <returns>The value of <c>outputPath</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: plugin.</exception>
+        /// <exception cref="InvalidOperationException">An explicit check fails: The plugin has no download URL.; MaximumDownloadBytes must be positive.; TimeoutMilliseconds must be positive..</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: downloadRoot.</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: The downloaded package is empty..</exception>
+        /// <exception cref="IOException">An explicit check fails: The downloaded package already exists..</exception>
+        /// <exception cref="AggregateException">An explicit check fails: Plugin download and cleanup failed..</exception>
         public string DownloadPlugin(
             clsPluginDefinition plugin,
             string downloadRoot)
@@ -256,6 +283,11 @@ namespace Odyssey.Classes.Systems.PluginSystem
 
         #region GitHub Release Resolution
 
+        /// <summary>Resolves download url.</summary>
+        /// <param name="plugin">The plugin value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: plugin.</exception>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public string ResolveDownloadUrl(
             clsPluginDefinition plugin)
         {
@@ -338,6 +370,9 @@ namespace Odyssey.Classes.Systems.PluginSystem
                 "for " + owner + "/" + repository + ".");
         }
 
+        /// <summary>Evaluates the IsGithubRepositoryUrl predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="urlText">The url text value.</param>
+        /// <returns>The value of <c>TryParseGithubRepository( urlText, out owner, out repository)</c>.</returns>
         public bool IsGithubRepositoryUrl(string urlText)
         {
             string owner;
@@ -349,6 +384,11 @@ namespace Odyssey.Classes.Systems.PluginSystem
                 out repository);
         }
 
+        /// <summary>Attempts to parse github repository.</summary>
+        /// <param name="urlText">The url text value.</param>
+        /// <param name="owner">Receives owner when the operation returns; inspect the result before using this value.</param>
+        /// <param name="repository">Receives repository when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TryParseGithubRepository(
             string urlText,
             out string owner,
@@ -409,6 +449,10 @@ namespace Odyssey.Classes.Systems.PluginSystem
                    repository.Length > 0;
         }
 
+        /// <summary>Attempts to get github release asset url.</summary>
+        /// <param name="apiUrl">The api url value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="InvalidDataException">An explicit check fails: Invalid GitHub release metadata..</exception>
         private string TryGetGithubReleaseAssetUrl(
             string apiUrl)
         {
@@ -555,6 +599,10 @@ namespace Odyssey.Classes.Systems.PluginSystem
 
         #region HTTP Download Services
 
+        /// <summary>Creates request.</summary>
+        /// <param name="uri">The uri value.</param>
+        /// <param name="accept">The accept value.</param>
+        /// <returns>The value of <c>request</c>.</returns>
         private HttpWebRequest CreateRequest(
             Uri uri,
             string accept)
@@ -643,6 +691,11 @@ namespace Odyssey.Classes.Systems.PluginSystem
                 "Maximum HTTP redirects exceeded.");
         }
 
+        /// <summary>Downloads string.</summary>
+        /// <param name="urlText">The url text value.</param>
+        /// <returns>The value of <c>Encoding.UTF8.GetString( buffer.ToArray())</c>.</returns>
+        /// <exception cref="IOException">An explicit check fails: The server returned no response stream..</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: Release metadata is too large..</exception>
         private string DownloadString(string urlText)
         {
             Uri uri = CreateDownloadUri(urlText);
@@ -687,6 +740,12 @@ namespace Odyssey.Classes.Systems.PluginSystem
             }
         }
 
+        /// <summary>Downloads file streamed.</summary>
+        /// <param name="downloadUri">The download uri value.</param>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <exception cref="InvalidDataException">An explicit check fails: The plugin package exceeds the download limit.; The download exceeded its size limit..</exception>
+        /// <exception cref="IOException">An explicit check fails: The server returned no download stream..</exception>
+        /// <exception cref="EndOfStreamException">An explicit check fails: The downloaded package is incomplete..</exception>
         private void DownloadFileStreamed(
             Uri downloadUri,
             string outputPath)
@@ -790,6 +849,10 @@ namespace Odyssey.Classes.Systems.PluginSystem
 
         #region Download Progress
 
+        /// <summary>Calculates download progress.</summary>
+        /// <param name="receivedBytes">The received bytes value.</param>
+        /// <param name="totalBytes">The total bytes value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static int CalculateDownloadProgress(
             long receivedBytes,
             long totalBytes)
@@ -807,6 +870,10 @@ namespace Odyssey.Classes.Systems.PluginSystem
                 fraction * 50.0);
         }
 
+        /// <summary>Performs the report download progress operation.</summary>
+        /// <param name="receivedBytes">The received bytes value.</param>
+        /// <param name="totalBytes">The total bytes value.</param>
+        /// <param name="progress">The callback receiving progress updates.</param>
         private void ReportDownloadProgress(
             long receivedBytes,
             long totalBytes,
@@ -841,6 +908,9 @@ namespace Odyssey.Classes.Systems.PluginSystem
             }
         }
 
+        /// <summary>Performs the report progress operation.</summary>
+        /// <param name="status">The status value.</param>
+        /// <param name="progress">The callback receiving progress updates.</param>
         private void ReportProgress(
             string status,
             int progress)
@@ -859,6 +929,9 @@ namespace Odyssey.Classes.Systems.PluginSystem
             }
         }
 
+        /// <summary>Formats bytes.</summary>
+        /// <param name="byteCount">The byte count value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string FormatBytes(long byteCount)
         {
             double value = byteCount;
@@ -892,6 +965,9 @@ namespace Odyssey.Classes.Systems.PluginSystem
 
         #region Archive Validation
 
+        /// <summary>Evaluates the IsSupportedArchiveExtension predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="extension">The extension value.</param>
+        /// <returns>The value of <c>extension == ".zip" || extension == ".7z" || extension == ".rar"</c>.</returns>
         public static bool IsSupportedArchiveExtension(
             string extension)
         {
@@ -904,6 +980,9 @@ namespace Odyssey.Classes.Systems.PluginSystem
                    extension == ".rar";
         }
 
+        /// <summary>Performs the detect archive extension operation.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string DetectArchiveExtension(
             string filePath)
         {
@@ -984,12 +1063,18 @@ namespace Odyssey.Classes.Systems.PluginSystem
             return "";
         }
 
+        /// <summary>Evaluates the IsSupportedPluginPackage predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>DetectArchiveExtension(filePath).Length &gt; 0</c>.</returns>
         public static bool IsSupportedPluginPackage(
             string filePath)
         {
             return DetectArchiveExtension(filePath).Length > 0;
         }
 
+        /// <summary>Evaluates the IsZipFile predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>DetectArchiveExtension(filePath) == ".zip"</c>.</returns>
         public static bool IsZipFile(string filePath)
         {
             return DetectArchiveExtension(filePath) == ".zip";
@@ -999,6 +1084,9 @@ namespace Odyssey.Classes.Systems.PluginSystem
 
         #region Package Hash Verification
 
+        /// <summary>Calculates sha256.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public static string CalculateSHA256(string filePath)
         {
             using (SHA256 algorithm = SHA256.Create())
@@ -1023,6 +1111,11 @@ namespace Odyssey.Classes.Systems.PluginSystem
             }
         }
 
+        /// <summary>Validates package hash.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="expectedHash">The expected hash value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A valid SHA-256 hash is required..</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: Plugin package SHA-256 verification failed..</exception>
         public static void ValidatePackageHash(
             string filePath,
             string expectedHash)
@@ -1057,6 +1150,7 @@ namespace Odyssey.Classes.Systems.PluginSystem
 
         #region Security and Filename Utilities
 
+        /// <summary>Configures secure protocol.</summary>
         public static void ConfigureSecureProtocol()
         {
             // TLS 1.2 numeric constant for compatibility with
@@ -1069,6 +1163,11 @@ namespace Odyssey.Classes.Systems.PluginSystem
                 (SecurityProtocolType)3072;
         }
 
+        /// <summary>Creates download uri.</summary>
+        /// <param name="urlText">The url text value.</param>
+        /// <returns>The value of <c>uri</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: Invalid plugin download URL..</exception>
+        /// <exception cref="InvalidOperationException">An explicit check fails: Plugin downloads require HTTPS..</exception>
         private static Uri CreateDownloadUri(string urlText)
         {
             Uri uri;
@@ -1098,6 +1197,9 @@ namespace Odyssey.Classes.Systems.PluginSystem
             return uri;
         }
 
+        /// <summary>Performs the sanitize file name operation.</summary>
+        /// <param name="filename">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>filename</c>.</returns>
         private static string SanitizeFileName(string filename)
         {
             filename = Path.GetFileName(filename ?? "");

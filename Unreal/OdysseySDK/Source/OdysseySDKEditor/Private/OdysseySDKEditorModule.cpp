@@ -1,3 +1,8 @@
+// Odyssey Unreal adapter: OdysseySDKEditorModule.cpp
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under GNU GPL version 3 only; see LICENSE. No warranty.
+
 #include "Modules/ModuleManager.h"
 #include "Framework/Docking/TabManager.h"
 #include "SOdysseyPanel.h"
@@ -7,6 +12,7 @@
 class FOdysseySDKEditorModule : public IModuleInterface
 {
 public:
+    /** Registers the Odyssey editor tab and tool-menu startup callback. */
     virtual void StartupModule() override
     {
         if (IsRunningCommandlet()) return;
@@ -15,14 +21,17 @@ public:
         })).SetDisplayName(FText::FromString(TEXT("Odyssey SDK"))).SetMenuType(ETabSpawnerMenuType::Hidden);
         UToolMenus::RegisterStartupCallback(FSimpleMulticastDelegate::FDelegate::CreateRaw(this, &FOdysseySDKEditorModule::RegisterMenu));
     }
+    /** Unregisters editor menus and the tab spawner during module shutdown. */
     virtual void ShutdownModule() override
     {
         UToolMenus::UnRegisterStartupCallback(this);
         UToolMenus::UnregisterOwner(this);
         FGlobalTabmanager::Get()->UnregisterNomadTabSpawner(TEXT("OdysseySDK"));
     }
+    /** Disables dynamic module reload; restart the editor after rebuilding the plugin. */
     virtual bool SupportsDynamicReloading() override { return false; }
 private:
+    /** Adds the Odyssey SDK entry to the editor Tools menu. */
     void RegisterMenu()
     {
         FToolMenuOwnerScoped Owner(this);

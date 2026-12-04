@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsErrorManager.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 using System.Text;
 using System.Collections.Generic;
@@ -8,41 +16,55 @@ using System.Threading.Tasks;
 
 namespace Odyssey.Classes.Systems.ErrorSystem
 {
+    /// <summary>Provides error manager functionality in the Odyssey.Classes.Systems.ErrorSystem namespace.</summary>
     public static class clsErrorManager
     {
         #region Constants
 
+        /// <summary>Stores the default maximum history.</summary>
         public const int DefaultMaximumHistory = 100;
 
         #endregion
 
         #region Fields
 
+        /// <summary>Stores the synchronization root.</summary>
         private static readonly object synchronizationRoot =
             new object();
 
+        /// <summary>Stores the history.</summary>
         private static readonly List<ErrorReport> history =
             new List<ErrorReport>();
 
+        /// <summary>Stores the logger.</summary>
         private static clsErrorLogger logger;
 
+        /// <summary>Stores the initialized.</summary>
         private static bool initialized;
 
+        /// <summary>Stores the global handlers registered.</summary>
         private static bool globalHandlersRegistered;
 
+        /// <summary>Stores the maximum history.</summary>
         private static int maximumHistory =
             DefaultMaximumHistory;
 
+        /// <summary>Stores the total reported.</summary>
         private static long totalReported;
 
+        /// <summary>Stores the total unhandled.</summary>
         private static long totalUnhandled;
 
+        /// <summary>Stores the total critical.</summary>
         private static long totalCritical;
 
+        /// <summary>Stores the total fatal.</summary>
         private static long totalFatal;
 
+        /// <summary>Stores the last report.</summary>
         private static ErrorReport lastReport;
 
+        /// <summary>Stores the reporting exception.</summary>
         [ThreadStatic]
         private static bool reportingException;
 
@@ -50,15 +72,19 @@ namespace Odyssey.Classes.Systems.ErrorSystem
 
         #region Events
 
+        /// <summary>Notifies subscribers about the error reported.</summary>
         public static event EventHandler<ErrorReportEventArgs>
             ErrorReported;
 
+        /// <summary>Notifies subscribers about the critical error reported.</summary>
         public static event EventHandler<ErrorReportEventArgs>
             CriticalErrorReported;
 
+        /// <summary>Notifies subscribers about the fatal error reported.</summary>
         public static event EventHandler<ErrorReportEventArgs>
             FatalErrorReported;
 
+        /// <summary>Notifies subscribers about the unhandled error reported.</summary>
         public static event EventHandler<ErrorReportEventArgs>
             UnhandledErrorReported;
 
@@ -66,6 +92,7 @@ namespace Odyssey.Classes.Systems.ErrorSystem
 
         #region Properties
 
+        /// <summary>Gets whether the initialized condition holds. Detailed conditions are not yet documented.</summary>
         public static bool IsInitialized
         {
             get
@@ -77,6 +104,7 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             }
         }
 
+        /// <summary>Gets the global handlers registered.</summary>
         public static bool GlobalHandlersRegistered
         {
             get
@@ -88,18 +116,21 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             }
         }
 
+        /// <summary>Gets or sets the automatic logging.</summary>
         public static bool AutomaticLogging
         {
             get;
             set;
         }
 
+        /// <summary>Gets or sets the observe unobserved task exceptions.</summary>
         public static bool ObserveUnobservedTaskExceptions
         {
             get;
             set;
         }
 
+        /// <summary>Gets the logger.</summary>
         public static clsErrorLogger Logger
         {
             get
@@ -113,6 +144,7 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             }
         }
 
+        /// <summary>Gets or sets the maximum history.</summary>
         public static int MaximumHistory
         {
             get
@@ -138,6 +170,7 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             }
         }
 
+        /// <summary>Gets the history count.</summary>
         public static int HistoryCount
         {
             get
@@ -149,6 +182,7 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             }
         }
 
+        /// <summary>Gets the last report.</summary>
         public static ErrorReport LastReport
         {
             get
@@ -160,6 +194,7 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             }
         }
 
+        /// <summary>Gets the total reported.</summary>
         public static long TotalReported
         {
             get
@@ -169,6 +204,7 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             }
         }
 
+        /// <summary>Gets the total unhandled.</summary>
         public static long TotalUnhandled
         {
             get
@@ -178,6 +214,7 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             }
         }
 
+        /// <summary>Gets the total critical.</summary>
         public static long TotalCritical
         {
             get
@@ -187,6 +224,7 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             }
         }
 
+        /// <summary>Gets the total fatal.</summary>
         public static long TotalFatal
         {
             get
@@ -200,6 +238,7 @@ namespace Odyssey.Classes.Systems.ErrorSystem
 
         #region Constructors
 
+        /// <summary>Initializes shared state for <c>clsErrorManager</c>.</summary>
         static clsErrorManager()
         {
             AutomaticLogging = true;
@@ -211,6 +250,7 @@ namespace Odyssey.Classes.Systems.ErrorSystem
 
         #region Initialisation System
 
+        /// <summary>Initializes the current object.</summary>
         public static void Initialize()
         {
             Initialize(
@@ -218,6 +258,8 @@ namespace Odyssey.Classes.Systems.ErrorSystem
                 false);
         }
 
+        /// <summary>Initializes the current object.</summary>
+        /// <param name="registerGlobalHandlers">The register global handlers value.</param>
         public static void Initialize(
             bool registerGlobalHandlers)
         {
@@ -226,6 +268,9 @@ namespace Odyssey.Classes.Systems.ErrorSystem
                 registerGlobalHandlers);
         }
 
+        /// <summary>Initializes the current object.</summary>
+        /// <param name="logDirectory">The log directory value.</param>
+        /// <param name="registerGlobalHandlers">The register global handlers value.</param>
         public static void Initialize(
             string logDirectory,
             bool registerGlobalHandlers)
@@ -250,6 +295,7 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             }
         }
 
+        /// <summary>Checks initialized.</summary>
         private static void EnsureInitialized()
         {
             lock (synchronizationRoot)
@@ -264,6 +310,7 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             }
         }
 
+        /// <summary>Performs the shutdown operation.</summary>
         public static void Shutdown()
         {
             lock (synchronizationRoot)
@@ -280,6 +327,7 @@ namespace Odyssey.Classes.Systems.ErrorSystem
 
         #region Global Exception Handler System
 
+        /// <summary>Registers global exception handlers.</summary>
         public static void RegisterGlobalExceptionHandlers()
         {
             EnsureInitialized();
@@ -299,6 +347,7 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             }
         }
 
+        /// <summary>Unregisters global exception handlers.</summary>
         public static void UnregisterGlobalExceptionHandlers()
         {
             lock (synchronizationRoot)
@@ -316,6 +365,9 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             }
         }
 
+        /// <summary>Performs the on unhandled exception operation.</summary>
+        /// <param name="sender">The object that raised the event.</param>
+        /// <param name="arguments">The arguments value.</param>
         private static void OnUnhandledException(
             object sender,
             UnhandledExceptionEventArgs arguments)
@@ -346,6 +398,9 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             }
         }
 
+        /// <summary>Performs the on unobserved task exception operation.</summary>
+        /// <param name="sender">The object that raised the event.</param>
+        /// <param name="arguments">The arguments value.</param>
         private static void OnUnobservedTaskException(
             object sender,
             UnobservedTaskExceptionEventArgs arguments)
@@ -375,6 +430,9 @@ namespace Odyssey.Classes.Systems.ErrorSystem
 
         #region Exception Reporting System
 
+        /// <summary>Performs the report exception operation.</summary>
+        /// <param name="exception">The exception value.</param>
+        /// <returns>The resulting <c>ErrorReport</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static ErrorReport ReportException(
             Exception exception)
         {
@@ -386,6 +444,11 @@ namespace Odyssey.Classes.Systems.ErrorSystem
                 string.Empty);
         }
 
+        /// <summary>Performs the report exception operation.</summary>
+        /// <param name="exception">The exception value.</param>
+        /// <param name="subsystem">The subsystem value.</param>
+        /// <param name="operation">The operation value.</param>
+        /// <returns>The resulting <c>ErrorReport</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static ErrorReport ReportException(
             Exception exception,
             string subsystem,
@@ -399,6 +462,10 @@ namespace Odyssey.Classes.Systems.ErrorSystem
                 operation);
         }
 
+        /// <summary>Performs the report exception operation.</summary>
+        /// <param name="exception">The exception value.</param>
+        /// <param name="isTerminating">The is terminating value.</param>
+        /// <returns>The resulting <c>ErrorReport</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static ErrorReport ReportException(
             Exception exception,
             bool isTerminating)
@@ -411,6 +478,13 @@ namespace Odyssey.Classes.Systems.ErrorSystem
                 string.Empty);
         }
 
+        /// <summary>Performs the report exception operation.</summary>
+        /// <param name="exception">The exception value.</param>
+        /// <param name="isTerminating">The is terminating value.</param>
+        /// <param name="isUnhandled">The is unhandled value.</param>
+        /// <param name="subsystem">The subsystem value.</param>
+        /// <param name="operation">The operation value.</param>
+        /// <returns>The resulting <c>ErrorReport</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static ErrorReport ReportException(
             Exception exception,
             bool isTerminating,
@@ -462,6 +536,14 @@ namespace Odyssey.Classes.Systems.ErrorSystem
 
         #region Explicit Message Reporting System
 
+        /// <summary>Performs the report message operation.</summary>
+        /// <param name="message">The message value.</param>
+        /// <param name="severity">The severity value.</param>
+        /// <param name="subsystem">The subsystem value.</param>
+        /// <param name="operation">The operation value.</param>
+        /// <returns>The resulting <c>ErrorReport</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: A diagnostic message is required..</exception>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: severity.</exception>
         public static ErrorReport ReportMessage(
             string message,
             ErrorSeverity severity,
@@ -554,6 +636,11 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             }
         }
 
+        /// <summary>Performs the report warning operation.</summary>
+        /// <param name="message">The message value.</param>
+        /// <param name="subsystem">The subsystem value.</param>
+        /// <param name="operation">The operation value.</param>
+        /// <returns>The resulting <c>ErrorReport</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static ErrorReport ReportWarning(
             string message,
             string subsystem,
@@ -566,6 +653,11 @@ namespace Odyssey.Classes.Systems.ErrorSystem
                 operation);
         }
 
+        /// <summary>Performs the report information operation.</summary>
+        /// <param name="message">The message value.</param>
+        /// <param name="subsystem">The subsystem value.</param>
+        /// <param name="operation">The operation value.</param>
+        /// <returns>The resulting <c>ErrorReport</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static ErrorReport ReportInformation(
             string message,
             string subsystem,
@@ -582,6 +674,8 @@ namespace Odyssey.Classes.Systems.ErrorSystem
 
         #region Report Publication System
 
+        /// <summary>Performs the publish report operation.</summary>
+        /// <param name="report">The report value.</param>
         private static void PublishReport(
             ErrorReport report)
         {
@@ -650,6 +744,8 @@ namespace Odyssey.Classes.Systems.ErrorSystem
 
         #region Event Publication System
 
+        /// <summary>Performs the raise report events operation.</summary>
+        /// <param name="report">The report value.</param>
         private static void RaiseReportEvents(
             ErrorReport report)
         {
@@ -682,6 +778,9 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             }
         }
 
+        /// <summary>Performs the invoke event handlers operation.</summary>
+        /// <param name="handlers">The handlers value.</param>
+        /// <param name="arguments">The arguments value.</param>
         private static void InvokeEventHandlers(
             EventHandler<ErrorReportEventArgs> handlers,
             ErrorReportEventArgs arguments)
@@ -715,6 +814,7 @@ namespace Odyssey.Classes.Systems.ErrorSystem
 
         #region Error History System
 
+        /// <summary>Performs the trim history operation.</summary>
         private static void TrimHistory()
         {
             int excess =
@@ -728,6 +828,8 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             }
         }
 
+        /// <summary>Gets history.</summary>
+        /// <returns>The value of <c>history.ToArray()</c>.</returns>
         public static ErrorReport[] GetHistory()
         {
             lock (synchronizationRoot)
@@ -736,6 +838,9 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             }
         }
 
+        /// <summary>Gets history.</summary>
+        /// <param name="minimumSeverity">The minimum severity value.</param>
+        /// <returns>The value of <c>results.ToArray()</c>.</returns>
         public static ErrorReport[] GetHistory(
             ErrorSeverity minimumSeverity)
         {
@@ -754,6 +859,9 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             return results.ToArray();
         }
 
+        /// <summary>Gets subsystem history.</summary>
+        /// <param name="subsystem">The subsystem value.</param>
+        /// <returns>The value of <c>results.ToArray()</c>.</returns>
         public static ErrorReport[] GetSubsystemHistory(
             string subsystem)
         {
@@ -777,6 +885,9 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             return results.ToArray();
         }
 
+        /// <summary>Gets report.</summary>
+        /// <param name="reportID">The report id value.</param>
+        /// <returns>The resulting <c>ErrorReport</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static ErrorReport GetReport(
             Guid reportID)
         {
@@ -796,6 +907,7 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             return null;
         }
 
+        /// <summary>Clears history.</summary>
         public static void ClearHistory()
         {
             lock (synchronizationRoot)
@@ -806,6 +918,7 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             }
         }
 
+        /// <summary>Resets statistics.</summary>
         public static void ResetStatistics()
         {
             Interlocked.Exchange(
@@ -829,6 +942,8 @@ namespace Odyssey.Classes.Systems.ErrorSystem
 
         #region Emergency Diagnostic System
 
+        /// <summary>Writes emergency diagnostic.</summary>
+        /// <param name="exception">The exception value.</param>
         private static void WriteEmergencyDiagnostic(
             Exception exception)
         {
@@ -846,6 +961,8 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             }
         }
 
+        /// <summary>Writes emergency message.</summary>
+        /// <param name="message">The message value.</param>
         private static void WriteEmergencyMessage(
             string message)
         {
@@ -872,6 +989,8 @@ namespace Odyssey.Classes.Systems.ErrorSystem
 
         #region Information System
 
+        /// <summary>Gets information.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public static string GetInformation()
         {
             StringBuilder builder =

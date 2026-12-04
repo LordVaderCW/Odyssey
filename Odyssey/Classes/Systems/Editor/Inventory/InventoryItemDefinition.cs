@@ -1,11 +1,21 @@
-﻿using System;
+// Odyssey SDK: InventoryItemDefinition.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 
 namespace Odyssey.Classes.Systems.Editor.Inventory
 {
+    /// <summary>Provides inventory item definition functionality in the Odyssey.Classes.Systems.Editor.Inventory namespace.</summary>
     public sealed class InventoryItemDefinition
     {
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>InventoryItemDefinition</c>.</summary>
         public InventoryItemDefinition()
         {
             this.Name = string.Empty;
@@ -17,6 +27,14 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             this.EquipmentSlots = InventorySlot.None;
         }
 
+        /// <summary>Initializes a new instance of <c>InventoryItemDefinition</c>.</summary>
+        /// <param name="name">The name value.</param>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="baseItemIndex">The base item index value.</param>
+        /// <param name="baseItemName">The base item name value.</param>
+        /// <param name="categoryIndex">The category index value.</param>
+        /// <param name="categoryName">The category name value.</param>
+        /// <param name="equipmentSlots">The equipment slots value.</param>
         public InventoryItemDefinition(
             string name,
             string resRef,
@@ -40,48 +58,56 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
 
         #region Public Properties
 
+        /// <summary>Gets or sets the name.</summary>
         public string Name
         {
             get;
             set;
         }
 
+        /// <summary>Gets or sets the res ref.</summary>
         public string ResRef
         {
             get;
             set;
         }
 
+        /// <summary>Gets or sets the base item index.</summary>
         public int BaseItemIndex
         {
             get;
             set;
         }
 
+        /// <summary>Gets or sets the base item name.</summary>
         public string BaseItemName
         {
             get;
             set;
         }
 
+        /// <summary>Gets or sets the category index.</summary>
         public int CategoryIndex
         {
             get;
             set;
         }
 
+        /// <summary>Gets or sets the category name.</summary>
         public string CategoryName
         {
             get;
             set;
         }
 
+        /// <summary>Gets or sets the equipment slots.</summary>
         public InventorySlot EquipmentSlots
         {
             get;
             set;
         }
 
+        /// <summary>Gets whether the equippable condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsEquippable
         {
             get
@@ -95,6 +121,9 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
 
         #region Equipment Compatibility
 
+        /// <summary>Evaluates the CanEquip predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="slot">The slot value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool CanEquip(InventorySlot slot)
         {
             // Preserve the original editor's exact slot-mask
@@ -155,6 +184,8 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
 
         #region Copying
 
+        /// <summary>Copies the current object.</summary>
+        /// <returns>The resulting <c>InventoryItemDefinition</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public InventoryItemDefinition Copy()
         {
             return new InventoryItemDefinition(
@@ -171,6 +202,8 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
 
         #region Overrides
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>this.Name + &quot; (&quot; + this.ResRef + &quot;)&quot;</c>.</returns>
         public override string ToString()
         {
             return this.Name +

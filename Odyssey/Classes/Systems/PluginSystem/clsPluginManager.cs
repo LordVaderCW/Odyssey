@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsPluginManager.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 using System.Text;
 using System.Xml;
@@ -18,17 +26,23 @@ namespace Odyssey.Classes.Systems.PluginSystem
     {
         #region Fields
 
+        /// <summary>Stores the plugins root.</summary>
         private readonly string _pluginsRoot;
+        /// <summary>Stores the installed plugins path.</summary>
         private readonly string _installedPluginsPath;
+        /// <summary>Stores the available plugins path.</summary>
         private readonly string _availablePluginsPath;
 
+        /// <summary>Stores the plugins.</summary>
         private readonly List<clsPluginDefinition> _plugins;
+        /// <summary>Stores the available plugins.</summary>
         private readonly List<clsPluginDefinition> _availablePlugins;
 
         #endregion
 
         #region Events
 
+        /// <summary>Notifies subscribers about the progress changed.</summary>
         public event EventHandler<clsPluginProgressEventArgs>
             ProgressChanged;
 
@@ -36,6 +50,7 @@ namespace Odyssey.Classes.Systems.PluginSystem
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>clsPluginManager</c>.</summary>
         public clsPluginManager()
             : this(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory,
@@ -43,6 +58,9 @@ namespace Odyssey.Classes.Systems.PluginSystem
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsPluginManager</c>.</summary>
+        /// <param name="pluginsRoot">The plugins root value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A plugin root directory is required..</exception>
         public clsPluginManager(string pluginsRoot)
         {
             if (String.IsNullOrWhiteSpace(pluginsRoot))
@@ -72,36 +90,43 @@ namespace Odyssey.Classes.Systems.PluginSystem
 
         #region Properties
 
+        /// <summary>Gets the plugins root.</summary>
         public string PluginsRoot
         {
             get { return _pluginsRoot; }
         }
 
+        /// <summary>Gets the installed plugins path.</summary>
         public string InstalledPluginsPath
         {
             get { return _installedPluginsPath; }
         }
 
+        /// <summary>Gets the available plugins path.</summary>
         public string AvailablePluginsPath
         {
             get { return _availablePluginsPath; }
         }
 
+        /// <summary>Gets the plugins.</summary>
         public List<clsPluginDefinition> Plugins
         {
             get { return _plugins; }
         }
 
+        /// <summary>Gets the available plugins.</summary>
         public List<clsPluginDefinition> AvailablePlugins
         {
             get { return _availablePlugins; }
         }
 
+        /// <summary>Gets the installed plugin count.</summary>
         public int InstalledPluginCount
         {
             get { return _plugins.Count; }
         }
 
+        /// <summary>Gets the available plugin count.</summary>
         public int AvailablePluginCount
         {
             get { return _availablePlugins.Count; }
@@ -123,6 +148,8 @@ namespace Odyssey.Classes.Systems.PluginSystem
             CreateLibraryIfMissing(_availablePluginsPath);
         }
 
+        /// <summary>Creates library if missing.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         private static void CreateLibraryIfMissing(
             string filePath)
         {
@@ -163,6 +190,8 @@ namespace Odyssey.Classes.Systems.PluginSystem
 
         #region Installed Plugin Loading
 
+        /// <summary>Loads plugins.</summary>
+        /// <exception cref="FileNotFoundException">An explicit check fails: Installed plugin manifest was not found..</exception>
         public void LoadPlugins()
         {
             EnsurePluginsRootExists();
@@ -207,6 +236,11 @@ namespace Odyssey.Classes.Systems.PluginSystem
             _plugins.AddRange(loaded);
         }
 
+        /// <summary>Loads installed plugin record.</summary>
+        /// <param name="installedNode">The installed node value.</param>
+        /// <returns>The value of <c>plugin</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: installedNode.</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: An installed plugin has no directory..</exception>
         public clsPluginDefinition LoadInstalledPluginRecord(
             XmlNode installedNode)
         {
@@ -270,6 +304,7 @@ namespace Odyssey.Classes.Systems.PluginSystem
 
         #region Available Plugin Loading
 
+        /// <summary>Loads available plugins.</summary>
         public void LoadAvailablePlugins()
         {
             EnsurePluginsRootExists();
@@ -339,6 +374,9 @@ namespace Odyssey.Classes.Systems.PluginSystem
 
         #region Plugin Manifest Loading
 
+        /// <summary>Loads plugin definition.</summary>
+        /// <param name="pluginXmlPath">The plugin xml path value.</param>
+        /// <returns>The value of <c>LoadPluginDefinition( pluginXmlPath, null)</c>.</returns>
         public clsPluginDefinition LoadPluginDefinition(
             string pluginXmlPath)
         {
@@ -347,6 +385,12 @@ namespace Odyssey.Classes.Systems.PluginSystem
                 null);
         }
 
+        /// <summary>Loads plugin definition.</summary>
+        /// <param name="pluginXmlPath">The plugin xml path value.</param>
+        /// <param name="installedRecord">The installed record value.</param>
+        /// <returns>The value of <c>plugin</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: pluginXmlPath.</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: Invalid plugin manifest. Missing Plugin root..</exception>
         public clsPluginDefinition LoadPluginDefinition(
             string pluginXmlPath,
             clsPluginDefinition installedRecord)
@@ -504,6 +548,9 @@ namespace Odyssey.Classes.Systems.PluginSystem
             return plugin;
         }
 
+        /// <summary>Loads plugin handles.</summary>
+        /// <param name="plugin">The plugin value.</param>
+        /// <param name="pluginNode">The plugin node value.</param>
         private static void LoadPluginHandles(
             clsPluginDefinition plugin,
             XmlNode pluginNode)
@@ -544,6 +591,9 @@ namespace Odyssey.Classes.Systems.PluginSystem
             }
         }
 
+        /// <summary>Loads plugin files.</summary>
+        /// <param name="plugin">The plugin value.</param>
+        /// <param name="pluginNode">The plugin node value.</param>
         private static void LoadPluginFiles(
             clsPluginDefinition plugin,
             XmlNode pluginNode)
@@ -590,6 +640,9 @@ namespace Odyssey.Classes.Systems.PluginSystem
 
         #region Plugin Validation
 
+        /// <summary>Validates plugin files.</summary>
+        /// <param name="plugin">The plugin value.</param>
+        /// <returns>The value of <c>plugin != null &amp;&amp; GetMissingRequiredFiles(plugin).Count == 0</c>.</returns>
         public bool ValidatePluginFiles(
             clsPluginDefinition plugin)
         {
@@ -597,6 +650,10 @@ namespace Odyssey.Classes.Systems.PluginSystem
                    GetMissingRequiredFiles(plugin).Count == 0;
         }
 
+        /// <summary>Gets missing required files.</summary>
+        /// <param name="plugin">The plugin value.</param>
+        /// <returns>The value of <c>missing</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: plugin.</exception>
         public List<string> GetMissingRequiredFiles(
             clsPluginDefinition plugin)
         {
@@ -622,6 +679,10 @@ namespace Odyssey.Classes.Systems.PluginSystem
             return missing;
         }
 
+        /// <summary>Gets missing optional files.</summary>
+        /// <param name="plugin">The plugin value.</param>
+        /// <returns>The value of <c>missing</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: plugin.</exception>
         public List<string> GetMissingOptionalFiles(
             clsPluginDefinition plugin)
         {
@@ -651,6 +712,9 @@ namespace Odyssey.Classes.Systems.PluginSystem
 
         #region Plugin Discovery
 
+        /// <summary>Finds plugin by id.</summary>
+        /// <param name="id">The id value.</param>
+        /// <returns>The resulting <c>clsPluginDefinition</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public clsPluginDefinition FindPluginById(string id)
         {
             foreach (clsPluginDefinition plugin in _plugins)
@@ -667,6 +731,9 @@ namespace Odyssey.Classes.Systems.PluginSystem
             return null;
         }
 
+        /// <summary>Finds available plugin by id.</summary>
+        /// <param name="id">The id value.</param>
+        /// <returns>The resulting <c>clsPluginDefinition</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public clsPluginDefinition FindAvailablePluginById(
             string id)
         {
@@ -685,6 +752,10 @@ namespace Odyssey.Classes.Systems.PluginSystem
             return null;
         }
 
+        /// <summary>Finds plugin for resource.</summary>
+        /// <param name="extensionValue">The resource extension.</param>
+        /// <param name="actionValue">The resource operation name.</param>
+        /// <returns>The resulting <c>clsPluginDefinition</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public clsPluginDefinition FindPluginForResource(
             string extensionValue,
             string actionValue)
@@ -703,6 +774,10 @@ namespace Odyssey.Classes.Systems.PluginSystem
             return null;
         }
 
+        /// <summary>Finds plugins for resource.</summary>
+        /// <param name="extensionValue">The resource extension.</param>
+        /// <param name="actionValue">The resource operation name.</param>
+        /// <returns>The value of <c>result</c>.</returns>
         public List<clsPluginDefinition> FindPluginsForResource(
             string extensionValue,
             string actionValue)
@@ -724,11 +799,18 @@ namespace Odyssey.Classes.Systems.PluginSystem
             return result;
         }
 
+        /// <summary>Evaluates the IsPluginInstalled predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="id">The id value.</param>
+        /// <returns>The value of <c>FindPluginById(id) != null</c>.</returns>
         public bool IsPluginInstalled(string id)
         {
             return FindPluginById(id) != null;
         }
 
+        /// <summary>Evaluates the SupportsResource predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="extensionValue">The resource extension.</param>
+        /// <param name="actionValue">The resource operation name.</param>
+        /// <returns>The value of <c>FindPluginForResource( extensionValue, actionValue) != null</c>.</returns>
         public bool SupportsResource(
             string extensionValue,
             string actionValue)
@@ -742,6 +824,12 @@ namespace Odyssey.Classes.Systems.PluginSystem
 
         #region NWScript Integration
 
+        /// <summary>Gets nw script path.</summary>
+        /// <param name="plugin">The plugin value.</param>
+        /// <param name="gameNumber">The game number value.</param>
+        /// <returns>The value of <c>Path.Combine( plugin.ToolsDirectory, filename)</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: plugin.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: gameNumber.</exception>
         public string GetNWScriptPath(
             clsPluginDefinition plugin,
             int gameNumber)
@@ -777,12 +865,22 @@ namespace Odyssey.Classes.Systems.PluginSystem
 
         #region Plugin Command Configuration
 
+        /// <summary>Loads plugin command.</summary>
+        /// <param name="plugin">The plugin value.</param>
+        /// <returns>The value of <c>LoadPluginCommand(plugin, &quot;Command&quot;)</c>.</returns>
         public clsPluginCommand LoadPluginCommand(
             clsPluginDefinition plugin)
         {
             return LoadPluginCommand(plugin, "Command");
         }
 
+        /// <summary>Loads plugin command.</summary>
+        /// <param name="plugin">The plugin value.</param>
+        /// <param name="sectionName">The section name value.</param>
+        /// <returns>The value of <c>command</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: plugin.</exception>
+        /// <exception cref="FileNotFoundException">An explicit check fails: Plugin command configuration was not found..</exception>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         public clsPluginCommand LoadPluginCommand(
             clsPluginDefinition plugin,
             string sectionName)
@@ -892,6 +990,10 @@ namespace Odyssey.Classes.Systems.PluginSystem
             return command;
         }
 
+        /// <summary>Evaluates the HasCommandSection predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="plugin">The plugin value.</param>
+        /// <param name="sectionName">The section name value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool HasCommandSection(
             clsPluginDefinition plugin,
             string sectionName)
@@ -908,6 +1010,12 @@ namespace Odyssey.Classes.Systems.PluginSystem
                 sectionName).Count > 0;
         }
 
+        /// <summary>Resolves command section for action.</summary>
+        /// <param name="plugin">The plugin value.</param>
+        /// <param name="extensionValue">The resource extension.</param>
+        /// <param name="actionValue">The resource operation name.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         private static string ResolveCommandSectionForAction(
             clsPluginDefinition plugin,
             string extensionValue,
@@ -934,6 +1042,12 @@ namespace Odyssey.Classes.Systems.PluginSystem
 
         #region Plugin Execution
 
+        /// <summary>Executes plugin command.</summary>
+        /// <param name="plugin">The plugin value.</param>
+        /// <param name="commandSection">The command section value.</param>
+        /// <param name="extraArguments">The extra arguments value. The default is &quot;&quot;.</param>
+        /// <param name="forceNoWait">The force no wait value. The default is false.</param>
+        /// <returns>The resulting <c>clsPluginExecutionResult</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public clsPluginExecutionResult ExecutePluginCommand(
             clsPluginDefinition plugin,
             string commandSection,
@@ -956,6 +1070,17 @@ namespace Odyssey.Classes.Systems.PluginSystem
                 forceNoWait);
         }
 
+        /// <summary>Executes plugin.</summary>
+        /// <param name="plugin">The plugin value.</param>
+        /// <param name="inputPath">The path of the input file to read.</param>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="gameNumber">The game number value.</param>
+        /// <param name="filename">The file-system path used by this operation.</param>
+        /// <param name="resref">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="extensionValue">The resource extension.</param>
+        /// <param name="actionValue">The resource operation name. The default is &quot;&quot;.</param>
+        /// <param name="extraArguments">The extra arguments value. The default is &quot;&quot;.</param>
+        /// <returns>The resulting <c>clsPluginExecutionResult</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public clsPluginExecutionResult ExecutePlugin(
             clsPluginDefinition plugin,
             string inputPath,
@@ -985,6 +1110,16 @@ namespace Odyssey.Classes.Systems.PluginSystem
         /// Executes a plugin on a background task without
         /// introducing a Windows Forms dependency.
         /// </summary>
+        /// <param name="plugin">The plugin value.</param>
+        /// <param name="inputPath">The path of the input file to read.</param>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="gameNumber">The game number value.</param>
+        /// <param name="filename">The file-system path used by this operation.</param>
+        /// <param name="resref">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="extensionValue">The resource extension.</param>
+        /// <param name="actionValue">The resource operation name. The default is &quot;&quot;.</param>
+        /// <param name="extraArguments">The extra arguments value. The default is &quot;&quot;.</param>
+        /// <returns>The resulting <c>Task&lt;clsPluginExecutionResult&gt;</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public Task<clsPluginExecutionResult> ExecutePluginAsync(
             clsPluginDefinition plugin,
             string inputPath,
@@ -1015,6 +1150,23 @@ namespace Odyssey.Classes.Systems.PluginSystem
                 TaskScheduler.Default);
         }
 
+        /// <summary>Executes plugin internal.</summary>
+        /// <param name="plugin">The plugin value.</param>
+        /// <param name="inputPath">The path of the input file to read.</param>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="gameNumber">The game number value.</param>
+        /// <param name="filename">The file-system path used by this operation.</param>
+        /// <param name="resref">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="extensionValue">The resource extension.</param>
+        /// <param name="actionValue">The resource operation name.</param>
+        /// <param name="extraArguments">The extra arguments value.</param>
+        /// <param name="commandSection">The command section value.</param>
+        /// <param name="forceNoWait">The force no wait value.</param>
+        /// <returns>The resulting <c>clsPluginExecutionResult</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: plugin.</exception>
+        /// <exception cref="InvalidOperationException">An explicit check fails: The plugin is disabled..</exception>
+        /// <exception cref="FileNotFoundException">An explicit check fails: Plugin input file was not found.; Plugin executable was not found..</exception>
+        /// <exception cref="DirectoryNotFoundException">An explicit validation or operation check in this member fails.</exception>
         private clsPluginExecutionResult ExecutePluginInternal(
             clsPluginDefinition plugin,
             string inputPath,
@@ -1197,6 +1349,11 @@ namespace Odyssey.Classes.Systems.PluginSystem
             return result;
         }
 
+        /// <summary>Performs the prepare output path operation.</summary>
+        /// <param name="inputPath">The path of the input file to read.</param>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="command">The command value.</param>
+        /// <exception cref="IOException">An explicit check fails: Plugin input and output paths cannot be identical.; The plugin output file already exists..</exception>
         private static void PrepareOutputPath(
             string inputPath,
             string outputPath,
@@ -1233,6 +1390,10 @@ namespace Odyssey.Classes.Systems.PluginSystem
             }
         }
 
+        /// <summary>Runs plugin process.</summary>
+        /// <param name="command">The command value.</param>
+        /// <param name="result">The result value.</param>
+        /// <exception cref="InvalidOperationException">An explicit check fails: The plugin process could not be started..</exception>
         private static void RunPluginProcess(
             clsPluginCommand command,
             clsPluginExecutionResult result)
@@ -1396,6 +1557,10 @@ namespace Odyssey.Classes.Systems.PluginSystem
             }
         }
 
+        /// <summary>Performs the finalize plugin output operation.</summary>
+        /// <param name="command">The command value.</param>
+        /// <param name="result">The result value.</param>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
         private static void FinalizePluginOutput(
             clsPluginCommand command,
             clsPluginExecutionResult result,
@@ -1431,6 +1596,11 @@ namespace Odyssey.Classes.Systems.PluginSystem
 
         #region Plugin Path and Argument Resolution
 
+        /// <summary>Resolves plugin path.</summary>
+        /// <param name="plugin">The plugin value.</param>
+        /// <param name="value">The value value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: plugin.</exception>
         public string ResolvePluginPath(
             clsPluginDefinition plugin,
             string value)
@@ -1462,6 +1632,19 @@ namespace Odyssey.Classes.Systems.PluginSystem
             return Path.GetFullPath(resolved);
         }
 
+        /// <summary>Resolves command arguments.</summary>
+        /// <param name="plugin">The plugin value.</param>
+        /// <param name="arguments">The arguments value.</param>
+        /// <param name="inputPath">The path of the input file to read.</param>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="gameNumber">The game number value.</param>
+        /// <param name="filename">The file-system path used by this operation.</param>
+        /// <param name="resref">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="extensionValue">The resource extension.</param>
+        /// <param name="actionValue">The resource operation name.</param>
+        /// <param name="extraArguments">The extra arguments value. The default is &quot;&quot;.</param>
+        /// <returns>The value of <c>result.Trim()</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: plugin.</exception>
         public string ResolveCommandArguments(
             clsPluginDefinition plugin,
             string arguments,
@@ -1563,6 +1746,9 @@ namespace Odyssey.Classes.Systems.PluginSystem
             return result.Trim();
         }
 
+        /// <summary>Creates directory tokens.</summary>
+        /// <param name="plugin">The plugin value.</param>
+        /// <returns>The value of <c>tokens</c>.</returns>
         private static Dictionary<string, string>
             CreateDirectoryTokens(clsPluginDefinition plugin)
         {
@@ -1580,6 +1766,11 @@ namespace Odyssey.Classes.Systems.PluginSystem
             return tokens;
         }
 
+        /// <summary>Performs the expand tokens operation.</summary>
+        /// <param name="template">The template value.</param>
+        /// <param name="tokens">The tokens value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private static string ExpandTokens(
             string template,
             Dictionary<string, string> tokens)
@@ -1608,6 +1799,10 @@ namespace Odyssey.Classes.Systems.PluginSystem
 
         #region Plugin Installation
 
+        /// <summary>Installs available plugin.</summary>
+        /// <param name="plugin">The plugin value.</param>
+        /// <param name="downloadRoot">The download root value.</param>
+        /// <returns>The value of <c>InstallAvailablePlugin( plugin, downloadRoot, null)</c>.</returns>
         public string InstallAvailablePlugin(
             clsPluginDefinition plugin,
             string downloadRoot)
@@ -1618,6 +1813,13 @@ namespace Odyssey.Classes.Systems.PluginSystem
                 null);
         }
 
+        /// <summary>Installs available plugin.</summary>
+        /// <param name="plugin">The plugin value.</param>
+        /// <param name="downloadRoot">The download root value.</param>
+        /// <param name="archiveExtractorPath">The archive extractor path value.</param>
+        /// <returns>The value of <c>installedPath</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: plugin.</exception>
+        /// <exception cref="InvalidOperationException">An explicit check fails: The available plugin is disabled..</exception>
         public string InstallAvailablePlugin(
             clsPluginDefinition plugin,
             string downloadRoot,
@@ -1676,6 +1878,9 @@ namespace Odyssey.Classes.Systems.PluginSystem
             }
         }
 
+        /// <summary>Performs the child plugin progress changed operation.</summary>
+        /// <param name="sender">The object that raised the event.</param>
+        /// <param name="e">The e value.</param>
         private void ChildPluginProgressChanged(
             object sender,
             clsPluginProgressEventArgs e)
@@ -1693,6 +1898,9 @@ namespace Odyssey.Classes.Systems.PluginSystem
 
         #region XML and INI Utilities
 
+        /// <summary>Loads xml document.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>document</c>.</returns>
         internal static XmlDocument LoadXmlDocument(
             string filePath)
         {
@@ -1718,6 +1926,9 @@ namespace Odyssey.Classes.Systems.PluginSystem
             return document;
         }
 
+        /// <summary>Validates library document.</summary>
+        /// <param name="document">The document value.</param>
+        /// <exception cref="InvalidDataException">An explicit check fails: Invalid plugin library document..</exception>
         private static void ValidateLibraryDocument(
             XmlDocument document)
         {
@@ -1729,6 +1940,10 @@ namespace Odyssey.Classes.Systems.PluginSystem
             }
         }
 
+        /// <summary>Reads ini section.</summary>
+        /// <param name="iniPath">The ini path value.</param>
+        /// <param name="sectionName">The section name value.</param>
+        /// <returns>The value of <c>values</c>.</returns>
         private static Dictionary<string, string> ReadIniSection(
             string iniPath,
             string sectionName)
@@ -1790,6 +2005,11 @@ namespace Odyssey.Classes.Systems.PluginSystem
             return values;
         }
 
+        /// <summary>Gets ini value.</summary>
+        /// <param name="values">The values value.</param>
+        /// <param name="key">The key value.</param>
+        /// <param name="defaultValue">The default value value.</param>
+        /// <returns>The value of <c>values.TryGetValue(key, out value) ? value : defaultValue</c>.</returns>
         private static string GetIniValue(
             Dictionary<string, string> values,
             string key,
@@ -1802,6 +2022,11 @@ namespace Odyssey.Classes.Systems.PluginSystem
                 : defaultValue;
         }
 
+        /// <summary>Gets xml node text.</summary>
+        /// <param name="parent">The parent value.</param>
+        /// <param name="xpath">The xpath value.</param>
+        /// <param name="defaultValue">The default value value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string GetXmlNodeText(
             XmlNode parent,
             string xpath,
@@ -1819,6 +2044,11 @@ namespace Odyssey.Classes.Systems.PluginSystem
                 : node.InnerText.Trim();
         }
 
+        /// <summary>Gets xml attribute.</summary>
+        /// <param name="node">The node value.</param>
+        /// <param name="attributeName">The attribute name value.</param>
+        /// <param name="defaultValue">The default value value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string GetXmlAttribute(
             XmlNode node,
             string attributeName,
@@ -1834,6 +2064,10 @@ namespace Odyssey.Classes.Systems.PluginSystem
             return node.Attributes[attributeName].Value.Trim();
         }
 
+        /// <summary>Parses boolean.</summary>
+        /// <param name="value">The value value.</param>
+        /// <param name="defaultValue">The default value value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static bool ParseBoolean(
             string value,
             bool defaultValue)
@@ -1862,6 +2096,10 @@ namespace Odyssey.Classes.Systems.PluginSystem
             }
         }
 
+        /// <summary>Parses integer.</summary>
+        /// <param name="value">The value value.</param>
+        /// <param name="defaultValue">The default value value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static int ParseInteger(
             string value,
             int defaultValue)
@@ -1877,6 +2115,12 @@ namespace Odyssey.Classes.Systems.PluginSystem
                 : defaultValue;
         }
 
+        /// <summary>Resolves contained path.</summary>
+        /// <param name="rootDirectory">The root directory value.</param>
+        /// <param name="relativePath">The relative path value.</param>
+        /// <returns>The value of <c>target</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: relativePath.</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: A relative plugin path was expected..</exception>
         internal static string ResolveContainedPath(
             string rootDirectory,
             string relativePath)

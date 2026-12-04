@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: AudioPlaybackBackend.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using FMOD;
@@ -15,21 +23,29 @@ namespace Odyssey.Classes.Systems.SoundSystem.Playback
     {
         #region Constants
 
+        /// <summary>Stores the maximum channels.</summary>
         private const int MaximumChannels = 32;
 
         #endregion
 
         #region Private Fields
 
+        /// <summary>Stores the engine.</summary>
         private FMOD.System engine;
+        /// <summary>Stores the sound.</summary>
         private Sound sound;
+        /// <summary>Stores the channel.</summary>
         private Channel channel;
 
+        /// <summary>Stores the disposed.</summary>
         private bool disposed;
+        /// <summary>Stores the looping.</summary>
         private bool looping;
 
+        /// <summary>Stores the volume.</summary>
         private float volume = 1.0F;
 
+        /// <summary>Stores the gate.</summary>
         private readonly object gate = new object();
 
         #endregion
@@ -41,6 +57,11 @@ namespace Odyssey.Classes.Systems.SoundSystem.Playback
         /// </summary>
         public void Initialize()
         {
+            if (IntPtr.Size != 4)
+                throw new PlatformNotSupportedException(
+                    "FMOD audio playback requires the x86 build of Odyssey. " +
+                    "The supplied native FMOD library is 32-bit; audio inspection is available in x64.");
+
             lock (gate)
             {
                 Guard();
@@ -85,6 +106,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Playback
 
         #region Playback State
 
+        /// <summary>Gets whether the initialized condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsInitialized
         {
             get
@@ -96,6 +118,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Playback
             }
         }
 
+        /// <summary>Gets whether this object has audio.</summary>
         public bool HasAudio
         {
             get
@@ -107,6 +130,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Playback
             }
         }
 
+        /// <summary>Gets whether the playing condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsPlaying
         {
             get
@@ -115,6 +139,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Playback
             }
         }
 
+        /// <summary>Gets whether the paused condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsPaused
         {
             get
@@ -123,6 +148,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.Playback
             }
         }
 
+        /// <summary>Performs the state operation.</summary>
+        /// <param name="paused">The paused value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private bool State(bool paused)
         {
             lock (gate)
@@ -332,6 +360,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.Playback
         /// Streaming reads progressively from the source.
         /// Sample playback loads audio into memory.
         /// </summary>
+        /// <param name="resource">The resource value.</param>
+        /// <param name="loopAudio">The loop audio value. The default is false.</param>
+        /// <param name="streamAudio">The stream audio value. The default is true.</param>
         public void Play(
             clsSoundResource resource,
             bool loopAudio = false,
@@ -446,6 +477,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Playback
 
         #region Playback Controls
 
+        /// <summary>Performs the pause operation.</summary>
         public void Pause()
         {
             lock (gate)
@@ -459,6 +491,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Playback
             }
         }
 
+        /// <summary>Performs the resume operation.</summary>
         public void Resume()
         {
             lock (gate)
@@ -540,6 +573,8 @@ namespace Odyssey.Classes.Systems.SoundSystem.Playback
 
         #region Error Management
 
+        /// <summary>Performs the guard operation.</summary>
+        /// <exception cref="ObjectDisposedException">An explicit validation or operation check in this member fails.</exception>
         private void Guard()
         {
             if (disposed)
@@ -549,6 +584,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.Playback
             }
         }
 
+        /// <summary>Checks the current object.</summary>
+        /// <param name="result">The result value.</param>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         private static void Check(RESULT result)
         {
             if (result != RESULT.OK)
@@ -558,12 +596,18 @@ namespace Odyssey.Classes.Systems.SoundSystem.Playback
             }
         }
 
+        /// <summary>Performs the ended operation.</summary>
+        /// <param name="result">The result value.</param>
+        /// <returns>The value of <c>result == RESULT.ERR_INVALID_HANDLE || result == RESULT.ERR_CHANNEL_STOLEN</c>.</returns>
         private static bool Ended(RESULT result)
         {
             return result == RESULT.ERR_INVALID_HANDLE ||
                    result == RESULT.ERR_CHANNEL_STOLEN;
         }
 
+        /// <summary>Performs the attempt operation.</summary>
+        /// <param name="errors">The errors value.</param>
+        /// <param name="action">The action value.</param>
         private static void Attempt(
             List<Exception> errors,
             Action action)

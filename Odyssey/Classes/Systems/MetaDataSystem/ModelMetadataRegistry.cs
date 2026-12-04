@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: ModelMetadataRegistry.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 
@@ -15,12 +23,20 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
     {
         #region Classification
 
+        /// <summary>Provides classification functionality in the Odyssey.Classes.Systems.MetaDataSystem namespace.</summary>
         public sealed class Classification
         {
+            /// <summary>Stores the category.</summary>
             public readonly string Category;
+            /// <summary>Stores the detail.</summary>
             public readonly string Detail;
+            /// <summary>Stores the evidence.</summary>
             public readonly string Evidence;
 
+            /// <summary>Initializes a new instance of <c>Classification</c>.</summary>
+            /// <param name="category">The category value.</param>
+            /// <param name="detail">The detail value.</param>
+            /// <param name="evidence">The evidence value.</param>
             public Classification(
                 string category,
                 string detail,
@@ -31,6 +47,8 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
                 this.Evidence = evidence;
             }
 
+            /// <summary>Returns the text representation of this object.</summary>
+            /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
             public override string ToString()
             {
                 if (string.IsNullOrEmpty(this.Detail))
@@ -46,11 +64,19 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
 
         #region Classification Rule
 
+        /// <summary>Provides rule functionality in the Odyssey.Classes.Systems.MetaDataSystem namespace.</summary>
         private sealed class Rule
         {
+            /// <summary>Stores the pattern.</summary>
             public readonly Regex Pattern;
+            /// <summary>Stores the value.</summary>
             public readonly Classification Value;
 
+            /// <summary>Initializes a new instance of <c>Rule</c>.</summary>
+            /// <param name="expression">The expression value.</param>
+            /// <param name="category">The category value.</param>
+            /// <param name="detail">The detail value.</param>
+            /// <param name="evidence">The evidence value.</param>
             public Rule(
                 string expression,
                 string category,
@@ -73,10 +99,13 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
 
         #region Constants
 
+        /// <summary>Stores the maps category.</summary>
         public const string MapsCategory = "Maps";
 
+        /// <summary>Stores the unknown category.</summary>
         public const string UnknownCategory = "Other models";
 
+        /// <summary>Stores the k2 shared evidence.</summary>
         private const string K2SharedEvidence =
             "K2 KEY inventory; shared K1 naming convention";
 
@@ -84,6 +113,7 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
 
         #region KOTOR Classification Rules
 
+        /// <summary>Stores the rules.</summary>
         private static readonly Rule[] Rules = new Rule[]
         {
             new Rule(
@@ -320,6 +350,7 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
 
         #region KOTOR II Classification Rules
 
+        /// <summary>Stores the k2 rules.</summary>
         private static readonly Rule[] K2Rules = new Rule[]
         {
             new Rule(
@@ -579,6 +610,7 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
 
         #region Unknown Classification
 
+        /// <summary>Stores the unknown.</summary>
         private static readonly Classification Unknown =
             new Classification(
                 UnknownCategory,
@@ -593,6 +625,9 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
         /// Classifies a model resource using the first
         /// matching rule for the specified game.
         /// </summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
+        /// <returns>The resulting <c>Classification</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static Classification Classify(
             string resRef,
             int gameIndex)
@@ -625,6 +660,11 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
             return Unknown;
         }
 
+        /// <summary>Attempts to classify.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
+        /// <param name="classification">Receives classification when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The value of <c>!object.ReferenceEquals( classification, Unknown)</c>.</returns>
         public static bool TryClassify(
             string resRef,
             int gameIndex,
@@ -639,6 +679,10 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
                 Unknown);
         }
 
+        /// <summary>Gets category.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
+        /// <returns>The value of <c>Classify( resRef, gameIndex).Category</c>.</returns>
         public static string GetCategory(
             string resRef,
             int gameIndex)
@@ -648,6 +692,10 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
                 gameIndex).Category;
         }
 
+        /// <summary>Gets detail.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
+        /// <returns>The value of <c>Classify( resRef, gameIndex).Detail</c>.</returns>
         public static string GetDetail(
             string resRef,
             int gameIndex)
@@ -657,6 +705,10 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
                 gameIndex).Detail;
         }
 
+        /// <summary>Gets evidence.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
+        /// <returns>The value of <c>Classify( resRef, gameIndex).Evidence</c>.</returns>
         public static string GetEvidence(
             string resRef,
             int gameIndex)
@@ -666,6 +718,10 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
                 gameIndex).Evidence;
         }
 
+        /// <summary>Evaluates the IsClassified predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
+        /// <returns>The value of <c>TryClassify( resRef, gameIndex, out classification)</c>.</returns>
         public static bool IsClassified(
             string resRef,
             int gameIndex)
@@ -678,6 +734,10 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
                 out classification);
         }
 
+        /// <summary>Evaluates the IsMapModel predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool IsMapModel(
             string resRef,
             int gameIndex)
@@ -688,6 +748,11 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
                 StringComparison.Ordinal);
         }
 
+        /// <summary>Evaluates the IsCategory predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
+        /// <param name="category">The category value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool IsCategory(
             string resRef,
             int gameIndex,
@@ -703,6 +768,10 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
 
         #region Registry Information
 
+        /// <summary>Gets rule count.</summary>
+        /// <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
+        /// <returns>The value of <c>gameIndex == 0 ? Rules.Length : K2Rules.Length</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: gameIndex.</exception>
         public static int GetRuleCount(int gameIndex)
         {
             if (!MapModuleMetadata.IsValidGameIndex(gameIndex))
@@ -718,6 +787,8 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
         /// <summary>
         /// Retrieves all available classification categories.
         /// </summary>
+        /// <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
+        /// <returns>The value of <c>result</c>.</returns>
         public static string[] GetCategories(int gameIndex)
         {
             if (!MapModuleMetadata.IsValidGameIndex(gameIndex))

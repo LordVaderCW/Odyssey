@@ -1,3 +1,11 @@
+// Odyssey SDK: TerminalRegressionTests.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
 using System;
 using System.IO;
 using System.Linq;
@@ -10,13 +18,27 @@ using Odyssey.Classes.Systems.Walkmesh;
 
 namespace OdysseyDeveloperTerminal
 {
+    /// <summary>Provides terminal regression tests functionality in the OdysseyDeveloperTerminal namespace.</summary>
     internal static class TerminalRegressionTests
     {
+        /// <summary>Stores the checks.</summary>
         private static int checks;
+        /// <summary>Checks the current object.</summary>
+        /// <param name="condition">The condition value.</param>
+        /// <param name="message">The message value.</param>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         private static void Check(bool condition, string message)
         { if (!condition) throw new InvalidOperationException(message); checks++; }
+        /// <summary>Performs the quote operation.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>&quot;&#92;&quot;&quot; + path.Replace(&quot;&#92;&quot;&quot;, &quot;&#92;&quot;&#92;&quot;&quot;) + &quot;&#92;&quot;&quot;</c>.</returns>
         private static string Quote(string path) { return "\"" + path.Replace("\"", "\"\"") + "\""; }
 
+        /// <summary>Performs the command operation.</summary>
+        /// <param name="shell">The shell value.</param>
+        /// <param name="command">The command value.</param>
+        /// <param name="succeeds">The succeeds value.</param>
+        /// <returns>The value of <c>output.ToString()</c>.</returns>
         private static string Command(TerminalShell shell, string command, bool succeeds)
         {
             TextWriter previousOutput = Console.Out, previousError = Console.Error;
@@ -30,6 +52,9 @@ namespace OdysseyDeveloperTerminal
             }
         }
 
+        /// <summary>Runs the current object.</summary>
+        /// <param name="root">The root value.</param>
+        /// <returns>The value of <c>checks</c>.</returns>
         internal static int Run(string root)
         {
             checks = 0;
@@ -49,7 +74,7 @@ namespace OdysseyDeveloperTerminal
                 Command(shell, "unknown", false);
                 Command(shell, "version extra", false);
                 Command(shell, "sdk eval 'unterminated", false);
-                Check(Command(shell, "version", true).Contains("32-bit"), "Error recovery must leave the terminal usable.");
+                Check(Command(shell, "version", true).Contains((IntPtr.Size * 8) + "-bit"), "Error recovery must leave the terminal usable.");
                 Command(shell, "game use 3", false);
                 Command(shell, "game info", true);
                 Command(shell, "resource list", false);
@@ -137,6 +162,37 @@ namespace OdysseyDeveloperTerminal
                 Command(shell, "image open " + Quote(png), true);
                 Check(shell.Session.Image.XSize == 1 && shell.Session.Image.YSize == 1, "Image conversion must preserve dimensions.");
                 Command(shell, "image export " + Quote(png), false);
+
+                Command(shell, "help unreal", true);
+                Command(shell, "unreal status", true);
+                Check(Command(shell, "unreal blueprints", true).Contains("Configure Odyssey Game"), "Unreal help must identify the real Blueprint nodes.");
+                object originalImage = shell.Session.Image;
+                string unrealPng = Path.Combine(root, "unreal texture.png");
+                Command(shell, "unreal texture " + Quote(png) + " " + Quote(unrealPng), true);
+                byte[] unrealImageBytes = File.ReadAllBytes(unrealPng);
+                Command(shell, "unreal texture " + Quote(png) + " " + Quote(unrealPng), false);
+                Check(unrealImageBytes.SequenceEqual(File.ReadAllBytes(unrealPng)) && Object.ReferenceEquals(originalImage, shell.Session.Image),
+                    "Unreal export must preserve existing output and the loaded image session.");
+
+                string unrealProjectDirectory = Directory.CreateDirectory(Path.Combine(root, "unreal project")).FullName;
+                string unrealProject = Path.Combine(unrealProjectDirectory, "Fixture.uproject");
+                File.WriteAllText(unrealProject, "{\"FileVersion\":3,\"EngineAssociation\":\"5.6\"}");
+                byte[] descriptorBytes = File.ReadAllBytes(unrealProject);
+                Command(shell, "unreal project " + Quote(unrealProject), true);
+                // Placeholder binaries exercise installation file handling only; they are never executed.
+                string package = Directory.CreateDirectory(Path.Combine(root, "plugin package")).FullName;
+                File.WriteAllText(Path.Combine(package, "OdysseySDK.uplugin"), "{\"FileVersion\":3,\"EngineVersion\":\"5.6.0\"}");
+                foreach (string file in new[] { "Binaries/Win64/UnrealEditor-OdysseySDK.dll", "Binaries/Win64/UnrealEditor-OdysseySDKEditor.dll",
+                    "Binaries/ThirdParty/Odyssey/OdysseyDeveloperTerminal.exe", "Binaries/ThirdParty/Odyssey/Odyssey.dll",
+                    "Binaries/ThirdParty/Odyssey/fmodcl.dll", "Binaries/ThirdParty/Odyssey/fmodex.dll" })
+                { string target = Path.Combine(package, file); Directory.CreateDirectory(Path.GetDirectoryName(target)); File.WriteAllText(target, "fixture"); }
+                Command(shell, "unreal install " + Quote(unrealProject) + " " + Quote(package), true);
+                string installedDescriptor = Path.Combine(unrealProjectDirectory, "Plugins/OdysseySDK/OdysseySDK.uplugin");
+                Check(File.Exists(installedDescriptor) && descriptorBytes.SequenceEqual(File.ReadAllBytes(unrealProject)),
+                    "Plugin installation must publish a new directory without changing the project descriptor.");
+                File.WriteAllText(installedDescriptor, "existing installation");
+                Command(shell, "unreal install " + Quote(unrealProject) + " " + Quote(package), false);
+                Check(File.ReadAllText(installedDescriptor) == "existing installation", "Installing again must preserve the existing plugin.");
 
                 shell.Session.Walkmesh = new clsBWM(new[] { new clsBWM.vert(0, 0, 0),
                     new clsBWM.vert(1, 0, 0), new clsBWM.vert(0, 1, 0) }, new[] { new clsBWM.face(0, 1, 2) });

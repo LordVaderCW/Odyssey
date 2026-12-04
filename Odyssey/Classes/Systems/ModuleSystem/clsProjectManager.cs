@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsProjectManager.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -15,12 +23,16 @@ namespace Odyssey.Classes.Systems.ModuleSystem
     {
         #region Private Fields
 
+        /// <summary>Stores the project file path.</summary>
         private string m_ProjectFilePath;
+        /// <summary>Stores the project.</summary>
         private clsProject m_Project;
 
+        /// <summary>Stores the project serializer.</summary>
         private static readonly XmlSerializer ProjectSerializer =
             new XmlSerializer(typeof(clsProject));
 
+        /// <summary>Stores the serialization lock.</summary>
         private static readonly object SerializationLock =
             new object();
 
@@ -41,6 +53,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// Initializes the project manager by loading
         /// an existing project file.
         /// </summary>
+        /// <param name="projectFilePath">The project file path value.</param>
         public clsProjectManager(string projectFilePath)
             : this()
         {
@@ -51,6 +64,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// Initializes a new named project.
         /// The project is not saved automatically.
         /// </summary>
+        /// <param name="projectFilePath">The project file path value.</param>
+        /// <param name="newProjectName">The new project name value.</param>
         public clsProjectManager(
             string projectFilePath,
             string newProjectName)
@@ -66,6 +81,9 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// Initializes a new named project targeting
         /// a specified KOTOR game.
         /// </summary>
+        /// <param name="projectFilePath">The project file path value.</param>
+        /// <param name="newProjectName">The new project name value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsProjectManager(
             string projectFilePath,
             string newProjectName,
@@ -240,6 +258,10 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Creates a new project and makes it the current project.
         /// </summary>
+        /// <param name="projectFilePath">The project file path value.</param>
+        /// <param name="projectName">The project name value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <returns>The value of <c>m_Project</c>.</returns>
         public clsProject CreateProject(
             string projectFilePath,
             string projectName,
@@ -262,6 +284,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// Replaces the current in-memory project with a new project.
         /// Retains the configured project file path.
         /// </summary>
+        /// <returns>The value of <c>m_Project</c>.</returns>
         public clsProject ResetProject()
         {
             m_Project = new clsProject();
@@ -276,6 +299,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Loads the currently configured project file.
         /// </summary>
+        /// <returns>The value of <c>LoadProject( m_ProjectFilePath)</c>.</returns>
         public clsProject LoadProject()
         {
             EnsureProjectFilePath();
@@ -288,6 +312,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// Loads an existing project file and makes it
         /// the currently managed project.
         /// </summary>
+        /// <param name="projectPath">The project path value.</param>
+        /// <returns>The value of <c>m_Project</c>.</returns>
         public clsProject LoadProject(string projectPath)
         {
             string normalizedPath =
@@ -306,6 +332,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// Reloads the current project from disk.
         /// Unsaved in-memory changes are discarded.
         /// </summary>
+        /// <returns>The value of <c>LoadProject()</c>.</returns>
         public clsProject ReloadProject()
         {
             return LoadProject();
@@ -315,6 +342,10 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// Attempts to load a project file.
         /// The current project is preserved if loading fails.
         /// </summary>
+        /// <param name="projectPath">The project path value.</param>
+        /// <param name="project">Receives project when the operation returns; inspect the result before using this value.</param>
+        /// <param name="error">Receives error when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TryLoadProject(
             string projectPath,
             out clsProject project,
@@ -346,6 +377,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// Reads a project file without creating or modifying
         /// a project manager instance.
         /// </summary>
+        /// <param name="projectFilePath">The project file path value.</param>
+        /// <returns>The value of <c>project</c>.</returns>
         public static clsProject ReadProjectFile(
             string projectFilePath)
         {
@@ -409,6 +442,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// Saves a specified project to a specified file.
         /// Does not change the currently managed project or path.
         /// </summary>
+        /// <param name="projectFilePath">The project file path value.</param>
+        /// <param name="project">The project value.</param>
         public void SaveProject(
             string projectFilePath,
             clsProject project)
@@ -422,6 +457,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// Saves the current project to a new file and updates
         /// the current project file path.
         /// </summary>
+        /// <param name="projectFilePath">The project file path value.</param>
         public void SaveProjectAs(string projectFilePath)
         {
             string normalizedPath =
@@ -437,6 +473,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Attempts to save the current project.
         /// </summary>
+        /// <param name="error">Receives error when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TrySaveProject(out Exception error)
         {
             error = null;
@@ -464,6 +502,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// Writes a project to disk using temporary-file-based
         /// replacement to protect existing project files.
         /// </summary>
+        /// <param name="projectFilePath">The project file path value.</param>
+        /// <param name="project">The project value.</param>
         public static void WriteProjectFile(
             string projectFilePath,
             clsProject project)
@@ -561,6 +601,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Returns the project's override resource collection.
         /// </summary>
+        /// <returns>The value of <c>m_Project.OverrideFiles</c>.</returns>
         public ArrayList GetProjectOverrideFiles()
         {
             return m_Project.OverrideFiles;
@@ -569,6 +610,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Returns the number of standard project modules.
         /// </summary>
+        /// <returns>The value of <c>m_Project.ModuleCount</c>.</returns>
         public int GetProjectModuleCount()
         {
             return m_Project.ModuleCount;
@@ -577,6 +619,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Returns the resources associated with a module index.
         /// </summary>
+        /// <param name="fileNum">The file num value.</param>
+        /// <returns>The value of <c>m_Project.GetModuleFiles(fileNum)</c>.</returns>
         public ArrayList GetProjectModuleFiles(int fileNum)
         {
             return m_Project.GetModuleFiles(fileNum);
@@ -585,6 +629,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Returns the resources associated with a named module.
         /// </summary>
+        /// <param name="moduleName">The module name value.</param>
+        /// <returns>The value of <c>m_Project.GetModuleFiles(moduleName)</c>.</returns>
         public ArrayList GetProjectModuleFiles(
             string moduleName)
         {
@@ -594,6 +640,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Returns the project's standard module names.
         /// </summary>
+        /// <returns>The value of <c>m_Project.GetModuleNames()</c>.</returns>
         public ArrayList GetProjectModuleNames()
         {
             return m_Project.GetModuleNames();
@@ -602,6 +649,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Returns the project's standard module entries.
         /// </summary>
+        /// <returns>The value of <c>m_Project.GetModules()</c>.</returns>
         public List<ModuleFileEntry> GetProjectModules()
         {
             return m_Project.GetModules();
@@ -610,6 +658,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Returns the number of lip-sync modules.
         /// </summary>
+        /// <returns>The value of <c>m_Project.LipsModuleCount</c>.</returns>
         public int GetProjectLipsModuleCount()
         {
             return m_Project.LipsModuleCount;
@@ -618,6 +667,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Returns resources associated with a lip-sync module.
         /// </summary>
+        /// <param name="moduleName">The module name value.</param>
+        /// <returns>The value of <c>m_Project.GetLipsModuleFiles( moduleName)</c>.</returns>
         public ArrayList GetProjectLipsModuleFiles(
             string moduleName)
         {
@@ -628,6 +679,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Returns the number of streamed audio modules.
         /// </summary>
+        /// <returns>The value of <c>m_Project.StreamWavesModuleCount</c>.</returns>
         public int GetProjectStreamWavesModuleCount()
         {
             return m_Project.StreamWavesModuleCount;
@@ -636,6 +688,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Returns resources associated with an audio module.
         /// </summary>
+        /// <param name="moduleName">The module name value.</param>
+        /// <returns>The value of <c>m_Project.GetStreamWavesModuleFiles( moduleName)</c>.</returns>
         public ArrayList GetProjectStreamWavesModuleFiles(
             string moduleName)
         {
@@ -646,6 +700,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Returns the standalone streamed audio resources.
         /// </summary>
+        /// <returns>The value of <c>m_Project.StreamWavesFiles</c>.</returns>
         public ArrayList GetProjectStreamWavesFiles()
         {
             return m_Project.StreamWavesFiles;
@@ -654,6 +709,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Returns all project resource references.
         /// </summary>
+        /// <returns>The value of <c>m_Project.GetAllResourceFiles()</c>.</returns>
         public List<string> GetProjectResourceFiles()
         {
             return m_Project.GetAllResourceFiles();
@@ -662,6 +718,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Returns all distinct project resource references.
         /// </summary>
+        /// <returns>The value of <c>m_Project.GetUniqueResourceFiles()</c>.</returns>
         public List<string> GetUniqueProjectResourceFiles()
         {
             return m_Project.GetUniqueResourceFiles();
@@ -670,6 +727,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Returns the total project resource reference count.
         /// </summary>
+        /// <returns>The value of <c>m_Project.TotalResourceCount</c>.</returns>
         public int GetProjectResourceCount()
         {
             return m_Project.TotalResourceCount;
@@ -683,6 +741,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// Resolves a project resource path relative to
         /// the project file directory.
         /// </summary>
+        /// <param name="resourcePath">The resource path value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string ResolveProjectResourcePath(
             string resourcePath)
         {
@@ -710,6 +770,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// Determines whether a referenced project resource
         /// exists on disk.
         /// </summary>
+        /// <param name="resourcePath">The resource path value.</param>
+        /// <returns>The value of <c>File.Exists( ResolveProjectResourcePath(resourcePath))</c>.</returns>
         public bool ProjectResourceExists(
             string resourcePath)
         {
@@ -721,6 +783,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// Returns all distinct project resource references
         /// that cannot be located on disk.
         /// </summary>
+        /// <returns>The value of <c>missingFiles</c>.</returns>
         public List<string> GetMissingProjectResources()
         {
             List<string> missingFiles =
@@ -745,6 +808,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Returns structural project validation errors.
         /// </summary>
+        /// <returns>The value of <c>m_Project.Validate()</c>.</returns>
         public List<string> ValidateProject()
         {
             return m_Project.Validate();
@@ -754,6 +818,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// Validates project structure and optionally checks
         /// whether all referenced resource files exist.
         /// </summary>
+        /// <param name="checkResourceFiles">The check resource files value.</param>
+        /// <returns>The resulting <c>List&lt;string&gt;</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public List<string> ValidateProject(
             bool checkResourceFiles)
         {
@@ -779,6 +845,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Determines whether the project is structurally valid.
         /// </summary>
+        /// <returns>The value of <c>m_Project.IsValid</c>.</returns>
         public bool IsProjectValid()
         {
             return m_Project.IsValid;
@@ -791,6 +858,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Creates an independent copy of the current project.
         /// </summary>
+        /// <returns>The value of <c>m_Project.Clone()</c>.</returns>
         public clsProject CloneProject()
         {
             return m_Project.Clone();
@@ -800,6 +868,9 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// Creates and saves an independent project definition.
         /// Does not copy the referenced physical resource files.
         /// </summary>
+        /// <param name="destinationPath">The destination path value.</param>
+        /// <param name="newProjectName">The new project name value.</param>
+        /// <returns>The value of <c>manager</c>.</returns>
         public clsProjectManager DuplicateProject(
             string destinationPath,
             string newProjectName)
@@ -821,6 +892,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// Creates a backup of the existing saved project file.
         /// Unsaved in-memory changes are not included.
         /// </summary>
+        /// <returns>The value of <c>BackupProject( backupPath, false)</c>.</returns>
         public string BackupProject()
         {
             EnsureProjectFilePath();
@@ -836,6 +908,9 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Creates a backup at a specified destination.
         /// </summary>
+        /// <param name="backupPath">The backup path value.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced.</param>
+        /// <returns>The value of <c>destination</c>.</returns>
         public string BackupProject(
             string backupPath,
             bool overwrite)
@@ -873,6 +948,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
 
         #region Internal Validation
 
+        /// <summary>Checks project file path.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No project file path has been configured..</exception>
         private void EnsureProjectFilePath()
         {
             if (!HasProjectFilePath)
@@ -882,6 +959,10 @@ namespace Odyssey.Classes.Systems.ModuleSystem
             }
         }
 
+        /// <summary>Normalizes project path.</summary>
+        /// <param name="projectFilePath">The project file path value.</param>
+        /// <returns>The value of <c>Path.GetFullPath( projectFilePath)</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: A project file path must be specified..</exception>
         private static string NormalizeProjectPath(
             string projectFilePath)
         {
@@ -896,6 +977,9 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 projectFilePath);
         }
 
+        /// <summary>Evaluates the IsProjectException predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="error">The error value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static bool IsProjectException(
             Exception error)
         {

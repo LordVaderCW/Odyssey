@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsDialogueAnimationEditor.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
@@ -7,27 +15,35 @@ using Odyssey.Classes.Global.Shared;
 
 namespace Odyssey.Classes.Systems.Editor.Dialogue
 {
+    /// <summary>Provides dialogue animation editor functionality in the Odyssey.Classes.Systems.Editor.Dialogue namespace.</summary>
     public sealed class clsDialogueAnimationEditor
     {
+        /// <summary>Stores the default animations.</summary>
         private static readonly
             ReadOnlyCollection<DialogueAnimationDefinition>
             _defaultAnimations = BuildDefaultCatalogue();
 
+        /// <summary>Stores the animations.</summary>
         private readonly List<DialogueAnimationDefinition>
             _animations;
 
+        /// <summary>Stores the animations by number.</summary>
         private readonly Dictionary<int, DialogueAnimationDefinition>
             _animationsByNumber;
 
+        /// <summary>Stores the animations by name.</summary>
         private readonly Dictionary<string, DialogueAnimationDefinition>
             _animationsByName;
 
+        /// <summary>Stores the animation number.</summary>
         private int _animationNumber = -1;
 
+        /// <summary>Stores the participant.</summary>
         private string _participant = String.Empty;
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>clsDialogueAnimationEditor</c>.</summary>
         public clsDialogueAnimationEditor()
         {
             _animations =
@@ -43,6 +59,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             ResetCatalogue();
         }
 
+        /// <summary>Initializes a new instance of <c>clsDialogueAnimationEditor</c>.</summary>
+        /// <param name="animationNumber">The animation number value.</param>
+        /// <param name="participant">The participant value.</param>
         public clsDialogueAnimationEditor(
             int animationNumber,
             string participant)
@@ -51,6 +70,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             SetEntry(animationNumber, participant);
         }
 
+        /// <summary>Initializes a new instance of <c>clsDialogueAnimationEditor</c>.</summary>
+        /// <param name="animationName">The animation name value.</param>
+        /// <param name="participant">The participant value.</param>
         public clsDialogueAnimationEditor(
             string animationName,
             string participant)
@@ -63,6 +85,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Properties
 
+        /// <summary>Gets or sets the animation number.</summary>
         public int AnimationNumber
         {
             get
@@ -77,6 +100,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets or sets the participant.</summary>
         public string Participant
         {
             get
@@ -91,6 +115,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets the animation name.</summary>
         public string AnimationName
         {
             get
@@ -105,6 +130,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets the selected animation.</summary>
         public DialogueAnimationDefinition SelectedAnimation
         {
             get
@@ -113,6 +139,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets whether this object has animation.</summary>
         public bool HasAnimation
         {
             get
@@ -122,6 +149,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets whether this object has participant.</summary>
         public bool HasParticipant
         {
             get
@@ -131,6 +159,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets whether the valid condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsValid
         {
             get
@@ -140,6 +169,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets whether the known animation condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsKnownAnimation
         {
             get
@@ -149,6 +179,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets whether the custom animation condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsCustomAnimation
         {
             get
@@ -158,6 +189,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets the animation count.</summary>
         public int AnimationCount
         {
             get
@@ -166,6 +198,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets the default animation count.</summary>
         public int DefaultAnimationCount
         {
             get
@@ -174,6 +207,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets whether this object has animations.</summary>
         public bool HasAnimations
         {
             get
@@ -182,6 +216,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets the animations.</summary>
         public IList<DialogueAnimationDefinition> Animations
         {
             get
@@ -195,6 +230,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Default Animation Catalogue
 
+        /// <summary>Builds default catalogue.</summary>
+        /// <returns>The value of <c>animations.AsReadOnly()</c>.</returns>
         private static
             ReadOnlyCollection<DialogueAnimationDefinition>
             BuildDefaultCatalogue()
@@ -353,12 +390,15 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return animations.AsReadOnly();
         }
 
+        /// <summary>Gets default animations.</summary>
+        /// <returns>The value of <c>_defaultAnimations</c>.</returns>
         public static IList<DialogueAnimationDefinition>
             GetDefaultAnimations()
         {
             return _defaultAnimations;
         }
 
+        /// <summary>Resets catalogue.</summary>
         public void ResetCatalogue()
         {
             ClearCatalogue();
@@ -374,6 +414,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Catalogue Management
 
+        /// <summary>Adds animation.</summary>
+        /// <param name="name">The name value.</param>
+        /// <param name="number">The number value.</param>
         public void AddAnimation(
             string name,
             int number)
@@ -384,6 +427,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                     number));
         }
 
+        /// <summary>Adds animation.</summary>
+        /// <param name="animation">The animation value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: animation.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: animation.</exception>
         public void AddAnimation(
             DialogueAnimationDefinition animation)
         {
@@ -422,6 +469,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 animation);
         }
 
+        /// <summary>Attempts to add animation.</summary>
+        /// <param name="name">The name value.</param>
+        /// <param name="number">The number value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TryAddAnimation(
             string name,
             int number)
@@ -445,6 +496,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return true;
         }
 
+        /// <summary>Removes animation.</summary>
+        /// <param name="number">The number value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool RemoveAnimation(int number)
         {
             DialogueAnimationDefinition animation;
@@ -467,6 +521,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return true;
         }
 
+        /// <summary>Removes animation.</summary>
+        /// <param name="name">The name value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool RemoveAnimation(string name)
         {
             DialogueAnimationDefinition animation =
@@ -481,6 +538,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 animation.Number);
         }
 
+        /// <summary>Clears catalogue.</summary>
         public void ClearCatalogue()
         {
             _animations.Clear();
@@ -488,12 +546,18 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             _animationsByName.Clear();
         }
 
+        /// <summary>Evaluates the ContainsAnimation predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="number">The number value.</param>
+        /// <returns>The value of <c>_animationsByNumber.ContainsKey( number)</c>.</returns>
         public bool ContainsAnimation(int number)
         {
             return _animationsByNumber.ContainsKey(
                 number);
         }
 
+        /// <summary>Evaluates the ContainsAnimation predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="name">The name value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool ContainsAnimation(string name)
         {
             if (String.IsNullOrWhiteSpace(name))
@@ -509,6 +573,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Animation Lookup
 
+        /// <summary>Gets animation.</summary>
+        /// <param name="number">The number value.</param>
+        /// <returns>The resulting <c>DialogueAnimationDefinition</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public DialogueAnimationDefinition GetAnimation(
             int number)
         {
@@ -524,6 +591,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return null;
         }
 
+        /// <summary>Gets animation.</summary>
+        /// <param name="name">The name value.</param>
+        /// <returns>The resulting <c>DialogueAnimationDefinition</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public DialogueAnimationDefinition GetAnimation(
             string name)
         {
@@ -544,6 +614,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return null;
         }
 
+        /// <summary>Gets animation at.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>_animations[index]</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: index.</exception>
         public DialogueAnimationDefinition GetAnimationAt(
             int index)
         {
@@ -557,6 +631,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return _animations[index];
         }
 
+        /// <summary>Attempts to get animation.</summary>
+        /// <param name="number">The number value.</param>
+        /// <param name="animation">Receives animation when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The value of <c>_animationsByNumber.TryGetValue( number, out animation)</c>.</returns>
         public bool TryGetAnimation(
             int number,
             out DialogueAnimationDefinition animation)
@@ -566,6 +644,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 out animation);
         }
 
+        /// <summary>Attempts to get animation.</summary>
+        /// <param name="name">The name value.</param>
+        /// <param name="animation">Receives animation when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TryGetAnimation(
             string name,
             out DialogueAnimationDefinition animation)
@@ -582,6 +664,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 out animation);
         }
 
+        /// <summary>Gets animation name.</summary>
+        /// <param name="number">The number value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetAnimationName(int number)
         {
             ValidateAnimationNumber(number);
@@ -600,6 +685,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 number);
         }
 
+        /// <summary>Gets animation number.</summary>
+        /// <param name="name">The name value.</param>
+        /// <returns>The value of <c>animation.Number</c>.</returns>
+        /// <exception cref="KeyNotFoundException">An explicit check fails: The specified animation was not found..</exception>
         public int GetAnimationNumber(string name)
         {
             DialogueAnimationDefinition animation =
@@ -614,6 +703,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return animation.Number;
         }
 
+        /// <summary>Attempts to get animation number.</summary>
+        /// <param name="name">The name value.</param>
+        /// <param name="number">Receives number when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TryGetAnimationNumber(
             string name,
             out int number)
@@ -633,6 +726,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return true;
         }
 
+        /// <summary>Gets animation index.</summary>
+        /// <param name="number">The number value.</param>
+        /// <returns>The value of <c>animation == null ? -1 : _animations.IndexOf(animation)</c>.</returns>
         public int GetAnimationIndex(int number)
         {
             DialogueAnimationDefinition animation =
@@ -643,6 +739,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 : _animations.IndexOf(animation);
         }
 
+        /// <summary>Gets animation index.</summary>
+        /// <param name="name">The name value.</param>
+        /// <returns>The value of <c>animation == null ? -1 : _animations.IndexOf(animation)</c>.</returns>
         public int GetAnimationIndex(string name)
         {
             DialogueAnimationDefinition animation =
@@ -657,6 +756,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Catalogue Searching
 
+        /// <summary>Finds animations.</summary>
+        /// <param name="searchText">The search text value.</param>
+        /// <returns>The resulting <c>IList&lt;DialogueAnimationDefinition&gt;</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public IList<DialogueAnimationDefinition>
             FindAnimations(string searchText)
         {
@@ -694,6 +796,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return results.AsReadOnly();
         }
 
+        /// <summary>Finds animations by prefix.</summary>
+        /// <param name="prefix">The prefix value.</param>
+        /// <returns>The resulting <c>IList&lt;DialogueAnimationDefinition&gt;</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public IList<DialogueAnimationDefinition>
             FindAnimationsByPrefix(string prefix)
         {
@@ -721,6 +826,11 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return results.AsReadOnly();
         }
 
+        /// <summary>Finds animations by number range.</summary>
+        /// <param name="minimum">The minimum value.</param>
+        /// <param name="maximum">The maximum value.</param>
+        /// <returns>The value of <c>results.AsReadOnly()</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: maximum.</exception>
         public IList<DialogueAnimationDefinition>
             FindAnimationsByNumberRange(
                 int minimum,
@@ -755,6 +865,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Catalogue Enumeration
 
+        /// <summary>Gets animation names.</summary>
+        /// <returns>The value of <c>result</c>.</returns>
         public string[] GetAnimationNames()
         {
             string[] result =
@@ -768,6 +880,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return result;
         }
 
+        /// <summary>Gets animation numbers.</summary>
+        /// <returns>The value of <c>result</c>.</returns>
         public int[] GetAnimationNumbers()
         {
             int[] result =
@@ -781,6 +895,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return result;
         }
 
+        /// <summary>Gets animation dictionary.</summary>
+        /// <returns>The value of <c>result</c>.</returns>
         public Dictionary<int, string>
             GetAnimationDictionary()
         {
@@ -798,6 +914,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return result;
         }
 
+        /// <summary>Gets animation name dictionary.</summary>
+        /// <returns>The value of <c>result</c>.</returns>
         public Dictionary<string, int>
             GetAnimationNameDictionary()
         {
@@ -820,6 +938,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Catalogue Sorting
 
+        /// <summary>Sorts by name.</summary>
         public void SortByName()
         {
             _animations.Sort(
@@ -833,6 +952,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 });
         }
 
+        /// <summary>Sorts by number.</summary>
         public void SortByNumber()
         {
             _animations.Sort(
@@ -849,17 +969,24 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Animation Selection
 
+        /// <summary>Selects animation.</summary>
+        /// <param name="number">The number value.</param>
         public void SelectAnimation(int number)
         {
             AnimationNumber = number;
         }
 
+        /// <summary>Selects animation.</summary>
+        /// <param name="name">The name value.</param>
         public void SelectAnimation(string name)
         {
             AnimationNumber =
                 GetAnimationNumber(name);
         }
 
+        /// <summary>Selects animation.</summary>
+        /// <param name="animation">The animation value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: animation.</exception>
         public void SelectAnimation(
             DialogueAnimationDefinition animation)
         {
@@ -872,12 +999,17 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             AnimationNumber = animation.Number;
         }
 
+        /// <summary>Selects animation at.</summary>
+        /// <param name="index">The index value.</param>
         public void SelectAnimationAt(int index)
         {
             SelectAnimation(
                 GetAnimationAt(index));
         }
 
+        /// <summary>Attempts to select animation.</summary>
+        /// <param name="input">The input value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TrySelectAnimation(string input)
         {
             int number;
@@ -894,6 +1026,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return true;
         }
 
+        /// <summary>Attempts to select animation.</summary>
+        /// <param name="number">The number value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TrySelectAnimation(int number)
         {
             if (!IsValidAnimationNumber(number))
@@ -906,6 +1041,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return true;
         }
 
+        /// <summary>Clears animation selection.</summary>
         public void ClearAnimationSelection()
         {
             _animationNumber = -1;
@@ -915,6 +1051,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Animation Input Parsing
 
+        /// <summary>Attempts to parse animation number.</summary>
+        /// <param name="input">The input value.</param>
+        /// <param name="number">Receives number when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool TryParseAnimationNumber(
             string input,
             out int number)
@@ -947,6 +1087,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return true;
         }
 
+        /// <summary>Parses animation number.</summary>
+        /// <param name="input">The input value.</param>
+        /// <returns>The value of <c>number</c>.</returns>
+        /// <exception cref="FormatException">An explicit check fails: The animation number is invalid..</exception>
         public static int ParseAnimationNumber(
             string input)
         {
@@ -963,6 +1107,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return number;
         }
 
+        /// <summary>Attempts to resolve animation number.</summary>
+        /// <param name="input">The input value.</param>
+        /// <param name="number">Receives number when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TryResolveAnimationNumber(
             string input,
             out int number)
@@ -986,6 +1134,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 out number);
         }
 
+        /// <summary>Resolves animation number.</summary>
+        /// <param name="input">The input value.</param>
+        /// <returns>The value of <c>number</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: input.</exception>
         public int ResolveAnimationNumber(
             string input)
         {
@@ -1008,6 +1160,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Participant Management
 
+        /// <summary>Sets participant.</summary>
+        /// <param name="participant">The participant value.</param>
         public void SetParticipant(string participant)
         {
             ValidateParticipant(participant);
@@ -1015,6 +1169,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             _participant = participant.Trim();
         }
 
+        /// <summary>Attempts to set participant.</summary>
+        /// <param name="participant">The participant value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TrySetParticipant(string participant)
         {
             if (!IsValidParticipant(participant))
@@ -1027,6 +1184,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return true;
         }
 
+        /// <summary>Clears participant.</summary>
         public void ClearParticipant()
         {
             _participant = String.Empty;
@@ -1036,6 +1194,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Entry Management
 
+        /// <summary>Sets entry.</summary>
+        /// <param name="animationNumber">The animation number value.</param>
+        /// <param name="participant">The participant value.</param>
         public void SetEntry(
             int animationNumber,
             string participant)
@@ -1050,6 +1211,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             _participant = participant.Trim();
         }
 
+        /// <summary>Sets entry.</summary>
+        /// <param name="animationInput">The animation input value.</param>
+        /// <param name="participant">The participant value.</param>
         public void SetEntry(
             string animationInput,
             string participant)
@@ -1061,6 +1225,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             SetEntry(number, participant);
         }
 
+        /// <summary>Attempts to set entry.</summary>
+        /// <param name="animationNumber">The animation number value.</param>
+        /// <param name="participant">The participant value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TrySetEntry(
             int animationNumber,
             string participant)
@@ -1084,6 +1252,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return true;
         }
 
+        /// <summary>Attempts to set entry.</summary>
+        /// <param name="animationInput">The animation input value.</param>
+        /// <param name="participant">The participant value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TrySetEntry(
             string animationInput,
             string participant)
@@ -1102,6 +1274,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 participant);
         }
 
+        /// <summary>Loads entry.</summary>
+        /// <param name="entry">The entry value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: entry.</exception>
         public void LoadEntry(AnimListEntry entry)
         {
             if (entry == null)
@@ -1115,12 +1290,14 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 entry.Participant);
         }
 
+        /// <summary>Clears entry.</summary>
         public void ClearEntry()
         {
             _animationNumber = -1;
             _participant = String.Empty;
         }
 
+        /// <summary>Resets the current object.</summary>
         public void Reset()
         {
             ClearEntry();
@@ -1131,6 +1308,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Animation Entry Creation
 
+        /// <summary>Creates entry.</summary>
+        /// <returns>The value of <c>entry</c>.</returns>
         public AnimListEntry CreateEntry()
         {
             ValidateEntry();
@@ -1144,6 +1323,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return entry;
         }
 
+        /// <summary>Creates entry.</summary>
+        /// <param name="animationNumber">The animation number value.</param>
+        /// <param name="participant">The participant value.</param>
+        /// <returns>The value of <c>entry</c>.</returns>
         public AnimListEntry CreateEntry(
             int animationNumber,
             string participant)
@@ -1163,6 +1346,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return entry;
         }
 
+        /// <summary>Creates entry.</summary>
+        /// <param name="animationInput">The animation input value.</param>
+        /// <param name="participant">The participant value.</param>
+        /// <returns>The value of <c>CreateEntry( ResolveAnimationNumber( animationInput), participant)</c>.</returns>
         public AnimListEntry CreateEntry(
             string animationInput,
             string participant)
@@ -1173,6 +1360,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 participant);
         }
 
+        /// <summary>Attempts to create entry.</summary>
+        /// <param name="entry">Receives entry when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TryCreateEntry(
             out AnimListEntry entry)
         {
@@ -1188,6 +1378,11 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return true;
         }
 
+        /// <summary>Attempts to create entry.</summary>
+        /// <param name="animationInput">The animation input value.</param>
+        /// <param name="participant">The participant value.</param>
+        /// <param name="entry">Receives entry when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TryCreateEntry(
             string animationInput,
             string participant,
@@ -1216,6 +1411,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return true;
         }
 
+        /// <summary>Applies to entry.</summary>
+        /// <param name="entry">The entry value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: entry.</exception>
         public void ApplyToEntry(AnimListEntry entry)
         {
             if (entry == null)
@@ -1234,12 +1432,18 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Validation
 
+        /// <summary>Evaluates the IsValidAnimationNumber predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="number">The number value.</param>
+        /// <returns>The value of <c>number &gt;= 0</c>.</returns>
         public static bool IsValidAnimationNumber(
             int number)
         {
             return number >= 0;
         }
 
+        /// <summary>Evaluates the IsValidParticipant predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="participant">The participant value.</param>
+        /// <returns>The value of <c>!String.IsNullOrWhiteSpace( participant)</c>.</returns>
         public static bool IsValidParticipant(
             string participant)
         {
@@ -1247,6 +1451,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 participant);
         }
 
+        /// <summary>Validates animation number.</summary>
+        /// <param name="number">The number value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: number.</exception>
         public static void ValidateAnimationNumber(
             int number)
         {
@@ -1258,6 +1465,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Validates participant.</summary>
+        /// <param name="participant">The participant value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A participant name is required..</exception>
         public static void ValidateParticipant(
             string participant)
         {
@@ -1269,6 +1479,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Validates entry.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: An animation has not been selected.; A participant name is required..</exception>
         public void ValidateEntry()
         {
             if (!HasAnimation)
@@ -1284,6 +1496,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets validation errors.</summary>
+        /// <returns>The value of <c>errors.ToArray()</c>.</returns>
         public string[] GetValidationErrors()
         {
             List<string> errors =
@@ -1309,6 +1523,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Information
 
+        /// <summary>Gets entry description.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetEntryDescription()
         {
             if (!IsValid)
@@ -1324,6 +1540,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 _animationNumber);
         }
 
+        /// <summary>Gets status text.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetStatusText()
         {
             return String.Format(
@@ -1342,6 +1560,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 IsValid);
         }
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>GetEntryDescription()</c>.</returns>
         public override string ToString()
         {
             return GetEntryDescription();
@@ -1351,6 +1571,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Cloning
 
+        /// <summary>Clones the current object.</summary>
+        /// <returns>The value of <c>result</c>.</returns>
         public clsDialogueAnimationEditor Clone()
         {
             clsDialogueAnimationEditor result =

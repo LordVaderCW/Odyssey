@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: cls2DAXMLSerializer.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Data;
 using System.IO;
 using System.Text;
@@ -11,11 +19,17 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
     /// </summary>
     public static class cls2DAXMLSerializer
     {
+        /// <summary>Stores the data set name.</summary>
         public const string DataSetName = "Kotor_2DA_File";
+        /// <summary>Stores the file extension.</summary>
         public const string FileExtension = "xml";
 
         #region XML Loading
 
+        /// <summary>Reads file.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>Read(stream)</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: A file path is required..</exception>
         public static DataTable ReadFile(string path)
         {
             if (String.IsNullOrWhiteSpace(path))
@@ -33,6 +47,10 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
             }
         }
 
+        /// <summary>Deserializes the current object.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <returns>The value of <c>Read(stream)</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: data.</exception>
         public static DataTable Deserialize(byte[] data)
         {
             if (data == null)
@@ -45,6 +63,10 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
             }
         }
 
+        /// <summary>Performs the from xml operation.</summary>
+        /// <param name="xml">The xml value.</param>
+        /// <returns>The value of <c>ReadTable(reader)</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: XML content is required..</exception>
         public static DataTable FromXml(string xml)
         {
             if (String.IsNullOrWhiteSpace(xml))
@@ -62,6 +84,11 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
             }
         }
 
+        /// <summary>Reads the current object.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <returns>The value of <c>ReadTable(reader)</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: stream.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The stream is not readable..</exception>
         public static DataTable Read(Stream stream)
         {
             if (stream == null)
@@ -80,6 +107,10 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
             }
         }
 
+        /// <summary>Reads table.</summary>
+        /// <param name="reader">The reader value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private static DataTable ReadTable(XmlReader reader)
         {
             using (DataSet dataSet = new DataSet())
@@ -166,11 +197,18 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
 
         #region XML Serialization
 
+        /// <summary>Serializes the current object.</summary>
+        /// <param name="table">The table value.</param>
+        /// <returns>The value of <c>Serialize(table, true)</c>.</returns>
         public static byte[] Serialize(DataTable table)
         {
             return Serialize(table, true);
         }
 
+        /// <summary>Serializes the current object.</summary>
+        /// <param name="table">The table value.</param>
+        /// <param name="includeSchema">The include schema value.</param>
+        /// <returns>The value of <c>stream.ToArray()</c>.</returns>
         public static byte[] Serialize(
             DataTable table,
             bool includeSchema)
@@ -186,11 +224,18 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
             }
         }
 
+        /// <summary>Performs the to xml operation.</summary>
+        /// <param name="table">The table value.</param>
+        /// <returns>The value of <c>ToXml(table, true)</c>.</returns>
         public static string ToXml(DataTable table)
         {
             return ToXml(table, true);
         }
 
+        /// <summary>Performs the to xml operation.</summary>
+        /// <param name="table">The table value.</param>
+        /// <param name="includeSchema">The include schema value.</param>
+        /// <returns>The value of <c>Encoding.UTF8.GetString( Serialize(table, includeSchema))</c>.</returns>
         public static string ToXml(
             DataTable table,
             bool includeSchema)
@@ -199,6 +244,12 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
                 Serialize(table, includeSchema));
         }
 
+        /// <summary>Writes the current object.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="table">The table value.</param>
+        /// <param name="includeSchema">The include schema value. The default is true.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: stream.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The stream is not writable..</exception>
         public static void Write(
             Stream stream,
             DataTable table,
@@ -241,6 +292,11 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
             }
         }
 
+        /// <summary>Writes file.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="table">The table value.</param>
+        /// <param name="includeSchema">The include schema value. The default is true.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A file path is required..</exception>
         public static void WriteFile(
             string path,
             DataTable table,
@@ -261,6 +317,8 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
 
         #region XML Reader Settings
 
+        /// <summary>Creates reader settings.</summary>
+        /// <returns>The value of <c>settings</c>.</returns>
         private static XmlReaderSettings CreateReaderSettings()
         {
             XmlReaderSettings settings =

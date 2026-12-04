@@ -1,23 +1,42 @@
-﻿using System;
+// Odyssey SDK: ModelAnimationController.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using Odyssey.Classes.Global.Shared.MathFunctions;
 using Odyssey.Classes.Systems.ModelSystem.Geometry;
 
 namespace Odyssey.Classes.Systems.ModelSystem.Animation
 {
+    /// <summary>Provides model animation controller functionality in the Odyssey.Classes.Systems.ModelSystem.Animation namespace.</summary>
     public sealed class ModelAnimationController
     {
+        /// <summary>Stores the document.</summary>
         private readonly ModelDocument _document;
 
+        /// <summary>Stores the clip.</summary>
         private ModelAnimationClip _clip;
 
+        /// <summary>Stores the position.</summary>
         private double _position;
+        /// <summary>Stores the speed.</summary>
         private double _speed = 1.0;
 
+        /// <summary>Stores the playing.</summary>
         private bool _playing;
+        /// <summary>Stores the loop.</summary>
         private bool _loop;
 
+        /// <summary>Notifies subscribers about the playback changed.</summary>
         public event Action<string, bool> PlaybackChanged;
 
+        /// <summary>Initializes a new instance of <c>ModelAnimationController</c>.</summary>
+        /// <param name="document">The document value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: document.</exception>
         public ModelAnimationController(ModelDocument document)
         {
             if (document == null)
@@ -26,31 +45,37 @@ namespace Odyssey.Classes.Systems.ModelSystem.Animation
             _document = document;
         }
 
+        /// <summary>Gets the document.</summary>
         public ModelDocument Document
         {
             get { return _document; }
         }
 
+        /// <summary>Gets the current clip.</summary>
         public ModelAnimationClip CurrentClip
         {
             get { return _clip; }
         }
 
+        /// <summary>Gets whether this object has clip.</summary>
         public bool HasClip
         {
             get { return _clip != null; }
         }
 
+        /// <summary>Gets whether the playing condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsPlaying
         {
             get { return _playing; }
         }
 
+        /// <summary>Gets the position.</summary>
         public double Position
         {
             get { return _position; }
         }
 
+        /// <summary>Gets the duration.</summary>
         public double Duration
         {
             get
@@ -59,6 +84,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Animation
             }
         }
 
+        /// <summary>Gets the normalized position.</summary>
         public double NormalizedPosition
         {
             get
@@ -69,6 +95,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Animation
             }
         }
 
+        /// <summary>Gets or sets the playback speed.</summary>
         public double PlaybackSpeed
         {
             get { return _speed; }
@@ -87,12 +114,16 @@ namespace Odyssey.Classes.Systems.ModelSystem.Animation
             }
         }
 
+        /// <summary>Gets or sets the loop.</summary>
         public bool Loop
         {
             get { return _loop; }
             set { _loop = value; }
         }
 
+        /// <summary>Selects clip.</summary>
+        /// <param name="index">The index value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: index.</exception>
         public void SelectClip(int index)
         {
             if (index < 0 ||
@@ -108,6 +139,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.Animation
             RaisePlaybackChanged("select");
         }
 
+        /// <summary>Selects clip.</summary>
+        /// <param name="name">The name value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: name.</exception>
         public void SelectClip(string name)
         {
             ModelAnimationClip clip =
@@ -120,6 +154,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Animation
             SelectClip(_document.Animations.IndexOf(clip));
         }
 
+        /// <summary>Performs the play operation.</summary>
         public void Play()
         {
             EnsureClip();
@@ -138,6 +173,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Animation
             RaisePlaybackChanged("toggle");
         }
 
+        /// <summary>Performs the pause operation.</summary>
         public void Pause()
         {
             if (!_playing)
@@ -148,6 +184,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Animation
             RaisePlaybackChanged("toggle");
         }
 
+        /// <summary>Performs the toggle playback operation.</summary>
         public void TogglePlayback()
         {
             if (_playing)
@@ -156,6 +193,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Animation
                 Play();
         }
 
+        /// <summary>Stops the current object.</summary>
         public void Stop()
         {
             _playing = false;
@@ -164,6 +202,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Animation
             RaisePlaybackChanged("stop");
         }
 
+        /// <summary>Clears clip.</summary>
         public void ClearClip()
         {
             _clip = null;
@@ -173,6 +212,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.Animation
             RaisePlaybackChanged("stop");
         }
 
+        /// <summary>Performs the seek operation.</summary>
+        /// <param name="seconds">The seconds value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: seconds.</exception>
         public void Seek(double seconds)
         {
             EnsureClip();
@@ -191,6 +233,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.Animation
             RaisePlaybackChanged("seek");
         }
 
+        /// <summary>Performs the seek normalized operation.</summary>
+        /// <param name="amount">The amount value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: amount.</exception>
         public void SeekNormalized(double amount)
         {
             if (amount < 0.0 || amount > 1.0 ||
@@ -203,6 +248,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.Animation
             Seek(Duration * amount);
         }
 
+        /// <summary>Updates the current object.</summary>
+        /// <param name="elapsedSeconds">The elapsed seconds value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: elapsedSeconds.</exception>
         public void Update(double elapsedSeconds)
         {
             if (elapsedSeconds < 0.0 ||
@@ -245,6 +293,10 @@ namespace Odyssey.Classes.Systems.ModelSystem.Animation
             }
         }
 
+        /// <summary>Performs the evaluate local transform operation.</summary>
+        /// <param name="nodeIndex">The node index value.</param>
+        /// <returns>The resulting <c>ModelTransform</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: nodeIndex.</exception>
         public ModelTransform EvaluateLocalTransform(
             int nodeIndex)
         {
@@ -291,6 +343,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.Animation
             return result;
         }
 
+        /// <summary>Performs the evaluate world matrix operation.</summary>
+        /// <param name="nodeIndex">The node index value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
         public ModelMatrix4x4 EvaluateWorldMatrix(int nodeIndex)
         {
             _document.ValidateHierarchy(nodeIndex);
@@ -313,6 +368,8 @@ namespace Odyssey.Classes.Systems.ModelSystem.Animation
             return result;
         }
 
+        /// <summary>Performs the evaluate pose operation.</summary>
+        /// <returns>The value of <c>result</c>.</returns>
         public ModelMatrix4x4[] EvaluatePose()
         {
             ModelMatrix4x4[] result =
@@ -324,6 +381,8 @@ namespace Odyssey.Classes.Systems.ModelSystem.Animation
             return result;
         }
 
+        /// <summary>Checks clip.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No animation clip is selected..</exception>
         private void EnsureClip()
         {
             if (_clip == null)
@@ -331,6 +390,8 @@ namespace Odyssey.Classes.Systems.ModelSystem.Animation
                     "No animation clip is selected.");
         }
 
+        /// <summary>Performs the raise playback changed operation.</summary>
+        /// <param name="reason">The reason value.</param>
         private void RaisePlaybackChanged(string reason)
         {
             Action<string, bool> handler = PlaybackChanged;

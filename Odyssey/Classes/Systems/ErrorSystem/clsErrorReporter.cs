@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsErrorReporter.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 using System.Text;
 using System.Reflection;
@@ -12,45 +20,54 @@ using System.Runtime.CompilerServices;
 
 namespace Odyssey.Classes.Systems.ErrorSystem
 {
+    /// <summary>Provides error reporter functionality in the Odyssey.Classes.Systems.ErrorSystem namespace.</summary>
     public static class clsErrorReporter
     {
         #region Constants
 
+        /// <summary>Stores the section separator.</summary>
         public const string SectionSeparator =
             "============================================================";
 
+        /// <summary>Stores the maximum exception depth.</summary>
         public const int MaximumExceptionDepth = 32;
 
+        /// <summary>Stores the maximum exception count.</summary>
         public const int MaximumExceptionCount = 128;
 
         #endregion
 
         #region Report Configuration
 
+        /// <summary>Gets or sets the include machine information.</summary>
         public static bool IncludeMachineInformation
         {
             get;
             set;
         }
 
+        /// <summary>Gets or sets the include user information.</summary>
         public static bool IncludeUserInformation
         {
             get;
             set;
         }
 
+        /// <summary>Gets or sets the include directory information.</summary>
         public static bool IncludeDirectoryInformation
         {
             get;
             set;
         }
 
+        /// <summary>Gets or sets the include exception data.</summary>
         public static bool IncludeExceptionData
         {
             get;
             set;
         }
 
+        /// <summary>Gets or sets the include fusion logs.</summary>
         public static bool IncludeFusionLogs
         {
             get;
@@ -61,6 +78,7 @@ namespace Odyssey.Classes.Systems.ErrorSystem
 
         #region Constructors
 
+        /// <summary>Initializes shared state for <c>clsErrorReporter</c>.</summary>
         static clsErrorReporter()
         {
             IncludeMachineInformation = false;
@@ -78,6 +96,9 @@ namespace Odyssey.Classes.Systems.ErrorSystem
 
         #region Report Creation System
 
+        /// <summary>Creates report.</summary>
+        /// <param name="exception">The exception value.</param>
+        /// <returns>The resulting <c>ErrorReport</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static ErrorReport CreateReport(
             Exception exception)
         {
@@ -89,6 +110,10 @@ namespace Odyssey.Classes.Systems.ErrorSystem
                 string.Empty);
         }
 
+        /// <summary>Creates report.</summary>
+        /// <param name="exception">The exception value.</param>
+        /// <param name="isTerminating">The is terminating value.</param>
+        /// <returns>The resulting <c>ErrorReport</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static ErrorReport CreateReport(
             Exception exception,
             bool isTerminating)
@@ -101,6 +126,13 @@ namespace Odyssey.Classes.Systems.ErrorSystem
                 string.Empty);
         }
 
+        /// <summary>Creates report.</summary>
+        /// <param name="exception">The exception value.</param>
+        /// <param name="isTerminating">The is terminating value.</param>
+        /// <param name="isUnhandled">The is unhandled value.</param>
+        /// <param name="subsystem">The subsystem value.</param>
+        /// <param name="operation">The operation value.</param>
+        /// <returns>The value of <c>report</c>.</returns>
         public static ErrorReport CreateReport(
             Exception exception,
             bool isTerminating,
@@ -131,6 +163,10 @@ namespace Odyssey.Classes.Systems.ErrorSystem
 
         #region Diagnostic Text System
 
+        /// <summary>Builds diagnostic text.</summary>
+        /// <param name="report">The report value.</param>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: report.</exception>
         public static string BuildDiagnosticText(
             ErrorReport report)
         {
@@ -181,6 +217,9 @@ namespace Odyssey.Classes.Systems.ErrorSystem
 
         #region Report Header System
 
+        /// <summary>Appends report header.</summary>
+        /// <param name="builder">The builder value.</param>
+        /// <param name="report">The report value.</param>
         private static void AppendReportHeader(
             StringBuilder builder,
             ErrorReport report)
@@ -222,6 +261,9 @@ namespace Odyssey.Classes.Systems.ErrorSystem
 
         #region Error Overview System
 
+        /// <summary>Appends error overview.</summary>
+        /// <param name="builder">The builder value.</param>
+        /// <param name="report">The report value.</param>
         private static void AppendErrorOverview(
             StringBuilder builder,
             ErrorReport report)
@@ -263,6 +305,9 @@ namespace Odyssey.Classes.Systems.ErrorSystem
 
         #region Error Context System
 
+        /// <summary>Appends error context.</summary>
+        /// <param name="builder">The builder value.</param>
+        /// <param name="report">The report value.</param>
         private static void AppendErrorContext(
             StringBuilder builder,
             ErrorReport report)
@@ -381,6 +426,8 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             }
         }
 
+        /// <summary>Appends process information.</summary>
+        /// <param name="builder">The builder value.</param>
         private static void AppendProcessInformation(
             StringBuilder builder)
         {
@@ -420,6 +467,8 @@ namespace Odyssey.Classes.Systems.ErrorSystem
 
         #region Assembly Information System
 
+        /// <summary>Gets odyssey assembly name.</summary>
+        /// <returns>The value of <c>typeof(clsErrorReporter) .Assembly .GetName() .Name</c>.</returns>
         public static string GetOdysseyAssemblyName()
         {
             return typeof(clsErrorReporter)
@@ -428,6 +477,8 @@ namespace Odyssey.Classes.Systems.ErrorSystem
                 .Name;
         }
 
+        /// <summary>Gets odyssey assembly version.</summary>
+        /// <returns>The value of <c>version == null ? &quot;Unknown&quot; : version.ToString()</c>.</returns>
         public static string GetOdysseyAssemblyVersion()
         {
             Version version =
@@ -441,6 +492,8 @@ namespace Odyssey.Classes.Systems.ErrorSystem
                 : version.ToString();
         }
 
+        /// <summary>Gets host application name.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string GetHostApplicationName()
         {
             Assembly assembly =
@@ -452,6 +505,8 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             return assembly.GetName().Name;
         }
 
+        /// <summary>Gets host application version.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string GetHostApplicationVersion()
         {
             Assembly assembly =
@@ -472,9 +527,14 @@ namespace Odyssey.Classes.Systems.ErrorSystem
 
         #region Exception Tree System
 
+        /// <summary>Provides exception reference comparer functionality in the Odyssey.Classes.Systems.ErrorSystem namespace.</summary>
         private sealed class ExceptionReferenceComparer :
             IEqualityComparer<Exception>
         {
+            /// <summary>Performs the equals operation.</summary>
+            /// <param name="first">The first value.</param>
+            /// <param name="second">The second value.</param>
+            /// <returns>The value of <c>object.ReferenceEquals( first, second)</c>.</returns>
             public bool Equals(
                 Exception first,
                 Exception second)
@@ -484,6 +544,9 @@ namespace Odyssey.Classes.Systems.ErrorSystem
                     second);
             }
 
+            /// <summary>Returns a hash code for this object's equality comparison.</summary>
+            /// <param name="exception">The exception value.</param>
+            /// <returns>The value of <c>RuntimeHelpers.GetHashCode( exception)</c>.</returns>
             public int GetHashCode(
                 Exception exception)
             {
@@ -492,15 +555,21 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             }
         }
 
+        /// <summary>Provides exception traversal context functionality in the Odyssey.Classes.Systems.ErrorSystem namespace.</summary>
         private sealed class ExceptionTraversalContext
         {
+            /// <summary>Stores the visited.</summary>
             public readonly HashSet<Exception> Visited =
                 new HashSet<Exception>(
                     new ExceptionReferenceComparer());
 
+            /// <summary>Stores the count.</summary>
             public int Count;
         }
 
+        /// <summary>Appends exception tree.</summary>
+        /// <param name="builder">The builder value.</param>
+        /// <param name="exception">The exception value.</param>
         private static void AppendExceptionTree(
             StringBuilder builder,
             Exception exception)
@@ -528,6 +597,12 @@ namespace Odyssey.Classes.Systems.ErrorSystem
                 context);
         }
 
+        /// <summary>Appends exception details.</summary>
+        /// <param name="builder">The builder value.</param>
+        /// <param name="exception">The exception value.</param>
+        /// <param name="sectionTitle">The section title value.</param>
+        /// <param name="depth">The depth value.</param>
+        /// <param name="context">The context value.</param>
         private static void AppendExceptionDetails(
             StringBuilder builder,
             Exception exception,
@@ -684,6 +759,9 @@ namespace Odyssey.Classes.Systems.ErrorSystem
 
         #region Special Exception Information
 
+        /// <summary>Appends special exception details.</summary>
+        /// <param name="builder">The builder value.</param>
+        /// <param name="exception">The exception value.</param>
         private static void AppendSpecialExceptionDetails(
             StringBuilder builder,
             Exception exception)
@@ -801,6 +879,9 @@ namespace Odyssey.Classes.Systems.ErrorSystem
 
         #region Exception Data System
 
+        /// <summary>Appends exception data.</summary>
+        /// <param name="builder">The builder value.</param>
+        /// <param name="exception">The exception value.</param>
         private static void AppendExceptionData(
             StringBuilder builder,
             Exception exception)
@@ -837,6 +918,9 @@ namespace Odyssey.Classes.Systems.ErrorSystem
 
         #region HResult System
 
+        /// <summary>Gets exception h result.</summary>
+        /// <param name="exception">The exception value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string GetExceptionHResult(
             Exception exception)
         {
@@ -863,6 +947,9 @@ namespace Odyssey.Classes.Systems.ErrorSystem
 
         #region Diagnostic Utilities
 
+        /// <summary>Performs the safe get value operation.</summary>
+        /// <param name="getter">The getter callback.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string SafeGetValue(
             Func<string> getter)
         {
@@ -876,6 +963,9 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             }
         }
 
+        /// <summary>Performs the safe object to string operation.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string SafeObjectToString(
             object value)
         {
@@ -892,6 +982,10 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             }
         }
 
+        /// <summary>Appends section.</summary>
+        /// <param name="builder">The builder value.</param>
+        /// <param name="title">The title value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: builder.</exception>
         public static void AppendSection(
             StringBuilder builder,
             string title)

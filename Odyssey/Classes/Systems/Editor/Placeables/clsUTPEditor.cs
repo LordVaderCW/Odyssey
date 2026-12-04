@@ -1,4 +1,12 @@
-﻿
+// Odyssey SDK: clsUTPEditor.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+
 using System;
 using System.IO;
 using System.Text;
@@ -13,82 +21,122 @@ using Odyssey.Classes.Systems.Editor.Inventory;
 
 namespace Odyssey.Classes.Systems.Editor.Placeables
 {
+    /// <summary>Provides utp editor functionality in the Odyssey.Classes.Systems.Editor.Placeables namespace.</summary>
     public sealed class clsUTPEditor
     {
         #region Constants
 
+        /// <summary>Stores the resource extension.</summary>
         public const string ResourceExtension = ".utp";
+        /// <summary>Stores the resource signature.</summary>
         public const string ResourceSignature = "UTP";
+        /// <summary>Stores the appearance table name.</summary>
         public const string AppearanceTableName = "placeables";
+        /// <summary>Stores the maximum res ref length.</summary>
         public const int MaximumResRefLength = 16;
+        /// <summary>Stores the default language id.</summary>
         public const int DefaultLanguageID = 0;
 
         #endregion
 
         #region Fields
 
+        /// <summary>Stores the utp.</summary>
         private readonly clsUTP _utp;
+        /// <summary>Stores the dialog tlk.</summary>
         private readonly clsDialogTlk _dialogTlk;
+        /// <summary>Stores the kotor version index.</summary>
         private readonly int _kotorVersionIndex;
 
+        /// <summary>Stores the values.</summary>
         private readonly Dictionary<string, object> _values =
             new Dictionary<string, object>(StringComparer.Ordinal);
 
+        /// <summary>Stores the original values.</summary>
         private readonly Dictionary<string, object> _originalValues =
             new Dictionary<string, object>(StringComparer.Ordinal);
 
+        /// <summary>Stores the appearances.</summary>
         private readonly List<PlaceableAppearanceEntry> _appearances =
             new List<PlaceableAppearanceEntry>();
 
+        /// <summary>Stores the inventory.</summary>
         private readonly List<InventoryItem> _inventory =
             new List<InventoryItem>();
 
+        /// <summary>Stores the original inventory.</summary>
         private readonly List<InventoryItem> _originalInventory =
             new List<InventoryItem>();
 
+        /// <summary>Stores the table cache.</summary>
         private readonly Dictionary<string, cls2DA> _tableCache =
             new Dictionary<string, cls2DA>(
                 StringComparer.OrdinalIgnoreCase);
 
+        /// <summary>Stores the resource loader.</summary>
         private Func<string, byte[]> _resourceLoader;
 
+        /// <summary>Stores the game directory.</summary>
         private string _gameDirectory = String.Empty;
+        /// <summary>Stores the editing file path.</summary>
         private string _editingFilePath = String.Empty;
 
+        /// <summary>Stores the use override files.</summary>
         private bool _useOverrideFiles = true;
+        /// <summary>Stores the is direct edit.</summary>
         private bool _isDirectEdit;
+        /// <summary>Stores the appearances loaded.</summary>
         private bool _appearancesLoaded;
+        /// <summary>Stores the inventory modified.</summary>
         private bool _inventoryModified;
+        /// <summary>Stores the name modified.</summary>
         private bool _nameModified;
+        /// <summary>Stores the description modified.</summary>
         private bool _descriptionModified;
 
+        /// <summary>Stores the name lang.</summary>
         private int _nameLang;
+        /// <summary>Stores the description lang.</summary>
         private int _descriptionLang;
+        /// <summary>Stores the original name lang.</summary>
         private int _originalNameLang;
+        /// <summary>Stores the original description lang.</summary>
         private int _originalDescriptionLang;
 
         #endregion
 
         #region Events
 
+        /// <summary>Notifies subscribers about the placeable changed.</summary>
         public event EventHandler PlaceableChanged;
+        /// <summary>Notifies subscribers about the placeable loaded.</summary>
         public event EventHandler PlaceableLoaded;
+        /// <summary>Notifies subscribers about the placeable saved.</summary>
         public event EventHandler PlaceableSaved;
+        /// <summary>Notifies subscribers about the inventory changed.</summary>
         public event EventHandler InventoryChanged;
+        /// <summary>Notifies subscribers about the appearances loaded.</summary>
         public event EventHandler AppearancesLoaded;
+        /// <summary>Notifies subscribers about the changes applied.</summary>
         public event EventHandler ChangesApplied;
+        /// <summary>Notifies subscribers about the changes reset.</summary>
         public event EventHandler ChangesReset;
 
         #endregion
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>clsUTPEditor</c>.</summary>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsUTPEditor(int kotorVersionIndex)
             : this(new clsUTP(kotorVersionIndex),
                    kotorVersionIndex)
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTPEditor</c>.</summary>
+        /// <param name="utp">The utp value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsUTPEditor(
             clsUTP utp,
             int kotorVersionIndex)
@@ -96,6 +144,10 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTPEditor</c>.</summary>
+        /// <param name="utp">The utp value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="dialogTlk">The dialog tlk value.</param>
         public clsUTPEditor(
             clsUTP utp,
             int kotorVersionIndex,
@@ -105,6 +157,11 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTPEditor</c>.</summary>
+        /// <param name="utp">The utp value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="isDirectEdit">The is direct edit value.</param>
+        /// <param name="editingPath">The editing path value.</param>
         public clsUTPEditor(
             clsUTP utp,
             int kotorVersionIndex,
@@ -115,6 +172,15 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTPEditor</c>.</summary>
+        /// <param name="utp">The utp value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="dialogTlk">The dialog tlk value.</param>
+        /// <param name="isDirectEdit">The is direct edit value.</param>
+        /// <param name="editingPath">The editing path value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: utp.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: kotorVersionIndex.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: Direct editing requires a file path..</exception>
         public clsUTPEditor(
             clsUTP utp,
             int kotorVersionIndex,
@@ -151,6 +217,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             Setup();
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTPEditor</c>.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsUTPEditor(
             string filePath,
             int kotorVersionIndex)
@@ -159,6 +228,10 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTPEditor</c>.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="dialogTlk">The dialog tlk value.</param>
         public clsUTPEditor(
             string filePath,
             int kotorVersionIndex,
@@ -168,6 +241,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTPEditor</c>.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsUTPEditor(
             byte[] data,
             int kotorVersionIndex)
@@ -176,6 +252,10 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTPEditor</c>.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="dialogTlk">The dialog tlk value.</param>
         public clsUTPEditor(
             byte[] data,
             int kotorVersionIndex,
@@ -185,6 +265,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTPEditor</c>.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsUTPEditor(
             FileStream stream,
             int kotorVersionIndex)
@@ -197,51 +280,61 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
 
         #region Resource Properties
 
+        /// <summary>Gets the utp.</summary>
         public clsUTP UTP
         {
             get { return _utp; }
         }
 
+        /// <summary>Gets the dialog tlk.</summary>
         public clsDialogTlk DialogTlk
         {
             get { return _dialogTlk; }
         }
 
+        /// <summary>Gets whether this object has talk table.</summary>
         public bool HasTalkTable
         {
             get { return _dialogTlk != null; }
         }
 
+        /// <summary>Gets the kotor version index.</summary>
         public int KotorVersionIndex
         {
             get { return _kotorVersionIndex; }
         }
 
+        /// <summary>Gets whether the kotor1 condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsKotor1
         {
             get { return _kotorVersionIndex == 0; }
         }
 
+        /// <summary>Gets whether the kotor2 condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsKotor2
         {
             get { return _kotorVersionIndex == 1; }
         }
 
+        /// <summary>Gets the game name.</summary>
         public string GameName
         {
             get { return IsKotor1 ? "KotOR I" : "KotOR II"; }
         }
 
+        /// <summary>Gets the game directory.</summary>
         public string GameDirectory
         {
             get { return _gameDirectory; }
         }
 
+        /// <summary>Gets the use override files.</summary>
         public bool UseOverrideFiles
         {
             get { return _useOverrideFiles; }
         }
 
+        /// <summary>Gets whether this object has resource loader.</summary>
         public bool HasResourceLoader
         {
             get { return _resourceLoader != null; }
@@ -251,11 +344,13 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
 
         #region File Properties
 
+        /// <summary>Gets the editing file path.</summary>
         public string EditingFilePath
         {
             get { return _editingFilePath; }
         }
 
+        /// <summary>Gets the editing file name.</summary>
         public string EditingFileName
         {
             get
@@ -266,6 +361,7 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             }
         }
 
+        /// <summary>Gets the editing directory.</summary>
         public string EditingDirectory
         {
             get
@@ -276,6 +372,7 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             }
         }
 
+        /// <summary>Gets whether this object has editing path.</summary>
         public bool HasEditingPath
         {
             get
@@ -285,6 +382,7 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             }
         }
 
+        /// <summary>Gets the editing file exists.</summary>
         public bool EditingFileExists
         {
             get
@@ -294,26 +392,31 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             }
         }
 
+        /// <summary>Gets whether the direct edit condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsDirectEdit
         {
             get { return _isDirectEdit; }
         }
 
+        /// <summary>Gets whether the save game mode condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsSaveGameMode
         {
             get { return _isDirectEdit; }
         }
 
+        /// <summary>Gets whether the valid condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsValid
         {
             get { return GetValidationErrors().Length == 0; }
         }
 
+        /// <summary>Gets the can save.</summary>
         public bool CanSave
         {
             get { return HasEditingPath && IsValid; }
         }
 
+        /// <summary>Gets the suggested file name.</summary>
         public string SuggestedFileName
         {
             get
@@ -328,12 +431,14 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
 
         #region Identity Properties
 
+        /// <summary>Gets or sets the template res ref.</summary>
         public string TemplateResRef
         {
             get { return GetValue<string>("TemplateResRef"); }
             set { SetValue("TemplateResRef", value ?? String.Empty); }
         }
 
+        /// <summary>Gets or sets the localized name.</summary>
         public string LocalizedName
         {
             get { return GetValue<string>("LocName"); }
@@ -349,18 +454,21 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             }
         }
 
+        /// <summary>Gets or sets the name.</summary>
         public string Name
         {
             get { return LocalizedName; }
             set { LocalizedName = value; }
         }
 
+        /// <summary>Gets or sets the tag.</summary>
         public string Tag
         {
             get { return GetValue<string>("Tag"); }
             set { SetValue("Tag", value ?? String.Empty); }
         }
 
+        /// <summary>Gets or sets the description.</summary>
         public string Description
         {
             get { return GetValue<string>("Description"); }
@@ -376,86 +484,101 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             }
         }
 
+        /// <summary>Gets or sets the comment.</summary>
         public string Comment
         {
             get { return GetValue<string>("Comment"); }
             set { SetValue("Comment", value ?? String.Empty); }
         }
 
+        /// <summary>Gets or sets the conversation.</summary>
         public string Conversation
         {
             get { return GetValue<string>("Conversation"); }
             set { SetValue("Conversation", value ?? String.Empty); }
         }
 
+        /// <summary>Gets or sets the faction.</summary>
         public uint Faction
         {
             get { return GetValue<uint>("Faction"); }
             set { SetValue("Faction", value); }
         }
 
+        /// <summary>Gets or sets the animation state.</summary>
         public int AnimationState
         {
             get { return GetValue<int>("AnimationState"); }
             set { SetValue("AnimationState", value); }
         }
 
+        /// <summary>Gets or sets the type.</summary>
         public int Type
         {
             get { return GetValue<int>("Type"); }
             set { SetValue("Type", value); }
         }
 
+        /// <summary>Gets or sets the interruptible.</summary>
         public bool Interruptible
         {
             get { return GetValue<bool>("Interruptable"); }
             set { SetValue("Interruptable", value); }
         }
 
+        /// <summary>Gets or sets the interruptable.</summary>
         public bool Interruptable
         {
             get { return Interruptible; }
             set { Interruptible = value; }
         }
 
+        /// <summary>Gets or sets the party interact.</summary>
         public bool PartyInteract
         {
             get { return GetValue<bool>("PartyInteract"); }
             set { SetValue("PartyInteract", value); }
         }
 
+        /// <summary>Gets or sets the usable.</summary>
         public bool Usable
         {
             get { return GetValue<bool>("Useable"); }
             set { SetValue("Useable", value); }
         }
 
+        /// <summary>Gets or sets the useable.</summary>
         public bool Useable
         {
             get { return Usable; }
             set { Usable = value; }
         }
 
+        /// <summary>Gets whether this object has name.</summary>
         public bool HasName
         {
             get { return !String.IsNullOrWhiteSpace(Name); }
         }
 
+        /// <summary>Gets whether this object has tag.</summary>
         public bool HasTag
         {
             get { return !String.IsNullOrWhiteSpace(Tag); }
         }
 
+        /// <summary>Gets whether this object has description.</summary>
         public bool HasDescription
         {
             get { return !String.IsNullOrWhiteSpace(Description); }
         }
 
+        /// <summary>Gets whether this object has conversation.</summary>
         public bool HasConversation
         {
             get { return !String.IsNullOrWhiteSpace(Conversation); }
         }
 
+        /// <summary>Gets the display name.</summary>
         public string DisplayName
         {
             get
@@ -474,33 +597,39 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
 
         #region Appearance Properties
 
+        /// <summary>Gets or sets the appearance id.</summary>
         public int AppearanceID
         {
             get { return GetValue<int>("Appearance"); }
             set { SetValue("Appearance", value); }
         }
 
+        /// <summary>Gets or sets the appearance.</summary>
         public int Appearance
         {
             get { return AppearanceID; }
             set { AppearanceID = value; }
         }
 
+        /// <summary>Gets the appearance count.</summary>
         public int AppearanceCount
         {
             get { return _appearances.Count; }
         }
 
+        /// <summary>Gets whether this object has appearance table.</summary>
         public bool HasAppearanceTable
         {
             get { return _appearancesLoaded; }
         }
 
+        /// <summary>Gets the appearances.</summary>
         public IList<PlaceableAppearanceEntry> Appearances
         {
             get { return _appearances.AsReadOnly(); }
         }
 
+        /// <summary>Gets whether the appearance valid condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsAppearanceValid
         {
             get
@@ -514,11 +643,13 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             }
         }
 
+        /// <summary>Gets the combo box setting error.</summary>
         public bool ComboBoxSettingError
         {
             get { return !IsAppearanceValid; }
         }
 
+        /// <summary>Gets the selected appearance.</summary>
         public PlaceableAppearanceEntry SelectedAppearance
         {
             get
@@ -531,6 +662,7 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             }
         }
 
+        /// <summary>Gets the appearance name.</summary>
         public string AppearanceName
         {
             get
@@ -548,76 +680,89 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
 
         #region Durability Properties
 
+        /// <summary>Gets or sets the plot.</summary>
         public bool Plot
         {
             get { return GetValue<bool>("Plot"); }
             set { SetValue("Plot", value); }
         }
 
+        /// <summary>Gets or sets the static.</summary>
         public bool Static
         {
             get { return GetValue<bool>("Static"); }
             set { SetValue("Static", value); }
         }
 
+        /// <summary>Gets or sets the minimum one hit point.</summary>
         public bool MinimumOneHitPoint
         {
             get { return GetValue<bool>("Min1HP"); }
             set { SetValue("Min1HP", value); }
         }
 
+        /// <summary>Gets or sets the min1 hp.</summary>
         public bool Min1HP
         {
             get { return MinimumOneHitPoint; }
             set { MinimumOneHitPoint = value; }
         }
 
+        /// <summary>Gets or sets the hardness.</summary>
         public int Hardness
         {
             get { return GetValue<int>("Hardness"); }
             set { SetValue("Hardness", value); }
         }
 
+        /// <summary>Gets or sets the hit points.</summary>
         public int HitPoints
         {
             get { return GetValue<int>("HP"); }
             set { SetValue("HP", value); }
         }
 
+        /// <summary>Gets or sets the hp.</summary>
         public int HP
         {
             get { return HitPoints; }
             set { HitPoints = value; }
         }
 
+        /// <summary>Gets or sets the fortitude.</summary>
         public int Fortitude
         {
             get { return GetValue<int>("Fort"); }
             set { SetValue("Fort", value); }
         }
 
+        /// <summary>Gets or sets the reflex.</summary>
         public int Reflex
         {
             get { return GetValue<int>("Ref"); }
             set { SetValue("Ref", value); }
         }
 
+        /// <summary>Gets or sets the will.</summary>
         public int Will
         {
             get { return GetValue<int>("Will"); }
             set { SetValue("Will", value); }
         }
 
+        /// <summary>Gets the supports static.</summary>
         public bool SupportsStatic
         {
             get { return _utp.VerifyNodeExists("Static"); }
         }
 
+        /// <summary>Gets the supports minimum one hit point.</summary>
         public bool SupportsMinimumOneHitPoint
         {
             get { return _utp.VerifyNodeExists("Min1HP"); }
         }
 
+        /// <summary>Gets whether the plot protected condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsPlotProtected
         {
             get { return Plot; }
@@ -627,63 +772,74 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
 
         #region Lock Properties
 
+        /// <summary>Gets or sets the locked.</summary>
         public bool Locked
         {
             get { return GetValue<bool>("Locked"); }
             set { SetValue("Locked", value); }
         }
 
+        /// <summary>Gets or sets the lockable.</summary>
         public bool Lockable
         {
             get { return GetValue<bool>("Lockable"); }
             set { SetValue("Lockable", value); }
         }
 
+        /// <summary>Gets or sets the auto remove key.</summary>
         public bool AutoRemoveKey
         {
             get { return GetValue<bool>("AutoRemoveKey"); }
             set { SetValue("AutoRemoveKey", value); }
         }
 
+        /// <summary>Gets or sets the key required.</summary>
         public bool KeyRequired
         {
             get { return GetValue<bool>("KeyRequired"); }
             set { SetValue("KeyRequired", value); }
         }
 
+        /// <summary>Gets or sets the open lock dc.</summary>
         public int OpenLockDC
         {
             get { return GetValue<int>("OpenLockDC"); }
             set { SetValue("OpenLockDC", value); }
         }
 
+        /// <summary>Gets or sets the close lock dc.</summary>
         public int CloseLockDC
         {
             get { return GetValue<int>("CloseLockDC"); }
             set { SetValue("CloseLockDC", value); }
         }
 
+        /// <summary>Gets or sets the key name.</summary>
         public string KeyName
         {
             get { return GetValue<string>("KeyName"); }
             set { SetValue("KeyName", value ?? String.Empty); }
         }
 
+        /// <summary>Gets the lock settings enabled.</summary>
         public bool LockSettingsEnabled
         {
             get { return Locked || Lockable; }
         }
 
+        /// <summary>Gets the open lock settings enabled.</summary>
         public bool OpenLockSettingsEnabled
         {
             get { return Locked || Lockable; }
         }
 
+        /// <summary>Gets the close lock settings enabled.</summary>
         public bool CloseLockSettingsEnabled
         {
             get { return Lockable; }
         }
 
+        /// <summary>Gets whether this object has key.</summary>
         public bool HasKey
         {
             get { return !String.IsNullOrWhiteSpace(KeyName); }
@@ -693,53 +849,62 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
 
         #region Trap Properties
 
+        /// <summary>Gets or sets the trap detectable.</summary>
         public bool TrapDetectable
         {
             get { return GetValue<bool>("TrapDetectable"); }
             set { SetValue("TrapDetectable", value); }
         }
 
+        /// <summary>Gets or sets the trap detect dc.</summary>
         public int TrapDetectDC
         {
             get { return GetValue<int>("TrapDetectDC"); }
             set { SetValue("TrapDetectDC", value); }
         }
 
+        /// <summary>Gets or sets the trap disarmable.</summary>
         public bool TrapDisarmable
         {
             get { return GetValue<bool>("TrapDisarmable"); }
             set { SetValue("TrapDisarmable", value); }
         }
 
+        /// <summary>Gets or sets the disarm dc.</summary>
         public int DisarmDC
         {
             get { return GetValue<int>("DisarmDC"); }
             set { SetValue("DisarmDC", value); }
         }
 
+        /// <summary>Gets or sets the trap flag.</summary>
         public bool TrapFlag
         {
             get { return GetValue<bool>("TrapFlag"); }
             set { SetValue("TrapFlag", value); }
         }
 
+        /// <summary>Gets or sets the trap one shot.</summary>
         public bool TrapOneShot
         {
             get { return GetValue<bool>("TrapOneShot"); }
             set { SetValue("TrapOneShot", value); }
         }
 
+        /// <summary>Gets or sets the trap type.</summary>
         public int TrapType
         {
             get { return GetValue<int>("TrapType"); }
             set { SetValue("TrapType", value); }
         }
 
+        /// <summary>Gets whether the trapped condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsTrapped
         {
             get { return TrapFlag; }
         }
 
+        /// <summary>Gets the trap settings enabled.</summary>
         public bool TrapSettingsEnabled
         {
             get { return TrapFlag; }
@@ -749,101 +914,118 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
 
         #region Script Properties
 
+        /// <summary>Gets or sets the on closed.</summary>
         public string OnClosed
         {
             get { return GetScript(PlaceableScriptEvent.OnClosed); }
             set { SetScript(PlaceableScriptEvent.OnClosed, value); }
         }
 
+        /// <summary>Gets or sets the on damaged.</summary>
         public string OnDamaged
         {
             get { return GetScript(PlaceableScriptEvent.OnDamaged); }
             set { SetScript(PlaceableScriptEvent.OnDamaged, value); }
         }
 
+        /// <summary>Gets or sets the on death.</summary>
         public string OnDeath
         {
             get { return GetScript(PlaceableScriptEvent.OnDeath); }
             set { SetScript(PlaceableScriptEvent.OnDeath, value); }
         }
 
+        /// <summary>Gets or sets the on disarm.</summary>
         public string OnDisarm
         {
             get { return GetScript(PlaceableScriptEvent.OnDisarm); }
             set { SetScript(PlaceableScriptEvent.OnDisarm, value); }
         }
 
+        /// <summary>Gets or sets the on end dialogue.</summary>
         public string OnEndDialogue
         {
             get { return GetScript(PlaceableScriptEvent.OnEndDialogue); }
             set { SetScript(PlaceableScriptEvent.OnEndDialogue, value); }
         }
 
+        /// <summary>Gets or sets the on heartbeat.</summary>
         public string OnHeartbeat
         {
             get { return GetScript(PlaceableScriptEvent.OnHeartbeat); }
             set { SetScript(PlaceableScriptEvent.OnHeartbeat, value); }
         }
 
+        /// <summary>Gets or sets the on inv disturbed.</summary>
         public string OnInvDisturbed
         {
             get { return GetScript(PlaceableScriptEvent.OnInvDisturbed); }
             set { SetScript(PlaceableScriptEvent.OnInvDisturbed, value); }
         }
 
+        /// <summary>Gets or sets the on lock.</summary>
         public string OnLock
         {
             get { return GetScript(PlaceableScriptEvent.OnLock); }
             set { SetScript(PlaceableScriptEvent.OnLock, value); }
         }
 
+        /// <summary>Gets or sets the on melee attacked.</summary>
         public string OnMeleeAttacked
         {
             get { return GetScript(PlaceableScriptEvent.OnMeleeAttacked); }
             set { SetScript(PlaceableScriptEvent.OnMeleeAttacked, value); }
         }
 
+        /// <summary>Gets or sets the on open.</summary>
         public string OnOpen
         {
             get { return GetScript(PlaceableScriptEvent.OnOpen); }
             set { SetScript(PlaceableScriptEvent.OnOpen, value); }
         }
 
+        /// <summary>Gets or sets the on spell cast at.</summary>
         public string OnSpellCastAt
         {
             get { return GetScript(PlaceableScriptEvent.OnSpellCastAt); }
             set { SetScript(PlaceableScriptEvent.OnSpellCastAt, value); }
         }
 
+        /// <summary>Gets or sets the on trap triggered.</summary>
         public string OnTrapTriggered
         {
             get { return GetScript(PlaceableScriptEvent.OnTrapTriggered); }
             set { SetScript(PlaceableScriptEvent.OnTrapTriggered, value); }
         }
 
+        /// <summary>Gets or sets the on unlock.</summary>
         public string OnUnlock
         {
             get { return GetScript(PlaceableScriptEvent.OnUnlock); }
             set { SetScript(PlaceableScriptEvent.OnUnlock, value); }
         }
 
+        /// <summary>Gets or sets the on used.</summary>
         public string OnUsed
         {
             get { return GetScript(PlaceableScriptEvent.OnUsed); }
             set { SetScript(PlaceableScriptEvent.OnUsed, value); }
         }
 
+        /// <summary>Gets or sets the on user defined.</summary>
         public string OnUserDefined
         {
             get { return GetScript(PlaceableScriptEvent.OnUserDefined); }
             set { SetScript(PlaceableScriptEvent.OnUserDefined, value); }
         }
 
+        /// <summary>Gets the assigned script count.</summary>
         public int AssignedScriptCount
         {
             get { return GetAssignedScripts().Count; }
         }
 
+        /// <summary>Gets whether this object has scripts.</summary>
         public bool HasScripts
         {
             get { return AssignedScriptCount > 0; }
@@ -853,27 +1035,32 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
 
         #region Inventory Properties
 
+        /// <summary>Gets or sets the has inventory.</summary>
         public bool HasInventory
         {
             get { return GetValue<bool>("HasInventory"); }
             set { SetValue("HasInventory", value); }
         }
 
+        /// <summary>Gets whether this object has inventory items.</summary>
         public bool HasInventoryItems
         {
             get { return _inventory.Count > 0; }
         }
 
+        /// <summary>Gets whether this object has inventory list.</summary>
         public bool HasInventoryList
         {
             get { return _utp.VerifyNodeExists("ItemList"); }
         }
 
+        /// <summary>Gets the inventory entry count.</summary>
         public int InventoryEntryCount
         {
             get { return _inventory.Count; }
         }
 
+        /// <summary>Gets the inventory item count.</summary>
         public int InventoryItemCount
         {
             get
@@ -887,11 +1074,13 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             }
         }
 
+        /// <summary>Gets the inventory modified.</summary>
         public bool InventoryModified
         {
             get { return _inventoryModified; }
         }
 
+        /// <summary>Gets the inventory.</summary>
         public IList<InventoryItem> Inventory
         {
             get { return GetInventoryItems().AsReadOnly(); }
@@ -901,24 +1090,28 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
 
         #region Localization Properties
 
+        /// <summary>Gets or sets the name lang.</summary>
         public int NameLang
         {
             get { return _nameLang; }
             set { SetNameLanguage(value); }
         }
 
+        /// <summary>Gets or sets the description lang.</summary>
         public int DescriptionLang
         {
             get { return _descriptionLang; }
             set { SetDescriptionLanguage(value); }
         }
 
+        /// <summary>Gets or sets the name language id.</summary>
         public int NameLanguageID
         {
             get { return _nameLang; }
             set { SetNameLanguage(value); }
         }
 
+        /// <summary>Gets or sets the description language id.</summary>
         public int DescriptionLanguageID
         {
             get { return _descriptionLang; }
@@ -929,6 +1122,7 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
 
         #region Change Tracking Properties
 
+        /// <summary>Gets whether this object has changes.</summary>
         public bool HasChanges
         {
             get
@@ -946,6 +1140,10 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
 
         #region Internal Value Management
 
+        /// <summary>Gets value.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <typeparam name="T">The type used for T.</typeparam>
+        /// <returns>The resulting <c>T</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private T GetValue<T>(string fieldName)
         {
             object value;
@@ -959,6 +1157,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             return (T)value;
         }
 
+        /// <summary>Sets value.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <param name="value">The value value.</param>
         private void SetValue(string fieldName, object value)
         {
             object currentValue;
@@ -974,6 +1175,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             RaiseEvent(PlaceableChanged);
         }
 
+        /// <summary>Reads node.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The value of <c>_utp.VerifyNodeExists(fieldName) ? _utp.GetNodeValue(fieldName) : null</c>.</returns>
         private object ReadNode(string fieldName)
         {
             return _utp.VerifyNodeExists(fieldName)
@@ -981,6 +1185,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
                 : null;
         }
 
+        /// <summary>Reads string.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The value of <c>value != null ? Convert.ToString(value, CultureInfo.InvariantCulture) : String.Empty</c>.</returns>
         private string ReadString(string fieldName)
         {
             object value = ReadNode(fieldName);
@@ -990,6 +1197,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
                 : String.Empty;
         }
 
+        /// <summary>Reads integer.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The value of <c>value != null ? Convert.ToInt32(value, CultureInfo.InvariantCulture) : 0</c>.</returns>
         private int ReadInteger(string fieldName)
         {
             object value = ReadNode(fieldName);
@@ -999,6 +1209,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
                 : 0;
         }
 
+        /// <summary>Reads unsigned integer.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The value of <c>value != null ? Convert.ToUInt32(value, CultureInfo.InvariantCulture) : 0U</c>.</returns>
         private uint ReadUnsignedInteger(string fieldName)
         {
             object value = ReadNode(fieldName);
@@ -1008,6 +1221,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
                 : 0U;
         }
 
+        /// <summary>Reads boolean.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private bool ReadBoolean(string fieldName)
         {
             object value = ReadNode(fieldName);
@@ -1018,6 +1234,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
                        CultureInfo.InvariantCulture);
         }
 
+        /// <summary>Reads localized string.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private string ReadLocalizedString(string fieldName)
         {
             GFFExoLocString value =
@@ -1047,6 +1266,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             return String.Empty;
         }
 
+        /// <summary>Reads language id.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private int ReadLanguageID(string fieldName)
         {
             GFFExoLocString value =
@@ -1066,6 +1288,8 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             return DefaultLanguageID;
         }
 
+        /// <summary>Performs the raise event operation.</summary>
+        /// <param name="handler">The handler value.</param>
         private void RaiseEvent(EventHandler handler)
         {
             if (handler != null)
@@ -1076,6 +1300,7 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
 
         #region Setup System
 
+        /// <summary>Performs the setup operation.</summary>
         public void Setup()
         {
             _values.Clear();
@@ -1141,6 +1366,7 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             RaiseEvent(PlaceableLoaded);
         }
 
+        /// <summary>Reloads the current object.</summary>
         public void Reload()
         {
             Setup();
@@ -1150,6 +1376,11 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
 
         #region Identity System
 
+        /// <summary>Sets placeable identity.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <param name="name">The name value.</param>
+        /// <param name="tag">The tag value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: Invalid resource reference..</exception>
         public void SetPlaceableIdentity(
             string resourceReference,
             string name,
@@ -1165,11 +1396,16 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             Tag = tag;
         }
 
+        /// <summary>Sets placeable name.</summary>
+        /// <param name="name">The name value.</param>
         public void SetPlaceableName(string name)
         {
             LocalizedName = name;
         }
 
+        /// <summary>Sets placeable name.</summary>
+        /// <param name="name">The name value.</param>
+        /// <param name="languageID">The language id value.</param>
         public void SetPlaceableName(
             string name,
             int languageID)
@@ -1183,6 +1419,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             RaiseEvent(PlaceableChanged);
         }
 
+        /// <summary>Sets description.</summary>
+        /// <param name="description">The description value.</param>
+        /// <param name="languageID">The language id value.</param>
         public void SetDescription(
             string description,
             int languageID)
@@ -1196,6 +1435,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             RaiseEvent(PlaceableChanged);
         }
 
+        /// <summary>Sets conversation.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: Invalid conversation resource reference..</exception>
         public void SetConversation(string resourceReference)
         {
             if (!IsValidResRef(resourceReference, true))
@@ -1206,21 +1448,28 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             Conversation = resourceReference;
         }
 
+        /// <summary>Clears conversation.</summary>
         public void ClearConversation()
         {
             Conversation = String.Empty;
         }
 
+        /// <summary>Clears description.</summary>
         public void ClearDescription()
         {
             Description = String.Empty;
         }
 
+        /// <summary>Clears comment.</summary>
         public void ClearComment()
         {
             Comment = String.Empty;
         }
 
+        /// <summary>Sets interaction.</summary>
+        /// <param name="usable">The usable value.</param>
+        /// <param name="partyInteract">The party interact value.</param>
+        /// <param name="interruptible">The interruptible value.</param>
         public void SetInteraction(
             bool usable,
             bool partyInteract,
@@ -1235,6 +1484,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
 
         #region Resource Loading System
 
+        /// <summary>Configures resource loader.</summary>
+        /// <param name="gameDirectory">The root directory of the selected game installation.</param>
+        /// <param name="resourceLoader">The resource loader callback.</param>
         public void ConfigureResourceLoader(
             string gameDirectory,
             Func<string, byte[]> resourceLoader)
@@ -1245,6 +1497,11 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
                 true);
         }
 
+        /// <summary>Configures resource loader.</summary>
+        /// <param name="gameDirectory">The root directory of the selected game installation.</param>
+        /// <param name="resourceLoader">The resource loader callback.</param>
+        /// <param name="useOverrideFiles">The use override files value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: resourceLoader.</exception>
         public void ConfigureResourceLoader(
             string gameDirectory,
             Func<string, byte[]> resourceLoader,
@@ -1265,6 +1522,12 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             ClearAppearances();
         }
 
+        /// <summary>Reads cls2 da.</summary>
+        /// <param name="tableName">The table name value.</param>
+        /// <returns>The resulting <c>cls2DA</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: tableName.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: Invalid 2DA resource name..</exception>
+        /// <exception cref="FileNotFoundException">An explicit check fails: Could not load the requested 2DA resource..</exception>
         public cls2DA ReadCls2DA(string tableName)
         {
             if (String.IsNullOrWhiteSpace(tableName))
@@ -1322,6 +1585,10 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             return table;
         }
 
+        /// <summary>Attempts to read cls2 da.</summary>
+        /// <param name="tableName">The table name value.</param>
+        /// <param name="table">Receives table when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TryReadCls2DA(
             string tableName,
             out cls2DA table)
@@ -1338,11 +1605,14 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             }
         }
 
+        /// <summary>Gets the cached2 da count.</summary>
         public int Cached2DACount
         {
             get { return _tableCache.Count; }
         }
 
+        /// <summary>Gets cached2 da names.</summary>
+        /// <returns>The value of <c>names</c>.</returns>
         public string[] GetCached2DANames()
         {
             string[] names = new string[_tableCache.Count];
@@ -1354,6 +1624,7 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             return names;
         }
 
+        /// <summary>Performs the clear2 da cache operation.</summary>
         public void Clear2DACache()
         {
             _tableCache.Clear();
@@ -1363,12 +1634,16 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
 
         #region Appearance System
 
+        /// <summary>Loads appearances.</summary>
         public void LoadAppearances()
         {
             LoadAppearances(
                 ReadCls2DA(AppearanceTableName));
         }
 
+        /// <summary>Loads appearances.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: data.</exception>
         public void LoadAppearances(byte[] data)
         {
             if (data == null)
@@ -1377,6 +1652,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             LoadAppearances(new cls2DA(data));
         }
 
+        /// <summary>Loads appearances.</summary>
+        /// <param name="table">The table value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: table.</exception>
         public void LoadAppearances(cls2DA table)
         {
             if (table == null)
@@ -1402,12 +1680,17 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             RaiseEvent(AppearancesLoaded);
         }
 
+        /// <summary>Clears appearances.</summary>
         public void ClearAppearances()
         {
             _appearances.Clear();
             _appearancesLoaded = false;
         }
 
+        /// <summary>Gets appearance.</summary>
+        /// <param name="id">The id value.</param>
+        /// <returns>The value of <c>_appearances[id]</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: id.</exception>
         public PlaceableAppearanceEntry GetAppearance(int id)
         {
             if (id < 0 || id >= _appearances.Count)
@@ -1416,11 +1699,17 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             return _appearances[id];
         }
 
+        /// <summary>Gets appearance name.</summary>
+        /// <param name="id">The id value.</param>
+        /// <returns>The value of <c>GetAppearance(id).Label</c>.</returns>
         public string GetAppearanceName(int id)
         {
             return GetAppearance(id).Label;
         }
 
+        /// <summary>Finds appearance.</summary>
+        /// <param name="label">The label value.</param>
+        /// <returns>The resulting <c>PlaceableAppearanceEntry</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public PlaceableAppearanceEntry FindAppearance(string label)
         {
             foreach (PlaceableAppearanceEntry entry in _appearances)
@@ -1437,6 +1726,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             return null;
         }
 
+        /// <summary>Performs the search appearances operation.</summary>
+        /// <param name="searchText">The search text value.</param>
+        /// <returns>The value of <c>results.ToArray()</c>.</returns>
         public PlaceableAppearanceEntry[] SearchAppearances(
             string searchText)
         {
@@ -1459,6 +1751,8 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             return results.ToArray();
         }
 
+        /// <summary>Gets appearance names.</summary>
+        /// <returns>The value of <c>names</c>.</returns>
         public string[] GetAppearanceNames()
         {
             string[] names = new string[_appearances.Count];
@@ -1469,6 +1763,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             return names;
         }
 
+        /// <summary>Sets appearance.</summary>
+        /// <param name="id">The id value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: id.</exception>
         public void SetAppearance(int id)
         {
             if (id < 0 || id > UInt16.MaxValue)
@@ -1483,6 +1780,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             AppearanceID = id;
         }
 
+        /// <summary>Sets appearance.</summary>
+        /// <param name="label">The label value.</param>
+        /// <exception cref="KeyNotFoundException">An explicit validation or operation check in this member fails.</exception>
         public void SetAppearance(string label)
         {
             PlaceableAppearanceEntry entry =
@@ -1495,6 +1795,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             SetAppearance(entry.ID);
         }
 
+        /// <summary>Attempts to set appearance.</summary>
+        /// <param name="label">The label value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TrySetAppearance(string label)
         {
             PlaceableAppearanceEntry entry =
@@ -1512,6 +1815,12 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
 
         #region Durability System
 
+        /// <summary>Configures durability.</summary>
+        /// <param name="hitPoints">The hit points value.</param>
+        /// <param name="hardness">The hardness value.</param>
+        /// <param name="plot">The plot value.</param>
+        /// <param name="minimumOneHitPoint">The minimum one hit point value.</param>
+        /// <exception cref="InvalidOperationException">An explicit check fails: This resource does not contain Min1HP..</exception>
         public void ConfigureDurability(
             int hitPoints,
             int hardness,
@@ -1537,6 +1846,10 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             MinimumOneHitPoint = minimumOneHitPoint;
         }
 
+        /// <summary>Sets saving throws.</summary>
+        /// <param name="fortitude">The fortitude value.</param>
+        /// <param name="reflex">The reflex value.</param>
+        /// <param name="will">The will value.</param>
         public void SetSavingThrows(
             int fortitude,
             int reflex,
@@ -1551,16 +1864,21 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             Will = will;
         }
 
+        /// <summary>Performs the enable plot protection operation.</summary>
         public void EnablePlotProtection()
         {
             Plot = true;
         }
 
+        /// <summary>Performs the disable plot protection operation.</summary>
         public void DisablePlotProtection()
         {
             Plot = false;
         }
 
+        /// <summary>Sets static state.</summary>
+        /// <param name="value">The value value.</param>
+        /// <exception cref="InvalidOperationException">An explicit check fails: This resource does not contain Static..</exception>
         public void SetStaticState(bool value)
         {
             if (!SupportsStatic)
@@ -1570,6 +1888,7 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             Static = value;
         }
 
+        /// <summary>Resets saving throws.</summary>
         public void ResetSavingThrows()
         {
             SetSavingThrows(0, 0, 0);
@@ -1579,6 +1898,11 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
 
         #region Lock System
 
+        /// <summary>Configures lock.</summary>
+        /// <param name="locked">The locked value.</param>
+        /// <param name="lockable">The lockable value.</param>
+        /// <param name="openLockDC">The open lock dc value.</param>
+        /// <param name="closeLockDC">The close lock dc value.</param>
         public void ConfigureLock(
             bool locked,
             bool lockable,
@@ -1597,27 +1921,36 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             CloseLockDC = closeLockDC;
         }
 
+        /// <summary>Performs the lock operation.</summary>
         public void Lock()
         {
             Locked = true;
         }
 
+        /// <summary>Performs the unlock operation.</summary>
         public void Unlock()
         {
             Locked = false;
         }
 
+        /// <summary>Performs the enable locking operation.</summary>
         public void EnableLocking()
         {
             Lockable = true;
         }
 
+        /// <summary>Performs the disable locking operation.</summary>
         public void DisableLocking()
         {
             Lockable = false;
             Locked = false;
         }
 
+        /// <summary>Configures key.</summary>
+        /// <param name="keyName">The key name value.</param>
+        /// <param name="required">The required value.</param>
+        /// <param name="autoRemove">The auto remove value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A key tag must be specified..</exception>
         public void ConfigureKey(
             string keyName,
             bool required,
@@ -1636,6 +1969,7 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             AutoRemoveKey = autoRemove;
         }
 
+        /// <summary>Clears key.</summary>
         public void ClearKey()
         {
             KeyName = String.Empty;
@@ -1643,6 +1977,7 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             AutoRemoveKey = false;
         }
 
+        /// <summary>Resets lock settings.</summary>
         public void ResetLockSettings()
         {
             Locked = false;
@@ -1657,16 +1992,25 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
 
         #region Trap System
 
+        /// <summary>Performs the enable trap operation.</summary>
         public void EnableTrap()
         {
             TrapFlag = true;
         }
 
+        /// <summary>Performs the disable trap operation.</summary>
         public void DisableTrap()
         {
             TrapFlag = false;
         }
 
+        /// <summary>Configures trap.</summary>
+        /// <param name="trapType">The trap type value.</param>
+        /// <param name="detectable">The detectable value.</param>
+        /// <param name="detectionDC">The detection dc value.</param>
+        /// <param name="disarmable">The disarmable value.</param>
+        /// <param name="disarmDC">The disarm dc value.</param>
+        /// <param name="oneShot">The one shot value.</param>
         public void ConfigureTrap(
             int trapType,
             bool detectable,
@@ -1693,6 +2037,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             TrapFlag = true;
         }
 
+        /// <summary>Configures trap detection.</summary>
+        /// <param name="detectable">The detectable value.</param>
+        /// <param name="difficultyClass">The difficulty class value.</param>
         public void ConfigureTrapDetection(
             bool detectable,
             int difficultyClass)
@@ -1707,6 +2054,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             TrapDetectDC = difficultyClass;
         }
 
+        /// <summary>Configures trap disarming.</summary>
+        /// <param name="disarmable">The disarmable value.</param>
+        /// <param name="difficultyClass">The difficulty class value.</param>
         public void ConfigureTrapDisarming(
             bool disarmable,
             int difficultyClass)
@@ -1721,6 +2071,7 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             DisarmDC = difficultyClass;
         }
 
+        /// <summary>Resets trap settings.</summary>
         public void ResetTrapSettings()
         {
             TrapFlag = false;
@@ -1736,12 +2087,18 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
 
         #region Script System
 
+        /// <summary>Gets supported script events.</summary>
+        /// <returns>The value of <c>(PlaceableScriptEvent[])Enum.GetValues( typeof(PlaceableScriptEvent))</c>.</returns>
         public static PlaceableScriptEvent[] GetSupportedScriptEvents()
         {
             return (PlaceableScriptEvent[])Enum.GetValues(
                 typeof(PlaceableScriptEvent));
         }
 
+        /// <summary>Gets script field name.</summary>
+        /// <param name="scriptEvent">The script event value.</param>
+        /// <returns>The value of <c>scriptEvent.ToString()</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: scriptEvent.</exception>
         public static string GetScriptFieldName(
             PlaceableScriptEvent scriptEvent)
         {
@@ -1756,6 +2113,10 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             return scriptEvent.ToString();
         }
 
+        /// <summary>Parses script event.</summary>
+        /// <param name="eventName">The event name value.</param>
+        /// <returns>The value of <c>scriptEvent</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: Unsupported placeable script event..</exception>
         public static PlaceableScriptEvent ParseScriptEvent(
             string eventName)
         {
@@ -1776,6 +2137,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
                 "eventName");
         }
 
+        /// <summary>Gets script.</summary>
+        /// <param name="scriptEvent">The script event value.</param>
+        /// <returns>The value of <c>GetValue&lt;string&gt;( GetScriptFieldName(scriptEvent))</c>.</returns>
         public string GetScript(
             PlaceableScriptEvent scriptEvent)
         {
@@ -1783,11 +2147,18 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
                 GetScriptFieldName(scriptEvent));
         }
 
+        /// <summary>Gets script.</summary>
+        /// <param name="eventName">The event name value.</param>
+        /// <returns>The value of <c>GetScript(ParseScriptEvent(eventName))</c>.</returns>
         public string GetScript(string eventName)
         {
             return GetScript(ParseScriptEvent(eventName));
         }
 
+        /// <summary>Sets script.</summary>
+        /// <param name="scriptEvent">The script event value.</param>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: Invalid script resource reference..</exception>
         public void SetScript(
             PlaceableScriptEvent scriptEvent,
             string resourceReference)
@@ -1805,6 +2176,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
                 resourceReference);
         }
 
+        /// <summary>Sets script.</summary>
+        /// <param name="eventName">The event name value.</param>
+        /// <param name="resourceReference">The resource reference value.</param>
         public void SetScript(
             string eventName,
             string resourceReference)
@@ -1814,6 +2188,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
                 resourceReference);
         }
 
+        /// <summary>Evaluates the HasScript predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="scriptEvent">The script event value.</param>
+        /// <returns>The value of <c>!String.IsNullOrWhiteSpace( GetScript(scriptEvent))</c>.</returns>
         public bool HasScript(
             PlaceableScriptEvent scriptEvent)
         {
@@ -1821,12 +2198,15 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
                 GetScript(scriptEvent));
         }
 
+        /// <summary>Clears script.</summary>
+        /// <param name="scriptEvent">The script event value.</param>
         public void ClearScript(
             PlaceableScriptEvent scriptEvent)
         {
             SetScript(scriptEvent, String.Empty);
         }
 
+        /// <summary>Clears all scripts.</summary>
         public void ClearAllScripts()
         {
             foreach (PlaceableScriptEvent scriptEvent
@@ -1836,6 +2216,8 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             }
         }
 
+        /// <summary>Gets scripts.</summary>
+        /// <returns>The value of <c>scripts</c>.</returns>
         public Dictionary<string, string> GetScripts()
         {
             Dictionary<string, string> scripts =
@@ -1853,6 +2235,8 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             return scripts;
         }
 
+        /// <summary>Gets assigned scripts.</summary>
+        /// <returns>The value of <c>scripts</c>.</returns>
         public Dictionary<string, string> GetAssignedScripts()
         {
             Dictionary<string, string> scripts =
@@ -1873,6 +2257,8 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             return scripts;
         }
 
+        /// <summary>Gets assigned script references.</summary>
+        /// <returns>The value of <c>results</c>.</returns>
         public string[] GetAssignedScriptReferences()
         {
             HashSet<string> references =
@@ -1891,6 +2277,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             return results;
         }
 
+        /// <summary>Copies scripts from.</summary>
+        /// <param name="source">The source value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: source.</exception>
         public void CopyScriptsFrom(clsUTPEditor source)
         {
             if (source == null)
@@ -1905,6 +2294,11 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             }
         }
 
+        /// <summary>Gets script file name.</summary>
+        /// <param name="scriptEvent">The script event value.</param>
+        /// <param name="compiled">The compiled value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="InvalidDataException">An explicit check fails: Invalid script resource reference..</exception>
         public string GetScriptFileName(
             PlaceableScriptEvent scriptEvent,
             bool compiled)
@@ -1921,6 +2315,11 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             return script + (compiled ? ".ncs" : ".nss");
         }
 
+        /// <summary>Gets script file path.</summary>
+        /// <param name="scriptEvent">The script event value.</param>
+        /// <param name="directory">The directory value.</param>
+        /// <param name="compiled">The compiled value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetScriptFilePath(
             PlaceableScriptEvent scriptEvent,
             string directory,
@@ -1935,6 +2334,11 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             return Path.Combine(directory, fileName);
         }
 
+        /// <summary>Performs the script file exists operation.</summary>
+        /// <param name="scriptEvent">The script event value.</param>
+        /// <param name="directory">The directory value.</param>
+        /// <param name="compiled">The compiled value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool ScriptFileExists(
             PlaceableScriptEvent scriptEvent,
             string directory,
@@ -1951,6 +2355,10 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
 
         #region Inventory System
 
+        /// <summary>Copies inventory item.</summary>
+        /// <param name="item">The item value.</param>
+        /// <returns>The value of <c>item.Clone()</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: item.</exception>
         private static InventoryItem CopyInventoryItem(
             InventoryItem item)
         {
@@ -1960,6 +2368,7 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             return item.Clone();
         }
 
+        /// <summary>Loads inventory from resource.</summary>
         private void LoadInventoryFromResource()
         {
             _inventory.Clear();
@@ -1990,6 +2399,10 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             }
         }
 
+        /// <summary>Adds inventory item internal.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <param name="quantity">The quantity value.</param>
+        /// <param name="droppable">The droppable value.</param>
         private void AddInventoryItemInternal(
             string resourceReference,
             int quantity,
@@ -2019,6 +2432,7 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             _inventory.Add(newItem);
         }
 
+        /// <summary>Performs the notify inventory changed operation.</summary>
         private void NotifyInventoryChanged()
         {
             _inventoryModified = true;
@@ -2027,6 +2441,8 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             RaiseEvent(PlaceableChanged);
         }
 
+        /// <summary>Gets inventory items.</summary>
+        /// <returns>The value of <c>items</c>.</returns>
         public List<InventoryItem> GetInventoryItems()
         {
             List<InventoryItem> items =
@@ -2038,11 +2454,18 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             return items;
         }
 
+        /// <summary>Gets inventory item.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>CopyInventoryItem(_inventory[index])</c>.</returns>
         public InventoryItem GetInventoryItem(int index)
         {
             return CopyInventoryItem(_inventory[index]);
         }
 
+        /// <summary>Finds inventory item.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <param name="droppable">The droppable value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int FindInventoryItem(
             string resourceReference,
             bool droppable)
@@ -2064,6 +2487,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             return -1;
         }
 
+        /// <summary>Evaluates the ContainsInventoryItem predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool ContainsInventoryItem(
             string resourceReference)
         {
@@ -2081,6 +2507,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             return false;
         }
 
+        /// <summary>Gets inventory quantity.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <returns>The value of <c>quantity</c>.</returns>
         public int GetInventoryQuantity(
             string resourceReference)
         {
@@ -2101,6 +2530,8 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             return quantity;
         }
 
+        /// <summary>Adds inventory item.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
         public void AddInventoryItem(
             string resourceReference)
         {
@@ -2110,6 +2541,13 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
                 true);
         }
 
+        /// <summary>Adds inventory item.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <param name="quantity">The quantity value.</param>
+        /// <param name="droppable">The droppable value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: Invalid inventory resource reference..</exception>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: quantity.</exception>
+        /// <exception cref="InvalidOperationException">An explicit check fails: The inventory exceeds the supported position range..</exception>
         public void AddInventoryItem(
             string resourceReference,
             int quantity,
@@ -2140,6 +2578,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             NotifyInventoryChanged();
         }
 
+        /// <summary>Adds inventory item.</summary>
+        /// <param name="item">The item value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: item.</exception>
         public void AddInventoryItem(InventoryItem item)
         {
             if (item == null)
@@ -2151,6 +2592,11 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
                 item.Droppable);
         }
 
+        /// <summary>Sets inventory quantity.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="quantity">The quantity value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: quantity.</exception>
+        /// <exception cref="InvalidOperationException">An explicit check fails: The inventory exceeds the supported position range..</exception>
         public void SetInventoryQuantity(
             int index,
             int quantity)
@@ -2177,6 +2623,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             NotifyInventoryChanged();
         }
 
+        /// <summary>Sets inventory item droppable.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="droppable">The droppable value.</param>
         public void SetInventoryItemDroppable(
             int index,
             bool droppable)
@@ -2189,6 +2638,8 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             NotifyInventoryChanged();
         }
 
+        /// <summary>Removes inventory item at.</summary>
+        /// <param name="index">The index value.</param>
         public void RemoveInventoryItemAt(int index)
         {
             _inventory.RemoveAt(index);
@@ -2196,6 +2647,10 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             NotifyInventoryChanged();
         }
 
+        /// <summary>Removes inventory item.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <param name="droppable">The droppable value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool RemoveInventoryItem(
             string resourceReference,
             bool droppable)
@@ -2212,6 +2667,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             return true;
         }
 
+        /// <summary>Removes inventory items.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int RemoveInventoryItems(
             string resourceReference)
         {
@@ -2230,6 +2688,10 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             return removed;
         }
 
+        /// <summary>Moves inventory item.</summary>
+        /// <param name="sourceIndex">The source index value.</param>
+        /// <param name="destinationIndex">The destination index value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: sourceIndex; destinationIndex.</exception>
         public void MoveInventoryItem(
             int sourceIndex,
             int destinationIndex)
@@ -2253,6 +2715,7 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             NotifyInventoryChanged();
         }
 
+        /// <summary>Clears inventory.</summary>
         public void ClearInventory()
         {
             if (_inventory.Count == 0)
@@ -2263,11 +2726,14 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             NotifyInventoryChanged();
         }
 
+        /// <summary>Performs the enable inventory operation.</summary>
         public void EnableInventory()
         {
             HasInventory = true;
         }
 
+        /// <summary>Performs the disable inventory operation.</summary>
+        /// <param name="clearItems">The clear items value.</param>
         public void DisableInventory(bool clearItems)
         {
             if (clearItems)
@@ -2276,6 +2742,10 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             HasInventory = false;
         }
 
+        /// <summary>Sets inventory items.</summary>
+        /// <param name="items">The items value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: items.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The inventory contains an invalid item.; The inventory exceeds the supported position range..</exception>
         public void SetInventoryItems(
             IEnumerable<InventoryItem> items)
         {
@@ -2317,6 +2787,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             NotifyInventoryChanged();
         }
 
+        /// <summary>Copies inventory from.</summary>
+        /// <param name="source">The source value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: source.</exception>
         public void CopyInventoryFrom(clsUTPEditor source)
         {
             if (source == null)
@@ -2326,6 +2799,7 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             HasInventory = source.HasInventory;
         }
 
+        /// <summary>Resets inventory.</summary>
         public void ResetInventory()
         {
             _inventory.Clear();
@@ -2343,6 +2817,8 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
 
         #region Inventory Editor Integration
 
+        /// <summary>Creates inventory editor.</summary>
+        /// <returns>The value of <c>editor</c>.</returns>
         public clsInventoryEditor CreateInventoryEditor()
         {
             clsInventoryEditor editor =
@@ -2363,6 +2839,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             return editor;
         }
 
+        /// <summary>Applies inventory editor.</summary>
+        /// <param name="editor">The editor value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: editor.</exception>
         public void ApplyInventoryEditor(
             clsInventoryEditor editor)
         {
@@ -2385,6 +2864,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
 
         #region Localization System
 
+        /// <summary>Normalizes description.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string NormalizeDescription(string value)
         {
             if (value == null)
@@ -2395,11 +2877,16 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
                 .Replace("\r", "\n");
         }
 
+        /// <summary>Gets windows description.</summary>
+        /// <returns>The value of <c>Description.Replace(&quot;&#92;n&quot;, &quot;&#92;r&#92;n&quot;)</c>.</returns>
         public string GetWindowsDescription()
         {
             return Description.Replace("\n", "\r\n");
         }
 
+        /// <summary>Sets name language.</summary>
+        /// <param name="languageID">The language id value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: languageID.</exception>
         public void SetNameLanguage(int languageID)
         {
             if (languageID < 0)
@@ -2413,6 +2900,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             RaiseEvent(PlaceableChanged);
         }
 
+        /// <summary>Sets description language.</summary>
+        /// <param name="languageID">The language id value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: languageID.</exception>
         public void SetDescriptionLanguage(int languageID)
         {
             if (languageID < 0)
@@ -2426,11 +2916,13 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             RaiseEvent(PlaceableChanged);
         }
 
+        /// <summary>Resets name language.</summary>
         public void ResetNameLanguage()
         {
             SetNameLanguage(_originalNameLang);
         }
 
+        /// <summary>Resets description language.</summary>
         public void ResetDescriptionLanguage()
         {
             SetDescriptionLanguage(_originalDescriptionLang);
@@ -2440,6 +2932,7 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
 
         #region Change Tracking System
 
+        /// <summary>Performs the capture original values operation.</summary>
         private void CaptureOriginalValues()
         {
             _originalValues.Clear();
@@ -2460,6 +2953,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             _inventoryModified = false;
         }
 
+        /// <summary>Evaluates the IsFieldModified predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool IsFieldModified(string fieldName)
         {
             if (fieldName == "ItemList")
@@ -2490,6 +2986,8 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
                 currentValue);
         }
 
+        /// <summary>Gets modified fields.</summary>
+        /// <returns>The value of <c>fields.ToArray()</c>.</returns>
         public string[] GetModifiedFields()
         {
             List<string> fields = new List<string>();
@@ -2514,6 +3012,10 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             return fields.ToArray();
         }
 
+        /// <summary>Gets original field value.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The value of <c>value</c>.</returns>
+        /// <exception cref="KeyNotFoundException">An explicit validation or operation check in this member fails.</exception>
         public object GetOriginalFieldValue(string fieldName)
         {
             object value;
@@ -2528,6 +3030,8 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             return value;
         }
 
+        /// <summary>Resets field.</summary>
+        /// <param name="fieldName">The field name value.</param>
         public void ResetField(string fieldName)
         {
             if (fieldName == "ItemList")
@@ -2562,6 +3066,7 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             RaiseEvent(PlaceableChanged);
         }
 
+        /// <summary>Resets changes.</summary>
         public void ResetChanges()
         {
             _values.Clear();
@@ -2589,6 +3094,7 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             RaiseEvent(PlaceableChanged);
         }
 
+        /// <summary>Cancels changes.</summary>
         public void CancelChanges()
         {
             ResetChanges();
@@ -2598,6 +3104,10 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
 
         #region Validation System
 
+        /// <summary>Evaluates the IsValidResRef predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="value">The value value.</param>
+        /// <param name="allowEmpty">The allow empty value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool IsValidResRef(
             string value,
             bool allowEmpty)
@@ -2623,6 +3133,12 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             return true;
         }
 
+        /// <summary>Validates range.</summary>
+        /// <param name="value">The value value.</param>
+        /// <param name="minimum">The minimum value.</param>
+        /// <param name="maximum">The maximum value.</param>
+        /// <param name="parameterName">The parameter name value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit validation or operation check in this member fails.</exception>
         private static void ValidateRange(
             int value,
             int minimum,
@@ -2634,6 +3150,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
                     parameterName);
         }
 
+        /// <summary>Validates existing field type.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <param name="errors">The errors value.</param>
         private void ValidateExistingFieldType(
             string fieldName,
             List<string> errors)
@@ -2670,6 +3189,8 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             }
         }
 
+        /// <summary>Gets validation errors.</summary>
+        /// <returns>The value of <c>errors.ToArray()</c>.</returns>
         public string[] GetValidationErrors()
         {
             List<string> errors = new List<string>();
@@ -2780,6 +3301,8 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             return errors.ToArray();
         }
 
+        /// <summary>Gets validation warnings.</summary>
+        /// <returns>The value of <c>warnings.ToArray()</c>.</returns>
         public string[] GetValidationWarnings()
         {
             List<string> warnings = new List<string>();
@@ -2805,11 +3328,15 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             return warnings.ToArray();
         }
 
+        /// <summary>Validates placeable.</summary>
+        /// <returns>The value of <c>GetValidationErrors().Length == 0</c>.</returns>
         public bool ValidatePlaceable()
         {
             return GetValidationErrors().Length == 0;
         }
 
+        /// <summary>Validates the current object.</summary>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public void Validate()
         {
             string[] errors = GetValidationErrors();
@@ -2821,6 +3348,8 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             }
         }
 
+        /// <summary>Gets validation information.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetValidationInformation()
         {
             StringBuilder builder = new StringBuilder();
@@ -2846,11 +3375,17 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
 
         #region GFF Serialization System
 
+        /// <summary>Evaluates the HasGFFField predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The value of <c>_utp.VerifyNodeExists(fieldName)</c>.</returns>
         public bool HasGFFField(string fieldName)
         {
             return _utp.VerifyNodeExists(fieldName);
         }
 
+        /// <summary>Writes modified field.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         private void WriteModifiedField(string fieldName)
         {
             if (!IsFieldModified(fieldName))
@@ -2874,6 +3409,8 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             _utp.SetNodeValue(fieldName, value);
         }
 
+        /// <summary>Builds inventory structures.</summary>
+        /// <returns>The value of <c>structures</c>.</returns>
         private List<GFF_Struct> BuildInventoryStructures()
         {
             List<GFF_Struct> structures =
@@ -2920,6 +3457,7 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             return structures;
         }
 
+        /// <summary>Writes inventory.</summary>
         private void WriteInventory()
         {
             if (!_inventoryModified)
@@ -2948,6 +3486,7 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             }
         }
 
+        /// <summary>Sets gff node values.</summary>
         private void SetGFFNodeValues()
         {
             Validate();
@@ -2980,6 +3519,7 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             WriteInventory();
         }
 
+        /// <summary>Applies changes.</summary>
         public void ApplyChanges()
         {
             SetGFFNodeValues();
@@ -2988,6 +3528,8 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             RaiseEvent(ChangesApplied);
         }
 
+        /// <summary>Builds resource.</summary>
+        /// <returns>The value of <c>_utp</c>.</returns>
         public clsUTP BuildResource()
         {
             ApplyChanges();
@@ -2999,6 +3541,10 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
 
         #region File Management System
 
+        /// <summary>Sets editing file path.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: filePath.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The file must have a .utp extension..</exception>
         public void SetEditingFilePath(string filePath)
         {
             if (String.IsNullOrWhiteSpace(filePath))
@@ -3019,6 +3565,9 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             _editingFilePath = fullPath;
         }
 
+        /// <summary>Sets direct edit mode.</summary>
+        /// <param name="enabled">The enabled value.</param>
+        /// <exception cref="InvalidOperationException">An explicit check fails: Direct editing requires a file path..</exception>
         public void SetDirectEditMode(bool enabled)
         {
             if (enabled && !HasEditingPath)
@@ -3028,6 +3577,8 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             _isDirectEdit = enabled;
         }
 
+        /// <summary>Sets direct edit mode.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void SetDirectEditMode(string filePath)
         {
             SetEditingFilePath(filePath);
@@ -3035,6 +3586,7 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             _isDirectEdit = true;
         }
 
+        /// <summary>Clears editing file path.</summary>
         public void ClearEditingFilePath()
         {
             _editingFilePath = String.Empty;
@@ -3045,6 +3597,8 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
 
         #region Saving System
 
+        /// <summary>Saves the current object.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No editing file path has been specified..</exception>
         public void Save()
         {
             if (!HasEditingPath)
@@ -3054,11 +3608,20 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             Save(_editingFilePath, true);
         }
 
+        /// <summary>Saves the current object.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void Save(string filePath)
         {
             Save(filePath, true);
         }
 
+        /// <summary>Saves the current object.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: filePath.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The file must have a .utp extension..</exception>
+        /// <exception cref="DirectoryNotFoundException">An explicit validation or operation check in this member fails.</exception>
+        /// <exception cref="IOException">An explicit check fails: The destination file already exists..</exception>
         public void Save(
             string filePath,
             bool overwrite)
@@ -3134,11 +3697,16 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             RaiseEvent(PlaceableSaved);
         }
 
+        /// <summary>Saves as.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void SaveAs(string filePath)
         {
             Save(filePath, false);
         }
 
+        /// <summary>Saves as.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced.</param>
         public void SaveAs(
             string filePath,
             bool overwrite)
@@ -3146,6 +3714,10 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             Save(filePath, overwrite);
         }
 
+        /// <summary>Saves to directory.</summary>
+        /// <param name="directory">The directory value.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced.</param>
+        /// <returns>The value of <c>filePath</c>.</returns>
         public string SaveToDirectory(
             string directory,
             bool overwrite)
@@ -3163,16 +3735,23 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
 
         #region Information System
 
+        /// <summary>Gets editor title.</summary>
+        /// <returns>The value of <c>&quot;Placeable Editor - &quot; + GameName</c>.</returns>
         public string GetEditorTitle()
         {
             return "Placeable Editor - " + GameName;
         }
 
+        /// <summary>Gets editor title.</summary>
+        /// <param name="name">The name value.</param>
+        /// <returns>The value of <c>&quot;Placeable Editor - &quot; + name</c>.</returns>
         public string GetEditorTitle(string name)
         {
             return "Placeable Editor - " + name;
         }
 
+        /// <summary>Gets appearance information.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetAppearanceInformation()
         {
             StringBuilder builder = new StringBuilder();
@@ -3185,6 +3764,8 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             return builder.ToString();
         }
 
+        /// <summary>Gets durability information.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetDurabilityInformation()
         {
             StringBuilder builder = new StringBuilder();
@@ -3201,6 +3782,8 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             return builder.ToString();
         }
 
+        /// <summary>Gets lock information.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetLockInformation()
         {
             StringBuilder builder = new StringBuilder();
@@ -3216,6 +3799,8 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             return builder.ToString();
         }
 
+        /// <summary>Gets trap information.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetTrapInformation()
         {
             StringBuilder builder = new StringBuilder();
@@ -3231,6 +3816,8 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             return builder.ToString();
         }
 
+        /// <summary>Gets script information.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetScriptInformation()
         {
             StringBuilder builder = new StringBuilder();
@@ -3247,6 +3834,8 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             return builder.ToString();
         }
 
+        /// <summary>Gets inventory information.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetInventoryInformation()
         {
             StringBuilder builder = new StringBuilder();
@@ -3270,6 +3859,8 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             return builder.ToString();
         }
 
+        /// <summary>Gets placeable information.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetPlaceableInformation()
         {
             StringBuilder builder = new StringBuilder();
@@ -3323,16 +3914,22 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
             return builder.ToString();
         }
 
+        /// <summary>Gets information.</summary>
+        /// <returns>The value of <c>GetPlaceableInformation()</c>.</returns>
         public string GetInformation()
         {
             return GetPlaceableInformation();
         }
 
+        /// <summary>Gets gff information.</summary>
+        /// <returns>The value of <c>_utp.ToString()</c>.</returns>
         public string GetGFFInformation()
         {
             return _utp.ToString();
         }
 
+        /// <summary>Exports information.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void ExportInformation(string filePath)
         {
             File.WriteAllText(
@@ -3341,6 +3938,8 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
                 Encoding.UTF8);
         }
 
+        /// <summary>Exports gff information.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void ExportGFFInformation(string filePath)
         {
             File.WriteAllText(
@@ -3349,6 +3948,8 @@ namespace Odyssey.Classes.Systems.Editor.Placeables
                 Encoding.UTF8);
         }
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>GetPlaceableInformation()</c>.</returns>
         public override string ToString()
         {
             return GetPlaceableInformation();

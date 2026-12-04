@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: cls2DA.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -8,23 +16,31 @@ namespace Odyssey.Classes.Systems.FileFormats
 {
     // 2DA SYSTEM.
 
+    /// <summary>Provides cls2 da functionality in the Odyssey.Classes.Systems.FileFormats namespace.</summary>
     public class cls2DA
     {
         #region Fields
 
+        /// <summary>Stores the ary2da.</summary>
         protected byte[] ary2da;
+        /// <summary>Stores the ary2da strings.</summary>
         protected string[,] ary2daStrings;
 
+        /// <summary>Stores the row labels.</summary>
         public string[] RowLabels;
+        /// <summary>Stores the col names.</summary>
         public string[] ColNames;
 
+        /// <summary>Stores the num rows.</summary>
         protected int numRows;
+        /// <summary>Stores the num columns.</summary>
         protected int numColumns;
 
         #endregion
 
         #region Properties
 
+        /// <summary>Gets the row count.</summary>
         public int RowCount
         {
             get
@@ -33,6 +49,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets the rows upper bound.</summary>
         public int RowsUpperBound
         {
             get
@@ -41,6 +58,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets the column count.</summary>
         public int ColumnCount
         {
             get
@@ -49,6 +67,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets the column upper bound.</summary>
         public int ColumnUpperBound
         {
             get
@@ -61,6 +80,8 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Constructor
 
+        /// <summary>Initializes a new instance of <c>cls2DA</c>.</summary>
+        /// <param name="raw2daData">The raw2da data bytes.</param>
         public cls2DA(byte[] raw2daData)
         {
             ary2da = raw2daData;
@@ -71,6 +92,7 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Data Table
 
+        /// <summary>Creates data table.</summary>
         public void CreateDataTable()
         {
             checked
@@ -207,6 +229,9 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Row Access
 
+        /// <summary>Gets row.</summary>
+        /// <param name="rowNumber">The row number value.</param>
+        /// <returns>The resulting <c>Array</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public Array GetRow(object rowNumber)
         {
             if (ary2daStrings == null)
@@ -233,6 +258,10 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Indexed Data Access
 
+        /// <summary>Gets indice data.</summary>
+        /// <param name="rowNumber">The row number value.</param>
+        /// <param name="colNumber">The col number value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetIndiceData(int rowNumber, int colNumber)
         {
             if (ary2daStrings != null)
@@ -243,6 +272,10 @@ namespace Odyssey.Classes.Systems.FileFormats
             return null;
         }
 
+        /// <summary>Gets indice data.</summary>
+        /// <param name="rowNumber">The row number value.</param>
+        /// <param name="colName">The col name value.</param>
+        /// <returns>The value of <c>text</c>.</returns>
         public string GetIndiceData(int rowNumber, string colName)
         {
             int columnIndex = Array.IndexOf(ColNames, colName);
@@ -267,6 +300,10 @@ namespace Odyssey.Classes.Systems.FileFormats
             return text;
         }
 
+        /// <summary>Gets indice data.</summary>
+        /// <param name="rowName">The row name value.</param>
+        /// <param name="colNumber">The col number value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetIndiceData(string rowName, int colNumber)
         {
             int rowIndex = Array.IndexOf(RowLabels, rowName);
@@ -282,6 +319,10 @@ namespace Odyssey.Classes.Systems.FileFormats
             return null;
         }
 
+        /// <summary>Gets indice data.</summary>
+        /// <param name="rowName">The row name value.</param>
+        /// <param name="colName">The col name value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetIndiceData(string rowName, string colName)
         {
             int columnIndex = Array.IndexOf(ColNames, colName);
@@ -305,10 +346,13 @@ namespace Odyssey.Classes.Systems.FileFormats
     }
 
 
+    /// <summary>Provides base items2 da functionality in the Odyssey.Classes.Systems.FileFormats namespace.</summary>
     public class clsBaseItems2DA : cls2DA
     {
         #region Constructor
 
+        /// <summary>Initializes a new instance of <c>clsBaseItems2DA</c>.</summary>
+        /// <param name="raw2daData">The raw2da data bytes.</param>
         public clsBaseItems2DA(byte[] raw2daData)
             : base(raw2daData)
         {
@@ -318,6 +362,10 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Public Methods
 
+        /// <summary>Gets item names and types.</summary>
+        /// <param name="dialogtlk">The dialogtlk value.</param>
+        /// <returns>The value of <c>result.ToString()</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: dialogtlk.</exception>
         public string GetItemNamesAndTypes(clsDialogTlk dialogtlk)
         {
             if (dialogtlk == null)
@@ -357,6 +405,10 @@ namespace Odyssey.Classes.Systems.FileFormats
             return result.ToString();
         }
 
+        /// <summary>Gets item names and types list.</summary>
+        /// <param name="dialogtlk">The dialogtlk value.</param>
+        /// <returns>The value of <c>items</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: dialogtlk.</exception>
         public List<BaseItemEntry> GetItemNamesAndTypesList(
             clsDialogTlk dialogtlk)
         {
@@ -402,25 +454,32 @@ namespace Odyssey.Classes.Systems.FileFormats
         #endregion
     }
 
+    /// <summary>Provides base item entry functionality in the Odyssey.Classes.Systems.FileFormats namespace.</summary>
     [Serializable]
     public class BaseItemEntry
     {
         #region Properties
 
+        /// <summary>Gets or sets the index.</summary>
         public int Index { get; set; }
 
+        /// <summary>Gets or sets the item type.</summary>
         public string ItemType { get; set; }
 
+        /// <summary>Gets or sets the label.</summary>
         public string Label { get; set; }
 
+        /// <summary>Gets or sets the item name.</summary>
         public string ItemName { get; set; }
 
+        /// <summary>Gets or sets the equipable slots.</summary>
         public string EquipableSlots { get; set; }
 
         #endregion
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>BaseItemEntry</c>.</summary>
         public BaseItemEntry()
         {
             this.Index = -1;
@@ -430,6 +489,12 @@ namespace Odyssey.Classes.Systems.FileFormats
             this.EquipableSlots = string.Empty;
         }
 
+        /// <summary>Initializes a new instance of <c>BaseItemEntry</c>.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="itemType">The item type value.</param>
+        /// <param name="label">The label value.</param>
+        /// <param name="itemName">The item name value.</param>
+        /// <param name="equipableSlots">The equipable slots value.</param>
         public BaseItemEntry(
             int index,
             string itemType,

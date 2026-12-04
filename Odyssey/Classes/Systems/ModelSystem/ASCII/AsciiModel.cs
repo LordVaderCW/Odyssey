@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: AsciiModel.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 using System.Linq;
 using System.Globalization;
@@ -11,17 +19,28 @@ using Odyssey.Classes.Systems.ModelSystem.Export;
 
 namespace Odyssey.Classes.Systems.ModelSystem.ASCII
 {
+    /// <summary>Provides ascii model functionality in the Odyssey.Classes.Systems.ModelSystem.ASCII namespace.</summary>
     public static class AsciiModel
     {
+        /// <summary>Stores the maximum file size.</summary>
         public const long MaximumFileSize = 64L * 1024L * 1024L;
+        /// <summary>Stores the maximum node count.</summary>
         public const int MaximumNodeCount = 10000;
+        /// <summary>Stores the maximum array count.</summary>
         public const int MaximumArrayCount = 1000000;
 
+        /// <summary>Reads the current object.</summary>
+        /// <param name="file">The file value.</param>
+        /// <returns>The value of <c>Read(file, null, true)</c>.</returns>
         public static ModelDocument Read(string file)
         {
             return Read(file, null, true);
         }
 
+        /// <summary>Reads the current object.</summary>
+        /// <param name="file">The file value.</param>
+        /// <param name="supermodelResolver">The supermodel resolver callback.</param>
+        /// <returns>The value of <c>Read(file, supermodelResolver, true)</c>.</returns>
         public static ModelDocument Read(
             string file,
             Func<string, string> supermodelResolver)
@@ -29,6 +48,12 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
             return Read(file, supermodelResolver, true);
         }
 
+        /// <summary>Reads the current object.</summary>
+        /// <param name="file">The file value.</param>
+        /// <param name="supermodelResolver">The supermodel resolver callback.</param>
+        /// <param name="loadAnimations">The load animations value.</param>
+        /// <returns>The value of <c>document</c>.</returns>
+        /// <exception cref="InvalidDataException">An explicit check fails: Invalid node declaration.; Incomplete or empty ASCII model..</exception>
         public static ModelDocument Read(
             string file,
             Func<string, string> supermodelResolver,
@@ -122,6 +147,11 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
             return document;
         }
 
+        /// <summary>Converts the current object.</summary>
+        /// <param name="file">The file value.</param>
+        /// <param name="texturePng">The texture png callback.</param>
+        /// <param name="supermodelAscii">The supermodel ascii callback. The default is null.</param>
+        /// <returns>The value of <c>exporter.Export(document, texturePng)</c>.</returns>
         public static string Convert(
             string file,
             Func<string, byte[]> texturePng,
@@ -136,6 +166,10 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
             return exporter.Export(document, texturePng);
         }
 
+        /// <summary>Reads header.</summary>
+        /// <param name="document">The document value.</param>
+        /// <param name="key">The key value.</param>
+        /// <param name="words">The words value.</param>
         private static void ReadHeader(
             ModelDocument document,
             string key,
@@ -165,6 +199,12 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
             }
         }
 
+        /// <summary>Reads node property.</summary>
+        /// <param name="document">The document value.</param>
+        /// <param name="node">The node value.</param>
+        /// <param name="key">The key value.</param>
+        /// <param name="words">The words value.</param>
+        /// <param name="reader">The reader value.</param>
         private static void ReadNodeProperty(
             ModelDocument document,
             ModelNode node,
@@ -286,6 +326,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
                 string.Join(" ", words.Skip(1).ToArray());
         }
 
+        /// <summary>Checks mesh.</summary>
+        /// <param name="node">The node value.</param>
+        /// <returns>The value of <c>node.Mesh</c>.</returns>
         private static ModelMesh EnsureMesh(ModelNode node)
         {
             if (node.Mesh == null)
@@ -294,6 +337,10 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
             return node.Mesh;
         }
 
+        /// <summary>Reads vertices.</summary>
+        /// <param name="mesh">The mesh value.</param>
+        /// <param name="reader">The reader value.</param>
+        /// <param name="count">The count value.</param>
         private static void ReadVertices(
             ModelMesh mesh,
             StreamReader reader,
@@ -308,6 +355,12 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
             }
         }
 
+        /// <summary>Reads texture vertices.</summary>
+        /// <param name="document">The document value.</param>
+        /// <param name="node">The node value.</param>
+        /// <param name="reader">The reader value.</param>
+        /// <param name="count">The count value.</param>
+        /// <exception cref="InvalidDataException">An explicit check fails: Invalid texture coordinate..</exception>
         private static void ReadTextureVertices(
             ModelDocument document,
             ModelNode node,
@@ -363,6 +416,10 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
             }
         }
 
+        /// <summary>Reads faces.</summary>
+        /// <param name="mesh">The mesh value.</param>
+        /// <param name="reader">The reader value.</param>
+        /// <param name="count">The count value.</param>
         private static void ReadFaces(
             ModelMesh mesh,
             StreamReader reader,
@@ -387,6 +444,11 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
             }
         }
 
+        /// <summary>Reads weights.</summary>
+        /// <param name="mesh">The mesh value.</param>
+        /// <param name="reader">The reader value.</param>
+        /// <param name="count">The count value.</param>
+        /// <exception cref="InvalidDataException">An explicit check fails: Invalid skin weight row.; Negative skin weight.; Vertex has no positive skin weights..</exception>
         private static void ReadWeights(
             ModelMesh mesh,
             StreamReader reader,
@@ -433,6 +495,11 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
             }
         }
 
+        /// <summary>Validates file.</summary>
+        /// <param name="file">The file value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A model file is required..</exception>
+        /// <exception cref="FileNotFoundException">An explicit check fails: ASCII model not found..</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: ASCII model exceeds the 64 MB limit..</exception>
         internal static void ValidateFile(string file)
         {
             if (string.IsNullOrWhiteSpace(file))
@@ -450,6 +517,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
                     "ASCII model exceeds the 64 MB limit.");
         }
 
+        /// <summary>Performs the words operation.</summary>
+        /// <param name="line">The line value.</param>
+        /// <returns>The resulting <c>string[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         internal static string[] Words(string line)
         {
             int comment = line.IndexOf('#');
@@ -465,6 +535,10 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
             return Regex.Split(line, @"\s+");
         }
 
+        /// <summary>Reads row.</summary>
+        /// <param name="reader">The reader value.</param>
+        /// <returns>The value of <c>words</c>.</returns>
+        /// <exception cref="InvalidDataException">An explicit check fails: Unexpected end of ASCII model..</exception>
         internal static string[] ReadRow(StreamReader reader)
         {
             string line;
@@ -481,6 +555,10 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
                 "Unexpected end of ASCII model.");
         }
 
+        /// <summary>Performs the require operation.</summary>
+        /// <param name="words">The words value.</param>
+        /// <param name="minimumCount">The minimum count value.</param>
+        /// <exception cref="InvalidDataException">An explicit check fails: Incomplete ASCII model declaration..</exception>
         internal static void Require(
             string[] words,
             int minimumCount)
@@ -490,6 +568,10 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
                     "Incomplete ASCII model declaration.");
         }
 
+        /// <summary>Performs the number operation.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
+        /// <exception cref="InvalidDataException">An explicit check fails: Invalid model numeric value..</exception>
         internal static double Number(string value)
         {
             double result = double.Parse(
@@ -507,6 +589,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
             return result;
         }
 
+        /// <summary>Performs the integer operation.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The value of <c>int.Parse( value, CultureInfo.InvariantCulture)</c>.</returns>
         internal static int Integer(string value)
         {
             return int.Parse(
@@ -514,6 +599,10 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
                 CultureInfo.InvariantCulture);
         }
 
+        /// <summary>Reads count.</summary>
+        /// <param name="words">The words value.</param>
+        /// <returns>The value of <c>count</c>.</returns>
+        /// <exception cref="InvalidDataException">An explicit check fails: Model array exceeds supported limits..</exception>
         internal static int ReadCount(string[] words)
         {
             Require(words, 2);
@@ -527,6 +616,10 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
             return count;
         }
 
+        /// <summary>Reads vector3.</summary>
+        /// <param name="words">The words value.</param>
+        /// <param name="offset">The offset value.</param>
+        /// <returns>The resulting <c>ModelVector3</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         internal static ModelVector3 ReadVector3(
             string[] words,
             int offset)
@@ -539,6 +632,10 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
                 Number(words[offset + 2]));
         }
 
+        /// <summary>Performs the smoothing mask operation.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The value of <c>unchecked((int)mask)</c>.</returns>
+        /// <exception cref="InvalidDataException">An explicit check fails: Invalid smoothing-group mask..</exception>
         internal static int SmoothingMask(string value)
         {
             long mask = long.Parse(
@@ -555,6 +652,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
             return unchecked((int)mask);
         }
 
+        /// <summary>Evaluates the IsResourceName predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         internal static bool IsResourceName(string value)
         {
             return !string.IsNullOrEmpty(value) &&

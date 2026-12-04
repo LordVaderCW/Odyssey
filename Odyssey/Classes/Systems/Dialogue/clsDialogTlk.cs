@@ -1,55 +1,81 @@
-﻿using System;
+// Odyssey SDK: clsDialogTlk.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 using System.Text;
 using System.Collections.Generic;
 
 namespace Odyssey.Classes.Systems.Dialogue
 {
+    /// <summary>Provides dialog tlk functionality in the Odyssey.Classes.Systems.Dialogue namespace.</summary>
     public class clsDialogTlk : IDisposable
     {
         #region Constants
 
+        /// <summary>Stores the header size.</summary>
         private const int HeaderSize = 20;
 
+        /// <summary>Stores the entry size.</summary>
         private const int EntrySize = 40;
 
+        /// <summary>Stores the sound res ref size.</summary>
         private const int SoundResRefSize = 16;
 
+        /// <summary>Stores the text present flag.</summary>
         private const int TextPresentFlag = 1;
 
+        /// <summary>Stores the sound present flag.</summary>
         private const int SoundPresentFlag = 2;
 
+        /// <summary>Stores the sound length present flag.</summary>
         private const int SoundLengthPresentFlag = 4;
 
+        /// <summary>Stores the file signature.</summary>
         private const string FileSignature = "TLK V3.0";
 
         #endregion
 
         #region Fields
 
+        /// <summary>Stores the stream.</summary>
         private Stream m_Stream;
 
+        /// <summary>Stores the reader.</summary>
         private BinaryReader m_Reader;
 
+        /// <summary>Stores the string entries offset.</summary>
         private int m_StringEntriesOffset;
 
+        /// <summary>Stores the disposed.</summary>
         private bool m_Disposed;
 
+        /// <summary>Stores the text encoding.</summary>
         private Encoding m_TextEncoding;
 
+        /// <summary>Stores the talk entry list.</summary>
         private readonly List<DialogTlkStrDataElement>
             m_TalkEntryList;
 
+        /// <summary>Stores the string count.</summary>
         public int StringCount;
 
         #endregion
 
         #region Properties
 
+        /// <summary>Gets or sets the language id.</summary>
         public int LanguageID { get; set; }
 
+        /// <summary>Gets whether the memory resident condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsMemoryResident { get; private set; }
 
+        /// <summary>Gets whether the open condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsOpen
         {
             get
@@ -59,6 +85,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets the talk entry count.</summary>
         public int TalkEntryCount
         {
             get
@@ -67,6 +94,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets the talk entry list.</summary>
         public List<DialogTlkStrDataElement> TalkEntryList
         {
             get
@@ -77,6 +105,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets or sets the text encoding.</summary>
         public Encoding TextEncoding
         {
             get
@@ -100,6 +129,7 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>clsDialogTlk</c>.</summary>
         public clsDialogTlk()
         {
             this.m_TalkEntryList =
@@ -119,6 +149,9 @@ namespace Odyssey.Classes.Systems.Dialogue
             this.m_Disposed = false;
         }
 
+        /// <summary>Initializes a new instance of <c>clsDialogTlk</c>.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="memoryResident">The memory resident value. The default is false.</param>
         public clsDialogTlk(
             string path,
             bool memoryResident = false)
@@ -127,12 +160,16 @@ namespace Odyssey.Classes.Systems.Dialogue
             this.Open(path, memoryResident);
         }
 
+        /// <summary>Initializes a new instance of <c>clsDialogTlk</c>.</summary>
+        /// <param name="data">The data bytes.</param>
         public clsDialogTlk(byte[] data)
             : this()
         {
             this.Open(data);
         }
 
+        /// <summary>Initializes a new instance of <c>clsDialogTlk</c>.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
         public clsDialogTlk(Stream stream)
             : this()
         {
@@ -143,6 +180,10 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Stream Management
 
+        /// <summary>Opens the current object.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="memoryResident">The memory resident value. The default is false.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A talk table file path must be specified..</exception>
         public void Open(
             string path,
             bool memoryResident = false)
@@ -172,6 +213,9 @@ namespace Odyssey.Classes.Systems.Dialogue
             this.InitializeStream(stream, false);
         }
 
+        /// <summary>Opens the current object.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: data.</exception>
         public void Open(byte[] data)
         {
             this.ThrowIfDisposed();
@@ -188,6 +232,10 @@ namespace Odyssey.Classes.Systems.Dialogue
             this.InitializeStream(stream, true);
         }
 
+        /// <summary>Opens the current object.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: stream.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The supplied stream must be readable..</exception>
         public void Open(Stream stream)
         {
             this.ThrowIfDisposed();
@@ -216,6 +264,9 @@ namespace Odyssey.Classes.Systems.Dialogue
             this.Open(data);
         }
 
+        /// <summary>Initializes stream.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="memoryResident">The memory resident value.</param>
         private void InitializeStream(
             Stream stream,
             bool memoryResident)
@@ -246,6 +297,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Closes the current object.</summary>
         public void Close()
         {
             try
@@ -273,6 +325,8 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Checks open.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No talk table resource is currently open..</exception>
         private void EnsureOpen()
         {
             this.ThrowIfDisposed();
@@ -285,6 +339,8 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Performs the throw if disposed operation.</summary>
+        /// <exception cref="ObjectDisposedException">An explicit check fails: clsDialogTlk.</exception>
         private void ThrowIfDisposed()
         {
             if (this.m_Disposed)
@@ -298,6 +354,8 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Header Management
 
+        /// <summary>Reads header.</summary>
+        /// <exception cref="InvalidDataException">An explicit check fails: The talk table header is incomplete.; The resource is not a supported TLK V3.0 file.; The talk table contains an invalid entry count..</exception>
         private void ReadHeader()
         {
             this.EnsureOpen();
@@ -362,6 +420,11 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Binary Data Management
 
+        /// <summary>Reads exact bytes.</summary>
+        /// <param name="count">The count value.</param>
+        /// <returns>The value of <c>data</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: count.</exception>
+        /// <exception cref="EndOfStreamException">An explicit check fails: Unexpected end of talk table data..</exception>
         private byte[] ReadExactBytes(int count)
         {
             if (count < 0)
@@ -382,12 +445,19 @@ namespace Odyssey.Classes.Systems.Dialogue
             return data;
         }
 
+        /// <summary>Evaluates the IsValidStringReference predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="StringRef">The string ref value.</param>
+        /// <returns>The value of <c>StringRef &gt;= 0 &amp;&amp; StringRef &lt; this.StringCount</c>.</returns>
         private bool IsValidStringReference(int StringRef)
         {
             return StringRef >= 0 &&
                    StringRef < this.StringCount;
         }
 
+        /// <summary>Gets entry offset.</summary>
+        /// <param name="StringRef">The string ref value.</param>
+        /// <returns>The value of <c>HeaderSize + ((long)StringRef * EntrySize)</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: StringRef.</exception>
         private long GetEntryOffset(int StringRef)
         {
             if (!this.IsValidStringReference(StringRef))
@@ -400,6 +470,9 @@ namespace Odyssey.Classes.Systems.Dialogue
                    ((long)StringRef * EntrySize);
         }
 
+        /// <summary>Reads entry flags.</summary>
+        /// <param name="StringRef">The string ref value.</param>
+        /// <returns>The value of <c>this.m_Reader.ReadInt32()</c>.</returns>
         private int ReadEntryFlags(int StringRef)
         {
             this.m_Stream.Seek(
@@ -409,6 +482,9 @@ namespace Odyssey.Classes.Systems.Dialogue
             return this.m_Reader.ReadInt32();
         }
 
+        /// <summary>Reads sound resource reference.</summary>
+        /// <param name="entryOffset">The entry offset value.</param>
+        /// <returns>The value of <c>Encoding.ASCII.GetString( data, 0, length)</c>.</returns>
         private string ReadSoundResourceReference(
             long entryOffset)
         {
@@ -434,6 +510,10 @@ namespace Odyssey.Classes.Systems.Dialogue
                 length);
         }
 
+        /// <summary>Reads string data.</summary>
+        /// <param name="entryOffset">The entry offset value.</param>
+        /// <returns>The value of <c>this.m_TextEncoding.GetString( this.ReadExactBytes(stringLength))</c>.</returns>
+        /// <exception cref="InvalidDataException">An explicit check fails: The talk table contains an invalid string entry.; The dialogue string exceeds the resource boundary..</exception>
         private string ReadStringData(
             long entryOffset)
         {
@@ -478,6 +558,9 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region String Access
 
+        /// <summary>Gets string.</summary>
+        /// <param name="StringRef">The string ref value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetString(int StringRef)
         {
             this.EnsureOpen();
@@ -503,6 +586,9 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Sound Resource Access
 
+        /// <summary>Gets sound res ref.</summary>
+        /// <param name="StringRef">The string ref value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetSoundResRef(int StringRef)
         {
             this.EnsureOpen();
@@ -524,6 +610,9 @@ namespace Odyssey.Classes.Systems.Dialogue
                 this.GetEntryOffset(StringRef));
         }
 
+        /// <summary>Gets sound length.</summary>
+        /// <param name="StringRef">The string ref value.</param>
+        /// <returns>The resulting <c>float</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public float GetSoundLength(int StringRef)
         {
             this.EnsureOpen();
@@ -555,6 +644,9 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Talk Entry Data
 
+        /// <summary>Gets string data element.</summary>
+        /// <param name="StringRef">The string ref value.</param>
+        /// <returns>The resulting <c>DialogTlkStrDataElement</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public DialogTlkStrDataElement GetStringDataElement(
             int StringRef)
         {
@@ -614,6 +706,7 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Talk Entry List Management
 
+        /// <summary>Builds talk entry list.</summary>
         public void BuildTalkEntryList()
         {
             this.EnsureOpen();
@@ -633,6 +726,9 @@ namespace Odyssey.Classes.Systems.Dialogue
             this.m_TalkEntryList.AddRange(entries);
         }
 
+        /// <summary>Adds talk entry.</summary>
+        /// <param name="TalkEntry">The talk entry value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: TalkEntry.</exception>
         public void AddTalkEntry(
             DialogTlkStrDataElement TalkEntry)
         {
@@ -647,6 +743,11 @@ namespace Odyssey.Classes.Systems.Dialogue
             this.m_TalkEntryList.Add(TalkEntry);
         }
 
+        /// <summary>Adds talk entry.</summary>
+        /// <param name="Flags">The flags value.</param>
+        /// <param name="Text">The text value.</param>
+        /// <param name="SoundResRef">The sound res ref value.</param>
+        /// <param name="SoundLength">The sound length value. The default is 0F.</param>
         public void AddTalkEntry(
             int Flags,
             string Text,
@@ -661,6 +762,9 @@ namespace Odyssey.Classes.Systems.Dialogue
                     SoundLength));
         }
 
+        /// <summary>Gets talk entry.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>this.m_TalkEntryList[index]</c>.</returns>
         public DialogTlkStrDataElement GetTalkEntry(
             int index)
         {
@@ -669,6 +773,10 @@ namespace Odyssey.Classes.Systems.Dialogue
             return this.m_TalkEntryList[index];
         }
 
+        /// <summary>Sets talk entry.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="entry">The entry value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: entry.</exception>
         public void SetTalkEntry(
             int index,
             DialogTlkStrDataElement entry)
@@ -683,6 +791,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             this.m_TalkEntryList[index] = entry;
         }
 
+        /// <summary>Clears talk entry list.</summary>
         public void ClearTalkEntryList()
         {
             this.ThrowIfDisposed();
@@ -694,6 +803,9 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Talk Table Writing
 
+        /// <summary>Writes list to file.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: An output file path must be specified..</exception>
         public void WriteListToFile(string path)
         {
             this.ThrowIfDisposed();
@@ -710,6 +822,8 @@ namespace Odyssey.Classes.Systems.Dialogue
             File.WriteAllBytes(path, data);
         }
 
+        /// <summary>Builds talk table.</summary>
+        /// <returns>The value of <c>outputStream.ToArray()</c>.</returns>
         public byte[] BuildTalkTable()
         {
             this.ThrowIfDisposed();
@@ -774,6 +888,11 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Writes talk entry.</summary>
+        /// <param name="writer">The writer used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="stringStream">The string stream value.</param>
+        /// <param name="entry">The entry value.</param>
+        /// <exception cref="InvalidDataException">An explicit check fails: The talk table contains a null entry..</exception>
         private void WriteTalkEntry(
             BinaryWriter writer,
             MemoryStream stringStream,
@@ -860,6 +979,7 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region IDisposable Implementation
 
+        /// <summary>Releases this object's resources and updates its disposed state.</summary>
         public void Dispose()
         {
             if (this.m_Disposed)
@@ -882,27 +1002,35 @@ namespace Odyssey.Classes.Systems.Dialogue
         #endregion
     }
 
+    /// <summary>Provides dialog tlk str data element functionality in the Odyssey.Classes.Systems.Dialogue namespace.</summary>
     [Serializable]
     public class DialogTlkStrDataElement
     {
         #region Fields
 
+        /// <summary>Stores the flags.</summary>
         public int Flags;
 
+        /// <summary>Stores the text.</summary>
         public string Text;
 
+        /// <summary>Stores the sound res ref.</summary>
         public string SoundResRef;
 
+        /// <summary>Stores the sound length.</summary>
         public float SoundLength;
 
+        /// <summary>Stores the volume variance.</summary>
         public int VolumeVariance;
 
+        /// <summary>Stores the pitch variance.</summary>
         public int PitchVariance;
 
         #endregion
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>DialogTlkStrDataElement</c>.</summary>
         public DialogTlkStrDataElement()
         {
             this.Flags = 0;
@@ -918,6 +1046,11 @@ namespace Odyssey.Classes.Systems.Dialogue
             this.PitchVariance = 0;
         }
 
+        /// <summary>Initializes a new instance of <c>DialogTlkStrDataElement</c>.</summary>
+        /// <param name="EntryFlags">The entry flags value.</param>
+        /// <param name="EntryText">The entry text value.</param>
+        /// <param name="EntrySoundResRef">The entry sound res ref value.</param>
+        /// <param name="EntrySoundLength">The entry sound length value. The default is 0F.</param>
         public DialogTlkStrDataElement(
             int EntryFlags,
             string EntryText,
@@ -941,6 +1074,7 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Properties
 
+        /// <summary>Gets or sets the has text.</summary>
         public bool HasText
         {
             get
@@ -960,6 +1094,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets or sets the has sound.</summary>
         public bool HasSound
         {
             get
@@ -979,6 +1114,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets or sets the has sound length.</summary>
         public bool HasSoundLength
         {
             get
@@ -1002,6 +1138,8 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Overrides
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>this.Text ?? string.Empty</c>.</returns>
         public override string ToString()
         {
             return this.Text ?? string.Empty;

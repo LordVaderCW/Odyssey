@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsTPCSystem.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -32,20 +40,30 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
     // The following implementation supports standard uncompressed RGB/RGBA textures and compressed DXT1/DXT5 textures. 
     // It also calculates mipmap sizes using the actual image dimensions.
 
+    /// <summary>Provides tpc system functionality in the Odyssey.Classes.Systems.FileFormats.Media namespace.</summary>
     public class clsTPCSystem
     {
         #region Constants
 
+        /// <summary>Stores the header size.</summary>
         public const int HeaderSize = 128;
 
+        /// <summary>Stores the encoding rgb.</summary>
         public const int EncodingRGB = 2;
 
+        /// <summary>Stores the encoding rgba.</summary>
         public const int EncodingRGBA = 4;
 
         #endregion
 
         #region Texture Decoding
 
+        /// <summary>Decodes the current object.</summary>
+        /// <param name="sourceData">The source data bytes.</param>
+        /// <returns>The value of <c>result</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: sourceData.</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: The TPC header is incomplete.; The TPC base texture is incomplete..</exception>
+        /// <exception cref="NotSupportedException">An explicit check fails: The compressed TPC layout is not supported.; Unsupported compressed TPC encoding..</exception>
         public clsImageDecodeResult Decode(
             byte[] sourceData)
         {
@@ -205,6 +223,10 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
 
         #region Header Validation
 
+        /// <summary>Validates header.</summary>
+        /// <param name="result">The result value.</param>
+        /// <exception cref="InvalidDataException">An explicit check fails: Invalid TPC image dimensions.; Invalid TPC data size.; Invalid TPC mipmap count..</exception>
+        /// <exception cref="NotSupportedException">An explicit check fails: Unsupported TPC mipmap layout..</exception>
         private static void ValidateHeader(
             clsImageDecodeResult result)
         {
@@ -259,6 +281,14 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
 
         #region Mipmap Calculations
 
+        /// <summary>Gets mip level size.</summary>
+        /// <param name="width">The width value.</param>
+        /// <param name="height">The height value.</param>
+        /// <param name="encoding">The encoding value.</param>
+        /// <param name="compressed">The compressed value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: width; height.</exception>
+        /// <exception cref="NotSupportedException">An explicit check fails: Unsupported TPC encoding..</exception>
         public static int GetMipLevelSize(
             int width,
             int height,
@@ -317,6 +347,14 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
             }
         }
 
+        /// <summary>Gets mip chain size.</summary>
+        /// <param name="width">The width value.</param>
+        /// <param name="height">The height value.</param>
+        /// <param name="mipMapCount">The mip map count value.</param>
+        /// <param name="encoding">The encoding value.</param>
+        /// <param name="compressed">The compressed value.</param>
+        /// <returns>The value of <c>totalSize</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: mipMapCount.</exception>
         public static int GetMipChainSize(
             int width,
             int height,
@@ -353,6 +391,11 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
         // Retained for compatibility with legacy callers.
         // Prefer GetMipChainSize for new code.
 
+        /// <summary>Performs the mip level2 bytes operation.</summary>
+        /// <param name="mipLevel">The mip level value.</param>
+        /// <param name="dxtBytesPerTexel">The dxt bytes per texel value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: dxtBytesPerTexel.</exception>
         public int MipLevel2Bytes(
             int mipLevel,
             int dxtBytesPerTexel)
@@ -394,6 +437,10 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
 
         #region Pixel Conversion
 
+        /// <summary>Performs the swap red blue channels operation.</summary>
+        /// <param name="pixelData">The pixel data bytes.</param>
+        /// <param name="pixelCount">The pixel count value.</param>
+        /// <param name="bytesPerPixel">The bytes per pixel value.</param>
         private static void SwapRedBlueChannels(
             byte[] pixelData,
             int pixelCount,
@@ -416,6 +463,15 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
 
         #region TXI Information
 
+        /// <summary>Reads image info text.</summary>
+        /// <param name="sourceData">The source data bytes.</param>
+        /// <param name="width">The width value.</param>
+        /// <param name="height">The height value.</param>
+        /// <param name="mipMapCount">The mip map count value.</param>
+        /// <param name="encoding">The encoding value.</param>
+        /// <param name="compressed">The compressed value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="InvalidDataException">An explicit check fails: The TPC mipmap chain is incomplete..</exception>
         private static string ReadImageInfoText(
             byte[] sourceData,
             int width,
@@ -460,6 +516,11 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
 
         #region TPC Writing
 
+        /// <summary>Writes file.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="tpcData">The tpc data bytes.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: tpcData.</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: The TPC data is incomplete..</exception>
         public void WriteFile(
             string outputPath,
             byte[] tpcData)

@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsSoundFormatInspector.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 using System.Text;
 
@@ -12,13 +20,20 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
     {
         #region Constants
 
+        /// <summary>Stores the format wave.</summary>
         public const string FormatWave = "WAVE";
+        /// <summary>Stores the format mpeg.</summary>
         public const string FormatMPEG = "MPEG";
+        /// <summary>Stores the format mp3.</summary>
         public const string FormatMP3 = "MP3";
+        /// <summary>Stores the format ogg.</summary>
         public const string FormatOGG = "OGG";
+        /// <summary>Stores the format unknown.</summary>
         public const string FormatUnknown = "UNKNOWN";
 
+        /// <summary>Stores the riff header size.</summary>
         private const int RiffHeaderSize = 12;
+        /// <summary>Stores the chunk header size.</summary>
         private const int ChunkHeaderSize = 8;
 
         #endregion
@@ -29,6 +44,8 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// Inspects a KOTOR audio file and identifies its
         /// playable audio payload.
         /// </summary>
+        /// <param name="filepath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>GetKotorSoundInfo( stream, 0, stream.Length)</c>.</returns>
         public static KTSoundInfo GetKotorSoundInfo(
             string filepath)
         {
@@ -55,6 +72,8 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// <summary>
         /// Inspects an in-memory KOTOR audio resource.
         /// </summary>
+        /// <param name="data">The data bytes.</param>
+        /// <returns>The value of <c>GetKotorSoundInfo( stream, 0, stream.Length)</c>.</returns>
         public static KTSoundInfo GetKotorSoundInfo(
             byte[] data)
         {
@@ -77,6 +96,8 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// Inspects an audio resource beginning at the
         /// current stream position.
         /// </summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <returns>The value of <c>GetKotorSoundInfo( stream, stream.Position, stream.Length - stream.Position)</c>.</returns>
         public static KTSoundInfo GetKotorSoundInfo(
             Stream stream)
         {
@@ -93,6 +114,10 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// bounded region of a stream or resource archive.
         /// Returned offsets are absolute stream offsets.
         /// </summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="resourceOffset">The resource offset value.</param>
+        /// <param name="resourceLength">The resource length value.</param>
+        /// <returns>The resulting <c>KTSoundInfo</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static KTSoundInfo GetKotorSoundInfo(
             Stream stream,
             long resourceOffset,
@@ -219,6 +244,8 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// Identifies conventional audio formats and
         /// KOTOR-specific RIFF-wrapped audio.
         /// </summary>
+        /// <param name="filepath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>InspectSound( stream, 0, stream.Length)</c>.</returns>
         public static KTSoundInfo InspectSoundFile(
             string filepath)
         {
@@ -242,6 +269,10 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
             }
         }
 
+        /// <summary>Performs the inspect sound operation.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <returns>The value of <c>InspectSound( stream, 0, stream.Length)</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: data.</exception>
         public static KTSoundInfo InspectSound(
             byte[] data)
         {
@@ -260,6 +291,11 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
             }
         }
 
+        /// <summary>Performs the inspect sound operation.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="resourceOffset">The resource offset value.</param>
+        /// <param name="resourceLength">The resource length value.</param>
+        /// <returns>The resulting <c>KTSoundInfo</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static KTSoundInfo InspectSound(
             Stream stream,
             long resourceOffset,
@@ -354,6 +390,10 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// Identifies MPEG data following a zero-length
         /// RIFF data chunk.
         /// </summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="dataOffset">The data offset value.</param>
+        /// <param name="resourceEnd">The resource end value.</param>
+        /// <returns>The value of <c>CreateSoundInfo( dataOffset, dataLength, format)</c>.</returns>
         private static KTSoundInfo InspectWrappedMPEG(
             Stream stream,
             long dataOffset,
@@ -395,6 +435,8 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// Performs preliminary MPEG frame-header
         /// validation.
         /// </summary>
+        /// <param name="header">The header bytes.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool IsMPEGFrameHeader(
             byte[] header)
         {
@@ -440,6 +482,10 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// Locates the first RIFF signature within
         /// the specified resource boundaries.
         /// </summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="resourceOffset">The resource offset value.</param>
+        /// <param name="resourceLength">The resource length value.</param>
+        /// <returns>The resulting <c>long</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static long FindRiffHeader(
             Stream stream,
             long resourceOffset,
@@ -528,6 +574,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
 
         #region Format Identification
 
+        /// <summary>Evaluates the IsWaveFormat predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="format">The format value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool IsWaveFormat(
             string format)
         {
@@ -541,6 +590,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
                        StringComparison.OrdinalIgnoreCase);
         }
 
+        /// <summary>Evaluates the IsMPEGFormat predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="format">The format value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool IsMPEGFormat(
             string format)
         {
@@ -558,6 +610,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
                        StringComparison.OrdinalIgnoreCase);
         }
 
+        /// <summary>Gets audio extension.</summary>
+        /// <param name="format">The format value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string GetAudioExtension(
             string format)
         {
@@ -619,6 +674,8 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// <summary>
         /// Reads a four-character ASCII identifier.
         /// </summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <returns>The value of <c>Encoding.ASCII.GetString( ReadExactBytes(stream, 4))</c>.</returns>
         public static string ReadFourCC(
             Stream stream)
         {
@@ -626,6 +683,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
                 ReadExactBytes(stream, 4));
         }
 
+        /// <summary>Reads u int32.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <returns>The resulting <c>uint</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static uint ReadUInt32(
             Stream stream)
         {
@@ -638,6 +698,12 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
                    ((uint)data[3] << 24);
         }
 
+        /// <summary>Reads exact bytes.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="count">The count value.</param>
+        /// <returns>The value of <c>buffer</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: stream.</exception>
+        /// <exception cref="EndOfStreamException">An explicit check fails: Unexpected end of audio data..</exception>
         private static byte[] ReadExactBytes(
             Stream stream,
             int count)
@@ -671,6 +737,10 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
             return buffer;
         }
 
+        /// <summary>Evaluates the HasSignature predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <param name="signature">The signature value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static bool HasSignature(
             byte[] data,
             string signature)
@@ -699,6 +769,10 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
 
         #region Validation
 
+        /// <summary>Validates stream.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: stream.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: stream.</exception>
         private static void ValidateStream(
             Stream stream)
         {
@@ -718,6 +792,11 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
             }
         }
 
+        /// <summary>Validates resource bounds.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="resourceOffset">The resource offset value.</param>
+        /// <param name="resourceLength">The resource length value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: resourceOffset; resourceLength.</exception>
         private static void ValidateResourceBounds(
             Stream stream,
             long resourceOffset,
@@ -741,6 +820,13 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
             }
         }
 
+        /// <summary>Creates sound info.</summary>
+        /// <param name="dataOffset">The data offset value.</param>
+        /// <param name="dataLength">The data length value.</param>
+        /// <param name="format">The format value.</param>
+        /// <returns>The resulting <c>KTSoundInfo</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="InvalidDataException">An explicit check fails: Invalid audio payload boundaries..</exception>
+        /// <exception cref="NotSupportedException">An explicit validation or operation check in this member fails.</exception>
         private static KTSoundInfo CreateSoundInfo(
             long dataOffset,
             long dataLength,

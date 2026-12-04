@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsERFManager.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 using System.Text;
 using System.Collections.Generic;
@@ -8,27 +16,35 @@ using Odyssey.Classes.Systems.FileFormats;
 
 namespace Odyssey.Classes.Systems.Editor.Archives
 {
+    /// <summary>Provides erf manager functionality in the Odyssey.Classes.Systems.Editor.Archives namespace.</summary>
     public sealed class clsERFManager
     {
         #region Constants
 
+        /// <summary>Stores the maximum resource name length.</summary>
         public const int MaximumResourceNameLength = 16;
 
+        /// <summary>Stores the default archive type.</summary>
         public const string DefaultArchiveType = "ERF";
 
         #endregion
 
         #region Fields
 
+        /// <summary>Stores the content files.</summary>
         private readonly List<string> contentFiles =
             new List<string>();
 
+        /// <summary>Stores the output file path.</summary>
         private string outputFilePath = string.Empty;
 
+        /// <summary>Stores the archive type.</summary>
         private string archiveType = DefaultArchiveType;
 
+        /// <summary>Stores the language count.</summary>
         private uint languageCount;
 
+        /// <summary>Stores the supported archive types.</summary>
         private static readonly string[] supportedArchiveTypes =
         {
             "ERF",
@@ -41,10 +57,14 @@ namespace Odyssey.Classes.Systems.Editor.Archives
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>clsERFManager</c>.</summary>
         public clsERFManager()
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsERFManager</c>.</summary>
+        /// <param name="outputFilePath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="archiveType">The archive type value.</param>
         public clsERFManager(
             string outputFilePath,
             string archiveType)
@@ -54,6 +74,10 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             ArchiveType = archiveType;
         }
 
+        /// <summary>Initializes a new instance of <c>clsERFManager</c>.</summary>
+        /// <param name="outputFilePath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="archiveType">The archive type value.</param>
+        /// <param name="files">The files value.</param>
         public clsERFManager(
             string outputFilePath,
             string archiveType,
@@ -67,14 +91,19 @@ namespace Odyssey.Classes.Systems.Editor.Archives
 
         #region Events
 
+        /// <summary>Notifies subscribers about the content changed.</summary>
         public event EventHandler ContentChanged;
 
+        /// <summary>Notifies subscribers about the settings changed.</summary>
         public event EventHandler SettingsChanged;
 
+        /// <summary>Notifies subscribers about the build started.</summary>
         public event EventHandler BuildStarted;
 
+        /// <summary>Notifies subscribers about the build completed.</summary>
         public event EventHandler BuildCompleted;
 
+        /// <summary>Performs the on content changed operation.</summary>
         private void OnContentChanged()
         {
             EventHandler handler = ContentChanged;
@@ -83,6 +112,7 @@ namespace Odyssey.Classes.Systems.Editor.Archives
                 handler(this, EventArgs.Empty);
         }
 
+        /// <summary>Performs the on settings changed operation.</summary>
         private void OnSettingsChanged()
         {
             EventHandler handler = SettingsChanged;
@@ -91,6 +121,7 @@ namespace Odyssey.Classes.Systems.Editor.Archives
                 handler(this, EventArgs.Empty);
         }
 
+        /// <summary>Performs the on build started operation.</summary>
         private void OnBuildStarted()
         {
             EventHandler handler = BuildStarted;
@@ -99,6 +130,7 @@ namespace Odyssey.Classes.Systems.Editor.Archives
                 handler(this, EventArgs.Empty);
         }
 
+        /// <summary>Performs the on build completed operation.</summary>
         private void OnBuildCompleted()
         {
             EventHandler handler = BuildCompleted;
@@ -111,6 +143,7 @@ namespace Odyssey.Classes.Systems.Editor.Archives
 
         #region Archive Properties
 
+        /// <summary>Gets or sets the output file path.</summary>
         public string OutputFilePath
         {
             get
@@ -135,6 +168,7 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             }
         }
 
+        /// <summary>Gets or sets the archive type.</summary>
         public string ArchiveType
         {
             get
@@ -167,6 +201,7 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             }
         }
 
+        /// <summary>Gets the language count.</summary>
         public uint LanguageCount
         {
             get
@@ -175,6 +210,7 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             }
         }
 
+        /// <summary>Gets the output file name.</summary>
         public string OutputFileName
         {
             get
@@ -187,6 +223,7 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             }
         }
 
+        /// <summary>Gets the output directory.</summary>
         public string OutputDirectory
         {
             get
@@ -200,6 +237,7 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             }
         }
 
+        /// <summary>Gets the archive extension.</summary>
         public string ArchiveExtension
         {
             get
@@ -209,6 +247,7 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             }
         }
 
+        /// <summary>Gets the output file exists.</summary>
         public bool OutputFileExists
         {
             get
@@ -221,6 +260,7 @@ namespace Odyssey.Classes.Systems.Editor.Archives
 
         #region Content Properties
 
+        /// <summary>Gets the content files.</summary>
         public ReadOnlyCollection<string> ContentFiles
         {
             get
@@ -229,6 +269,7 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             }
         }
 
+        /// <summary>Gets the file count.</summary>
         public int FileCount
         {
             get
@@ -237,6 +278,7 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             }
         }
 
+        /// <summary>Gets whether this object has files.</summary>
         public bool HasFiles
         {
             get
@@ -245,6 +287,7 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             }
         }
 
+        /// <summary>Gets whether the empty condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsEmpty
         {
             get
@@ -253,6 +296,7 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             }
         }
 
+        /// <summary>Gets the total content size.</summary>
         public long TotalContentSize
         {
             get
@@ -273,6 +317,7 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             }
         }
 
+        /// <summary>Gets the can build.</summary>
         public bool CanBuild
         {
             get
@@ -285,12 +330,17 @@ namespace Odyssey.Classes.Systems.Editor.Archives
 
         #region Archive Type System
 
+        /// <summary>Gets supported archive types.</summary>
+        /// <returns>The value of <c>(string[]) supportedArchiveTypes.Clone()</c>.</returns>
         public static string[] GetSupportedArchiveTypes()
         {
             return (string[])
                 supportedArchiveTypes.Clone();
         }
 
+        /// <summary>Evaluates the IsSupportedArchiveType predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="type">The type value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool IsSupportedArchiveType(
             string type)
         {
@@ -310,6 +360,9 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             return false;
         }
 
+        /// <summary>Sets archive type from extension.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A file path is required.; The file has no archive extension..</exception>
         public void SetArchiveTypeFromExtension(
             string filePath)
         {
@@ -330,6 +383,10 @@ namespace Odyssey.Classes.Systems.Editor.Archives
                 extension.TrimStart('.');
         }
 
+        /// <summary>Sets output file.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="determineArchiveType">The determine archive type value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: An output file path is required..</exception>
         public void SetOutputFile(
             string filePath,
             bool determineArchiveType)
@@ -348,6 +405,8 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             OutputFilePath = fullPath;
         }
 
+        /// <summary>Applies archive extension.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: The output file path is not configured..</exception>
         public void ApplyArchiveExtension()
         {
             if (string.IsNullOrEmpty(outputFilePath))
@@ -363,6 +422,10 @@ namespace Odyssey.Classes.Systems.Editor.Archives
 
         #region Resource Filename System
 
+        /// <summary>Gets resource name.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>Path.GetFileNameWithoutExtension( filePath)</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: A resource file path is required..</exception>
         public static string GetResourceName(
             string filePath)
         {
@@ -375,6 +438,10 @@ namespace Odyssey.Classes.Systems.Editor.Archives
                 filePath);
         }
 
+        /// <summary>Gets resource extension.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>Path.GetExtension(filePath) .ToLowerInvariant()</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: A resource file path is required..</exception>
         public static string GetResourceExtension(
             string filePath)
         {
@@ -387,6 +454,9 @@ namespace Odyssey.Classes.Systems.Editor.Archives
                 .ToLowerInvariant();
         }
 
+        /// <summary>Gets resource key.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>GetResourceName(filePath) .ToLowerInvariant() + GetResourceExtension(filePath)</c>.</returns>
         public static string GetResourceKey(
             string filePath)
         {
@@ -395,6 +465,9 @@ namespace Odyssey.Classes.Systems.Editor.Archives
                 GetResourceExtension(filePath);
         }
 
+        /// <summary>Evaluates the IsValidResourceName predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="resourceName">The resource name value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool IsValidResourceName(
             string resourceName)
         {
@@ -416,6 +489,11 @@ namespace Odyssey.Classes.Systems.Editor.Archives
                 Path.GetInvalidFileNameChars()) < 0;
         }
 
+        /// <summary>Validates resource file.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A resource file path is required..</exception>
+        /// <exception cref="FileNotFoundException">An explicit check fails: Resource file not found..</exception>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         public static void ValidateResourceFile(
             string filePath)
         {
@@ -450,6 +528,10 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             }
         }
 
+        /// <summary>Attempts to validate resource file.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="errorMessage">Receives error message when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool TryValidateResourceFile(
             string filePath,
             out string errorMessage)
@@ -486,6 +568,9 @@ namespace Odyssey.Classes.Systems.Editor.Archives
 
         #region Resource Filtering System
 
+        /// <summary>Evaluates the IsSupportedResourceFile predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool IsSupportedResourceFile(
             string filePath)
         {
@@ -520,6 +605,9 @@ namespace Odyssey.Classes.Systems.Editor.Archives
 
         #region Content Search System
 
+        /// <summary>Performs the index of operation.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int IndexOf(string filePath)
         {
             if (string.IsNullOrEmpty(filePath))
@@ -542,6 +630,10 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             return -1;
         }
 
+        /// <summary>Performs the index of resource operation.</summary>
+        /// <param name="resourceName">The resource name value.</param>
+        /// <param name="extension">The extension value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int IndexOfResource(
             string resourceName,
             string extension)
@@ -572,11 +664,18 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             return -1;
         }
 
+        /// <summary>Evaluates the ContainsFile predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>IndexOf(filePath) &gt;= 0</c>.</returns>
         public bool ContainsFile(string filePath)
         {
             return IndexOf(filePath) >= 0;
         }
 
+        /// <summary>Evaluates the ContainsResource predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="resourceName">The resource name value.</param>
+        /// <param name="extension">The extension value.</param>
+        /// <returns>The value of <c>IndexOfResource( resourceName, extension) &gt;= 0</c>.</returns>
         public bool ContainsResource(
             string resourceName,
             string extension)
@@ -586,6 +685,9 @@ namespace Odyssey.Classes.Systems.Editor.Archives
                 extension) >= 0;
         }
 
+        /// <summary>Gets file.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>contentFiles[index]</c>.</returns>
         public string GetFile(int index)
         {
             ValidateIndex(index);
@@ -593,11 +695,15 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             return contentFiles[index];
         }
 
+        /// <summary>Gets files.</summary>
+        /// <returns>The value of <c>contentFiles.ToArray()</c>.</returns>
         public string[] GetFiles()
         {
             return contentFiles.ToArray();
         }
 
+        /// <summary>Gets resource names.</summary>
+        /// <returns>The value of <c>names.ToArray()</c>.</returns>
         public string[] GetResourceNames()
         {
             List<string> names =
@@ -617,6 +723,10 @@ namespace Odyssey.Classes.Systems.Editor.Archives
 
         #region Content Addition System
 
+        /// <summary>Adds file.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>index</c>.</returns>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public int AddFile(string filePath)
         {
             ValidateResourceFile(filePath);
@@ -649,6 +759,10 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             return index;
         }
 
+        /// <summary>Attempts to add file.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="errorMessage">Receives error message when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TryAddFile(
             string filePath,
             out string errorMessage)
@@ -681,6 +795,11 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             return true;
         }
 
+        /// <summary>Adds files.</summary>
+        /// <param name="files">The files value.</param>
+        /// <returns>The value of <c>pendingFiles.Count</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: files.</exception>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public int AddFiles(
             IEnumerable<string> files)
         {
@@ -730,6 +849,11 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             return pendingFiles.Count;
         }
 
+        /// <summary>Attempts to add files.</summary>
+        /// <param name="files">The files value.</param>
+        /// <param name="rejectedFiles">Receives rejected files when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The value of <c>added</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: files.</exception>
         public int TryAddFiles(
             IEnumerable<string> files,
             out string[] rejectedFiles)
@@ -771,6 +895,9 @@ namespace Odyssey.Classes.Systems.Editor.Archives
 
         #region Directory Import System
 
+        /// <summary>Adds directory.</summary>
+        /// <param name="directoryPath">The directory path value.</param>
+        /// <returns>The value of <c>AddDirectory( directoryPath, true, false)</c>.</returns>
         public int AddDirectory(
             string directoryPath)
         {
@@ -780,6 +907,10 @@ namespace Odyssey.Classes.Systems.Editor.Archives
                 false);
         }
 
+        /// <summary>Adds directory.</summary>
+        /// <param name="directoryPath">The directory path value.</param>
+        /// <param name="filterUnknownFileTypes">The filter unknown file types value.</param>
+        /// <returns>The value of <c>AddDirectory( directoryPath, filterUnknownFileTypes, false)</c>.</returns>
         public int AddDirectory(
             string directoryPath,
             bool filterUnknownFileTypes)
@@ -790,6 +921,11 @@ namespace Odyssey.Classes.Systems.Editor.Archives
                 false);
         }
 
+        /// <summary>Adds directory.</summary>
+        /// <param name="directoryPath">The directory path value.</param>
+        /// <param name="filterUnknownFileTypes">The filter unknown file types value.</param>
+        /// <param name="includeSubdirectories">The include subdirectories value.</param>
+        /// <returns>The value of <c>AddFiles(files)</c>.</returns>
         public int AddDirectory(
             string directoryPath,
             bool filterUnknownFileTypes,
@@ -803,6 +939,12 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             return AddFiles(files);
         }
 
+        /// <summary>Attempts to add directory.</summary>
+        /// <param name="directoryPath">The directory path value.</param>
+        /// <param name="filterUnknownFileTypes">The filter unknown file types value.</param>
+        /// <param name="includeSubdirectories">The include subdirectories value.</param>
+        /// <param name="rejectedFiles">Receives rejected files when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The value of <c>TryAddFiles( files, out rejectedFiles)</c>.</returns>
         public int TryAddDirectory(
             string directoryPath,
             bool filterUnknownFileTypes,
@@ -819,6 +961,13 @@ namespace Odyssey.Classes.Systems.Editor.Archives
                 out rejectedFiles);
         }
 
+        /// <summary>Gets directory files.</summary>
+        /// <param name="directoryPath">The directory path value.</param>
+        /// <param name="filterUnknownFileTypes">The filter unknown file types value.</param>
+        /// <param name="includeSubdirectories">The include subdirectories value.</param>
+        /// <returns>The resulting <c>string[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: A directory path is required..</exception>
+        /// <exception cref="DirectoryNotFoundException">An explicit validation or operation check in this member fails.</exception>
         public static string[] GetDirectoryFiles(
             string directoryPath,
             bool filterUnknownFileTypes,
@@ -862,6 +1011,13 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             return filtered.ToArray();
         }
 
+        /// <summary>Adds directory by wildcard.</summary>
+        /// <param name="directoryPath">The directory path value.</param>
+        /// <param name="wildcard">The wildcard value.</param>
+        /// <param name="includeSubdirectories">The include subdirectories value.</param>
+        /// <returns>The value of <c>AddFiles(files)</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: A directory path is required.; A search wildcard is required..</exception>
+        /// <exception cref="DirectoryNotFoundException">An explicit validation or operation check in this member fails.</exception>
         public int AddDirectoryByWildcard(
             string directoryPath,
             string wildcard,
@@ -902,6 +1058,8 @@ namespace Odyssey.Classes.Systems.Editor.Archives
 
         #region Content Removal System
 
+        /// <summary>Removes at.</summary>
+        /// <param name="index">The index value.</param>
         public void RemoveAt(int index)
         {
             ValidateIndex(index);
@@ -911,6 +1069,9 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             OnContentChanged();
         }
 
+        /// <summary>Removes file.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool RemoveFile(string filePath)
         {
             int index = IndexOf(filePath);
@@ -923,6 +1084,10 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             return true;
         }
 
+        /// <summary>Removes resource.</summary>
+        /// <param name="resourceName">The resource name value.</param>
+        /// <param name="extension">The extension value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool RemoveResource(
             string resourceName,
             string extension)
@@ -939,6 +1104,10 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             return true;
         }
 
+        /// <summary>Removes items.</summary>
+        /// <param name="indices">The indices value.</param>
+        /// <returns>The value of <c>orderedIndices.Count</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: indices.</exception>
         public int RemoveItems(
             IEnumerable<int> indices)
         {
@@ -972,6 +1141,7 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             return orderedIndices.Count;
         }
 
+        /// <summary>Clears files.</summary>
         public void ClearFiles()
         {
             if (contentFiles.Count == 0)
@@ -986,6 +1156,10 @@ namespace Odyssey.Classes.Systems.Editor.Archives
 
         #region Content Replacement System
 
+        /// <summary>Replaces file.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public void ReplaceFile(
             int index,
             string filePath)
@@ -1027,18 +1201,27 @@ namespace Odyssey.Classes.Systems.Editor.Archives
 
         #region Content Ordering System
 
+        /// <summary>Evaluates the CanMoveUp predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>index &gt; 0 &amp;&amp; index &lt; contentFiles.Count</c>.</returns>
         public bool CanMoveUp(int index)
         {
             return index > 0 &&
                 index < contentFiles.Count;
         }
 
+        /// <summary>Evaluates the CanMoveDown predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>index &gt;= 0 &amp;&amp; index &lt; contentFiles.Count - 1</c>.</returns>
         public bool CanMoveDown(int index)
         {
             return index >= 0 &&
                 index < contentFiles.Count - 1;
         }
 
+        /// <summary>Moves up.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int MoveUp(int index)
         {
             ValidateIndex(index);
@@ -1053,6 +1236,9 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             return index - 1;
         }
 
+        /// <summary>Moves down.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int MoveDown(int index)
         {
             ValidateIndex(index);
@@ -1067,11 +1253,17 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             return index + 1;
         }
 
+        /// <summary>Moves to top.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>MoveFile(index, 0)</c>.</returns>
         public int MoveToTop(int index)
         {
             return MoveFile(index, 0);
         }
 
+        /// <summary>Moves to bottom.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>MoveFile( index, contentFiles.Count - 1)</c>.</returns>
         public int MoveToBottom(int index)
         {
             return MoveFile(
@@ -1079,6 +1271,10 @@ namespace Odyssey.Classes.Systems.Editor.Archives
                 contentFiles.Count - 1);
         }
 
+        /// <summary>Moves file.</summary>
+        /// <param name="sourceIndex">The source index value.</param>
+        /// <param name="destinationIndex">The destination index value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int MoveFile(
             int sourceIndex,
             int destinationIndex)
@@ -1104,6 +1300,9 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             return destinationIndex;
         }
 
+        /// <summary>Performs the swap files operation.</summary>
+        /// <param name="firstIndex">The first index value.</param>
+        /// <param name="secondIndex">The second index value.</param>
         public void SwapFiles(
             int firstIndex,
             int secondIndex)
@@ -1127,6 +1326,7 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             OnContentChanged();
         }
 
+        /// <summary>Performs the reverse files operation.</summary>
         public void ReverseFiles()
         {
             if (contentFiles.Count < 2)
@@ -1137,6 +1337,7 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             OnContentChanged();
         }
 
+        /// <summary>Sorts by file name.</summary>
         public void SortByFileName()
         {
             if (contentFiles.Count < 2)
@@ -1154,6 +1355,7 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             OnContentChanged();
         }
 
+        /// <summary>Sorts by extension.</summary>
         public void SortByExtension()
         {
             if (contentFiles.Count < 2)
@@ -1184,6 +1386,9 @@ namespace Odyssey.Classes.Systems.Editor.Archives
 
         #region Index Validation System
 
+        /// <summary>Validates index.</summary>
+        /// <param name="index">The index value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: index.</exception>
         private void ValidateIndex(int index)
         {
             if (index < 0 ||
@@ -1200,6 +1405,8 @@ namespace Odyssey.Classes.Systems.Editor.Archives
 
         #region Build Validation System
 
+        /// <summary>Gets validation errors.</summary>
+        /// <returns>The value of <c>errors.ToArray()</c>.</returns>
         public string[] GetValidationErrors()
         {
             List<string> errors =
@@ -1307,11 +1514,15 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             return errors.ToArray();
         }
 
+        /// <summary>Evaluates the IsValid predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <returns>The value of <c>GetValidationErrors().Length == 0</c>.</returns>
         public bool IsValid()
         {
             return GetValidationErrors().Length == 0;
         }
 
+        /// <summary>Validates the current object.</summary>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public void Validate()
         {
             string[] errors =
@@ -1326,6 +1537,8 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             }
         }
 
+        /// <summary>Gets validation information.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetValidationInformation()
         {
             string[] errors =
@@ -1343,11 +1556,17 @@ namespace Odyssey.Classes.Systems.Editor.Archives
 
         #region Archive Construction System
 
+        /// <summary>Builds the current object.</summary>
+        /// <returns>The value of <c>Build(false)</c>.</returns>
         public clsERF Build()
         {
             return Build(false);
         }
 
+        /// <summary>Builds the current object.</summary>
+        /// <param name="overwriteExisting">The overwrite existing value.</param>
+        /// <returns>The value of <c>archive</c>.</returns>
+        /// <exception cref="IOException">An explicit validation or operation check in this member fails.</exception>
         public clsERF Build(bool overwriteExisting)
         {
             Validate();
@@ -1382,6 +1601,11 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             return archive;
         }
 
+        /// <summary>Builds the current object.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="type">The type value.</param>
+        /// <param name="overwriteExisting">The overwrite existing value.</param>
+        /// <returns>The value of <c>Build(overwriteExisting)</c>.</returns>
         public clsERF Build(
             string filePath,
             string type,
@@ -1394,6 +1618,10 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             return Build(overwriteExisting);
         }
 
+        /// <summary>Builds as.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="overwriteExisting">The overwrite existing value.</param>
+        /// <returns>The value of <c>Build(overwriteExisting)</c>.</returns>
         public clsERF BuildAs(
             string filePath,
             bool overwriteExisting)
@@ -1407,6 +1635,7 @@ namespace Odyssey.Classes.Systems.Editor.Archives
 
         #region Reset System
 
+        /// <summary>Resets the current object.</summary>
         public void Reset()
         {
             contentFiles.Clear();
@@ -1426,6 +1655,8 @@ namespace Odyssey.Classes.Systems.Editor.Archives
 
         #region Information System
 
+        /// <summary>Gets information.</summary>
+        /// <returns>The value of <c>result.ToString()</c>.</returns>
         public string GetInformation()
         {
             StringBuilder result =
@@ -1457,6 +1688,8 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             return result.ToString();
         }
 
+        /// <summary>Gets content information.</summary>
+        /// <returns>The value of <c>result.ToString()</c>.</returns>
         public string GetContentInformation()
         {
             StringBuilder result =
@@ -1475,6 +1708,8 @@ namespace Odyssey.Classes.Systems.Editor.Archives
             return result.ToString();
         }
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>GetInformation()</c>.</returns>
         public override string ToString()
         {
             return GetInformation();

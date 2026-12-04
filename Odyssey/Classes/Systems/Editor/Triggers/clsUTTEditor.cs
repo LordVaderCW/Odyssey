@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsUTTEditor.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -8,71 +16,100 @@ using Odyssey.Classes.Systems.Dialogue;
 
 namespace Odyssey.Classes.Systems.Editor.Triggers
 {
+    /// <summary>Provides utt editor functionality in the Odyssey.Classes.Systems.Editor.Triggers namespace.</summary>
     public sealed class clsUTTEditor
     {
         #region Constants
 
+        /// <summary>Stores the resource extension.</summary>
         public const string ResourceExtension = ".utt";
+        /// <summary>Stores the faction table name.</summary>
         public const string FactionTableName = "repute";
+        /// <summary>Stores the maximum res ref length.</summary>
         public const int MaximumResRefLength = 16;
+        /// <summary>Stores the default language id.</summary>
         public const int DefaultLanguageID = 0;
+        /// <summary>Stores the maximum kotor2 trap type.</summary>
         public const int MaximumKotor2TrapType = 26;
 
         #endregion
 
         #region Backing Fields
 
+        /// <summary>Stores the utt.</summary>
         private readonly clsUTT _utt;
+        /// <summary>Stores the dialog tlk.</summary>
         private readonly clsDialogTlk _dialogTlk;
+        /// <summary>Stores the kotor version index.</summary>
         private readonly int _kotorVersionIndex;
 
+        /// <summary>Stores the values.</summary>
         private readonly Dictionary<string, object> _values =
             new Dictionary<string, object>(
                 StringComparer.Ordinal);
 
+        /// <summary>Stores the original values.</summary>
         private readonly Dictionary<string, object> _originalValues =
             new Dictionary<string, object>(
                 StringComparer.Ordinal);
 
+        /// <summary>Stores the factions.</summary>
         private readonly List<string> _factions =
             new List<string>();
 
+        /// <summary>Stores the table cache.</summary>
         private readonly Dictionary<string, cls2DA> _tableCache =
             new Dictionary<string, cls2DA>(
                 StringComparer.OrdinalIgnoreCase);
 
+        /// <summary>Stores the resource loader.</summary>
         private Func<string, byte[]> _resourceLoader;
 
+        /// <summary>Stores the game directory.</summary>
         private string _gameDirectory = string.Empty;
+        /// <summary>Stores the editing file path.</summary>
         private string _editingFilePath = string.Empty;
 
+        /// <summary>Stores the use override files.</summary>
         private bool _useOverrideFiles = true;
+        /// <summary>Stores the is direct edit.</summary>
         private bool _isDirectEdit;
+        /// <summary>Stores the factions loaded.</summary>
         private bool _factionsLoaded;
+        /// <summary>Stores the name modified.</summary>
         private bool _nameModified;
 
+        /// <summary>Stores the name lang.</summary>
         private int _nameLang = DefaultLanguageID;
 
         #endregion
 
         #region Events
 
+        /// <summary>Notifies subscribers about the trigger changed.</summary>
         public event EventHandler TriggerChanged;
 
+        /// <summary>Notifies subscribers about the trigger loaded.</summary>
         public event EventHandler TriggerLoaded;
 
+        /// <summary>Notifies subscribers about the trigger saved.</summary>
         public event EventHandler TriggerSaved;
 
+        /// <summary>Notifies subscribers about the factions loaded.</summary>
         public event EventHandler FactionsLoaded;
 
+        /// <summary>Notifies subscribers about the changes applied.</summary>
         public event EventHandler ChangesApplied;
 
+        /// <summary>Notifies subscribers about the changes reset.</summary>
         public event EventHandler ChangesReset;
 
         #endregion
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>clsUTTEditor</c>.</summary>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsUTTEditor(
             int kotorVersionIndex)
             : this(
@@ -84,6 +121,9 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTTEditor</c>.</summary>
+        /// <param name="trigger">The trigger value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsUTTEditor(
             clsUTT trigger,
             int kotorVersionIndex)
@@ -96,6 +136,10 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTTEditor</c>.</summary>
+        /// <param name="trigger">The trigger value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="dialogTlk">The dialog tlk value.</param>
         public clsUTTEditor(
             clsUTT trigger,
             int kotorVersionIndex,
@@ -109,6 +153,11 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTTEditor</c>.</summary>
+        /// <param name="trigger">The trigger value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="isDirectEdit">The is direct edit value.</param>
+        /// <param name="editingPath">The editing path value.</param>
         public clsUTTEditor(
             clsUTT trigger,
             int kotorVersionIndex,
@@ -123,6 +172,15 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTTEditor</c>.</summary>
+        /// <param name="trigger">The trigger value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="dialogTlk">The dialog tlk value.</param>
+        /// <param name="isDirectEdit">The is direct edit value.</param>
+        /// <param name="editingPath">The editing path value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: trigger.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: kotorVersionIndex.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: Direct editing requires a file path..</exception>
         public clsUTTEditor(
             clsUTT trigger,
             int kotorVersionIndex,
@@ -164,6 +222,9 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             Setup();
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTTEditor</c>.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsUTTEditor(
             string filePath,
             int kotorVersionIndex)
@@ -178,6 +239,10 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTTEditor</c>.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="dialogTlk">The dialog tlk value.</param>
         public clsUTTEditor(
             string filePath,
             int kotorVersionIndex,
@@ -193,6 +258,9 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTTEditor</c>.</summary>
+        /// <param name="resourceData">The resource data bytes.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsUTTEditor(
             byte[] resourceData,
             int kotorVersionIndex)
@@ -204,6 +272,10 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTTEditor</c>.</summary>
+        /// <param name="resourceData">The resource data bytes.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="dialogTlk">The dialog tlk value.</param>
         public clsUTTEditor(
             byte[] resourceData,
             int kotorVersionIndex,
@@ -217,6 +289,9 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTTEditor</c>.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsUTTEditor(
             FileStream stream,
             int kotorVersionIndex)
@@ -232,36 +307,43 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
 
         #region Resource Properties
 
+        /// <summary>Gets the utt.</summary>
         public clsUTT UTT
         {
             get { return _utt; }
         }
 
+        /// <summary>Gets the dialog tlk.</summary>
         public clsDialogTlk DialogTlk
         {
             get { return _dialogTlk; }
         }
 
+        /// <summary>Gets whether this object has talk table.</summary>
         public bool HasTalkTable
         {
             get { return _dialogTlk != null; }
         }
 
+        /// <summary>Gets the kotor version index.</summary>
         public int KotorVersionIndex
         {
             get { return _kotorVersionIndex; }
         }
 
+        /// <summary>Gets whether the kotor1 condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsKotor1
         {
             get { return _kotorVersionIndex == 0; }
         }
 
+        /// <summary>Gets whether the kotor2 condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsKotor2
         {
             get { return _kotorVersionIndex == 1; }
         }
 
+        /// <summary>Gets the game name.</summary>
         public string GameName
         {
             get
@@ -272,16 +354,19 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets the game directory.</summary>
         public string GameDirectory
         {
             get { return _gameDirectory; }
         }
 
+        /// <summary>Gets the use override files.</summary>
         public bool UseOverrideFiles
         {
             get { return _useOverrideFiles; }
         }
 
+        /// <summary>Gets whether this object has resource loader.</summary>
         public bool HasResourceLoader
         {
             get { return _resourceLoader != null; }
@@ -291,11 +376,13 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
 
         #region Editing Properties
 
+        /// <summary>Gets the editing file path.</summary>
         public string EditingFilePath
         {
             get { return _editingFilePath; }
         }
 
+        /// <summary>Gets the editing file name.</summary>
         public string EditingFileName
         {
             get
@@ -305,6 +392,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets the editing directory.</summary>
         public string EditingDirectory
         {
             get
@@ -316,6 +404,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets whether this object has editing path.</summary>
         public bool HasEditingPath
         {
             get
@@ -325,6 +414,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets the editing file exists.</summary>
         public bool EditingFileExists
         {
             get
@@ -334,16 +424,19 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets whether the direct edit condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsDirectEdit
         {
             get { return _isDirectEdit; }
         }
 
+        /// <summary>Gets whether the save game mode condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsSaveGameMode
         {
             get { return _isDirectEdit; }
         }
 
+        /// <summary>Gets whether this object has changes.</summary>
         public bool HasChanges
         {
             get
@@ -378,11 +471,13 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets whether the valid condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsValid
         {
             get { return ValidateTrigger(); }
         }
 
+        /// <summary>Gets the can save.</summary>
         public bool CanSave
         {
             get
@@ -396,6 +491,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
 
         #region General Trigger Properties
 
+        /// <summary>Gets or sets the template res ref.</summary>
         public string TemplateResRef
         {
             get
@@ -412,6 +508,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets or sets the localized name.</summary>
         public string LocalizedName
         {
             get
@@ -438,12 +535,14 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets or sets the name.</summary>
         public string Name
         {
             get { return LocalizedName; }
             set { LocalizedName = value; }
         }
 
+        /// <summary>Gets or sets the tag.</summary>
         public string Tag
         {
             get
@@ -460,6 +559,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets or sets the faction.</summary>
         public uint Faction
         {
             get
@@ -476,6 +576,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets or sets the type.</summary>
         public TriggerType Type
         {
             get
@@ -492,6 +593,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets or sets the type id.</summary>
         public int TypeID
         {
             get { return (int)Type; }
@@ -502,6 +604,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets or sets the cursor.</summary>
         public byte Cursor
         {
             get
@@ -518,6 +621,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets or sets the comment.</summary>
         public string Comment
         {
             get
@@ -534,12 +638,14 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets or sets the name lang.</summary>
         public int NameLang
         {
             get { return _nameLang; }
             set { SetLanguageID(value); }
         }
 
+        /// <summary>Gets or sets the language id.</summary>
         public int LanguageID
         {
             get { return _nameLang; }
@@ -550,6 +656,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
 
         #region Script Properties
 
+        /// <summary>Gets or sets the on click.</summary>
         public string OnClick
         {
             get
@@ -566,6 +673,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets or sets the on disarm.</summary>
         public string OnDisarm
         {
             get
@@ -582,6 +690,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets or sets the on trap triggered.</summary>
         public string OnTrapTriggered
         {
             get
@@ -598,6 +707,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets or sets the script heartbeat.</summary>
         public string ScriptHeartbeat
         {
             get
@@ -614,6 +724,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets or sets the script on enter.</summary>
         public string ScriptOnEnter
         {
             get
@@ -630,6 +741,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets or sets the script on exit.</summary>
         public string ScriptOnExit
         {
             get
@@ -646,6 +758,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets or sets the script user define.</summary>
         public string ScriptUserDefine
         {
             get
@@ -666,6 +779,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
 
         #region Trap Properties
 
+        /// <summary>Gets or sets the trap detectable.</summary>
         public bool TrapDetectable
         {
             get
@@ -682,6 +796,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets or sets the trap detect dc.</summary>
         public byte TrapDetectDC
         {
             get
@@ -698,6 +813,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets or sets the trap disarmable.</summary>
         public bool TrapDisarmable
         {
             get
@@ -714,6 +830,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets or sets the disarm dc.</summary>
         public byte DisarmDC
         {
             get
@@ -730,6 +847,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets or sets the trap flag.</summary>
         public bool TrapFlag
         {
             get
@@ -746,6 +864,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets or sets the trap one shot.</summary>
         public bool TrapOneShot
         {
             get
@@ -762,6 +881,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets or sets the trap type.</summary>
         public byte TrapType
         {
             get
@@ -778,6 +898,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets or sets the key name.</summary>
         public string KeyName
         {
             get
@@ -794,6 +915,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets or sets the auto remove key.</summary>
         public bool AutoRemoveKey
         {
             get
@@ -814,6 +936,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
 
         #region Derived Properties
 
+        /// <summary>Gets whether the generic trigger condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsGenericTrigger
         {
             get
@@ -823,6 +946,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets whether the transition trigger condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsTransitionTrigger
         {
             get
@@ -832,6 +956,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets whether the trap trigger condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsTrapTrigger
         {
             get
@@ -841,11 +966,13 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets the trap settings enabled.</summary>
         public bool TrapSettingsEnabled
         {
             get { return IsTrapTrigger; }
         }
 
+        /// <summary>Gets whether the active trap condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsActiveTrap
         {
             get
@@ -855,6 +982,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets whether this object has key.</summary>
         public bool HasKey
         {
             get
@@ -864,6 +992,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets whether this object has name.</summary>
         public bool HasName
         {
             get
@@ -873,6 +1002,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets whether this object has tag.</summary>
         public bool HasTag
         {
             get
@@ -882,6 +1012,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets whether this object has template res ref.</summary>
         public bool HasTemplateResRef
         {
             get
@@ -891,6 +1022,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets whether this object has comment.</summary>
         public bool HasComment
         {
             get
@@ -900,6 +1032,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets the maximum trap type.</summary>
         public int MaximumTrapType
         {
             get
@@ -910,6 +1043,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets the assigned script count.</summary>
         public int AssignedScriptCount
         {
             get
@@ -918,6 +1052,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets whether this object has scripts.</summary>
         public bool HasScripts
         {
             get
@@ -926,6 +1061,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets the display name.</summary>
         public string DisplayName
         {
             get
@@ -949,6 +1085,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets the suggested file name.</summary>
         public string SuggestedFileName
         {
             get
@@ -977,16 +1114,19 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
 
         #region Faction Properties
 
+        /// <summary>Gets whether this object has faction table.</summary>
         public bool HasFactionTable
         {
             get { return _factionsLoaded; }
         }
 
+        /// <summary>Gets the faction count.</summary>
         public int FactionCount
         {
             get { return _factions.Count; }
         }
 
+        /// <summary>Gets the factions.</summary>
         public IList<string> Factions
         {
             get
@@ -995,6 +1135,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets whether the faction valid condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsFactionValid
         {
             get
@@ -1004,6 +1145,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets the combo box setting error.</summary>
         public bool ComboBoxSettingError
         {
             get
@@ -1015,6 +1157,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets the faction name.</summary>
         public string FactionName
         {
             get
@@ -1033,6 +1176,11 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
 
         #region Internal Value System
 
+        /// <summary>Gets value.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <typeparam name="T">The type used for T.</typeparam>
+        /// <returns>The value of <c>(T)value</c>.</returns>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         private T GetValue<T>(
             string fieldName)
         {
@@ -1050,6 +1198,9 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             return (T)value;
         }
 
+        /// <summary>Sets value.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <param name="value">The value value.</param>
         private void SetValue(
             string fieldName,
             object value)
@@ -1073,6 +1224,9 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             RaiseEvent(TriggerChanged);
         }
 
+        /// <summary>Reads string.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private string ReadString(
             string fieldName)
         {
@@ -1086,6 +1240,9 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
                 ?? string.Empty;
         }
 
+        /// <summary>Reads localized string.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private string ReadLocalizedString(
             string fieldName)
         {
@@ -1100,6 +1257,9 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
                 ?? string.Empty;
         }
 
+        /// <summary>Reads byte.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The resulting <c>byte</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private byte ReadByte(
             string fieldName)
         {
@@ -1112,6 +1272,9 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
                 _utt.GetNodeValue(fieldName));
         }
 
+        /// <summary>Reads u int32.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The resulting <c>uint</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private uint ReadUInt32(
             string fieldName)
         {
@@ -1124,6 +1287,9 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
                 _utt.GetNodeValue(fieldName));
         }
 
+        /// <summary>Reads int32.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private int ReadInt32(
             string fieldName)
         {
@@ -1136,6 +1302,9 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
                 _utt.GetNodeValue(fieldName));
         }
 
+        /// <summary>Reads boolean.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The value of <c>ReadByte(fieldName) != 0</c>.</returns>
         private bool ReadBoolean(
             string fieldName)
         {
@@ -1146,6 +1315,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
 
         #region Setup System
 
+        /// <summary>Performs the setup operation.</summary>
         public void Setup()
         {
             _values.Clear();
@@ -1225,6 +1395,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             RaiseEvent(TriggerChanged);
         }
 
+        /// <summary>Reloads the current object.</summary>
         public void Reload()
         {
             Setup();
@@ -1234,6 +1405,12 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
 
         #region Resource Loading System
 
+        /// <summary>Configures resource loader.</summary>
+        /// <param name="gameDirectory">The root directory of the selected game installation.</param>
+        /// <param name="resourceLoader">The resource loader callback.</param>
+        /// <param name="useOverrideFiles">The use override files value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A game directory is required..</exception>
+        /// <exception cref="DirectoryNotFoundException">An explicit validation or operation check in this member fails.</exception>
         public void ConfigureResourceLoader(
             string gameDirectory,
             Func<string, byte[]> resourceLoader,
@@ -1263,6 +1440,9 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             ClearFactions();
         }
 
+        /// <summary>Configures resource loader.</summary>
+        /// <param name="gameDirectory">The root directory of the selected game installation.</param>
+        /// <param name="resourceLoader">The resource loader callback.</param>
         public void ConfigureResourceLoader(
             string gameDirectory,
             Func<string, byte[]> resourceLoader)
@@ -1273,6 +1453,11 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
                 true);
         }
 
+        /// <summary>Reads cls2 da.</summary>
+        /// <param name="twoDAName">The two da name value.</param>
+        /// <returns>The resulting <c>cls2DA</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: Invalid 2DA resource name..</exception>
+        /// <exception cref="FileNotFoundException">An explicit check fails: Unable to locate 2DA resource..</exception>
         public cls2DA ReadCls2DA(
             string twoDAName)
         {
@@ -1335,6 +1520,10 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             return table;
         }
 
+        /// <summary>Attempts to read cls2 da.</summary>
+        /// <param name="twoDAName">The two da name value.</param>
+        /// <param name="table">Receives table when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TryReadCls2DA(
             string twoDAName,
             out cls2DA table)
@@ -1354,16 +1543,20 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Performs the clear2 da cache operation.</summary>
         public void Clear2DACache()
         {
             _tableCache.Clear();
         }
 
+        /// <summary>Gets the cached2 da count.</summary>
         public int Cached2DACount
         {
             get { return _tableCache.Count; }
         }
 
+        /// <summary>Gets cached2 da names.</summary>
+        /// <returns>The value of <c>names</c>.</returns>
         public string[] GetCached2DANames()
         {
             string[] names =
@@ -1384,6 +1577,13 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
 
         #region 2DA Column System
 
+        /// <summary>Performs the read2 da column operation.</summary>
+        /// <param name="table">The table value.</param>
+        /// <param name="columnName">The column name value.</param>
+        /// <param name="dialogTlk">The dialog tlk value.</param>
+        /// <returns>The value of <c>values</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: table.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: A column name is required..</exception>
         public static List<string> Read2DAColumn(
             cls2DA table,
             string columnName,
@@ -1437,6 +1637,11 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             return values;
         }
 
+        /// <summary>Performs the read2 da column operation.</summary>
+        /// <param name="twoDAName">The two da name value.</param>
+        /// <param name="columnName">The column name value.</param>
+        /// <param name="resolveTalkTableReferences">The resolve talk table references value.</param>
+        /// <returns>The resulting <c>List&lt;string&gt;</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public List<string> Read2DAColumn(
             string twoDAName,
             string columnName,
@@ -1454,6 +1659,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
 
         #region Faction System
 
+        /// <summary>Loads factions.</summary>
         public void LoadFactions()
         {
             LoadFactions(
@@ -1461,6 +1667,8 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
                     FactionTableName));
         }
 
+        /// <summary>Loads factions.</summary>
+        /// <param name="factionTable">The faction table value.</param>
         public void LoadFactions(
             cls2DA factionTable)
         {
@@ -1473,6 +1681,9 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             SetFactions(factions);
         }
 
+        /// <summary>Loads factions.</summary>
+        /// <param name="factionTableData">The faction table data bytes.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: factionTableData.</exception>
         public void LoadFactions(
             byte[] factionTableData)
         {
@@ -1487,6 +1698,9 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
                     factionTableData));
         }
 
+        /// <summary>Sets factions.</summary>
+        /// <param name="factions">The factions value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: factions.</exception>
         public void SetFactions(
             IEnumerable<string> factions)
         {
@@ -1514,6 +1728,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             RaiseEvent(TriggerChanged);
         }
 
+        /// <summary>Clears factions.</summary>
         public void ClearFactions()
         {
             _factions.Clear();
@@ -1523,6 +1738,10 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             RaiseEvent(TriggerChanged);
         }
 
+        /// <summary>Gets faction name.</summary>
+        /// <param name="factionIndex">The faction index value.</param>
+        /// <returns>The value of <c>_factions[factionIndex]</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: factionIndex.</exception>
         public string GetFactionName(
             int factionIndex)
         {
@@ -1536,6 +1755,9 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             return _factions[factionIndex];
         }
 
+        /// <summary>Finds faction.</summary>
+        /// <param name="factionName">The faction name value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int FindFaction(
             string factionName)
         {
@@ -1561,6 +1783,9 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             return -1;
         }
 
+        /// <summary>Evaluates the ContainsFaction predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="factionName">The faction name value.</param>
+        /// <returns>The value of <c>FindFaction( factionName) &gt;= 0</c>.</returns>
         public bool ContainsFaction(
             string factionName)
         {
@@ -1568,6 +1793,9 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
                 factionName) >= 0;
         }
 
+        /// <summary>Sets faction.</summary>
+        /// <param name="factionIndex">The faction index value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: factionIndex.</exception>
         public void SetFaction(
             int factionIndex)
         {
@@ -1587,6 +1815,9 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             Faction = (uint)factionIndex;
         }
 
+        /// <summary>Sets faction.</summary>
+        /// <param name="factionName">The faction name value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: The requested faction does not exist..</exception>
         public void SetFaction(
             string factionName)
         {
@@ -1603,6 +1834,9 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             SetFaction(factionIndex);
         }
 
+        /// <summary>Attempts to set faction.</summary>
+        /// <param name="factionName">The faction name value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TrySetFaction(
             string factionName)
         {
@@ -1619,6 +1853,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             return true;
         }
 
+        /// <summary>Builds faction list.</summary>
         public void BuildFactionList()
         {
             LoadFactions();
@@ -1628,18 +1863,25 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
 
         #region Trigger Type System
 
+        /// <summary>Gets trigger types.</summary>
+        /// <returns>The value of <c>(TriggerType[])Enum.GetValues( typeof(TriggerType))</c>.</returns>
         public static TriggerType[] GetTriggerTypes()
         {
             return (TriggerType[])Enum.GetValues(
                 typeof(TriggerType));
         }
 
+        /// <summary>Gets trigger type names.</summary>
+        /// <returns>The value of <c>Enum.GetNames( typeof(TriggerType))</c>.</returns>
         public static string[] GetTriggerTypeNames()
         {
             return Enum.GetNames(
                 typeof(TriggerType));
         }
 
+        /// <summary>Evaluates the IsValidTriggerType predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="typeID">The type id value.</param>
+        /// <returns>The value of <c>Enum.IsDefined( typeof(TriggerType), typeID)</c>.</returns>
         public static bool IsValidTriggerType(
             int typeID)
         {
@@ -1648,6 +1890,9 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
                 typeID);
         }
 
+        /// <summary>Sets trigger type.</summary>
+        /// <param name="triggerType">The trigger type value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: triggerType.</exception>
         public void SetTriggerType(
             TriggerType triggerType)
         {
@@ -1661,6 +1906,8 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             Type = triggerType;
         }
 
+        /// <summary>Sets trigger type.</summary>
+        /// <param name="typeID">The type id value.</param>
         public void SetTriggerType(
             int typeID)
         {
@@ -1668,21 +1915,26 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
                 (TriggerType)typeID);
         }
 
+        /// <summary>Sets generic trigger.</summary>
         public void SetGenericTrigger()
         {
             Type = TriggerType.Generic;
         }
 
+        /// <summary>Sets transition trigger.</summary>
         public void SetTransitionTrigger()
         {
             Type = TriggerType.Transition;
         }
 
+        /// <summary>Sets trap trigger.</summary>
         public void SetTrapTrigger()
         {
             Type = TriggerType.Trap;
         }
 
+        /// <summary>Gets trigger type name.</summary>
+        /// <returns>The value of <c>Type.ToString()</c>.</returns>
         public string GetTriggerTypeName()
         {
             return Type.ToString();
@@ -1692,12 +1944,18 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
 
         #region Script System
 
+        /// <summary>Gets script events.</summary>
+        /// <returns>The value of <c>(TriggerScriptEvent[])Enum.GetValues( typeof(TriggerScriptEvent))</c>.</returns>
         public static TriggerScriptEvent[] GetScriptEvents()
         {
             return (TriggerScriptEvent[])Enum.GetValues(
                 typeof(TriggerScriptEvent));
         }
 
+        /// <summary>Gets script field name.</summary>
+        /// <param name="scriptEvent">The script event value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: scriptEvent.</exception>
         public static string GetScriptFieldName(
             TriggerScriptEvent scriptEvent)
         {
@@ -1738,6 +1996,9 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets script.</summary>
+        /// <param name="scriptEvent">The script event value.</param>
+        /// <returns>The value of <c>GetValue&lt;string&gt;( GetScriptFieldName(scriptEvent))</c>.</returns>
         public string GetScript(
             TriggerScriptEvent scriptEvent)
         {
@@ -1745,6 +2006,10 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
                 GetScriptFieldName(scriptEvent));
         }
 
+        /// <summary>Sets script.</summary>
+        /// <param name="scriptEvent">The script event value.</param>
+        /// <param name="scriptResRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: Invalid script resource reference..</exception>
         public void SetScript(
             TriggerScriptEvent scriptEvent,
             string scriptResRef)
@@ -1764,6 +2029,9 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
                 value);
         }
 
+        /// <summary>Evaluates the HasScript predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="scriptEvent">The script event value.</param>
+        /// <returns>The value of <c>!string.IsNullOrWhiteSpace( GetScript(scriptEvent))</c>.</returns>
         public bool HasScript(
             TriggerScriptEvent scriptEvent)
         {
@@ -1771,6 +2039,8 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
                 GetScript(scriptEvent));
         }
 
+        /// <summary>Clears script.</summary>
+        /// <param name="scriptEvent">The script event value.</param>
         public void ClearScript(
             TriggerScriptEvent scriptEvent)
         {
@@ -1779,6 +2049,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
                 string.Empty);
         }
 
+        /// <summary>Clears scripts.</summary>
         public void ClearScripts()
         {
             foreach (
@@ -1789,6 +2060,8 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Gets scripts.</summary>
+        /// <returns>The value of <c>scripts</c>.</returns>
         public Dictionary<TriggerScriptEvent, string>
             GetScripts()
         {
@@ -1807,6 +2080,8 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             return scripts;
         }
 
+        /// <summary>Gets assigned scripts.</summary>
+        /// <returns>The value of <c>scripts</c>.</returns>
         public Dictionary<TriggerScriptEvent, string>
             GetAssignedScripts()
         {
@@ -1831,6 +2106,8 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             return scripts;
         }
 
+        /// <summary>Gets assigned script references.</summary>
+        /// <returns>The value of <c>result</c>.</returns>
         public string[] GetAssignedScriptReferences()
         {
             HashSet<string> references =
@@ -1856,6 +2133,10 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             return result;
         }
 
+        /// <summary>Gets script file name.</summary>
+        /// <param name="scriptEvent">The script event value.</param>
+        /// <param name="compiled">The compiled value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetScriptFileName(
             TriggerScriptEvent scriptEvent,
             bool compiled)
@@ -1872,6 +2153,12 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
                 (compiled ? ".ncs" : ".nss");
         }
 
+        /// <summary>Gets script file path.</summary>
+        /// <param name="scriptEvent">The script event value.</param>
+        /// <param name="directory">The directory value.</param>
+        /// <param name="compiled">The compiled value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: A script directory is required..</exception>
         public string GetScriptFilePath(
             TriggerScriptEvent scriptEvent,
             string directory,
@@ -1899,6 +2186,11 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
                 fileName);
         }
 
+        /// <summary>Performs the script file exists operation.</summary>
+        /// <param name="scriptEvent">The script event value.</param>
+        /// <param name="directory">The directory value.</param>
+        /// <param name="compiled">The compiled value.</param>
+        /// <returns>The value of <c>!string.IsNullOrEmpty(filePath) &amp;&amp; File.Exists(filePath)</c>.</returns>
         public bool ScriptFileExists(
             TriggerScriptEvent scriptEvent,
             string directory,
@@ -1918,6 +2210,9 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
 
         #region Trap Configuration System
 
+        /// <summary>Evaluates the IsValidTrapType predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="trapType">The trap type value.</param>
+        /// <returns>The value of <c>trapType &gt;= 0 &amp;&amp; trapType &lt;= MaximumTrapType</c>.</returns>
         public bool IsValidTrapType(
             int trapType)
         {
@@ -1925,6 +2220,9 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
                 trapType <= MaximumTrapType;
         }
 
+        /// <summary>Sets trap type.</summary>
+        /// <param name="trapType">The trap type value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: trapType.</exception>
         public void SetTrapType(
             int trapType)
         {
@@ -1937,17 +2235,27 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             TrapType = (byte)trapType;
         }
 
+        /// <summary>Performs the enable trap operation.</summary>
         public void EnableTrap()
         {
             Type = TriggerType.Trap;
             TrapFlag = true;
         }
 
+        /// <summary>Performs the disable trap operation.</summary>
         public void DisableTrap()
         {
             TrapFlag = false;
         }
 
+        /// <summary>Configures trap.</summary>
+        /// <param name="trapType">The trap type value.</param>
+        /// <param name="detectable">The detectable value.</param>
+        /// <param name="detectionDC">The detection dc value.</param>
+        /// <param name="disarmable">The disarmable value.</param>
+        /// <param name="disarmDC">The disarm dc value.</param>
+        /// <param name="oneShot">The one shot value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: trapType.</exception>
         public void ConfigureTrap(
             int trapType,
             bool detectable,
@@ -1987,6 +2295,9 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             TrapOneShot = oneShot;
         }
 
+        /// <summary>Configures trap detection.</summary>
+        /// <param name="detectable">The detectable value.</param>
+        /// <param name="detectionDC">The detection dc value.</param>
         public void ConfigureTrapDetection(
             bool detectable,
             int detectionDC)
@@ -2001,6 +2312,9 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
                 (byte)detectionDC;
         }
 
+        /// <summary>Configures trap disarming.</summary>
+        /// <param name="disarmable">The disarmable value.</param>
+        /// <param name="disarmDC">The disarm dc value.</param>
         public void ConfigureTrapDisarming(
             bool disarmable,
             int disarmDC)
@@ -2015,6 +2329,10 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
                 (byte)disarmDC;
         }
 
+        /// <summary>Configures trap key.</summary>
+        /// <param name="keyName">The key name value.</param>
+        /// <param name="autoRemoveKey">The auto remove key value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: Automatic key removal requires a key..</exception>
         public void ConfigureTrapKey(
             string keyName,
             bool autoRemoveKey)
@@ -2035,6 +2353,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             AutoRemoveKey = autoRemoveKey;
         }
 
+        /// <summary>Clears trap key.</summary>
         public void ClearTrapKey()
         {
             KeyName = string.Empty;
@@ -2042,6 +2361,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             AutoRemoveKey = false;
         }
 
+        /// <summary>Resets trap settings.</summary>
         public void ResetTrapSettings()
         {
             TrapFlag = false;
@@ -2055,6 +2375,10 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             ClearTrapKey();
         }
 
+        /// <summary>Validates byte range.</summary>
+        /// <param name="value">The value value.</param>
+        /// <param name="parameterName">The parameter name value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit validation or operation check in this member fails.</exception>
         private static void ValidateByteRange(
             int value,
             string parameterName)
@@ -2071,6 +2395,11 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
 
         #region Identity and Language System
 
+        /// <summary>Sets trigger identity.</summary>
+        /// <param name="templateResRef">The template res ref value.</param>
+        /// <param name="tag">The tag value.</param>
+        /// <param name="name">The name value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: Invalid trigger resource reference..</exception>
         public void SetTriggerIdentity(
             string templateResRef,
             string tag,
@@ -2090,12 +2419,17 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             LocalizedName = name;
         }
 
+        /// <summary>Sets trigger name.</summary>
+        /// <param name="name">The name value.</param>
         public void SetTriggerName(
             string name)
         {
             LocalizedName = name;
         }
 
+        /// <summary>Sets trigger name.</summary>
+        /// <param name="name">The name value.</param>
+        /// <param name="languageID">The language id value.</param>
         public void SetTriggerName(
             string name,
             int languageID)
@@ -2110,6 +2444,10 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             RaiseEvent(TriggerChanged);
         }
 
+        /// <summary>Sets language id.</summary>
+        /// <param name="languageID">The language id value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: languageID.</exception>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public void SetLanguageID(
             int languageID)
         {
@@ -2136,12 +2474,14 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             RaiseEvent(TriggerChanged);
         }
 
+        /// <summary>Resets language id.</summary>
         public void ResetLanguageID()
         {
             SetLanguageID(
                 DefaultLanguageID);
         }
 
+        /// <summary>Clears comment.</summary>
         public void ClearComment()
         {
             Comment = string.Empty;
@@ -2151,6 +2491,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
 
         #region Change Tracking System
 
+        /// <summary>Performs the capture original values operation.</summary>
         private void CaptureOriginalValues()
         {
             _originalValues.Clear();
@@ -2167,6 +2508,10 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             _nameModified = false;
         }
 
+        /// <summary>Evaluates the IsFieldModified predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: Unknown trigger field..</exception>
         public bool IsFieldModified(
             string fieldName)
         {
@@ -2200,6 +2545,8 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
                 originalValue);
         }
 
+        /// <summary>Gets modified fields.</summary>
+        /// <returns>The value of <c>fields.ToArray()</c>.</returns>
         public string[] GetModifiedFields()
         {
             List<string> fields =
@@ -2219,6 +2566,10 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             return fields.ToArray();
         }
 
+        /// <summary>Gets original field value.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The value of <c>value</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: Unknown trigger field..</exception>
         public object GetOriginalFieldValue(
             string fieldName)
         {
@@ -2236,6 +2587,8 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             return value;
         }
 
+        /// <summary>Resets field.</summary>
+        /// <param name="fieldName">The field name value.</param>
         public void ResetField(
             string fieldName)
         {
@@ -2253,6 +2606,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             RaiseEvent(TriggerChanged);
         }
 
+        /// <summary>Resets changes.</summary>
         public void ResetChanges()
         {
             _values.Clear();
@@ -2272,6 +2626,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             RaiseEvent(TriggerChanged);
         }
 
+        /// <summary>Cancels changes.</summary>
         public void CancelChanges()
         {
             ResetChanges();
@@ -2281,6 +2636,10 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
 
         #region Validation System
 
+        /// <summary>Evaluates the IsValidResRef predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="allowEmpty">The allow empty value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool IsValidResRef(
             string resRef,
             bool allowEmpty)
@@ -2319,6 +2678,8 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             return true;
         }
 
+        /// <summary>Gets validation errors.</summary>
+        /// <returns>The value of <c>errors</c>.</returns>
         public List<string> GetValidationErrors()
         {
             List<string> errors =
@@ -2397,6 +2758,8 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             return errors;
         }
 
+        /// <summary>Gets validation warnings.</summary>
+        /// <returns>The value of <c>warnings</c>.</returns>
         public List<string> GetValidationWarnings()
         {
             List<string> warnings =
@@ -2442,11 +2805,15 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             return warnings;
         }
 
+        /// <summary>Validates trigger.</summary>
+        /// <returns>The value of <c>GetValidationErrors().Count == 0</c>.</returns>
         public bool ValidateTrigger()
         {
             return GetValidationErrors().Count == 0;
         }
 
+        /// <summary>Validates the current object.</summary>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public void Validate()
         {
             List<string> errors =
@@ -2463,6 +2830,8 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
                     errors.ToArray()));
         }
 
+        /// <summary>Gets validation information.</summary>
+        /// <returns>The value of <c>information.ToString()</c>.</returns>
         public string GetValidationInformation()
         {
             StringBuilder information =
@@ -2499,6 +2868,8 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
 
         #region GFF Field System
 
+        /// <summary>Gets trap field names.</summary>
+        /// <returns>The resulting <c>string[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string[] GetTrapFieldNames()
         {
             return new string[]
@@ -2515,6 +2886,9 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             };
         }
 
+        /// <summary>Evaluates the HasGFFField predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The value of <c>_utt.VerifyNodeExists( fieldName)</c>.</returns>
         public bool HasGFFField(
             string fieldName)
         {
@@ -2522,6 +2896,8 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
                 fieldName);
         }
 
+        /// <summary>Gets missing trap fields.</summary>
+        /// <returns>The value of <c>fields.ToArray()</c>.</returns>
         public string[] GetMissingTrapFields()
         {
             List<string> fields =
@@ -2540,6 +2916,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             return fields.ToArray();
         }
 
+        /// <summary>Gets whether this object has complete trap fields.</summary>
         public bool HasCompleteTrapFields
         {
             get
@@ -2548,6 +2925,10 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Writes field.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <param name="fieldType">The field type value.</param>
+        /// <param name="value">The value value.</param>
         private void WriteField(
             string fieldName,
             int fieldType,
@@ -2569,6 +2950,10 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
                 value);
         }
 
+        /// <summary>Writes modified field.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <param name="fieldType">The field type value.</param>
+        /// <param name="value">The value value.</param>
         private void WriteModifiedField(
             string fieldName,
             int fieldType,
@@ -2584,6 +2969,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             }
         }
 
+        /// <summary>Writes trap fields.</summary>
         private void WriteTrapFields()
         {
             WriteModifiedField(
@@ -2636,6 +3022,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
 
         #region GFF Synchronization System
 
+        /// <summary>Sets gff node values.</summary>
         private void SetGFFNodeValues()
         {
             Validate();
@@ -2705,6 +3092,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
                 Comment);
         }
 
+        /// <summary>Applies changes.</summary>
         public void ApplyChanges()
         {
             SetGFFNodeValues();
@@ -2715,6 +3103,8 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             RaiseEvent(TriggerChanged);
         }
 
+        /// <summary>Builds resource.</summary>
+        /// <returns>The value of <c>_utt</c>.</returns>
         public clsUTT BuildResource()
         {
             ApplyChanges();
@@ -2726,6 +3116,9 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
 
         #region File Configuration System
 
+        /// <summary>Sets editing file path.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: An editing file path is required..</exception>
         public void SetEditingFilePath(
             string filePath)
         {
@@ -2742,6 +3135,9 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             RaiseEvent(TriggerChanged);
         }
 
+        /// <summary>Sets direct edit mode.</summary>
+        /// <param name="enabled">The enabled value.</param>
+        /// <exception cref="InvalidOperationException">An explicit check fails: Direct editing requires a file path..</exception>
         public void SetDirectEditMode(
             bool enabled)
         {
@@ -2757,6 +3153,8 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             RaiseEvent(TriggerChanged);
         }
 
+        /// <summary>Sets direct edit mode.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void SetDirectEditMode(
             string filePath)
         {
@@ -2766,6 +3164,7 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             SetDirectEditMode(true);
         }
 
+        /// <summary>Clears editing file path.</summary>
         public void ClearEditingFilePath()
         {
             _editingFilePath =
@@ -2780,6 +3179,8 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
 
         #region Saving System
 
+        /// <summary>Saves the current object.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No output file path has been specified..</exception>
         public void Save()
         {
             if (!HasEditingPath)
@@ -2793,6 +3194,8 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
                 true);
         }
 
+        /// <summary>Saves the current object.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void Save(
             string filePath)
         {
@@ -2801,6 +3204,10 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
                 true);
         }
 
+        /// <summary>Saves the current object.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced.</param>
+        /// <exception cref="IOException">An explicit check fails: The output file already exists..</exception>
         public void Save(
             string filePath,
             bool overwrite)
@@ -2865,6 +3272,8 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             RaiseEvent(TriggerChanged);
         }
 
+        /// <summary>Saves as.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void SaveAs(
             string filePath)
         {
@@ -2873,6 +3282,9 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
                 false);
         }
 
+        /// <summary>Saves as.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced.</param>
         public void SaveAs(
             string filePath,
             bool overwrite)
@@ -2882,6 +3294,11 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
                 overwrite);
         }
 
+        /// <summary>Saves to directory.</summary>
+        /// <param name="directory">The directory value.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced.</param>
+        /// <returns>The value of <c>_editingFilePath</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: An output directory is required..</exception>
         public string SaveToDirectory(
             string directory,
             bool overwrite)
@@ -2905,6 +3322,13 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             return _editingFilePath;
         }
 
+        /// <summary>Validates output path.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced.</param>
+        /// <returns>The value of <c>fullPath</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: An output file path is required.; The output file must use the UTT extension..</exception>
+        /// <exception cref="DirectoryNotFoundException">An explicit validation or operation check in this member fails.</exception>
+        /// <exception cref="IOException">An explicit check fails: The output path is a directory.; The output file already exists..</exception>
         private static string ValidateOutputPath(
             string filePath,
             bool overwrite)
@@ -2958,12 +3382,17 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
 
         #region Information System
 
+        /// <summary>Gets editor title.</summary>
+        /// <returns>The value of <c>&quot;Trigger Editor - KotOR &quot; + (IsKotor1 ? &quot;I&quot; : &quot;II&quot;)</c>.</returns>
         public string GetEditorTitle()
         {
             return "Trigger Editor - KotOR " +
                 (IsKotor1 ? "I" : "II");
         }
 
+        /// <summary>Gets editor title.</summary>
+        /// <param name="name">The name value.</param>
+        /// <returns>The value of <c>&quot;Trigger Editor - &quot; + (name ?? string.Empty)</c>.</returns>
         public string GetEditorTitle(
             string name)
         {
@@ -2971,6 +3400,8 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
                 (name ?? string.Empty);
         }
 
+        /// <summary>Gets script information.</summary>
+        /// <returns>The value of <c>information.ToString()</c>.</returns>
         public string GetScriptInformation()
         {
             StringBuilder information =
@@ -2994,6 +3425,8 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             return information.ToString();
         }
 
+        /// <summary>Gets trap information.</summary>
+        /// <returns>The value of <c>information.ToString()</c>.</returns>
         public string GetTrapInformation()
         {
             StringBuilder information =
@@ -3032,6 +3465,8 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             return information.ToString();
         }
 
+        /// <summary>Gets faction information.</summary>
+        /// <returns>The value of <c>information.ToString()</c>.</returns>
         public string GetFactionInformation()
         {
             StringBuilder information =
@@ -3060,6 +3495,8 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             return information.ToString();
         }
 
+        /// <summary>Gets trigger information.</summary>
+        /// <returns>The value of <c>information.ToString()</c>.</returns>
         public string GetTriggerInformation()
         {
             StringBuilder information =
@@ -3110,6 +3547,8 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             return information.ToString();
         }
 
+        /// <summary>Gets information.</summary>
+        /// <returns>The value of <c>information.ToString()</c>.</returns>
         public string GetInformation()
         {
             StringBuilder information =
@@ -3146,11 +3585,15 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
             return information.ToString();
         }
 
+        /// <summary>Gets gff information.</summary>
+        /// <returns>The value of <c>_utt.ToString()</c>.</returns>
         public string GetGFFInformation()
         {
             return _utt.ToString();
         }
 
+        /// <summary>Exports information.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
         public void ExportInformation(
             string outputPath)
         {
@@ -3160,6 +3603,8 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
                 Encoding.UTF8);
         }
 
+        /// <summary>Exports gff information.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
         public void ExportGFFInformation(
             string outputPath)
         {
@@ -3169,6 +3614,8 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
                 Encoding.UTF8);
         }
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>GetInformation()</c>.</returns>
         public override string ToString()
         {
             return GetInformation();
@@ -3178,6 +3625,8 @@ namespace Odyssey.Classes.Systems.Editor.Triggers
 
         #region Event System
 
+        /// <summary>Performs the raise event operation.</summary>
+        /// <param name="handler">The handler value.</param>
         private void RaiseEvent(
             EventHandler handler)
         {

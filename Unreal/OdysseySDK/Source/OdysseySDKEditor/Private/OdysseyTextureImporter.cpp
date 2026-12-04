@@ -1,3 +1,8 @@
+// Odyssey Unreal adapter: OdysseyTextureImporter.cpp
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under GNU GPL version 3 only; see LICENSE. No warranty.
+
 #include "OdysseyTextureImporter.h"
 #include "OdysseySubsystem.h"
 #include "AssetToolsModule.h"
@@ -11,6 +16,7 @@
 #include "ObjectTools.h"
 #include "UObject/StrongObjectPtr.h"
 
+/** Converts through the SDK, then creates a new unsaved texture asset; reports completion on the game thread. */
 void FOdysseyTextureImporter::Import(const FString& SourceFile, FOdysseyTextureImported Callback)
 {
     const FString Source = FPaths::ConvertRelativePathToFull(SourceFile);

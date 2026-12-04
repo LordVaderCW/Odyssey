@@ -1,3 +1,8 @@
+// Odyssey Unreal adapter: OdysseyTypes.h
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under GNU GPL version 3 only; see LICENSE. No warranty.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "OdysseyTypes.generated.h"
@@ -19,6 +24,7 @@ struct ODYSSEYSDK_API FOdysseyCommandResult
     UPROPERTY(BlueprintReadOnly, Category = "Odyssey") FString Error;
     UPROPERTY(BlueprintReadOnly, Category = "Odyssey") bool bTruncated = false;
 
+    /** Constructs an unsuccessful command result containing the supplied error message. */
     static FOdysseyCommandResult Failure(const FString& Message)
     {
         FOdysseyCommandResult Result;

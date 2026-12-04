@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsResourceCatalog.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -7,23 +15,35 @@ using Odyssey.Classes.Global.Application;
 
 namespace Odyssey.Classes.Systems.Resources
 {
+    /// <summary>Provides resource catalog functionality in the Odyssey.Classes.Systems.Resources namespace.</summary>
     public sealed class clsResourceCatalog
     {
         #region Catalogue Cache
 
+        /// <summary>Provides cached catalog functionality in the Odyssey.Classes.Systems.Resources namespace.</summary>
         private sealed class CachedCatalog
         {
+            /// <summary>Stores the length.</summary>
             internal long Length;
+            /// <summary>Stores the last write time utc.</summary>
             internal DateTime LastWriteTimeUtc;
+            /// <summary>Stores the creation time utc.</summary>
             internal DateTime CreationTimeUtc;
+            /// <summary>Stores the entries.</summary>
             internal Entry[] Entries;
+            /// <summary>Stores the names.</summary>
             internal readonly Dictionary<string, Entry> Names =
                 new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
+            /// <summary>Stores the templates.</summary>
             internal readonly Dictionary<string, Entry> Templates =
                 new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
+            /// <summary>Stores the i ds.</summary>
             internal readonly Dictionary<uint, Entry> IDs =
                 new Dictionary<uint, Entry>();
 
+            /// <summary>Performs the matches operation.</summary>
+            /// <param name="file">The file value.</param>
+            /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
             internal bool Matches(FileInfo file)
             {
                 return file.Exists && Length == file.Length &&
@@ -32,7 +52,9 @@ namespace Odyssey.Classes.Systems.Resources
             }
         }
 
+        /// <summary>Stores the cache lock.</summary>
         private readonly object cacheLock = new object();
+        /// <summary>Stores the cache.</summary>
         private readonly Dictionary<string, CachedCatalog> cache =
             new Dictionary<string, CachedCatalog>(StringComparer.OrdinalIgnoreCase);
 
@@ -48,11 +70,22 @@ namespace Odyssey.Classes.Systems.Resources
                 cache.Clear();
         }
 
+        /// <summary>Performs the lookup key operation.</summary>
+        /// <param name="name">The name value.</param>
+        /// <param name="type">The type value.</param>
+        /// <returns>The value of <c>type.ToString(CultureInfo.InvariantCulture) + &quot;&#92;0&quot; + name</c>.</returns>
         private static string LookupKey(string name, int type)
         {
             return type.ToString(CultureInfo.InvariantCulture) + "\0" + name;
         }
 
+        /// <summary>Gets catalog.</summary>
+        /// <param name="kind">The kind value.</param>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="read">The read callback.</param>
+        /// <returns>The resulting <c>CachedCatalog</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="FileNotFoundException">An explicit check fails: Resource catalogue not found..</exception>
+        /// <exception cref="IOException">An explicit validation or operation check in this member fails.</exception>
         private CachedCatalog GetCatalog(
             string kind, string path, Func<Entry[]> read)
         {
@@ -98,6 +131,10 @@ namespace Odyssey.Classes.Systems.Resources
             }
         }
 
+        /// <summary>Gets key catalog.</summary>
+        /// <param name="game">The game value.</param>
+        /// <returns>The resulting <c>CachedCatalog</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: game.</exception>
         private CachedCatalog GetKeyCatalog(OdysseyGameContext game)
         {
             if (game == null)
@@ -106,6 +143,12 @@ namespace Odyssey.Classes.Systems.Resources
                 delegate { return ReadKeyCore(game); });
         }
 
+        /// <summary>Finds key.</summary>
+        /// <param name="game">The game value.</param>
+        /// <param name="name">The name value.</param>
+        /// <param name="type">The type value.</param>
+        /// <param name="templatesOnly">The templates only value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
         internal Entry FindKey(
             OdysseyGameContext game, string name, int type, bool templatesOnly)
         {
@@ -116,6 +159,11 @@ namespace Odyssey.Classes.Systems.Resources
             return result;
         }
 
+        /// <summary>Finds archive.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="name">The name value.</param>
+        /// <param name="type">The type value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
         internal Entry FindArchive(string path, string name, int type)
         {
             CachedCatalog catalog = GetArchiveCatalog(path);
@@ -124,6 +172,9 @@ namespace Odyssey.Classes.Systems.Resources
             return result;
         }
 
+        /// <summary>Gets archive catalog.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <returns>The resulting <c>CachedCatalog</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private CachedCatalog GetArchiveCatalog(string path)
         {
             path = Path.GetFullPath(path);
@@ -131,6 +182,11 @@ namespace Odyssey.Classes.Systems.Resources
                 delegate { return ReadArchiveCore(path); });
         }
 
+        /// <summary>Gets archive entry.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>entries[index]</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: index.</exception>
         internal Entry GetArchiveEntry(string path, int index)
         {
             Entry[] entries = GetArchiveCatalog(path).Entries;
@@ -139,6 +195,11 @@ namespace Odyssey.Classes.Systems.Resources
             return entries[index];
         }
 
+        /// <summary>Finds biff.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="id">The id value.</param>
+        /// <returns>The resulting <c>Entry</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="FileNotFoundException">An explicit check fails: BIF resource not found..</exception>
         internal Entry FindBiff(string path, uint id)
         {
             path = Path.GetFullPath(path);
@@ -150,6 +211,10 @@ namespace Odyssey.Classes.Systems.Resources
             return result;
         }
 
+        /// <summary>Reads biff core.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>entries</c>.</returns>
+        /// <exception cref="InvalidDataException">An explicit check fails: Unsupported BIF header..</exception>
         private static Entry[] ReadBiffCore(string path)
         {
             using (BinaryReader reader = new BinaryReader(File.OpenRead(path)))
@@ -181,8 +246,16 @@ namespace Odyssey.Classes.Systems.Resources
 
         #region Resource Entry
 
+        /// <summary>Provides entry functionality in the Odyssey.Classes.Systems.Resources namespace.</summary>
         public sealed class Entry
         {
+            /// <summary>Initializes a new instance of <c>Entry</c>.</summary>
+            /// <param name="name">The name value.</param>
+            /// <param name="type">The type value.</param>
+            /// <param name="path">The file-system path used by this operation.</param>
+            /// <param name="id">The id value.</param>
+            /// <param name="offset">The offset value.</param>
+            /// <param name="length">The length value.</param>
             internal Entry(
                 string name,
                 int type,
@@ -199,42 +272,49 @@ namespace Odyssey.Classes.Systems.Resources
                 Length = length;
             }
 
+            /// <summary>Gets the res ref.</summary>
             public string ResRef
             {
                 get;
                 private set;
             }
 
+            /// <summary>Gets the resource type.</summary>
             public int ResourceType
             {
                 get;
                 private set;
             }
 
+            /// <summary>Gets the archive path.</summary>
             public string ArchivePath
             {
                 get;
                 private set;
             }
 
+            /// <summary>Gets the resource id.</summary>
             public uint ResourceID
             {
                 get;
                 private set;
             }
 
+            /// <summary>Gets the offset.</summary>
             public long Offset
             {
                 get;
                 private set;
             }
 
+            /// <summary>Gets the length.</summary>
             public long Length
             {
                 get;
                 private set;
             }
 
+            /// <summary>Gets the file name.</summary>
             public string FileName
             {
                 get
@@ -250,6 +330,11 @@ namespace Odyssey.Classes.Systems.Resources
 
         #region Binary Validation
 
+        /// <summary>Checks range.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="offset">The offset value.</param>
+        /// <param name="length">The length value.</param>
+        /// <exception cref="InvalidDataException">An explicit check fails: Invalid archive range..</exception>
         internal static void CheckRange(
             Stream stream,
             long offset,
@@ -265,6 +350,11 @@ namespace Odyssey.Classes.Systems.Resources
             }
         }
 
+        /// <summary>Reads name.</summary>
+        /// <param name="reader">The reader used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="count">The count value.</param>
+        /// <returns>The value of <c>Encoding.ASCII .GetString(bytes) .TrimEnd(&apos;&#92;0&apos;)</c>.</returns>
+        /// <exception cref="EndOfStreamException">An explicit validation or operation check in this member fails.</exception>
         internal static string ReadName(
             BinaryReader reader,
             int count)
@@ -281,6 +371,10 @@ namespace Odyssey.Classes.Systems.Resources
                 .TrimEnd('\0');
         }
 
+        /// <summary>Performs the header operation.</summary>
+        /// <param name="reader">The reader used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="signature">The signature value.</param>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         internal static void Header(
             BinaryReader reader,
             string signature)
@@ -297,6 +391,9 @@ namespace Odyssey.Classes.Systems.Resources
 
         #region KEY Resource Catalogue
 
+        /// <summary>Reads key.</summary>
+        /// <param name="game">The game value.</param>
+        /// <returns>The value of <c>(Entry[])GetKeyCatalog(game).Entries.Clone()</c>.</returns>
         public Entry[] ReadKey(OdysseyGameContext game)
         {
             // Entries are immutable; clone the array so callers cannot corrupt
@@ -304,6 +401,11 @@ namespace Odyssey.Classes.Systems.Resources
             return (Entry[])GetKeyCatalog(game).Entries.Clone();
         }
 
+        /// <summary>Reads key core.</summary>
+        /// <param name="game">The game value.</param>
+        /// <returns>The value of <c>entries.ToArray()</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: game.</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: Unsupported KEY header.; BIF path escapes game directory.; Invalid BIF index..</exception>
         private static Entry[] ReadKeyCore(OdysseyGameContext game)
         {
             if (game == null)
@@ -432,11 +534,18 @@ namespace Odyssey.Classes.Systems.Resources
 
         #region Archive Resource Catalogue
 
+        /// <summary>Reads archive.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>(Entry[])GetArchiveCatalog(path).Entries.Clone()</c>.</returns>
         public Entry[] ReadArchive(string path)
         {
             return (Entry[])GetArchiveCatalog(path).Entries.Clone();
         }
 
+        /// <summary>Reads archive core.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>entries.ToArray()</c>.</returns>
+        /// <exception cref="InvalidDataException">An explicit check fails: Invalid ERF resource ID.; Unsupported archive format..</exception>
         private static Entry[] ReadArchiveCore(string path)
         {
             path = Path.GetFullPath(path);

@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsInventoryEditor.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Data;
@@ -9,25 +17,34 @@ using Odyssey.Classes.Systems.ItemSystem.Inventory;
 
 namespace Odyssey.Classes.Systems.Editor.Inventory
 {
+    /// <summary>Provides inventory editor functionality in the Odyssey.Classes.Systems.Editor.Inventory namespace.</summary>
     public sealed class clsInventoryEditor : IDisposable
     {
         #region Private Fields
 
+        /// <summary>Stores the pack items.</summary>
         private readonly DataTable m_PackItems;
 
+        /// <summary>Stores the equipped items.</summary>
         private readonly Dictionary<InventorySlot, InventoryItem>
             m_EquippedItems;
 
+        /// <summary>Stores the kotor version index.</summary>
         private readonly int m_KotorVersionIndex;
 
+        /// <summary>Stores the catalogue.</summary>
         private clsInventoryCatalogue m_Catalogue;
 
+        /// <summary>Stores the placeable mode.</summary>
         private bool m_PlaceableMode;
 
+        /// <summary>Stores the disposed.</summary>
         private bool m_Disposed;
 
+        /// <summary>Stores the editor name.</summary>
         private string m_EditorName;
 
+        /// <summary>Stores the equipment slots.</summary>
         private static readonly InventorySlot[] m_EquipmentSlots =
             new InventorySlot[]
             {
@@ -50,21 +67,28 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
 
         #region Events
 
+        /// <summary>Notifies subscribers about the inventory changed.</summary>
         public event EventHandler InventoryChanged;
 
+        /// <summary>Notifies subscribers about the equipment changed.</summary>
         public event EventHandler EquipmentChanged;
 
+        /// <summary>Notifies subscribers about the catalogue changed.</summary>
         public event EventHandler CatalogueChanged;
 
         #endregion
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>clsInventoryEditor</c>.</summary>
         public clsInventoryEditor()
             : this(0)
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsInventoryEditor</c>.</summary>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: kotorVersionIndex.</exception>
         public clsInventoryEditor(
             int kotorVersionIndex)
         {
@@ -93,6 +117,9 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             this.BuildDataTable();
         }
 
+        /// <summary>Initializes a new instance of <c>clsInventoryEditor</c>.</summary>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="catalogue">The catalogue value.</param>
         public clsInventoryEditor(
             int kotorVersionIndex,
             clsInventoryCatalogue catalogue)
@@ -105,6 +132,7 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
 
         #region Public Properties
 
+        /// <summary>Gets the kotor version index.</summary>
         public int KotorVersionIndex
         {
             get
@@ -113,6 +141,7 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             }
         }
 
+        /// <summary>Gets the catalogue.</summary>
         public clsInventoryCatalogue Catalogue
         {
             get
@@ -123,6 +152,7 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             }
         }
 
+        /// <summary>Gets the pack inventory.</summary>
         public DataTable PackInventory
         {
             get
@@ -133,6 +163,7 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             }
         }
 
+        /// <summary>Gets the pack inventory view.</summary>
         public DataView PackInventoryView
         {
             get
@@ -143,6 +174,7 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             }
         }
 
+        /// <summary>Gets the pack item count.</summary>
         public int PackItemCount
         {
             get
@@ -163,6 +195,7 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             }
         }
 
+        /// <summary>Gets the equipped item count.</summary>
         public int EquippedItemCount
         {
             get
@@ -173,6 +206,7 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             }
         }
 
+        /// <summary>Gets the total pack quantity.</summary>
         public long TotalPackQuantity
         {
             get
@@ -196,6 +230,7 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             }
         }
 
+        /// <summary>Gets whether this object has pack items.</summary>
         public bool HasPackItems
         {
             get
@@ -204,6 +239,7 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             }
         }
 
+        /// <summary>Gets whether this object has equipped items.</summary>
         public bool HasEquippedItems
         {
             get
@@ -212,6 +248,7 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             }
         }
 
+        /// <summary>Gets whether the placeable mode condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsPlaceableMode
         {
             get
@@ -220,6 +257,7 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             }
         }
 
+        /// <summary>Gets whether the disposed condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsDisposed
         {
             get
@@ -228,6 +266,7 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             }
         }
 
+        /// <summary>Gets the editor name.</summary>
         public string EditorName
         {
             get
@@ -236,6 +275,7 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             }
         }
 
+        /// <summary>Gets the editor title.</summary>
         public string EditorTitle
         {
             get
@@ -264,6 +304,7 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
 
         #region Data Table Construction
 
+        /// <summary>Builds data table.</summary>
         public void BuildDataTable()
         {
             this.ThrowIfDisposed();
@@ -319,6 +360,8 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             this.m_PackItems.DefaultView.AllowEdit = true;
         }
 
+        /// <summary>Copies pack inventory.</summary>
+        /// <returns>The value of <c>this.m_PackItems.Copy()</c>.</returns>
         public DataTable CopyPackInventory()
         {
             this.ThrowIfDisposed();
@@ -330,6 +373,10 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
 
         #region Editor Configuration
 
+        /// <summary>Sets catalogue.</summary>
+        /// <param name="catalogue">The catalogue value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: catalogue.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The catalogue belongs to a different game..</exception>
         public void SetCatalogue(
             clsInventoryCatalogue catalogue)
         {
@@ -356,6 +403,8 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             this.OnCatalogueChanged();
         }
 
+        /// <summary>Sets form name.</summary>
+        /// <param name="name">The name value.</param>
         public void SetFormName(
             string name)
         {
@@ -365,6 +414,8 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
                 name ?? string.Empty;
         }
 
+        /// <summary>Configures for placeable editor use.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: Remove equipped items before enabling placeable mode..</exception>
         public void ConfigureForPlaceableEditorUse()
         {
             this.ThrowIfDisposed();
@@ -378,6 +429,7 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             this.m_PlaceableMode = true;
         }
 
+        /// <summary>Configures for creature editor use.</summary>
         public void ConfigureForCreatureEditorUse()
         {
             this.ThrowIfDisposed();
@@ -389,6 +441,9 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
 
         #region Pack Item Lookup
 
+        /// <summary>Finds name for res ref.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <returns>The value of <c>this.m_Catalogue.FindNameForResRef( resRef)</c>.</returns>
         public string FindNameForResRef(
             string resRef)
         {
@@ -398,6 +453,9 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
                 resRef);
         }
 
+        /// <summary>Finds pack item.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <returns>The resulting <c>DataRow</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public DataRow FindPackItem(
             string resRef)
         {
@@ -426,12 +484,18 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             return null;
         }
 
+        /// <summary>Evaluates the ContainsPackItem predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <returns>The value of <c>this.FindPackItem(resRef) != null</c>.</returns>
         public bool ContainsPackItem(
             string resRef)
         {
             return this.FindPackItem(resRef) != null;
         }
 
+        /// <summary>Gets pack item quantity.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <returns>The value of <c>row == null ? 0 : Convert.ToInt32(row[&quot;Qty&quot;])</c>.</returns>
         public int GetPackItemQuantity(
             string resRef)
         {
@@ -443,6 +507,10 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
                 : Convert.ToInt32(row["Qty"]);
         }
 
+        /// <summary>Gets required pack item.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <returns>The value of <c>row</c>.</returns>
+        /// <exception cref="KeyNotFoundException">An explicit validation or operation check in this member fails.</exception>
         private DataRow GetRequiredPackItem(
             string resRef)
         {
@@ -462,6 +530,9 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
 
         #region Pack Item Addition
 
+        /// <summary>Adds pack item.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="dropable">The dropable value.</param>
         public void AddPackItem(
             string resRef,
             bool dropable)
@@ -472,6 +543,10 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
                 dropable);
         }
 
+        /// <summary>Adds pack item.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="quantity">The quantity value.</param>
+        /// <param name="dropable">The dropable value.</param>
         public void AddPackItem(
             string resRef,
             int quantity,
@@ -484,6 +559,11 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
                 dropable);
         }
 
+        /// <summary>Adds pack item.</summary>
+        /// <param name="name">The name value.</param>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="quantity">The quantity value.</param>
+        /// <param name="dropable">The dropable value.</param>
         public void AddPackItem(
             string name,
             string resRef,
@@ -497,6 +577,12 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
                 dropable);
         }
 
+        /// <summary>Inserts to grid or increment.</summary>
+        /// <param name="name">The name value.</param>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="quantity">The quantity value. The default is 1.</param>
+        /// <param name="dropable">The dropable value. The default is true.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: quantity.</exception>
         public void InsertToGridOrIncrement(
             string name,
             string resRef,
@@ -554,6 +640,10 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
 
         #region Pack Item Modification
 
+        /// <summary>Sets pack item quantity.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="quantity">The quantity value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: quantity.</exception>
         public void SetPackItemQuantity(
             string resRef,
             int quantity)
@@ -572,6 +662,9 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             this.OnInventoryChanged();
         }
 
+        /// <summary>Sets pack item dropable.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="dropable">The dropable value.</param>
         public void SetPackItemDropable(
             string resRef,
             bool dropable)
@@ -584,6 +677,9 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             this.OnInventoryChanged();
         }
 
+        /// <summary>Gets pack item dropable.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <returns>The value of <c>Convert.ToBoolean( this.GetRequiredPackItem( resRef)[&quot;Dropable&quot;])</c>.</returns>
         public bool GetPackItemDropable(
             string resRef)
         {
@@ -592,6 +688,10 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
                     resRef)["Dropable"]);
         }
 
+        /// <summary>Sets pack item res ref.</summary>
+        /// <param name="oldResRef">The old res ref value.</param>
+        /// <param name="newResRef">The new res ref value.</param>
+        /// <exception cref="InvalidOperationException">An explicit check fails: The replacement ResRef already exists..</exception>
         public void SetPackItemResRef(
             string oldResRef,
             string newResRef)
@@ -621,6 +721,7 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             this.OnInventoryChanged();
         }
 
+        /// <summary>Refreshes pack item names.</summary>
         public void RefreshPackItemNames()
         {
             this.ThrowIfDisposed();
@@ -649,6 +750,9 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
 
         #region Pack Item Removal
 
+        /// <summary>Removes pack item.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool RemovePackItem(
             string resRef)
         {
@@ -667,6 +771,11 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             return true;
         }
 
+        /// <summary>Removes pack item.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="quantity">The quantity value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: quantity.</exception>
         public bool RemovePackItem(
             string resRef,
             int quantity)
@@ -708,6 +817,7 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             return true;
         }
 
+        /// <summary>Clears pack items.</summary>
         public void ClearPackItems()
         {
             this.ThrowIfDisposed();
@@ -721,12 +831,17 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
 
         #region Equipment Slot Management
 
+        /// <summary>Gets equipment slots.</summary>
+        /// <returns>The value of <c>(InventorySlot[]) m_EquipmentSlots.Clone()</c>.</returns>
         public static InventorySlot[] GetEquipmentSlots()
         {
             return (InventorySlot[])
                 m_EquipmentSlots.Clone();
         }
 
+        /// <summary>Evaluates the IsValidEquipmentSlot predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="slot">The slot value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool IsValidEquipmentSlot(
             InventorySlot slot)
         {
@@ -742,6 +857,9 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             return false;
         }
 
+        /// <summary>Validates equipment slot.</summary>
+        /// <param name="slot">The slot value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: slot.</exception>
         private static void ValidateEquipmentSlot(
             InventorySlot slot)
         {
@@ -752,6 +870,8 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             }
         }
 
+        /// <summary>Validates equipment mode.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: Placeable inventories do not support equipped items..</exception>
         private void ValidateEquipmentMode()
         {
             this.ThrowIfDisposed();
@@ -763,6 +883,10 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             }
         }
 
+        /// <summary>Evaluates the CanEquipItem predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="slot">The slot value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool CanEquipItem(
             string resRef,
             InventorySlot slot)
@@ -780,6 +904,9 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
                 slot);
         }
 
+        /// <summary>Evaluates the IsEquipmentSlotEmpty predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="slot">The slot value.</param>
+        /// <returns>The value of <c>!this.m_EquippedItems.ContainsKey( slot)</c>.</returns>
         public bool IsEquipmentSlotEmpty(
             InventorySlot slot)
         {
@@ -795,6 +922,10 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
 
         #region Equipment Addition
 
+        /// <summary>Adds equipped item.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="slot">The slot value.</param>
+        /// <param name="dropable">The dropable value.</param>
         public void AddEquippedItem(
             string resRef,
             int slot,
@@ -806,6 +937,10 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
                 dropable);
         }
 
+        /// <summary>Adds equipped item.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="slot">The slot value.</param>
+        /// <param name="dropable">The dropable value.</param>
         public void AddEquippedItem(
             string resRef,
             InventorySlot slot,
@@ -822,6 +957,10 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
                 false);
         }
 
+        /// <summary>Performs the equip item operation.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="slot">The slot value.</param>
+        /// <param name="dropable">The dropable value.</param>
         public void EquipItem(
             string resRef,
             InventorySlot slot,
@@ -837,6 +976,12 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
                 true);
         }
 
+        /// <summary>Sets equipped item.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="slot">The slot value.</param>
+        /// <param name="dropable">The dropable value.</param>
+        /// <param name="validateCompatibility">The validate compatibility value.</param>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public void SetEquippedItem(
             string resRef,
             InventorySlot slot,
@@ -873,6 +1018,10 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             this.OnEquipmentChanged();
         }
 
+        /// <summary>Sets custom equipped item.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="slot">The slot value.</param>
+        /// <param name="dropable">The dropable value.</param>
         public void SetCustomEquippedItem(
             string resRef,
             InventorySlot slot,
@@ -889,6 +1038,9 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
 
         #region Equipment Retrieval
 
+        /// <summary>Gets equipped item.</summary>
+        /// <param name="slot">The slot value.</param>
+        /// <returns>The resulting <c>InventoryItem</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public InventoryItem GetEquippedItem(
             InventorySlot slot)
         {
@@ -908,6 +1060,9 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             return null;
         }
 
+        /// <summary>Gets equipped item res ref.</summary>
+        /// <param name="slot">The slot value.</param>
+        /// <returns>The value of <c>item == null ? string.Empty : item._ResRef</c>.</returns>
         public string GetEquippedItemResRef(
             InventorySlot slot)
         {
@@ -919,6 +1074,10 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
                 : item._ResRef;
         }
 
+        /// <summary>Gets required equipped item.</summary>
+        /// <param name="slot">The slot value.</param>
+        /// <returns>The value of <c>item</c>.</returns>
+        /// <exception cref="InvalidOperationException">An explicit check fails: The equipment slot is empty..</exception>
         private InventoryItem GetRequiredEquippedItem(
             InventorySlot slot)
         {
@@ -943,6 +1102,9 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
 
         #region Equipment Modification
 
+        /// <summary>Sets equipped item dropable.</summary>
+        /// <param name="slot">The slot value.</param>
+        /// <param name="dropable">The dropable value.</param>
         public void SetEquippedItemDropable(
             InventorySlot slot,
             bool dropable)
@@ -962,6 +1124,9 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             this.OnEquipmentChanged();
         }
 
+        /// <summary>Gets equipped item dropable.</summary>
+        /// <param name="slot">The slot value.</param>
+        /// <returns>The value of <c>this.GetRequiredEquippedItem( slot)._Dropable</c>.</returns>
         public bool GetEquippedItemDropable(
             InventorySlot slot)
         {
@@ -969,6 +1134,8 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
                 slot)._Dropable;
         }
 
+        /// <summary>Performs the toggle equipped item dropable operation.</summary>
+        /// <param name="slot">The slot value.</param>
         public void ToggleEquippedItemDropable(
             InventorySlot slot)
         {
@@ -981,6 +1148,9 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
 
         #region Equipment Removal
 
+        /// <summary>Removes equipped item.</summary>
+        /// <param name="slot">The slot value.</param>
+        /// <returns>The value of <c>removed</c>.</returns>
         public bool RemoveEquippedItem(
             InventorySlot slot)
         {
@@ -999,6 +1169,7 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             return removed;
         }
 
+        /// <summary>Clears equipped items.</summary>
         public void ClearEquippedItems()
         {
             this.ThrowIfDisposed();
@@ -1012,6 +1183,10 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
 
         #region Inventory Transfers
 
+        /// <summary>Performs the equip from pack operation.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="slot">The slot value.</param>
+        /// <exception cref="InvalidOperationException">An explicit check fails: The destination equipment slot is occupied.; The item is incompatible with the equipment slot.; The pack item quantity is invalid..</exception>
         public void EquipFromPack(
             string resRef,
             InventorySlot slot)
@@ -1073,6 +1248,8 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             this.OnEquipmentChanged();
         }
 
+        /// <summary>Performs the unequip to pack operation.</summary>
+        /// <param name="slot">The slot value.</param>
         public void UnequipToPack(
             InventorySlot slot)
         {
@@ -1112,6 +1289,10 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             this.OnEquipmentChanged();
         }
 
+        /// <summary>Moves equipped item.</summary>
+        /// <param name="source">The source value.</param>
+        /// <param name="destination">The destination value.</param>
+        /// <exception cref="InvalidOperationException">An explicit check fails: The destination equipment slot is occupied.; The item cannot be equipped in the destination slot..</exception>
         public void MoveEquippedItem(
             InventorySlot source,
             InventorySlot destination)
@@ -1165,6 +1346,8 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
 
         #region Inventory Export
 
+        /// <summary>Gets pack items list.</summary>
+        /// <returns>The value of <c>result</c>.</returns>
         public ArrayList GetPackItemsList()
         {
             this.ThrowIfDisposed();
@@ -1193,11 +1376,16 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             return result;
         }
 
+        /// <summary>Gets equipped items list.</summary>
+        /// <returns>The value of <c>this.GetEquippedItemsList(true)</c>.</returns>
         public ArrayList GetEquippedItemsList()
         {
             return this.GetEquippedItemsList(true);
         }
 
+        /// <summary>Gets equipped items list.</summary>
+        /// <param name="includeEmptySlots">The include empty slots value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
         public ArrayList GetEquippedItemsList(
             bool includeEmptySlots)
         {
@@ -1242,6 +1430,10 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             return result;
         }
 
+        /// <summary>Copies inventory item.</summary>
+        /// <param name="item">The item value.</param>
+        /// <returns>The value of <c>item.Clone()</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: item.</exception>
         private static InventoryItem CopyInventoryItem(
             InventoryItem item)
         {
@@ -1257,6 +1449,8 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
 
         #region Inventory Validation
 
+        /// <summary>Gets pack inventory validation errors.</summary>
+        /// <returns>The value of <c>errors.ToArray()</c>.</returns>
         public string[] GetPackInventoryValidationErrors()
         {
             this.ThrowIfDisposed();
@@ -1310,12 +1504,16 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             return errors.ToArray();
         }
 
+        /// <summary>Evaluates the IsPackInventoryValid predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <returns>The value of <c>this.GetPackInventoryValidationErrors() .Length == 0</c>.</returns>
         public bool IsPackInventoryValid()
         {
             return this.GetPackInventoryValidationErrors()
                 .Length == 0;
         }
 
+        /// <summary>Validates pack inventory.</summary>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public void ValidatePackInventory()
         {
             string[] errors =
@@ -1334,6 +1532,8 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
 
         #region Inventory Filtering
 
+        /// <summary>Sets pack inventory filter.</summary>
+        /// <param name="filter">The filter value.</param>
         public void SetPackInventoryFilter(
             string filter)
         {
@@ -1343,12 +1543,15 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
                 filter ?? string.Empty;
         }
 
+        /// <summary>Clears pack inventory filter.</summary>
         public void ClearPackInventoryFilter()
         {
             this.SetPackInventoryFilter(
                 string.Empty);
         }
 
+        /// <summary>Sorts pack inventory.</summary>
+        /// <param name="sortExpression">The sort expression value.</param>
         public void SortPackInventory(
             string sortExpression)
         {
@@ -1362,6 +1565,7 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
 
         #region Reset
 
+        /// <summary>Clears inventory.</summary>
         public void ClearInventory()
         {
             this.ThrowIfDisposed();
@@ -1377,6 +1581,8 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
 
         #region Information
 
+        /// <summary>Gets information.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetInformation()
         {
             this.ThrowIfDisposed();
@@ -1418,6 +1624,8 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             return builder.ToString();
         }
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>this.EditorTitle</c>.</returns>
         public override string ToString()
         {
             return this.EditorTitle;
@@ -1427,6 +1635,7 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
 
         #region Event Management
 
+        /// <summary>Performs the on inventory changed operation.</summary>
         private void OnInventoryChanged()
         {
             EventHandler handler =
@@ -1438,6 +1647,7 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             }
         }
 
+        /// <summary>Performs the on equipment changed operation.</summary>
         private void OnEquipmentChanged()
         {
             EventHandler handler =
@@ -1449,6 +1659,7 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             }
         }
 
+        /// <summary>Performs the on catalogue changed operation.</summary>
         private void OnCatalogueChanged()
         {
             EventHandler handler =
@@ -1464,6 +1675,8 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
 
         #region Disposal
 
+        /// <summary>Performs the throw if disposed operation.</summary>
+        /// <exception cref="ObjectDisposedException">An explicit check fails: clsInventoryEditor.</exception>
         private void ThrowIfDisposed()
         {
             if (this.m_Disposed)
@@ -1473,6 +1686,7 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             }
         }
 
+        /// <summary>Releases this object's resources and updates its disposed state.</summary>
         public void Dispose()
         {
             if (this.m_Disposed)

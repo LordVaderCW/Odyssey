@@ -1,3 +1,11 @@
+// Odyssey SDK: McpServer.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -10,16 +18,25 @@ namespace OdysseyDeveloperTerminal
 {
     // MCP stdio host. stdout belongs exclusively to JSON-RPC; the ordinary
     // terminal and SDK share the same command handlers and persistent session.
+    /// <summary>Provides mcp server functionality in the OdysseyDeveloperTerminal namespace.</summary>
     internal sealed class McpServer : IDisposable
     {
+        /// <summary>Stores the maximum request.</summary>
         private const int MaximumRequest = 1024 * 1024;
+        /// <summary>Stores the maximum output.</summary>
         private const int MaximumOutput = 65536;
+        /// <summary>Stores the json.</summary>
         private readonly JavaScriptSerializer json = new JavaScriptSerializer {
             MaxJsonLength = 4 * MaximumRequest, RecursionLimit = 64 };
+        /// <summary>Stores the shell.</summary>
         private TerminalShell shell = new TerminalShell(false);
+        /// <summary>Stores the initialized.</summary>
         private bool initialized;
+        /// <summary>Stores the ready.</summary>
         private bool ready;
 
+        /// <summary>Runs the current object.</summary>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         internal static int Run()
         {
             TextWriter previousOutput = Console.Out, previousError = Console.Error;
@@ -46,6 +63,9 @@ namespace OdysseyDeveloperTerminal
             }
         }
 
+        /// <summary>Performs the serve operation.</summary>
+        /// <param name="input">The input value.</param>
+        /// <param name="output">The output value.</param>
         private void Serve(TextReader input, TextWriter output)
         {
             while (true)
@@ -71,6 +91,10 @@ namespace OdysseyDeveloperTerminal
             }
         }
 
+        /// <summary>Reads message.</summary>
+        /// <param name="reader">The reader value.</param>
+        /// <param name="oversized">Receives oversized when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The value of <c>c == -1 &amp;&amp; buffer.Length == 0 ? null : buffer.ToString()</c>.</returns>
         private static string ReadMessage(TextReader reader, out bool oversized)
         {
             var buffer = new StringBuilder();
@@ -84,6 +108,10 @@ namespace OdysseyDeveloperTerminal
             return c == -1 && buffer.Length == 0 ? null : buffer.ToString();
         }
 
+        /// <summary>Handles the current object.</summary>
+        /// <param name="message">The message value.</param>
+        /// <returns>The resulting <c>object</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="RpcException">An explicit check fails: Parameters must be an object.; This connection is already initialized.; Initialization requires capabilities and clientInfo objects..</exception>
         private object Handle(object message)
         {
             var request = message as Dictionary<string, object>;
@@ -146,6 +174,8 @@ namespace OdysseyDeveloperTerminal
             catch (Exception error) { return Failure(id, -32603, "Server error: " + error.Message); }
         }
 
+        /// <summary>Performs the tools operation.</summary>
+        /// <returns>The resulting <c>object[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private object[] Tools()
         {
             return new[] {
@@ -157,6 +187,13 @@ namespace OdysseyDeveloperTerminal
             };
         }
 
+        /// <summary>Performs the tool operation.</summary>
+        /// <param name="name">The name value.</param>
+        /// <param name="description">The description value.</param>
+        /// <param name="argument">The argument value.</param>
+        /// <param name="required">The required value.</param>
+        /// <param name="readOnly">The read only value.</param>
+        /// <returns>The resulting <c>object</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static object Tool(string name, string description, string argument, bool required, bool readOnly)
         {
             var properties = new Dictionary<string, object>();
@@ -174,6 +211,10 @@ namespace OdysseyDeveloperTerminal
             };
         }
 
+        /// <summary>Performs the call operation.</summary>
+        /// <param name="parameters">The parameters value.</param>
+        /// <returns>The resulting <c>object</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="RpcException">An explicit check fails: Tool arguments must be an object.; Unexpected tool argument.; Tool input exceeds 32768 characters..</exception>
         private object Call(Dictionary<string, object> parameters)
         {
             string name = RequiredString(parameters, "name");
@@ -229,6 +270,11 @@ namespace OdysseyDeveloperTerminal
             };
         }
 
+        /// <summary>Performs the required string operation.</summary>
+        /// <param name="values">The values value.</param>
+        /// <param name="name">The name value.</param>
+        /// <returns>The value of <c>(string)value</c>.</returns>
+        /// <exception cref="RpcException">An explicit validation or operation check in this member fails.</exception>
         private static string RequiredString(Dictionary<string, object> values, string name)
         {
             object value;
@@ -237,24 +283,46 @@ namespace OdysseyDeveloperTerminal
             return (string)value;
         }
 
+        /// <summary>Performs the failure operation.</summary>
+        /// <param name="id">The id value.</param>
+        /// <param name="code">The code value.</param>
+        /// <param name="message">The message value.</param>
+        /// <returns>The value of <c>new { jsonrpc = &quot;2.0&quot;, id = id, error = new { code = code, message = message } }</c>.</returns>
         private static object Failure(object id, int code, string message)
         { return new { jsonrpc = "2.0", id = id, error = new { code = code, message = message } }; }
+        /// <summary>Releases this object's resources and updates its disposed state.</summary>
         public void Dispose() { shell.Dispose(); }
 
+        /// <summary>Provides rpc exception functionality in the OdysseyDeveloperTerminal namespace.</summary>
         private sealed class RpcException : Exception
         {
+            /// <summary>Stores the code.</summary>
             internal readonly int Code;
+            /// <summary>Initializes a new instance of <c>RpcException</c>.</summary>
+            /// <param name="code">The code value.</param>
+            /// <param name="message">The message value.</param>
             internal RpcException(int code, string message) : base(message) { Code = code; }
         }
 
+        /// <summary>Provides bounded writer functionality in the OdysseyDeveloperTerminal namespace.</summary>
         private sealed class BoundedWriter : TextWriter
         {
+            /// <summary>Stores the buffer.</summary>
             private readonly StringBuilder buffer = new StringBuilder();
+            /// <summary>Stores the limit.</summary>
             private readonly int limit;
+            /// <summary>Gets the truncated.</summary>
             internal bool Truncated { get; private set; }
+            /// <summary>Gets the encoding.</summary>
             public override Encoding Encoding { get { return Encoding.UTF8; } }
+            /// <summary>Initializes a new instance of <c>BoundedWriter</c>.</summary>
+            /// <param name="limit">The limit value.</param>
             internal BoundedWriter(int limit) : base(CultureInfo.InvariantCulture) { this.limit = limit; }
+            /// <summary>Writes the current object.</summary>
+            /// <param name="value">The value value.</param>
             public override void Write(char value) { Write(value.ToString()); }
+            /// <summary>Writes the current object.</summary>
+            /// <param name="value">The value value.</param>
             public override void Write(string value)
             {
                 if (value == null) return;
@@ -265,7 +333,13 @@ namespace OdysseyDeveloperTerminal
                     if (count < value.Length) Truncated = true;
                 }
             }
+            /// <summary>Writes the current object.</summary>
+            /// <param name="value">The value value.</param>
+            /// <param name="index">The index value.</param>
+            /// <param name="count">The count value.</param>
             public override void Write(char[] value, int index, int count) { Write(new string(value, index, count)); }
+            /// <summary>Returns the text representation of this object.</summary>
+            /// <returns>The value of <c>buffer.ToString()</c>.</returns>
             public override string ToString() { lock (buffer) return buffer.ToString(); }
         }
     }

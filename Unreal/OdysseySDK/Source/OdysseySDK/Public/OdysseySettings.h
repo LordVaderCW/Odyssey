@@ -1,3 +1,8 @@
+// Odyssey Unreal adapter: OdysseySettings.h
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under GNU GPL version 3 only; see LICENSE. No warranty.
+
 #pragma once
 #include "CoreMinimal.h"
 #include "Engine/DeveloperSettings.h"
@@ -16,5 +21,6 @@ public:
     float CommandTimeoutSeconds = 60.0f;
     UPROPERTY(Config, EditAnywhere, Category = "Games") FDirectoryPath KotORDirectory;
     UPROPERTY(Config, EditAnywhere, Category = "Games") FDirectoryPath KotOR2Directory;
+    /** Places the settings object under the Plugins category in Project Settings. */
     virtual FName GetCategoryName() const override { return TEXT("Plugins"); }
 };

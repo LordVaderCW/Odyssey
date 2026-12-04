@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsUTSEditor.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -10,98 +18,136 @@ using Odyssey.Classes.Systems.SoundSystem.Resources;
 
 namespace Odyssey.Classes.Systems.Editor.Sounds
 {
+    /// <summary>Provides uts editor functionality in the Odyssey.Classes.Systems.Editor.Sounds namespace.</summary>
     public sealed class clsUTSEditor : IDisposable
     {
         #region Constants
 
+        /// <summary>Stores the resource extension.</summary>
         public const string ResourceExtension = ".uts";
 
+        /// <summary>Stores the maximum res ref length.</summary>
         public const int MaximumResRefLength = 16;
 
+        /// <summary>Stores the hours per day.</summary>
         public const int HoursPerDay = 24;
 
+        /// <summary>Stores the all hours mask.</summary>
         public const uint AllHoursMask = 0x00FFFFFF;
 
+        /// <summary>Stores the default language id.</summary>
         public const int DefaultLanguageID = 0;
 
+        /// <summary>Stores the maximum volume.</summary>
         public const int MaximumVolume = 127;
 
+        /// <summary>Stores the maximum volume variation.</summary>
         public const int MaximumVolumeVariation = 127;
 
+        /// <summary>Stores the interval display scale.</summary>
         public const decimal IntervalDisplayScale = 0.01M;
 
         #endregion
 
         #region Backing Fields
 
+        /// <summary>Stores the uts.</summary>
         private readonly clsUTS _uts;
 
+        /// <summary>Stores the dialog tlk.</summary>
         private readonly clsDialogTlk _dialogTlk;
 
+        /// <summary>Stores the kotor version index.</summary>
         private readonly int _kotorVersionIndex;
 
+        /// <summary>Stores the values.</summary>
         private readonly Dictionary<string, object> _values =
             new Dictionary<string, object>(
                 StringComparer.Ordinal);
 
+        /// <summary>Stores the original values.</summary>
         private readonly Dictionary<string, object> _originalValues =
             new Dictionary<string, object>(
                 StringComparer.Ordinal);
 
+        /// <summary>Stores the sounds.</summary>
         private readonly List<string> _sounds =
             new List<string>();
 
+        /// <summary>Stores the original sounds.</summary>
         private readonly List<string> _originalSounds =
             new List<string>();
 
+        /// <summary>Stores the preview player.</summary>
         private ISoundPreviewPlayer _previewPlayer;
 
+        /// <summary>Stores the owns preview player.</summary>
         private bool _ownsPreviewPlayer;
 
+        /// <summary>Stores the is disposed.</summary>
         private bool _isDisposed;
 
+        /// <summary>Stores the is direct edit.</summary>
         private bool _isDirectEdit;
 
+        /// <summary>Stores the name modified.</summary>
         private bool _nameModified;
 
+        /// <summary>Stores the name lang.</summary>
         private int _nameLang = DefaultLanguageID;
 
+        /// <summary>Stores the editing file path.</summary>
         private string _editingFilePath = string.Empty;
 
+        /// <summary>Stores the project path.</summary>
         private string _projectPath = string.Empty;
 
+        /// <summary>Stores the game directory.</summary>
         private string _gameDirectory = string.Empty;
 
+        /// <summary>Stores the use override files.</summary>
         private bool _useOverrideFiles = true;
 
         #endregion
 
         #region Events
 
+        /// <summary>Notifies subscribers about the sound changed.</summary>
         public event EventHandler SoundChanged;
 
+        /// <summary>Notifies subscribers about the sound list changed.</summary>
         public event EventHandler SoundListChanged;
 
+        /// <summary>Notifies subscribers about the sound loaded.</summary>
         public event EventHandler SoundLoaded;
 
+        /// <summary>Notifies subscribers about the sound saved.</summary>
         public event EventHandler SoundSaved;
 
+        /// <summary>Notifies subscribers about the changes applied.</summary>
         public event EventHandler ChangesApplied;
 
+        /// <summary>Notifies subscribers about the changes reset.</summary>
         public event EventHandler ChangesReset;
 
+        /// <summary>Notifies subscribers about the playback started.</summary>
         public event EventHandler PlaybackStarted;
 
+        /// <summary>Notifies subscribers about the stopped playing.</summary>
         public event EventHandler StoppedPlaying;
 
+        /// <summary>Notifies subscribers about the playback paused.</summary>
         public event EventHandler PlaybackPaused;
 
+        /// <summary>Notifies subscribers about the playback resumed.</summary>
         public event EventHandler PlaybackResumed;
 
         #endregion
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>clsUTSEditor</c>.</summary>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsUTSEditor(
             int kotorVersionIndex)
             : this(
@@ -113,6 +159,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTSEditor</c>.</summary>
+        /// <param name="sound">The sound value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsUTSEditor(
             clsUTS sound,
             int kotorVersionIndex)
@@ -125,6 +174,10 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTSEditor</c>.</summary>
+        /// <param name="sound">The sound value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="dialogTlk">The dialog tlk value.</param>
         public clsUTSEditor(
             clsUTS sound,
             int kotorVersionIndex,
@@ -138,6 +191,11 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTSEditor</c>.</summary>
+        /// <param name="sound">The sound value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="isDirectEdit">The is direct edit value.</param>
+        /// <param name="editingPath">The editing path value.</param>
         public clsUTSEditor(
             clsUTS sound,
             int kotorVersionIndex,
@@ -152,6 +210,15 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTSEditor</c>.</summary>
+        /// <param name="sound">The sound value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="dialogTlk">The dialog tlk value.</param>
+        /// <param name="isDirectEdit">The is direct edit value.</param>
+        /// <param name="editingPath">The editing path value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: sound.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: kotorVersionIndex.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: Direct editing requires a file path..</exception>
         public clsUTSEditor(
             clsUTS sound,
             int kotorVersionIndex,
@@ -196,6 +263,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             Setup();
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTSEditor</c>.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsUTSEditor(
             string filePath,
             int kotorVersionIndex)
@@ -210,6 +280,10 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTSEditor</c>.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="dialogTlk">The dialog tlk value.</param>
         public clsUTSEditor(
             string filePath,
             int kotorVersionIndex,
@@ -225,6 +299,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTSEditor</c>.</summary>
+        /// <param name="resourceData">The resource data bytes.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsUTSEditor(
             byte[] resourceData,
             int kotorVersionIndex)
@@ -236,6 +313,10 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTSEditor</c>.</summary>
+        /// <param name="resourceData">The resource data bytes.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="dialogTlk">The dialog tlk value.</param>
         public clsUTSEditor(
             byte[] resourceData,
             int kotorVersionIndex,
@@ -249,6 +330,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTSEditor</c>.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsUTSEditor(
             FileStream stream,
             int kotorVersionIndex)
@@ -260,6 +344,11 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTSEditor</c>.</summary>
+        /// <param name="sound">The sound value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="gameDirectory">The root directory of the selected game installation.</param>
+        /// <param name="useOverrideFiles">The use override files value.</param>
         public clsUTSEditor(
     clsUTS sound,
     int kotorVersionIndex,
@@ -274,6 +363,12 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 useOverrideFiles);
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTSEditor</c>.</summary>
+        /// <param name="sound">The sound value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="dialogTlk">The dialog tlk value.</param>
+        /// <param name="gameDirectory">The root directory of the selected game installation.</param>
+        /// <param name="useOverrideFiles">The use override files value.</param>
         public clsUTSEditor(
             clsUTS sound,
             int kotorVersionIndex,
@@ -290,6 +385,11 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 useOverrideFiles);
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTSEditor</c>.</summary>
+        /// <param name="sound">The sound value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="previewPlayer">The preview player value.</param>
+        /// <param name="takeOwnership">The take ownership value.</param>
         public clsUTSEditor(
             clsUTS sound,
             int kotorVersionIndex,
@@ -304,6 +404,11 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 takeOwnership);
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTSEditor</c>.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="gameDirectory">The root directory of the selected game installation.</param>
+        /// <param name="useOverrideFiles">The use override files value.</param>
         public clsUTSEditor(
             string filePath,
             int kotorVersionIndex,
@@ -322,41 +427,49 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
         #region Resource Properties
 
+        /// <summary>Gets the uts.</summary>
         public clsUTS UTS
         {
             get { return _uts; }
         }
 
+        /// <summary>Gets the dialog tlk.</summary>
         public clsDialogTlk DialogTlk
         {
             get { return _dialogTlk; }
         }
 
+        /// <summary>Gets whether this object has talk table.</summary>
         public bool HasTalkTable
         {
             get { return _dialogTlk != null; }
         }
 
+        /// <summary>Gets the kotor version index.</summary>
         public int KotorVersionIndex
         {
             get { return _kotorVersionIndex; }
         }
 
+        /// <summary>Gets whether the kotor1 condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsKotor1
         {
             get { return _kotorVersionIndex == 0; }
         }
 
+        /// <summary>Gets whether the kotor2 condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsKotor2
         {
             get { return _kotorVersionIndex == 1; }
         }
 
+        /// <summary>Gets whether the disposed condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsDisposed
         {
             get { return _isDisposed; }
         }
 
+        /// <summary>Gets the game name.</summary>
         public string GameName
         {
             get
@@ -371,11 +484,13 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
         #region Editing Properties
 
+        /// <summary>Gets the editing file path.</summary>
         public string EditingFilePath
         {
             get { return _editingFilePath; }
         }
 
+        /// <summary>Gets the editing file name.</summary>
         public string EditingFileName
         {
             get
@@ -385,6 +500,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets the editing directory.</summary>
         public string EditingDirectory
         {
             get
@@ -396,6 +512,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets whether this object has editing path.</summary>
         public bool HasEditingPath
         {
             get
@@ -405,6 +522,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets the editing file exists.</summary>
         public bool EditingFileExists
         {
             get
@@ -414,31 +532,37 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets whether the direct edit condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsDirectEdit
         {
             get { return _isDirectEdit; }
         }
 
+        /// <summary>Gets whether the save game mode condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsSaveGameMode
         {
             get { return _isDirectEdit; }
         }
 
+        /// <summary>Gets the project path.</summary>
         public string ProjectPath
         {
             get { return _projectPath; }
         }
 
+        /// <summary>Gets the game directory.</summary>
         public string GameDirectory
         {
             get { return _gameDirectory; }
         }
 
+        /// <summary>Gets the use override files.</summary>
         public bool UseOverrideFiles
         {
             get { return _useOverrideFiles; }
         }
 
+        /// <summary>Gets whether this object has changes.</summary>
         public bool HasChanges
         {
             get
@@ -474,6 +598,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets whether the valid condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsValid
         {
             get
@@ -483,6 +608,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets the can save.</summary>
         public bool CanSave
         {
             get
@@ -496,6 +622,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
         #region General Sound Properties
 
+        /// <summary>Gets or sets the template res ref.</summary>
         public string TemplateResRef
         {
             get
@@ -512,6 +639,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets or sets the localized name.</summary>
         public string LocalizedName
         {
             get
@@ -540,12 +668,14 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets or sets the name.</summary>
         public string Name
         {
             get { return LocalizedName; }
             set { LocalizedName = value; }
         }
 
+        /// <summary>Gets or sets the tag.</summary>
         public string Tag
         {
             get
@@ -562,6 +692,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets or sets the comment.</summary>
         public string Comment
         {
             get
@@ -578,6 +709,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets or sets the active.</summary>
         public bool Active
         {
             get
@@ -594,18 +726,21 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets or sets the name lang.</summary>
         public int NameLang
         {
             get { return _nameLang; }
             set { SetLanguageID(value); }
         }
 
+        /// <summary>Gets or sets the language id.</summary>
         public int LanguageID
         {
             get { return _nameLang; }
             set { SetLanguageID(value); }
         }
 
+        /// <summary>Gets the display name.</summary>
         public string DisplayName
         {
             get
@@ -631,6 +766,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets the suggested file name.</summary>
         public string SuggestedFileName
         {
             get
@@ -659,6 +795,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
         #region Volume and Pitch Properties
 
+        /// <summary>Gets or sets the volume.</summary>
         public byte Volume
         {
             get
@@ -675,6 +812,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets or sets the volume variation.</summary>
         public byte VolumeVariation
         {
             get
@@ -691,6 +829,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets or sets the pitch variation.</summary>
         public float PitchVariation
         {
             get
@@ -707,6 +846,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets or sets the volume percentage.</summary>
         public double VolumePercentage
         {
             get
@@ -721,6 +861,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets or sets the volume variation percentage.</summary>
         public double VolumeVariationPercentage
         {
             get
@@ -735,6 +876,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets or sets the pitch variation percentage.</summary>
         public double PitchVariationPercentage
         {
             get
@@ -752,6 +894,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
         #region Positional Audio Properties
 
+        /// <summary>Gets or sets the positional.</summary>
         public bool Positional
         {
             get
@@ -768,6 +911,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets or sets the random position.</summary>
         public bool RandomPosition
         {
             get
@@ -784,6 +928,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets or sets the position mode.</summary>
         public SoundPositionMode PositionMode
         {
             get
@@ -809,6 +954,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets or sets the minimum distance.</summary>
         public float MinimumDistance
         {
             get
@@ -825,6 +971,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets or sets the maximum distance.</summary>
         public float MaximumDistance
         {
             get
@@ -841,6 +988,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets or sets the elevation.</summary>
         public float Elevation
         {
             get
@@ -857,6 +1005,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets or sets the random range x.</summary>
         public float RandomRangeX
         {
             get
@@ -873,6 +1022,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets or sets the random range y.</summary>
         public float RandomRangeY
         {
             get
@@ -889,6 +1039,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets the plays everywhere.</summary>
         public bool PlaysEverywhere
         {
             get
@@ -898,6 +1049,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets the plays at specific position.</summary>
         public bool PlaysAtSpecificPosition
         {
             get
@@ -907,6 +1059,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets the plays at random position.</summary>
         public bool PlaysAtRandomPosition
         {
             get
@@ -916,11 +1069,13 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets the position settings enabled.</summary>
         public bool PositionSettingsEnabled
         {
             get { return !PlaysEverywhere; }
         }
 
+        /// <summary>Gets the random range settings enabled.</summary>
         public bool RandomRangeSettingsEnabled
         {
             get { return PlaysAtRandomPosition; }
@@ -930,6 +1085,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
         #region Playback Behaviour Properties
 
+        /// <summary>Gets or sets the continuous.</summary>
         public bool Continuous
         {
             get
@@ -946,6 +1102,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets or sets the looping.</summary>
         public bool Looping
         {
             get
@@ -962,6 +1119,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets or sets the random.</summary>
         public bool Random
         {
             get
@@ -978,6 +1136,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets or sets the playback mode.</summary>
         public SoundPlaybackMode PlaybackMode
         {
             get
@@ -1001,6 +1160,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets or sets the playback order.</summary>
         public SoundPlaybackOrder PlaybackOrder
         {
             get
@@ -1016,6 +1176,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets the plays once.</summary>
         public bool PlaysOnce
         {
             get
@@ -1025,6 +1186,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets whether the repeating condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsRepeating
         {
             get
@@ -1034,26 +1196,31 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets whether the looping condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsLooping
         {
             get { return Looping; }
         }
 
+        /// <summary>Gets whether the sequential condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsSequential
         {
             get { return !Random; }
         }
 
+        /// <summary>Gets whether the random playback condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsRandomPlayback
         {
             get { return Random; }
         }
 
+        /// <summary>Gets the can loop.</summary>
         public bool CanLoop
         {
             get { return SoundCount == 1; }
         }
 
+        /// <summary>Gets the can randomize playback.</summary>
         public bool CanRandomizePlayback
         {
             get
@@ -1063,16 +1230,19 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets the can randomize position.</summary>
         public bool CanRandomizePosition
         {
             get { return !Looping; }
         }
 
+        /// <summary>Gets the interval settings enabled.</summary>
         public bool IntervalSettingsEnabled
         {
             get { return IsRepeating; }
         }
 
+        /// <summary>Gets the variation settings enabled.</summary>
         public bool VariationSettingsEnabled
         {
             get { return !Looping; }
@@ -1082,6 +1252,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
         #region Playback Interval Properties
 
+        /// <summary>Gets or sets the interval.</summary>
         public uint Interval
         {
             get
@@ -1098,6 +1269,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets or sets the interval variation.</summary>
         public uint IntervalVariation
         {
             get
@@ -1114,6 +1286,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets or sets the interval display value.</summary>
         public decimal IntervalDisplayValue
         {
             get
@@ -1129,6 +1302,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets or sets the interval variation display value.</summary>
         public decimal IntervalVariationDisplayValue
         {
             get
@@ -1148,6 +1322,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
         #region Playback Schedule Properties
 
+        /// <summary>Gets or sets the playback times.</summary>
         public SoundPlaybackTimes PlaybackTimes
         {
             get
@@ -1162,6 +1337,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets or sets the hours mask.</summary>
         public uint HoursMask
         {
             get
@@ -1178,6 +1354,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets the plays during day.</summary>
         public bool PlaysDuringDay
         {
             get
@@ -1187,6 +1364,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets the plays during night.</summary>
         public bool PlaysDuringNight
         {
             get
@@ -1196,6 +1374,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets the plays at all times.</summary>
         public bool PlaysAtAllTimes
         {
             get
@@ -1205,6 +1384,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets the plays during specific hours.</summary>
         public bool PlaysDuringSpecificHours
         {
             get
@@ -1214,11 +1394,13 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets the hour settings enabled.</summary>
         public bool HourSettingsEnabled
         {
             get { return PlaysDuringSpecificHours; }
         }
 
+        /// <summary>Gets the enabled hour count.</summary>
         public int EnabledHourCount
         {
             get
@@ -1231,6 +1413,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
         #region Sound List Properties
 
+        /// <summary>Gets the sounds.</summary>
         public IList<string> Sounds
         {
             get
@@ -1241,21 +1424,25 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets the sound count.</summary>
         public int SoundCount
         {
             get { return _sounds.Count; }
         }
 
+        /// <summary>Gets whether this object has sounds.</summary>
         public bool HasSounds
         {
             get { return _sounds.Count > 0; }
         }
 
+        /// <summary>Gets whether this object has multiple sounds.</summary>
         public bool HasMultipleSounds
         {
             get { return _sounds.Count > 1; }
         }
 
+        /// <summary>Gets whether this object has sound list changes.</summary>
         public bool HasSoundListChanges
         {
             get
@@ -1288,21 +1475,25 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
         #region Preview Playback Properties
 
+        /// <summary>Gets the preview player.</summary>
         public ISoundPreviewPlayer PreviewPlayer
         {
             get { return _previewPlayer; }
         }
 
+        /// <summary>Gets whether this object has preview player.</summary>
         public bool HasPreviewPlayer
         {
             get { return _previewPlayer != null; }
         }
 
+        /// <summary>Gets the owns preview player.</summary>
         public bool OwnsPreviewPlayer
         {
             get { return _ownsPreviewPlayer; }
         }
 
+        /// <summary>Gets whether the preview playing condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsPreviewPlaying
         {
             get
@@ -1312,6 +1503,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets whether the preview paused condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsPreviewPaused
         {
             get
@@ -1321,6 +1513,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets the current preview sound.</summary>
         public string CurrentPreviewSound
         {
             get
@@ -1331,6 +1524,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets the preview position.</summary>
         public TimeSpan PreviewPosition
         {
             get
@@ -1341,6 +1535,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets the preview duration.</summary>
         public TimeSpan PreviewDuration
         {
             get
@@ -1351,6 +1546,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets or sets the preview volume.</summary>
         public float PreviewVolume
         {
             get
@@ -1377,6 +1573,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets the preview progress.</summary>
         public double PreviewProgress
         {
             get
@@ -1399,6 +1596,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets the preview status.</summary>
         public string PreviewStatus
         {
             get
@@ -1415,6 +1613,11 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
         #region Internal Value System
 
+        /// <summary>Gets value.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <typeparam name="T">The type used for T.</typeparam>
+        /// <returns>The value of <c>(T)value</c>.</returns>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         private T GetValue<T>(
             string fieldName)
         {
@@ -1434,6 +1637,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return (T)value;
         }
 
+        /// <summary>Sets value.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <param name="value">The value value.</param>
         private void SetValue(
             string fieldName,
             object value)
@@ -1459,6 +1665,10 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             RaiseEvent(SoundChanged);
         }
 
+        /// <summary>Reads value.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <param name="defaultValue">The default value value.</param>
+        /// <returns>The resulting <c>object</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private object ReadValue(
             string fieldName,
             object defaultValue)
@@ -1474,6 +1684,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return value ?? defaultValue;
         }
 
+        /// <summary>Reads string.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private string ReadString(
             string fieldName)
         {
@@ -1484,6 +1697,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 ?? string.Empty;
         }
 
+        /// <summary>Reads byte.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The value of <c>Convert.ToByte( ReadValue( fieldName, (byte)0))</c>.</returns>
         private byte ReadByte(
             string fieldName)
         {
@@ -1493,6 +1709,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                     (byte)0));
         }
 
+        /// <summary>Reads u int32.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The value of <c>Convert.ToUInt32( ReadValue( fieldName, (uint)0))</c>.</returns>
         private uint ReadUInt32(
             string fieldName)
         {
@@ -1502,6 +1721,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                     (uint)0));
         }
 
+        /// <summary>Reads int32.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The value of <c>Convert.ToInt32( ReadValue( fieldName, 0))</c>.</returns>
         private int ReadInt32(
             string fieldName)
         {
@@ -1511,6 +1733,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                     0));
         }
 
+        /// <summary>Reads single.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The value of <c>Convert.ToSingle( ReadValue( fieldName, 0.0F))</c>.</returns>
         private float ReadSingle(
             string fieldName)
         {
@@ -1520,12 +1745,17 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                     0.0F));
         }
 
+        /// <summary>Reads boolean.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The value of <c>ReadByte(fieldName) != 0</c>.</returns>
         private bool ReadBoolean(
             string fieldName)
         {
             return ReadByte(fieldName) != 0;
         }
 
+        /// <summary>Reads localized name.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private string ReadLocalizedName()
         {
             if (!_uts.VerifyNodeExists(
@@ -1544,6 +1774,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
         #region Setup System
 
+        /// <summary>Performs the setup operation.</summary>
         public void Setup()
         {
             EnsureNotDisposed();
@@ -1627,6 +1858,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             RaiseEvent(SoundChanged);
         }
 
+        /// <summary>Loads sound list.</summary>
         private void LoadSoundList()
         {
             _sounds.Clear();
@@ -1661,6 +1893,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Reloads the current object.</summary>
         public void Reload()
         {
             EnsureNotDisposed();
@@ -1674,6 +1907,11 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
         #region Identity and Language System
 
+        /// <summary>Sets sound identity.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <param name="tag">The tag value.</param>
+        /// <param name="name">The name value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: Invalid sound template resource reference..</exception>
         public void SetSoundIdentity(
             string resourceReference,
             string tag,
@@ -1697,12 +1935,17 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             LocalizedName = name;
         }
 
+        /// <summary>Sets sound name.</summary>
+        /// <param name="name">The name value.</param>
         public void SetSoundName(
             string name)
         {
             LocalizedName = name;
         }
 
+        /// <summary>Sets sound name.</summary>
+        /// <param name="name">The name value.</param>
+        /// <param name="languageID">The language id value.</param>
         public void SetSoundName(
             string name,
             int languageID)
@@ -1719,6 +1962,10 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             RaiseEvent(SoundChanged);
         }
 
+        /// <summary>Sets language id.</summary>
+        /// <param name="languageID">The language id value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: languageID.</exception>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public void SetLanguageID(
             int languageID)
         {
@@ -1747,12 +1994,14 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             RaiseEvent(SoundChanged);
         }
 
+        /// <summary>Resets language id.</summary>
         public void ResetLanguageID()
         {
             SetLanguageID(
                 DefaultLanguageID);
         }
 
+        /// <summary>Clears comment.</summary>
         public void ClearComment()
         {
             Comment = string.Empty;
@@ -1762,6 +2011,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
         #region Volume and Pitch System
 
+        /// <summary>Sets volume.</summary>
+        /// <param name="volume">The volume value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: volume.</exception>
         public void SetVolume(
             int volume)
         {
@@ -1775,6 +2027,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             Volume = (byte)volume;
         }
 
+        /// <summary>Sets volume variation.</summary>
+        /// <param name="variation">The variation value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: variation.</exception>
         public void SetVolumeVariation(
             int variation)
         {
@@ -1789,6 +2044,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 (byte)variation;
         }
 
+        /// <summary>Sets volume percentage.</summary>
+        /// <param name="percentage">The percentage value.</param>
         public void SetVolumePercentage(
             double percentage)
         {
@@ -1804,6 +2061,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                     MidpointRounding.AwayFromZero));
         }
 
+        /// <summary>Sets volume variation percentage.</summary>
+        /// <param name="percentage">The percentage value.</param>
         public void SetVolumeVariationPercentage(
             double percentage)
         {
@@ -1819,6 +2078,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                     MidpointRounding.AwayFromZero));
         }
 
+        /// <summary>Sets pitch variation percentage.</summary>
+        /// <param name="percentage">The percentage value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: percentage.</exception>
         public void SetPitchVariationPercentage(
             double percentage)
         {
@@ -1835,6 +2097,10 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 (float)(percentage / 100.0);
         }
 
+        /// <summary>Configures volume.</summary>
+        /// <param name="volume">The volume value.</param>
+        /// <param name="variation">The variation value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: volume; variation.</exception>
         public void ConfigureVolume(
             int volume,
             int variation)
@@ -1858,6 +2124,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             VolumeVariation = (byte)variation;
         }
 
+        /// <summary>Resets variations.</summary>
         public void ResetVariations()
         {
             VolumeVariation = 0;
@@ -1867,6 +2134,10 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             IntervalVariation = 0;
         }
 
+        /// <summary>Validates percentage.</summary>
+        /// <param name="percentage">The percentage value.</param>
+        /// <param name="parameterName">The parameter name value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit validation or operation check in this member fails.</exception>
         private static void ValidatePercentage(
             double percentage,
             string parameterName)
@@ -1885,6 +2156,10 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
         #region Positional Audio System
 
+        /// <summary>Sets position mode.</summary>
+        /// <param name="positionMode">The position mode value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: positionMode.</exception>
+        /// <exception cref="InvalidOperationException">An explicit check fails: Looping sounds cannot use random positioning..</exception>
         public void SetPositionMode(
             SoundPositionMode positionMode)
         {
@@ -1936,24 +2211,31 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             RaiseEvent(SoundChanged);
         }
 
+        /// <summary>Sets plays everywhere.</summary>
         public void SetPlaysEverywhere()
         {
             SetPositionMode(
                 SoundPositionMode.Everywhere);
         }
 
+        /// <summary>Sets specific position.</summary>
         public void SetSpecificPosition()
         {
             SetPositionMode(
                 SoundPositionMode.SpecificPosition);
         }
 
+        /// <summary>Sets random position.</summary>
         public void SetRandomPosition()
         {
             SetPositionMode(
                 SoundPositionMode.RandomPosition);
         }
 
+        /// <summary>Configures distance.</summary>
+        /// <param name="minimumDistance">The minimum distance value.</param>
+        /// <param name="maximumDistance">The maximum distance value.</param>
+        /// <exception cref="ArgumentException">An explicit validation or operation check in this member fails.</exception>
         public void ConfigureDistance(
             float minimumDistance,
             float maximumDistance)
@@ -1978,6 +2260,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             MaximumDistance = maximumDistance;
         }
 
+        /// <summary>Configures random range.</summary>
+        /// <param name="rangeX">The range x value.</param>
+        /// <param name="rangeY">The range y value.</param>
         public void ConfigureRandomRange(
             float rangeX,
             float rangeY)
@@ -1995,6 +2280,10 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             RandomRangeY = rangeY;
         }
 
+        /// <summary>Configures specific position.</summary>
+        /// <param name="minimumDistance">The minimum distance value.</param>
+        /// <param name="maximumDistance">The maximum distance value.</param>
+        /// <param name="elevation">The elevation value.</param>
         public void ConfigureSpecificPosition(
             float minimumDistance,
             float maximumDistance,
@@ -2013,6 +2302,13 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             SetSpecificPosition();
         }
 
+        /// <summary>Configures random position.</summary>
+        /// <param name="minimumDistance">The minimum distance value.</param>
+        /// <param name="maximumDistance">The maximum distance value.</param>
+        /// <param name="elevation">The elevation value.</param>
+        /// <param name="rangeX">The range x value.</param>
+        /// <param name="rangeY">The range y value.</param>
+        /// <exception cref="InvalidOperationException">An explicit check fails: Looping sounds cannot use random positioning..</exception>
         public void ConfigureRandomPosition(
             float minimumDistance,
             float maximumDistance,
@@ -2053,6 +2349,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             SetRandomPosition();
         }
 
+        /// <summary>Resets position settings.</summary>
         public void ResetPositionSettings()
         {
             SetPlaysEverywhere();
@@ -2072,6 +2369,10 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
         #region Playback Behaviour System
 
+        /// <summary>Sets playback mode.</summary>
+        /// <param name="playbackMode">The playback mode value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: playbackMode.</exception>
+        /// <exception cref="InvalidOperationException">An explicit check fails: Looping requires exactly one sound..</exception>
         public void SetPlaybackMode(
             SoundPlaybackMode playbackMode)
         {
@@ -2132,6 +2433,10 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             RaiseEvent(SoundChanged);
         }
 
+        /// <summary>Sets playback order.</summary>
+        /// <param name="playbackOrder">The playback order value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: playbackOrder.</exception>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public void SetPlaybackOrder(
             SoundPlaybackOrder playbackOrder)
         {
@@ -2159,36 +2464,42 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                     SoundPlaybackOrder.Random;
         }
 
+        /// <summary>Sets play once.</summary>
         public void SetPlayOnce()
         {
             SetPlaybackMode(
                 SoundPlaybackMode.Once);
         }
 
+        /// <summary>Sets repeating.</summary>
         public void SetRepeating()
         {
             SetPlaybackMode(
                 SoundPlaybackMode.Repeating);
         }
 
+        /// <summary>Sets looping.</summary>
         public void SetLooping()
         {
             SetPlaybackMode(
                 SoundPlaybackMode.Looping);
         }
 
+        /// <summary>Sets sequential playback.</summary>
         public void SetSequentialPlayback()
         {
             SetPlaybackOrder(
                 SoundPlaybackOrder.Sequential);
         }
 
+        /// <summary>Sets random playback.</summary>
         public void SetRandomPlayback()
         {
             SetPlaybackOrder(
                 SoundPlaybackOrder.Random);
         }
 
+        /// <summary>Normalizes playback settings.</summary>
         public void NormalizePlaybackSettings()
         {
             EnsureNotDisposed();
@@ -2198,6 +2509,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             RaiseEvent(SoundChanged);
         }
 
+        /// <summary>Normalizes playback settings core.</summary>
         private void NormalizePlaybackSettingsCore()
         {
             if (Looping &&
@@ -2231,6 +2543,10 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
         #region Playback Interval System
 
+        /// <summary>Converts display interval to raw.</summary>
+        /// <param name="displayValue">The display value value.</param>
+        /// <returns>The value of <c>decimal.ToUInt32(rawValue)</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: displayValue.</exception>
         public static uint ConvertDisplayIntervalToRaw(
             decimal displayValue)
         {
@@ -2253,6 +2569,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return decimal.ToUInt32(rawValue);
         }
 
+        /// <summary>Converts raw interval to display.</summary>
+        /// <param name="rawValue">The raw value value.</param>
+        /// <returns>The value of <c>rawValue * IntervalDisplayScale</c>.</returns>
         public static decimal ConvertRawIntervalToDisplay(
             uint rawValue)
         {
@@ -2260,6 +2579,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 IntervalDisplayScale;
         }
 
+        /// <summary>Configures interval.</summary>
+        /// <param name="interval">The interval value.</param>
+        /// <param name="intervalVariation">The interval variation value.</param>
         public void ConfigureInterval(
             uint interval,
             uint intervalVariation)
@@ -2270,6 +2592,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 intervalVariation;
         }
 
+        /// <summary>Configures display interval.</summary>
+        /// <param name="interval">The interval value.</param>
+        /// <param name="intervalVariation">The interval variation value.</param>
         public void ConfigureDisplayInterval(
             decimal interval,
             decimal intervalVariation)
@@ -2287,6 +2612,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 rawVariation);
         }
 
+        /// <summary>Resets interval.</summary>
         public void ResetInterval()
         {
             Interval = 0;
@@ -2298,6 +2624,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
         #region Playback Schedule System
 
+        /// <summary>Sets playback times.</summary>
+        /// <param name="playbackTimes">The playback times value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: playbackTimes.</exception>
         public void SetPlaybackTimes(
             SoundPlaybackTimes playbackTimes)
         {
@@ -2314,30 +2643,37 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 (int)playbackTimes);
         }
 
+        /// <summary>Sets play during day.</summary>
         public void SetPlayDuringDay()
         {
             SetPlaybackTimes(
                 SoundPlaybackTimes.Day);
         }
 
+        /// <summary>Sets play during night.</summary>
         public void SetPlayDuringNight()
         {
             SetPlaybackTimes(
                 SoundPlaybackTimes.Night);
         }
 
+        /// <summary>Sets play at all times.</summary>
         public void SetPlayAtAllTimes()
         {
             SetPlaybackTimes(
                 SoundPlaybackTimes.AllTimes);
         }
 
+        /// <summary>Sets play during specific hours.</summary>
         public void SetPlayDuringSpecificHours()
         {
             SetPlaybackTimes(
                 SoundPlaybackTimes.SpecificHours);
         }
 
+        /// <summary>Evaluates the IsValidHour predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="hour">The hour value.</param>
+        /// <returns>The value of <c>hour &gt;= 0 &amp;&amp; hour &lt; HoursPerDay</c>.</returns>
         public static bool IsValidHour(
             int hour)
         {
@@ -2345,6 +2681,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 hour < HoursPerDay;
         }
 
+        /// <summary>Validates hour.</summary>
+        /// <param name="hour">The hour value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: hour.</exception>
         private static void ValidateHour(
             int hour)
         {
@@ -2355,6 +2694,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Evaluates the IsHourEnabled predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="hour">The hour value.</param>
+        /// <returns>The value of <c>(HoursMask &amp; mask) != 0</c>.</returns>
         public bool IsHourEnabled(
             int hour)
         {
@@ -2366,6 +2708,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return (HoursMask & mask) != 0;
         }
 
+        /// <summary>Sets hour enabled.</summary>
+        /// <param name="hour">The hour value.</param>
+        /// <param name="enabled">The enabled value.</param>
         public void SetHourEnabled(
             int hour,
             bool enabled)
@@ -2381,6 +2726,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                     : HoursMask & ~mask;
         }
 
+        /// <summary>Performs the enable hour operation.</summary>
+        /// <param name="hour">The hour value.</param>
         public void EnableHour(
             int hour)
         {
@@ -2389,6 +2736,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 true);
         }
 
+        /// <summary>Performs the disable hour operation.</summary>
+        /// <param name="hour">The hour value.</param>
         public void DisableHour(
             int hour)
         {
@@ -2397,6 +2746,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 false);
         }
 
+        /// <summary>Performs the toggle hour operation.</summary>
+        /// <param name="hour">The hour value.</param>
         public void ToggleHour(
             int hour)
         {
@@ -2405,16 +2756,19 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 !IsHourEnabled(hour));
         }
 
+        /// <summary>Performs the enable all hours operation.</summary>
         public void EnableAllHours()
         {
             HoursMask = AllHoursMask;
         }
 
+        /// <summary>Performs the disable all hours operation.</summary>
         public void DisableAllHours()
         {
             HoursMask = 0;
         }
 
+        /// <summary>Performs the invert hours operation.</summary>
         public void InvertHours()
         {
             HoursMask =
@@ -2422,6 +2776,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 AllHoursMask;
         }
 
+        /// <summary>Gets enabled hours.</summary>
+        /// <returns>The value of <c>hours.ToArray()</c>.</returns>
         public int[] GetEnabledHours()
         {
             List<int> hours =
@@ -2441,6 +2797,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return hours.ToArray();
         }
 
+        /// <summary>Gets disabled hours.</summary>
+        /// <returns>The value of <c>hours.ToArray()</c>.</returns>
         public int[] GetDisabledHours()
         {
             List<int> hours =
@@ -2460,6 +2818,10 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return hours.ToArray();
         }
 
+        /// <summary>Creates hours mask.</summary>
+        /// <param name="hours">The hours value.</param>
+        /// <returns>The value of <c>mask</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: hours.</exception>
         public static uint CreateHoursMask(
             IEnumerable<int> hours)
         {
@@ -2481,6 +2843,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return mask;
         }
 
+        /// <summary>Sets enabled hours.</summary>
+        /// <param name="hours">The hours value.</param>
         public void SetEnabledHours(
             IEnumerable<int> hours)
         {
@@ -2488,6 +2852,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 CreateHoursMask(hours);
         }
 
+        /// <summary>Configures specific hours.</summary>
+        /// <param name="hours">The hours value.</param>
         public void ConfigureSpecificHours(
             IEnumerable<int> hours)
         {
@@ -2499,6 +2865,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             SetPlayDuringSpecificHours();
         }
 
+        /// <summary>Configures hour range.</summary>
+        /// <param name="startHour">The start hour value.</param>
+        /// <param name="endHour">The end hour value.</param>
         public void ConfigureHourRange(
             int startHour,
             int endHour)
@@ -2530,6 +2899,10 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             SetPlayDuringSpecificHours();
         }
 
+        /// <summary>Evaluates the IsScheduledToPlay predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="hour">The hour value.</param>
+        /// <param name="isDaytime">The is daytime value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool IsScheduledToPlay(
             int hour,
             bool isDaytime)
@@ -2569,6 +2942,10 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
         #region Sound Reference Validation
 
+        /// <summary>Evaluates the IsValidResRef predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <param name="allowEmpty">The allow empty value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool IsValidResRef(
             string resourceReference,
             bool allowEmpty)
@@ -2610,6 +2987,10 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return true;
         }
 
+        /// <summary>Normalizes sound reference.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <returns>The value of <c>value</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: A sound resource reference is required.; resourceReference.</exception>
         public static string NormalizeSoundReference(
             string resourceReference)
         {
@@ -2651,6 +3032,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
         #region Sound List Management
 
+        /// <summary>Gets sound.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>_sounds[index]</c>.</returns>
         public string GetSound(
             int index)
         {
@@ -2661,6 +3045,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return _sounds[index];
         }
 
+        /// <summary>Gets sounds.</summary>
+        /// <returns>The value of <c>_sounds.ToArray()</c>.</returns>
         public string[] GetSounds()
         {
             EnsureNotDisposed();
@@ -2668,6 +3054,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return _sounds.ToArray();
         }
 
+        /// <summary>Gets sound file name.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>GetSound(index) + &quot;.wav&quot;</c>.</returns>
         public string GetSoundFileName(
             int index)
         {
@@ -2675,6 +3064,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 ".wav";
         }
 
+        /// <summary>Performs the index of sound operation.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int IndexOfSound(
             string resourceReference)
         {
@@ -2701,6 +3093,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return -1;
         }
 
+        /// <summary>Evaluates the ContainsSound predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <returns>The value of <c>IndexOfSound( resourceReference) &gt;= 0</c>.</returns>
         public bool ContainsSound(
             string resourceReference)
         {
@@ -2708,6 +3103,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 resourceReference) >= 0;
         }
 
+        /// <summary>Performs the count sound occurrences operation.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <returns>The value of <c>count</c>.</returns>
         public int CountSoundOccurrences(
             string resourceReference)
         {
@@ -2733,6 +3131,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return count;
         }
 
+        /// <summary>Adds sound.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <returns>The value of <c>index</c>.</returns>
         public int AddSound(
             string resourceReference)
         {
@@ -2751,6 +3152,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return index;
         }
 
+        /// <summary>Attempts to add sound.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TryAddSound(
             string resourceReference)
         {
@@ -2776,6 +3180,10 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return true;
         }
 
+        /// <summary>Adds sounds.</summary>
+        /// <param name="resourceReferences">The resource references value.</param>
+        /// <returns>The value of <c>pendingSounds.Count</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: resourceReferences.</exception>
         public int AddSounds(
             IEnumerable<string> resourceReferences)
         {
@@ -2810,6 +3218,10 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return pendingSounds.Count;
         }
 
+        /// <summary>Inserts sound.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: index.</exception>
         public void InsertSound(
             int index,
             string resourceReference)
@@ -2831,6 +3243,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             NotifySoundListChanged();
         }
 
+        /// <summary>Replaces sound.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="resourceReference">The resource reference value.</param>
         public void ReplaceSound(
             int index,
             string resourceReference)
@@ -2856,6 +3271,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             NotifySoundListChanged();
         }
 
+        /// <summary>Sets sounds.</summary>
+        /// <param name="resourceReferences">The resource references value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: resourceReferences.</exception>
         public void SetSounds(
             IEnumerable<string> resourceReferences)
         {
@@ -2887,6 +3305,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             NotifySoundListChanged();
         }
 
+        /// <summary>Removes sound at.</summary>
+        /// <param name="index">The index value.</param>
         public void RemoveSoundAt(
             int index)
         {
@@ -2899,6 +3319,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             NotifySoundListChanged();
         }
 
+        /// <summary>Removes sound.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool RemoveSound(
             string resourceReference)
         {
@@ -2916,6 +3339,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return true;
         }
 
+        /// <summary>Removes all occurrences.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int RemoveAllOccurrences(
             string resourceReference)
         {
@@ -2943,6 +3369,10 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return removed;
         }
 
+        /// <summary>Removes sounds.</summary>
+        /// <param name="indices">The indices value.</param>
+        /// <returns>The value of <c>orderedIndices.Count</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: indices.</exception>
         public int RemoveSounds(
             IEnumerable<int> indices)
         {
@@ -2985,6 +3415,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return orderedIndices.Count;
         }
 
+        /// <summary>Clears sounds.</summary>
         public void ClearSounds()
         {
             EnsureNotDisposed();
@@ -2999,6 +3430,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             NotifySoundListChanged();
         }
 
+        /// <summary>Gets unique sounds.</summary>
+        /// <returns>The value of <c>result.ToArray()</c>.</returns>
         public string[] GetUniqueSounds()
         {
             EnsureNotDisposed();
@@ -3021,6 +3454,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return result.ToArray();
         }
 
+        /// <summary>Removes duplicate sounds.</summary>
+        /// <returns>The value of <c>removed</c>.</returns>
         public int RemoveDuplicateSounds()
         {
             EnsureNotDisposed();
@@ -3045,6 +3480,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return removed;
         }
 
+        /// <summary>Validates sound index.</summary>
+        /// <param name="index">The index value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: index.</exception>
         private void ValidateSoundIndex(
             int index)
         {
@@ -3056,6 +3494,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Performs the notify sound list changed operation.</summary>
         private void NotifySoundListChanged()
         {
             NormalizePlaybackSettingsCore();
@@ -3069,6 +3508,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
         #region Sound Ordering System
 
+        /// <summary>Evaluates the CanMoveSoundUp predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>index &gt; 0 &amp;&amp; index &lt; _sounds.Count</c>.</returns>
         public bool CanMoveSoundUp(
             int index)
         {
@@ -3076,6 +3518,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 index < _sounds.Count;
         }
 
+        /// <summary>Evaluates the CanMoveSoundDown predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>index &gt;= 0 &amp;&amp; index &lt; _sounds.Count - 1</c>.</returns>
         public bool CanMoveSoundDown(
             int index)
         {
@@ -3083,6 +3528,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 index < _sounds.Count - 1;
         }
 
+        /// <summary>Moves sound up.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool MoveSoundUp(
             int index)
         {
@@ -3100,6 +3548,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return true;
         }
 
+        /// <summary>Moves sound down.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool MoveSoundDown(
             int index)
         {
@@ -3117,6 +3568,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return true;
         }
 
+        /// <summary>Moves sound.</summary>
+        /// <param name="sourceIndex">The source index value.</param>
+        /// <param name="destinationIndex">The destination index value.</param>
         public void MoveSound(
             int sourceIndex,
             int destinationIndex)
@@ -3144,6 +3598,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             NotifySoundListChanged();
         }
 
+        /// <summary>Moves sound to top.</summary>
+        /// <param name="index">The index value.</param>
         public void MoveSoundToTop(
             int index)
         {
@@ -3152,6 +3608,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 0);
         }
 
+        /// <summary>Moves sound to bottom.</summary>
+        /// <param name="index">The index value.</param>
         public void MoveSoundToBottom(
             int index)
         {
@@ -3160,6 +3618,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 _sounds.Count - 1);
         }
 
+        /// <summary>Performs the swap sounds operation.</summary>
+        /// <param name="firstIndex">The first index value.</param>
+        /// <param name="secondIndex">The second index value.</param>
         public void SwapSounds(
             int firstIndex,
             int secondIndex)
@@ -3187,6 +3648,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             NotifySoundListChanged();
         }
 
+        /// <summary>Performs the reverse sounds operation.</summary>
         public void ReverseSounds()
         {
             EnsureNotDisposed();
@@ -3196,6 +3658,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             NotifySoundListChanged();
         }
 
+        /// <summary>Sorts sounds.</summary>
         public void SortSounds()
         {
             EnsureNotDisposed();
@@ -3206,6 +3669,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             NotifySoundListChanged();
         }
 
+        /// <summary>Performs the shuffle sounds operation.</summary>
+        /// <param name="random">The random value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: random.</exception>
         public void ShuffleSounds(
             System.Random random)
         {
@@ -3242,6 +3708,11 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
         #region Resource Directory System
 
+        /// <summary>Configures resource directories.</summary>
+        /// <param name="gameDirectory">The root directory of the selected game installation.</param>
+        /// <param name="projectPath">The project path value.</param>
+        /// <param name="useOverrideFiles">The use override files value.</param>
+        /// <exception cref="DirectoryNotFoundException">An explicit validation or operation check in this member fails.</exception>
         public void ConfigureResourceDirectories(
             string gameDirectory,
             string projectPath,
@@ -3280,6 +3751,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             _useOverrideFiles = useOverrideFiles;
         }
 
+        /// <summary>Gets sound search directories.</summary>
+        /// <returns>The value of <c>directories.ToArray()</c>.</returns>
         public string[] GetSoundSearchDirectories()
         {
             EnsureNotDisposed();
@@ -3326,6 +3799,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return directories.ToArray();
         }
 
+        /// <summary>Finds loose sound file.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string FindLooseSoundFile(
             string resourceReference)
         {
@@ -3352,6 +3828,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return string.Empty;
         }
 
+        /// <summary>Performs the loose sound file exists operation.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <returns>The value of <c>!string.IsNullOrEmpty( FindLooseSoundFile( resourceReference))</c>.</returns>
         public bool LooseSoundFileExists(
             string resourceReference)
         {
@@ -3360,6 +3839,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                     resourceReference));
         }
 
+        /// <summary>Gets available loose sounds.</summary>
+        /// <returns>The value of <c>result</c>.</returns>
         public string[] GetAvailableLooseSounds()
         {
             EnsureNotDisposed();
@@ -3411,6 +3892,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return result;
         }
 
+        /// <summary>Gets missing loose sounds.</summary>
+        /// <returns>The value of <c>missingSounds.ToArray()</c>.</returns>
         public string[] GetMissingLooseSounds()
         {
             EnsureNotDisposed();
@@ -3435,6 +3918,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
         #region Preview Player Management
 
+        /// <summary>Performs the attach preview player operation.</summary>
+        /// <param name="previewPlayer">The preview player value.</param>
         public void AttachPreviewPlayer(
             ISoundPreviewPlayer previewPlayer)
         {
@@ -3443,6 +3928,10 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 false);
         }
 
+        /// <summary>Performs the attach preview player operation.</summary>
+        /// <param name="previewPlayer">The preview player value.</param>
+        /// <param name="takeOwnership">The take ownership value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: previewPlayer.</exception>
         public void AttachPreviewPlayer(
             ISoundPreviewPlayer previewPlayer,
             bool takeOwnership)
@@ -3476,6 +3965,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 PreviewPlayerStoppedPlaying;
         }
 
+        /// <summary>Performs the detach preview player operation.</summary>
         public void DetachPreviewPlayer()
         {
             EnsureNotDisposed();
@@ -3483,6 +3973,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             ReleasePreviewPlayer();
         }
 
+        /// <summary>Releases preview player.</summary>
         private void ReleasePreviewPlayer()
         {
             ISoundPreviewPlayer player =
@@ -3509,6 +4000,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Performs the preview player stopped playing operation.</summary>
+        /// <param name="sender">The object that raised the event.</param>
+        /// <param name="e">The e value.</param>
         private void PreviewPlayerStoppedPlaying(
             object sender,
             EventArgs e)
@@ -3522,6 +4016,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Checks preview player.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No sound preview player has been attached..</exception>
         private void EnsurePreviewPlayer()
         {
             EnsureNotDisposed();
@@ -3537,6 +4033,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
         #region Preview Playback System
 
+        /// <summary>Performs the play sound operation.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <returns>The value of <c>PlaySound( resourceReference, false)</c>.</returns>
         public bool PlaySound(
             string resourceReference)
         {
@@ -3545,6 +4044,10 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 false);
         }
 
+        /// <summary>Performs the play sound operation.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <param name="looping">The looping value.</param>
+        /// <returns>The value of <c>started</c>.</returns>
         public bool PlaySound(
             string resourceReference,
             bool looping)
@@ -3571,6 +4074,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return started;
         }
 
+        /// <summary>Performs the play sound operation.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>PlaySound( GetSound(index), false)</c>.</returns>
         public bool PlaySound(
             int index)
         {
@@ -3579,6 +4085,10 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 false);
         }
 
+        /// <summary>Performs the play sound operation.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="looping">The looping value.</param>
+        /// <returns>The value of <c>PlaySound( GetSound(index), looping)</c>.</returns>
         public bool PlaySound(
             int index,
             bool looping)
@@ -3588,6 +4098,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 looping);
         }
 
+        /// <summary>Performs the play first sound operation.</summary>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool PlayFirstSound()
         {
             if (!HasSounds)
@@ -3598,6 +4110,10 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return PlaySound(0);
         }
 
+        /// <summary>Performs the play random sound operation.</summary>
+        /// <param name="random">The random value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: random.</exception>
         public bool PlayRandomSound(
             System.Random random)
         {
@@ -3618,6 +4134,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 random.Next(SoundCount));
         }
 
+        /// <summary>Stops sound.</summary>
         public void StopSound()
         {
             EnsureNotDisposed();
@@ -3628,6 +4145,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Performs the pause sound operation.</summary>
         public void PauseSound()
         {
             EnsurePreviewPlayer();
@@ -3650,6 +4168,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Performs the resume sound operation.</summary>
         public void ResumeSound()
         {
             EnsurePreviewPlayer();
@@ -3668,6 +4187,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Performs the restart sound operation.</summary>
         public void RestartSound()
         {
             EnsurePreviewPlayer();
@@ -3690,6 +4210,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Performs the seek sound operation.</summary>
+        /// <param name="position">The position value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: position.</exception>
         public void SeekSound(
             TimeSpan position)
         {
@@ -3705,6 +4228,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             _previewPlayer.Seek(position);
         }
 
+        /// <summary>Performs the seek sound percentage operation.</summary>
+        /// <param name="percentage">The percentage value.</param>
         public void SeekSoundPercentage(
             double percentage)
         {
@@ -3724,16 +4249,21 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                     milliseconds));
         }
 
+        /// <summary>Evaluates the IsSoundPlaying predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <returns>The value of <c>IsPreviewPlaying</c>.</returns>
         public bool IsSoundPlaying()
         {
             return IsPreviewPlaying;
         }
 
+        /// <summary>Evaluates the IsSoundPaused predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <returns>The value of <c>IsPreviewPaused</c>.</returns>
         public bool IsSoundPaused()
         {
             return IsPreviewPaused;
         }
 
+        /// <summary>Applies template preview volume.</summary>
         public void ApplyTemplatePreviewVolume()
         {
             PreviewVolume =
@@ -3745,6 +4275,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                         (float)MaximumVolume));
         }
 
+        /// <summary>Formats playback time.</summary>
+        /// <param name="time">The time value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string FormatPlaybackTime(
             TimeSpan time)
         {
@@ -3768,6 +4301,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
         #region Change Tracking System
 
+        /// <summary>Performs the capture original values operation.</summary>
         private void CaptureOriginalValues()
         {
             _originalValues.Clear();
@@ -3789,6 +4323,10 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             _nameModified = false;
         }
 
+        /// <summary>Evaluates the IsFieldModified predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: Unknown sound field..</exception>
         public bool IsFieldModified(
             string fieldName)
         {
@@ -3830,6 +4368,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 originalValue);
         }
 
+        /// <summary>Gets modified fields.</summary>
+        /// <returns>The value of <c>fields.ToArray()</c>.</returns>
         public string[] GetModifiedFields()
         {
             EnsureNotDisposed();
@@ -3856,6 +4396,10 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return fields.ToArray();
         }
 
+        /// <summary>Gets original field value.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The resulting <c>object</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: Unknown sound field..</exception>
         public object GetOriginalFieldValue(
             string fieldName)
         {
@@ -3880,6 +4424,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return value;
         }
 
+        /// <summary>Gets original sounds.</summary>
+        /// <returns>The value of <c>_originalSounds.ToArray()</c>.</returns>
         public string[] GetOriginalSounds()
         {
             EnsureNotDisposed();
@@ -3887,6 +4433,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return _originalSounds.ToArray();
         }
 
+        /// <summary>Resets field.</summary>
+        /// <param name="fieldName">The field name value.</param>
         public void ResetField(
             string fieldName)
         {
@@ -3913,6 +4461,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             RaiseEvent(SoundChanged);
         }
 
+        /// <summary>Resets sound list.</summary>
         public void ResetSoundList()
         {
             EnsureNotDisposed();
@@ -3925,6 +4474,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             NotifySoundListChanged();
         }
 
+        /// <summary>Resets changes.</summary>
         public void ResetChanges()
         {
             EnsureNotDisposed();
@@ -3956,6 +4506,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             RaiseEvent(SoundChanged);
         }
 
+        /// <summary>Cancels changes.</summary>
         public void CancelChanges()
         {
             ResetChanges();
@@ -3965,6 +4516,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
         #region Validation System
 
+        /// <summary>Evaluates the IsFiniteSingle predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The value of <c>!float.IsNaN(value) &amp;&amp; !float.IsInfinity(value)</c>.</returns>
         private static bool IsFiniteSingle(
             float value)
         {
@@ -3972,6 +4526,10 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 !float.IsInfinity(value);
         }
 
+        /// <summary>Validates finite single.</summary>
+        /// <param name="value">The value value.</param>
+        /// <param name="parameterName">The parameter name value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit validation or operation check in this member fails.</exception>
         private static void ValidateFiniteSingle(
             float value,
             string parameterName)
@@ -3983,6 +4541,10 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Validates non negative single.</summary>
+        /// <param name="value">The value value.</param>
+        /// <param name="parameterName">The parameter name value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit validation or operation check in this member fails.</exception>
         private static void ValidateNonNegativeSingle(
             float value,
             string parameterName)
@@ -3995,6 +4557,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Gets validation errors.</summary>
+        /// <returns>The value of <c>errors</c>.</returns>
         public List<string> GetValidationErrors()
         {
             EnsureNotDisposed();
@@ -4151,6 +4715,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return errors;
         }
 
+        /// <summary>Gets validation warnings.</summary>
+        /// <returns>The value of <c>warnings</c>.</returns>
         public List<string> GetValidationWarnings()
         {
             EnsureNotDisposed();
@@ -4228,11 +4794,15 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return warnings;
         }
 
+        /// <summary>Validates sound.</summary>
+        /// <returns>The value of <c>GetValidationErrors().Count == 0</c>.</returns>
         public bool ValidateSound()
         {
             return GetValidationErrors().Count == 0;
         }
 
+        /// <summary>Validates the current object.</summary>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public void Validate()
         {
             List<string> errors =
@@ -4249,6 +4819,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                     errors.ToArray()));
         }
 
+        /// <summary>Gets validation information.</summary>
+        /// <returns>The value of <c>information.ToString()</c>.</returns>
         public string GetValidationInformation()
         {
             StringBuilder information =
@@ -4283,6 +4855,10 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
         #region GFF Field System
 
+        /// <summary>Writes field.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <param name="fieldType">The field type value.</param>
+        /// <param name="value">The value value.</param>
         private void WriteField(
             string fieldName,
             int fieldType,
@@ -4305,6 +4881,10 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 value);
         }
 
+        /// <summary>Writes modified field.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <param name="fieldType">The field type value.</param>
+        /// <param name="value">The value value.</param>
         private void WriteModifiedField(
             string fieldName,
             int fieldType,
@@ -4320,6 +4900,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Writes boolean field.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <param name="value">The value value.</param>
         private void WriteBooleanField(
             string fieldName,
             bool value)
@@ -4330,6 +4913,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 (byte)(value ? 1 : 0));
         }
 
+        /// <summary>Evaluates the HasGFFField predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The value of <c>_uts.VerifyNodeExists( fieldName)</c>.</returns>
         public bool HasGFFField(
             string fieldName)
         {
@@ -4339,6 +4925,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 fieldName);
         }
 
+        /// <summary>Writes sound list.</summary>
         private void WriteSoundList()
         {
             bool listExists =
@@ -4386,6 +4973,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
         #region GFF Synchronization System
 
+        /// <summary>Sets gff node values.</summary>
         private void SetGFFNodeValues()
         {
             EnsureNotDisposed();
@@ -4513,6 +5101,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             WriteSoundList();
         }
 
+        /// <summary>Applies changes.</summary>
         public void ApplyChanges()
         {
             SetGFFNodeValues();
@@ -4524,6 +5113,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             RaiseEvent(SoundChanged);
         }
 
+        /// <summary>Builds resource.</summary>
+        /// <returns>The value of <c>_uts</c>.</returns>
         public clsUTS BuildResource()
         {
             ApplyChanges();
@@ -4535,6 +5126,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
         #region File Configuration System
 
+        /// <summary>Sets editing file path.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: An editing file path is required..</exception>
         public void SetEditingFilePath(
             string filePath)
         {
@@ -4553,6 +5147,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             RaiseEvent(SoundChanged);
         }
 
+        /// <summary>Sets direct edit mode.</summary>
+        /// <param name="enabled">The enabled value.</param>
+        /// <exception cref="InvalidOperationException">An explicit check fails: Direct editing requires a file path..</exception>
         public void SetDirectEditMode(
             bool enabled)
         {
@@ -4570,6 +5167,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             RaiseEvent(SoundChanged);
         }
 
+        /// <summary>Sets direct edit mode.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void SetDirectEditMode(
             string filePath)
         {
@@ -4579,6 +5178,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             SetDirectEditMode(true);
         }
 
+        /// <summary>Clears editing file path.</summary>
         public void ClearEditingFilePath()
         {
             EnsureNotDisposed();
@@ -4595,6 +5195,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
         #region Saving System
 
+        /// <summary>Saves the current object.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No output file path has been specified..</exception>
         public void Save()
         {
             EnsureNotDisposed();
@@ -4610,6 +5212,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 true);
         }
 
+        /// <summary>Saves the current object.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void Save(
             string filePath)
         {
@@ -4618,6 +5222,10 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 true);
         }
 
+        /// <summary>Saves the current object.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced.</param>
+        /// <exception cref="IOException">An explicit check fails: The output file already exists..</exception>
         public void Save(
             string filePath,
             bool overwrite)
@@ -4686,6 +5294,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             RaiseEvent(SoundChanged);
         }
 
+        /// <summary>Saves as.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void SaveAs(
             string filePath)
         {
@@ -4694,6 +5304,9 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 false);
         }
 
+        /// <summary>Saves as.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced.</param>
         public void SaveAs(
             string filePath,
             bool overwrite)
@@ -4703,6 +5316,11 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 overwrite);
         }
 
+        /// <summary>Saves to directory.</summary>
+        /// <param name="directory">The directory value.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced.</param>
+        /// <returns>The value of <c>_editingFilePath</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: An output directory is required..</exception>
         public string SaveToDirectory(
             string directory,
             bool overwrite)
@@ -4728,6 +5346,13 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return _editingFilePath;
         }
 
+        /// <summary>Validates output path.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced.</param>
+        /// <returns>The value of <c>fullPath</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: An output file path is required.; The output file must use the UTS extension..</exception>
+        /// <exception cref="DirectoryNotFoundException">An explicit validation or operation check in this member fails.</exception>
+        /// <exception cref="IOException">An explicit check fails: The output path is a directory.; The output file already exists..</exception>
         private static string ValidateOutputPath(
             string filePath,
             bool overwrite)
@@ -4782,12 +5407,17 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
         #region Information System
 
+        /// <summary>Gets editor title.</summary>
+        /// <returns>The value of <c>&quot;Sound Editor - KotOR &quot; + (IsKotor1 ? &quot;I&quot; : &quot;II&quot;)</c>.</returns>
         public string GetEditorTitle()
         {
             return "Sound Editor - KotOR " +
                 (IsKotor1 ? "I" : "II");
         }
 
+        /// <summary>Gets editor title.</summary>
+        /// <param name="name">The name value.</param>
+        /// <returns>The value of <c>&quot;Sound Editor - &quot; + (name ?? string.Empty)</c>.</returns>
         public string GetEditorTitle(
             string name)
         {
@@ -4795,6 +5425,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 (name ?? string.Empty);
         }
 
+        /// <summary>Gets sound list information.</summary>
+        /// <returns>The value of <c>information.ToString()</c>.</returns>
         public string GetSoundListInformation()
         {
             EnsureNotDisposed();
@@ -4820,6 +5452,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return information.ToString();
         }
 
+        /// <summary>Gets position information.</summary>
+        /// <returns>The value of <c>information.ToString()</c>.</returns>
         public string GetPositionInformation()
         {
             StringBuilder information =
@@ -4860,6 +5494,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return information.ToString();
         }
 
+        /// <summary>Gets playback information.</summary>
+        /// <returns>The value of <c>information.ToString()</c>.</returns>
         public string GetPlaybackInformation()
         {
             StringBuilder information =
@@ -4904,6 +5540,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return information.ToString();
         }
 
+        /// <summary>Gets schedule information.</summary>
+        /// <returns>The value of <c>information.ToString()</c>.</returns>
         public string GetScheduleInformation()
         {
             StringBuilder information =
@@ -4937,6 +5575,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return information.ToString();
         }
 
+        /// <summary>Gets preview information.</summary>
+        /// <returns>The value of <c>information.ToString()</c>.</returns>
         public string GetPreviewInformation()
         {
             EnsureNotDisposed();
@@ -4981,6 +5621,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return information.ToString();
         }
 
+        /// <summary>Gets sound information.</summary>
+        /// <returns>The value of <c>information.ToString()</c>.</returns>
         public string GetSoundInformation()
         {
             StringBuilder information =
@@ -5029,6 +5671,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return information.ToString();
         }
 
+        /// <summary>Gets information.</summary>
+        /// <returns>The value of <c>information.ToString()</c>.</returns>
         public string GetInformation()
         {
             EnsureNotDisposed();
@@ -5072,6 +5716,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return information.ToString();
         }
 
+        /// <summary>Gets gff information.</summary>
+        /// <returns>The value of <c>_uts.ToString()</c>.</returns>
         public string GetGFFInformation()
         {
             EnsureNotDisposed();
@@ -5079,6 +5725,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             return _uts.ToString();
         }
 
+        /// <summary>Exports information.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
         public void ExportInformation(
             string outputPath)
         {
@@ -5088,6 +5736,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 Encoding.UTF8);
         }
 
+        /// <summary>Exports gff information.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
         public void ExportGFFInformation(
             string outputPath)
         {
@@ -5097,6 +5747,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 Encoding.UTF8);
         }
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>GetInformation()</c>.</returns>
         public override string ToString()
         {
             return GetInformation();
@@ -5106,6 +5758,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
         #region Event System
 
+        /// <summary>Performs the raise event operation.</summary>
+        /// <param name="handler">The handler value.</param>
         private void RaiseEvent(
             EventHandler handler)
         {
@@ -5121,6 +5775,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
         #region Disposal System
 
+        /// <summary>Checks not disposed.</summary>
+        /// <exception cref="ObjectDisposedException">An explicit validation or operation check in this member fails.</exception>
         private void EnsureNotDisposed()
         {
             if (_isDisposed)
@@ -5130,6 +5786,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Releases this object's resources and updates its disposed state.</summary>
         public void Dispose()
         {
             if (_isDisposed)
@@ -5173,27 +5830,36 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
         #region SoundSystem Preview Adapter
 
+        /// <summary>Provides sound system preview adapter functionality in the Odyssey.Classes.Systems.Editor.Sounds namespace.</summary>
         private sealed class SoundSystemPreviewAdapter :
             ISoundPreviewPlayer
         {
             #region Backing Fields
 
+            /// <summary>Stores the player.</summary>
             private readonly clsAnimationSoundPlayer _player;
 
+            /// <summary>Stores the owns player.</summary>
             private readonly bool _ownsPlayer;
 
+            /// <summary>Stores the is disposed.</summary>
             private bool _isDisposed;
 
             #endregion
 
             #region Events
 
+            /// <summary>Notifies subscribers about the stopped playing.</summary>
             public event EventHandler StoppedPlaying;
 
             #endregion
 
             #region Constructors
 
+            /// <summary>Initializes a new instance of <c>SoundSystemPreviewAdapter</c>.</summary>
+            /// <param name="player">The player value.</param>
+            /// <param name="ownsPlayer">The owns player value.</param>
+            /// <exception cref="ArgumentNullException">An explicit check fails: player.</exception>
             public SoundSystemPreviewAdapter(
                 clsAnimationSoundPlayer player,
                 bool ownsPlayer)
@@ -5214,6 +5880,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
             #region Playback Properties
 
+            /// <summary>Gets whether the playing condition holds. Detailed conditions are not yet documented.</summary>
             public bool IsPlaying
             {
                 get
@@ -5224,6 +5891,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 }
             }
 
+            /// <summary>Gets whether the paused condition holds. Detailed conditions are not yet documented.</summary>
             public bool IsPaused
             {
                 get
@@ -5234,6 +5902,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 }
             }
 
+            /// <summary>Gets the current sound.</summary>
             public string CurrentSound
             {
                 get
@@ -5245,6 +5914,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 }
             }
 
+            /// <summary>Gets or sets the volume.</summary>
             public float Volume
             {
                 get
@@ -5262,6 +5932,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 }
             }
 
+            /// <summary>Gets the position.</summary>
             public TimeSpan Position
             {
                 get
@@ -5272,6 +5943,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 }
             }
 
+            /// <summary>Gets the duration.</summary>
             public TimeSpan Duration
             {
                 get
@@ -5286,6 +5958,11 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
             #region Playback System
 
+            /// <summary>Performs the play operation.</summary>
+            /// <param name="resourceReference">The resource reference value.</param>
+            /// <param name="kotorVersionIndex">The kotor version index value.</param>
+            /// <param name="looping">The looping value.</param>
+            /// <returns>The value of <c>_player.PlayResRef( resourceReference, kotorVersionIndex, looping)</c>.</returns>
             public bool Play(
                 string resourceReference,
                 int kotorVersionIndex,
@@ -5299,6 +5976,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                     looping);
             }
 
+            /// <summary>Stops the current object.</summary>
             public void Stop()
             {
                 EnsureNotDisposed();
@@ -5306,6 +5984,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 _player.StopSound();
             }
 
+            /// <summary>Performs the pause operation.</summary>
             public void Pause()
             {
                 EnsureNotDisposed();
@@ -5313,6 +5992,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 _player.Pause();
             }
 
+            /// <summary>Performs the resume operation.</summary>
             public void Resume()
             {
                 EnsureNotDisposed();
@@ -5320,6 +6000,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 _player.Resume();
             }
 
+            /// <summary>Performs the seek operation.</summary>
+            /// <param name="position">The position value.</param>
             public void Seek(TimeSpan position)
             {
                 EnsureNotDisposed();
@@ -5331,6 +6013,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
             #region Event System
 
+            /// <summary>Performs the on stopped playing operation.</summary>
             private void OnStoppedPlaying()
             {
                 if (_isDisposed)
@@ -5350,6 +6033,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
             #region Disposal System
 
+            /// <summary>Checks not disposed.</summary>
+            /// <exception cref="ObjectDisposedException">An explicit validation or operation check in this member fails.</exception>
             private void EnsureNotDisposed()
             {
                 if (_isDisposed)
@@ -5359,6 +6044,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 }
             }
 
+            /// <summary>Releases this object's resources and updates its disposed state.</summary>
             public void Dispose()
             {
                 if (_isDisposed)
@@ -5392,6 +6078,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
 
         #region SoundSystem Integration
 
+        /// <summary>Initializes preview player.</summary>
+        /// <param name="gameDirectory">The root directory of the selected game installation.</param>
         public void InitializePreviewPlayer(
             string gameDirectory)
         {
@@ -5400,6 +6088,11 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 true);
         }
 
+        /// <summary>Initializes preview player.</summary>
+        /// <param name="gameDirectory">The root directory of the selected game installation.</param>
+        /// <param name="useOverrideFiles">The use override files value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A game directory is required..</exception>
+        /// <exception cref="DirectoryNotFoundException">An explicit validation or operation check in this member fails.</exception>
         public void InitializePreviewPlayer(
             string gameDirectory,
             bool useOverrideFiles)
@@ -5464,6 +6157,8 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Performs the attach sound system player operation.</summary>
+        /// <param name="player">The player value.</param>
         public void AttachSoundSystemPlayer(
             clsAnimationSoundPlayer player)
         {
@@ -5472,6 +6167,10 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
                 false);
         }
 
+        /// <summary>Performs the attach sound system player operation.</summary>
+        /// <param name="player">The player value.</param>
+        /// <param name="takeOwnership">The take ownership value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: player.</exception>
         public void AttachSoundSystemPlayer(
             clsAnimationSoundPlayer player,
             bool takeOwnership)
@@ -5503,6 +6202,7 @@ namespace Odyssey.Classes.Systems.Editor.Sounds
             }
         }
 
+        /// <summary>Performs the shutdown preview player operation.</summary>
         public void ShutdownPreviewPlayer()
         {
             EnsureNotDisposed();

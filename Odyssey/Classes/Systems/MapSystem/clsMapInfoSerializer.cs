@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsMapInfoSerializer.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 using System.Text;
 using System.Xml;
@@ -15,6 +23,7 @@ namespace Odyssey.Classes.Systems.MapSystem
     {
         #region Constants
 
+        /// <summary>Stores the maximum document characters.</summary>
         private const long MaximumDocumentCharacters =
             16L * 1024L * 1024L;
 
@@ -22,6 +31,11 @@ namespace Odyssey.Classes.Systems.MapSystem
 
         #region File Serialisation
 
+        /// <summary>Validates and saves map metadata as XML through a temporary file in the output directory.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload's overwrite behaviour before using an existing file.</param>
+        /// <param name="mapInfo">The map info value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: An output file path is required..</exception>
+        /// <remarks>Creates the directory if needed and replaces an existing destination. The temporary file is flushed before replacement and removed on failure when possible. This is an XML writer, not a legacy BFD writer.</remarks>
         public static void Save(
             string outputPath,
             MapInfo mapInfo)
@@ -83,6 +97,12 @@ namespace Odyssey.Classes.Systems.MapSystem
             }
         }
 
+        /// <summary>Validates and writes map metadata as indented UTF-8 XML.</summary>
+        /// <param name="stream">Non-null writable destination stream. Remains open after serialization.</param>
+        /// <param name="mapInfo">The map info value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: stream.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The stream must be writable..</exception>
+        /// <remarks>The caller's stream remains open. Requires a writable stream; writes at its current position.</remarks>
         public static void Save(
             Stream stream,
             MapInfo mapInfo)
@@ -123,6 +143,11 @@ namespace Odyssey.Classes.Systems.MapSystem
 
         #region File Deserialisation
 
+        /// <summary>Loads and validates an XML map database from a file.</summary>
+        /// <param name="filepath">The file-system path used by this operation.</param>
+        /// <returns>The validated map metadata.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: A map database file path is required..</exception>
+        /// <remarks>This overload is XML-only. Use clsMapInfoStatus.ReadMapInfoFile for XML/BFD compatibility. The file is closed before returning.</remarks>
         public static MapInfo Load(string filepath)
         {
             if (string.IsNullOrWhiteSpace(filepath))
@@ -142,6 +167,12 @@ namespace Odyssey.Classes.Systems.MapSystem
             }
         }
 
+        /// <summary>Loads and validates XML map metadata from the current stream position.</summary>
+        /// <param name="stream">Non-null readable XML input stream. Remains open; its position advances during parsing.</param>
+        /// <returns>The validated map metadata.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: stream.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The stream must be readable..</exception>
+        /// <remarks>Leaves the stream open, prohibits DTDs, disables the XML resolver and limits document characters. Does not support BFD input.</remarks>
         public static MapInfo Load(Stream stream)
         {
             if (stream == null)
@@ -190,6 +221,9 @@ namespace Odyssey.Classes.Systems.MapSystem
 
         #region Binary Array Serialisation
 
+        /// <summary>Performs the to byte array operation.</summary>
+        /// <param name="mapInfo">The map info value.</param>
+        /// <returns>The value of <c>stream.ToArray()</c>.</returns>
         public static byte[] ToByteArray(MapInfo mapInfo)
         {
             using (MemoryStream stream =
@@ -201,6 +235,10 @@ namespace Odyssey.Classes.Systems.MapSystem
             }
         }
 
+        /// <summary>Performs the from byte array operation.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <returns>The value of <c>Load(stream)</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: data.</exception>
         public static MapInfo FromByteArray(byte[] data)
         {
             if (data == null)
@@ -219,12 +257,19 @@ namespace Odyssey.Classes.Systems.MapSystem
 
         #region XML String Serialisation
 
+        /// <summary>Performs the to xml operation.</summary>
+        /// <param name="mapInfo">The map info value.</param>
+        /// <returns>The value of <c>Encoding.UTF8.GetString( ToByteArray(mapInfo))</c>.</returns>
         public static string ToXml(MapInfo mapInfo)
         {
             return Encoding.UTF8.GetString(
                 ToByteArray(mapInfo));
         }
 
+        /// <summary>Performs the from xml operation.</summary>
+        /// <param name="xml">The xml value.</param>
+        /// <returns>The value of <c>FromByteArray( Encoding.UTF8.GetBytes(xml))</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: XML map information is required..</exception>
         public static MapInfo FromXml(string xml)
         {
             if (string.IsNullOrWhiteSpace(xml))
@@ -242,6 +287,10 @@ namespace Odyssey.Classes.Systems.MapSystem
 
         #region Database Validation
 
+        /// <summary>Validates the current object.</summary>
+        /// <param name="mapInfo">The map info value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: mapInfo.</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: The map database contains no map list.; The map database contains a null entry.; A map entry has no resource name..</exception>
         public static void Validate(MapInfo mapInfo)
         {
             if (mapInfo == null)

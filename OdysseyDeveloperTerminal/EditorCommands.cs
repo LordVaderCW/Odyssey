@@ -1,3 +1,11 @@
+// Odyssey SDK: EditorCommands.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -20,8 +28,10 @@ namespace OdysseyDeveloperTerminal
     // These editors share a public scalar-property, Validate and BuildResource
     // contract. Reflection keeps their terminal adapter consistent without
     // copying field lists or bypassing the SDK's setters and validation.
+    /// <summary>Provides editor commands functionality in the OdysseyDeveloperTerminal namespace.</summary>
     internal static class EditorCommands
     {
+        /// <summary>Stores the types.</summary>
         private static readonly Dictionary<string, Type> Types = new Dictionary<string, Type>(StringComparer.OrdinalIgnoreCase) {
             { "utc", typeof(clsUTCEditor) }, { "uti", typeof(clsUTIEditor) },
             { "utd", typeof(clsUTDEditor) }, { "utp", typeof(clsUTPEditor) },
@@ -29,6 +39,12 @@ namespace OdysseyDeveloperTerminal
             { "utt", typeof(clsUTTEditor) }, { "utw", typeof(clsUTWEditor) }
         };
 
+        /// <summary>Executes the current object.</summary>
+        /// <param name="session">The session value.</param>
+        /// <param name="a">The a value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: Type &apos;help editor&apos; for usage.; Supported editors: utc uti utd utp utm uts utt utw.; Usage: editor properties [filter].</exception>
+        /// <exception cref="InvalidOperationException">An explicit check fails: Open or create an editor document first..</exception>
+        /// <exception cref="IOException">An explicit validation or operation check in this member fails.</exception>
         internal static void Execute(DemoSession session, string[] a)
         {
             if (a.Length < 2) throw new ArgumentException("Type 'help editor' for usage.");
@@ -118,7 +134,13 @@ namespace OdysseyDeveloperTerminal
             }
             throw new ArgumentException("Type 'help editor' for usage.");
         }
+        /// <summary>Evaluates the IsScalar predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="type">The type value.</param>
+        /// <returns>The value of <c>type.IsPrimitive || type.IsEnum || type == typeof(string) || type == typeof(decimal)</c>.</returns>
         private static bool IsScalar(Type type) { return type.IsPrimitive || type.IsEnum || type == typeof(string) || type == typeof(decimal); }
+        /// <summary>Creates waypoint.</summary>
+        /// <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
+        /// <returns>The resulting <c>clsUTWEditor</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static clsUTWEditor CreateWaypoint(int gameIndex)
         {
             // Unlike the other editors, UTW requires these GFF fields to exist
@@ -133,6 +155,10 @@ namespace OdysseyDeveloperTerminal
             waypoint.AddSimpleField("MapNoteEnabled", GFFField.GFF_byte, (byte)0);
             return new clsUTWEditor(waypoint, gameIndex);
         }
+        /// <summary>Performs the require operation.</summary>
+        /// <param name="a">The a value.</param>
+        /// <param name="count">The count value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: Type &apos;help editor&apos; for usage..</exception>
         private static void Require(string[] a, int count)
         { if (a.Length != count) throw new ArgumentException("Type 'help editor' for usage."); }
     }

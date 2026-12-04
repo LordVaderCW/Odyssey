@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: ModelResourceGroup.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 
@@ -12,24 +20,32 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
     {
         #region Fields
 
+        /// <summary>Stores the groups.</summary>
         private readonly List<ModelResourceGroup> _groups;
 
+        /// <summary>Stores the resources.</summary>
         private readonly List<ModelResourceEntry> _resources;
 
         #endregion
 
         #region Properties
 
+        /// <summary>Gets the name.</summary>
         public string Name { get; private set; }
 
+        /// <summary>Gets the identity.</summary>
         public string Identity { get; private set; }
 
+        /// <summary>Gets the description.</summary>
         public string Description { get; private set; }
 
+        /// <summary>Gets the kotor ver index.</summary>
         public int KotorVerIndex { get; private set; }
 
+        /// <summary>Gets the parent.</summary>
         public ModelResourceGroup Parent { get; private set; }
 
+        /// <summary>Gets the groups.</summary>
         public ReadOnlyCollection<ModelResourceGroup> Groups
         {
             get
@@ -38,6 +54,7 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
             }
         }
 
+        /// <summary>Gets the resources.</summary>
         public ReadOnlyCollection<ModelResourceEntry> Resources
         {
             get
@@ -46,6 +63,7 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
             }
         }
 
+        /// <summary>Gets the group count.</summary>
         public int GroupCount
         {
             get
@@ -54,6 +72,7 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
             }
         }
 
+        /// <summary>Gets the direct resource count.</summary>
         public int DirectResourceCount
         {
             get
@@ -62,6 +81,7 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
             }
         }
 
+        /// <summary>Gets the resource count.</summary>
         public int ResourceCount
         {
             get
@@ -77,6 +97,7 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
             }
         }
 
+        /// <summary>Gets whether the empty condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsEmpty
         {
             get
@@ -85,6 +106,7 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
             }
         }
 
+        /// <summary>Gets the display name.</summary>
         public string DisplayName
         {
             get
@@ -100,6 +122,13 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>ModelResourceGroup</c>.</summary>
+        /// <param name="name">The name value.</param>
+        /// <param name="identity">The identity value.</param>
+        /// <param name="description">The description value.</param>
+        /// <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A group name is required..</exception>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: gameIndex.</exception>
         public ModelResourceGroup(
             string name,
             string identity,
@@ -131,6 +160,10 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
 
         #region Group Management
 
+        /// <summary>Adds group.</summary>
+        /// <param name="group">The group value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: group.</exception>
+        /// <exception cref="InvalidOperationException">An explicit check fails: The group belongs to a different game.; The group already belongs to a parent.; A circular group reference is not permitted..</exception>
         public void AddGroup(ModelResourceGroup group)
         {
             if (group == null)
@@ -174,6 +207,9 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
             this._groups.Add(group);
         }
 
+        /// <summary>Gets group.</summary>
+        /// <param name="name">The name value.</param>
+        /// <returns>The resulting <c>ModelResourceGroup</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public ModelResourceGroup GetGroup(string name)
         {
             foreach (ModelResourceGroup group in this._groups)
@@ -190,6 +226,9 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
             return null;
         }
 
+        /// <summary>Finds group.</summary>
+        /// <param name="identity">The identity value.</param>
+        /// <returns>The resulting <c>ModelResourceGroup</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public ModelResourceGroup FindGroup(string identity)
         {
             if (string.Equals(
@@ -214,6 +253,9 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
             return null;
         }
 
+        /// <summary>Removes group.</summary>
+        /// <param name="name">The name value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool RemoveGroup(string name)
         {
             ModelResourceGroup group = this.GetGroup(name);
@@ -237,6 +279,10 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
 
         #region Resource Management
 
+        /// <summary>Adds resource.</summary>
+        /// <param name="resource">The resource value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: resource.</exception>
+        /// <exception cref="InvalidOperationException">An explicit check fails: The resource belongs to a different game..</exception>
         public void AddResource(ModelResourceEntry resource)
         {
             if (resource == null)
@@ -253,11 +299,16 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
             this._resources.Add(resource);
         }
 
+        /// <summary>Removes resource.</summary>
+        /// <param name="resource">The resource value.</param>
+        /// <returns>The value of <c>this._resources.Remove(resource)</c>.</returns>
         public bool RemoveResource(ModelResourceEntry resource)
         {
             return this._resources.Remove(resource);
         }
 
+        /// <summary>Gets all resources.</summary>
+        /// <returns>The value of <c>result</c>.</returns>
         public List<ModelResourceEntry> GetAllResources()
         {
             List<ModelResourceEntry> result =
@@ -268,6 +319,8 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
             return result;
         }
 
+        /// <summary>Performs the collect resources operation.</summary>
+        /// <param name="result">The result value.</param>
         private void CollectResources(
             List<ModelResourceEntry> result)
         {
@@ -279,6 +332,9 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
             }
         }
 
+        /// <summary>Finds resources.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <returns>The value of <c>result</c>.</returns>
         public List<ModelResourceEntry> FindResources(
             string resRef)
         {
@@ -307,6 +363,7 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
 
         #region Sorting
 
+        /// <summary>Sorts the current object.</summary>
         public void Sort()
         {
             this._groups.Sort(
@@ -358,6 +415,8 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
 
         #region Overrides
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>this.DisplayName</c>.</returns>
         public override string ToString()
         {
             return this.DisplayName;

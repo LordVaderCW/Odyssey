@@ -1,27 +1,42 @@
-﻿using System.Collections.Generic;
+// Odyssey SDK: clsTextureBatchResult.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System.Collections.Generic;
 
 namespace Odyssey.Classes.Systems.FileFormats.Media
 {
+    /// <summary>Provides texture batch result functionality in the Odyssey.Classes.Systems.FileFormats.Media namespace.</summary>
     public class TextureBatchResult
     {
+        /// <summary>Initializes a new instance of <c>TextureBatchResult</c>.</summary>
         public TextureBatchResult()
         {
             this.Entries =
                 new List<TextureExtractionResult>();
         }
 
+        /// <summary>Gets or sets the requested count.</summary>
         public int RequestedCount { get; set; }
 
+        /// <summary>Gets or sets the export format.</summary>
         public string ExportFormat { get; set; }
 
+        /// <summary>Gets or sets the output path.</summary>
         public string OutputPath { get; set; }
 
+        /// <summary>Gets the entries.</summary>
         public List<TextureExtractionResult> Entries
         {
             get;
             private set;
         }
 
+        /// <summary>Gets the processed count.</summary>
         public int ProcessedCount
         {
             get
@@ -30,6 +45,7 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
             }
         }
 
+        /// <summary>Gets the exported count.</summary>
         public int ExportedCount
         {
             get
@@ -49,6 +65,7 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
             }
         }
 
+        /// <summary>Gets the failed count.</summary>
         public int FailedCount
         {
             get
@@ -58,6 +75,7 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
             }
         }
 
+        /// <summary>Gets the success.</summary>
         public bool Success
         {
             get
@@ -68,6 +86,8 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
             }
         }
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public override string ToString()
         {
             return string.Format(

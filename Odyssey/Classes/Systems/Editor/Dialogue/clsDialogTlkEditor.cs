@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsDialogTlkEditor.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 using System.Data;
 using System.Text;
@@ -12,72 +20,101 @@ using Odyssey.Classes.Systems.Dialogue;
 
 namespace Odyssey.Classes.Systems.Editor.Dialogue
 {
+    /// <summary>Provides dialog tlk editor functionality in the Odyssey.Classes.Systems.Editor.Dialogue namespace.</summary>
     public sealed class clsDialogTlkEditor : IDisposable
     {
+        /// <summary>Stores the maximum sound res ref length.</summary>
         public const int MaximumSoundResRefLength = 16;
 
+        /// <summary>Stores the invalid string reference.</summary>
         public const int InvalidStringReference = -1;
 
+        /// <summary>Stores the default file name.</summary>
         public const string DefaultFileName = "dialog.tlk";
 
+        /// <summary>Stores the default table name.</summary>
         public const string DefaultTableName = "DialogTlk";
 
+        /// <summary>Stores the default data set name.</summary>
         public const string DefaultDataSetName = "DialogTlkFile";
 
         #region Backing Fields
 
+        /// <summary>Stores the dialog tlk.</summary>
         private clsDialogTlk _dialogTlk;
 
+        /// <summary>Stores the entries.</summary>
         private List<DialogTlkStrDataElement> _entries =
             new List<DialogTlkStrDataElement>();
 
+        /// <summary>Stores the original entries.</summary>
         private List<DialogTlkStrDataElement> _originalEntries =
             new List<DialogTlkStrDataElement>();
 
+        /// <summary>Stores the modified entries.</summary>
         private readonly HashSet<int> _modifiedEntries =
             new HashSet<int>();
 
+        /// <summary>Stores the current file path.</summary>
         private string _currentFilePath = String.Empty;
 
+        /// <summary>Stores the filter expression.</summary>
         private string _filterExpression = String.Empty;
 
+        /// <summary>Stores the sort expression.</summary>
         private string _sortExpression = "[index] ASC";
 
+        /// <summary>Stores the current string reference.</summary>
         private int _currentStringReference =
             InvalidStringReference;
 
+        /// <summary>Stores the use apply button.</summary>
         private bool _useApplyButton = true;
 
+        /// <summary>Stores the has pending changes.</summary>
         private bool _hasPendingChanges;
 
+        /// <summary>Stores the pending text.</summary>
         private string _pendingText = String.Empty;
 
+        /// <summary>Stores the pending sound res ref.</summary>
         private string _pendingSoundResRef = String.Empty;
 
+        /// <summary>Stores the is disposed.</summary>
         private bool _isDisposed;
 
+        /// <summary>Stores the is busy.</summary>
         private bool _isBusy;
 
         #endregion
 
         #region Events
 
+        /// <summary>Notifies subscribers about the table loaded.</summary>
         public event EventHandler TableLoaded;
 
+        /// <summary>Notifies subscribers about the table saved.</summary>
         public event EventHandler TableSaved;
 
+        /// <summary>Notifies subscribers about the table cleared.</summary>
         public event EventHandler TableCleared;
 
+        /// <summary>Notifies subscribers about the entry changed.</summary>
         public event EventHandler EntryChanged;
 
+        /// <summary>Notifies subscribers about the entry added.</summary>
         public event EventHandler EntryAdded;
 
+        /// <summary>Notifies subscribers about the selection changed.</summary>
         public event EventHandler SelectionChanged;
 
+        /// <summary>Notifies subscribers about the filter changed.</summary>
         public event EventHandler FilterChanged;
 
+        /// <summary>Notifies subscribers about the pending changes changed.</summary>
         public event EventHandler PendingChangesChanged;
 
+        /// <summary>Notifies subscribers about the progress changed.</summary>
         public event EventHandler<
             DialogTlkEditorProgressEventArgs> ProgressChanged;
 
@@ -85,22 +122,30 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>clsDialogTlkEditor</c>.</summary>
         public clsDialogTlkEditor()
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsDialogTlkEditor</c>.</summary>
+        /// <param name="inputPath">The path of the input file to read.</param>
         public clsDialogTlkEditor(string inputPath)
             : this()
         {
             Load(inputPath);
         }
 
+        /// <summary>Initializes a new instance of <c>clsDialogTlkEditor</c>.</summary>
+        /// <param name="data">The data bytes.</param>
         public clsDialogTlkEditor(byte[] data)
             : this()
         {
             Load(data);
         }
 
+        /// <summary>Initializes a new instance of <c>clsDialogTlkEditor</c>.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <param name="sourceFilePath">The source file path value.</param>
         public clsDialogTlkEditor(
             byte[] data,
             string sourceFilePath)
@@ -113,16 +158,19 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Properties
 
+        /// <summary>Gets whether the disposed condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsDisposed
         {
             get { return _isDisposed; }
         }
 
+        /// <summary>Gets whether the busy condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsBusy
         {
             get { return _isBusy; }
         }
 
+        /// <summary>Gets whether the loaded condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsLoaded
         {
             get
@@ -132,6 +180,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets whether this object has entries.</summary>
         public bool HasEntries
         {
             get
@@ -142,6 +191,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets whether the empty condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsEmpty
         {
             get
@@ -150,6 +200,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets the entry count.</summary>
         public int EntryCount
         {
             get
@@ -160,6 +211,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets the original entry count.</summary>
         public int OriginalEntryCount
         {
             get
@@ -170,6 +222,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets the modified entry count.</summary>
         public int ModifiedEntryCount
         {
             get
@@ -180,6 +233,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets the added entry count.</summary>
         public int AddedEntryCount
         {
             get
@@ -193,6 +247,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets the minimum string reference.</summary>
         public int MinimumStringReference
         {
             get
@@ -203,6 +258,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets the maximum string reference.</summary>
         public int MaximumStringReference
         {
             get
@@ -211,6 +267,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets the current string reference.</summary>
         public int CurrentStringReference
         {
             get
@@ -221,6 +278,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets whether this object has selection.</summary>
         public bool HasSelection
         {
             get
@@ -230,6 +288,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets the current file path.</summary>
         public string CurrentFilePath
         {
             get
@@ -240,6 +299,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets the current file name.</summary>
         public string CurrentFileName
         {
             get
@@ -250,6 +310,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets the current directory.</summary>
         public string CurrentDirectory
         {
             get
@@ -260,6 +321,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets whether this object has file path.</summary>
         public bool HasFilePath
         {
             get
@@ -269,6 +331,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets the language id.</summary>
         public int LanguageID
         {
             get
@@ -280,6 +343,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets the text encoding.</summary>
         public Encoding TextEncoding
         {
             get
@@ -290,6 +354,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets whether the modified condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsModified
         {
             get
@@ -303,6 +368,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets the can save.</summary>
         public bool CanSave
         {
             get
@@ -312,6 +378,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets whether this object has pending changes.</summary>
         public bool HasPendingChanges
         {
             get
@@ -322,6 +389,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets or sets the use apply button.</summary>
         public bool UseApplyButton
         {
             get
@@ -348,6 +416,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets or sets the pending text.</summary>
         public string PendingText
         {
             get
@@ -366,6 +435,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets or sets the pending sound res ref.</summary>
         public string PendingSoundResRef
         {
             get
@@ -384,6 +454,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets the filter expression.</summary>
         public string FilterExpression
         {
             get
@@ -394,6 +465,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets the sort expression.</summary>
         public string SortExpression
         {
             get
@@ -404,6 +476,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets whether this object has filter.</summary>
         public bool HasFilter
         {
             get
@@ -413,6 +486,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets the visible entry count.</summary>
         public int VisibleEntryCount
         {
             get
@@ -429,6 +503,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Resource Loading
 
+        /// <summary>Loads the current object.</summary>
+        /// <param name="inputPath">The path of the input file to read.</param>
         public void Load(string inputPath)
         {
             Load(
@@ -436,6 +512,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 CancellationToken.None);
         }
 
+        /// <summary>Loads the current object.</summary>
+        /// <param name="inputPath">The path of the input file to read.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A TLK file path is required..</exception>
         public void Load(
             string inputPath,
             CancellationToken cancellationToken)
@@ -463,6 +543,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 cancellationToken);
         }
 
+        /// <summary>Loads the current object.</summary>
+        /// <param name="data">The data bytes.</param>
         public void Load(byte[] data)
         {
             Load(
@@ -470,6 +552,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 String.Empty);
         }
 
+        /// <summary>Loads the current object.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <param name="sourceFilePath">The source file path value.</param>
         public void Load(
             byte[] data,
             string sourceFilePath)
@@ -480,6 +565,11 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 CancellationToken.None);
         }
 
+        /// <summary>Loads the current object.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <param name="sourceFilePath">The source file path value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: data.</exception>
         public void Load(
             byte[] data,
             string sourceFilePath,
@@ -504,6 +594,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 cancellationToken);
         }
 
+        /// <summary>Loads the current object.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
         public void Load(Stream stream)
         {
             Load(
@@ -511,6 +603,11 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 CancellationToken.None);
         }
 
+        /// <summary>Loads the current object.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: stream.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The stream must be readable..</exception>
         public void Load(
             Stream stream,
             CancellationToken cancellationToken)
@@ -559,6 +656,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Loads owned resource.</summary>
+        /// <param name="resource">The resource value.</param>
+        /// <param name="sourceFilePath">The source file path value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
         private void LoadOwnedResource(
             clsDialogTlk resource,
             string sourceFilePath,
@@ -658,6 +759,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             RaiseEvent(FilterChanged);
         }
 
+        /// <summary>Loads game talk table.</summary>
+        /// <param name="gameDirectory">The root directory of the selected game installation.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A game directory is required..</exception>
         public void LoadGameTalkTable(
             string gameDirectory)
         {
@@ -675,6 +779,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                     DefaultFileName));
         }
 
+        /// <summary>Loads game talk table.</summary>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: kotorVersionIndex.</exception>
         public void LoadGameTalkTable(
             int kotorVersionIndex)
         {
@@ -693,6 +800,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                     kotorVersionIndex));
         }
 
+        /// <summary>Reloads the current object.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: The talk table has no source file path..</exception>
         public void Reload()
         {
             EnsureNotBusy();
@@ -707,6 +816,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             Load(_currentFilePath);
         }
 
+        /// <summary>Clears the current object.</summary>
         public void Clear()
         {
             EnsureNotBusy();
@@ -743,6 +853,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Entry Cloning and Comparison
 
+        /// <summary>Clones entry.</summary>
+        /// <param name="source">The source value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
         private static DialogTlkStrDataElement CloneEntry(
             DialogTlkStrDataElement source)
         {
@@ -759,6 +872,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return result;
         }
 
+        /// <summary>Performs the entries equal operation.</summary>
+        /// <param name="first">The first value.</param>
+        /// <param name="second">The second value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static bool EntriesEqual(
             DialogTlkStrDataElement first,
             DialogTlkStrDataElement second)
@@ -785,6 +902,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                     second.PitchVariance;
         }
 
+        /// <summary>Updates modified state.</summary>
+        /// <param name="stringReference">The string reference value.</param>
         private void UpdateModifiedState(
             int stringReference)
         {
@@ -815,6 +934,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region String Reference Validation
 
+        /// <summary>Evaluates the IsValidStringReference predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="stringReference">The string reference value.</param>
+        /// <returns>The value of <c>stringReference &gt;= 0 &amp;&amp; stringReference &lt; _entries.Count</c>.</returns>
         public bool IsValidStringReference(
             int stringReference)
         {
@@ -824,6 +946,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 stringReference < _entries.Count;
         }
 
+        /// <summary>Validates string reference.</summary>
+        /// <param name="stringReference">The string reference value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: stringReference.</exception>
         public void ValidateStringReference(
             int stringReference)
         {
@@ -836,6 +961,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Evaluates the IsEntryModified predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="stringReference">The string reference value.</param>
+        /// <returns>The value of <c>_modifiedEntries.Contains( stringReference)</c>.</returns>
         public bool IsEntryModified(
             int stringReference)
         {
@@ -846,6 +974,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 stringReference);
         }
 
+        /// <summary>Evaluates the IsEntryAdded predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="stringReference">The string reference value.</param>
+        /// <returns>The value of <c>stringReference &gt;= _originalEntries.Count</c>.</returns>
         public bool IsEntryAdded(
             int stringReference)
         {
@@ -856,6 +987,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 _originalEntries.Count;
         }
 
+        /// <summary>Gets modified string references.</summary>
+        /// <returns>The value of <c>result</c>.</returns>
         public int[] GetModifiedStringReferences()
         {
             EnsureNotDisposed();
@@ -874,6 +1007,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Entry Access
 
+        /// <summary>Gets entry.</summary>
+        /// <param name="stringReference">The string reference value.</param>
+        /// <returns>The value of <c>CloneEntry( _entries[stringReference])</c>.</returns>
         public DialogTlkStrDataElement GetEntry(
             int stringReference)
         {
@@ -884,6 +1020,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 _entries[stringReference]);
         }
 
+        /// <summary>Attempts to get entry.</summary>
+        /// <param name="stringReference">The string reference value.</param>
+        /// <param name="entry">Receives entry when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TryGetEntry(
             int stringReference,
             out DialogTlkStrDataElement entry)
@@ -903,6 +1043,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return true;
         }
 
+        /// <summary>Gets original entry.</summary>
+        /// <param name="stringReference">The string reference value.</param>
+        /// <returns>The value of <c>CloneEntry( _originalEntries[stringReference])</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: stringReference.</exception>
         public DialogTlkStrDataElement GetOriginalEntry(
             int stringReference)
         {
@@ -920,6 +1064,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 _originalEntries[stringReference]);
         }
 
+        /// <summary>Gets current entry.</summary>
+        /// <returns>The value of <c>GetEntry( _currentStringReference)</c>.</returns>
         public DialogTlkStrDataElement GetCurrentEntry()
         {
             EnsureSelection();
@@ -928,6 +1074,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 _currentStringReference);
         }
 
+        /// <summary>Gets entries.</summary>
+        /// <returns>The value of <c>result.AsReadOnly()</c>.</returns>
         public IList<DialogTlkStrDataElement> GetEntries()
         {
             EnsureLoaded();
@@ -946,6 +1094,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return result.AsReadOnly();
         }
 
+        /// <summary>Gets text.</summary>
+        /// <param name="stringReference">The string reference value.</param>
+        /// <returns>The value of <c>_entries[stringReference].Text ?? String.Empty</c>.</returns>
         public string GetText(
             int stringReference)
         {
@@ -956,6 +1107,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 ?? String.Empty;
         }
 
+        /// <summary>Gets sound res ref.</summary>
+        /// <param name="stringReference">The string reference value.</param>
+        /// <returns>The value of <c>_entries[stringReference].SoundResRef ?? String.Empty</c>.</returns>
         public string GetSoundResRef(
             int stringReference)
         {
@@ -966,6 +1120,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 ?? String.Empty;
         }
 
+        /// <summary>Gets sound length.</summary>
+        /// <param name="stringReference">The string reference value.</param>
+        /// <returns>The value of <c>_entries[stringReference].SoundLength</c>.</returns>
         public float GetSoundLength(
             int stringReference)
         {
@@ -975,6 +1132,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return _entries[stringReference].SoundLength;
         }
 
+        /// <summary>Evaluates the HasText predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="stringReference">The string reference value.</param>
+        /// <returns>The value of <c>!String.IsNullOrEmpty( GetText(stringReference))</c>.</returns>
         public bool HasText(
             int stringReference)
         {
@@ -982,6 +1142,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 GetText(stringReference));
         }
 
+        /// <summary>Evaluates the HasSound predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="stringReference">The string reference value.</param>
+        /// <returns>The value of <c>!String.IsNullOrEmpty( GetSoundResRef(stringReference))</c>.</returns>
         public bool HasSound(
             int stringReference)
         {
@@ -989,6 +1152,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 GetSoundResRef(stringReference));
         }
 
+        /// <summary>Evaluates the IsEntryEmpty predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="stringReference">The string reference value.</param>
+        /// <returns>The value of <c>!HasText(stringReference) &amp;&amp; !HasSound(stringReference)</c>.</returns>
         public bool IsEntryEmpty(
             int stringReference)
         {
@@ -1000,6 +1166,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Text and Sound Validation
 
+        /// <summary>Normalizes text.</summary>
+        /// <param name="text">The text value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string NormalizeText(
             string text)
         {
@@ -1013,6 +1182,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 .Replace("\r", "\n");
         }
 
+        /// <summary>Formats text for display.</summary>
+        /// <param name="text">The text value.</param>
+        /// <returns>The value of <c>NormalizeText(text) .Replace(&quot;&#92;n&quot;, Environment.NewLine)</c>.</returns>
         public static string FormatTextForDisplay(
             string text)
         {
@@ -1020,6 +1192,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 .Replace("\n", Environment.NewLine);
         }
 
+        /// <summary>Normalizes sound res ref.</summary>
+        /// <param name="soundResRef">The sound res ref value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string NormalizeSoundResRef(
             string soundResRef)
         {
@@ -1029,6 +1204,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                     .ToLowerInvariant();
         }
 
+        /// <summary>Evaluates the IsValidSoundResRef predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="soundResRef">The sound res ref value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool IsValidSoundResRef(
             string soundResRef)
         {
@@ -1072,6 +1250,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return true;
         }
 
+        /// <summary>Validates sound res ref.</summary>
+        /// <param name="soundResRef">The sound res ref value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: soundResRef.</exception>
         public static void ValidateSoundResRef(
             string soundResRef)
         {
@@ -1084,6 +1265,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Validates sound length.</summary>
+        /// <param name="soundLength">The sound length value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: soundLength.</exception>
         public static void ValidateSoundLength(
             float soundLength)
         {
@@ -1096,6 +1280,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Evaluates the CanEncodeText predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="text">The text value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool CanEncodeText(string text)
         {
             EnsureLoaded();
@@ -1123,6 +1310,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Entry Modification
 
+        /// <summary>Sets entry.</summary>
+        /// <param name="stringReference">The string reference value.</param>
+        /// <param name="entry">The entry value.</param>
+        /// <exception cref="EncoderFallbackException">An explicit validation or operation check in this member fails.</exception>
         public void SetEntry(
             int stringReference,
             DialogTlkStrDataElement entry)
@@ -1161,6 +1352,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 replacement);
         }
 
+        /// <summary>Sets entry.</summary>
+        /// <param name="stringReference">The string reference value.</param>
+        /// <param name="text">The text value.</param>
+        /// <param name="soundResRef">The sound res ref value.</param>
         public void SetEntry(
             int stringReference,
             string text,
@@ -1184,6 +1379,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 replacement);
         }
 
+        /// <summary>Sets text.</summary>
+        /// <param name="stringReference">The string reference value.</param>
+        /// <param name="text">The text value.</param>
         public void SetText(
             int stringReference,
             string text)
@@ -1194,6 +1392,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 GetSoundResRef(stringReference));
         }
 
+        /// <summary>Sets sound res ref.</summary>
+        /// <param name="stringReference">The string reference value.</param>
+        /// <param name="soundResRef">The sound res ref value.</param>
         public void SetSoundResRef(
             int stringReference,
             string soundResRef)
@@ -1204,6 +1405,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 soundResRef);
         }
 
+        /// <summary>Sets sound length.</summary>
+        /// <param name="stringReference">The string reference value.</param>
+        /// <param name="soundLength">The sound length value.</param>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public void SetSoundLength(
             int stringReference,
             float soundLength)
@@ -1244,6 +1449,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 entry);
         }
 
+        /// <summary>Clears entry.</summary>
+        /// <param name="stringReference">The string reference value.</param>
         public void ClearEntry(
             int stringReference)
         {
@@ -1253,6 +1460,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 String.Empty);
         }
 
+        /// <summary>Clears text.</summary>
+        /// <param name="stringReference">The string reference value.</param>
         public void ClearText(
             int stringReference)
         {
@@ -1261,6 +1470,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 String.Empty);
         }
 
+        /// <summary>Clears sound.</summary>
+        /// <param name="stringReference">The string reference value.</param>
         public void ClearSound(
             int stringReference)
         {
@@ -1269,6 +1480,12 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 String.Empty);
         }
 
+        /// <summary>Builds edited entry.</summary>
+        /// <param name="source">The source value.</param>
+        /// <param name="text">The text value.</param>
+        /// <param name="soundResRef">The sound res ref value.</param>
+        /// <returns>The value of <c>entry</c>.</returns>
+        /// <exception cref="EncoderFallbackException">An explicit validation or operation check in this member fails.</exception>
         private DialogTlkStrDataElement BuildEditedEntry(
             DialogTlkStrDataElement source,
             string text,
@@ -1346,6 +1563,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return entry;
         }
 
+        /// <summary>Replaces entry.</summary>
+        /// <param name="stringReference">The string reference value.</param>
+        /// <param name="replacement">The replacement value.</param>
         private void ReplaceEntry(
             int stringReference,
             DialogTlkStrDataElement replacement)
@@ -1376,6 +1596,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Entry Creation
 
+        /// <summary>Adds entry.</summary>
+        /// <param name="text">The text value.</param>
+        /// <param name="soundResRef">The sound res ref value.</param>
+        /// <returns>The value of <c>stringReference</c>.</returns>
         public int AddEntry(
             string text,
             string soundResRef)
@@ -1408,6 +1632,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return stringReference;
         }
 
+        /// <summary>Adds entry.</summary>
+        /// <param name="text">The text value.</param>
+        /// <returns>The value of <c>AddEntry( text, String.Empty)</c>.</returns>
         public int AddEntry(string text)
         {
             return AddEntry(
@@ -1415,6 +1642,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 String.Empty);
         }
 
+        /// <summary>Adds empty entry.</summary>
+        /// <returns>The value of <c>AddEntry( String.Empty, String.Empty)</c>.</returns>
         public int AddEmptyEntry()
         {
             return AddEntry(
@@ -1422,6 +1651,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 String.Empty);
         }
 
+        /// <summary>Performs the duplicate entry operation.</summary>
+        /// <param name="stringReference">The string reference value.</param>
+        /// <returns>The value of <c>newStringReference</c>.</returns>
         public int DuplicateEntry(
             int stringReference)
         {
@@ -1448,6 +1680,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Entry Navigation
 
+        /// <summary>Selects entry.</summary>
+        /// <param name="stringReference">The string reference value.</param>
         public void SelectEntry(
             int stringReference)
         {
@@ -1472,6 +1706,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             RaiseEvent(SelectionChanged);
         }
 
+        /// <summary>Attempts to select entry.</summary>
+        /// <param name="stringReference">The string reference value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TrySelectEntry(
             int stringReference)
         {
@@ -1496,17 +1733,23 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return true;
         }
 
+        /// <summary>Selects first entry.</summary>
+        /// <returns>The value of <c>TrySelectEntry(0)</c>.</returns>
         public bool SelectFirstEntry()
         {
             return TrySelectEntry(0);
         }
 
+        /// <summary>Selects last entry.</summary>
+        /// <returns>The value of <c>TrySelectEntry( MaximumStringReference)</c>.</returns>
         public bool SelectLastEntry()
         {
             return TrySelectEntry(
                 MaximumStringReference);
         }
 
+        /// <summary>Selects next entry.</summary>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool SelectNextEntry()
         {
             if (_currentStringReference >=
@@ -1519,6 +1762,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 _currentStringReference + 1);
         }
 
+        /// <summary>Selects previous entry.</summary>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool SelectPreviousEntry()
         {
             if (_currentStringReference <= 0)
@@ -1530,6 +1775,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 _currentStringReference - 1);
         }
 
+        /// <summary>Clears selection.</summary>
         public void ClearSelection()
         {
             EnsureNotBusy();
@@ -1543,6 +1789,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             RaiseEvent(SelectionChanged);
         }
 
+        /// <summary>Selects visible entry.</summary>
+        /// <param name="visibleIndex">The visible index value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool SelectVisibleEntry(
             int visibleIndex)
         {
@@ -1564,6 +1813,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets visible entry index.</summary>
+        /// <param name="stringReference">The string reference value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int GetVisibleEntryIndex(
             int stringReference)
         {
@@ -1593,6 +1845,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Pending Changes
 
+        /// <summary>Loads pending state.</summary>
         private void LoadPendingState()
         {
             if (!HasSelection)
@@ -1614,6 +1867,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             _hasPendingChanges = false;
         }
 
+        /// <summary>Clears pending state.</summary>
         private void ClearPendingState()
         {
             _pendingText = String.Empty;
@@ -1621,6 +1875,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             _hasPendingChanges = false;
         }
 
+        /// <summary>Sets pending entry.</summary>
+        /// <param name="text">The text value.</param>
+        /// <param name="soundResRef">The sound res ref value.</param>
         public void SetPendingEntry(
             string text,
             string soundResRef)
@@ -1670,6 +1927,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             RaiseEvent(PendingChangesChanged);
         }
 
+        /// <summary>Applies pending changes.</summary>
         public void ApplyPendingChanges()
         {
             EnsureNotBusy();
@@ -1698,6 +1956,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             RaiseEvent(PendingChangesChanged);
         }
 
+        /// <summary>Performs the discard pending changes operation.</summary>
         public void DiscardPendingChanges()
         {
             EnsureNotBusy();
@@ -1707,6 +1966,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             RaiseEvent(PendingChangesChanged);
         }
 
+        /// <summary>Gets pending validation errors.</summary>
+        /// <returns>The resulting <c>string[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string[] GetPendingValidationErrors()
         {
             EnsureNotDisposed();
@@ -1743,6 +2004,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Change Management
 
+        /// <summary>Performs the revert entry operation.</summary>
+        /// <param name="stringReference">The string reference value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool RevertEntry(
             int stringReference)
         {
@@ -1766,6 +2030,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return true;
         }
 
+        /// <summary>Performs the revert all changes operation.</summary>
         public void RevertAllChanges()
         {
             EnsureNotBusy();
@@ -1800,6 +2065,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             RaiseEvent(PendingChangesChanged);
         }
 
+        /// <summary>Performs the accept saved changes operation.</summary>
         private void AcceptSavedChanges()
         {
             List<DialogTlkStrDataElement> originals =
@@ -1824,6 +2090,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region DataTable Construction
 
+        /// <summary>Creates table schema.</summary>
+        /// <param name="includeMetadata">The include metadata value.</param>
+        /// <returns>The value of <c>table</c>.</returns>
         private static DataTable CreateTableSchema(
             bool includeMetadata)
         {
@@ -1887,11 +2156,16 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return table;
         }
 
+        /// <summary>Builds data table.</summary>
+        /// <returns>The value of <c>BuildDataTable(false)</c>.</returns>
         public DataTable BuildDataTable()
         {
             return BuildDataTable(false);
         }
 
+        /// <summary>Builds data table.</summary>
+        /// <param name="includeMetadata">The include metadata value.</param>
+        /// <returns>The value of <c>table</c>.</returns>
         public DataTable BuildDataTable(
             bool includeMetadata)
         {
@@ -1966,6 +2240,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Creates data view.</summary>
+        /// <param name="table">The table value.</param>
+        /// <returns>The value of <c>view</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: table.</exception>
         public DataView CreateDataView(
             DataTable table)
         {
@@ -2002,6 +2280,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Builds visible data table.</summary>
+        /// <returns>The value of <c>view.ToTable()</c>.</returns>
         public DataTable BuildVisibleDataTable()
         {
             using (DataTable table = BuildDataTable())
@@ -2015,6 +2295,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Filtering
 
+        /// <summary>Applies filter.</summary>
+        /// <param name="filterExpression">The filter expression value.</param>
         public void ApplyFilter(
             string filterExpression)
         {
@@ -2040,6 +2322,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             RaiseEvent(FilterChanged);
         }
 
+        /// <summary>Applies filter.</summary>
+        /// <param name="filter">The filter value.</param>
         public void ApplyFilter(RowFilter filter)
         {
             if (filter == null ||
@@ -2056,6 +2340,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                     CultureInfo.InvariantCulture));
         }
 
+        /// <summary>Attempts to apply filter.</summary>
+        /// <param name="filterExpression">The filter expression value.</param>
+        /// <param name="errorMessage">Receives error message when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TryApplyFilter(
             string filterExpression,
             out string errorMessage)
@@ -2085,6 +2373,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Clears filter.</summary>
         public void ClearFilter()
         {
             EnsureNotBusy();
@@ -2094,6 +2383,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             RaiseEvent(FilterChanged);
         }
 
+        /// <summary>Performs the filter by string reference operation.</summary>
+        /// <param name="stringReference">The string reference value.</param>
         public void FilterByStringReference(
             int stringReference)
         {
@@ -2107,6 +2398,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                     stringReference));
         }
 
+        /// <summary>Performs the filter by string reference range operation.</summary>
+        /// <param name="minimum">The minimum value.</param>
+        /// <param name="maximum">The maximum value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: minimum.</exception>
         public void FilterByStringReferenceRange(
             int minimum,
             int maximum)
@@ -2126,6 +2421,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                     maximum));
         }
 
+        /// <summary>Performs the filter by text operation.</summary>
+        /// <param name="text">The text value.</param>
         public void FilterByText(string text)
         {
             ApplyFilter(
@@ -2134,6 +2431,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 "%'");
         }
 
+        /// <summary>Performs the filter by sound res ref operation.</summary>
+        /// <param name="soundResRef">The sound res ref value.</param>
         public void FilterBySoundResRef(
             string soundResRef)
         {
@@ -2143,30 +2442,37 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 "%'");
         }
 
+        /// <summary>Performs the filter entries with sound operation.</summary>
         public void FilterEntriesWithSound()
         {
             ApplyFilter(
                 "[SoundRef] <> ''");
         }
 
+        /// <summary>Performs the filter entries without sound operation.</summary>
         public void FilterEntriesWithoutSound()
         {
             ApplyFilter(
                 "[SoundRef] = ''");
         }
 
+        /// <summary>Performs the filter empty entries operation.</summary>
         public void FilterEmptyEntries()
         {
             ApplyFilter(
                 "[Text] = '' AND [SoundRef] = ''");
         }
 
+        /// <summary>Performs the filter non empty entries operation.</summary>
         public void FilterNonEmptyEntries()
         {
             ApplyFilter(
                 "[Text] <> '' OR [SoundRef] <> ''");
         }
 
+        /// <summary>Performs the escape like value operation.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string EscapeLikeValue(
             string value)
         {
@@ -2215,6 +2521,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Sorting
 
+        /// <summary>Applies sort.</summary>
+        /// <param name="sortExpression">The sort expression value.</param>
         public void ApplySort(
             string sortExpression)
         {
@@ -2239,6 +2547,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             RaiseEvent(FilterChanged);
         }
 
+        /// <summary>Sorts by string reference.</summary>
+        /// <param name="ascending">The ascending value.</param>
         public void SortByStringReference(
             bool ascending)
         {
@@ -2248,6 +2558,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                     : "[index] DESC");
         }
 
+        /// <summary>Sorts by text.</summary>
+        /// <param name="ascending">The ascending value.</param>
         public void SortByText(
             bool ascending)
         {
@@ -2257,6 +2569,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                     : "[Text] DESC, [index] ASC");
         }
 
+        /// <summary>Sorts by sound res ref.</summary>
+        /// <param name="ascending">The ascending value.</param>
         public void SortBySoundResRef(
             bool ascending)
         {
@@ -2266,6 +2580,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                     : "[SoundRef] DESC, [index] ASC");
         }
 
+        /// <summary>Resets sort.</summary>
         public void ResetSort()
         {
             ApplySort("[index] ASC");
@@ -2275,6 +2590,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Text Searching
 
+        /// <summary>Finds text.</summary>
+        /// <param name="searchText">The search text value.</param>
+        /// <returns>The value of <c>FindText( searchText, 0, false)</c>.</returns>
         public int FindText(
             string searchText)
         {
@@ -2284,6 +2602,11 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 false);
         }
 
+        /// <summary>Finds text.</summary>
+        /// <param name="searchText">The search text value.</param>
+        /// <param name="startStringReference">The start string reference value.</param>
+        /// <param name="caseSensitive">The case sensitive value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int FindText(
             string searchText,
             int startStringReference,
@@ -2319,6 +2642,11 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return InvalidStringReference;
         }
 
+        /// <summary>Finds next text.</summary>
+        /// <param name="searchText">The search text value.</param>
+        /// <param name="caseSensitive">The case sensitive value.</param>
+        /// <param name="wrap">The wrap value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int FindNextText(
             string searchText,
             bool caseSensitive,
@@ -2352,6 +2680,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 : InvalidStringReference;
         }
 
+        /// <summary>Finds all text.</summary>
+        /// <param name="searchText">The search text value.</param>
+        /// <param name="caseSensitive">The case sensitive value.</param>
+        /// <returns>The value of <c>FindAllText( searchText, caseSensitive, CancellationToken.None)</c>.</returns>
         public IList<int> FindAllText(
             string searchText,
             bool caseSensitive)
@@ -2362,6 +2694,11 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 CancellationToken.None);
         }
 
+        /// <summary>Finds all text.</summary>
+        /// <param name="searchText">The search text value.</param>
+        /// <param name="caseSensitive">The case sensitive value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
+        /// <returns>The value of <c>results.AsReadOnly()</c>.</returns>
         public IList<int> FindAllText(
             string searchText,
             bool caseSensitive,
@@ -2431,6 +2768,11 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Validates search input.</summary>
+        /// <param name="searchText">The search text value.</param>
+        /// <param name="startStringReference">The start string reference value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: Search text is required..</exception>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: startStringReference.</exception>
         private void ValidateSearchInput(
             string searchText,
             int startStringReference)
@@ -2455,6 +2797,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Sound Resource Searching
 
+        /// <summary>Finds sound res ref.</summary>
+        /// <param name="soundResRef">The sound res ref value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: A sound resource reference is required..</exception>
         public int FindSoundResRef(
             string soundResRef)
         {
@@ -2487,6 +2833,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return InvalidStringReference;
         }
 
+        /// <summary>Finds all sound res refs.</summary>
+        /// <param name="soundResRef">The sound res ref value.</param>
+        /// <returns>The value of <c>results.AsReadOnly()</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: A sound resource reference is required..</exception>
         public IList<int> FindAllSoundResRefs(
             string soundResRef)
         {
@@ -2522,6 +2872,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return results.AsReadOnly();
         }
 
+        /// <summary>Gets entries with sound.</summary>
+        /// <returns>The value of <c>results.AsReadOnly()</c>.</returns>
         public IList<int> GetEntriesWithSound()
         {
             EnsureLoaded();
@@ -2543,6 +2895,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return results.AsReadOnly();
         }
 
+        /// <summary>Gets entries without sound.</summary>
+        /// <returns>The value of <c>results.AsReadOnly()</c>.</returns>
         public IList<int> GetEntriesWithoutSound()
         {
             EnsureLoaded();
@@ -2568,6 +2922,11 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Text Replacement
 
+        /// <summary>Replaces all text.</summary>
+        /// <param name="searchText">The search text value.</param>
+        /// <param name="replacementText">The replacement text value.</param>
+        /// <param name="caseSensitive">The case sensitive value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int ReplaceAllText(
             string searchText,
             string replacementText,
@@ -2580,6 +2939,12 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 CancellationToken.None);
         }
 
+        /// <summary>Replaces all text.</summary>
+        /// <param name="searchText">The search text value.</param>
+        /// <param name="replacementText">The replacement text value.</param>
+        /// <param name="caseSensitive">The case sensitive value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
+        /// <returns>The value of <c>replacements.Count</c>.</returns>
         public int ReplaceAllText(
             string searchText,
             string replacementText,
@@ -2696,6 +3061,12 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return replacements.Count;
         }
 
+        /// <summary>Replaces text internal.</summary>
+        /// <param name="source">The source value.</param>
+        /// <param name="searchText">The search text value.</param>
+        /// <param name="replacementText">The replacement text value.</param>
+        /// <param name="comparison">The comparison value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string ReplaceTextInternal(
             string source,
             string searchText,
@@ -2750,6 +3121,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Statistics
 
+        /// <summary>Gets text entry count.</summary>
+        /// <returns>The value of <c>count</c>.</returns>
         public int GetTextEntryCount()
         {
             EnsureLoaded();
@@ -2769,6 +3142,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return count;
         }
 
+        /// <summary>Gets sound entry count.</summary>
+        /// <returns>The value of <c>count</c>.</returns>
         public int GetSoundEntryCount()
         {
             EnsureLoaded();
@@ -2788,6 +3163,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return count;
         }
 
+        /// <summary>Gets empty entry count.</summary>
+        /// <returns>The value of <c>count</c>.</returns>
         public int GetEmptyEntryCount()
         {
             EnsureLoaded();
@@ -2810,6 +3187,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return count;
         }
 
+        /// <summary>Gets total character count.</summary>
+        /// <returns>The value of <c>count</c>.</returns>
         public long GetTotalCharacterCount()
         {
             EnsureLoaded();
@@ -2828,6 +3207,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return count;
         }
 
+        /// <summary>Gets total encoded text size.</summary>
+        /// <returns>The value of <c>count</c>.</returns>
         public long GetTotalEncodedTextSize()
         {
             EnsureLoaded();
@@ -2847,6 +3228,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return count;
         }
 
+        /// <summary>Gets total sound duration.</summary>
+        /// <returns>The value of <c>duration</c>.</returns>
         public double GetTotalSoundDuration()
         {
             EnsureLoaded();
@@ -2870,6 +3253,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Binary Saving
 
+        /// <summary>Saves the current object.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: A destination file path is required..</exception>
         public void Save()
         {
             EnsureLoaded();
@@ -2883,6 +3268,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             SaveAs(_currentFilePath);
         }
 
+        /// <summary>Saves as.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
         public void SaveAs(string outputPath)
         {
             SaveAs(
@@ -2890,6 +3277,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 CancellationToken.None);
         }
 
+        /// <summary>Saves as.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
         public void SaveAs(
             string outputPath,
             CancellationToken cancellationToken)
@@ -2900,6 +3290,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 cancellationToken);
         }
 
+        /// <summary>Exports binary.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
         public void ExportBinary(
             string outputPath)
         {
@@ -2909,6 +3301,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 CancellationToken.None);
         }
 
+        /// <summary>Saves binary internal.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="acceptChanges">The accept changes value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
         private void SaveBinaryInternal(
             string outputPath,
             bool acceptChanges,
@@ -3003,6 +3399,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region XML Export
 
+        /// <summary>Saves as xml.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
         public void SaveAsXML(
             string outputPath)
         {
@@ -3011,6 +3409,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 false);
         }
 
+        /// <summary>Saves as xml.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="includeMetadata">The include metadata value.</param>
         public void SaveAsXML(
             string outputPath,
             bool includeMetadata)
@@ -3022,6 +3423,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 false);
         }
 
+        /// <summary>Exports visible xml.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
         public void ExportVisibleXML(
             string outputPath)
         {
@@ -3032,6 +3435,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 false);
         }
 
+        /// <summary>Exports xml with schema.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
         public void ExportXMLWithSchema(
             string outputPath)
         {
@@ -3042,6 +3447,11 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 true);
         }
 
+        /// <summary>Exports xml internal.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="includeMetadata">The include metadata value.</param>
+        /// <param name="visibleOnly">The visible only value.</param>
+        /// <param name="includeSchema">The include schema value.</param>
         private void ExportXMLInternal(
             string outputPath,
             bool includeMetadata,
@@ -3107,6 +3517,11 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region File Management
 
+        /// <summary>Validates output path.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <returns>The value of <c>fullPath</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: An output file path is required..</exception>
+        /// <exception cref="DirectoryNotFoundException">An explicit validation or operation check in this member fails.</exception>
         private static string ValidateOutputPath(
             string outputPath)
         {
@@ -3133,6 +3548,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return fullPath;
         }
 
+        /// <summary>Creates temporary path.</summary>
+        /// <param name="destination">The destination value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string CreateTemporaryPath(
             string destination)
         {
@@ -3145,6 +3563,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 ".tmp");
         }
 
+        /// <summary>Performs the commit output file operation.</summary>
+        /// <param name="temporaryPath">The temporary path value.</param>
+        /// <param name="destination">The destination value.</param>
         private static void CommitOutputFile(
             string temporaryPath,
             string destination)
@@ -3164,6 +3585,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Evaluates the HasTlkExtension predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool HasTlkExtension(
             string filePath)
         {
@@ -3179,6 +3603,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 StringComparison.OrdinalIgnoreCase);
         }
 
+        /// <summary>Gets default import location.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetDefaultImportLocation()
         {
             EnsureNotDisposed();
@@ -3194,6 +3620,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return settings.defaultImportLocation;
         }
 
+        /// <summary>Gets default save info.</summary>
+        /// <param name="saveDirectory">Receives save directory when the operation returns; inspect the result before using this value.</param>
+        /// <param name="saveFileName">Receives save file name when the operation returns; inspect the result before using this value.</param>
         public void GetDefaultSaveInfo(
             out string saveDirectory,
             out string saveFileName)
@@ -3225,6 +3654,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Information
 
+        /// <summary>Gets entry description.</summary>
+        /// <param name="stringReference">The string reference value.</param>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetEntryDescription(
             int stringReference)
         {
@@ -3287,6 +3719,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return builder.ToString();
         }
 
+        /// <summary>Gets status text.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetStatusText()
         {
             EnsureNotDisposed();
@@ -3312,6 +3746,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 IsModified);
         }
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>_isDisposed ? &quot;Disposed TLK editor&quot; : GetStatusText()</c>.</returns>
         public override string ToString()
         {
             return _isDisposed
@@ -3323,6 +3759,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Event Management
 
+        /// <summary>Performs the raise event operation.</summary>
+        /// <param name="handler">The handler value.</param>
         private void RaiseEvent(
             EventHandler handler)
         {
@@ -3334,6 +3772,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Performs the raise progress operation.</summary>
+        /// <param name="operation">The operation value.</param>
+        /// <param name="processedEntries">The processed entries value.</param>
+        /// <param name="totalEntries">The total entries value.</param>
         private void RaiseProgress(
             string operation,
             int processedEntries,
@@ -3354,6 +3796,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Performs the should report progress operation.</summary>
+        /// <param name="processed">The processed value.</param>
+        /// <param name="total">The total value.</param>
+        /// <returns>The value of <c>processed == total || processed % interval == 0</c>.</returns>
         private static bool ShouldReportProgress(
             int processed,
             int total)
@@ -3371,6 +3817,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region State Validation
 
+        /// <summary>Checks not disposed.</summary>
+        /// <exception cref="ObjectDisposedException">An explicit check fails: clsDialogTlkEditor.</exception>
         private void EnsureNotDisposed()
         {
             if (_isDisposed)
@@ -3380,6 +3828,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Checks not busy.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: A talk-table operation is already running..</exception>
         private void EnsureNotBusy()
         {
             EnsureNotDisposed();
@@ -3391,6 +3841,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Checks loaded.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No talk table has been loaded..</exception>
         private void EnsureLoaded()
         {
             EnsureNotDisposed();
@@ -3402,6 +3854,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Checks selection.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No talk-table entry is selected..</exception>
         private void EnsureSelection()
         {
             EnsureLoaded();
@@ -3413,6 +3867,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Checks no pending changes.</summary>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         private void EnsureNoPendingChanges()
         {
             if (_hasPendingChanges)
@@ -3427,6 +3883,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region IDisposable
 
+        /// <summary>Releases this object's resources and updates its disposed state.</summary>
         public void Dispose()
         {
             if (_isDisposed)

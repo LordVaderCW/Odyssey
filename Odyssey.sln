@@ -1,6 +1,8 @@
 ﻿
-Microsoft Visual Studio Solution File, Format Version 11.00
-# Visual Studio 2010
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.14.36429.23
+MinimumVisualStudioVersion = 17.0.31903.59
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Odyssey", "Odyssey\Odyssey.csproj", "{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OdysseyDeveloperTerminal", "OdysseyDeveloperTerminal\OdysseyDeveloperTerminal.csproj", "{0CDE5BCC-6646-48F6-B011-039CE175856E}"
@@ -40,22 +42,91 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Editor", "Editor", "{EBD4FD
 	EndProjectSection
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Optional Managed Client", "Optional Managed Client", "{FA2DD5B5-94E0-4E31-8631-777C831C22F1}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Odyssey.ManagedClient", "Unreal\Managed\Odyssey.ManagedClient\Odyssey.ManagedClient.csproj", "{E38FE339-0610-44DB-9E30-B573CD6B7F97}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Odyssey.ManagedClient.Tests", "Unreal\Managed\Odyssey.ManagedClient.Tests\Odyssey.ManagedClient.Tests.csproj", "{309D556D-C1AF-4E98-A113-521D264C87B3}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution Items", "{779226C9-5AE6-4CFE-BBB2-75F3738CC64B}"
 	ProjectSection(SolutionItems) = preProject
-		Unreal\Managed\Odyssey.ManagedClient\Odyssey.ManagedClient.csproj = Unreal\Managed\Odyssey.ManagedClient\Odyssey.ManagedClient.csproj
-		Unreal\Managed\Odyssey.ManagedClient\OdysseyClient.cs = Unreal\Managed\Odyssey.ManagedClient\OdysseyClient.cs
-		Unreal\Managed\Odyssey.ManagedClient\OdysseyResult.cs = Unreal\Managed\Odyssey.ManagedClient\OdysseyResult.cs
-		Unreal\Managed\Odyssey.ManagedClient.Tests\Odyssey.ManagedClient.Tests.csproj = Unreal\Managed\Odyssey.ManagedClient.Tests\Odyssey.ManagedClient.Tests.csproj
-		Unreal\Managed\Odyssey.ManagedClient.Tests\Program.cs = Unreal\Managed\Odyssey.ManagedClient.Tests\Program.cs
+		Build.ps1 = Build.ps1
+		.vsconfig = .vsconfig
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "SDK Documentation", "SDK Documentation", "{8F451874-2E0A-4A11-9C42-17D6A49275EF}"
+	ProjectSection(SolutionItems) = preProject
+		README.md = README.md
+		LICENSE = LICENSE
+		THIRD-PARTY-NOTICES.md = THIRD-PARTY-NOTICES.md
+		Build-Documentation.ps1 = Build-Documentation.ps1
+		Documentation\Doxyfile = Documentation\Doxyfile
+		Documentation\DoxygenLayout.xml = Documentation\DoxygenLayout.xml
+		Documentation\Reference.dox = Documentation\Reference.dox
+		Documentation\Styles\odyssey.css = Documentation\Styles\odyssey.css
+		Documentation\Tools\Restore-Doxygen.ps1 = Documentation\Tools\Restore-Doxygen.ps1
+		Documentation\Tools\Doxygen-RecordFilter.ps1 = Documentation\Tools\Doxygen-RecordFilter.ps1
+		Documentation\index.md = Documentation\index.md
+		Documentation\api\index.md = Documentation\api\index.md
+		Documentation\guides\index.md = Documentation\guides\index.md
+		Documentation\guides\getting-started.md = Documentation\guides\getting-started.md
+		Documentation\guides\architecture.md = Documentation\guides\architecture.md
+		Documentation\guides\resources.md = Documentation\guides\resources.md
+		Documentation\guides\editing.md = Documentation\guides\editing.md
+		Documentation\guides\maps.md = Documentation\guides\maps.md
+		Documentation\guides\media.md = Documentation\guides\media.md
+		Documentation\guides\plugins.md = Documentation\guides\plugins.md
+		Documentation\guides\terminal-mcp.md = Documentation\guides\terminal-mcp.md
+		Documentation\guides\unreal.md = Documentation\guides\unreal.md
+		Documentation\guides\troubleshooting.md = Documentation\guides\troubleshooting.md
+		Documentation\guides\documentation.md = Documentation\guides\documentation.md
+		Documentation\guides\licensing.md = Documentation\guides\licensing.md
+		Documentation\guides\license-text.md = Documentation\guides\license-text.md
+		Documentation\Tools\Test-Documentation.ps1 = Documentation\Tools\Test-Documentation.ps1
+		Documentation\Tools\AuditDocumentation.csx = Documentation\Tools\AuditDocumentation.csx
 	EndProjectSection
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
-		Debug|Any CPU = Debug|Any CPU
+		Debug|x64 = Debug|x64
+		Release|x64 = Release|x64
 		Debug|x86 = Debug|x86
-		Release|Any CPU = Release|Any CPU
 		Release|x86 = Release|x86
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}.Debug|x64.ActiveCfg = Debug|x64
+		{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}.Debug|x64.Build.0 = Debug|x64
+		{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}.Release|x64.ActiveCfg = Release|x64
+		{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}.Release|x64.Build.0 = Release|x64
+		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Debug|x64.ActiveCfg = Debug|x64
+		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Debug|x64.Build.0 = Debug|x64
+		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Release|x64.ActiveCfg = Release|x64
+		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Release|x64.Build.0 = Release|x64
+		{E38FE339-0610-44DB-9E30-B573CD6B7F97}.Debug|x64.ActiveCfg = Debug|x64
+		{E38FE339-0610-44DB-9E30-B573CD6B7F97}.Debug|x64.Build.0 = Debug|x64
+		{E38FE339-0610-44DB-9E30-B573CD6B7F97}.Release|x64.ActiveCfg = Release|x64
+		{E38FE339-0610-44DB-9E30-B573CD6B7F97}.Release|x64.Build.0 = Release|x64
+		{309D556D-C1AF-4E98-A113-521D264C87B3}.Debug|x64.ActiveCfg = Debug|x64
+		{309D556D-C1AF-4E98-A113-521D264C87B3}.Debug|x64.Build.0 = Debug|x64
+		{309D556D-C1AF-4E98-A113-521D264C87B3}.Release|x64.ActiveCfg = Release|x64
+		{309D556D-C1AF-4E98-A113-521D264C87B3}.Release|x64.Build.0 = Release|x64
+		{E38FE339-0610-44DB-9E30-B573CD6B7F97}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{E38FE339-0610-44DB-9E30-B573CD6B7F97}.Debug|x86.Build.0 = Debug|Any CPU
+		{E38FE339-0610-44DB-9E30-B573CD6B7F97}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E38FE339-0610-44DB-9E30-B573CD6B7F97}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E38FE339-0610-44DB-9E30-B573CD6B7F97}.Release|x86.ActiveCfg = Release|Any CPU
+		{E38FE339-0610-44DB-9E30-B573CD6B7F97}.Release|x86.Build.0 = Release|Any CPU
+		{E38FE339-0610-44DB-9E30-B573CD6B7F97}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E38FE339-0610-44DB-9E30-B573CD6B7F97}.Release|Any CPU.Build.0 = Release|Any CPU
+		{309D556D-C1AF-4E98-A113-521D264C87B3}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{309D556D-C1AF-4E98-A113-521D264C87B3}.Debug|x86.Build.0 = Debug|Any CPU
+		{309D556D-C1AF-4E98-A113-521D264C87B3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{309D556D-C1AF-4E98-A113-521D264C87B3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{309D556D-C1AF-4E98-A113-521D264C87B3}.Release|x86.ActiveCfg = Release|Any CPU
+		{309D556D-C1AF-4E98-A113-521D264C87B3}.Release|x86.Build.0 = Release|Any CPU
+		{309D556D-C1AF-4E98-A113-521D264C87B3}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{309D556D-C1AF-4E98-A113-521D264C87B3}.Release|Any CPU.Build.0 = Release|Any CPU
 		{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}.Debug|x86.ActiveCfg = Debug|x86
@@ -65,13 +136,17 @@ Global
 		{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}.Release|x86.ActiveCfg = Release|x86
 		{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}.Release|x86.Build.0 = Release|x86
 		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Debug|Any CPU.ActiveCfg = Debug|x86
+		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Debug|Any CPU.Build.0 = Debug|x86
 		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Debug|x86.ActiveCfg = Debug|x86
 		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Debug|x86.Build.0 = Debug|x86
 		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Release|Any CPU.ActiveCfg = Release|x86
+		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Release|Any CPU.Build.0 = Release|x86
 		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Release|x86.ActiveCfg = Release|x86
 		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Release|x86.Build.0 = Release|x86
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
+		{E38FE339-0610-44DB-9E30-B573CD6B7F97} = {FA2DD5B5-94E0-4E31-8631-777C831C22F1}
+		{309D556D-C1AF-4E98-A113-521D264C87B3} = {FA2DD5B5-94E0-4E31-8631-777C831C22F1}
 		{3C47FBDB-F290-48C8-9875-C34C6675BF69} = {EF6AE932-8CED-4D4E-81C3-ECF05344D152}
 		{EBD4FD3A-5DE1-4536-83EB-4201F606A38A} = {EF6AE932-8CED-4D4E-81C3-ECF05344D152}
 		{FA2DD5B5-94E0-4E31-8631-777C831C22F1} = {EF6AE932-8CED-4D4E-81C3-ECF05344D152}

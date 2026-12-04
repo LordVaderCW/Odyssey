@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsDialogueSerializer.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
@@ -11,28 +19,37 @@ using Odyssey.Classes.Systems.FileFormats;
 
 namespace Odyssey.Classes.Systems.Editor.Dialogue
 {
+    /// <summary>Provides dialogue serializer functionality in the Odyssey.Classes.Systems.Editor.Dialogue namespace.</summary>
     public sealed class clsDialogueSerializer
     {
         #region Constants
 
+        /// <summary>Stores the resource extension.</summary>
         public const string ResourceExtension = ".dlg";
 
+        /// <summary>Stores the resource type.</summary>
         public const string ResourceType = "DLG";
 
+        /// <summary>Stores the entry list name.</summary>
         public const string EntryListName = "EntryList";
 
+        /// <summary>Stores the reply list name.</summary>
         public const string ReplyListName = "ReplyList";
 
+        /// <summary>Stores the starting list name.</summary>
         public const string StartingListName = "StartingList";
 
+        /// <summary>Stores the stunt list name.</summary>
         public const string StuntListName = "StuntList";
 
         #endregion
 
         #region Fields
 
+        /// <summary>Stores the dialogue.</summary>
         private readonly clsDLG dialogue;
 
+        /// <summary>Stores the text encoding.</summary>
         private static readonly Encoding TextEncoding =
             Encoding.GetEncoding(1252);
 
@@ -40,6 +57,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>clsDialogueSerializer</c>.</summary>
+        /// <param name="dialogue">The dialogue value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: dialogue.</exception>
         public clsDialogueSerializer(clsDLG dialogue)
         {
             if (dialogue == null)
@@ -52,6 +72,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Properties
 
+        /// <summary>Gets the dialogue.</summary>
         public clsDLG Dialogue
         {
             get
@@ -60,12 +81,14 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Gets or sets the include legacy metadata.</summary>
         public bool IncludeLegacyMetadata
         {
             get;
             set;
         }
 
+        /// <summary>Gets the game version index.</summary>
         public int GameVersionIndex
         {
             get
@@ -78,27 +101,34 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Serialization Context
 
+        /// <summary>Provides serialization context functionality in the Odyssey.Classes.Systems.Editor.Dialogue namespace.</summary>
         private sealed class SerializationContext
         {
+            /// <summary>Stores the gff.</summary>
             public clsGFF GFF;
 
+            /// <summary>Stores the node indices.</summary>
             public readonly Dictionary<DLGConvListNode, int>
                 NodeIndices =
                     new Dictionary<DLGConvListNode, int>();
 
+            /// <summary>Stores the canonical nodes.</summary>
             public readonly Dictionary<string, DLGConvListNode>
                 CanonicalNodes =
                     new Dictionary<string, DLGConvListNode>(
                         StringComparer.Ordinal);
 
+            /// <summary>Stores the original edges.</summary>
             public readonly Dictionary<DLGConvListNode, GFF_Struct>
                 OriginalEdges =
                     new Dictionary<DLGConvListNode, GFF_Struct>();
 
+            /// <summary>Stores the visited nodes.</summary>
             public readonly HashSet<DLGConvListNode>
                 VisitedNodes =
                     new HashSet<DLGConvListNode>();
 
+            /// <summary>Stores the ordered nodes.</summary>
             public readonly List<DLGConvListNode>
                 OrderedNodes =
                     new List<DLGConvListNode>();
@@ -108,6 +138,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Public Serialization System
 
+        /// <summary>Serializes the current object.</summary>
+        /// <returns>The value of <c>resource.ToByteArray( ResourceType, IncludeLegacyMetadata)</c>.</returns>
         public byte[] Serialize()
         {
             clsGFF resource = BuildResource();
@@ -117,6 +149,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 IncludeLegacyMetadata);
         }
 
+        /// <summary>Builds resource.</summary>
+        /// <returns>The value of <c>context.GFF</c>.</returns>
         public clsGFF BuildResource()
         {
             Validate();
@@ -155,6 +189,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return context.GFF;
         }
 
+        /// <summary>Saves the current object.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: An output path is required..</exception>
         public void Save(string filePath)
         {
             if (string.IsNullOrEmpty(filePath))
@@ -169,11 +206,17 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 data);
         }
 
+        /// <summary>Saves as.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void SaveAs(string filePath)
         {
             Save(filePath);
         }
 
+        /// <summary>Writes the current object.</summary>
+        /// <param name="output">The output used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: output.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The output stream is not writable..</exception>
         public void Write(Stream output)
         {
             if (output == null)
@@ -196,6 +239,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Root Structure System
 
+        /// <summary>Checks root lists.</summary>
+        /// <param name="gff">The gff value.</param>
         private static void EnsureRootLists(clsGFF gff)
         {
             EnsureList(
@@ -215,6 +260,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 StuntListName);
         }
 
+        /// <summary>Gets root list.</summary>
+        /// <param name="gff">The gff value.</param>
+        /// <param name="listName">The list name value.</param>
+        /// <returns>The value of <c>EnsureList( gff.RootStructure, listName)</c>.</returns>
         private static GFFList GetRootList(
             clsGFF gff,
             string listName)
@@ -228,6 +277,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Dialogue Collection System
 
+        /// <summary>Performs the collect nodes operation.</summary>
+        /// <param name="parent">The parent value.</param>
+        /// <param name="context">The context value.</param>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private static void CollectNodes(
             DLGConvListNode parent,
             SerializationContext context)
@@ -249,6 +302,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Performs the capture original edges operation.</summary>
+        /// <param name="context">The context value.</param>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private static void CaptureOriginalEdges(
             SerializationContext context)
         {
@@ -279,6 +335,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Dialogue Allocation System
 
+        /// <summary>Performs the allocate dialogue nodes operation.</summary>
+        /// <param name="context">The context value.</param>
+        /// <exception cref="InvalidDataException">An explicit check fails: Invalid original dialogue index..</exception>
         private void AllocateDialogueNodes(
             SerializationContext context)
         {
@@ -351,6 +410,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Appends dialogue node.</summary>
+        /// <param name="gff">The gff value.</param>
+        /// <param name="node">The node value.</param>
+        /// <returns>The value of <c>index</c>.</returns>
         private int AppendDialogueNode(
             clsGFF gff,
             DLGConvListNode node)
@@ -383,6 +446,12 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return index;
         }
 
+        /// <summary>Resolves link index.</summary>
+        /// <param name="node">The node value.</param>
+        /// <param name="context">The context value.</param>
+        /// <returns>The value of <c>index</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: node; context.</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: A deleted dialogue link cannot be serialized.; A dialogue link references a deleted node.; Dialogue link type mismatch..</exception>
         private static int ResolveLinkIndex(
             DLGConvListNode node,
             SerializationContext context)
@@ -484,6 +553,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Dialogue Structure Creation
 
+        /// <summary>Creates dialogue structure.</summary>
+        /// <param name="node">The node value.</param>
+        /// <returns>The value of <c>structure</c>.</returns>
         private GFF_Struct CreateDialogueStructure(
             DLGConvListNode node)
         {
@@ -588,6 +660,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Dialogue Synchronization System
 
+        /// <summary>Performs the synchronize dialogue nodes operation.</summary>
+        /// <param name="context">The context value.</param>
         private void SynchronizeDialogueNodes(
             SerializationContext context)
         {
@@ -625,6 +699,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Performs the synchronize general fields operation.</summary>
+        /// <param name="structure">The structure value.</param>
+        /// <param name="node">The node value.</param>
         private static void SynchronizeGeneralFields(
             GFF_Struct structure,
             DLGConvListNode node)
@@ -728,6 +805,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 false);
         }
 
+        /// <summary>Performs the synchronize camera fields operation.</summary>
+        /// <param name="structure">The structure value.</param>
+        /// <param name="node">The node value.</param>
         private static void SynchronizeCameraFields(
             GFF_Struct structure,
             DLGConvListNode node)
@@ -813,6 +893,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Localized String System
 
+        /// <summary>Performs the synchronize localized string operation.</summary>
+        /// <param name="structure">The structure value.</param>
+        /// <param name="node">The node value.</param>
+        /// <exception cref="InvalidDataException">An explicit check fails: Invalid localized string identifier..</exception>
         private static void SynchronizeLocalizedString(
             GFF_Struct structure,
             DLGConvListNode node)
@@ -915,6 +999,11 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Animation Serialization System
 
+        /// <summary>Performs the synchronize animation list operation.</summary>
+        /// <param name="gff">The gff value.</param>
+        /// <param name="structure">The structure value.</param>
+        /// <param name="node">The node value.</param>
+        /// <exception cref="InvalidDataException">An explicit check fails: Invalid dialogue animation entry..</exception>
         private static void SynchronizeAnimationList(
             clsGFF gff,
             GFF_Struct structure,
@@ -994,6 +1083,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Dialogue Relationship System
 
+        /// <summary>Rebuilds dialogue relationships.</summary>
+        /// <param name="context">The context value.</param>
         private static void RebuildDialogueRelationships(
             SerializationContext context)
         {
@@ -1072,6 +1163,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 startingStructType);
         }
 
+        /// <summary>Rebuilds starting relationships.</summary>
+        /// <param name="context">The context value.</param>
+        /// <param name="startingList">The starting list value.</param>
+        /// <param name="structType">The struct type value.</param>
         private static void RebuildStartingRelationships(
             SerializationContext context,
             GFFList startingList,
@@ -1112,6 +1207,12 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 startingList.structIndices.Count;
         }
 
+        /// <summary>Appends relationship.</summary>
+        /// <param name="context">The context value.</param>
+        /// <param name="list">The list value.</param>
+        /// <param name="node">The node value.</param>
+        /// <param name="starting">The starting value.</param>
+        /// <param name="structType">The struct type value.</param>
         private static void AppendRelationship(
             SerializationContext context,
             GFFList list,
@@ -1175,6 +1276,12 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region GFF Structure Utilities
 
+        /// <summary>Gets dialogue structure.</summary>
+        /// <param name="gff">The gff value.</param>
+        /// <param name="isEntry">The is entry value.</param>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>gff.GetStructureByIndex( structureIndex)</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: index.</exception>
         private static GFF_Struct GetDialogueStructure(
             clsGFF gff,
             bool isEntry,
@@ -1199,6 +1306,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 structureIndex);
         }
 
+        /// <summary>Gets target list name.</summary>
+        /// <param name="node">The node value.</param>
+        /// <returns>The value of <c>node.IsEntry ? EntryListName : ReplyListName</c>.</returns>
         private static string GetTargetListName(
             DLGConvListNode node)
         {
@@ -1207,6 +1317,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 : ReplyListName;
         }
 
+        /// <summary>Gets outgoing list name.</summary>
+        /// <param name="node">The node value.</param>
+        /// <returns>The value of <c>node.IsEntry ? &quot;RepliesList&quot; : &quot;EntriesList&quot;</c>.</returns>
         private static string GetOutgoingListName(
             DLGConvListNode node)
         {
@@ -1215,6 +1328,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 : "EntriesList";
         }
 
+        /// <summary>Gets node key.</summary>
+        /// <param name="isEntry">The is entry value.</param>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>(isEntry ? &quot;E:&quot; : &quot;R:&quot;) + index.ToString( CultureInfo.InvariantCulture)</c>.</returns>
         private static string GetNodeKey(
             bool isEntry,
             int index)
@@ -1224,6 +1341,11 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                     CultureInfo.InvariantCulture);
         }
 
+        /// <summary>Gets list struct type.</summary>
+        /// <param name="gff">The gff value.</param>
+        /// <param name="list">The list value.</param>
+        /// <param name="defaultType">The default type value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static int GetListStructType(
             clsGFF gff,
             GFFList list,
@@ -1237,6 +1359,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                     list.structIndices[0])).type;
         }
 
+        /// <summary>Finds field.</summary>
+        /// <param name="structure">The structure value.</param>
+        /// <param name="label">The label value.</param>
+        /// <returns>The resulting <c>GFF_Field</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static GFF_Field FindField(
             GFF_Struct structure,
             string label)
@@ -1258,6 +1384,11 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return null;
         }
 
+        /// <summary>Checks list.</summary>
+        /// <param name="structure">The structure value.</param>
+        /// <param name="label">The label value.</param>
+        /// <returns>The resulting <c>GFFList</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private static GFFList EnsureList(
             GFF_Struct structure,
             string label)
@@ -1288,6 +1419,12 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return (GFFList)field.value;
         }
 
+        /// <summary>Sets existing or new.</summary>
+        /// <param name="structure">The structure value.</param>
+        /// <param name="label">The label value.</param>
+        /// <param name="type">The type value.</param>
+        /// <param name="value">The value value.</param>
+        /// <param name="createIfMissing">The create if missing value.</param>
         private static void SetExistingOrNew(
             GFF_Struct structure,
             string label,
@@ -1311,6 +1448,11 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 value);
         }
 
+        /// <summary>Sets field.</summary>
+        /// <param name="structure">The structure value.</param>
+        /// <param name="label">The label value.</param>
+        /// <param name="type">The type value.</param>
+        /// <param name="value">The value value.</param>
         private static void SetField(
             GFF_Struct structure,
             string label,
@@ -1356,6 +1498,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 fields.Length;
         }
 
+        /// <summary>Converts field value.</summary>
+        /// <param name="type">The type value.</param>
+        /// <param name="value">The value value.</param>
+        /// <returns>The resulting <c>object</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static object ConvertFieldValue(
             GFFField type,
             object value)
@@ -1405,6 +1551,9 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region GFF Structure Cloning System
 
+        /// <summary>Clones structure.</summary>
+        /// <param name="source">The source value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
         private static GFF_Struct CloneStructure(
             GFF_Struct source)
         {
@@ -1446,6 +1595,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return result;
         }
 
+        /// <summary>Clones field value.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The resulting <c>object</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private static object CloneFieldValue(
             object value)
         {
@@ -1571,11 +1724,15 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Dialogue Validation System
 
+        /// <summary>Evaluates the IsValid predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <returns>The value of <c>GetValidationErrors().Length == 0</c>.</returns>
         public bool IsValid()
         {
             return GetValidationErrors().Length == 0;
         }
 
+        /// <summary>Gets validation errors.</summary>
+        /// <returns>The resulting <c>string[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string[] GetValidationErrors()
         {
             List<string> errors =
@@ -1601,6 +1758,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             return errors.ToArray();
         }
 
+        /// <summary>Validates the current object.</summary>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         public void Validate()
         {
             string[] errors =
@@ -1613,6 +1772,11 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                         errors));
         }
 
+        /// <summary>Validates children.</summary>
+        /// <param name="parent">The parent value.</param>
+        /// <param name="isRoot">The is root value.</param>
+        /// <param name="visited">The visited value.</param>
+        /// <param name="errors">The errors value.</param>
         private static void ValidateChildren(
             DLGConvListNode parent,
             bool isRoot,
@@ -1722,6 +1886,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Binary Resource Validation
 
+        /// <summary>Validates resource.</summary>
+        /// <param name="gff">The gff value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: gff.</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: Invalid GFF field count.; Null GFF field..</exception>
         public static void ValidateResource(
             clsGFF gff)
         {
@@ -1798,6 +1966,11 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Validates node list.</summary>
+        /// <param name="gff">The gff value.</param>
+        /// <param name="list">The list value.</param>
+        /// <param name="outgoingListName">The outgoing list name value.</param>
+        /// <param name="targetCount">The target count value.</param>
         private static void ValidateNodeList(
             clsGFF gff,
             GFFList list,
@@ -1826,6 +1999,11 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
             }
         }
 
+        /// <summary>Validates relationship list.</summary>
+        /// <param name="gff">The gff value.</param>
+        /// <param name="list">The list value.</param>
+        /// <param name="targetCount">The target count value.</param>
+        /// <exception cref="InvalidDataException">An explicit check fails: Missing dialogue relationship index..</exception>
         private static void ValidateRelationshipList(
             clsGFF gff,
             GFFList list,
@@ -1862,6 +2040,10 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Transactional File Writing
 
+        /// <summary>Writes file transactional.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="data">The data bytes.</param>
+        /// <exception cref="DirectoryNotFoundException">An explicit validation or operation check in this member fails.</exception>
         private static void WriteFileTransactional(
             string filePath,
             byte[] data)
@@ -1924,6 +2106,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Information System
 
+        /// <summary>Gets validation information.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetValidationInformation()
         {
             string[] errors =
@@ -1937,6 +2121,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 errors);
         }
 
+        /// <summary>Gets information.</summary>
+        /// <returns>The value of <c>result.ToString()</c>.</returns>
         public string GetInformation()
         {
             StringBuilder result =

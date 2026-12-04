@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: ModItem.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections;
 
 namespace Odyssey.Classes.Systems.ItemSystem.Module
@@ -14,34 +22,47 @@ namespace Odyssey.Classes.Systems.ItemSystem.Module
     {
         #region Resource Type Constants
 
+        /// <summary>Stores the item type creature.</summary>
         public const int ItemTypeCreature = 2027;
 
+        /// <summary>Stores the item type placeable.</summary>
         public const int ItemTypePlaceable = 2044;
 
+        /// <summary>Stores the item type door.</summary>
         public const int ItemTypeDoor = 2042;
 
+        /// <summary>Stores the item type sound.</summary>
         public const int ItemTypeSound = 2035;
 
+        /// <summary>Stores the item type waypoint.</summary>
         public const int ItemTypeWaypoint = 2058;
 
+        /// <summary>Stores the item type camera.</summary>
         public const int ItemTypeCamera = 6;
 
+        /// <summary>Stores the item type store.</summary>
         public const int ItemTypeStore = 2051;
 
+        /// <summary>Stores the item type trigger.</summary>
         public const int ItemTypeTrigger = 2032;
 
+        /// <summary>Stores the item type encounter.</summary>
         public const int ItemTypeEncounter = 2040;
 
+        /// <summary>Stores the item type encounter spawn point.</summary>
         public const int ItemTypeEncounterSpawnPoint = 12040;
 
+        /// <summary>Stores the item type item.</summary>
         public const int ItemTypeItem = 2025;
 
+        /// <summary>Stores the item type start point.</summary>
         public const int ItemTypeStartPoint = 5000;
 
         #endregion
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>ModItem</c>.</summary>
         public ModItem()
             : this(
                 0,
@@ -53,6 +74,13 @@ namespace Odyssey.Classes.Systems.ItemSystem.Module
         {
         }
 
+        /// <summary>Initializes a new instance of <c>ModItem</c>.</summary>
+        /// <param name="ScreenX">The screen x value.</param>
+        /// <param name="ScreenY">The screen y value.</param>
+        /// <param name="X">The x value.</param>
+        /// <param name="Y">The y value.</param>
+        /// <param name="ResRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="path">The file-system path used by this operation.</param>
         public ModItem(
             int ScreenX,
             int ScreenY,
@@ -81,6 +109,14 @@ namespace Odyssey.Classes.Systems.ItemSystem.Module
             this.SpawnPointList = new ArrayList();
         }
 
+        /// <summary>Initializes a new instance of <c>ModItem</c>.</summary>
+        /// <param name="ScreenX">The screen x value.</param>
+        /// <param name="ScreenY">The screen y value.</param>
+        /// <param name="X">The x value.</param>
+        /// <param name="Y">The y value.</param>
+        /// <param name="ResRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="parent">The parent value.</param>
         public ModItem(
             int ScreenX,
             int ScreenY,
@@ -104,6 +140,14 @@ namespace Odyssey.Classes.Systems.ItemSystem.Module
         /// Retains the original constructor signature.
         /// The dummy argument has no functional purpose.
         /// </summary>
+        /// <param name="ScreenX">The screen x value.</param>
+        /// <param name="ScreenY">The screen y value.</param>
+        /// <param name="X">The x value.</param>
+        /// <param name="Y">The y value.</param>
+        /// <param name="ResRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="dummy">The dummy value.</param>
+        /// <param name="Tag">The tag value.</param>
         public ModItem(
             int ScreenX,
             int ScreenY,
@@ -127,6 +171,12 @@ namespace Odyssey.Classes.Systems.ItemSystem.Module
         /// <summary>
         /// Creates a module object using world coordinates.
         /// </summary>
+        /// <param name="x">The x value.</param>
+        /// <param name="y">The y value.</param>
+        /// <param name="z">The z value.</param>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="itemType">The item type value.</param>
         public ModItem(
             float x,
             float y,
@@ -150,34 +200,45 @@ namespace Odyssey.Classes.Systems.ItemSystem.Module
 
         #region Screen Coordinates
 
+        /// <summary>Gets or sets the screen x.</summary>
         public int ScreenX { get; set; }
 
+        /// <summary>Gets or sets the screen y.</summary>
         public int ScreenY { get; set; }
 
         #endregion
 
         #region World Coordinates
 
+        /// <summary>Gets or sets the x.</summary>
         public float X { get; set; }
 
+        /// <summary>Gets or sets the y.</summary>
         public float Y { get; set; }
 
+        /// <summary>Gets or sets the z.</summary>
         public float Z { get; set; }
 
         #endregion
 
         #region Resource Properties
 
+        /// <summary>Gets or sets the res ref.</summary>
         public string ResRef { get; set; }
 
+        /// <summary>Gets or sets the path.</summary>
         public string Path { get; set; }
 
+        /// <summary>Gets or sets the tag.</summary>
         public string Tag { get; set; }
 
+        /// <summary>Gets or sets the item type.</summary>
         public int ItemType { get; set; }
 
+        /// <summary>Gets or sets the parent.</summary>
         public ModItem Parent { get; set; }
 
+        /// <summary>Gets whether this object has parent.</summary>
         public bool HasParent
         {
             get { return this.Parent != null; }
@@ -187,12 +248,16 @@ namespace Odyssey.Classes.Systems.ItemSystem.Module
 
         #region GFF Position Accessors
 
+        /// <summary>Gets or sets the x pos accessor.</summary>
         public string XPosAccessor { get; set; }
 
+        /// <summary>Gets or sets the y pos accessor.</summary>
         public string YPosAccessor { get; set; }
 
+        /// <summary>Gets or sets the z pos accessor.</summary>
         public string ZPosAccessor { get; set; }
 
+        /// <summary>Gets the x pos path.</summary>
         public string XPosPath
         {
             get
@@ -203,6 +268,7 @@ namespace Odyssey.Classes.Systems.ItemSystem.Module
             }
         }
 
+        /// <summary>Gets the y pos path.</summary>
         public string YPosPath
         {
             get
@@ -213,6 +279,7 @@ namespace Odyssey.Classes.Systems.ItemSystem.Module
             }
         }
 
+        /// <summary>Gets the z pos path.</summary>
         public string ZPosPath
         {
             get
@@ -223,6 +290,10 @@ namespace Odyssey.Classes.Systems.ItemSystem.Module
             }
         }
 
+        /// <summary>Combines node path.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="accessor">The accessor value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string CombineNodePath(
             string path,
             string accessor)
@@ -246,10 +317,13 @@ namespace Odyssey.Classes.Systems.ItemSystem.Module
 
         #region Geometry and Spawn Points
 
+        /// <summary>Gets or sets the geometry list.</summary>
         public ArrayList GeometryList { get; set; }
 
+        /// <summary>Gets or sets the spawn point list.</summary>
         public ArrayList SpawnPointList { get; set; }
 
+        /// <summary>Gets the geometry count.</summary>
         public int GeometryCount
         {
             get
@@ -260,6 +334,7 @@ namespace Odyssey.Classes.Systems.ItemSystem.Module
             }
         }
 
+        /// <summary>Gets the spawn point count.</summary>
         public int SpawnPointCount
         {
             get
@@ -270,11 +345,13 @@ namespace Odyssey.Classes.Systems.ItemSystem.Module
             }
         }
 
+        /// <summary>Gets whether this object has geometry.</summary>
         public bool HasGeometry
         {
             get { return this.GeometryCount > 0; }
         }
 
+        /// <summary>Gets whether this object has spawn points.</summary>
         public bool HasSpawnPoints
         {
             get { return this.SpawnPointCount > 0; }
@@ -327,6 +404,7 @@ namespace Odyssey.Classes.Systems.ItemSystem.Module
             }
         }
 
+        /// <summary>Gets the file name.</summary>
         public string FileName
         {
             get
@@ -336,6 +414,7 @@ namespace Odyssey.Classes.Systems.ItemSystem.Module
             }
         }
 
+        /// <summary>Gets whether this object has resource template.</summary>
         public bool HasResourceTemplate
         {
             get
@@ -349,6 +428,7 @@ namespace Odyssey.Classes.Systems.ItemSystem.Module
             }
         }
 
+        /// <summary>Gets the item type name.</summary>
         public string ItemTypeName
         {
             get
@@ -404,6 +484,9 @@ namespace Odyssey.Classes.Systems.ItemSystem.Module
         /// <summary>
         /// Sets the absolute world position.
         /// </summary>
+        /// <param name="x">The x value.</param>
+        /// <param name="y">The y value.</param>
+        /// <param name="z">The z value.</param>
         public void SetPosition(
             float x,
             float y,
@@ -422,6 +505,9 @@ namespace Odyssey.Classes.Systems.ItemSystem.Module
         /// Translates the object relative to its current
         /// world position.
         /// </summary>
+        /// <param name="x">The x value.</param>
+        /// <param name="y">The y value.</param>
+        /// <param name="z">The z value.</param>
         public void Translate(
             float x,
             float y,
@@ -433,6 +519,9 @@ namespace Odyssey.Classes.Systems.ItemSystem.Module
                 this.Z + z);
         }
 
+        /// <summary>Sets screen position.</summary>
+        /// <param name="x">The x value.</param>
+        /// <param name="y">The y value.</param>
         public void SetScreenPosition(
             int x,
             int y)
@@ -441,6 +530,10 @@ namespace Odyssey.Classes.Systems.ItemSystem.Module
             this.ScreenY = y;
         }
 
+        /// <summary>Validates coordinate.</summary>
+        /// <param name="value">The value value.</param>
+        /// <param name="parameterName">The parameter name value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: Coordinates must be finite..</exception>
         private static void ValidateCoordinate(
             float value,
             string parameterName)
@@ -461,6 +554,8 @@ namespace Odyssey.Classes.Systems.ItemSystem.Module
         /// <summary>
         /// Calculates the planar distance between two objects.
         /// </summary>
+        /// <param name="item">The item value.</param>
+        /// <returns>The value of <c>Math.Sqrt( (dx * dx) + (dy * dy))</c>.</returns>
         public double Distance2D(ModItem item)
         {
             if (item == null)
@@ -480,6 +575,8 @@ namespace Odyssey.Classes.Systems.ItemSystem.Module
         /// Calculates the three-dimensional distance
         /// between two objects.
         /// </summary>
+        /// <param name="item">The item value.</param>
+        /// <returns>The value of <c>Math.Sqrt( (dx * dx) + (dy * dy) + (dz * dz))</c>.</returns>
         public double Distance3D(ModItem item)
         {
             if (item == null)
@@ -505,6 +602,8 @@ namespace Odyssey.Classes.Systems.ItemSystem.Module
         /// Preserves the original two-dimensional
         /// module item comparison.
         /// </summary>
+        /// <param name="item">The item value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool IsEqual(ModItem item)
         {
             return
@@ -523,6 +622,8 @@ namespace Odyssey.Classes.Systems.ItemSystem.Module
         /// Compares resource identity and all three
         /// world coordinates.
         /// </summary>
+        /// <param name="item">The item value.</param>
+        /// <returns>The value of <c>this.IsEqual(item) &amp;&amp; item.Z == this.Z</c>.</returns>
         public bool IsEqual3D(ModItem item)
         {
             return this.IsEqual(item) &&
@@ -533,6 +634,8 @@ namespace Odyssey.Classes.Systems.ItemSystem.Module
         /// Determines whether two objects reference
         /// the same resource template.
         /// </summary>
+        /// <param name="item">The item value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool IsSameResource(ModItem item)
         {
             return
@@ -547,6 +650,9 @@ namespace Odyssey.Classes.Systems.ItemSystem.Module
                     StringComparison.OrdinalIgnoreCase);
         }
 
+        /// <summary>Compares to.</summary>
+        /// <param name="item">The item value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int CompareTo(ModItem item)
         {
             if (item == null)
@@ -560,6 +666,10 @@ namespace Odyssey.Classes.Systems.ItemSystem.Module
                 StringComparison.OrdinalIgnoreCase);
         }
 
+        /// <summary>Compares to.</summary>
+        /// <param name="obj">The obj value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: Object must be a ModItem..</exception>
         public int CompareTo(object obj)
         {
             if (obj == null)
@@ -588,6 +698,7 @@ namespace Odyssey.Classes.Systems.ItemSystem.Module
         /// Geometry and spawn-point collections are copied,
         /// but their individual elements remain shared.
         /// </summary>
+        /// <returns>The value of <c>item</c>.</returns>
         public ModItem Clone()
         {
             ModItem item = new ModItem(
@@ -627,6 +738,8 @@ namespace Odyssey.Classes.Systems.ItemSystem.Module
 
         #region Overrides
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public override string ToString()
         {
             return string.Format(

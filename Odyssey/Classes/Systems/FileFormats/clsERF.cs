@@ -1,4 +1,15 @@
-﻿using System;
+// Odyssey SDK: clsERF.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// PROVENANCE INFORMATION MISSING: the historical VB source and retained BioWare
+// credit below do not include an upstream revision or licence record. The new
+// Odyssey notice does not remove that credit or relicense third-party material.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 using System.Text;
 using System.Collections;
@@ -32,18 +43,26 @@ namespace Odyssey.Classes.Systems.FileFormats
     // End.
 
 
+    /// <summary>Provides erf functionality in the Odyssey.Classes.Systems.FileFormats namespace.</summary>
     public class clsERF : IDisposable
     {
         #region Constants
 
+        /// <summary>Stores the header size.</summary>
         private const int HeaderSize = 160;
+        /// <summary>Stores the key entry size.</summary>
         private const int KeyEntrySize = 24;
+        /// <summary>Stores the resource entry size.</summary>
         private const int ResourceEntrySize = 8;
+        /// <summary>Stores the res ref size.</summary>
         private const int ResRefSize = 16;
+        /// <summary>Stores the buffer size.</summary>
         private const int BufferSize = 200000;
 
+        /// <summary>Stores the expected version.</summary>
         private const string ExpectedVersion = "V1.0";
 
+        /// <summary>Stores the resource encoding.</summary>
         private static readonly Encoding ResourceEncoding =
             Encoding.ASCII;
 
@@ -51,24 +70,32 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Public Fields
 
+        /// <summary>Stores the entry count.</summary>
         public int EntryCount;
 
+        /// <summary>Stores the off key list.</summary>
         public int OffKeyList;
 
+        /// <summary>Stores the offset res list.</summary>
         public int OffsetResList;
 
+        /// <summary>Stores the key entry list.</summary>
         public ArrayList KeyEntryList;
 
         #endregion
 
         #region Private Fields
 
+        /// <summary>Stores the fstream.</summary>
         private Stream fstream;
 
+        /// <summary>Stores the owns stream.</summary>
         private bool m_OwnsStream;
 
+        /// <summary>Stores the disposed.</summary>
         private bool m_Disposed;
 
+        /// <summary>Stores the sync root.</summary>
         private readonly object m_SyncRoot =
             new object();
 
@@ -76,54 +103,63 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Properties
 
+        /// <summary>Gets the file type.</summary>
         public string FileType
         {
             get;
             private set;
         }
 
+        /// <summary>Gets the version.</summary>
         public string Version
         {
             get;
             private set;
         }
 
+        /// <summary>Gets the file path.</summary>
         public string FilePath
         {
             get;
             private set;
         }
 
+        /// <summary>Gets the language count.</summary>
         public int LanguageCount
         {
             get;
             private set;
         }
 
+        /// <summary>Gets the localized string size.</summary>
         public int LocalizedStringSize
         {
             get;
             private set;
         }
 
+        /// <summary>Gets the offset localized string.</summary>
         public int OffsetLocalizedString
         {
             get;
             private set;
         }
 
+        /// <summary>Gets the build year.</summary>
         public int BuildYear
         {
             get;
             private set;
         }
 
+        /// <summary>Gets the build day.</summary>
         public int BuildDay
         {
             get;
             private set;
         }
 
+        /// <summary>Gets the description str ref.</summary>
         [CLSCompliant(false)]
         public uint DescriptionStrRef
         {
@@ -131,12 +167,14 @@ namespace Odyssey.Classes.Systems.FileFormats
             private set;
         }
 
+        /// <summary>Gets the localized strings.</summary>
         public ERFLocalizedString[] LocalizedStrings
         {
             get;
             private set;
         }
 
+        /// <summary>Gets whether the open condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsOpen
         {
             get
@@ -146,6 +184,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets the archive length.</summary>
         public long ArchiveLength
         {
             get
@@ -163,23 +202,31 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>clsERF</c>.</summary>
         public clsERF()
         {
             this.Initialize();
         }
 
+        /// <summary>Initializes a new instance of <c>clsERF</c>.</summary>
+        /// <param name="fs">The fs used for I/O. Ownership and final position are not yet documented for this overload.</param>
         public clsERF(FileStream fs)
             : this()
         {
             this.Open(fs, false);
         }
 
+        /// <summary>Initializes a new instance of <c>clsERF</c>.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
         public clsERF(Stream stream)
             : this()
         {
             this.Open(stream, false);
         }
 
+        /// <summary>Initializes a new instance of <c>clsERF</c>.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="ownsStream">The owns stream value.</param>
         public clsERF(
             Stream stream,
             bool ownsStream)
@@ -188,18 +235,28 @@ namespace Odyssey.Classes.Systems.FileFormats
             this.Open(stream, ownsStream);
         }
 
+        /// <summary>Initializes a new instance of <c>clsERF</c>.</summary>
+        /// <param name="filepath">The file-system path used by this operation.</param>
         public clsERF(string filepath)
             : this()
         {
             this.Open(filepath);
         }
 
+        /// <summary>Initializes a new instance of <c>clsERF</c>.</summary>
+        /// <param name="data">The data bytes.</param>
         public clsERF(byte[] data)
             : this()
         {
             this.Open(data);
         }
 
+        /// <summary>Initializes a new instance of <c>clsERF</c>.</summary>
+        /// <param name="outputFilePath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="FileType">The file type value.</param>
+        /// <param name="DescriptionStrRef">The description str ref value.</param>
+        /// <param name="ERFLocalizedStringList">The erf localized string list value.</param>
+        /// <param name="inputFileList">The input file list value.</param>
         [CLSCompliant(false)]
         public clsERF(
             string outputFilePath,
@@ -223,6 +280,7 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Initialization
 
+        /// <summary>Initializes the current object.</summary>
         private void Initialize()
         {
             this.EntryCount = 0;
@@ -259,6 +317,9 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Archive Opening
 
+        /// <summary>Opens the current object.</summary>
+        /// <param name="filepath">The file-system path used by this operation.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: An ERF archive path must be specified..</exception>
         public void Open(string filepath)
         {
             this.ThrowIfDisposed();
@@ -294,6 +355,9 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Opens the current object.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: data.</exception>
         public void Open(byte[] data)
         {
             this.ThrowIfDisposed();
@@ -318,6 +382,12 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Opens the current object.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="ownsStream">The owns stream value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: stream.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: stream.</exception>
+        /// <exception cref="InvalidOperationException">An explicit check fails: The supplied stream is already open..</exception>
         public void Open(
             Stream stream,
             bool ownsStream)
@@ -372,6 +442,8 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Archive Reading
 
+        /// <summary>Reads archive.</summary>
+        /// <exception cref="InvalidDataException">An explicit check fails: The ERF archive header is incomplete..</exception>
         private void ReadArchive()
         {
             if (this.fstream.Length < HeaderSize)
@@ -389,6 +461,8 @@ namespace Odyssey.Classes.Systems.FileFormats
             this.ReadResourceTables();
         }
 
+        /// <summary>Reads header.</summary>
+        /// <exception cref="InvalidDataException">An explicit check fails: The ERF header contains invalid counts.; The localized string count is invalid..</exception>
         private void ReadHeader()
         {
             byte[] header =
@@ -483,6 +557,8 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Reads localized strings.</summary>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private void ReadLocalizedStrings()
         {
             this.LocalizedStrings =
@@ -570,6 +646,8 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Reads resource tables.</summary>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private void ReadResourceTables()
         {
             this.KeyEntryList =
@@ -653,6 +731,10 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Resource Lookup
 
+        /// <summary>Finds index for res ref.</summary>
+        /// <param name="ResRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="ResType">The res type value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int FindIndexForResRef(
             string ResRef,
             int ResType)
@@ -687,6 +769,10 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Finds index for res ref.</summary>
+        /// <param name="ResRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="extension">The extension value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int FindIndexForResRef(
             string ResRef,
             string extension)
@@ -705,6 +791,10 @@ namespace Odyssey.Classes.Systems.FileFormats
                 resourceType);
         }
 
+        /// <summary>Performs the resource exists operation.</summary>
+        /// <param name="resourceName">The resource name value.</param>
+        /// <param name="resourceType">The resource type value.</param>
+        /// <returns>The value of <c>this.FindIndexForResRef( resourceName, resourceType) &gt;= 0</c>.</returns>
         public bool ResourceExists(
             string resourceName,
             int resourceType)
@@ -714,6 +804,10 @@ namespace Odyssey.Classes.Systems.FileFormats
                 resourceType) >= 0;
         }
 
+        /// <summary>Performs the resource exists operation.</summary>
+        /// <param name="resourceName">The resource name value.</param>
+        /// <param name="extension">The extension value.</param>
+        /// <returns>The value of <c>this.FindIndexForResRef( resourceName, extension) &gt;= 0</c>.</returns>
         public bool ResourceExists(
             string resourceName,
             string extension)
@@ -723,6 +817,10 @@ namespace Odyssey.Classes.Systems.FileFormats
                 extension) >= 0;
         }
 
+        /// <summary>Gets resource info.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>(ERFKeyEntry) this.KeyEntryList[index]</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: index.</exception>
         public ERFKeyEntry GetResourceInfo(int index)
         {
             lock (this.m_SyncRoot)
@@ -741,6 +839,10 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets resource info.</summary>
+        /// <param name="resourceName">The resource name value.</param>
+        /// <param name="resourceType">The resource type value.</param>
+        /// <returns>The value of <c>index &gt;= 0 ? this.GetResourceInfo(index) : null</c>.</returns>
         public ERFKeyEntry GetResourceInfo(
             string resourceName,
             int resourceType)
@@ -758,6 +860,8 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets resource info list.</summary>
+        /// <returns>The value of <c>(ERFKeyEntry[]) this.KeyEntryList.ToArray( typeof(ERFKeyEntry))</c>.</returns>
         public ERFKeyEntry[] GetResourceInfoList()
         {
             lock (this.m_SyncRoot)
@@ -770,6 +874,9 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets resources by type.</summary>
+        /// <param name="resourceType">The resource type value.</param>
+        /// <returns>The value of <c>resources</c>.</returns>
         public List<ERFKeyEntry> GetResourcesByType(
             int resourceType)
         {
@@ -798,6 +905,9 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Resource Reading
 
+        /// <summary>Gets erf resource.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>ReadExactBytes( this.fstream, entry._Length)</c>.</returns>
         public byte[] getERFResource(int index)
         {
             lock (this.m_SyncRoot)
@@ -822,6 +932,11 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets erf resource.</summary>
+        /// <param name="ResRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="ResType">The res type value.</param>
+        /// <returns>The value of <c>this.getERFResource(index)</c>.</returns>
+        /// <exception cref="FileNotFoundException">An explicit validation or operation check in this member fails.</exception>
         public byte[] getERFResource(
             string ResRef,
             int ResType)
@@ -847,11 +962,18 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets resource.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>this.getERFResource(index)</c>.</returns>
         public byte[] GetResource(int index)
         {
             return this.getERFResource(index);
         }
 
+        /// <summary>Gets resource.</summary>
+        /// <param name="resourceName">The resource name value.</param>
+        /// <param name="resourceType">The resource type value.</param>
+        /// <returns>The value of <c>this.getERFResource( resourceName, resourceType)</c>.</returns>
         public byte[] GetResource(
             string resourceName,
             int resourceType)
@@ -861,6 +983,11 @@ namespace Odyssey.Classes.Systems.FileFormats
                 resourceType);
         }
 
+        /// <summary>Gets resource.</summary>
+        /// <param name="resourceName">The resource name value.</param>
+        /// <param name="extension">The extension value.</param>
+        /// <returns>The value of <c>this.getERFResource( resourceName, resourceType)</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: Unknown resource extension..</exception>
         public byte[] GetResource(
             string resourceName,
             string extension)
@@ -881,6 +1008,11 @@ namespace Odyssey.Classes.Systems.FileFormats
                 resourceType);
         }
 
+        /// <summary>Attempts to get resource.</summary>
+        /// <param name="resourceName">The resource name value.</param>
+        /// <param name="resourceType">The resource type value.</param>
+        /// <param name="data">Receives data when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TryGetResource(
             string resourceName,
             int resourceType,
@@ -910,6 +1042,11 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Resource Header Reading
 
+        /// <summary>Gets resource header.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="headerLength">The header length value.</param>
+        /// <returns>The value of <c>ReadExactBytes( this.fstream, readLength)</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: headerLength.</exception>
         public byte[] GetResourceHeader(
             int index,
             int headerLength)
@@ -947,6 +1084,9 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets erftpc resource header.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>this.GetResourceHeader( index, 16)</c>.</returns>
         public byte[] GetERFTPCResourceHeader(
             int index)
         {
@@ -959,6 +1099,12 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Resource Extraction
 
+        /// <summary>Extracts resource.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="destination">The destination used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: destination.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The destination stream must be writable..</exception>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public void ExtractResource(
             int index,
             Stream destination)
@@ -1008,6 +1154,12 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Extracts resource.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced. The default is false.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: An output path must be specified..</exception>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public void ExtractResource(
             int index,
             string outputPath,
@@ -1071,6 +1223,11 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Extracts all.</summary>
+        /// <param name="outputDirectory">The output directory value.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced. The default is false.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: An output directory must be specified..</exception>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         public void ExtractAll(
             string outputDirectory,
             bool overwrite = false)
@@ -1137,19 +1294,34 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Archive Creation
 
+        /// <summary>Provides archive input entry functionality in the Odyssey.Classes.Systems.FileFormats namespace.</summary>
         private sealed class ArchiveInputEntry
         {
+            /// <summary>Stores the file path.</summary>
             public string FilePath;
 
+            /// <summary>Stores the resource name.</summary>
             public string ResourceName;
 
+            /// <summary>Stores the resource type.</summary>
             public int ResourceType;
 
+            /// <summary>Stores the length.</summary>
             public int Length;
 
+            /// <summary>Stores the offset.</summary>
             public int Offset;
         }
 
+        /// <summary>Creates archive.</summary>
+        /// <param name="outputFilePath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="FileType">The file type value.</param>
+        /// <param name="DescriptionStrRef">The description str ref value.</param>
+        /// <param name="ERFLocalizedStringList">The erf localized string list value.</param>
+        /// <param name="inputFileList">The input file list value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: An output archive path must be specified..</exception>
+        /// <exception cref="ArgumentNullException">An explicit check fails: inputFileList.</exception>
+        /// <exception cref="NotSupportedException">An explicit validation or operation check in this member fails.</exception>
         [CLSCompliant(false)]
         public static void CreateArchive(
             string outputFilePath,
@@ -1305,6 +1477,15 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Performs the prepare input entries operation.</summary>
+        /// <param name="inputFileList">The input file list value.</param>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <returns>The value of <c>entries</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: An input file path is invalid..</exception>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
+        /// <exception cref="FileNotFoundException">An explicit check fails: An input resource could not be found..</exception>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
+        /// <exception cref="NotSupportedException">An explicit validation or operation check in this member fails.</exception>
         private static ArchiveInputEntry[]
             PrepareInputEntries(
                 string[] inputFileList,
@@ -1411,6 +1592,11 @@ namespace Odyssey.Classes.Systems.FileFormats
             return entries;
         }
 
+        /// <summary>Builds localized string data.</summary>
+        /// <param name="archiveType">The archive type value.</param>
+        /// <param name="strings">The strings value.</param>
+        /// <returns>The resulting <c>byte[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private static byte[] BuildLocalizedStringData(
             string archiveType,
             ERFLocalizedString[] strings)
@@ -1470,6 +1656,16 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Writes archive header.</summary>
+        /// <param name="writer">The writer used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="archiveType">The archive type value.</param>
+        /// <param name="languageCount">The language count value.</param>
+        /// <param name="localizedSize">The localized size value.</param>
+        /// <param name="entryCount">The entry count value.</param>
+        /// <param name="localizedOffset">The localized offset value.</param>
+        /// <param name="keyOffset">The key offset value.</param>
+        /// <param name="resourceOffset">The resource offset value.</param>
+        /// <param name="descriptionStrRef">The description str ref value.</param>
         private static void WriteArchiveHeader(
             BinaryWriter writer,
             string archiveType,
@@ -1516,6 +1712,9 @@ namespace Odyssey.Classes.Systems.FileFormats
             writer.Write(new byte[116]);
         }
 
+        /// <summary>Writes key table.</summary>
+        /// <param name="writer">The writer used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="entries">The entries value.</param>
         private static void WriteKeyTable(
             BinaryWriter writer,
             ArchiveInputEntry[] entries)
@@ -1558,6 +1757,9 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Writes resource table.</summary>
+        /// <param name="writer">The writer used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="entries">The entries value.</param>
         private static void WriteResourceTable(
             BinaryWriter writer,
             ArchiveInputEntry[] entries)
@@ -1572,6 +1774,10 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Writes resource data.</summary>
+        /// <param name="destination">The destination used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="entries">The entries value.</param>
+        /// <exception cref="IOException">An explicit validation or operation check in this member fails.</exception>
         private static void WriteResourceData(
             Stream destination,
             ArchiveInputEntry[] entries)
@@ -1611,6 +1817,9 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Archive Type Management
 
+        /// <summary>Evaluates the IsSupportedFileType predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="fileType">The file type value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool IsSupportedFileType(
             string fileType)
         {
@@ -1634,6 +1843,10 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Normalizes file type.</summary>
+        /// <param name="fileType">The file type value.</param>
+        /// <returns>The value of <c>fileType .Trim() .ToUpperInvariant()</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: Unsupported ERF archive type..</exception>
         private static string NormalizeFileType(
             string fileType)
         {
@@ -1649,6 +1862,9 @@ namespace Odyssey.Classes.Systems.FileFormats
                 .ToUpperInvariant();
         }
 
+        /// <summary>Performs the uses legacy string terminator operation.</summary>
+        /// <param name="fileType">The file type value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static bool UsesLegacyStringTerminator(
             string fileType)
         {
@@ -1666,6 +1882,9 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Validation
 
+        /// <summary>Validates resource name.</summary>
+        /// <param name="resourceName">The resource name value.</param>
+        /// <exception cref="InvalidDataException">An explicit check fails: The resource name is empty..</exception>
         private static void ValidateResourceName(
             string resourceName)
         {
@@ -1703,6 +1922,9 @@ namespace Odyssey.Classes.Systems.FileFormats
             ValidateOutputFilename(resourceName);
         }
 
+        /// <summary>Validates output filename.</summary>
+        /// <param name="filename">The file-system path used by this operation.</param>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private static void ValidateOutputFilename(
             string filename)
         {
@@ -1723,6 +1945,12 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Validates section.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="offset">The offset value.</param>
+        /// <param name="length">The length value.</param>
+        /// <param name="sectionName">The section name value.</param>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private static void ValidateSection(
             Stream stream,
             long offset,
@@ -1763,6 +1991,9 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Binary Utilities
 
+        /// <summary>Reads resource name.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <returns>The value of <c>ResourceEncoding.GetString( data, 0, length)</c>.</returns>
         private static string ReadResourceName(
             byte[] data)
         {
@@ -1780,6 +2011,12 @@ namespace Odyssey.Classes.Systems.FileFormats
                 length);
         }
 
+        /// <summary>Reads exact bytes.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="count">The count value.</param>
+        /// <returns>The value of <c>data</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: count.</exception>
+        /// <exception cref="EndOfStreamException">An explicit check fails: Unexpected end of ERF archive..</exception>
         private static byte[] ReadExactBytes(
             Stream stream,
             int count)
@@ -1813,6 +2050,11 @@ namespace Odyssey.Classes.Systems.FileFormats
             return data;
         }
 
+        /// <summary>Copies exact bytes.</summary>
+        /// <param name="source">The source used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="destination">The destination used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="count">The count value.</param>
+        /// <exception cref="EndOfStreamException">An explicit check fails: The resource data is incomplete..</exception>
         private static void CopyExactBytes(
             Stream source,
             Stream destination,
@@ -1851,6 +2093,10 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Reads int32.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <param name="offset">The offset value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static int ReadInt32(
             byte[] data,
             int offset)
@@ -1862,6 +2108,10 @@ namespace Odyssey.Classes.Systems.FileFormats
                 (data[offset + 3] << 24);
         }
 
+        /// <summary>Reads u int16.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <param name="offset">The offset value.</param>
+        /// <returns>The value of <c>data[offset] | (data[offset + 1] &lt;&lt; 8)</c>.</returns>
         private static int ReadUInt16(
             byte[] data,
             int offset)
@@ -1875,6 +2125,8 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region State Management
 
+        /// <summary>Checks open.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No ERF archive is currently open..</exception>
         private void EnsureOpen()
         {
             this.ThrowIfDisposed();
@@ -1886,6 +2138,8 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Performs the throw if disposed operation.</summary>
+        /// <exception cref="ObjectDisposedException">An explicit check fails: clsERF.</exception>
         private void ThrowIfDisposed()
         {
             if (this.m_Disposed)
@@ -1895,6 +2149,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Closes archive.</summary>
         private void CloseArchive()
         {
             try
@@ -1915,6 +2170,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Closes the current object.</summary>
         public void Close()
         {
             lock (this.m_SyncRoot)
@@ -1923,6 +2179,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Releases this object's resources and updates its disposed state.</summary>
         public void Dispose()
         {
             lock (this.m_SyncRoot)
@@ -1949,6 +2206,8 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Overrides
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public override string ToString()
         {
             return string.Format(
@@ -1964,39 +2223,51 @@ namespace Odyssey.Classes.Systems.FileFormats
 
     // Next Class
 
+    /// <summary>Provides erf key entry functionality in the Odyssey.Classes.Systems.FileFormats namespace.</summary>
     [Serializable]
     public class ERFKeyEntry
     {
         #region Constants
 
+        /// <summary>Stores the key entry size.</summary>
         public const int KeyEntrySize = 24;
 
+        /// <summary>Stores the resource entry size.</summary>
         public const int ResourceEntrySize = 8;
 
+        /// <summary>Stores the res ref size.</summary>
         public const int ResRefSize = 16;
 
         #endregion
 
         #region Fields
 
+        /// <summary>Stores the resource name.</summary>
         public string _ResourceName;
 
+        /// <summary>Stores the res type.</summary>
         public short _ResType;
 
+        /// <summary>Stores the res type str.</summary>
         public string _ResTypeStr;
 
+        /// <summary>Stores the resource id.</summary>
         public int _ResourceID;
 
+        /// <summary>Stores the offset.</summary>
         public int _Offset;
 
+        /// <summary>Stores the length.</summary>
         public int _Length;
 
+        /// <summary>Stores the index.</summary>
         public int _Index;
 
         #endregion
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>ERFKeyEntry</c>.</summary>
         public ERFKeyEntry()
         {
             this._ResourceName = string.Empty;
@@ -2008,6 +2279,13 @@ namespace Odyssey.Classes.Systems.FileFormats
             this._Index = -1;
         }
 
+        /// <summary>Initializes a new instance of <c>ERFKeyEntry</c>.</summary>
+        /// <param name="ResourceName">The resource name value.</param>
+        /// <param name="ResType">The res type value.</param>
+        /// <param name="ResourceID">The resource id value.</param>
+        /// <param name="Offset">The offset value.</param>
+        /// <param name="Length">The length value.</param>
+        /// <param name="index">The index value.</param>
         public ERFKeyEntry(
             string ResourceName,
             short ResType,
@@ -2043,6 +2321,7 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Properties
 
+        /// <summary>Gets the resource name.</summary>
         public string ResourceName
         {
             get
@@ -2051,6 +2330,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets the resource type id.</summary>
         public int ResourceTypeID
         {
             get
@@ -2060,6 +2340,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets the extension.</summary>
         public string Extension
         {
             get
@@ -2069,6 +2350,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets the filename.</summary>
         public string Filename
         {
             get
@@ -2079,6 +2361,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets the resource id.</summary>
         public int ResourceID
         {
             get
@@ -2087,6 +2370,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets the index.</summary>
         public int Index
         {
             get
@@ -2095,6 +2379,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets the data offset.</summary>
         public long DataOffset
         {
             get
@@ -2104,6 +2389,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets the data length.</summary>
         public long DataLength
         {
             get
@@ -2113,6 +2399,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets the end offset.</summary>
         public long EndOffset
         {
             get
@@ -2122,6 +2409,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets whether the empty condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsEmpty
         {
             get
@@ -2130,6 +2418,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets whether the known resource type condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsKnownResourceType
         {
             get
@@ -2144,6 +2433,9 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Validation
 
+        /// <summary>Evaluates the IsWithinArchive predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="archiveLength">The archive length value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool IsWithinArchive(
             long archiveLength)
         {
@@ -2160,6 +2452,8 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Overrides
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>this.Filename</c>.</returns>
         public override string ToString()
         {
             return this.Filename;
@@ -2170,21 +2464,26 @@ namespace Odyssey.Classes.Systems.FileFormats
 
     // Next Class
 
+    /// <summary>Provides erf localized string functionality in the Odyssey.Classes.Systems.FileFormats namespace.</summary>
     [Serializable]
     public class ERFLocalizedString
     {
         #region Fields
 
+        /// <summary>Stores the language id.</summary>
         public int _LanguageID;
 
+        /// <summary>Stores the string size.</summary>
         public int _StringSize;
 
+        /// <summary>Stores the string text.</summary>
         public char[] _StringText;
 
         #endregion
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>ERFLocalizedString</c>.</summary>
         public ERFLocalizedString()
         {
             this._LanguageID = 0;
@@ -2194,6 +2493,9 @@ namespace Odyssey.Classes.Systems.FileFormats
             this._StringText = new char[0];
         }
 
+        /// <summary>Initializes a new instance of <c>ERFLocalizedString</c>.</summary>
+        /// <param name="LanguageID">The language id value.</param>
+        /// <param name="StringText">The string text value.</param>
         public ERFLocalizedString(
             int LanguageID,
             string StringText)
@@ -2210,6 +2512,7 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Properties
 
+        /// <summary>Gets or sets the language id.</summary>
         public int LanguageID
         {
             get
@@ -2223,6 +2526,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets or sets the text.</summary>
         public string Text
         {
             get
@@ -2245,6 +2549,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets the string size.</summary>
         public int StringSize
         {
             get
@@ -2254,6 +2559,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets whether the empty condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsEmpty
         {
             get
@@ -2267,12 +2573,15 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Methods
 
+        /// <summary>Gets string bytes.</summary>
+        /// <returns>The value of <c>Encoding.ASCII.GetBytes( this.Text)</c>.</returns>
         public byte[] GetStringBytes()
         {
             return Encoding.ASCII.GetBytes(
                 this.Text);
         }
 
+        /// <summary>Clears the current object.</summary>
         public void Clear()
         {
             this._StringText = new char[0];
@@ -2284,6 +2593,8 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Overrides
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>this.Text</c>.</returns>
         public override string ToString()
         {
             return this.Text;

@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: RIMKeyEntry.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using Odyssey.Classes.Global.Shared;
 
 namespace Odyssey.Classes.Systems.FileFormats
@@ -12,19 +20,28 @@ namespace Odyssey.Classes.Systems.FileFormats
     {
         #region Constants
 
+        /// <summary>Stores the entry size.</summary>
         public const int EntrySize = 32;
+        /// <summary>Stores the resource name length.</summary>
         public const int ResourceNameLength = 16;
 
         #endregion
 
         #region Original Public Fields
 
+        /// <summary>Stores the resource name.</summary>
         public string _ResourceName;
+        /// <summary>Stores the res type.</summary>
         public int _ResType;
+        /// <summary>Stores the res type str.</summary>
         public string _ResTypeStr;
+        /// <summary>Stores the resource id.</summary>
         public int _ResourceID;
+        /// <summary>Stores the offset.</summary>
         public int _Offset;
+        /// <summary>Stores the length.</summary>
         public int _Length;
+        /// <summary>Stores the index.</summary>
         public int _Index;
 
         #endregion
@@ -48,6 +65,12 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Initializes a complete RIM resource entry.
         /// </summary>
+        /// <param name="resourceName">The resource name value.</param>
+        /// <param name="resType">The res type value.</param>
+        /// <param name="resourceID">The resource id value.</param>
+        /// <param name="offset">The offset value.</param>
+        /// <param name="length">The length value.</param>
+        /// <param name="index">The index value.</param>
         public RIMKeyEntry(
             string resourceName,
             int resType,
@@ -266,6 +289,8 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// Determines whether the resource data lies entirely
         /// within the specified archive length.
         /// </summary>
+        /// <param name="archiveLength">The archive length value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool IsWithinArchive(long archiveLength)
         {
             if (archiveLength < 0)
@@ -280,6 +305,7 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Creates an independent copy of this resource entry.
         /// </summary>
+        /// <returns>The resulting <c>RIMKeyEntry</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public RIMKeyEntry Clone()
         {
             return new RIMKeyEntry(
@@ -294,6 +320,7 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Returns a descriptive representation of the resource.
         /// </summary>
+        /// <returns>The value of <c>string.Format( &quot;{0} [{1} bytes]&quot;, Filename, DataLength)</c>.</returns>
         public override string ToString()
         {
             return string.Format(

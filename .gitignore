@@ -8,3 +8,17 @@
 *.dll
 *.exe
 *.pdb
+/.vs/
+Build.ps1
+Unreal/BuildPlugin.ps1
+# Generated SDK documentation (keep the authored API landing page).
+/.tools/
+/Documentation/_doxygen/
+/Documentation/_site/
+/Documentation/_reports/
+/Documentation/obj/
+/Documentation/api/*.yml
+/Documentation/api/.manifest
+/Documentation/.cache/
+Build-Documentation.ps1
+Unreal/TestPlugin.ps1

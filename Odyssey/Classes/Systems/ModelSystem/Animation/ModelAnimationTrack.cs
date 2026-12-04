@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: ModelAnimationTrack.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -6,19 +14,29 @@ using Odyssey.Classes.Global.Shared.MathFunctions;
 
 namespace Odyssey.Classes.Systems.ModelSystem.Animation
 {
+    /// <summary>Provides model animation track functionality in the Odyssey.Classes.Systems.ModelSystem.Animation namespace.</summary>
     public sealed class ModelAnimationTrack
     {
+        /// <summary>Stores the keys.</summary>
         private readonly List<ModelAnimationKeyframe> _keys;
 
+        /// <summary>Gets the node index.</summary>
         public int NodeIndex { get; private set; }
+        /// <summary>Gets the node name.</summary>
         public string NodeName { get; private set; }
 
+        /// <summary>Gets the track type.</summary>
         public ModelAnimationTrackType TrackType
         {
             get;
             private set;
         }
 
+        /// <summary>Initializes a new instance of <c>ModelAnimationTrack</c>.</summary>
+        /// <param name="nodeIndex">The node index value.</param>
+        /// <param name="nodeName">The node name value.</param>
+        /// <param name="trackType">The track type value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: nodeIndex; trackType.</exception>
         public ModelAnimationTrack(
             int nodeIndex,
             string nodeName,
@@ -43,17 +61,20 @@ namespace Odyssey.Classes.Systems.ModelSystem.Animation
             _keys = new List<ModelAnimationKeyframe>();
         }
 
+        /// <summary>Gets the keyframes.</summary>
         public ReadOnlyCollection<ModelAnimationKeyframe>
             Keyframes
         {
             get { return _keys.AsReadOnly(); }
         }
 
+        /// <summary>Gets the keyframe count.</summary>
         public int KeyframeCount
         {
             get { return _keys.Count; }
         }
 
+        /// <summary>Gets the duration.</summary>
         public double Duration
         {
             get
@@ -64,6 +85,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Animation
             }
         }
 
+        /// <summary>Gets the component count.</summary>
         public int ComponentCount
         {
             get
@@ -73,6 +95,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Animation
             }
         }
 
+        /// <summary>Gets the gltf path.</summary>
         public string GLTFPath
         {
             get
@@ -94,6 +117,10 @@ namespace Odyssey.Classes.Systems.ModelSystem.Animation
             }
         }
 
+        /// <summary>Adds keyframe.</summary>
+        /// <param name="key">The key value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: key.</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: Animation key times must increase..</exception>
         public void AddKeyframe(ModelAnimationKeyframe key)
         {
             if (key == null)
@@ -134,6 +161,11 @@ namespace Odyssey.Classes.Systems.ModelSystem.Animation
             _keys.Add(key);
         }
 
+        /// <summary>Performs the evaluate operation.</summary>
+        /// <param name="time">The time value.</param>
+        /// <returns>The resulting <c>ModelVector4</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: time.</exception>
+        /// <exception cref="InvalidOperationException">An explicit check fails: The animation track has no keyframes..</exception>
         public ModelVector4 Evaluate(double time)
         {
             if (double.IsNaN(time) ||
@@ -192,6 +224,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.Animation
                 amount);
         }
 
+        /// <summary>Performs the evaluate vector3 operation.</summary>
+        /// <param name="time">The time value.</param>
+        /// <returns>The resulting <c>ModelVector3</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public ModelVector3 EvaluateVector3(double time)
         {
             ModelVector4 value = Evaluate(time);
@@ -202,6 +237,10 @@ namespace Odyssey.Classes.Systems.ModelSystem.Animation
                 value.Z);
         }
 
+        /// <summary>Performs the evaluate quaternion operation.</summary>
+        /// <param name="time">The time value.</param>
+        /// <returns>The resulting <c>ModelQuaternion</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="InvalidOperationException">An explicit check fails: The track is not a rotation track..</exception>
         public ModelQuaternion EvaluateQuaternion(double time)
         {
             if (TrackType != ModelAnimationTrackType.Rotation)

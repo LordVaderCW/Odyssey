@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsItemPropertyEditor.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -9,86 +17,135 @@ using Odyssey.Classes.Systems.Dialogue;
 
 namespace Odyssey.Classes.Systems.Editor.ItemProperties
 {
+    /// <summary>Provides item property editor functionality in the Odyssey.Classes.Systems.Editor.ItemProperties namespace.</summary>
     public sealed class clsItemPropertyEditor
     {
         #region Constants
 
+        /// <summary>Stores the no selection.</summary>
         public const int NoSelection = -1;
+        /// <summary>Stores the default cost table.</summary>
         public const int DefaultCostTable = 0;
+        /// <summary>Stores the default upgrade.</summary>
         public const int DefaultUpgrade = -1;
 
+        /// <summary>Stores the undefined value.</summary>
         public const string UndefinedValue = "****";
 
         #endregion
 
         #region Backing Fields
 
+        /// <summary>Stores the kotor version index.</summary>
         private readonly int _kotorVersionIndex;
 
+        /// <summary>Stores the resource loader.</summary>
         private readonly Func<string, byte[]> _resourceLoader;
 
+        /// <summary>Stores the dialog tlk.</summary>
         private readonly clsDialogTlk _dialogTlk;
 
+        /// <summary>Stores the table cache.</summary>
         private readonly Dictionary<string, cls2DA> _tableCache;
 
+        /// <summary>Stores the itempropdef.</summary>
         private cls2DA _itempropdef;
+        /// <summary>Stores the iprp cost table.</summary>
         private cls2DA _iprpCostTable;
+        /// <summary>Stores the iprp param table.</summary>
         private cls2DA _iprpParamTable;
+        /// <summary>Stores the upgrade table.</summary>
         private cls2DA _upgradeTable;
+        /// <summary>Stores the subtype table.</summary>
         private cls2DA _subtypeTable;
 
+        /// <summary>Stores the properties.</summary>
         private readonly List<ItemPropertyOption> _properties;
+        /// <summary>Stores the subtypes.</summary>
         private readonly List<ItemPropertyOption> _subtypes;
+        /// <summary>Stores the cost values.</summary>
         private readonly List<ItemPropertyOption> _costValues;
+        /// <summary>Stores the param1 values.</summary>
         private readonly List<ItemPropertyOption> _param1Values;
+        /// <summary>Stores the param2 values.</summary>
         private readonly List<ItemPropertyOption> _param2Values;
+        /// <summary>Stores the upgrades.</summary>
         private readonly List<ItemPropertyOption> _upgrades;
 
+        /// <summary>Stores the property id.</summary>
         private int _propertyID = NoSelection;
+        /// <summary>Stores the subtype id.</summary>
         private int _subtypeID = NoSelection;
+        /// <summary>Stores the cost table id.</summary>
         private int _costTableID = DefaultCostTable;
+        /// <summary>Stores the cost table value.</summary>
         private int _costTableValue = NoSelection;
 
+        /// <summary>Stores the param1 id.</summary>
         private int _param1ID = NoSelection;
+        /// <summary>Stores the param1 value.</summary>
         private int _param1Value = NoSelection;
 
+        /// <summary>Stores the param2 id.</summary>
         private int _param2ID = NoSelection;
+        /// <summary>Stores the param2 value.</summary>
         private int _param2Value = NoSelection;
 
+        /// <summary>Stores the upgrade id.</summary>
         private int _upgradeID = DefaultUpgrade;
 
+        /// <summary>Stores the has property param1.</summary>
         private bool _hasPropertyParam1;
+        /// <summary>Stores the requires subtype.</summary>
         private bool _requiresSubtype;
+        /// <summary>Stores the requires cost value.</summary>
         private bool _requiresCostValue;
+        /// <summary>Stores the requires param1.</summary>
         private bool _requiresParam1;
+        /// <summary>Stores the requires param2.</summary>
         private bool _requiresParam2;
 
+        /// <summary>Stores the cost table name.</summary>
         private string _costTableName = "None";
+        /// <summary>Stores the subtype res ref.</summary>
         private string _subtypeResRef = string.Empty;
+        /// <summary>Stores the cost table res ref.</summary>
         private string _costTableResRef = string.Empty;
+        /// <summary>Stores the param1 table res ref.</summary>
         private string _param1TableResRef = string.Empty;
+        /// <summary>Stores the param2 table res ref.</summary>
         private string _param2TableResRef = string.Empty;
 
+        /// <summary>Stores the subtype description.</summary>
         private string _subtypeDescription = "None";
+        /// <summary>Stores the param1 description.</summary>
         private string _param1Description = "None";
+        /// <summary>Stores the param2 description.</summary>
         private string _param2Description = "None";
 
         #endregion
 
         #region Events
 
+        /// <summary>Notifies subscribers about the property changed.</summary>
         public event EventHandler PropertyChanged;
 
+        /// <summary>Notifies subscribers about the subtype changed.</summary>
         public event EventHandler SubtypeChanged;
 
+        /// <summary>Notifies subscribers about the selection changed.</summary>
         public event EventHandler SelectionChanged;
 
+        /// <summary>Notifies subscribers about the tables loaded.</summary>
         public event EventHandler TablesLoaded;
 
         #endregion
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>clsItemPropertyEditor</c>.</summary>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="resourceLoader">The resource loader callback.</param>
         public clsItemPropertyEditor(
             int kotorVersionIndex,
             Func<string, byte[]> resourceLoader)
@@ -99,6 +156,12 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsItemPropertyEditor</c>.</summary>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="resourceLoader">The resource loader callback.</param>
+        /// <param name="dialogTlk">The dialog tlk value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: kotorVersionIndex.</exception>
+        /// <exception cref="ArgumentNullException">An explicit check fails: resourceLoader.</exception>
         public clsItemPropertyEditor(
             int kotorVersionIndex,
             Func<string, byte[]> resourceLoader,
@@ -135,6 +198,11 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             Load2DAs();
         }
 
+        /// <summary>Initializes a new instance of <c>clsItemPropertyEditor</c>.</summary>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="resourceLoader">The resource loader callback.</param>
+        /// <param name="dialogTlk">The dialog tlk value.</param>
+        /// <param name="selection">The selection value.</param>
         public clsItemPropertyEditor(
             int kotorVersionIndex,
             Func<string, byte[]> resourceLoader,
@@ -152,26 +220,31 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
 
         #region Game Properties
 
+        /// <summary>Gets the kotor version index.</summary>
         public int KotorVersionIndex
         {
             get { return _kotorVersionIndex; }
         }
 
+        /// <summary>Gets whether the kotor1 condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsKotor1
         {
             get { return _kotorVersionIndex == 0; }
         }
 
+        /// <summary>Gets whether the kotor2 condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsKotor2
         {
             get { return _kotorVersionIndex == 1; }
         }
 
+        /// <summary>Gets the dialog tlk.</summary>
         public clsDialogTlk DialogTlk
         {
             get { return _dialogTlk; }
         }
 
+        /// <summary>Gets whether this object has talk table.</summary>
         public bool HasTalkTable
         {
             get { return _dialogTlk != null; }
@@ -181,31 +254,37 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
 
         #region Table Properties
 
+        /// <summary>Gets the item property definitions.</summary>
         public cls2DA ItemPropertyDefinitions
         {
             get { return _itempropdef; }
         }
 
+        /// <summary>Gets the cost table definitions.</summary>
         public cls2DA CostTableDefinitions
         {
             get { return _iprpCostTable; }
         }
 
+        /// <summary>Gets the parameter table definitions.</summary>
         public cls2DA ParameterTableDefinitions
         {
             get { return _iprpParamTable; }
         }
 
+        /// <summary>Gets the upgrade definitions.</summary>
         public cls2DA UpgradeDefinitions
         {
             get { return _upgradeTable; }
         }
 
+        /// <summary>Gets the current subtype table.</summary>
         public cls2DA CurrentSubtypeTable
         {
             get { return _subtypeTable; }
         }
 
+        /// <summary>Gets the cached table count.</summary>
         public int CachedTableCount
         {
             get { return _tableCache.Count; }
@@ -215,26 +294,31 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
 
         #region Selection Properties
 
+        /// <summary>Gets the property id.</summary>
         public int PropertyID
         {
             get { return _propertyID; }
         }
 
+        /// <summary>Gets the subtype id.</summary>
         public int SubtypeID
         {
             get { return _subtypeID; }
         }
 
+        /// <summary>Gets the cost table id.</summary>
         public int CostTableID
         {
             get { return _costTableID; }
         }
 
+        /// <summary>Gets the cost table value.</summary>
         public int CostTableValue
         {
             get { return _costTableValue; }
         }
 
+        /// <summary>Gets the cost value.</summary>
         public int CostValue
         {
             get
@@ -253,76 +337,91 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             }
         }
 
+        /// <summary>Gets the param1 id.</summary>
         public int Param1ID
         {
             get { return _param1ID; }
         }
 
+        /// <summary>Gets the param1 value.</summary>
         public int Param1Value
         {
             get { return _param1Value; }
         }
 
+        /// <summary>Gets the param2 id.</summary>
         public int Param2ID
         {
             get { return _param2ID; }
         }
 
+        /// <summary>Gets the param2 value.</summary>
         public int Param2Value
         {
             get { return _param2Value; }
         }
 
+        /// <summary>Gets the upgrade id.</summary>
         public int UpgradeID
         {
             get { return _upgradeID; }
         }
 
+        /// <summary>Gets whether this object has selected property.</summary>
         public bool HasSelectedProperty
         {
             get { return _propertyID >= 0; }
         }
 
+        /// <summary>Gets whether this object has selected subtype.</summary>
         public bool HasSelectedSubtype
         {
             get { return _subtypeID >= 0; }
         }
 
+        /// <summary>Gets whether this object has property level param1.</summary>
         public bool HasPropertyLevelParam1
         {
             get { return _hasPropertyParam1; }
         }
 
+        /// <summary>Gets the requires subtype.</summary>
         public bool RequiresSubtype
         {
             get { return _requiresSubtype; }
         }
 
+        /// <summary>Gets the requires cost value.</summary>
         public bool RequiresCostValue
         {
             get { return _requiresCostValue; }
         }
 
+        /// <summary>Gets the requires param1.</summary>
         public bool RequiresParam1
         {
             get { return _requiresParam1; }
         }
 
+        /// <summary>Gets the requires param2.</summary>
         public bool RequiresParam2
         {
             get { return _requiresParam2; }
         }
 
+        /// <summary>Gets whether this object has upgrade.</summary>
         public bool HasUpgrade
         {
             get { return _upgradeID >= 0; }
         }
 
+        /// <summary>Gets whether this object has cost table.</summary>
         public bool HasCostTable
         {
             get { return _costTableID > 0; }
         }
 
+        /// <summary>Gets the uses subtype as cost value.</summary>
         public bool UsesSubtypeAsCostValue
         {
             get
@@ -332,6 +431,7 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             }
         }
 
+        /// <summary>Gets whether the valid condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsValid
         {
             get { return ValidateSelection(); }
@@ -341,6 +441,7 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
 
         #region Description Properties
 
+        /// <summary>Gets the property name.</summary>
         public string PropertyName
         {
             get
@@ -351,6 +452,7 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             }
         }
 
+        /// <summary>Gets the subtype name.</summary>
         public string SubtypeName
         {
             get
@@ -361,11 +463,13 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             }
         }
 
+        /// <summary>Gets the cost table name.</summary>
         public string CostTableName
         {
             get { return _costTableName; }
         }
 
+        /// <summary>Gets the cost value name.</summary>
         public string CostValueName
         {
             get
@@ -381,6 +485,7 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             }
         }
 
+        /// <summary>Gets the param1 name.</summary>
         public string Param1Name
         {
             get
@@ -391,6 +496,7 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             }
         }
 
+        /// <summary>Gets the param2 name.</summary>
         public string Param2Name
         {
             get
@@ -401,6 +507,7 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             }
         }
 
+        /// <summary>Gets the upgrade name.</summary>
         public string UpgradeName
         {
             get
@@ -411,36 +518,43 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             }
         }
 
+        /// <summary>Gets the subtype description.</summary>
         public string SubtypeDescription
         {
             get { return _subtypeDescription; }
         }
 
+        /// <summary>Gets the param1 desc.</summary>
         public string Param1Desc
         {
             get { return _param1Description; }
         }
 
+        /// <summary>Gets the param2 desc.</summary>
         public string Param2Desc
         {
             get { return _param2Description; }
         }
 
+        /// <summary>Gets the subtype res ref.</summary>
         public string SubtypeResRef
         {
             get { return _subtypeResRef; }
         }
 
+        /// <summary>Gets the cost table res ref.</summary>
         public string CostTableResRef
         {
             get { return _costTableResRef; }
         }
 
+        /// <summary>Gets the param1 table res ref.</summary>
         public string Param1TableResRef
         {
             get { return _param1TableResRef; }
         }
 
+        /// <summary>Gets the param2 table res ref.</summary>
         public string Param2TableResRef
         {
             get { return _param2TableResRef; }
@@ -450,61 +564,73 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
 
         #region Option Collection Properties
 
+        /// <summary>Gets the properties.</summary>
         public IList<ItemPropertyOption> Properties
         {
             get { return _properties.AsReadOnly(); }
         }
 
+        /// <summary>Gets the subtypes.</summary>
         public IList<ItemPropertyOption> Subtypes
         {
             get { return _subtypes.AsReadOnly(); }
         }
 
+        /// <summary>Gets the cost values.</summary>
         public IList<ItemPropertyOption> CostValues
         {
             get { return _costValues.AsReadOnly(); }
         }
 
+        /// <summary>Gets the param1 values.</summary>
         public IList<ItemPropertyOption> Param1Values
         {
             get { return _param1Values.AsReadOnly(); }
         }
 
+        /// <summary>Gets the param2 values.</summary>
         public IList<ItemPropertyOption> Param2Values
         {
             get { return _param2Values.AsReadOnly(); }
         }
 
+        /// <summary>Gets the upgrades.</summary>
         public IList<ItemPropertyOption> Upgrades
         {
             get { return _upgrades.AsReadOnly(); }
         }
 
+        /// <summary>Gets the property count.</summary>
         public int PropertyCount
         {
             get { return _properties.Count; }
         }
 
+        /// <summary>Gets the subtype count.</summary>
         public int SubtypeCount
         {
             get { return _subtypes.Count; }
         }
 
+        /// <summary>Gets the cost value count.</summary>
         public int CostValueCount
         {
             get { return _costValues.Count; }
         }
 
+        /// <summary>Gets the param1 value count.</summary>
         public int Param1ValueCount
         {
             get { return _param1Values.Count; }
         }
 
+        /// <summary>Gets the param2 value count.</summary>
         public int Param2ValueCount
         {
             get { return _param2Values.Count; }
         }
 
+        /// <summary>Gets the upgrade count.</summary>
         public int UpgradeCount
         {
             get { return _upgrades.Count; }
@@ -514,6 +640,10 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
 
         #region 2DA Loading System
 
+        /// <summary>Reads cls2 da.</summary>
+        /// <param name="twoDAName">The two da name value.</param>
+        /// <returns>The resulting <c>cls2DA</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="FileNotFoundException">An explicit check fails: The required 2DA resource was not found..</exception>
         public cls2DA ReadCls2DA(string twoDAName)
         {
             string resourceName =
@@ -547,6 +677,7 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             return table;
         }
 
+        /// <summary>Performs the load2 d as operation.</summary>
         public void Load2DAs()
         {
             cls2DA propertyDefinitions =
@@ -597,6 +728,7 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             RaiseEvent(SelectionChanged);
         }
 
+        /// <summary>Performs the reload2 d as operation.</summary>
         public void Reload2DAs()
         {
             _tableCache.Clear();
@@ -604,12 +736,17 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             Load2DAs();
         }
 
+        /// <summary>Evaluates the IsTableCached predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="tableName">The table name value.</param>
+        /// <returns>The value of <c>_tableCache.ContainsKey( NormalizeTableName(tableName))</c>.</returns>
         public bool IsTableCached(string tableName)
         {
             return _tableCache.ContainsKey(
                 NormalizeTableName(tableName));
         }
 
+        /// <summary>Gets cached table names.</summary>
+        /// <returns>The value of <c>names</c>.</returns>
         public string[] GetCachedTableNames()
         {
             string[] names =
@@ -624,6 +761,10 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             return names;
         }
 
+        /// <summary>Normalizes table name.</summary>
+        /// <param name="tableName">The table name value.</param>
+        /// <returns>The value of <c>name.ToLowerInvariant()</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: A 2DA resource name is required.; Invalid 2DA resource name length.; Invalid 2DA resource name..</exception>
         public static string NormalizeTableName(
             string tableName)
         {
@@ -676,6 +817,9 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
 
         #region 2DA Utility System
 
+        /// <summary>Evaluates the IsUndefinedValue predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool IsUndefinedValue(
             string value)
         {
@@ -686,6 +830,11 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
                     StringComparison.Ordinal);
         }
 
+        /// <summary>Evaluates the HasColumn predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="table">The table value.</param>
+        /// <param name="columnName">The column name value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: table.</exception>
         public static bool HasColumn(
             cls2DA table,
             string columnName)
@@ -714,6 +863,10 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             return false;
         }
 
+        /// <summary>Resolves column name.</summary>
+        /// <param name="table">The table value.</param>
+        /// <param name="columnName">The column name value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string ResolveColumnName(
             cls2DA table,
             string columnName)
@@ -732,6 +885,14 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             return null;
         }
 
+        /// <summary>Reads table value.</summary>
+        /// <param name="table">The table value.</param>
+        /// <param name="rowIndex">The row index value.</param>
+        /// <param name="columnName">The column name value.</param>
+        /// <returns>The value of <c>table.GetIndiceData( rowIndex, actualColumn)</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: table.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: rowIndex.</exception>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         public static string ReadTableValue(
             cls2DA table,
             int rowIndex,
@@ -766,6 +927,11 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
                 actualColumn);
         }
 
+        /// <summary>Reads optional table value.</summary>
+        /// <param name="table">The table value.</param>
+        /// <param name="rowIndex">The row index value.</param>
+        /// <param name="columnName">The column name value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string ReadOptionalTableValue(
             cls2DA table,
             int rowIndex,
@@ -782,6 +948,11 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
                 columnName);
         }
 
+        /// <summary>Parses table reference.</summary>
+        /// <param name="value">The value value.</param>
+        /// <param name="defaultValue">The default value value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private static int ParseTableReference(
             string value,
             int defaultValue)
@@ -808,6 +979,10 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             return result;
         }
 
+        /// <summary>Resolves display name.</summary>
+        /// <param name="value">The value value.</param>
+        /// <param name="useTalkTable">The use talk table value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string ResolveDisplayName(
             string value,
             bool useTalkTable)
@@ -846,6 +1021,13 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             return resolved;
         }
 
+        /// <summary>Builds options.</summary>
+        /// <param name="table">The table value.</param>
+        /// <param name="columnName">The column name value.</param>
+        /// <param name="useTalkTable">The use talk table value.</param>
+        /// <returns>The value of <c>options</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: table.</exception>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         public List<ItemPropertyOption> BuildOptions(
             cls2DA table,
             string columnName,
@@ -895,6 +1077,10 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
 
         #region Option Lookup System
 
+        /// <summary>Finds option.</summary>
+        /// <param name="options">The options value.</param>
+        /// <param name="id">The id value.</param>
+        /// <returns>The resulting <c>ItemPropertyOption</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static ItemPropertyOption FindOption(
             IList<ItemPropertyOption> options,
             int id)
@@ -910,6 +1096,10 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             return null;
         }
 
+        /// <summary>Finds option.</summary>
+        /// <param name="options">The options value.</param>
+        /// <param name="name">The name value.</param>
+        /// <returns>The resulting <c>ItemPropertyOption</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static ItemPropertyOption FindOption(
             IList<ItemPropertyOption> options,
             string name)
@@ -928,6 +1118,10 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             return null;
         }
 
+        /// <summary>Gets option name.</summary>
+        /// <param name="options">The options value.</param>
+        /// <param name="id">The id value.</param>
+        /// <returns>The value of <c>option == null ? string.Empty : option.Name</c>.</returns>
         private static string GetOptionName(
             IList<ItemPropertyOption> options,
             int id)
@@ -940,6 +1134,10 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
                 : option.Name;
         }
 
+        /// <summary>Evaluates the ContainsValidOption predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="options">The options value.</param>
+        /// <param name="id">The id value.</param>
+        /// <returns>The value of <c>option != null &amp;&amp; !option.IsUndefined</c>.</returns>
         private static bool ContainsValidOption(
             IList<ItemPropertyOption> options,
             int id)
@@ -951,6 +1149,11 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
                 !option.IsUndefined;
         }
 
+        /// <summary>Validates option.</summary>
+        /// <param name="options">The options value.</param>
+        /// <param name="id">The id value.</param>
+        /// <param name="parameterName">The parameter name value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit validation or operation check in this member fails.</exception>
         private static void ValidateOption(
             IList<ItemPropertyOption> options,
             int id,
@@ -965,41 +1168,65 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             }
         }
 
+        /// <summary>Gets property.</summary>
+        /// <param name="id">The id value.</param>
+        /// <returns>The value of <c>FindOption(_properties, id)</c>.</returns>
         public ItemPropertyOption GetProperty(int id)
         {
             return FindOption(_properties, id);
         }
 
+        /// <summary>Gets property.</summary>
+        /// <param name="name">The name value.</param>
+        /// <returns>The value of <c>FindOption(_properties, name)</c>.</returns>
         public ItemPropertyOption GetProperty(string name)
         {
             return FindOption(_properties, name);
         }
 
+        /// <summary>Gets subtype.</summary>
+        /// <param name="id">The id value.</param>
+        /// <returns>The value of <c>FindOption(_subtypes, id)</c>.</returns>
         public ItemPropertyOption GetSubtype(int id)
         {
             return FindOption(_subtypes, id);
         }
 
+        /// <summary>Gets cost value.</summary>
+        /// <param name="id">The id value.</param>
+        /// <returns>The value of <c>FindOption(_costValues, id)</c>.</returns>
         public ItemPropertyOption GetCostValue(int id)
         {
             return FindOption(_costValues, id);
         }
 
+        /// <summary>Gets param1 value.</summary>
+        /// <param name="id">The id value.</param>
+        /// <returns>The value of <c>FindOption(_param1Values, id)</c>.</returns>
         public ItemPropertyOption GetParam1Value(int id)
         {
             return FindOption(_param1Values, id);
         }
 
+        /// <summary>Gets param2 value.</summary>
+        /// <param name="id">The id value.</param>
+        /// <returns>The value of <c>FindOption(_param2Values, id)</c>.</returns>
         public ItemPropertyOption GetParam2Value(int id)
         {
             return FindOption(_param2Values, id);
         }
 
+        /// <summary>Gets upgrade.</summary>
+        /// <param name="id">The id value.</param>
+        /// <returns>The value of <c>FindOption(_upgrades, id)</c>.</returns>
         public ItemPropertyOption GetUpgrade(int id)
         {
             return FindOption(_upgrades, id);
         }
 
+        /// <summary>Evaluates the ContainsProperty predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="id">The id value.</param>
+        /// <returns>The value of <c>ContainsValidOption( _properties, id)</c>.</returns>
         public bool ContainsProperty(int id)
         {
             return ContainsValidOption(
@@ -1007,6 +1234,9 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
                 id);
         }
 
+        /// <summary>Performs the search properties operation.</summary>
+        /// <param name="searchText">The search text value.</param>
+        /// <returns>The resulting <c>List&lt;ItemPropertyOption&gt;</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public List<ItemPropertyOption> SearchProperties(
             string searchText)
         {
@@ -1037,6 +1267,9 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
 
         #region Property Selection System
 
+        /// <summary>Selects property.</summary>
+        /// <param name="propertyName">The property name value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: The item property was not found..</exception>
         public void SelectProperty(string propertyName)
         {
             ItemPropertyOption option =
@@ -1052,6 +1285,8 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             SelectProperty(option.ID);
         }
 
+        /// <summary>Selects property.</summary>
+        /// <param name="propertyID">The property id value.</param>
         public void SelectProperty(int propertyID)
         {
             ValidateOption(
@@ -1117,6 +1352,8 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             RaiseEvent(SelectionChanged);
         }
 
+        /// <summary>Configures subtype.</summary>
+        /// <param name="subtypeReference">The subtype reference value.</param>
         private void ConfigureSubtype(
             string subtypeReference)
         {
@@ -1158,6 +1395,9 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             _requiresSubtype = true;
         }
 
+        /// <summary>Configures cost table.</summary>
+        /// <param name="costReference">The cost reference value.</param>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private void ConfigureCostTable(
             string costReference)
         {
@@ -1217,6 +1457,9 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
 
         #region Subtype Selection System
 
+        /// <summary>Selects subtype.</summary>
+        /// <param name="subtypeID">The subtype id value.</param>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public void SelectSubtype(int subtypeID)
         {
             EnsurePropertySelected();
@@ -1310,6 +1553,9 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             RaiseEvent(SelectionChanged);
         }
 
+        /// <summary>Selects subtype.</summary>
+        /// <param name="subtypeName">The subtype name value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: The subtype was not found..</exception>
         public void SelectSubtype(string subtypeName)
         {
             ItemPropertyOption option =
@@ -1331,6 +1577,9 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
 
         #region Cost Value Selection System
 
+        /// <summary>Selects cost value.</summary>
+        /// <param name="costValue">The cost value value.</param>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public void SelectCostValue(int costValue)
         {
             EnsurePropertySelected();
@@ -1359,6 +1608,9 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             RaiseEvent(SelectionChanged);
         }
 
+        /// <summary>Selects cost value.</summary>
+        /// <param name="costValueName">The cost value name value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: The cost value was not found..</exception>
         public void SelectCostValue(string costValueName)
         {
             IList<ItemPropertyOption> options =
@@ -1385,6 +1637,10 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
 
         #region Parameter Configuration System
 
+        /// <summary>Configures parameter.</summary>
+        /// <param name="parameterNumber">The parameter number value.</param>
+        /// <param name="parameterReference">The parameter reference value.</param>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private void ConfigureParameter(
             int parameterNumber,
             string parameterReference)
@@ -1455,6 +1711,8 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             }
         }
 
+        /// <summary>Clears parameter.</summary>
+        /// <param name="parameterNumber">The parameter number value.</param>
         private void ClearParameter(int parameterNumber)
         {
             ValidateParameterNumber(parameterNumber);
@@ -1485,6 +1743,9 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             }
         }
 
+        /// <summary>Validates parameter number.</summary>
+        /// <param name="parameterNumber">The parameter number value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: parameterNumber.</exception>
         private static void ValidateParameterNumber(
             int parameterNumber)
         {
@@ -1500,6 +1761,9 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
 
         #region Parameter Selection System
 
+        /// <summary>Selects param1 value.</summary>
+        /// <param name="value">The value value.</param>
+        /// <exception cref="InvalidOperationException">An explicit check fails: Parameter 1 is not required..</exception>
         public void SelectParam1Value(int value)
         {
             EnsurePropertySelected();
@@ -1520,6 +1784,9 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             RaiseEvent(SelectionChanged);
         }
 
+        /// <summary>Selects param1 value.</summary>
+        /// <param name="name">The name value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: The parameter value was not found..</exception>
         public void SelectParam1Value(string name)
         {
             ItemPropertyOption option =
@@ -1537,6 +1804,9 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             SelectParam1Value(option.ID);
         }
 
+        /// <summary>Selects param2 value.</summary>
+        /// <param name="value">The value value.</param>
+        /// <exception cref="InvalidOperationException">An explicit check fails: Parameter 2 is not required..</exception>
         public void SelectParam2Value(int value)
         {
             EnsurePropertySelected();
@@ -1557,6 +1827,9 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             RaiseEvent(SelectionChanged);
         }
 
+        /// <summary>Selects param2 value.</summary>
+        /// <param name="name">The name value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: The parameter value was not found..</exception>
         public void SelectParam2Value(string name)
         {
             ItemPropertyOption option =
@@ -1574,6 +1847,9 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             SelectParam2Value(option.ID);
         }
 
+        /// <summary>Selects parameter value.</summary>
+        /// <param name="parameterNumber">The parameter number value.</param>
+        /// <param name="value">The value value.</param>
         public void SelectParameterValue(
             int parameterNumber,
             int value)
@@ -1590,6 +1866,9 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             }
         }
 
+        /// <summary>Gets parameter values.</summary>
+        /// <param name="parameterNumber">The parameter number value.</param>
+        /// <returns>The value of <c>parameterNumber == 1 ? _param1Values.AsReadOnly() : _param2Values.AsReadOnly()</c>.</returns>
         public IList<ItemPropertyOption> GetParameterValues(
             int parameterNumber)
         {
@@ -1604,6 +1883,8 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
 
         #region Upgrade Selection System
 
+        /// <summary>Selects upgrade.</summary>
+        /// <param name="upgradeID">The upgrade id value.</param>
         public void SelectUpgrade(int upgradeID)
         {
             EnsurePropertySelected();
@@ -1621,6 +1902,9 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             RaiseEvent(SelectionChanged);
         }
 
+        /// <summary>Selects upgrade.</summary>
+        /// <param name="upgradeName">The upgrade name value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: The upgrade was not found..</exception>
         public void SelectUpgrade(string upgradeName)
         {
             ItemPropertyOption option =
@@ -1638,6 +1922,7 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             SelectUpgrade(option.ID);
         }
 
+        /// <summary>Clears upgrade.</summary>
         public void ClearUpgrade()
         {
             _upgradeID = DefaultUpgrade;
@@ -1649,6 +1934,10 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
 
         #region Selection Import System
 
+        /// <summary>Loads selection.</summary>
+        /// <param name="selection">The selection value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: selection.</exception>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         public void LoadSelection(
             ItemPropertySelection selection)
         {
@@ -1709,6 +1998,15 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             Validate();
         }
 
+        /// <summary>Loads selection.</summary>
+        /// <param name="propertyID">The property id value.</param>
+        /// <param name="subtypeID">The subtype id value.</param>
+        /// <param name="costTableID">The cost table id value.</param>
+        /// <param name="costTableValue">The cost table value value.</param>
+        /// <param name="param1ID">The param1 id value.</param>
+        /// <param name="param1Value">The param1 value value.</param>
+        /// <param name="param2ID">The param2 id value.</param>
+        /// <param name="param2Value">The param2 value value.</param>
         public void LoadSelection(
             int propertyID,
             int subtypeID,
@@ -1731,6 +2029,16 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
                 DefaultUpgrade);
         }
 
+        /// <summary>Loads selection.</summary>
+        /// <param name="propertyID">The property id value.</param>
+        /// <param name="subtypeID">The subtype id value.</param>
+        /// <param name="costTableID">The cost table id value.</param>
+        /// <param name="costTableValue">The cost table value value.</param>
+        /// <param name="param1ID">The param1 id value.</param>
+        /// <param name="param1Value">The param1 value value.</param>
+        /// <param name="param2ID">The param2 id value.</param>
+        /// <param name="param2Value">The param2 value value.</param>
+        /// <param name="upgradeID">The upgrade id value.</param>
         public void LoadSelection(
             int propertyID,
             int subtypeID,
@@ -1765,6 +2073,8 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
 
         #region Selection Export System
 
+        /// <summary>Gets selection.</summary>
+        /// <returns>The value of <c>selection</c>.</returns>
         public ItemPropertySelection GetSelection()
         {
             ItemPropertySelection selection =
@@ -1813,6 +2123,8 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             return selection;
         }
 
+        /// <summary>Builds selection.</summary>
+        /// <returns>The value of <c>GetSelection()</c>.</returns>
         public ItemPropertySelection BuildSelection()
         {
             Validate();
@@ -1820,6 +2132,9 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             return GetSelection();
         }
 
+        /// <summary>Attempts to build selection.</summary>
+        /// <param name="selection">Receives selection when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TryBuildSelection(
             out ItemPropertySelection selection)
         {
@@ -1839,6 +2154,8 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
 
         #region Validation System
 
+        /// <summary>Gets validation errors.</summary>
+        /// <returns>The resulting <c>List&lt;string&gt;</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public List<string> GetValidationErrors()
         {
             List<string> errors =
@@ -1904,11 +2221,15 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             return errors;
         }
 
+        /// <summary>Validates selection.</summary>
+        /// <returns>The value of <c>GetValidationErrors().Count == 0</c>.</returns>
         public bool ValidateSelection()
         {
             return GetValidationErrors().Count == 0;
         }
 
+        /// <summary>Validates the current object.</summary>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public void Validate()
         {
             List<string> errors =
@@ -1925,6 +2246,8 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
                     errors.ToArray()));
         }
 
+        /// <summary>Gets validation information.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetValidationInformation()
         {
             List<string> errors =
@@ -1940,6 +2263,8 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
                 errors.ToArray());
         }
 
+        /// <summary>Checks property selected.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: An item property must be selected first..</exception>
         private void EnsurePropertySelected()
         {
             if (!HasSelectedProperty)
@@ -1953,6 +2278,7 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
 
         #region Reset System
 
+        /// <summary>Resets selection state.</summary>
         private void ResetSelectionState()
         {
             _propertyID = NoSelection;
@@ -1983,6 +2309,7 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             ClearParameter(2);
         }
 
+        /// <summary>Clears selection.</summary>
         public void ClearSelection()
         {
             ResetSelectionState();
@@ -1991,6 +2318,7 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             RaiseEvent(SelectionChanged);
         }
 
+        /// <summary>Resets the current object.</summary>
         public void Reset()
         {
             ClearSelection();
@@ -2000,6 +2328,9 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
 
         #region Information System
 
+        /// <summary>Formats table description.</summary>
+        /// <param name="tableName">The table name value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string FormatTableDescription(
             string tableName)
         {
@@ -2032,6 +2363,8 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
                     description.ToLowerInvariant());
         }
 
+        /// <summary>Gets status.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetStatus()
         {
             if (!HasSelectedProperty)
@@ -2052,6 +2385,8 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             return "No cost value is required.";
         }
 
+        /// <summary>Gets information.</summary>
+        /// <returns>The value of <c>information.ToString()</c>.</returns>
         public string GetInformation()
         {
             StringBuilder information =
@@ -2090,6 +2425,8 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
             return information.ToString();
         }
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>GetInformation()</c>.</returns>
         public override string ToString()
         {
             return GetInformation();
@@ -2099,6 +2436,8 @@ namespace Odyssey.Classes.Systems.Editor.ItemProperties
 
         #region Event System
 
+        /// <summary>Performs the raise event operation.</summary>
+        /// <param name="handler">The handler value.</param>
         private void RaiseEvent(EventHandler handler)
         {
             if (handler != null)

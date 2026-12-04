@@ -1,6 +1,17 @@
+// Odyssey SDK: OdysseySDKEditor.Build.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
 using UnrealBuildTool;
+/// <summary>Defines the Unreal editor module's build dependencies for the Odyssey tools panel and asset import.</summary>
 public class OdysseySDKEditor : ModuleRules
 {
+    /// <summary>Initializes a new instance of <c>OdysseySDKEditor</c>.</summary>
+    /// <param name="Target">The target value.</param>
     public OdysseySDKEditor(ReadOnlyTargetRules Target) : base(Target)
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;

@@ -1,21 +1,35 @@
-﻿using System;
+// Odyssey SDK: clsInventoryCatalogue.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections.Generic;
 
 namespace Odyssey.Classes.Systems.Editor.Inventory
 {
+    /// <summary>Provides inventory catalogue functionality in the Odyssey.Classes.Systems.Editor.Inventory namespace.</summary>
     public sealed class clsInventoryCatalogue
     {
         #region Private Fields
 
+        /// <summary>Stores the items.</summary>
         private readonly Dictionary<string, InventoryItemDefinition>
             m_Items;
 
+        /// <summary>Stores the kotor version index.</summary>
         private readonly int m_KotorVersionIndex;
 
         #endregion
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>clsInventoryCatalogue</c>.</summary>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: kotorVersionIndex.</exception>
         public clsInventoryCatalogue(
             int kotorVersionIndex)
         {
@@ -38,6 +52,7 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
 
         #region Properties
 
+        /// <summary>Gets the kotor version index.</summary>
         public int KotorVersionIndex
         {
             get
@@ -46,6 +61,7 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             }
         }
 
+        /// <summary>Gets the count.</summary>
         public int Count
         {
             get
@@ -54,6 +70,7 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             }
         }
 
+        /// <summary>Gets whether the empty condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsEmpty
         {
             get
@@ -66,6 +83,9 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
 
         #region Resource Reference Validation
 
+        /// <summary>Evaluates the IsValidResRef predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool IsValidResRef(
             string resRef)
         {
@@ -97,6 +117,11 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             return true;
         }
 
+        /// <summary>Normalizes res ref.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <returns>The value of <c>value</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: resRef.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The resource reference is invalid..</exception>
         public static string NormalizeResRef(
             string resRef)
         {
@@ -123,6 +148,9 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
 
         #region Catalogue Management
 
+        /// <summary>Adds item.</summary>
+        /// <param name="item">The item value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: item.</exception>
         public void AddItem(
             InventoryItemDefinition item)
         {
@@ -143,6 +171,9 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
                 copy);
         }
 
+        /// <summary>Adds or replace item.</summary>
+        /// <param name="item">The item value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: item.</exception>
         public void AddOrReplaceItem(
             InventoryItemDefinition item)
         {
@@ -161,6 +192,9 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             this.m_Items[copy.ResRef] = copy;
         }
 
+        /// <summary>Adds items.</summary>
+        /// <param name="items">The items value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: items.</exception>
         public void AddItems(
             IEnumerable<InventoryItemDefinition> items)
         {
@@ -176,6 +210,9 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             }
         }
 
+        /// <summary>Removes item.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <returns>The value of <c>this.m_Items.Remove( NormalizeResRef(resRef))</c>.</returns>
         public bool RemoveItem(
             string resRef)
         {
@@ -183,6 +220,7 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
                 NormalizeResRef(resRef));
         }
 
+        /// <summary>Clears the current object.</summary>
         public void Clear()
         {
             this.m_Items.Clear();
@@ -192,6 +230,9 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
 
         #region Item Lookup
 
+        /// <summary>Evaluates the ContainsItem predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool ContainsItem(
             string resRef)
         {
@@ -204,6 +245,9 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
                 resRef.Trim());
         }
 
+        /// <summary>Finds item.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <returns>The resulting <c>InventoryItemDefinition</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public InventoryItemDefinition FindItem(
             string resRef)
         {
@@ -224,6 +268,10 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             return null;
         }
 
+        /// <summary>Gets item.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <returns>The value of <c>item</c>.</returns>
+        /// <exception cref="KeyNotFoundException">An explicit validation or operation check in this member fails.</exception>
         public InventoryItemDefinition GetItem(
             string resRef)
         {
@@ -240,6 +288,9 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             return item;
         }
 
+        /// <summary>Finds name for res ref.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <returns>The value of <c>item == null ? string.Empty : item.Name</c>.</returns>
         public string FindNameForResRef(
             string resRef)
         {
@@ -255,6 +306,8 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
 
         #region Catalogue Retrieval
 
+        /// <summary>Gets items.</summary>
+        /// <returns>The value of <c>result</c>.</returns>
         public List<InventoryItemDefinition> GetItems()
         {
             List<InventoryItemDefinition> result =
@@ -271,6 +324,9 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             return result;
         }
 
+        /// <summary>Gets items by base item.</summary>
+        /// <param name="baseItemIndex">The base item index value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
         public List<InventoryItemDefinition>
             GetItemsByBaseItem(int baseItemIndex)
         {
@@ -291,6 +347,9 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             return result;
         }
 
+        /// <summary>Gets items by category.</summary>
+        /// <param name="categoryIndex">The category index value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
         public List<InventoryItemDefinition>
             GetItemsByCategory(int categoryIndex)
         {
@@ -311,6 +370,9 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             return result;
         }
 
+        /// <summary>Gets items for slot.</summary>
+        /// <param name="slot">The slot value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
         public List<InventoryItemDefinition>
             GetItemsForSlot(InventorySlot slot)
         {
@@ -331,6 +393,9 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             return result;
         }
 
+        /// <summary>Performs the search items operation.</summary>
+        /// <param name="searchText">The search text value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
         public List<InventoryItemDefinition>
             SearchItems(string searchText)
         {
@@ -359,6 +424,10 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
             return result;
         }
 
+        /// <summary>Compares items.</summary>
+        /// <param name="first">The first value.</param>
+        /// <param name="second">The second value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
         private static int CompareItems(
             InventoryItemDefinition first,
             InventoryItemDefinition second)
@@ -383,6 +452,10 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
 
         #region Equipment Compatibility
 
+        /// <summary>Evaluates the CanEquip predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="slot">The slot value.</param>
+        /// <returns>The value of <c>item != null &amp;&amp; item.CanEquip(slot)</c>.</returns>
         public bool CanEquip(
             string resRef,
             InventorySlot slot)
@@ -398,6 +471,9 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
 
         #region Category Names
 
+        /// <summary>Gets category name.</summary>
+        /// <param name="categoryIndex">The category index value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetCategoryName(
             int categoryIndex)
         {
@@ -493,6 +569,8 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
                 System.Globalization.CultureInfo.InvariantCulture);
         }
 
+        /// <summary>Gets available categories.</summary>
+        /// <returns>The value of <c>result</c>.</returns>
         public SortedDictionary<int, string>
             GetAvailableCategories()
         {
@@ -519,6 +597,8 @@ namespace Odyssey.Classes.Systems.Editor.Inventory
 
         #region Legacy Catalogue Filtering
 
+        /// <summary>Removes goofy creature items.</summary>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int RemoveGoofyCreatureItems()
         {
             if (this.m_KotorVersionIndex != 0)

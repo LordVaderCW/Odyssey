@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsProgressMeter.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Text;
 using System.Threading;
 using System.Diagnostics;
@@ -6,50 +14,77 @@ using System.Globalization;
 
 namespace Odyssey.Classes.Global.Shared
 {
+    /// <summary>Provides progress meter functionality in the Odyssey.Classes.Global.Shared namespace.</summary>
     public sealed class clsProgressMeter : IDisposable
     {
         #region Backing Fields
 
+        /// <summary>Stores the sync root.</summary>
         private readonly object _syncRoot;
+        /// <summary>Stores the stopwatch.</summary>
         private readonly Stopwatch _stopwatch;
+        /// <summary>Stores the details.</summary>
         private readonly StringBuilder _details;
+        /// <summary>Stores the cancellation.</summary>
         private readonly CancellationTokenSource _cancellation;
 
+        /// <summary>Stores the minimum.</summary>
         private int _minimum;
+        /// <summary>Stores the maximum.</summary>
         private int _maximum;
+        /// <summary>Stores the progress.</summary>
         private int _progress;
+        /// <summary>Stores the step amount.</summary>
         private int _stepAmount;
 
+        /// <summary>Stores the allow cancel.</summary>
         private bool _allowCancel;
+        /// <summary>Stores the cancel requested.</summary>
         private bool _cancelRequested;
+        /// <summary>Stores the details visible.</summary>
         private bool _detailsVisible;
+        /// <summary>Stores the completed.</summary>
         private bool _completed;
+        /// <summary>Stores the disposed.</summary>
         private bool _disposed;
 
+        /// <summary>Stores the operation title.</summary>
         private string _operationTitle;
+        /// <summary>Stores the operation subtitle.</summary>
         private string _operationSubtitle;
+        /// <summary>Stores the operation.</summary>
         private string _operation;
+        /// <summary>Stores the message.</summary>
         private string _message;
+        /// <summary>Stores the status.</summary>
         private string _status;
 
         #endregion
 
         #region Events
 
+        /// <summary>Notifies subscribers about the progress changed.</summary>
         public event EventHandler ProgressChanged;
+        /// <summary>Notifies subscribers about the cancel requested.</summary>
         public event EventHandler CancelRequested;
+        /// <summary>Notifies subscribers about the operation completed.</summary>
         public event EventHandler OperationCompleted;
+        /// <summary>Notifies subscribers about the details changed.</summary>
         public event EventHandler DetailsChanged;
 
         #endregion
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>clsProgressMeter</c>.</summary>
         public clsProgressMeter()
             : this(100)
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsProgressMeter</c>.</summary>
+        /// <param name="maximum">The maximum value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: maximum.</exception>
         public clsProgressMeter(int maximum)
         {
             if (maximum < 1)
@@ -83,6 +118,7 @@ namespace Odyssey.Classes.Global.Shared
 
         #region Public Properties
 
+        /// <summary>Gets the cancel was requested.</summary>
         public bool CancelWasRequested
         {
             get
@@ -94,6 +130,7 @@ namespace Odyssey.Classes.Global.Shared
             }
         }
 
+        /// <summary>Gets or sets the allow cancel.</summary>
         public bool AllowCancel
         {
             get
@@ -119,6 +156,7 @@ namespace Odyssey.Classes.Global.Shared
             }
         }
 
+        /// <summary>Gets the cancellation token.</summary>
         public CancellationToken CancellationToken
         {
             get
@@ -131,6 +169,7 @@ namespace Odyssey.Classes.Global.Shared
             }
         }
 
+        /// <summary>Gets or sets the operation title.</summary>
         public string OperationTitle
         {
             get
@@ -155,6 +194,7 @@ namespace Odyssey.Classes.Global.Shared
             }
         }
 
+        /// <summary>Gets or sets the operation subtitle.</summary>
         public string OperationSubtitle
         {
             get
@@ -179,6 +219,7 @@ namespace Odyssey.Classes.Global.Shared
             }
         }
 
+        /// <summary>Gets or sets the operation.</summary>
         public string Operation
         {
             get
@@ -198,6 +239,7 @@ namespace Odyssey.Classes.Global.Shared
             }
         }
 
+        /// <summary>Gets or sets the message.</summary>
         public string Message
         {
             get
@@ -217,6 +259,7 @@ namespace Odyssey.Classes.Global.Shared
             }
         }
 
+        /// <summary>Gets or sets the status.</summary>
         public string Status
         {
             get
@@ -236,6 +279,7 @@ namespace Odyssey.Classes.Global.Shared
             }
         }
 
+        /// <summary>Gets the minimum.</summary>
         public int Minimum
         {
             get
@@ -247,6 +291,7 @@ namespace Odyssey.Classes.Global.Shared
             }
         }
 
+        /// <summary>Gets or sets the maximum.</summary>
         public int Maximum
         {
             get
@@ -281,6 +326,7 @@ namespace Odyssey.Classes.Global.Shared
             }
         }
 
+        /// <summary>Gets or sets the progress.</summary>
         public int Progress
         {
             get
@@ -306,6 +352,7 @@ namespace Odyssey.Classes.Global.Shared
             }
         }
 
+        /// <summary>Gets or sets the step amount.</summary>
         public int StepAmount
         {
             get
@@ -332,6 +379,7 @@ namespace Odyssey.Classes.Global.Shared
             }
         }
 
+        /// <summary>Gets the percent.</summary>
         public int Percent
         {
             get
@@ -355,6 +403,7 @@ namespace Odyssey.Classes.Global.Shared
             }
         }
 
+        /// <summary>Gets the elapsed.</summary>
         public TimeSpan Elapsed
         {
             get
@@ -366,11 +415,13 @@ namespace Odyssey.Classes.Global.Shared
             }
         }
 
+        /// <summary>Gets the elapsed text.</summary>
         public string ElapsedText
         {
             get { return FormatTimeSpan(Elapsed); }
         }
 
+        /// <summary>Gets the estimated remaining.</summary>
         public TimeSpan? EstimatedRemaining
         {
             get
@@ -409,6 +460,7 @@ namespace Odyssey.Classes.Global.Shared
             }
         }
 
+        /// <summary>Gets the details.</summary>
         public string Details
         {
             get
@@ -420,6 +472,7 @@ namespace Odyssey.Classes.Global.Shared
             }
         }
 
+        /// <summary>Gets or sets the details visible.</summary>
         public bool DetailsVisible
         {
             get
@@ -442,6 +495,7 @@ namespace Odyssey.Classes.Global.Shared
             }
         }
 
+        /// <summary>Gets whether the completed condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsCompleted
         {
             get
@@ -453,6 +507,7 @@ namespace Odyssey.Classes.Global.Shared
             }
         }
 
+        /// <summary>Gets whether the disposed condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsDisposed
         {
             get
@@ -468,26 +523,31 @@ namespace Odyssey.Classes.Global.Shared
 
         #region Legacy Compatibility Properties
 
+        /// <summary>Sets the progress.</summary>
         public int progress
         {
             set { Progress = value; }
         }
 
+        /// <summary>Sets the step amount.</summary>
         public int stepAmount
         {
             set { StepAmount = value; }
         }
 
+        /// <summary>Sets the message.</summary>
         public string message
         {
             set { Message = value; }
         }
 
+        /// <summary>Sets the status.</summary>
         public string status
         {
             set { Status = value; }
         }
 
+        /// <summary>Sets the maxvalue.</summary>
         public int maxvalue
         {
             set { Maximum = Math.Max(1, value); }
@@ -497,6 +557,10 @@ namespace Odyssey.Classes.Global.Shared
 
         #region Progress Management
 
+        /// <summary>Sets range.</summary>
+        /// <param name="minimum">The minimum value.</param>
+        /// <param name="maximum">The maximum value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: Maximum must be greater than minimum..</exception>
         public void SetRange(int minimum, int maximum)
         {
             if (maximum <= minimum)
@@ -520,6 +584,7 @@ namespace Odyssey.Classes.Global.Shared
             RaiseProgressChanged();
         }
 
+        /// <summary>Performs the step up operation.</summary>
         public void StepUp()
         {
             lock (_syncRoot)
@@ -537,11 +602,15 @@ namespace Odyssey.Classes.Global.Shared
             RaiseProgressChanged();
         }
 
+        /// <summary>Performs the step up operation.</summary>
         public void stepUp()
         {
             StepUp();
         }
 
+        /// <summary>Performs the increment operation.</summary>
+        /// <param name="amount">The amount value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: amount.</exception>
         public void Increment(int amount)
         {
             if (amount < 0)
@@ -565,6 +634,7 @@ namespace Odyssey.Classes.Global.Shared
             RaiseProgressChanged();
         }
 
+        /// <summary>Performs the complete operation.</summary>
         public void Complete()
         {
             lock (_syncRoot)
@@ -609,6 +679,8 @@ namespace Odyssey.Classes.Global.Shared
 
         #region Cancellation
 
+        /// <summary>Performs the request cancellation operation.</summary>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool RequestCancellation()
         {
             lock (_syncRoot)
@@ -646,6 +718,8 @@ namespace Odyssey.Classes.Global.Shared
             return true;
         }
 
+        /// <summary>Performs the throw if cancellation requested operation.</summary>
+        /// <exception cref="OperationCanceledException">An explicit check fails: The operation was cancelled..</exception>
         public void ThrowIfCancellationRequested()
         {
             if (CancelWasRequested)
@@ -659,6 +733,8 @@ namespace Odyssey.Classes.Global.Shared
 
         #region Detail Logging
 
+        /// <summary>Appends detail.</summary>
+        /// <param name="text">The text value.</param>
         public void AppendDetail(string text)
         {
             lock (_syncRoot)
@@ -672,6 +748,7 @@ namespace Odyssey.Classes.Global.Shared
             RaiseDetailsChanged();
         }
 
+        /// <summary>Clears details.</summary>
         public void ClearDetails()
         {
             lock (_syncRoot)
@@ -683,16 +760,20 @@ namespace Odyssey.Classes.Global.Shared
             RaiseDetailsChanged();
         }
 
+        /// <summary>Shows details panel.</summary>
         public void ShowDetailsPanel()
         {
             DetailsVisible = true;
         }
 
+        /// <summary>Performs the hide details panel operation.</summary>
         public void HideDetailsPanel()
         {
             DetailsVisible = false;
         }
 
+        /// <summary>Appends detail internal.</summary>
+        /// <param name="text">The text value.</param>
         private void AppendDetailInternal(string text)
         {
             if (_details.Length > 0)
@@ -710,6 +791,10 @@ namespace Odyssey.Classes.Global.Shared
             _details.Append(text);
         }
 
+        /// <summary>Sets text value.</summary>
+        /// <param name="field">The field value.</param>
+        /// <param name="value">The value value.</param>
+        /// <param name="prefix">The prefix value.</param>
         private void SetTextValue(
             ref string field,
             string value,
@@ -743,6 +828,9 @@ namespace Odyssey.Classes.Global.Shared
 
         #region Internal Methods
 
+        /// <summary>Formats time span.</summary>
+        /// <param name="elapsed">The elapsed value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string FormatTimeSpan(TimeSpan elapsed)
         {
             long hours = (long)elapsed.TotalHours;
@@ -764,6 +852,7 @@ namespace Odyssey.Classes.Global.Shared
                 elapsed.Seconds);
         }
 
+        /// <summary>Performs the raise progress changed operation.</summary>
         private void RaiseProgressChanged()
         {
             EventHandler handler = ProgressChanged;
@@ -774,6 +863,7 @@ namespace Odyssey.Classes.Global.Shared
             }
         }
 
+        /// <summary>Performs the raise details changed operation.</summary>
         private void RaiseDetailsChanged()
         {
             EventHandler handler = DetailsChanged;
@@ -784,6 +874,8 @@ namespace Odyssey.Classes.Global.Shared
             }
         }
 
+        /// <summary>Checks not disposed.</summary>
+        /// <exception cref="ObjectDisposedException">An explicit check fails: clsProgressMeter.</exception>
         private void EnsureNotDisposed()
         {
             if (_disposed)
@@ -793,6 +885,8 @@ namespace Odyssey.Classes.Global.Shared
             }
         }
 
+        /// <summary>Checks active.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: The operation has already completed..</exception>
         private void EnsureActive()
         {
             EnsureNotDisposed();
@@ -808,6 +902,7 @@ namespace Odyssey.Classes.Global.Shared
 
         #region IDisposable
 
+        /// <summary>Releases this object's resources and updates its disposed state.</summary>
         public void Dispose()
         {
             lock (_syncRoot)

@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsGlobalVarEditor.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Data;
 using System.IO;
 using System.Globalization;
@@ -9,37 +17,50 @@ using Odyssey.Classes.Systems.FileFormats;
 
 namespace Odyssey.Classes.Systems.Editor.GlobalVariables
 {
+    /// <summary>Provides global var editor functionality in the Odyssey.Classes.Systems.Editor.GlobalVariables namespace.</summary>
     public class clsGlobalVarEditor
     {
         #region Private Fields
 
+        /// <summary>Stores the m globals.</summary>
         private clsGlobalVars m_globals;
 
+        /// <summary>Stores the m globals compare.</summary>
         private clsGlobalVars m_globalsCompare;
 
+        /// <summary>Stores the m dt bool.</summary>
         private DataTable m_dtBool;
 
+        /// <summary>Stores the m dt numeric.</summary>
         private DataTable m_dtNumeric;
 
+        /// <summary>Stores the m dt string.</summary>
         private DataTable m_dtString;
 
+        /// <summary>Stores the m file path.</summary>
         private string m_filePath;
 
+        /// <summary>Stores the m compare file path.</summary>
         private string m_compareFilePath;
 
+        /// <summary>Stores the m kotor version index.</summary>
         private int m_kotorVersionIndex;
 
+        /// <summary>Stores the m show only differences.</summary>
         private bool m_showOnlyDifferences;
 
         #endregion
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>clsGlobalVarEditor</c>.</summary>
         public clsGlobalVarEditor()
             : this(0)
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsGlobalVarEditor</c>.</summary>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsGlobalVarEditor(int kotorVersionIndex)
         {
             this.m_kotorVersionIndex = kotorVersionIndex;
@@ -52,6 +73,9 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             this.m_dtString = CreateStringTable();
         }
 
+        /// <summary>Initializes a new instance of <c>clsGlobalVarEditor</c>.</summary>
+        /// <param name="globals">The globals value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsGlobalVarEditor(
             clsGlobalVars globals,
             int kotorVersionIndex)
@@ -60,6 +84,10 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             this.Load(globals);
         }
 
+        /// <summary>Initializes a new instance of <c>clsGlobalVarEditor</c>.</summary>
+        /// <param name="globals">The globals value.</param>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsGlobalVarEditor(
             clsGlobalVars globals,
             string filePath,
@@ -69,6 +97,9 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             this.m_filePath = filePath ?? string.Empty;
         }
 
+        /// <summary>Initializes a new instance of <c>clsGlobalVarEditor</c>.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsGlobalVarEditor(
             string filePath,
             int kotorVersionIndex)
@@ -81,6 +112,7 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
 
         #region Resource Properties
 
+        /// <summary>Gets the globals.</summary>
         public clsGlobalVars Globals
         {
             get
@@ -89,6 +121,7 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             }
         }
 
+        /// <summary>Gets the globals compare.</summary>
         public clsGlobalVars Globals_Compare
         {
             get
@@ -97,6 +130,7 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             }
         }
 
+        /// <summary>Gets the kotor version index.</summary>
         public int KotorVersionIndex
         {
             get
@@ -105,6 +139,7 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             }
         }
 
+        /// <summary>Gets the file path.</summary>
         public string FilePath
         {
             get
@@ -113,6 +148,7 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             }
         }
 
+        /// <summary>Gets the compare file path.</summary>
         public string CompareFilePath
         {
             get
@@ -121,6 +157,7 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             }
         }
 
+        /// <summary>Gets whether the loaded condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsLoaded
         {
             get
@@ -129,6 +166,7 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             }
         }
 
+        /// <summary>Gets whether this object has comparison.</summary>
         public bool HasComparison
         {
             get
@@ -141,6 +179,7 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
 
         #region DataTable Properties
 
+        /// <summary>Gets the boolean table.</summary>
         public DataTable BooleanTable
         {
             get
@@ -149,6 +188,7 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             }
         }
 
+        /// <summary>Gets the numeric table.</summary>
         public DataTable NumericTable
         {
             get
@@ -157,6 +197,7 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             }
         }
 
+        /// <summary>Gets the string table.</summary>
         public DataTable StringTable
         {
             get
@@ -165,6 +206,7 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             }
         }
 
+        /// <summary>Gets the boolean view.</summary>
         public DataView BooleanView
         {
             get
@@ -173,6 +215,7 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             }
         }
 
+        /// <summary>Gets the numeric view.</summary>
         public DataView NumericView
         {
             get
@@ -181,6 +224,7 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             }
         }
 
+        /// <summary>Gets the string view.</summary>
         public DataView StringView
         {
             get
@@ -193,6 +237,7 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
 
         #region Count Properties
 
+        /// <summary>Gets the boolean count.</summary>
         public int BooleanCount
         {
             get
@@ -201,6 +246,7 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             }
         }
 
+        /// <summary>Gets the numeric count.</summary>
         public int NumericCount
         {
             get
@@ -209,6 +255,7 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             }
         }
 
+        /// <summary>Gets the string count.</summary>
         public int StringCount
         {
             get
@@ -217,6 +264,7 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             }
         }
 
+        /// <summary>Gets the total variable count.</summary>
         public int TotalVariableCount
         {
             get
@@ -227,6 +275,7 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             }
         }
 
+        /// <summary>Gets the boolean difference count.</summary>
         public int BooleanDifferenceCount
         {
             get
@@ -235,6 +284,7 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             }
         }
 
+        /// <summary>Gets the numeric difference count.</summary>
         public int NumericDifferenceCount
         {
             get
@@ -243,6 +293,7 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             }
         }
 
+        /// <summary>Gets the string difference count.</summary>
         public int StringDifferenceCount
         {
             get
@@ -251,6 +302,7 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             }
         }
 
+        /// <summary>Gets the total difference count.</summary>
         public int TotalDifferenceCount
         {
             get
@@ -261,6 +313,7 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             }
         }
 
+        /// <summary>Gets the are resources identical.</summary>
         public bool AreResourcesIdentical
         {
             get
@@ -275,6 +328,7 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
 
         #region Comparison Properties
 
+        /// <summary>Gets or sets the show only differences.</summary>
         public bool ShowOnlyDifferences
         {
             get
@@ -292,6 +346,8 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
 
         #region Table Construction
 
+        /// <summary>Creates boolean table.</summary>
+        /// <returns>The value of <c>CreateVariableTable( &quot;BooleanGlobals&quot;, &quot;Active&quot;, typeof(bool))</c>.</returns>
         private static DataTable CreateBooleanTable()
         {
             return CreateVariableTable(
@@ -300,6 +356,8 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
                 typeof(bool));
         }
 
+        /// <summary>Creates numeric table.</summary>
+        /// <returns>The value of <c>CreateVariableTable( &quot;NumericGlobals&quot;, &quot;Value&quot;, typeof(byte))</c>.</returns>
         private static DataTable CreateNumericTable()
         {
             return CreateVariableTable(
@@ -308,6 +366,8 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
                 typeof(byte));
         }
 
+        /// <summary>Creates string table.</summary>
+        /// <returns>The value of <c>CreateVariableTable( &quot;StringGlobals&quot;, &quot;Value&quot;, typeof(string))</c>.</returns>
         private static DataTable CreateStringTable()
         {
             return CreateVariableTable(
@@ -316,6 +376,11 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
                 typeof(string));
         }
 
+        /// <summary>Creates variable table.</summary>
+        /// <param name="tableName">The table name value.</param>
+        /// <param name="valueColumn">The value column value.</param>
+        /// <param name="dataType">The data type value.</param>
+        /// <returns>The value of <c>table</c>.</returns>
         private static DataTable CreateVariableTable(
             string tableName,
             string valueColumn,
@@ -382,6 +447,8 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
 
         #region Resource Loading
 
+        /// <summary>Opens the current object.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void Open(string filePath)
         {
             ValidateInputFile(filePath);
@@ -406,6 +473,9 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             this.m_filePath = fullPath;
         }
 
+        /// <summary>Loads the current object.</summary>
+        /// <param name="globals">The globals value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: globals.</exception>
         public void Load(clsGlobalVars globals)
         {
             if (globals == null)
@@ -436,6 +506,8 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             this.m_showOnlyDifferences = false;
         }
 
+        /// <summary>Reloads the current object.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No source file has been assigned..</exception>
         public void Reload()
         {
             if (string.IsNullOrEmpty(this.m_filePath))
@@ -447,6 +519,7 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             this.Open(this.m_filePath);
         }
 
+        /// <summary>Refreshes the current object.</summary>
         public void Refresh()
         {
             this.EnsureLoaded();
@@ -478,6 +551,12 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
 
         #region Resource Table Population
 
+        /// <summary>Performs the fill resource tables operation.</summary>
+        /// <param name="resource">The resource value.</param>
+        /// <param name="booleanTable">The boolean table value.</param>
+        /// <param name="numericTable">The numeric table value.</param>
+        /// <param name="stringTable">The string table value.</param>
+        /// <exception cref="InvalidDataException">An explicit check fails: The Boolean value array is too small.; The numeric value array is too small.; String category and value counts do not match..</exception>
         private static void FillResourceTables(
             clsGlobalVars resource,
             DataTable booleanTable,
@@ -582,6 +661,12 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             stringTable.AcceptChanges();
         }
 
+        /// <summary>Adds primary row.</summary>
+        /// <param name="table">The table value.</param>
+        /// <param name="valueColumn">The value column value.</param>
+        /// <param name="resourceIndex">The resource index value.</param>
+        /// <param name="variableName">The variable name value.</param>
+        /// <param name="value">The value value.</param>
         private static void AddPrimaryRow(
             DataTable table,
             string valueColumn,
@@ -601,6 +686,12 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             table.Rows.Add(row);
         }
 
+        /// <summary>Reads variable name.</summary>
+        /// <param name="resource">The resource value.</param>
+        /// <param name="category">The category value.</param>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>name</c>.</returns>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private static string ReadVariableName(
             clsGlobalVars resource,
             string category,
@@ -621,6 +712,11 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             return name;
         }
 
+        /// <summary>Gets node path.</summary>
+        /// <param name="listName">The list name value.</param>
+        /// <param name="index">The index value.</param>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string GetNodePath(
             string listName,
             int index,
@@ -638,6 +734,11 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
 
         #region Binary Value Access
 
+        /// <summary>Reads resource bytes.</summary>
+        /// <param name="resource">The resource value.</param>
+        /// <param name="nodePath">The node path value.</param>
+        /// <returns>The value of <c>(byte[])value.bytes.Clone()</c>.</returns>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private static byte[] ReadResourceBytes(
             clsGlobalVars resource,
             string nodePath)
@@ -655,6 +756,11 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             return (byte[])value.bytes.Clone();
         }
 
+        /// <summary>Writes resource bytes.</summary>
+        /// <param name="resource">The resource value.</param>
+        /// <param name="nodePath">The node path value.</param>
+        /// <param name="bytes">The bytes bytes.</param>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private static void WriteResourceBytes(
             clsGlobalVars resource,
             string nodePath,
@@ -679,6 +785,10 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
 
         #region Boolean Bit Management
 
+        /// <summary>Gets bit.</summary>
+        /// <param name="bitNumber">The bit number value.</param>
+        /// <param name="booleanArray">The boolean array bytes.</param>
+        /// <returns>The value of <c>(booleanArray[byteIndex] &amp; mask) != 0</c>.</returns>
         public static bool GetBit(
             int bitNumber,
             byte[] booleanArray)
@@ -693,6 +803,10 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             return (booleanArray[byteIndex] & mask) != 0;
         }
 
+        /// <summary>Sets bit.</summary>
+        /// <param name="bitNumber">The bit number value.</param>
+        /// <param name="state">The state value.</param>
+        /// <param name="booleanArray">The boolean array bytes.</param>
         public static void SetBit(
             int bitNumber,
             bool state,
@@ -717,6 +831,11 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             }
         }
 
+        /// <summary>Validates bit index.</summary>
+        /// <param name="bitNumber">The bit number value.</param>
+        /// <param name="booleanArray">The boolean array bytes.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: booleanArray.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: bitNumber.</exception>
         private static void ValidateBitIndex(
             int bitNumber,
             byte[] booleanArray)
@@ -740,6 +859,9 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
 
         #region Variable Retrieval
 
+        /// <summary>Gets boolean.</summary>
+        /// <param name="variableName">The variable name value.</param>
+        /// <returns>The value of <c>(bool)this.GetRequiredRow( this.m_dtBool, variableName)[&quot;Active&quot;]</c>.</returns>
         public bool GetBoolean(string variableName)
         {
             return (bool)this.GetRequiredRow(
@@ -747,6 +869,9 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
                 variableName)["Active"];
         }
 
+        /// <summary>Gets numeric.</summary>
+        /// <param name="variableName">The variable name value.</param>
+        /// <returns>The value of <c>(byte)this.GetRequiredRow( this.m_dtNumeric, variableName)[&quot;Value&quot;]</c>.</returns>
         public byte GetNumeric(string variableName)
         {
             return (byte)this.GetRequiredRow(
@@ -754,6 +879,9 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
                 variableName)["Value"];
         }
 
+        /// <summary>Gets string.</summary>
+        /// <param name="variableName">The variable name value.</param>
+        /// <returns>The value of <c>(string)this.GetRequiredRow( this.m_dtString, variableName)[&quot;Value&quot;]</c>.</returns>
         public string GetString(string variableName)
         {
             return (string)this.GetRequiredRow(
@@ -761,6 +889,9 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
                 variableName)["Value"];
         }
 
+        /// <summary>Gets boolean.</summary>
+        /// <param name="resourceIndex">The resource index value.</param>
+        /// <returns>The value of <c>(bool)this.GetRequiredRow( this.m_dtBool, resourceIndex)[&quot;Active&quot;]</c>.</returns>
         public bool GetBoolean(int resourceIndex)
         {
             return (bool)this.GetRequiredRow(
@@ -768,6 +899,9 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
                 resourceIndex)["Active"];
         }
 
+        /// <summary>Gets numeric.</summary>
+        /// <param name="resourceIndex">The resource index value.</param>
+        /// <returns>The value of <c>(byte)this.GetRequiredRow( this.m_dtNumeric, resourceIndex)[&quot;Value&quot;]</c>.</returns>
         public byte GetNumeric(int resourceIndex)
         {
             return (byte)this.GetRequiredRow(
@@ -775,6 +909,9 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
                 resourceIndex)["Value"];
         }
 
+        /// <summary>Gets string.</summary>
+        /// <param name="resourceIndex">The resource index value.</param>
+        /// <returns>The value of <c>(string)this.GetRequiredRow( this.m_dtString, resourceIndex)[&quot;Value&quot;]</c>.</returns>
         public string GetString(int resourceIndex)
         {
             return (string)this.GetRequiredRow(
@@ -786,6 +923,9 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
 
         #region Variable Modification
 
+        /// <summary>Sets boolean.</summary>
+        /// <param name="variableName">The variable name value.</param>
+        /// <param name="value">The value value.</param>
         public void SetBoolean(
             string variableName,
             bool value)
@@ -795,6 +935,9 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
                 variableName)["Active"] = value;
         }
 
+        /// <summary>Sets numeric.</summary>
+        /// <param name="variableName">The variable name value.</param>
+        /// <param name="value">The value value.</param>
         public void SetNumeric(
             string variableName,
             byte value)
@@ -804,6 +947,10 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
                 variableName)["Value"] = value;
         }
 
+        /// <summary>Sets numeric.</summary>
+        /// <param name="variableName">The variable name value.</param>
+        /// <param name="value">The value value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: value.</exception>
         public void SetNumeric(
             string variableName,
             int value)
@@ -819,6 +966,9 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             this.SetNumeric(variableName, (byte)value);
         }
 
+        /// <summary>Sets string.</summary>
+        /// <param name="variableName">The variable name value.</param>
+        /// <param name="value">The value value.</param>
         public void SetString(
             string variableName,
             string value)
@@ -829,6 +979,9 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
                 value ?? string.Empty;
         }
 
+        /// <summary>Sets boolean.</summary>
+        /// <param name="resourceIndex">The resource index value.</param>
+        /// <param name="value">The value value.</param>
         public void SetBoolean(
             int resourceIndex,
             bool value)
@@ -838,6 +991,9 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
                 resourceIndex)["Active"] = value;
         }
 
+        /// <summary>Sets numeric.</summary>
+        /// <param name="resourceIndex">The resource index value.</param>
+        /// <param name="value">The value value.</param>
         public void SetNumeric(
             int resourceIndex,
             byte value)
@@ -847,6 +1003,9 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
                 resourceIndex)["Value"] = value;
         }
 
+        /// <summary>Sets string.</summary>
+        /// <param name="resourceIndex">The resource index value.</param>
+        /// <param name="value">The value value.</param>
         public void SetString(
             int resourceIndex,
             string value)
@@ -857,6 +1016,9 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
                 value ?? string.Empty;
         }
 
+        /// <summary>Performs the toggle boolean operation.</summary>
+        /// <param name="variableName">The variable name value.</param>
+        /// <returns>The value of <c>value</c>.</returns>
         public bool ToggleBoolean(string variableName)
         {
             bool value = !this.GetBoolean(variableName);
@@ -870,6 +1032,9 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
 
         #region Variable Searching
 
+        /// <summary>Evaluates the ContainsBoolean predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="variableName">The variable name value.</param>
+        /// <returns>The value of <c>FindPrimaryRow( this.m_dtBool, variableName) != null</c>.</returns>
         public bool ContainsBoolean(string variableName)
         {
             return FindPrimaryRow(
@@ -877,6 +1042,9 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
                 variableName) != null;
         }
 
+        /// <summary>Evaluates the ContainsNumeric predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="variableName">The variable name value.</param>
+        /// <returns>The value of <c>FindPrimaryRow( this.m_dtNumeric, variableName) != null</c>.</returns>
         public bool ContainsNumeric(string variableName)
         {
             return FindPrimaryRow(
@@ -884,6 +1052,9 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
                 variableName) != null;
         }
 
+        /// <summary>Evaluates the ContainsString predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="variableName">The variable name value.</param>
+        /// <returns>The value of <c>FindPrimaryRow( this.m_dtString, variableName) != null</c>.</returns>
         public bool ContainsString(string variableName)
         {
             return FindPrimaryRow(
@@ -891,21 +1062,30 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
                 variableName) != null;
         }
 
+        /// <summary>Gets boolean names.</summary>
+        /// <returns>The value of <c>GetVariableNames(this.m_dtBool)</c>.</returns>
         public string[] GetBooleanNames()
         {
             return GetVariableNames(this.m_dtBool);
         }
 
+        /// <summary>Gets numeric names.</summary>
+        /// <returns>The value of <c>GetVariableNames(this.m_dtNumeric)</c>.</returns>
         public string[] GetNumericNames()
         {
             return GetVariableNames(this.m_dtNumeric);
         }
 
+        /// <summary>Gets string names.</summary>
+        /// <returns>The value of <c>GetVariableNames(this.m_dtString)</c>.</returns>
         public string[] GetStringNames()
         {
             return GetVariableNames(this.m_dtString);
         }
 
+        /// <summary>Gets variable names.</summary>
+        /// <param name="table">The table value.</param>
+        /// <returns>The value of <c>names.ToArray()</c>.</returns>
         private static string[] GetVariableNames(
             DataTable table)
         {
@@ -923,6 +1103,10 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             return names.ToArray();
         }
 
+        /// <summary>Finds primary row.</summary>
+        /// <param name="table">The table value.</param>
+        /// <param name="variableName">The variable name value.</param>
+        /// <returns>The resulting <c>DataRow</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static DataRow FindPrimaryRow(
             DataTable table,
             string variableName)
@@ -951,6 +1135,11 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             return null;
         }
 
+        /// <summary>Gets required row.</summary>
+        /// <param name="table">The table value.</param>
+        /// <param name="variableName">The variable name value.</param>
+        /// <returns>The value of <c>row</c>.</returns>
+        /// <exception cref="KeyNotFoundException">An explicit validation or operation check in this member fails.</exception>
         private DataRow GetRequiredRow(
             DataTable table,
             string variableName)
@@ -970,6 +1159,11 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             return row;
         }
 
+        /// <summary>Gets required row.</summary>
+        /// <param name="table">The table value.</param>
+        /// <param name="resourceIndex">The resource index value.</param>
+        /// <returns>The value of <c>row</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: resourceIndex.</exception>
         private DataRow GetRequiredRow(
             DataTable table,
             int resourceIndex)
@@ -999,6 +1193,8 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
 
         #region Comparison Loading
 
+        /// <summary>Opens comparison.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void OpenComparison(string filePath)
         {
             this.EnsureLoaded();
@@ -1025,6 +1221,9 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             this.m_compareFilePath = fullPath;
         }
 
+        /// <summary>Loads comparison.</summary>
+        /// <param name="comparison">The comparison value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: comparison.</exception>
         public void LoadComparison(
             clsGlobalVars comparison)
         {
@@ -1068,6 +1267,10 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             this.SetFilterState(true);
         }
 
+        /// <summary>Compares tables.</summary>
+        /// <param name="primary">The primary value.</param>
+        /// <param name="comparison">The comparison value.</param>
+        /// <param name="valueColumn">The value column value.</param>
         private static void CompareTables(
             DataTable primary,
             DataTable comparison,
@@ -1136,6 +1339,7 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
 
         #region Comparison Removal
 
+        /// <summary>Clears comparison.</summary>
         public void ClearComparison()
         {
             this.SetFilterState(false);
@@ -1156,6 +1360,9 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             this.m_compareFilePath = string.Empty;
         }
 
+        /// <summary>Clears comparison table.</summary>
+        /// <param name="table">The table value.</param>
+        /// <param name="valueColumn">The value column value.</param>
         private static void ClearComparisonTable(
             DataTable table,
             string valueColumn)
@@ -1189,6 +1396,9 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
 
         #region Comparison Filtering
 
+        /// <summary>Sets filter state.</summary>
+        /// <param name="active">The active value.</param>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No comparison resource is loaded..</exception>
         public void SetFilterState(bool active)
         {
             if (active && !this.HasComparison)
@@ -1208,16 +1418,21 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             this.StringView.RowFilter = filter;
         }
 
+        /// <summary>Shows differences.</summary>
         public void ShowDifferences()
         {
             this.SetFilterState(true);
         }
 
+        /// <summary>Shows all variables.</summary>
         public void ShowAllVariables()
         {
             this.SetFilterState(false);
         }
 
+        /// <summary>Performs the count primary rows operation.</summary>
+        /// <param name="table">The table value.</param>
+        /// <returns>The value of <c>table.Select( &quot;ExistsInPrimary = TRUE&quot;).Length</c>.</returns>
         private static int CountPrimaryRows(
             DataTable table)
         {
@@ -1225,6 +1440,9 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
                 "ExistsInPrimary = TRUE").Length;
         }
 
+        /// <summary>Performs the count differences operation.</summary>
+        /// <param name="table">The table value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private int CountDifferences(DataTable table)
         {
             if (!this.HasComparison)
@@ -1236,21 +1454,30 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
                 "IsDifferent = TRUE").Length;
         }
 
+        /// <summary>Gets boolean differences.</summary>
+        /// <returns>The value of <c>this.GetDifferences(this.m_dtBool)</c>.</returns>
         public DataRow[] GetBooleanDifferences()
         {
             return this.GetDifferences(this.m_dtBool);
         }
 
+        /// <summary>Gets numeric differences.</summary>
+        /// <returns>The value of <c>this.GetDifferences(this.m_dtNumeric)</c>.</returns>
         public DataRow[] GetNumericDifferences()
         {
             return this.GetDifferences(this.m_dtNumeric);
         }
 
+        /// <summary>Gets string differences.</summary>
+        /// <returns>The value of <c>this.GetDifferences(this.m_dtString)</c>.</returns>
         public DataRow[] GetStringDifferences()
         {
             return this.GetDifferences(this.m_dtString);
         }
 
+        /// <summary>Gets differences.</summary>
+        /// <param name="table">The table value.</param>
+        /// <returns>The resulting <c>DataRow[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private DataRow[] GetDifferences(DataTable table)
         {
             if (!this.HasComparison)
@@ -1265,6 +1492,8 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
 
         #region Comparison Value Transfer
 
+        /// <summary>Copies comparison boolean.</summary>
+        /// <param name="variableName">The variable name value.</param>
         public void CopyComparisonBoolean(
             string variableName)
         {
@@ -1274,6 +1503,8 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
                 "Active");
         }
 
+        /// <summary>Copies comparison numeric.</summary>
+        /// <param name="variableName">The variable name value.</param>
         public void CopyComparisonNumeric(
             string variableName)
         {
@@ -1283,6 +1514,8 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
                 "Value");
         }
 
+        /// <summary>Copies comparison string.</summary>
+        /// <param name="variableName">The variable name value.</param>
         public void CopyComparisonString(
             string variableName)
         {
@@ -1292,6 +1525,11 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
                 "Value");
         }
 
+        /// <summary>Copies comparison value.</summary>
+        /// <param name="table">The table value.</param>
+        /// <param name="variableName">The variable name value.</param>
+        /// <param name="valueColumn">The value column value.</param>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No comparison resource is loaded..</exception>
         private void CopyComparisonValue(
             DataTable table,
             string variableName,
@@ -1317,6 +1555,9 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
                 row[valueColumn + "_Compare"];
         }
 
+        /// <summary>Copies all comparison values.</summary>
+        /// <returns>The value of <c>count</c>.</returns>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No comparison resource is loaded..</exception>
         public int CopyAllComparisonValues()
         {
             if (!this.HasComparison)
@@ -1342,6 +1583,10 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             return count;
         }
 
+        /// <summary>Copies matching values.</summary>
+        /// <param name="table">The table value.</param>
+        /// <param name="valueColumn">The value column value.</param>
+        /// <returns>The value of <c>count</c>.</returns>
         private static int CopyMatchingValues(
             DataTable table,
             string valueColumn)
@@ -1379,6 +1624,7 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
 
         #region Validation
 
+        /// <summary>Validates the current object.</summary>
         public void Validate()
         {
             this.EnsureLoaded();
@@ -1402,6 +1648,13 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
                 "CatString");
         }
 
+        /// <summary>Validates table.</summary>
+        /// <param name="table">The table value.</param>
+        /// <param name="valueColumn">The value column value.</param>
+        /// <param name="resource">The resource value.</param>
+        /// <param name="category">The category value.</param>
+        /// <exception cref="InvalidOperationException">An explicit check fails: Global variable deletion is not supported..</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: Invalid comparison-only resource index..</exception>
         private static void ValidateTable(
             DataTable table,
             string valueColumn,
@@ -1490,6 +1743,9 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             }
         }
 
+        /// <summary>Validates unique names.</summary>
+        /// <param name="table">The table value.</param>
+        /// <exception cref="InvalidDataException">An explicit check fails: A global variable has no valid name..</exception>
         private static void ValidateUniqueNames(
             DataTable table)
         {
@@ -1520,6 +1776,8 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             }
         }
 
+        /// <summary>Evaluates the IsValid predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool IsValid()
         {
             try
@@ -1538,6 +1796,8 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             }
         }
 
+        /// <summary>Checks loaded.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No global variable resource is loaded..</exception>
         private void EnsureLoaded()
         {
             if (!this.IsLoaded)
@@ -1547,6 +1807,10 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             }
         }
 
+        /// <summary>Validates input file.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A file path is required..</exception>
+        /// <exception cref="FileNotFoundException">An explicit check fails: The global variable resource was not found..</exception>
         private static void ValidateInputFile(
             string filePath)
         {
@@ -1569,6 +1833,8 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
 
         #region Resource Synchronization
 
+        /// <summary>Applies changes.</summary>
+        /// <exception cref="InvalidDataException">An explicit check fails: Invalid Boolean value array length.; Invalid numeric value array length..</exception>
         public void ApplyChanges()
         {
             this.Validate();
@@ -1652,6 +1918,8 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
 
         #region File Saving
 
+        /// <summary>Saves the current object.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No output file has been assigned..</exception>
         public void Save()
         {
             if (string.IsNullOrWhiteSpace(this.m_filePath))
@@ -1663,11 +1931,19 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
             this.SaveAs(this.m_filePath, true);
         }
 
+        /// <summary>Saves as.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void SaveAs(string filePath)
         {
             this.SaveAs(filePath, false);
         }
 
+        /// <summary>Saves as.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="overwriteExisting">The overwrite existing value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: An output file path is required..</exception>
+        /// <exception cref="DirectoryNotFoundException">An explicit validation or operation check in this member fails.</exception>
+        /// <exception cref="IOException">An explicit check fails: The output file already exists..</exception>
         public void SaveAs(
             string filePath,
             bool overwriteExisting)
@@ -1751,11 +2027,13 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
 
         #region Change Management
 
+        /// <summary>Performs the discard changes operation.</summary>
         public void DiscardChanges()
         {
             this.Refresh();
         }
 
+        /// <summary>Closes the current object.</summary>
         public void Close()
         {
             this.m_globals = null;
@@ -1775,6 +2053,8 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
 
         #region Information
 
+        /// <summary>Gets information.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetInformation()
         {
             return string.Format(
@@ -1796,6 +2076,8 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
                 this.HasComparison);
         }
 
+        /// <summary>Gets comparison information.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetComparisonInformation()
         {
             if (!this.HasComparison)
@@ -1822,6 +2104,8 @@ namespace Odyssey.Classes.Systems.Editor.GlobalVariables
                 this.AreResourcesIdentical);
         }
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>this.GetInformation()</c>.</returns>
         public override string ToString()
         {
             return this.GetInformation();

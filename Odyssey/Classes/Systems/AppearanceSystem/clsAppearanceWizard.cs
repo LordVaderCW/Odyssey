@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsAppearanceWizard.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -13,12 +21,16 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
     /// </summary>
     public sealed class clsAppearanceWizard
     {
+        /// <summary>Stores the legacy column count.</summary>
         public const int LegacyColumnCount = 81;
 
+        /// <summary>Stores the empty value.</summary>
         public const string EmptyValue = "****";
 
+        /// <summary>Stores the definition.</summary>
         private AppearanceDefinition _definition;
 
+        /// <summary>Stores the size names.</summary>
         private static readonly string[] SizeNames =
         {
             "SML",
@@ -26,6 +38,7 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
             "LRG"
         };
 
+        /// <summary>Stores the movement rate names.</summary>
         private static readonly string[] MovementRateNames =
         {
             "NOMOVE",
@@ -41,11 +54,15 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
             "DFAST"
         };
 
+        /// <summary>Initializes a new instance of <c>clsAppearanceWizard</c>.</summary>
         public clsAppearanceWizard()
             : this(new AppearanceDefinition())
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsAppearanceWizard</c>.</summary>
+        /// <param name="definition">The definition value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: definition.</exception>
         public clsAppearanceWizard(
             AppearanceDefinition definition)
         {
@@ -58,6 +75,7 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
             _definition = definition;
         }
 
+        /// <summary>Gets or sets the definition.</summary>
         public AppearanceDefinition Definition
         {
             get { return _definition; }
@@ -73,11 +91,13 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
             }
         }
 
+        /// <summary>Gets the model set.</summary>
         public AppearanceModelSet ModelSet
         {
             get { return _definition.ModelSet; }
         }
 
+        /// <summary>Gets or sets the appearance name.</summary>
         public string AppearanceName
         {
             get { return _definition.AppearanceName; }
@@ -85,6 +105,7 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
             set { _definition.AppearanceName = value; }
         }
 
+        /// <summary>Gets or sets the base model name.</summary>
         public string BaseModelName
         {
             get { return _definition.BaseModelName; }
@@ -97,6 +118,8 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
         /// <summary>
         /// Gets the original appearance size identifier.
         /// </summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string GetSizeString(int index)
         {
             if (index < 1 || index > 3)
@@ -107,12 +130,18 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
             return SizeNames[index - 1];
         }
 
+        /// <summary>Gets size string.</summary>
+        /// <param name="size">The size value.</param>
+        /// <returns>The value of <c>GetSizeString((int)size)</c>.</returns>
         public static string GetSizeString(
             AppearanceSize size)
         {
             return GetSizeString((int)size);
         }
 
+        /// <summary>Gets size letter.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string GetSizeLetter(int index)
         {
             string value = GetSizeString(index);
@@ -125,17 +154,24 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
             return value.Substring(0, 1);
         }
 
+        /// <summary>Gets size letter.</summary>
+        /// <param name="size">The size value.</param>
+        /// <returns>The value of <c>GetSizeLetter((int)size)</c>.</returns>
         public static string GetSizeLetter(
             AppearanceSize size)
         {
             return GetSizeLetter((int)size);
         }
 
+        /// <summary>Gets supported size strings.</summary>
+        /// <returns>The value of <c>(string[])SizeNames.Clone()</c>.</returns>
         public static string[] GetSupportedSizeStrings()
         {
             return (string[])SizeNames.Clone();
         }
 
+        /// <summary>Gets supported sizes.</summary>
+        /// <returns>The resulting <c>AppearanceSize[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static AppearanceSize[] GetSupportedSizes()
         {
             return new AppearanceSize[]
@@ -146,6 +182,9 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
             };
         }
 
+        /// <summary>Evaluates the IsValidSize predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>index &gt;= 1 &amp;&amp; index &lt;= 3</c>.</returns>
         public static bool IsValidSize(int index)
         {
             return index >= 1 && index <= 3;
@@ -155,12 +194,17 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
 
         #region Appearance Movement System
 
+        /// <summary>Gets speed string.</summary>
+        /// <returns>The value of <c>GetSpeedString( _definition.MovementRate)</c>.</returns>
         public string GetSpeedString()
         {
             return GetSpeedString(
                 _definition.MovementRate);
         }
 
+        /// <summary>Gets speed string.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string GetSpeedString(int index)
         {
             if (index < 0 ||
@@ -172,23 +216,35 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
             return MovementRateNames[index];
         }
 
+        /// <summary>Gets speed string.</summary>
+        /// <param name="movementRate">The movement rate value.</param>
+        /// <returns>The value of <c>GetSpeedString((int)movementRate)</c>.</returns>
         public static string GetSpeedString(
             AppearanceMovementRate movementRate)
         {
             return GetSpeedString((int)movementRate);
         }
 
+        /// <summary>Gets supported speed strings.</summary>
+        /// <returns>The value of <c>(string[])MovementRateNames.Clone()</c>.</returns>
         public static string[] GetSupportedSpeedStrings()
         {
             return (string[])MovementRateNames.Clone();
         }
 
+        /// <summary>Evaluates the IsValidMovementRate predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>index &gt;= 0 &amp;&amp; index &lt; MovementRateNames.Length</c>.</returns>
         public static bool IsValidMovementRate(int index)
         {
             return index >= 0 &&
                 index < MovementRateNames.Length;
         }
 
+        /// <summary>Attempts to get movement rate.</summary>
+        /// <param name="value">The value value.</param>
+        /// <param name="movementRate">Receives movement rate when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool TryGetMovementRate(
             string value,
             out AppearanceMovementRate movementRate)
@@ -227,6 +283,7 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
         /// Generates sequential model and texture names
         /// for slots A through J.
         /// </summary>
+        /// <param name="size">The size value.</param>
         public void GenerateModelStrings(int size)
         {
             if (!IsValidSize(size))
@@ -239,6 +296,10 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
                 (AppearanceSize)size);
         }
 
+        /// <summary>Performs the generate model strings operation.</summary>
+        /// <param name="size">The size value.</param>
+        /// <exception cref="InvalidOperationException">An explicit check fails: A base model name must be specified..</exception>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: size.</exception>
         public void GenerateModelStrings(
             AppearanceSize size)
         {
@@ -282,28 +343,35 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
             _definition.Size = size;
         }
 
+        /// <summary>Performs the generate model strings operation.</summary>
         public void GenerateModelStrings()
         {
             GenerateModelStrings(
                 _definition.Size);
         }
 
+        /// <summary>Performs the propagate base model string operation.</summary>
         public void PropagateBaseModelString()
         {
             SetAllModelStrings(
                 _definition.BaseModelName);
         }
 
+        /// <summary>Clears all model strings.</summary>
         public void ClearAllModelStrings()
         {
             ModelSet.Clear();
         }
 
+        /// <summary>Sets all model strings.</summary>
+        /// <param name="value">The value value.</param>
         public void SetAllModelStrings(string value)
         {
             ModelSet.SetAllModelStrings(value);
         }
 
+        /// <summary>Performs the generate appearance models operation.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: Unsupported model naming method..</exception>
         public void GenerateAppearanceModels()
         {
             switch (_definition.ModelNaming)
@@ -330,6 +398,9 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
         /// <summary>
         /// Generates an independent sequential model set.
         /// </summary>
+        /// <param name="baseModelName">The base model name value.</param>
+        /// <param name="size">The size value.</param>
+        /// <returns>The value of <c>wizard.ModelSet.Clone()</c>.</returns>
         public static AppearanceModelSet CreateModelSet(
             string baseModelName,
             AppearanceSize size)
@@ -352,6 +423,7 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
         /// Returns the original 81-column appearance
         /// template supplied by the legacy wizard.
         /// </summary>
+        /// <returns>The value of <c>values</c>.</returns>
         public static string[] GetDefaultRowValues()
         {
             string[] values =
@@ -422,6 +494,7 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
         /// The caller must ensure that the column ordering
         /// corresponds to the original appearance schema.
         /// </summary>
+        /// <param name="row">The row value.</param>
         public void FillRowCommonInfo(DataRow row)
         {
             if (row == null)
@@ -450,6 +523,12 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
 
         #region Appearance Table Schema
 
+        /// <summary>Performs the index of column name operation.</summary>
+        /// <param name="table">The table value.</param>
+        /// <param name="columnName">The column name value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: table.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: A column name must be specified..</exception>
         public static int IndexOfColumnName(
             DataTable table,
             string columnName)
@@ -482,6 +561,10 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
             return -1;
         }
 
+        /// <summary>Evaluates the HasColumn predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="table">The table value.</param>
+        /// <param name="columnName">The column name value.</param>
+        /// <returns>The value of <c>IndexOfColumnName( table, columnName) &gt;= 0</c>.</returns>
         public static bool HasColumn(
             DataTable table,
             string columnName)
@@ -491,6 +574,9 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
                 columnName) >= 0;
         }
 
+        /// <summary>Evaluates the IsAppearanceTable predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="table">The table value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool IsAppearanceTable(
             DataTable table)
         {
@@ -507,6 +593,10 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
                 HasColumn(table, "modeltype");
         }
 
+        /// <summary>Validates appearance table.</summary>
+        /// <param name="table">The table value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: table.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: table.</exception>
         public static void ValidateAppearanceTable(
             DataTable table)
         {
@@ -528,6 +618,8 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
         /// Performs a partial compatibility check against
         /// the original positional template.
         /// </summary>
+        /// <param name="table">The table value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool IsLegacyAppearanceTable(
             DataTable table)
         {
@@ -563,6 +655,9 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
 
         #region Appearance Row Processing
 
+        /// <summary>Normalizes value.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The value of <c>String.IsNullOrEmpty(value) ? EmptyValue : value</c>.</returns>
         private static string NormalizeValue(
             string value)
         {
@@ -571,6 +666,10 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
                 : value;
         }
 
+        /// <summary>Sets column value.</summary>
+        /// <param name="row">The row value.</param>
+        /// <param name="columnName">The column name value.</param>
+        /// <param name="value">The value value.</param>
         private static void SetColumnValue(
             DataRow row,
             string columnName,
@@ -586,6 +685,9 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
             }
         }
 
+        /// <summary>Formats number.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The value of <c>value.ToString( &quot;G&quot;, CultureInfo.InvariantCulture)</c>.</returns>
         private static string FormatNumber(float value)
         {
             return value.ToString(
@@ -597,6 +699,7 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
         /// Applies the current appearance definition
         /// to an existing appearance row.
         /// </summary>
+        /// <param name="row">The row value.</param>
         public void ApplyDefinition(DataRow row)
         {
             if (row == null)
@@ -678,6 +781,7 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
         /// Applies model and texture slots to a row
         /// using column names rather than fixed indices.
         /// </summary>
+        /// <param name="row">The row value.</param>
         public void ApplyModelSet(DataRow row)
         {
             if (row == null)
@@ -708,6 +812,9 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
         /// <summary>
         /// Creates a detached appearance row.
         /// </summary>
+        /// <param name="table">The table value.</param>
+        /// <param name="useLegacyDefaults">The use legacy defaults value. The default is false.</param>
+        /// <returns>The value of <c>row</c>.</returns>
         public DataRow CreateAppearanceRow(
             DataTable table,
             bool useLegacyDefaults = false)
@@ -750,6 +857,8 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
         /// Creates a new appearance by copying an existing
         /// row and applying the current definition.
         /// </summary>
+        /// <param name="templateRow">The template row value.</param>
+        /// <returns>The value of <c>row</c>.</returns>
         public DataRow CreateAppearanceFromTemplate(
             DataRow templateRow)
         {
@@ -771,6 +880,10 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
             return row;
         }
 
+        /// <summary>Adds appearance.</summary>
+        /// <param name="table">The table value.</param>
+        /// <param name="useLegacyDefaults">The use legacy defaults value. The default is false.</param>
+        /// <returns>The value of <c>row</c>.</returns>
         public DataRow AddAppearance(
             DataTable table,
             bool useLegacyDefaults = false)
@@ -790,6 +903,10 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
             return row;
         }
 
+        /// <summary>Adds appearance from template.</summary>
+        /// <param name="templateRow">The template row value.</param>
+        /// <returns>The value of <c>row</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: templateRow.</exception>
         public DataRow AddAppearanceFromTemplate(
             DataRow templateRow)
         {
@@ -815,6 +932,10 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
 
         #region Appearance Row Identification
 
+        /// <summary>Finds appearance row.</summary>
+        /// <param name="table">The table value.</param>
+        /// <param name="rowLabel">The row label value.</param>
+        /// <returns>The resulting <c>DataRow</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static DataRow FindAppearanceRow(
             DataTable table,
             int rowLabel)
@@ -852,6 +973,10 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
             return null;
         }
 
+        /// <summary>Performs the appearance exists operation.</summary>
+        /// <param name="table">The table value.</param>
+        /// <param name="rowLabel">The row label value.</param>
+        /// <returns>The value of <c>FindAppearanceRow( table, rowLabel) != null</c>.</returns>
         public static bool AppearanceExists(
             DataTable table,
             int rowLabel)
@@ -861,6 +986,9 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
                 rowLabel) != null;
         }
 
+        /// <summary>Gets next row label.</summary>
+        /// <param name="table">The table value.</param>
+        /// <returns>The value of <c>checked(maximum + 1)</c>.</returns>
         public static int GetNextRowLabel(DataTable table)
         {
             ValidateAppearanceTable(table);
@@ -898,6 +1026,11 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
             return checked(maximum + 1);
         }
 
+        /// <summary>Finds appearance by name.</summary>
+        /// <param name="table">The table value.</param>
+        /// <param name="appearanceName">The appearance name value.</param>
+        /// <returns>The resulting <c>DataRow</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: An appearance name must be specified..</exception>
         public static DataRow FindAppearanceByName(
             DataTable table,
             string appearanceName)
@@ -938,6 +1071,10 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
             return null;
         }
 
+        /// <summary>Checks unique row label.</summary>
+        /// <param name="table">The table value.</param>
+        /// <param name="rowLabel">The row label value.</param>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         private static void EnsureUniqueRowLabel(
             DataTable table,
             int rowLabel)
@@ -960,6 +1097,8 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
         /// Creates independent small, medium and large
         /// appearance definitions.
         /// </summary>
+        /// <param name="startingRowLabel">The starting row label value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
         public AppearanceDefinition[]
             GenerateSequentialDefinitions(
                 int startingRowLabel)
@@ -1020,6 +1159,10 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
         /// Generates detached appearance rows for all
         /// three supported model sizes.
         /// </summary>
+        /// <param name="table">The table value.</param>
+        /// <param name="startingRowLabel">The starting row label value.</param>
+        /// <param name="useLegacyDefaults">The use legacy defaults value. The default is false.</param>
+        /// <returns>The value of <c>rows</c>.</returns>
         public DataRow[] CreateSequentialAppearanceRows(
             DataTable table,
             int startingRowLabel,
@@ -1058,6 +1201,10 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
         /// Generates and appends small, medium and large
         /// appearance rows.
         /// </summary>
+        /// <param name="table">The table value.</param>
+        /// <param name="startingRowLabel">The starting row label value.</param>
+        /// <param name="useLegacyDefaults">The use legacy defaults value. The default is false.</param>
+        /// <returns>The value of <c>rows</c>.</returns>
         public DataRow[] AddSequentialAppearances(
             DataTable table,
             int startingRowLabel,
@@ -1100,16 +1247,20 @@ namespace Odyssey.Classes.Systems.AppearanceSystem
 
         #region Appearance Wizard Management
 
+        /// <summary>Resets the current object.</summary>
         public void Reset()
         {
             _definition.Reset();
         }
 
+        /// <summary>Validates the current object.</summary>
         public void Validate()
         {
             _definition.Validate();
         }
 
+        /// <summary>Clones the current object.</summary>
+        /// <returns>The resulting <c>clsAppearanceWizard</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public clsAppearanceWizard Clone()
         {
             return new clsAppearanceWizard(

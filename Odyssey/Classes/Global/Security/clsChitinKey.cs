@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsChitinKey.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 using System.Text;
 using System.Collections;
@@ -8,57 +16,78 @@ using Odyssey.Classes.Systems.FileFormats;
 
 namespace Odyssey.Classes.Global.Security
 {
+    /// <summary>Provides chitin key functionality in the Odyssey.Classes.Global.Security namespace.</summary>
     public class clsChitinKey
     {
         #region Constants
 
+        /// <summary>Stores the header size.</summary>
         private const int HeaderSize = 64;
 
+        /// <summary>Stores the file entry size.</summary>
         private const int FileEntrySize = 12;
 
+        /// <summary>Stores the key entry size.</summary>
         private const int KeyEntrySize = 22;
 
+        /// <summary>Stores the res ref size.</summary>
         private const int ResRefSize = 16;
 
+        /// <summary>Stores the resource index mask.</summary>
         private const uint ResourceIndexMask = 0x000FFFFF;
 
+        /// <summary>Stores the bif index shift.</summary>
         private const int BifIndexShift = 20;
 
         #endregion
 
         #region Fields
 
+        /// <summary>Stores the bif count.</summary>
         private int BIFCount;
 
+        /// <summary>Stores the key count.</summary>
         private int KeyCount;
 
+        /// <summary>Stores the file table off.</summary>
         private int FileTableOff;
 
+        /// <summary>Stores the key table off.</summary>
         private int KeyTableOff;
 
+        /// <summary>Stores the ht bif.</summary>
         private readonly Hashtable htBIF;
 
+        /// <summary>Stores the resource keys.</summary>
         private readonly List<ResourceKeyRecord> m_ResourceKeys;
 
+        /// <summary>Stores the resource lookup.</summary>
         private readonly Dictionary<string, int>
             m_ResourceLookup;
 
+        /// <summary>Stores the warnings.</summary>
         private readonly List<string> m_Warnings;
 
+        /// <summary>Stores the lsum.</summary>
         public long Lsum;
 
+        /// <summary>Stores the llength.</summary>
         public long Llength;
 
+        /// <summary>Stores the biff list.</summary>
         public BIFFEntry[] BiffList;
 
+        /// <summary>Stores the biff list info.</summary>
         public Hashtable BiffListInfo;
 
         #endregion
 
         #region Properties
 
+        /// <summary>Gets the key file path.</summary>
         public string KeyFilePath { get; private set; }
 
+        /// <summary>Gets the archive count.</summary>
         public int ArchiveCount
         {
             get
@@ -67,6 +96,7 @@ namespace Odyssey.Classes.Global.Security
             }
         }
 
+        /// <summary>Gets the resource count.</summary>
         public int ResourceCount
         {
             get
@@ -75,6 +105,7 @@ namespace Odyssey.Classes.Global.Security
             }
         }
 
+        /// <summary>Gets the warnings.</summary>
         public IList<string> Warnings
         {
             get
@@ -83,6 +114,7 @@ namespace Odyssey.Classes.Global.Security
             }
         }
 
+        /// <summary>Gets whether this object has warnings.</summary>
         public bool HasWarnings
         {
             get
@@ -95,6 +127,7 @@ namespace Odyssey.Classes.Global.Security
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>clsChitinKey</c>.</summary>
         private clsChitinKey()
         {
             this.htBIF = new Hashtable(
@@ -116,6 +149,9 @@ namespace Odyssey.Classes.Global.Security
             this.BiffList = new BIFFEntry[0];
         }
 
+        /// <summary>Initializes a new instance of <c>clsChitinKey</c>.</summary>
+        /// <param name="KeyPath">The key path value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A chitin.key file path must be specified..</exception>
         public clsChitinKey(string KeyPath)
             : this()
         {
@@ -135,12 +171,18 @@ namespace Odyssey.Classes.Global.Security
             this.Parse(data);
         }
 
+        /// <summary>Initializes a new instance of <c>clsChitinKey</c>.</summary>
+        /// <param name="data">The data bytes.</param>
         public clsChitinKey(byte[] data)
             : this()
         {
             this.Parse(data);
         }
 
+        /// <summary>Initializes a new instance of <c>clsChitinKey</c>.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: stream.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The supplied stream must be readable..</exception>
         public clsChitinKey(Stream stream)
             : this()
         {
@@ -169,6 +211,10 @@ namespace Odyssey.Classes.Global.Security
 
         #region KEY File Parsing
 
+        /// <summary>Parses the current object.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: data.</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: The KEY file header is incomplete..</exception>
         private void Parse(byte[] data)
         {
             if (data == null)
@@ -208,6 +254,9 @@ namespace Odyssey.Classes.Global.Security
             }
         }
 
+        /// <summary>Reads header.</summary>
+        /// <param name="reader">The reader used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <exception cref="InvalidDataException">An explicit check fails: The resource is not a valid KEY file.; The KEY file contains invalid entry counts..</exception>
         private void ReadHeader(BinaryReader reader)
         {
             reader.BaseStream.Seek(
@@ -274,6 +323,13 @@ namespace Odyssey.Classes.Global.Security
                 "Resource");
         }
 
+        /// <summary>Validates table.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <param name="count">The count value.</param>
+        /// <param name="entrySize">The entry size value.</param>
+        /// <param name="fileLength">The file length value.</param>
+        /// <param name="tableName">The table name value.</param>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private void ValidateTable(
             int offset,
             int count,
@@ -295,6 +351,9 @@ namespace Odyssey.Classes.Global.Security
             }
         }
 
+        /// <summary>Reads bif table.</summary>
+        /// <param name="reader">The reader used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="stream">The stream value.</param>
         private void ReadBifTable(
             BinaryReader reader,
             MemoryStream stream)
@@ -350,6 +409,9 @@ namespace Odyssey.Classes.Global.Security
             }
         }
 
+        /// <summary>Reads key table.</summary>
+        /// <param name="reader">The reader used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private void ReadKeyTable(BinaryReader reader)
         {
             this.m_ResourceKeys.Capacity =
@@ -417,6 +479,10 @@ namespace Odyssey.Classes.Global.Security
             }
         }
 
+        /// <summary>Reads resource reference.</summary>
+        /// <param name="reader">The reader used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <returns>The value of <c>Encoding.ASCII.GetString( data, 0, length)</c>.</returns>
+        /// <exception cref="EndOfStreamException">An explicit check fails: Incomplete KEY resource reference..</exception>
         private static string ReadResourceReference(
             BinaryReader reader)
         {
@@ -447,6 +513,9 @@ namespace Odyssey.Classes.Global.Security
 
         #region Resource ID Management
 
+        /// <summary>Gets bif index.</summary>
+        /// <param name="resourceID">The resource id value.</param>
+        /// <returns>The value of <c>(int)( unchecked((uint)resourceID) &gt;&gt; BifIndexShift)</c>.</returns>
         public static int GetBifIndex(int resourceID)
         {
             return (int)(
@@ -454,6 +523,9 @@ namespace Odyssey.Classes.Global.Security
                 BifIndexShift);
         }
 
+        /// <summary>Gets resource index.</summary>
+        /// <param name="resourceID">The resource id value.</param>
+        /// <returns>The value of <c>(int)( unchecked((uint)resourceID) &amp; ResourceIndexMask)</c>.</returns>
         public static int GetResourceIndex(
             int resourceID)
         {
@@ -462,6 +534,11 @@ namespace Odyssey.Classes.Global.Security
                 ResourceIndexMask);
         }
 
+        /// <summary>Creates resource id.</summary>
+        /// <param name="bifIndex">The bif index value.</param>
+        /// <param name="resourceIndex">The resource index value.</param>
+        /// <returns>The value of <c>unchecked((int)resourceID)</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: bifIndex; resourceIndex.</exception>
         public static int CreateResourceID(
             int bifIndex,
             int resourceIndex)
@@ -487,6 +564,10 @@ namespace Odyssey.Classes.Global.Security
             return unchecked((int)resourceID);
         }
 
+        /// <summary>Creates lookup key.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <param name="resourceType">The resource type value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string CreateLookupKey(
             string resourceReference,
             int resourceType)
@@ -502,6 +583,9 @@ namespace Odyssey.Classes.Global.Security
 
         #region BIF Archive Access
 
+        /// <summary>Finds bif index.</summary>
+        /// <param name="BifName">The bif name value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int FindBifIndex(string BifName)
         {
             if (string.IsNullOrWhiteSpace(BifName))
@@ -532,6 +616,10 @@ namespace Odyssey.Classes.Global.Security
             return -1;
         }
 
+        /// <summary>Gets bif entry.</summary>
+        /// <param name="bifIndex">The bif index value.</param>
+        /// <returns>The value of <c>this.BiffList[bifIndex]</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: bifIndex.</exception>
         public BIFFEntry GetBifEntry(int bifIndex)
         {
             if (bifIndex < 0 ||
@@ -544,6 +632,9 @@ namespace Odyssey.Classes.Global.Security
             return this.BiffList[bifIndex];
         }
 
+        /// <summary>Gets bif entry.</summary>
+        /// <param name="BifName">The bif name value.</param>
+        /// <returns>The resulting <c>BIFFEntry</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public BIFFEntry GetBifEntry(string BifName)
         {
             int index =
@@ -557,6 +648,9 @@ namespace Odyssey.Classes.Global.Security
             return this.BiffList[index];
         }
 
+        /// <summary>Gets bif entry for resource.</summary>
+        /// <param name="resourceID">The resource id value.</param>
+        /// <returns>The value of <c>this.GetBifEntry( GetBifIndex(resourceID))</c>.</returns>
         public BIFFEntry GetBifEntryForResource(
             int resourceID)
         {
@@ -564,6 +658,9 @@ namespace Odyssey.Classes.Global.Security
                 GetBifIndex(resourceID));
         }
 
+        /// <summary>Gets bif file hash.</summary>
+        /// <param name="BifName">The bif name value.</param>
+        /// <returns>The resulting <c>Hashtable</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public Hashtable GetBIFFileHash(
             string BifName)
         {
@@ -612,6 +709,10 @@ namespace Odyssey.Classes.Global.Security
 
         #region Resource Lookup
 
+        /// <summary>Finds res id for res ref.</summary>
+        /// <param name="ResRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="ResType">The res type value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int FindResIDForResRef(
             string ResRef,
             int ResType)
@@ -629,6 +730,11 @@ namespace Odyssey.Classes.Global.Security
             return -1;
         }
 
+        /// <summary>Attempts to find resource id.</summary>
+        /// <param name="ResRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="ResType">The res type value.</param>
+        /// <param name="resourceID">Receives resource id when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TryFindResourceID(
             string ResRef,
             int ResType,
@@ -666,6 +772,10 @@ namespace Odyssey.Classes.Global.Security
             return false;
         }
 
+        /// <summary>Performs the resource exists operation.</summary>
+        /// <param name="ResRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="ResType">The res type value.</param>
+        /// <returns>The value of <c>this.TryFindResourceID( ResRef, ResType, out resourceID)</c>.</returns>
         public bool ResourceExists(
             string ResRef,
             int ResType)
@@ -678,6 +788,9 @@ namespace Odyssey.Classes.Global.Security
                 out resourceID);
         }
 
+        /// <summary>Gets keysfor resource type.</summary>
+        /// <param name="ResType">The res type value.</param>
+        /// <returns>The value of <c>entries</c>.</returns>
         public ArrayList GetKeysforResourceType(
             short ResType)
         {
@@ -704,6 +817,10 @@ namespace Odyssey.Classes.Global.Security
             return entries;
         }
 
+        /// <summary>Gets keys for resource type.</summary>
+        /// <param name="ResType">The res type value.</param>
+        /// <returns>The value of <c>entries</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: ResType.</exception>
         public List<KeyEntry> GetKeysForResourceType(
             int ResType)
         {
@@ -739,6 +856,9 @@ namespace Odyssey.Classes.Global.Security
 
         #region Archive Path Management
 
+        /// <summary>Normalizes archive path.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string NormalizeArchivePath(
             string path)
         {
@@ -750,6 +870,9 @@ namespace Odyssey.Classes.Global.Security
             return path.Replace('/', '\\');
         }
 
+        /// <summary>Normalizes archive name.</summary>
+        /// <param name="name">The name value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string NormalizeArchiveName(
             string name)
         {
@@ -785,6 +908,10 @@ namespace Odyssey.Classes.Global.Security
 
         #region Installation Validation
 
+        /// <summary>Validates bif size.</summary>
+        /// <param name="filename">The file-system path used by this operation.</param>
+        /// <param name="validSizes">The valid sizes value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private bool ValidateBifSize(
             string filename,
             params long[] validSizes)
@@ -814,6 +941,9 @@ namespace Odyssey.Classes.Global.Security
             return false;
         }
 
+        /// <summary>Evaluates the IsValid predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool IsValid(int index)
         {
             switch (index)
@@ -832,6 +962,8 @@ namespace Odyssey.Classes.Global.Security
             }
         }
 
+        /// <summary>Validates kotor1.</summary>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private bool ValidateKotor1()
         {
             return
@@ -914,6 +1046,8 @@ namespace Odyssey.Classes.Global.Security
                     @"data\textures.bif", 920772);
         }
 
+        /// <summary>Validates kotor2.</summary>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private bool ValidateKotor2()
         {
             return
@@ -959,14 +1093,22 @@ namespace Odyssey.Classes.Global.Security
 
         #region Internal Resource Record
 
+        /// <summary>Provides resource key record functionality in the Odyssey.Classes.Global.Security namespace.</summary>
         private sealed class ResourceKeyRecord
         {
+            /// <summary>Stores the resource reference.</summary>
             public readonly string ResourceReference;
 
+            /// <summary>Stores the resource type.</summary>
             public readonly int ResourceType;
 
+            /// <summary>Stores the resource id.</summary>
             public readonly int ResourceID;
 
+            /// <summary>Initializes a new instance of <c>ResourceKeyRecord</c>.</summary>
+            /// <param name="resourceReference">The resource reference value.</param>
+            /// <param name="resourceType">The resource type value.</param>
+            /// <param name="resourceID">The resource id value.</param>
             public ResourceKeyRecord(
                 string resourceReference,
                 int resourceType,

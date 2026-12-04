@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: UserSettings.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 using System.Security;
 using System.Xml.Serialization;
@@ -6,14 +14,18 @@ using Microsoft.Win32;
 
 namespace Odyssey.Classes.Global.Settings
 {
+    /// <summary>Provides user settings functionality in the Odyssey.Classes.Global.Settings namespace.</summary>
     public class UserSettings
     {
         #region Constants
 
+        /// <summary>Stores the application name.</summary>
         private const string ApplicationName = "Odyssey";
 
+        /// <summary>Stores the settings filename.</summary>
         private const string SettingsFilename = "settings.xml";
 
+        /// <summary>Stores the legacy registry path.</summary>
         private const string LegacyRegistryPath =
             @"SOFTWARE\SCM\Kotor Tool";
 
@@ -21,11 +33,16 @@ namespace Odyssey.Classes.Global.Settings
 
         #region Settings Path Management
 
+        /// <summary>Gets application directory.</summary>
+        /// <returns>The value of <c>AppDomain.CurrentDomain.BaseDirectory</c>.</returns>
         public static string GetApplicationDirectory()
         {
             return AppDomain.CurrentDomain.BaseDirectory;
         }
 
+        /// <summary>Gets settings directory.</summary>
+        /// <returns>The value of <c>Path.Combine( localApplicationData, ApplicationName)</c>.</returns>
+        /// <exception cref="DirectoryNotFoundException">An explicit validation or operation check in this member fails.</exception>
         public static string GetSettingsDirectory()
         {
             string localApplicationData =
@@ -44,6 +61,8 @@ namespace Odyssey.Classes.Global.Settings
                 ApplicationName);
         }
 
+        /// <summary>Gets application settings path.</summary>
+        /// <returns>The value of <c>Path.Combine( GetSettingsDirectory(), SettingsFilename)</c>.</returns>
         public static string GetApplicationSettingsPath()
         {
             return Path.Combine(
@@ -51,6 +70,8 @@ namespace Odyssey.Classes.Global.Settings
                 SettingsFilename);
         }
 
+        /// <summary>Gets legacy settings path.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string GetLegacySettingsPath()
         {
             string installPath = GetLegacyInstallPath();
@@ -65,6 +86,8 @@ namespace Odyssey.Classes.Global.Settings
                 SettingsFilename);
         }
 
+        /// <summary>Gets legacy install path.</summary>
+        /// <returns>The value of <c>installPath</c>.</returns>
         private static string GetLegacyInstallPath()
         {
             string installPath = ReadLegacyInstallPath(
@@ -80,6 +103,9 @@ namespace Odyssey.Classes.Global.Settings
             return installPath;
         }
 
+        /// <summary>Reads legacy install path.</summary>
+        /// <param name="registryView">The registry view value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string ReadLegacyInstallPath(
             RegistryView registryView)
         {
@@ -128,12 +154,16 @@ namespace Odyssey.Classes.Global.Settings
 
         #region Settings Detection
 
+        /// <summary>Performs the settings exist operation.</summary>
+        /// <returns>The value of <c>File.Exists( GetApplicationSettingsPath())</c>.</returns>
         public static bool SettingsExist()
         {
             return File.Exists(
                 GetApplicationSettingsPath());
         }
 
+        /// <summary>Performs the legacy settings exist operation.</summary>
+        /// <returns>The value of <c>!string.IsNullOrEmpty(legacyPath) &amp;&amp; File.Exists(legacyPath)</c>.</returns>
         public static bool LegacySettingsExist()
         {
             string legacyPath = GetLegacySettingsPath();
@@ -146,6 +176,8 @@ namespace Odyssey.Classes.Global.Settings
 
         #region Default Settings
 
+        /// <summary>Creates default settings.</summary>
+        /// <returns>The value of <c>options</c>.</returns>
         public static Options CreateDefaultSettings()
         {
             Options options = new Options();
@@ -167,6 +199,9 @@ namespace Odyssey.Classes.Global.Settings
             return options;
         }
 
+        /// <summary>Checks trailing directory separator.</summary>
+        /// <param name="directoryPath">The directory path value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string EnsureTrailingDirectorySeparator(
             string directoryPath)
         {
@@ -190,6 +225,8 @@ namespace Odyssey.Classes.Global.Settings
 
         #region Load Settings
 
+        /// <summary>Gets settings.</summary>
+        /// <returns>The resulting <c>Options</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static Options GetSettings()
         {
             string settingsPath =
@@ -220,6 +257,12 @@ namespace Odyssey.Classes.Global.Settings
             return CreateDefaultSettings();
         }
 
+        /// <summary>Loads settings.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>options</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: A settings file path must be specified..</exception>
+        /// <exception cref="FileNotFoundException">An explicit check fails: The specified settings file does not exist..</exception>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         public static Options LoadSettings(string filePath)
         {
             if (string.IsNullOrWhiteSpace(filePath))
@@ -263,6 +306,10 @@ namespace Odyssey.Classes.Global.Settings
             }
         }
 
+        /// <summary>Attempts to get settings.</summary>
+        /// <param name="options">Receives options when the operation returns; inspect the result before using this value.</param>
+        /// <param name="error">Receives error when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool TryGetSettings(
             out Options options,
             out Exception error)
@@ -287,6 +334,8 @@ namespace Odyssey.Classes.Global.Settings
 
         #region Save Settings
 
+        /// <summary>Saves settings.</summary>
+        /// <param name="currentSettings">The current settings value.</param>
         public static void SaveSettings(
             Options currentSettings)
         {
@@ -295,6 +344,11 @@ namespace Odyssey.Classes.Global.Settings
                 GetApplicationSettingsPath());
         }
 
+        /// <summary>Saves settings.</summary>
+        /// <param name="currentSettings">The current settings value.</param>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: currentSettings.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: A settings file path must be specified..</exception>
         public static void SaveSettings(
             Options currentSettings,
             string filePath)
@@ -371,6 +425,10 @@ namespace Odyssey.Classes.Global.Settings
             }
         }
 
+        /// <summary>Attempts to save settings.</summary>
+        /// <param name="currentSettings">The current settings value.</param>
+        /// <param name="error">Receives error when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool TrySaveSettings(
             Options currentSettings,
             out Exception error)
@@ -395,6 +453,8 @@ namespace Odyssey.Classes.Global.Settings
 
         #region Reset Settings
 
+        /// <summary>Resets settings.</summary>
+        /// <returns>The value of <c>options</c>.</returns>
         public static Options ResetSettings()
         {
             Options options = CreateDefaultSettings();
@@ -404,6 +464,7 @@ namespace Odyssey.Classes.Global.Settings
             return options;
         }
 
+        /// <summary>Deletes settings.</summary>
         public static void DeleteSettings()
         {
             string settingsPath =

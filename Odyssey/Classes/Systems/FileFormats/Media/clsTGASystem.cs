@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsTGASystem.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -61,42 +69,64 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
     //  
     //  
 
+    /// <summary>Provides tga system functionality in the Odyssey.Classes.Systems.FileFormats.Media namespace.</summary>
     public class clsTGASystem
     {
         #region Constants
 
+        /// <summary>Stores the header size.</summary>
         public const int HeaderSize = 18;
 
+        /// <summary>Stores the image type true colour.</summary>
         public const byte ImageTypeTrueColour = 2;
+        /// <summary>Stores the image type grayscale.</summary>
         public const byte ImageTypeGrayscale = 3;
+        /// <summary>Stores the image type rle true colour.</summary>
         public const byte ImageTypeRLETrueColour = 10;
+        /// <summary>Stores the image type rle grayscale.</summary>
         public const byte ImageTypeRLEGrayscale = 11;
 
+        /// <summary>Stores the descriptor right origin.</summary>
         private const byte DescriptorRightOrigin = 0x10;
+        /// <summary>Stores the descriptor top origin.</summary>
         private const byte DescriptorTopOrigin = 0x20;
 
         #endregion
 
         #region Image Loading
 
+        /// <summary>Loads image.</summary>
+        /// <param name="imageData">The image data bytes.</param>
+        /// <returns>The value of <c>this.CreateBitmap( this.Decode(imageData))</c>.</returns>
         public Image LoadImage(byte[] imageData)
         {
             return this.CreateBitmap(
                 this.Decode(imageData));
         }
 
+        /// <summary>Loads image.</summary>
+        /// <param name="filepath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>this.LoadImage( File.ReadAllBytes(filepath))</c>.</returns>
         public Image LoadImage(string filepath)
         {
             return this.LoadImage(
                 File.ReadAllBytes(filepath));
         }
 
+        /// <summary>Decodes the current object.</summary>
+        /// <param name="filepath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>this.Decode( File.ReadAllBytes(filepath))</c>.</returns>
         public clsTGADecodeResult Decode(string filepath)
         {
             return this.Decode(
                 File.ReadAllBytes(filepath));
         }
 
+        /// <summary>Decodes the current object.</summary>
+        /// <param name="imageData">The image data bytes.</param>
+        /// <returns>The value of <c>this.DecodeImage(reader)</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: imageData.</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: The TGA header is incomplete..</exception>
         public clsTGADecodeResult Decode(byte[] imageData)
         {
             if (imageData == null)
@@ -125,6 +155,9 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
 
         #region TGA Decoding
 
+        /// <summary>Decodes image.</summary>
+        /// <param name="reader">The reader used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <returns>The value of <c>result</c>.</returns>
         private clsTGADecodeResult DecodeImage(
             BinaryReader reader)
         {
@@ -245,6 +278,10 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
 
         #region Header Validation
 
+        /// <summary>Validates header.</summary>
+        /// <param name="result">The result value.</param>
+        /// <exception cref="InvalidDataException">An explicit check fails: Invalid TGA image dimensions..</exception>
+        /// <exception cref="NotSupportedException">An explicit check fails: Colour-mapped TGA images are not supported.; Unsupported TGA true-colour depth.; Unsupported TGA grayscale depth..</exception>
         private void ValidateHeader(
             clsTGADecodeResult result)
         {
@@ -307,6 +344,12 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
 
         #region Uncompressed Decoding
 
+        /// <summary>Decodes uncompressed.</summary>
+        /// <param name="reader">The reader used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="result">The result value.</param>
+        /// <param name="sourceBytesPerPixel">The source bytes per pixel value.</param>
+        /// <param name="pixelCount">The pixel count value.</param>
+        /// <exception cref="InvalidDataException">An explicit check fails: The TGA pixel data is incomplete..</exception>
         private void DecodeUncompressed(
             BinaryReader reader,
             clsTGADecodeResult result,
@@ -344,6 +387,12 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
 
         #region RLE Decoding
 
+        /// <summary>Decodes rle.</summary>
+        /// <param name="reader">The reader used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="result">The result value.</param>
+        /// <param name="sourceBytesPerPixel">The source bytes per pixel value.</param>
+        /// <param name="pixelCount">The pixel count value.</param>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private void DecodeRLE(
             BinaryReader reader,
             clsTGADecodeResult result,
@@ -412,6 +461,10 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
 
         #region Pixel Conversion
 
+        /// <summary>Writes decoded pixel.</summary>
+        /// <param name="result">The result value.</param>
+        /// <param name="sourcePixel">The source pixel bytes.</param>
+        /// <param name="pixelIndex">The pixel index value.</param>
         private void WriteDecodedPixel(
             clsTGADecodeResult result,
             byte[] sourcePixel,
@@ -515,6 +568,9 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
             }
         }
 
+        /// <summary>Performs the expand five bit channel operation.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The value of <c>(byte)( (value &lt;&lt; 3) | (value &gt;&gt; 2))</c>.</returns>
         private static byte ExpandFiveBitChannel(
             int value)
         {
@@ -527,6 +583,10 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
 
         #region Binary Reading
 
+        /// <summary>Reads pixel.</summary>
+        /// <param name="reader">The reader used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="pixel">The pixel bytes.</param>
+        /// <exception cref="EndOfStreamException">An explicit check fails: Unexpected end of TGA pixel data..</exception>
         private static void ReadPixel(
             BinaryReader reader,
             byte[] pixel)
@@ -550,6 +610,11 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
             }
         }
 
+        /// <summary>Reads exact bytes.</summary>
+        /// <param name="reader">The reader used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="count">The count value.</param>
+        /// <returns>The value of <c>data</c>.</returns>
+        /// <exception cref="EndOfStreamException">An explicit check fails: Unexpected end of TGA data..</exception>
         private static byte[] ReadExactBytes(
             BinaryReader reader,
             int count)
@@ -569,6 +634,12 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
 
         #region Bitmap Creation
 
+        /// <summary>Creates bitmap.</summary>
+        /// <param name="result">The result value.</param>
+        /// <returns>The value of <c>bitmap</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: result.</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: The decoded TGA pixel buffer is empty.; Invalid TGA image dimensions.; The decoded pixel buffer is incomplete..</exception>
+        /// <exception cref="NotSupportedException">An explicit check fails: Unsupported decoded pixel format..</exception>
         public Bitmap CreateBitmap(
             clsTGADecodeResult result)
         {
@@ -674,6 +745,14 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
 
         #region Compatibility Method
 
+        /// <summary>Writes file.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="xSize">The x size value.</param>
+        /// <param name="ySize">The y size value.</param>
+        /// <param name="bitsPerPixel">The bits per pixel value.</param>
+        /// <param name="dataSize">The data size value.</param>
+        /// <param name="pixelData">The pixel data bytes.</param>
+        /// <param name="tpcData">The tpc data bytes.</param>
         public void WriteFile(
             string outputPath,
             short xSize,
@@ -696,6 +775,12 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
 
         #region TGA Writing
 
+        /// <summary>Writes file.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="width">The width value.</param>
+        /// <param name="height">The height value.</param>
+        /// <param name="bitsPerPixel">The bits per pixel value.</param>
+        /// <param name="pixelData">The pixel data bytes.</param>
         public void WriteFile(
             string outputPath,
             int width,
@@ -712,6 +797,18 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
                 false);
         }
 
+        /// <summary>Writes file.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="width">The width value.</param>
+        /// <param name="height">The height value.</param>
+        /// <param name="bitsPerPixel">The bits per pixel value.</param>
+        /// <param name="pixelData">The pixel data bytes.</param>
+        /// <param name="useRLECompression">The use rle compression value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: An output path is required..</exception>
+        /// <exception cref="ArgumentNullException">An explicit check fails: pixelData.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: width; height.</exception>
+        /// <exception cref="NotSupportedException">An explicit validation or operation check in this member fails.</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: The pixel buffer is incomplete..</exception>
         public void WriteFile(
             string outputPath,
             int width,
@@ -819,6 +916,12 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
             }
         }
 
+        /// <summary>Writes header.</summary>
+        /// <param name="writer">The writer used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="width">The width value.</param>
+        /// <param name="height">The height value.</param>
+        /// <param name="bitsPerPixel">The bits per pixel value.</param>
+        /// <param name="imageType">The image type value.</param>
         private void WriteHeader(
             BinaryWriter writer,
             int width,
@@ -863,6 +966,11 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
             writer.Write(descriptor);
         }
 
+        /// <summary>Writes uncompressed.</summary>
+        /// <param name="writer">The writer used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="pixelData">The pixel data bytes.</param>
+        /// <param name="stride">The stride value.</param>
+        /// <param name="height">The height value.</param>
         private void WriteUncompressed(
             BinaryWriter writer,
             byte[] pixelData,
@@ -884,6 +992,12 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
 
         #region RLE Encoding
 
+        /// <summary>Writes rle.</summary>
+        /// <param name="writer">The writer used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="pixelData">The pixel data bytes.</param>
+        /// <param name="width">The width value.</param>
+        /// <param name="height">The height value.</param>
+        /// <param name="bytesPerPixel">The bytes per pixel value.</param>
         private void WriteRLE(
             BinaryWriter writer,
             byte[] pixelData,
@@ -963,6 +1077,13 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
             }
         }
 
+        /// <summary>Gets run length.</summary>
+        /// <param name="pixelData">The pixel data bytes.</param>
+        /// <param name="rowOffset">The row offset value.</param>
+        /// <param name="startPixel">The start pixel value.</param>
+        /// <param name="width">The width value.</param>
+        /// <param name="bytesPerPixel">The bytes per pixel value.</param>
+        /// <returns>The value of <c>count</c>.</returns>
         private static int GetRunLength(
             byte[] pixelData,
             int rowOffset,
@@ -999,6 +1120,12 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
             return count;
         }
 
+        /// <summary>Performs the pixels equal operation.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <param name="firstOffset">The first offset value.</param>
+        /// <param name="secondOffset">The second offset value.</param>
+        /// <param name="bytesPerPixel">The bytes per pixel value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static bool PixelsEqual(
             byte[] data,
             int firstOffset,

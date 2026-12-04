@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: BytePatternSearch.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -15,9 +23,17 @@ namespace Odyssey.Classes.Systems.ByteSystem.Search
     /// </summary>
     public static class BytePatternSearch
     {
+        /// <summary>Stores the default buffer size.</summary>
         public const int DefaultBufferSize =
             64 * 1024;
 
+        /// <summary>Builds find pattern.</summary>
+        /// <param name="text">The text value.</param>
+        /// <param name="mode">The mode value.</param>
+        /// <returns>The resulting <c>byte[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: text.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The search pattern cannot be empty..</exception>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: mode.</exception>
         public static byte[] BuildFindPattern(
             string text,
             ByteFindMode mode)
@@ -67,6 +83,11 @@ namespace Odyssey.Classes.Systems.ByteSystem.Search
             }
         }
 
+        /// <summary>Parses hex pattern.</summary>
+        /// <param name="text">The text value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: text.</exception>
+        /// <exception cref="FormatException">An explicit validation or operation check in this member fails.</exception>
         public static byte[] ParseHexPattern(string text)
         {
             if (text == null)
@@ -133,6 +154,10 @@ namespace Odyssey.Classes.Systems.ByteSystem.Search
             return result;
         }
 
+        /// <summary>Attempts to parse hex pattern.</summary>
+        /// <param name="text">The text value.</param>
+        /// <param name="pattern">Receives pattern when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool TryParseHexPattern(
             string text,
             out byte[] pattern)
@@ -155,6 +180,11 @@ namespace Odyssey.Classes.Systems.ByteSystem.Search
             }
         }
 
+        /// <summary>Parses binary pattern.</summary>
+        /// <param name="text">The text value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: text.</exception>
+        /// <exception cref="FormatException">An explicit validation or operation check in this member fails.</exception>
         public static byte[] ParseBinaryPattern(string text)
         {
             if (text == null)
@@ -213,6 +243,11 @@ namespace Odyssey.Classes.Systems.ByteSystem.Search
             return result;
         }
 
+        /// <summary>Parses decimal pattern.</summary>
+        /// <param name="text">The text value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: text.</exception>
+        /// <exception cref="FormatException">An explicit check fails: The decimal pattern is empty..</exception>
         public static byte[] ParseDecimalPattern(
             string text)
         {
@@ -258,6 +293,9 @@ namespace Odyssey.Classes.Systems.ByteSystem.Search
             return result;
         }
 
+        /// <summary>Builds prefix table.</summary>
+        /// <param name="pattern">The pattern bytes.</param>
+        /// <returns>The value of <c>prefix</c>.</returns>
         private static int[] BuildPrefixTable(
             byte[] pattern)
         {
@@ -285,6 +323,11 @@ namespace Odyssey.Classes.Systems.ByteSystem.Search
             return prefix;
         }
 
+        /// <summary>Finds the current object.</summary>
+        /// <param name="source">The source value.</param>
+        /// <param name="pattern">The pattern bytes.</param>
+        /// <param name="startOffset">The start offset value.</param>
+        /// <returns>The value of <c>Find( source, pattern, startOffset, CancellationToken.None)</c>.</returns>
         public static long Find(
             IByteDataSource source,
             byte[] pattern,
@@ -297,6 +340,13 @@ namespace Odyssey.Classes.Systems.ByteSystem.Search
                 CancellationToken.None);
         }
 
+        /// <summary>Finds the current object.</summary>
+        /// <param name="source">The source value.</param>
+        /// <param name="pattern">The pattern bytes.</param>
+        /// <param name="startOffset">The start offset value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
+        /// <returns>The resulting <c>long</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: source.</exception>
         public static long Find(
             IByteDataSource source,
             byte[] pattern,
@@ -317,6 +367,15 @@ namespace Odyssey.Classes.Systems.ByteSystem.Search
                 null);
         }
 
+        /// <summary>Finds the current object.</summary>
+        /// <param name="source">The source value.</param>
+        /// <param name="pattern">The pattern bytes.</param>
+        /// <param name="startOffset">The start offset value.</param>
+        /// <param name="endOffsetExclusive">The end offset exclusive value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
+        /// <param name="progress">The callback receiving progress updates.</param>
+        /// <returns>The resulting <c>long</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="EndOfStreamException">An explicit validation or operation check in this member fails.</exception>
         public static long Find(
             IByteDataSource source,
             byte[] pattern,
@@ -412,6 +471,16 @@ namespace Odyssey.Classes.Systems.ByteSystem.Search
             return -1L;
         }
 
+        /// <summary>Finds all.</summary>
+        /// <param name="source">The source value.</param>
+        /// <param name="pattern">The pattern bytes.</param>
+        /// <param name="startOffset">The start offset value.</param>
+        /// <param name="maximumResults">The maximum results value.</param>
+        /// <param name="cancellationToken">The token used to request cancellation.</param>
+        /// <returns>The resulting <c>IList&lt;long&gt;</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: source.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: maximumResults.</exception>
+        /// <exception cref="EndOfStreamException">An explicit validation or operation check in this member fails.</exception>
         public static IList<long> FindAll(
             IByteDataSource source,
             byte[] pattern,
@@ -511,6 +580,15 @@ namespace Odyssey.Classes.Systems.ByteSystem.Search
             return results.AsReadOnly();
         }
 
+        /// <summary>Validates search.</summary>
+        /// <param name="source">The source value.</param>
+        /// <param name="pattern">The pattern bytes.</param>
+        /// <param name="startOffset">The start offset value.</param>
+        /// <param name="endOffsetExclusive">The end offset exclusive value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: source; pattern.</exception>
+        /// <exception cref="ObjectDisposedException">An explicit check fails: source.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The search pattern cannot be empty..</exception>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: startOffset; endOffsetExclusive.</exception>
         private static void ValidateSearch(
             IByteDataSource source,
             byte[] pattern,

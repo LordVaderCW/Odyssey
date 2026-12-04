@@ -1,25 +1,38 @@
-﻿using System;
+// Odyssey SDK: RowFilter.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections;
 using System.Text;
 using System.Xml.Serialization;
 
 namespace Odyssey.Classes.Global.Shared
 {
+    /// <summary>Provides row filter functionality in the Odyssey.Classes.Global.Shared namespace.</summary>
     [Serializable]
     public class RowFilter
     {
         #region Fields
 
+        /// <summary>Stores the gd type.</summary>
         public string GD_type;
 
+        /// <summary>Stores the active.</summary>
         public bool active;
 
+        /// <summary>Stores the filter parts.</summary>
         private ArrayList m_FilterParts;
 
         #endregion
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>RowFilter</c>.</summary>
         public RowFilter()
         {
             this.active = false;
@@ -30,6 +43,7 @@ namespace Odyssey.Classes.Global.Shared
 
         #region Properties
 
+        /// <summary>Gets or sets the filter parts.</summary>
         [XmlArray]
         [XmlArrayItem(typeof(RowFilterPart))]
         public ArrayList FilterParts
@@ -46,6 +60,7 @@ namespace Odyssey.Classes.Global.Shared
             }
         }
 
+        /// <summary>Gets the count.</summary>
         [XmlIgnore]
         public int Count
         {
@@ -55,6 +70,7 @@ namespace Odyssey.Classes.Global.Shared
             }
         }
 
+        /// <summary>Gets whether the empty condition holds. Detailed conditions are not yet documented.</summary>
         [XmlIgnore]
         public bool IsEmpty
         {
@@ -68,6 +84,9 @@ namespace Odyssey.Classes.Global.Shared
 
         #region Filter Management
 
+        /// <summary>Adds the current object.</summary>
+        /// <param name="filterPart">The filter part value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: filterPart.</exception>
         public void Add(RowFilterPart filterPart)
         {
             if (filterPart == null)
@@ -79,21 +98,29 @@ namespace Odyssey.Classes.Global.Shared
             this.m_FilterParts.Add(filterPart);
         }
 
+        /// <summary>Removes the current object.</summary>
+        /// <param name="filterPart">The filter part value.</param>
         public void Remove(RowFilterPart filterPart)
         {
             this.m_FilterParts.Remove(filterPart);
         }
 
+        /// <summary>Removes at.</summary>
+        /// <param name="index">The index value.</param>
         public void RemoveAt(int index)
         {
             this.m_FilterParts.RemoveAt(index);
         }
 
+        /// <summary>Clears the current object.</summary>
         public void Clear()
         {
             this.m_FilterParts.Clear();
         }
 
+        /// <summary>Gets filter part.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>(RowFilterPart) this.m_FilterParts[index]</c>.</returns>
         public RowFilterPart GetFilterPart(int index)
         {
             return (RowFilterPart)
@@ -104,6 +131,9 @@ namespace Odyssey.Classes.Global.Shared
 
         #region Filter Generation
 
+        /// <summary>Performs the filter string operation.</summary>
+        /// <returns>The value of <c>builder.ToString().Trim()</c>.</returns>
+        /// <exception cref="InvalidOperationException">An explicit check fails: The filter contains an invalid filter part..</exception>
         public string FilterString()
         {
             StringBuilder builder =
@@ -133,6 +163,8 @@ namespace Odyssey.Classes.Global.Shared
             return builder.ToString().Trim();
         }
 
+        /// <summary>Gets active filter string.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetActiveFilterString()
         {
             if (!this.active)
@@ -147,6 +179,8 @@ namespace Odyssey.Classes.Global.Shared
 
         #region Overrides
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>this.FilterString()</c>.</returns>
         public override string ToString()
         {
             return this.FilterString();
@@ -155,27 +189,35 @@ namespace Odyssey.Classes.Global.Shared
         #endregion
     }
 
+    /// <summary>Provides row filter part functionality in the Odyssey.Classes.Global.Shared namespace.</summary>
     [Serializable]
     public class RowFilterPart
     {
         #region Private Fields
 
+        /// <summary>Stores the m native col name.</summary>
         private string m_nativeColName;
 
+        /// <summary>Stores the m display col name.</summary>
         private string m_displayColName;
 
+        /// <summary>Stores the m filter text.</summary>
         private string m_filterText;
 
+        /// <summary>Stores the m match oper.</summary>
         private string m_matchOper;
 
+        /// <summary>Stores the m concat oper.</summary>
         private string m_concatOper;
 
+        /// <summary>Stores the m datatype.</summary>
         private string m_datatype;
 
         #endregion
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>RowFilterPart</c>.</summary>
         public RowFilterPart()
         {
             this.m_nativeColName = string.Empty;
@@ -186,6 +228,13 @@ namespace Odyssey.Classes.Global.Shared
             this.m_datatype = string.Empty;
         }
 
+        /// <summary>Initializes a new instance of <c>RowFilterPart</c>.</summary>
+        /// <param name="nativeColName">The native col name value.</param>
+        /// <param name="displayColName">The display col name value.</param>
+        /// <param name="matchOper">The match oper value.</param>
+        /// <param name="filterText">The filter text value.</param>
+        /// <param name="concatOper">The concat oper value.</param>
+        /// <param name="dataType">The data type value.</param>
         public RowFilterPart(
             string nativeColName,
             string displayColName,
@@ -206,6 +255,7 @@ namespace Odyssey.Classes.Global.Shared
 
         #region Properties
 
+        /// <summary>Gets or sets the native column name.</summary>
         public string nativeColumnName
         {
             get
@@ -219,6 +269,7 @@ namespace Odyssey.Classes.Global.Shared
             }
         }
 
+        /// <summary>Gets or sets the display column name.</summary>
         public string displayColumnName
         {
             get
@@ -232,6 +283,7 @@ namespace Odyssey.Classes.Global.Shared
             }
         }
 
+        /// <summary>Gets or sets the match operator.</summary>
         public string matchOperator
         {
             get
@@ -245,6 +297,7 @@ namespace Odyssey.Classes.Global.Shared
             }
         }
 
+        /// <summary>Gets or sets the filter text.</summary>
         public string filterText
         {
             get
@@ -258,6 +311,7 @@ namespace Odyssey.Classes.Global.Shared
             }
         }
 
+        /// <summary>Gets or sets the concat operator.</summary>
         public string concatOperator
         {
             get
@@ -271,6 +325,7 @@ namespace Odyssey.Classes.Global.Shared
             }
         }
 
+        /// <summary>Gets or sets the datatype.</summary>
         public string datatype
         {
             get
@@ -284,6 +339,7 @@ namespace Odyssey.Classes.Global.Shared
             }
         }
 
+        /// <summary>Gets the quoted filter text.</summary>
         [XmlIgnore]
         public string quotedFilterText
         {
@@ -293,6 +349,7 @@ namespace Odyssey.Classes.Global.Shared
             }
         }
 
+        /// <summary>Gets the filter string.</summary>
         [XmlIgnore]
         public string filterString
         {
@@ -313,6 +370,9 @@ namespace Odyssey.Classes.Global.Shared
 
         #region Filter Formatting
 
+        /// <summary>Performs the quote filter text operation.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="NotSupportedException">An explicit validation or operation check in this member fails.</exception>
         private string quoteFilterText()
         {
             string text =
@@ -389,6 +449,10 @@ namespace Odyssey.Classes.Global.Shared
             }
         }
 
+        /// <summary>Formats boolean.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="FormatException">An explicit validation or operation check in this member fails.</exception>
         private string FormatBoolean(string value)
         {
             bool result;
@@ -417,6 +481,8 @@ namespace Odyssey.Classes.Global.Shared
 
         #region Overrides
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>this.filterString</c>.</returns>
         public override string ToString()
         {
             return this.filterString;

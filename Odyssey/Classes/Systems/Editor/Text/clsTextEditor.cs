@@ -1,27 +1,44 @@
-﻿using System;
+// Odyssey SDK: clsTextEditor.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 using System.Text;
 using System.Collections.Generic;
 
 namespace Odyssey.Classes.Systems.Editor.Text
 {
+    /// <summary>Provides text editor functionality in the Odyssey.Classes.Systems.Editor.Text namespace.</summary>
     public sealed class clsTextEditor
     {
         #region Constants
 
+        /// <summary>Stores the kotor version.</summary>
         public const int KotorVersion = 0;
+        /// <summary>Stores the kotor2 version.</summary>
         public const int Kotor2Version = 1;
+        /// <summary>Stores the undefined game version.</summary>
         public const int UndefinedGameVersion = -1;
+        /// <summary>Stores the default history limit.</summary>
         public const int DefaultHistoryLimit = 100;
 
         #endregion
 
         #region Internal Document State
 
+        /// <summary>Provides document state functionality in the Odyssey.Classes.Systems.Editor.Text namespace.</summary>
         private sealed class DocumentState
         {
+            /// <summary>Stores the content.</summary>
             public string Content;
+            /// <summary>Stores the selection start.</summary>
             public int SelectionStart;
+            /// <summary>Stores the selection length.</summary>
             public int SelectionLength;
         }
 
@@ -29,58 +46,89 @@ namespace Odyssey.Classes.Systems.Editor.Text
 
         #region Backing Fields
 
+        /// <summary>Stores the text.</summary>
         private string _text = String.Empty;
+        /// <summary>Stores the original text.</summary>
         private string _originalText = String.Empty;
+        /// <summary>Stores the filename.</summary>
         private string _filename = String.Empty;
+        /// <summary>Stores the editing file path.</summary>
         private string _editingFilePath = String.Empty;
 
+        /// <summary>Stores the rtf mode.</summary>
         private bool _rtfMode;
+        /// <summary>Stores the original rtf mode.</summary>
         private bool _originalRtfMode;
+        /// <summary>Stores the is direct edit.</summary>
         private bool _isDirectEdit;
+        /// <summary>Stores the word wrap.</summary>
         private bool _wordWrap;
 
+        /// <summary>Stores the kotor version index.</summary>
         private int _kotorVersionIndex = -1;
+        /// <summary>Stores the selection start.</summary>
         private int _selectionStart;
+        /// <summary>Stores the selection length.</summary>
         private int _selectionLength;
+        /// <summary>Stores the history limit.</summary>
         private int _historyLimit = DefaultHistoryLimit;
 
+        /// <summary>Stores the current encoding.</summary>
         private Encoding _currentEncoding;
+        /// <summary>Stores the original encoding.</summary>
         private Encoding _originalEncoding;
 
+        /// <summary>Stores the finder.</summary>
         private readonly clsTextEditorFind _finder;
 
+        /// <summary>Stores the undo history.</summary>
         private readonly List<DocumentState> _undoHistory =
             new List<DocumentState>();
 
+        /// <summary>Stores the redo history.</summary>
         private readonly List<DocumentState> _redoHistory =
             new List<DocumentState>();
 
+        /// <summary>Stores the functions.</summary>
         private readonly List<func> _functions =
             new List<func>();
 
+        /// <summary>Stores the nw script path resolver.</summary>
         private Func<int, string> _nwScriptPathResolver;
 
+        /// <summary>Stores the script compiler.</summary>
         private Func<string, int, string> _scriptCompiler;
 
         #endregion
 
         #region Events
 
+        /// <summary>Notifies subscribers about the document changed.</summary>
         public event EventHandler DocumentChanged;
+        /// <summary>Notifies subscribers about the document loaded.</summary>
         public event EventHandler DocumentLoaded;
+        /// <summary>Notifies subscribers about the document saved.</summary>
         public event EventHandler DocumentSaved;
+        /// <summary>Notifies subscribers about the document reset.</summary>
         public event EventHandler DocumentReset;
+        /// <summary>Notifies subscribers about the selection changed.</summary>
         public event EventHandler SelectionChanged;
+        /// <summary>Notifies subscribers about the dirty state changed.</summary>
         public event EventHandler DirtyStateChanged;
+        /// <summary>Notifies subscribers about the script target changed.</summary>
         public event EventHandler ScriptTargetChanged;
+        /// <summary>Notifies subscribers about the script functions loaded.</summary>
         public event EventHandler ScriptFunctionsLoaded;
+        /// <summary>Notifies subscribers about the script compilation started.</summary>
         public event EventHandler ScriptCompilationStarted;
+        /// <summary>Notifies subscribers about the script compilation completed.</summary>
         public event EventHandler ScriptCompilationCompleted;
 
         #endregion
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>clsTextEditor</c>.</summary>
         public clsTextEditor()
         {
             _currentEncoding = new UTF8Encoding(false, true);
@@ -89,6 +137,10 @@ namespace Odyssey.Classes.Systems.Editor.Text
             _finder = new clsTextEditorFind();
         }
 
+        /// <summary>Initializes a new instance of <c>clsTextEditor</c>.</summary>
+        /// <param name="filename">The file-system path used by this operation.</param>
+        /// <param name="isDirectEdit">The is direct edit value. The default is false.</param>
+        /// <param name="editingPath">The editing path value. The default is &quot;&quot;.</param>
         public clsTextEditor(
             string filename,
             bool isDirectEdit = false,
@@ -104,6 +156,10 @@ namespace Odyssey.Classes.Systems.Editor.Text
             }
         }
 
+        /// <summary>Initializes a new instance of <c>clsTextEditor</c>.</summary>
+        /// <param name="editingPath">The editing path value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="isDirectEdit">The is direct edit value. The default is false.</param>
         public clsTextEditor(
             string editingPath,
             int kotorVersionIndex,
@@ -116,6 +172,10 @@ namespace Odyssey.Classes.Systems.Editor.Text
             LoadDocumentFromPath(editingPath);
         }
 
+        /// <summary>Initializes a new instance of <c>clsTextEditor</c>.</summary>
+        /// <param name="documentData">The document data bytes.</param>
+        /// <param name="filename">The file-system path used by this operation.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsTextEditor(
             byte[] documentData,
             string filename,
@@ -131,23 +191,27 @@ namespace Odyssey.Classes.Systems.Editor.Text
 
         #region Document Properties
 
+        /// <summary>Gets or sets the text.</summary>
         public string Text
         {
             get { return _text; }
             set { SetText(value); }
         }
 
+        /// <summary>Gets the original text.</summary>
         public string OriginalText
         {
             get { return _originalText; }
         }
 
+        /// <summary>Gets or sets the filename.</summary>
         public string Filename
         {
             get { return _filename; }
             set { _filename = value ?? String.Empty; }
         }
 
+        /// <summary>Gets or sets the editing file path.</summary>
         public string EditingFilePath
         {
             get { return _editingFilePath; }
@@ -160,6 +224,7 @@ namespace Odyssey.Classes.Systems.Editor.Text
             }
         }
 
+        /// <summary>Gets the editing directory.</summary>
         public string EditingDirectory
         {
             get
@@ -170,6 +235,7 @@ namespace Odyssey.Classes.Systems.Editor.Text
             }
         }
 
+        /// <summary>Gets the file extension.</summary>
         public string FileExtension
         {
             get
@@ -181,6 +247,7 @@ namespace Odyssey.Classes.Systems.Editor.Text
             }
         }
 
+        /// <summary>Gets whether this object has editing path.</summary>
         public bool HasEditingPath
         {
             get
@@ -190,6 +257,7 @@ namespace Odyssey.Classes.Systems.Editor.Text
             }
         }
 
+        /// <summary>Gets the editing file exists.</summary>
         public bool EditingFileExists
         {
             get
@@ -199,23 +267,27 @@ namespace Odyssey.Classes.Systems.Editor.Text
             }
         }
 
+        /// <summary>Gets whether this object has document.</summary>
         public bool HasDocument
         {
             get { return _text.Length > 0; }
         }
 
+        /// <summary>Gets or sets the direct edit.</summary>
         public bool DirectEdit
         {
             get { return _isDirectEdit; }
             set { _isDirectEdit = value; }
         }
 
+        /// <summary>Gets or sets the is direct edit.</summary>
         public bool IsDirectEdit
         {
             get { return _isDirectEdit; }
             set { _isDirectEdit = value; }
         }
 
+        /// <summary>Gets or sets the rtf mode.</summary>
         public bool RTFMode
         {
             get { return _rtfMode; }
@@ -229,17 +301,20 @@ namespace Odyssey.Classes.Systems.Editor.Text
             }
         }
 
+        /// <summary>Gets whether the plain text condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsPlainText
         {
             get { return !_rtfMode; }
         }
 
+        /// <summary>Gets or sets the word wrap.</summary>
         public bool WordWrap
         {
             get { return _wordWrap; }
             set { _wordWrap = value; }
         }
 
+        /// <summary>Gets whether the dirty condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsDirty
         {
             get
@@ -255,16 +330,19 @@ namespace Odyssey.Classes.Systems.Editor.Text
             }
         }
 
+        /// <summary>Gets whether this object has changes.</summary>
         public bool HasChanges
         {
             get { return IsDirty; }
         }
 
+        /// <summary>Gets the can save.</summary>
         public bool CanSave
         {
             get { return HasEditingPath; }
         }
 
+        /// <summary>Gets or sets the current encoding.</summary>
         public Encoding CurrentEncoding
         {
             get
@@ -287,16 +365,19 @@ namespace Odyssey.Classes.Systems.Editor.Text
             }
         }
 
+        /// <summary>Gets the encoding name.</summary>
         public string EncodingName
         {
             get { return _currentEncoding.EncodingName; }
         }
 
+        /// <summary>Gets the encoding code page.</summary>
         public int EncodingCodePage
         {
             get { return _currentEncoding.CodePage; }
         }
 
+        /// <summary>Gets whether this object has encoding preamble.</summary>
         public bool HasEncodingPreamble
         {
             get
@@ -310,6 +391,7 @@ namespace Odyssey.Classes.Systems.Editor.Text
 
         #region Game Properties
 
+        /// <summary>Gets or sets the kotor version index.</summary>
         public int KotorVersionIndex
         {
             get { return _kotorVersionIndex; }
@@ -334,16 +416,19 @@ namespace Odyssey.Classes.Systems.Editor.Text
             }
         }
 
+        /// <summary>Gets whether the kotor1 condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsKotor1
         {
             get { return _kotorVersionIndex == 0; }
         }
 
+        /// <summary>Gets whether the kotor2 condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsKotor2
         {
             get { return _kotorVersionIndex == 1; }
         }
 
+        /// <summary>Gets whether this object has script target.</summary>
         public bool HasScriptTarget
         {
             get
@@ -352,6 +437,7 @@ namespace Odyssey.Classes.Systems.Editor.Text
             }
         }
 
+        /// <summary>Gets the game name.</summary>
         public string GameName
         {
             get
@@ -370,6 +456,7 @@ namespace Odyssey.Classes.Systems.Editor.Text
             }
         }
 
+        /// <summary>Gets whether the nss file condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsNSSFile
         {
             get
@@ -385,6 +472,7 @@ namespace Odyssey.Classes.Systems.Editor.Text
 
         #region Selection Properties
 
+        /// <summary>Gets or sets the selection start.</summary>
         public int SelectionStart
         {
             get { return _selectionStart; }
@@ -398,12 +486,14 @@ namespace Odyssey.Classes.Systems.Editor.Text
             }
         }
 
+        /// <summary>Gets or sets the selection length.</summary>
         public int SelectionLength
         {
             get { return _selectionLength; }
             set { Select(_selectionStart, value); }
         }
 
+        /// <summary>Gets the selection end.</summary>
         public int SelectionEnd
         {
             get
@@ -413,11 +503,13 @@ namespace Odyssey.Classes.Systems.Editor.Text
             }
         }
 
+        /// <summary>Gets whether this object has selection.</summary>
         public bool HasSelection
         {
             get { return _selectionLength > 0; }
         }
 
+        /// <summary>Gets or sets the selected text.</summary>
         public string SelectedText
         {
             get
@@ -432,6 +524,7 @@ namespace Odyssey.Classes.Systems.Editor.Text
             }
         }
 
+        /// <summary>Gets or sets the caret position.</summary>
         public int CaretPosition
         {
             get { return _selectionStart; }
@@ -442,21 +535,25 @@ namespace Odyssey.Classes.Systems.Editor.Text
 
         #region Document Statistics
 
+        /// <summary>Gets the text length.</summary>
         public int TextLength
         {
             get { return _text.Length; }
         }
 
+        /// <summary>Gets the character count.</summary>
         public int CharacterCount
         {
             get { return _text.Length; }
         }
 
+        /// <summary>Gets the line count.</summary>
         public int LineCount
         {
             get { return GetLines().Length; }
         }
 
+        /// <summary>Gets the word count.</summary>
         public int WordCount
         {
             get
@@ -481,6 +578,7 @@ namespace Odyssey.Classes.Systems.Editor.Text
             }
         }
 
+        /// <summary>Gets the current line.</summary>
         public int CurrentLine
         {
             get
@@ -490,6 +588,7 @@ namespace Odyssey.Classes.Systems.Editor.Text
             }
         }
 
+        /// <summary>Gets the current column.</summary>
         public int CurrentColumn
         {
             get
@@ -504,11 +603,13 @@ namespace Odyssey.Classes.Systems.Editor.Text
             }
         }
 
+        /// <summary>Gets the lines.</summary>
         public string[] Lines
         {
             get { return GetLines(); }
         }
 
+        /// <summary>Gets the byte count.</summary>
         public int ByteCount
         {
             get
@@ -523,26 +624,31 @@ namespace Odyssey.Classes.Systems.Editor.Text
 
         #region History Properties
 
+        /// <summary>Gets the can undo.</summary>
         public bool CanUndo
         {
             get { return _undoHistory.Count > 0; }
         }
 
+        /// <summary>Gets the can redo.</summary>
         public bool CanRedo
         {
             get { return _redoHistory.Count > 0; }
         }
 
+        /// <summary>Gets the undo count.</summary>
         public int UndoCount
         {
             get { return _undoHistory.Count; }
         }
 
+        /// <summary>Gets the redo count.</summary>
         public int RedoCount
         {
             get { return _redoHistory.Count; }
         }
 
+        /// <summary>Gets or sets the history limit.</summary>
         public int HistoryLimit
         {
             get { return _historyLimit; }
@@ -565,41 +671,48 @@ namespace Odyssey.Classes.Systems.Editor.Text
 
         #region Search Properties
 
+        /// <summary>Gets the finder.</summary>
         public clsTextEditorFind Finder
         {
             get { return _finder; }
         }
 
+        /// <summary>Gets or sets the find text.</summary>
         public string FindText
         {
             get { return _finder.FindText; }
             set { _finder.FindText = value; }
         }
 
+        /// <summary>Gets or sets the replacement text.</summary>
         public string ReplacementText
         {
             get { return _finder.ReplacementText; }
             set { _finder.ReplacementText = value; }
         }
 
+        /// <summary>Gets or sets the match case.</summary>
         public bool MatchCase
         {
             get { return _finder.MatchCase; }
             set { _finder.MatchCase = value; }
         }
 
+        /// <summary>Gets or sets the match whole word.</summary>
         public bool MatchWholeWord
         {
             get { return _finder.MatchWholeWord; }
             set { _finder.MatchWholeWord = value; }
         }
 
+        /// <summary>Gets or sets the search up.</summary>
         public bool SearchUp
         {
             get { return _finder.SearchUp; }
             set { _finder.SearchUp = value; }
         }
 
+        /// <summary>Gets or sets the allow search wrap.</summary>
         public bool AllowSearchWrap
         {
             get { return _finder.AllowWrap; }
@@ -610,16 +723,19 @@ namespace Odyssey.Classes.Systems.Editor.Text
 
         #region Script Properties
 
+        /// <summary>Gets whether this object has script compiler.</summary>
         public bool HasScriptCompiler
         {
             get { return _scriptCompiler != null; }
         }
 
+        /// <summary>Gets whether this object has nw script path resolver.</summary>
         public bool HasNWScriptPathResolver
         {
             get { return _nwScriptPathResolver != null; }
         }
 
+        /// <summary>Gets the can compile.</summary>
         public bool CanCompile
         {
             get
@@ -632,21 +748,25 @@ namespace Odyssey.Classes.Systems.Editor.Text
             }
         }
 
+        /// <summary>Gets the function count.</summary>
         public int FunctionCount
         {
             get { return _functions.Count; }
         }
 
+        /// <summary>Gets whether this object has script functions.</summary>
         public bool HasScriptFunctions
         {
             get { return _functions.Count > 0; }
         }
 
+        /// <summary>Gets the functions.</summary>
         public IList<func> Functions
         {
             get { return _functions.AsReadOnly(); }
         }
 
+        /// <summary>Gets the compiled script path.</summary>
         public string CompiledScriptPath
         {
             get
@@ -658,6 +778,7 @@ namespace Odyssey.Classes.Systems.Editor.Text
             }
         }
 
+        /// <summary>Gets the last compiler output.</summary>
         public string LastCompilerOutput
         {
             get;
@@ -668,6 +789,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
 
         #region Event Helpers
 
+        /// <summary>Performs the raise event operation.</summary>
+        /// <param name="handler">The handler value.</param>
         private void RaiseEvent(EventHandler handler)
         {
             if (handler != null)
@@ -676,6 +799,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
             }
         }
 
+        /// <summary>Performs the notify dirty state operation.</summary>
+        /// <param name="previousDirty">The previous dirty value.</param>
         private void NotifyDirtyState(bool previousDirty)
         {
             if (previousDirty != IsDirty)
@@ -684,6 +809,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
             }
         }
 
+        /// <summary>Performs the notify document changed operation.</summary>
+        /// <param name="previousDirty">The previous dirty value.</param>
         private void NotifyDocumentChanged(
             bool previousDirty)
         {
@@ -697,6 +824,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
 
         #region Validation
 
+        /// <summary>Checks plain text.</summary>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         private void EnsurePlainText()
         {
             if (_rtfMode)
@@ -707,6 +836,10 @@ namespace Odyssey.Classes.Systems.Editor.Text
             }
         }
 
+        /// <summary>Validates selection.</summary>
+        /// <param name="start">The start value.</param>
+        /// <param name="length">The length value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: start; length.</exception>
         private void ValidateSelection(
             int start,
             int length)
@@ -725,6 +858,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
             }
         }
 
+        /// <summary>Checks script target.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: A KotOR script target must be selected..</exception>
         private void EnsureScriptTarget()
         {
             if (!HasScriptTarget)
@@ -734,6 +869,10 @@ namespace Odyssey.Classes.Systems.Editor.Text
             }
         }
 
+        /// <summary>Performs the encoding matches operation.</summary>
+        /// <param name="first">The first value.</param>
+        /// <param name="second">The second value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static bool EncodingMatches(
             Encoding first,
             Encoding second)
@@ -766,6 +905,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
 
         #region History Management
 
+        /// <summary>Performs the capture state operation.</summary>
+        /// <returns>The value of <c>state</c>.</returns>
         private DocumentState CaptureState()
         {
             DocumentState state = new DocumentState();
@@ -777,6 +918,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
             return state;
         }
 
+        /// <summary>Performs the restore state operation.</summary>
+        /// <param name="state">The state value.</param>
         private void RestoreState(DocumentState state)
         {
             _text = state.Content;
@@ -785,6 +928,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
             _selectionLength = state.SelectionLength;
         }
 
+        /// <summary>Performs the trim history operation.</summary>
+        /// <param name="history">The history value.</param>
         private void TrimHistory(
             List<DocumentState> history)
         {
@@ -794,6 +939,7 @@ namespace Odyssey.Classes.Systems.Editor.Text
             }
         }
 
+        /// <summary>Performs the record undo state operation.</summary>
         private void RecordUndoState()
         {
             _redoHistory.Clear();
@@ -808,12 +954,15 @@ namespace Odyssey.Classes.Systems.Editor.Text
             TrimHistory(_undoHistory);
         }
 
+        /// <summary>Clears history.</summary>
         public void ClearHistory()
         {
             _undoHistory.Clear();
             _redoHistory.Clear();
         }
 
+        /// <summary>Performs the undo operation.</summary>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool Undo()
         {
             if (!CanUndo)
@@ -840,6 +989,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
             return true;
         }
 
+        /// <summary>Performs the redo operation.</summary>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool Redo()
         {
             if (!CanRedo)
@@ -870,6 +1021,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
 
         #region Document Editing
 
+        /// <summary>Sets text.</summary>
+        /// <param name="value">The value value.</param>
         public void SetText(string value)
         {
             value = value ?? String.Empty;
@@ -899,6 +1052,9 @@ namespace Odyssey.Classes.Systems.Editor.Text
             NotifyDocumentChanged(previousDirty);
         }
 
+        /// <summary>Sets rtf.</summary>
+        /// <param name="rtf">The rtf value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: Invalid RTF document header..</exception>
         public void SetRTF(string rtf)
         {
             if (String.IsNullOrWhiteSpace(rtf) ||
@@ -916,6 +1072,9 @@ namespace Odyssey.Classes.Systems.Editor.Text
             SetText(rtf);
         }
 
+        /// <summary>Gets rtf.</summary>
+        /// <returns>The value of <c>_text</c>.</returns>
+        /// <exception cref="InvalidOperationException">An explicit check fails: The document is not in RTF mode..</exception>
         public string GetRTF()
         {
             if (!_rtfMode)
@@ -927,11 +1086,14 @@ namespace Odyssey.Classes.Systems.Editor.Text
             return _text;
         }
 
+        /// <summary>Clears the current object.</summary>
         public void Clear()
         {
             SetText(String.Empty);
         }
 
+        /// <summary>Appends text.</summary>
+        /// <param name="value">The value value.</param>
         public void AppendText(string value)
         {
             EnsurePlainText();
@@ -939,6 +1101,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
             InsertText(_text.Length, value);
         }
 
+        /// <summary>Appends line.</summary>
+        /// <param name="value">The value value.</param>
         public void AppendLine(string value)
         {
             AppendText(
@@ -946,6 +1110,9 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 Environment.NewLine);
         }
 
+        /// <summary>Inserts text.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="value">The value value.</param>
         public void InsertText(
             int index,
             string value)
@@ -953,11 +1120,16 @@ namespace Odyssey.Classes.Systems.Editor.Text
             ReplaceText(index, 0, value);
         }
 
+        /// <summary>Inserts text.</summary>
+        /// <param name="value">The value value.</param>
         public void InsertText(string value)
         {
             ReplaceSelection(value);
         }
 
+        /// <summary>Deletes text.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="length">The length value.</param>
         public void DeleteText(
             int index,
             int length)
@@ -968,6 +1140,10 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 String.Empty);
         }
 
+        /// <summary>Replaces text.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="length">The length value.</param>
+        /// <param name="replacement">The replacement value.</param>
         public void ReplaceText(
             int index,
             int length,
@@ -1010,6 +1186,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
             NotifyDocumentChanged(previousDirty);
         }
 
+        /// <summary>Replaces selection.</summary>
+        /// <param name="replacement">The replacement value.</param>
         public void ReplaceSelection(string replacement)
         {
             ReplaceText(
@@ -1018,11 +1196,14 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 replacement);
         }
 
+        /// <summary>Deletes selection.</summary>
         public void DeleteSelection()
         {
             ReplaceSelection(String.Empty);
         }
 
+        /// <summary>Copies selection.</summary>
+        /// <returns>The value of <c>SelectedText</c>.</returns>
         public string CopySelection()
         {
             EnsurePlainText();
@@ -1030,6 +1211,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
             return SelectedText;
         }
 
+        /// <summary>Performs the cut selection operation.</summary>
+        /// <returns>The value of <c>selectedText</c>.</returns>
         public string CutSelection()
         {
             EnsurePlainText();
@@ -1041,6 +1224,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
             return selectedText;
         }
 
+        /// <summary>Performs the paste text operation.</summary>
+        /// <param name="clipboardText">The clipboard text value.</param>
         public void PasteText(string clipboardText)
         {
             ReplaceSelection(clipboardText);
@@ -1050,6 +1235,9 @@ namespace Odyssey.Classes.Systems.Editor.Text
 
         #region Selection Management
 
+        /// <summary>Selects the current object.</summary>
+        /// <param name="start">The start value.</param>
+        /// <param name="length">The length value.</param>
         public void Select(
             int start,
             int length)
@@ -1068,26 +1256,33 @@ namespace Odyssey.Classes.Systems.Editor.Text
             RaiseEvent(SelectionChanged);
         }
 
+        /// <summary>Selects all.</summary>
         public void SelectAll()
         {
             Select(0, _text.Length);
         }
 
+        /// <summary>Performs the deselect all operation.</summary>
         public void DeselectAll()
         {
             Select(_selectionStart, 0);
         }
 
+        /// <summary>Moves to start.</summary>
         public void MoveToStart()
         {
             Select(0, 0);
         }
 
+        /// <summary>Moves to end.</summary>
         public void MoveToEnd()
         {
             Select(_text.Length, 0);
         }
 
+        /// <summary>Selects line.</summary>
+        /// <param name="lineNumber">The line number value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: lineNumber.</exception>
         public void SelectLine(int lineNumber)
         {
             int lineIndex = lineNumber - 1;
@@ -1110,6 +1305,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
 
         #region Line Navigation
 
+        /// <summary>Gets lines.</summary>
+        /// <returns>The value of <c>NormalizeLineFeeds(_text).Split( new char[] { &apos;&#92;n&apos; }, StringSplitOptions.None)</c>.</returns>
         public string[] GetLines()
         {
             return NormalizeLineFeeds(_text).Split(
@@ -1117,6 +1314,10 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 StringSplitOptions.None);
         }
 
+        /// <summary>Gets line.</summary>
+        /// <param name="lineNumber">The line number value.</param>
+        /// <returns>The value of <c>lines[lineNumber - 1]</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: lineNumber.</exception>
         public string GetLine(int lineNumber)
         {
             string[] lines = GetLines();
@@ -1131,6 +1332,10 @@ namespace Odyssey.Classes.Systems.Editor.Text
             return lines[lineNumber - 1];
         }
 
+        /// <summary>Gets line from char index.</summary>
+        /// <param name="charIndex">The char index value.</param>
+        /// <returns>The value of <c>lineIndex</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: charIndex.</exception>
         public int GetLineFromCharIndex(int charIndex)
         {
             if (charIndex < 0 ||
@@ -1168,6 +1373,9 @@ namespace Odyssey.Classes.Systems.Editor.Text
             return lineIndex;
         }
 
+        /// <summary>Gets first char index from line.</summary>
+        /// <param name="lineIndex">The line index value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int GetFirstCharIndexFromLine(int lineIndex)
         {
             if (lineIndex < 0)
@@ -1212,6 +1420,9 @@ namespace Odyssey.Classes.Systems.Editor.Text
             return -1;
         }
 
+        /// <summary>Performs the go to line operation.</summary>
+        /// <param name="lineNumber">The line number value.</param>
+        /// <returns>The value of <c>charIndex</c>.</returns>
         public int GoToLine(int lineNumber)
         {
             lineNumber = Math.Max(
@@ -1227,6 +1438,10 @@ namespace Odyssey.Classes.Systems.Editor.Text
             return charIndex;
         }
 
+        /// <summary>Performs the go to line operation.</summary>
+        /// <param name="lineNumber">The line number value.</param>
+        /// <param name="columnNumber">The column number value.</param>
+        /// <returns>The value of <c>charIndex</c>.</returns>
         public int GoToLine(
             int lineNumber,
             int columnNumber)
@@ -1253,6 +1468,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
             return charIndex;
         }
 
+        /// <summary>Performs the go to next line operation.</summary>
+        /// <returns>The value of <c>GoToLine( CurrentLine + 1, CurrentColumn)</c>.</returns>
         public int GoToNextLine()
         {
             return GoToLine(
@@ -1260,6 +1477,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 CurrentColumn);
         }
 
+        /// <summary>Performs the go to previous line operation.</summary>
+        /// <returns>The value of <c>GoToLine( CurrentLine - 1, CurrentColumn)</c>.</returns>
         public int GoToPreviousLine()
         {
             return GoToLine(
@@ -1271,6 +1490,12 @@ namespace Odyssey.Classes.Systems.Editor.Text
 
         #region Find Configuration
 
+        /// <summary>Configures find.</summary>
+        /// <param name="findText">The find text value.</param>
+        /// <param name="matchCase">The match case value.</param>
+        /// <param name="wholeWord">The whole word value.</param>
+        /// <param name="searchUp">The search up value.</param>
+        /// <param name="allowWrap">The allow wrap value.</param>
         public void ConfigureFind(
             string findText,
             bool matchCase,
@@ -1287,6 +1512,13 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 allowWrap);
         }
 
+        /// <summary>Configures find replace.</summary>
+        /// <param name="findText">The find text value.</param>
+        /// <param name="replacementText">The replacement text value.</param>
+        /// <param name="matchCase">The match case value.</param>
+        /// <param name="wholeWord">The whole word value.</param>
+        /// <param name="searchUp">The search up value.</param>
+        /// <param name="allowWrap">The allow wrap value.</param>
         public void ConfigureFindReplace(
             string findText,
             string replacementText,
@@ -1304,6 +1536,7 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 allowWrap);
         }
 
+        /// <summary>Resets find.</summary>
         public void ResetFind()
         {
             _finder.Reset();
@@ -1313,6 +1546,9 @@ namespace Odyssey.Classes.Systems.Editor.Text
 
         #region Find Operations
 
+        /// <summary>Selects match.</summary>
+        /// <param name="result">The result value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
         private TextEditorFindResult SelectMatch(
             TextEditorFindResult result)
         {
@@ -1326,6 +1562,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
             return result;
         }
 
+        /// <summary>Finds next.</summary>
+        /// <returns>The resulting <c>TextEditorFindResult</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public TextEditorFindResult FindNext()
         {
             EnsurePlainText();
@@ -1337,6 +1575,9 @@ namespace Odyssey.Classes.Systems.Editor.Text
                     _selectionLength));
         }
 
+        /// <summary>Finds next.</summary>
+        /// <param name="findText">The find text value.</param>
+        /// <returns>The value of <c>FindNext()</c>.</returns>
         public TextEditorFindResult FindNext(
             string findText)
         {
@@ -1345,6 +1586,9 @@ namespace Odyssey.Classes.Systems.Editor.Text
             return FindNext();
         }
 
+        /// <summary>Finds next.</summary>
+        /// <param name="allowWrap">The allow wrap value.</param>
+        /// <returns>The value of <c>FindNext()</c>.</returns>
         public TextEditorFindResult FindNext(
             bool allowWrap)
         {
@@ -1362,11 +1606,15 @@ namespace Odyssey.Classes.Systems.Editor.Text
             }
         }
 
+        /// <summary>Finds again.</summary>
+        /// <returns>The value of <c>FindNext()</c>.</returns>
         public TextEditorFindResult FindAgain()
         {
             return FindNext();
         }
 
+        /// <summary>Finds previous.</summary>
+        /// <returns>The value of <c>FindNext()</c>.</returns>
         public TextEditorFindResult FindPrevious()
         {
             bool originalDirection = _finder.SearchUp;
@@ -1383,6 +1631,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
             }
         }
 
+        /// <summary>Finds first.</summary>
+        /// <returns>The value of <c>SelectMatch( _finder.FindFirst(_text))</c>.</returns>
         public TextEditorFindResult FindFirst()
         {
             EnsurePlainText();
@@ -1391,6 +1641,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 _finder.FindFirst(_text));
         }
 
+        /// <summary>Finds last.</summary>
+        /// <returns>The value of <c>SelectMatch( _finder.FindLast(_text))</c>.</returns>
         public TextEditorFindResult FindLast()
         {
             EnsurePlainText();
@@ -1399,6 +1651,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 _finder.FindLast(_text));
         }
 
+        /// <summary>Performs the search from boundary operation.</summary>
+        /// <returns>The value of <c>SelectMatch( _finder.FindFromBoundary(_text))</c>.</returns>
         public TextEditorFindResult SearchFromBoundary()
         {
             EnsurePlainText();
@@ -1407,16 +1661,22 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 _finder.FindFromBoundary(_text));
         }
 
+        /// <summary>Performs the search from start operation.</summary>
+        /// <returns>The value of <c>FindFirst()</c>.</returns>
         public TextEditorFindResult SearchFromStart()
         {
             return FindFirst();
         }
 
+        /// <summary>Performs the search from end operation.</summary>
+        /// <returns>The value of <c>FindLast()</c>.</returns>
         public TextEditorFindResult SearchFromEnd()
         {
             return FindLast();
         }
 
+        /// <summary>Finds all.</summary>
+        /// <returns>The value of <c>_finder.FindAll(_text)</c>.</returns>
         public TextEditorFindResult[] FindAll()
         {
             EnsurePlainText();
@@ -1424,6 +1684,9 @@ namespace Odyssey.Classes.Systems.Editor.Text
             return _finder.FindAll(_text);
         }
 
+        /// <summary>Finds all.</summary>
+        /// <param name="findText">The find text value.</param>
+        /// <returns>The value of <c>FindAll()</c>.</returns>
         public TextEditorFindResult[] FindAll(
             string findText)
         {
@@ -1432,6 +1695,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
             return FindAll();
         }
 
+        /// <summary>Performs the count matches operation.</summary>
+        /// <returns>The value of <c>_finder.CountMatches(_text)</c>.</returns>
         public int CountMatches()
         {
             EnsurePlainText();
@@ -1439,6 +1704,9 @@ namespace Odyssey.Classes.Systems.Editor.Text
             return _finder.CountMatches(_text);
         }
 
+        /// <summary>Evaluates the ContainsText predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="findText">The find text value.</param>
+        /// <returns>The value of <c>finder.ContainsMatch(_text)</c>.</returns>
         public bool ContainsText(string findText)
         {
             EnsurePlainText();
@@ -1451,6 +1719,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
             return finder.ContainsMatch(_text);
         }
 
+        /// <summary>Performs the current selection matches find operation.</summary>
+        /// <returns>The value of <c>_finder.SelectionMatches( _text, _selectionStart, _selectionLength)</c>.</returns>
         public bool CurrentSelectionMatchesFind()
         {
             EnsurePlainText();
@@ -1461,6 +1731,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 _selectionLength);
         }
 
+        /// <summary>Finds selection.</summary>
+        /// <returns>The resulting <c>TextEditorFindResult</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public TextEditorFindResult FindSelection()
         {
             EnsurePlainText();
@@ -1479,12 +1751,17 @@ namespace Odyssey.Classes.Systems.Editor.Text
 
         #region Replacement Operations
 
+        /// <summary>Replaces next.</summary>
+        /// <returns>The value of <c>ReplaceNext( _finder.ReplacementText)</c>.</returns>
         public bool ReplaceNext()
         {
             return ReplaceNext(
                 _finder.ReplacementText);
         }
 
+        /// <summary>Replaces next.</summary>
+        /// <param name="replacementText">The replacement text value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool ReplaceNext(string replacementText)
         {
             EnsurePlainText();
@@ -1519,12 +1796,17 @@ namespace Odyssey.Classes.Systems.Editor.Text
             return true;
         }
 
+        /// <summary>Replaces all matches.</summary>
+        /// <returns>The value of <c>ReplaceAllMatches( _finder.ReplacementText)</c>.</returns>
         public int ReplaceAllMatches()
         {
             return ReplaceAllMatches(
                 _finder.ReplacementText);
         }
 
+        /// <summary>Replaces all matches.</summary>
+        /// <param name="replacementText">The replacement text value.</param>
+        /// <returns>The value of <c>replacementCount</c>.</returns>
         public int ReplaceAllMatches(
             string replacementText)
         {
@@ -1548,6 +1830,10 @@ namespace Odyssey.Classes.Systems.Editor.Text
             return replacementCount;
         }
 
+        /// <summary>Replaces all matches.</summary>
+        /// <param name="findText">The find text value.</param>
+        /// <param name="replacementText">The replacement text value.</param>
+        /// <returns>The value of <c>ReplaceAllMatches( replacementText)</c>.</returns>
         public int ReplaceAllMatches(
             string findText,
             string replacementText)
@@ -1558,6 +1844,9 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 replacementText);
         }
 
+        /// <summary>Executes find action.</summary>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="InvalidOperationException">An explicit check fails: Unsupported find action..</exception>
         public int ExecuteFindAction()
         {
             switch (_finder.RequestedAction)
@@ -1589,6 +1878,10 @@ namespace Odyssey.Classes.Systems.Editor.Text
 
         #region Encoding Detection
 
+        /// <summary>Performs the detect text encoding operation.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>DetectTextEncoding( File.ReadAllBytes(filePath))</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: A file path is required..</exception>
         public static Encoding DetectTextEncoding(
             string filePath)
         {
@@ -1603,6 +1896,9 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 File.ReadAllBytes(filePath));
         }
 
+        /// <summary>Performs the detect text encoding operation.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <returns>The value of <c>DetectTextEncoding( data, Encoding.GetEncoding(1252))</c>.</returns>
         public static Encoding DetectTextEncoding(
             byte[] data)
         {
@@ -1611,6 +1907,11 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 Encoding.GetEncoding(1252));
         }
 
+        /// <summary>Performs the detect text encoding operation.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <param name="fallbackEncoding">The fallback encoding value.</param>
+        /// <returns>The resulting <c>Encoding</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: data; fallbackEncoding.</exception>
         public static Encoding DetectTextEncoding(
             byte[] data,
             Encoding fallbackEncoding)
@@ -1687,6 +1988,10 @@ namespace Odyssey.Classes.Systems.Editor.Text
             }
         }
 
+        /// <summary>Gets preamble length.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <param name="encoding">The encoding value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static int GetPreambleLength(
             byte[] data,
             Encoding encoding)
@@ -1709,6 +2014,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
             return preamble.Length;
         }
 
+        /// <summary>Sets encoding.</summary>
+        /// <param name="codePage">The code page value.</param>
         public void SetEncoding(
             int codePage)
         {
@@ -1718,22 +2025,29 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 DecoderFallback.ExceptionFallback);
         }
 
+        /// <summary>Sets utf8 encoding.</summary>
+        /// <param name="includeBOM">The include bom value.</param>
         public void SetUTF8Encoding(bool includeBOM)
         {
             CurrentEncoding =
                 new UTF8Encoding(includeBOM, true);
         }
 
+        /// <summary>Sets ascii encoding.</summary>
         public void SetASCIIEncoding()
         {
             SetEncoding(20127);
         }
 
+        /// <summary>Sets windows1252 encoding.</summary>
         public void SetWindows1252Encoding()
         {
             SetEncoding(1252);
         }
 
+        /// <summary>Sets unicode encoding.</summary>
+        /// <param name="bigEndian">The big endian value.</param>
+        /// <param name="includeBOM">The include bom value.</param>
         public void SetUnicodeEncoding(
             bool bigEndian,
             bool includeBOM)
@@ -1745,6 +2059,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
                     true);
         }
 
+        /// <summary>Evaluates the CanEncodeDocument predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool CanEncodeDocument()
         {
             Encoding encoding =
@@ -1769,6 +2085,9 @@ namespace Odyssey.Classes.Systems.Editor.Text
 
         #region Line Ending Management
 
+        /// <summary>Normalizes line feeds.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The value of <c>(value ?? String.Empty) .Replace(&quot;&#92;r&#92;n&quot;, &quot;&#92;n&quot;) .Replace(&quot;&#92;r&quot;, &quot;&#92;n&quot;)</c>.</returns>
         public static string NormalizeLineFeeds(
             string value)
         {
@@ -1777,6 +2096,9 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 .Replace("\r", "\n");
         }
 
+        /// <summary>Normalizes cr lf.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The value of <c>NormalizeLineFeeds(value) .Replace(&quot;&#92;n&quot;, &quot;&#92;r&#92;n&quot;)</c>.</returns>
         public static string NormalizeCrLf(
             string value)
         {
@@ -1784,6 +2106,7 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 .Replace("\n", "\r\n");
         }
 
+        /// <summary>Converts to windows line endings.</summary>
         public void ConvertToWindowsLineEndings()
         {
             EnsurePlainText();
@@ -1791,6 +2114,7 @@ namespace Odyssey.Classes.Systems.Editor.Text
             SetText(NormalizeCrLf(_text));
         }
 
+        /// <summary>Converts to unix line endings.</summary>
         public void ConvertToUnixLineEndings()
         {
             EnsurePlainText();
@@ -1798,6 +2122,7 @@ namespace Odyssey.Classes.Systems.Editor.Text
             SetText(NormalizeLineFeeds(_text));
         }
 
+        /// <summary>Converts to classic mac line endings.</summary>
         public void ConvertToClassicMacLineEndings()
         {
             EnsurePlainText();
@@ -1811,6 +2136,12 @@ namespace Odyssey.Classes.Systems.Editor.Text
 
         #region Document Loading
 
+        /// <summary>Initializes document.</summary>
+        /// <param name="content">The content value.</param>
+        /// <param name="filename">The file-system path used by this operation.</param>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="encoding">The encoding value.</param>
+        /// <param name="rtfMode">The rtf mode value.</param>
         private void InitializeDocument(
             string content,
             string filename,
@@ -1844,6 +2175,7 @@ namespace Odyssey.Classes.Systems.Editor.Text
             NotifyDirtyState(previousDirty);
         }
 
+        /// <summary>Performs the new document operation.</summary>
         public void NewDocument()
         {
             NewDocument(
@@ -1851,6 +2183,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 String.Empty);
         }
 
+        /// <summary>Performs the new document operation.</summary>
+        /// <param name="filename">The file-system path used by this operation.</param>
         public void NewDocument(string filename)
         {
             NewDocument(
@@ -1858,6 +2192,9 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 String.Empty);
         }
 
+        /// <summary>Performs the new document operation.</summary>
+        /// <param name="filename">The file-system path used by this operation.</param>
+        /// <param name="initialText">The initial text value.</param>
         public void NewDocument(
             string filename,
             string initialText)
@@ -1872,6 +2209,9 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 false);
         }
 
+        /// <summary>Loads document from path.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A file path is required..</exception>
         public void LoadDocumentFromPath(
             string filePath)
         {
@@ -1911,6 +2251,10 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 rtfMode);
         }
 
+        /// <summary>Loads document from path.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="encoding">The encoding value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: encoding.</exception>
         public void LoadDocumentFromPath(
             string filePath,
             Encoding encoding)
@@ -1947,6 +2291,10 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 rtfMode);
         }
 
+        /// <summary>Loads document.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <param name="filename">The file-system path used by this operation.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: data.</exception>
         public void LoadDocument(
             byte[] data,
             string filename)
@@ -1980,6 +2328,11 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 rtfMode);
         }
 
+        /// <summary>Loads document.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="filename">The file-system path used by this operation.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: stream.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The stream must be readable..</exception>
         public void LoadDocument(
             Stream stream,
             string filename)
@@ -2008,6 +2361,9 @@ namespace Odyssey.Classes.Systems.Editor.Text
             }
         }
 
+        /// <summary>Loads text.</summary>
+        /// <param name="text">The text value.</param>
+        /// <param name="filename">The file-system path used by this operation.</param>
         public void LoadText(
             string text,
             string filename)
@@ -2020,6 +2376,10 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 false);
         }
 
+        /// <summary>Loads rtf.</summary>
+        /// <param name="rtf">The rtf value.</param>
+        /// <param name="filename">The file-system path used by this operation.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: Invalid RTF document header..</exception>
         public void LoadRTF(
             string rtf,
             string filename)
@@ -2042,6 +2402,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 true);
         }
 
+        /// <summary>Reloads the current object.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No document path has been assigned..</exception>
         public void Reload()
         {
             if (!HasEditingPath)
@@ -2058,6 +2420,7 @@ namespace Odyssey.Classes.Systems.Editor.Text
 
         #region Change Tracking
 
+        /// <summary>Performs the capture original document operation.</summary>
         private void CaptureOriginalDocument()
         {
             _originalText = _text;
@@ -2067,6 +2430,7 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 (Encoding)_currentEncoding.Clone();
         }
 
+        /// <summary>Performs the accept changes operation.</summary>
         public void AcceptChanges()
         {
             bool previousDirty = IsDirty;
@@ -2076,6 +2440,7 @@ namespace Odyssey.Classes.Systems.Editor.Text
             NotifyDirtyState(previousDirty);
         }
 
+        /// <summary>Resets changes.</summary>
         public void ResetChanges()
         {
             bool previousDirty = IsDirty;
@@ -2097,6 +2462,7 @@ namespace Odyssey.Classes.Systems.Editor.Text
             NotifyDocumentChanged(previousDirty);
         }
 
+        /// <summary>Cancels changes.</summary>
         public void CancelChanges()
         {
             ResetChanges();
@@ -2106,11 +2472,16 @@ namespace Odyssey.Classes.Systems.Editor.Text
 
         #region Document Serialization
 
+        /// <summary>Performs the to byte array operation.</summary>
+        /// <returns>The value of <c>ToByteArray(false)</c>.</returns>
         public byte[] ToByteArray()
         {
             return ToByteArray(false);
         }
 
+        /// <summary>Performs the to byte array operation.</summary>
+        /// <param name="normalizeWindowsLineEndings">The normalize windows line endings value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
         public byte[] ToByteArray(
             bool normalizeWindowsLineEndings)
         {
@@ -2155,6 +2526,10 @@ namespace Odyssey.Classes.Systems.Editor.Text
             return result;
         }
 
+        /// <summary>Writes document.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: stream.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The stream must be writable..</exception>
         public void WriteDocument(Stream stream)
         {
             if (stream == null)
@@ -2182,11 +2557,16 @@ namespace Odyssey.Classes.Systems.Editor.Text
 
         #region Document Saving
 
+        /// <summary>Saves document.</summary>
+        /// <returns>The value of <c>Save()</c>.</returns>
         public bool SaveDocument()
         {
             return Save();
         }
 
+        /// <summary>Saves the current object.</summary>
+        /// <returns>The value of <c>Save( _editingFilePath, true)</c>.</returns>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No document path has been assigned..</exception>
         public bool Save()
         {
             if (!HasEditingPath)
@@ -2200,11 +2580,21 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 true);
         }
 
+        /// <summary>Saves the current object.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>Save(filePath, true)</c>.</returns>
         public bool Save(string filePath)
         {
             return Save(filePath, true);
         }
 
+        /// <summary>Saves the current object.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced.</param>
+        /// <returns>The value of <c>true</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: A file path is required..</exception>
+        /// <exception cref="DirectoryNotFoundException">An explicit validation or operation check in this member fails.</exception>
+        /// <exception cref="IOException">An explicit check fails: The destination file already exists..</exception>
         public bool Save(
             string filePath,
             bool overwrite)
@@ -2290,11 +2680,18 @@ namespace Odyssey.Classes.Systems.Editor.Text
             return true;
         }
 
+        /// <summary>Saves as.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>Save(filePath, false)</c>.</returns>
         public bool SaveAs(string filePath)
         {
             return Save(filePath, false);
         }
 
+        /// <summary>Saves as.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced.</param>
+        /// <returns>The value of <c>Save(filePath, overwrite)</c>.</returns>
         public bool SaveAs(
             string filePath,
             bool overwrite)
@@ -2302,6 +2699,12 @@ namespace Odyssey.Classes.Systems.Editor.Text
             return Save(filePath, overwrite);
         }
 
+        /// <summary>Saves to directory.</summary>
+        /// <param name="directory">The directory value.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced. The default is false.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: A directory is required..</exception>
+        /// <exception cref="InvalidOperationException">An explicit check fails: The document does not have a filename..</exception>
         public bool SaveToDirectory(
             string directory,
             bool overwrite = false)
@@ -2326,6 +2729,9 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 overwrite);
         }
 
+        /// <summary>Attempts to save.</summary>
+        /// <param name="error">Receives error when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TrySave(out string error)
         {
             try
@@ -2366,6 +2772,9 @@ namespace Odyssey.Classes.Systems.Editor.Text
 
         #region GFF Section Navigation
 
+        /// <summary>Performs the search for section operation.</summary>
+        /// <param name="sectionName">The section name value.</param>
+        /// <returns>The value of <c>FindFirst()</c>.</returns>
         public TextEditorFindResult SearchForSection(
             string sectionName)
         {
@@ -2381,51 +2790,71 @@ namespace Odyssey.Classes.Systems.Editor.Text
             return FindFirst();
         }
 
+        /// <summary>Finds encounter list.</summary>
+        /// <returns>The value of <c>SearchForSection(&quot;Encounter List&quot;)</c>.</returns>
         public TextEditorFindResult FindEncounterList()
         {
             return SearchForSection("Encounter List");
         }
 
+        /// <summary>Finds placeable list.</summary>
+        /// <returns>The value of <c>SearchForSection(&quot;Placeable List&quot;)</c>.</returns>
         public TextEditorFindResult FindPlaceableList()
         {
             return SearchForSection("Placeable List");
         }
 
+        /// <summary>Finds camera list.</summary>
+        /// <returns>The value of <c>SearchForSection(&quot;CameraList&quot;)</c>.</returns>
         public TextEditorFindResult FindCameraList()
         {
             return SearchForSection("CameraList");
         }
 
+        /// <summary>Finds door list.</summary>
+        /// <returns>The value of <c>SearchForSection(&quot;Door List&quot;)</c>.</returns>
         public TextEditorFindResult FindDoorList()
         {
             return SearchForSection("Door List");
         }
 
+        /// <summary>Finds sound list.</summary>
+        /// <returns>The value of <c>SearchForSection(&quot;SoundList&quot;)</c>.</returns>
         public TextEditorFindResult FindSoundList()
         {
             return SearchForSection("SoundList");
         }
 
+        /// <summary>Finds trigger list.</summary>
+        /// <returns>The value of <c>SearchForSection(&quot;TriggerList&quot;)</c>.</returns>
         public TextEditorFindResult FindTriggerList()
         {
             return SearchForSection("TriggerList");
         }
 
+        /// <summary>Finds waypoint list.</summary>
+        /// <returns>The value of <c>SearchForSection(&quot;WaypointList&quot;)</c>.</returns>
         public TextEditorFindResult FindWaypointList()
         {
             return SearchForSection("WaypointList");
         }
 
+        /// <summary>Finds creature list.</summary>
+        /// <returns>The value of <c>SearchForSection(&quot;Creature List&quot;)</c>.</returns>
         public TextEditorFindResult FindCreatureList()
         {
             return SearchForSection("Creature List");
         }
 
+        /// <summary>Finds store list.</summary>
+        /// <returns>The value of <c>SearchForSection(&quot;StoreList&quot;)</c>.</returns>
         public TextEditorFindResult FindStoreList()
         {
             return SearchForSection("StoreList");
         }
 
+        /// <summary>Gets supported sections.</summary>
+        /// <returns>The resulting <c>string[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string[] GetSupportedSections()
         {
             return new string[]
@@ -2446,6 +2875,9 @@ namespace Odyssey.Classes.Systems.Editor.Text
 
         #region Script System Integration
 
+        /// <summary>Configures script compiler.</summary>
+        /// <param name="compiler">The compiler callback.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: compiler.</exception>
         public void ConfigureScriptCompiler(
             Func<string, int, string> compiler)
         {
@@ -2458,11 +2890,15 @@ namespace Odyssey.Classes.Systems.Editor.Text
             _scriptCompiler = compiler;
         }
 
+        /// <summary>Removes script compiler.</summary>
         public void RemoveScriptCompiler()
         {
             _scriptCompiler = null;
         }
 
+        /// <summary>Configures nw script path resolver.</summary>
+        /// <param name="resolver">The resolver callback.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: resolver.</exception>
         public void ConfigureNWScriptPathResolver(
             Func<int, string> resolver)
         {
@@ -2475,11 +2911,16 @@ namespace Odyssey.Classes.Systems.Editor.Text
             _nwScriptPathResolver = resolver;
         }
 
+        /// <summary>Removes nw script path resolver.</summary>
         public void RemoveNWScriptPathResolver()
         {
             _nwScriptPathResolver = null;
         }
 
+        /// <summary>Configures script system.</summary>
+        /// <param name="compiler">The compiler callback.</param>
+        /// <param name="resolver">The resolver callback.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: compiler; resolver.</exception>
         public void ConfigureScriptSystem(
             Func<string, int, string> compiler,
             Func<int, string> resolver)
@@ -2501,16 +2942,21 @@ namespace Odyssey.Classes.Systems.Editor.Text
             _nwScriptPathResolver = resolver;
         }
 
+        /// <summary>Sets kotor1 script target.</summary>
         public void SetKotor1ScriptTarget()
         {
             KotorVersionIndex = 0;
         }
 
+        /// <summary>Sets kotor2 script target.</summary>
         public void SetKotor2ScriptTarget()
         {
             KotorVersionIndex = 1;
         }
 
+        /// <summary>Performs the compile nss operation.</summary>
+        /// <returns>The value of <c>LastCompilerOutput</c>.</returns>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No NSS compiler has been configured.; The script must be saved before compilation.; Only NSS source files can be compiled..</exception>
         public string CompileNSS()
         {
             EnsurePlainText();
@@ -2553,6 +2999,9 @@ namespace Odyssey.Classes.Systems.Editor.Text
             return LastCompilerOutput;
         }
 
+        /// <summary>Performs the compile nss operation.</summary>
+        /// <param name="sourcePath">The source path value.</param>
+        /// <returns>The value of <c>CompileNSS()</c>.</returns>
         public string CompileNSS(string sourcePath)
         {
             Save(sourcePath, true);
@@ -2564,6 +3013,10 @@ namespace Odyssey.Classes.Systems.Editor.Text
 
         #region NWScript Loading
 
+        /// <summary>Gets nw script path.</summary>
+        /// <returns>The value of <c>path</c>.</returns>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No NWScript path resolver has been configured.; The NWScript path resolver returned no path..</exception>
+        /// <exception cref="FileNotFoundException">An explicit check fails: The NWScript definition file was not found..</exception>
         public string GetNWScriptPath()
         {
             EnsureScriptTarget();
@@ -2595,6 +3048,7 @@ namespace Odyssey.Classes.Systems.Editor.Text
             return path;
         }
 
+        /// <summary>Performs the prepare for script editing operation.</summary>
         public void PrepareForScriptEditing()
         {
             EnsurePlainText();
@@ -2604,6 +3058,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
             LoadNWScript(_kotorVersionIndex);
         }
 
+        /// <summary>Loads nw script.</summary>
+        /// <param name="index">The index value.</param>
         public void LoadNWScript(int index)
         {
             KotorVersionIndex = index;
@@ -2612,6 +3068,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 GetNWScriptPath());
         }
 
+        /// <summary>Loads nw script from path.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void LoadNWScriptFromPath(
             string filePath)
         {
@@ -2631,6 +3089,7 @@ namespace Odyssey.Classes.Systems.Editor.Text
             LoadNWScriptSource(source);
         }
 
+        /// <summary>Clears script functions.</summary>
         public void ClearScriptFunctions()
         {
             _functions.Clear();
@@ -2642,6 +3101,9 @@ namespace Odyssey.Classes.Systems.Editor.Text
 
         #region NWScript Declaration Parsing
 
+        /// <summary>Evaluates the IsIdentifierCharacter predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="character">The character value.</param>
+        /// <returns>The value of <c>Char.IsLetterOrDigit(character) || character == '_'</c>.</returns>
         private static bool IsIdentifierCharacter(
             char character)
         {
@@ -2649,6 +3111,10 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 character == '_';
         }
 
+        /// <summary>Attempts to get function name.</summary>
+        /// <param name="declaration">The declaration value.</param>
+        /// <param name="functionName">Receives function name when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static bool TryGetFunctionName(
             string declaration,
             out string functionName)
@@ -2746,6 +3212,9 @@ namespace Odyssey.Classes.Systems.Editor.Text
             return true;
         }
 
+        /// <summary>Loads nw script source.</summary>
+        /// <param name="source">The source value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: source.</exception>
         public void LoadNWScriptSource(string source)
         {
             if (source == null)
@@ -2996,11 +3465,16 @@ namespace Odyssey.Classes.Systems.Editor.Text
 
         #region Script Function Browser
 
+        /// <summary>Gets functions.</summary>
+        /// <returns>The value of <c>_functions.ToArray()</c>.</returns>
         public func[] GetFunctions()
         {
             return _functions.ToArray();
         }
 
+        /// <summary>Performs the filter functions operation.</summary>
+        /// <param name="filterText">The filter text value.</param>
+        /// <returns>The value of <c>results.ToArray()</c>.</returns>
         public func[] FilterFunctions(string filterText)
         {
             filterText =
@@ -3023,11 +3497,16 @@ namespace Odyssey.Classes.Systems.Editor.Text
             return results.ToArray();
         }
 
+        /// <summary>Gets function names.</summary>
+        /// <returns>The value of <c>GetFunctionNames(String.Empty)</c>.</returns>
         public string[] GetFunctionNames()
         {
             return GetFunctionNames(String.Empty);
         }
 
+        /// <summary>Gets function names.</summary>
+        /// <param name="filterText">The filter text value.</param>
+        /// <returns>The value of <c>names</c>.</returns>
         public string[] GetFunctionNames(
             string filterText)
         {
@@ -3045,6 +3524,10 @@ namespace Odyssey.Classes.Systems.Editor.Text
             return names;
         }
 
+        /// <summary>Attempts to get function.</summary>
+        /// <param name="functionName">The function name value.</param>
+        /// <param name="result">Receives result when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TryGetFunction(
             string functionName,
             out func result)
@@ -3067,6 +3550,10 @@ namespace Odyssey.Classes.Systems.Editor.Text
             return false;
         }
 
+        /// <summary>Gets function.</summary>
+        /// <param name="functionName">The function name value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
+        /// <exception cref="KeyNotFoundException">An explicit validation or operation check in this member fails.</exception>
         public func GetFunction(string functionName)
         {
             func result;
@@ -3083,6 +3570,9 @@ namespace Odyssey.Classes.Systems.Editor.Text
             return result;
         }
 
+        /// <summary>Evaluates the ContainsFunction predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="functionName">The function name value.</param>
+        /// <returns>The value of <c>TryGetFunction( functionName, out result)</c>.</returns>
         public bool ContainsFunction(
             string functionName)
         {
@@ -3093,18 +3583,27 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 out result);
         }
 
+        /// <summary>Gets function declaration.</summary>
+        /// <param name="functionName">The function name value.</param>
+        /// <returns>The value of <c>GetFunction(functionName).decl</c>.</returns>
         public string GetFunctionDeclaration(
             string functionName)
         {
             return GetFunction(functionName).decl;
         }
 
+        /// <summary>Gets function comment.</summary>
+        /// <param name="functionName">The function name value.</param>
+        /// <returns>The value of <c>GetFunction(functionName).comment</c>.</returns>
         public string GetFunctionComment(
             string functionName)
         {
             return GetFunction(functionName).comment;
         }
 
+        /// <summary>Gets function definition.</summary>
+        /// <param name="functionName">The function name value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetFunctionDefinition(
             string functionName)
         {
@@ -3121,6 +3620,9 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 function.decl;
         }
 
+        /// <summary>Inserts function.</summary>
+        /// <param name="functionName">The function name value.</param>
+        /// <param name="insertFullDeclaration">The insert full declaration value. The default is false.</param>
         public void InsertFunction(
             string functionName,
             bool insertFullDeclaration = false)
@@ -3138,6 +3640,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
             ReplaceSelection(insertionText);
         }
 
+        /// <summary>Gets selected function definition.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetSelectedFunctionDefinition()
         {
             EnsurePlainText();
@@ -3160,6 +3664,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 function.name);
         }
 
+        /// <summary>Performs the filter functions from selection operation.</summary>
+        /// <returns>The value of <c>FilterFunctions( SelectedText)</c>.</returns>
         public func[] FilterFunctionsFromSelection()
         {
             EnsurePlainText();
@@ -3172,6 +3678,10 @@ namespace Odyssey.Classes.Systems.Editor.Text
 
         #region Document Pagination
 
+        /// <summary>Gets document pages.</summary>
+        /// <param name="linesPerPage">The lines per page value.</param>
+        /// <returns>The value of <c>pages.ToArray()</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: linesPerPage.</exception>
         public string[] GetDocumentPages(
             int linesPerPage)
         {
@@ -3207,6 +3717,10 @@ namespace Odyssey.Classes.Systems.Editor.Text
             return pages.ToArray();
         }
 
+        /// <summary>Gets page count.</summary>
+        /// <param name="linesPerPage">The lines per page value.</param>
+        /// <returns>The value of <c>(int)Math.Ceiling( (double)LineCount / linesPerPage)</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: linesPerPage.</exception>
         public int GetPageCount(int linesPerPage)
         {
             if (linesPerPage < 1)
@@ -3224,6 +3738,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
 
         #region Information
 
+        /// <summary>Gets editor title.</summary>
+        /// <returns>The value of <c>&quot;Text Editor - &quot; + displayName + (IsDirty ? &quot; *&quot; : String.Empty)</c>.</returns>
         public string GetEditorTitle()
         {
             string displayName =
@@ -3236,6 +3752,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 (IsDirty ? " *" : String.Empty);
         }
 
+        /// <summary>Gets position information.</summary>
+        /// <returns>The value of <c>String.Format( &quot;Ln {0}, Col {1}&quot;, CurrentLine, CurrentColumn)</c>.</returns>
         public string GetPositionInformation()
         {
             return String.Format(
@@ -3244,6 +3762,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 CurrentColumn);
         }
 
+        /// <summary>Gets selection information.</summary>
+        /// <returns>The value of <c>String.Format( &quot;Selection: {0}, Length: {1}&quot;, SelectionStart, SelectionLength)</c>.</returns>
         public string GetSelectionInformation()
         {
             return String.Format(
@@ -3252,6 +3772,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 SelectionLength);
         }
 
+        /// <summary>Gets document statistics.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetDocumentStatistics()
         {
             StringBuilder builder =
@@ -3276,6 +3798,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
             return builder.ToString();
         }
 
+        /// <summary>Gets status.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetStatus()
         {
             return String.Format(
@@ -3293,6 +3817,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 GameName);
         }
 
+        /// <summary>Gets script information.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetScriptInformation()
         {
             StringBuilder builder =
@@ -3322,6 +3848,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
             return builder.ToString();
         }
 
+        /// <summary>Gets information.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetInformation()
         {
             StringBuilder builder =
@@ -3375,6 +3903,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
             return builder.ToString();
         }
 
+        /// <summary>Exports information.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void ExportInformation(string filePath)
         {
             File.WriteAllText(
@@ -3383,6 +3913,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 new UTF8Encoding(false));
         }
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>_text</c>.</returns>
         public override string ToString()
         {
             return _text;
@@ -3392,27 +3924,35 @@ namespace Odyssey.Classes.Systems.Editor.Text
 
         #region Supporting Structures
 
+        /// <summary>Provides func functionality in the Odyssey.Classes.Systems.Editor.Text namespace.</summary>
         public struct func
         {
+            /// <summary>Stores the comment.</summary>
             public string comment;
+            /// <summary>Stores the decl.</summary>
             public string decl;
+            /// <summary>Stores the name.</summary>
             public string name;
 
+            /// <summary>Gets the name.</summary>
             public string Name
             {
                 get { return name ?? String.Empty; }
             }
 
+            /// <summary>Gets the declaration.</summary>
             public string Declaration
             {
                 get { return decl ?? String.Empty; }
             }
 
+            /// <summary>Gets the comment.</summary>
             public string Comment
             {
                 get { return comment ?? String.Empty; }
             }
 
+            /// <summary>Gets whether the valid condition holds. Detailed conditions are not yet documented.</summary>
             public bool IsValid
             {
                 get
@@ -3422,6 +3962,8 @@ namespace Odyssey.Classes.Systems.Editor.Text
                 }
             }
 
+            /// <summary>Returns the text representation of this object.</summary>
+            /// <returns>The value of <c>Name</c>.</returns>
             public override string ToString()
             {
                 return Name;

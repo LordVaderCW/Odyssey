@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: ModuleEditorProjectOptions.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 
 namespace Odyssey.Classes.Systems.ModuleSystem
 {
@@ -133,6 +141,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Creates an independent copy of the current configuration.
         /// </summary>
+        /// <returns>The value of <c>(ModuleEditorProjectOptions)MemberwiseClone()</c>.</returns>
         public ModuleEditorProjectOptions Clone()
         {
             return (ModuleEditorProjectOptions)MemberwiseClone();

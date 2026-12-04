@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsProject.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Xml.Serialization;
@@ -15,21 +23,31 @@ namespace Odyssey.Classes.Systems.ModuleSystem
     {
         #region Constants
 
+        /// <summary>Stores the game unspecified.</summary>
         public const int GameUnspecified = -1;
+        /// <summary>Stores the game kotor.</summary>
         public const int GameKotor = 0;
+        /// <summary>Stores the game kotor2.</summary>
         public const int GameKotor2 = 1;
 
+        /// <summary>Stores the operation success.</summary>
         public const int OperationSuccess = 0;
+        /// <summary>Stores the operation failed.</summary>
         public const int OperationFailed = -1;
 
         #endregion
 
         #region Private Fields
 
+        /// <summary>Stores the override files.</summary>
         private ArrayList m_OverrideFiles;
+        /// <summary>Stores the modules.</summary>
         private ArrayList m_Modules;
+        /// <summary>Stores the lips modules.</summary>
         private ArrayList m_LipsModules;
+        /// <summary>Stores the stream waves files.</summary>
         private ArrayList m_StreamWavesFiles;
+        /// <summary>Stores the stream waves modules.</summary>
         private ArrayList m_StreamWavesModules;
 
         #endregion
@@ -58,6 +76,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Initializes a named modification project.
         /// </summary>
+        /// <param name="projectName">The project name value.</param>
         public clsProject(string projectName)
             : this()
         {
@@ -69,6 +88,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Initializes a named project targeting a specified game.
         /// </summary>
+        /// <param name="projectName">The project name value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsProject(
             string projectName,
             int kotorVersionIndex)
@@ -236,36 +257,42 @@ namespace Odyssey.Classes.Systems.ModuleSystem
 
         #region Resource Statistics
 
+        /// <summary>Gets the module count.</summary>
         [XmlIgnore]
         public int ModuleCount
         {
             get { return m_Modules.Count; }
         }
 
+        /// <summary>Gets the lips module count.</summary>
         [XmlIgnore]
         public int LipsModuleCount
         {
             get { return m_LipsModules.Count; }
         }
 
+        /// <summary>Gets the stream waves module count.</summary>
         [XmlIgnore]
         public int StreamWavesModuleCount
         {
             get { return m_StreamWavesModules.Count; }
         }
 
+        /// <summary>Gets the override file count.</summary>
         [XmlIgnore]
         public int OverrideFileCount
         {
             get { return m_OverrideFiles.Count; }
         }
 
+        /// <summary>Gets the stream waves file count.</summary>
         [XmlIgnore]
         public int StreamWavesFileCount
         {
             get { return m_StreamWavesFiles.Count; }
         }
 
+        /// <summary>Gets the total module count.</summary>
         [XmlIgnore]
         public int TotalModuleCount
         {
@@ -294,6 +321,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
             }
         }
 
+        /// <summary>Gets whether the empty condition holds. Detailed conditions are not yet documented.</summary>
         [XmlIgnore]
         public bool IsEmpty
         {
@@ -339,6 +367,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Returns the index of a named module.
         /// </summary>
+        /// <param name="moduleName">The module name value.</param>
+        /// <returns>The value of <c>FindModuleIndex( m_Modules, moduleName)</c>.</returns>
         public int GetModuleIndex(string moduleName)
         {
             return FindModuleIndex(
@@ -349,6 +379,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Returns a module at the specified index.
         /// </summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>GetModuleEntry(m_Modules, index)</c>.</returns>
         public ModuleFileEntry GetModule(int index)
         {
             return GetModuleEntry(m_Modules, index);
@@ -357,6 +389,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Returns a named module or null when not found.
         /// </summary>
+        /// <param name="moduleName">The module name value.</param>
+        /// <returns>The value of <c>GetModuleEntry( m_Modules, GetModuleIndex(moduleName))</c>.</returns>
         public ModuleFileEntry GetModule(string moduleName)
         {
             return GetModuleEntry(
@@ -364,11 +398,17 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 GetModuleIndex(moduleName));
         }
 
+        /// <summary>Evaluates the ContainsModule predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="moduleName">The module name value.</param>
+        /// <returns>The value of <c>GetModuleIndex(moduleName) &gt;= 0</c>.</returns>
         public bool ContainsModule(string moduleName)
         {
             return GetModuleIndex(moduleName) >= 0;
         }
 
+        /// <summary>Adds module.</summary>
+        /// <param name="name">The name value.</param>
+        /// <returns>The value of <c>AddModuleEntry( m_Modules, name)</c>.</returns>
         public int AddModule(string name)
         {
             return AddModuleEntry(
@@ -376,6 +416,9 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 name);
         }
 
+        /// <summary>Adds module.</summary>
+        /// <param name="module">The module value.</param>
+        /// <returns>The value of <c>AddModuleEntry( m_Modules, module)</c>.</returns>
         public int AddModule(ModuleFileEntry module)
         {
             return AddModuleEntry(
@@ -383,6 +426,10 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 module);
         }
 
+        /// <summary>Adds module file.</summary>
+        /// <param name="moduleName">The module name value.</param>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>AddFileToModule( m_Modules, moduleName, filePath)</c>.</returns>
         public int AddModuleFile(
             string moduleName,
             string filePath)
@@ -393,6 +440,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 filePath);
         }
 
+        /// <summary>Removes module.</summary>
+        /// <param name="moduleName">The module name value.</param>
         public void RemoveModule(string moduleName)
         {
             RemoveModuleEntry(
@@ -400,11 +449,14 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 moduleName);
         }
 
+        /// <summary>Removes all modules.</summary>
         public void RemoveAllModules()
         {
             m_Modules.Clear();
         }
 
+        /// <summary>Removes all module files.</summary>
+        /// <param name="moduleName">The module name value.</param>
         public void RemoveAllModuleFiles(string moduleName)
         {
             ClearModuleFiles(
@@ -412,11 +464,16 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 moduleName);
         }
 
+        /// <summary>Gets module names.</summary>
+        /// <returns>The value of <c>GetModuleNameList(m_Modules)</c>.</returns>
         public ArrayList GetModuleNames()
         {
             return GetModuleNameList(m_Modules);
         }
 
+        /// <summary>Gets module files.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>GetModuleFileCollection( m_Modules, index)</c>.</returns>
         public ArrayList GetModuleFiles(int index)
         {
             return GetModuleFileCollection(
@@ -424,12 +481,19 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 index);
         }
 
+        /// <summary>Gets module files.</summary>
+        /// <param name="moduleName">The module name value.</param>
+        /// <returns>The value of <c>GetModuleFiles( GetModuleIndex(moduleName))</c>.</returns>
         public ArrayList GetModuleFiles(string moduleName)
         {
             return GetModuleFiles(
                 GetModuleIndex(moduleName));
         }
 
+        /// <summary>Removes module file.</summary>
+        /// <param name="moduleName">The module name value.</param>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>RemoveFileFromModule( m_Modules, moduleName, filePath)</c>.</returns>
         public int RemoveModuleFile(
             string moduleName,
             string filePath)
@@ -443,6 +507,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Returns a strongly typed list of standard modules.
         /// </summary>
+        /// <returns>The value of <c>GetTypedModuleList(m_Modules)</c>.</returns>
         public List<ModuleFileEntry> GetModules()
         {
             return GetTypedModuleList(m_Modules);
@@ -455,6 +520,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Adds an override resource and returns its collection index.
         /// </summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>AddStandaloneFile( m_OverrideFiles, filePath)</c>.</returns>
         public int AddOverrideFile(string filePath)
         {
             return AddStandaloneFile(
@@ -462,6 +529,9 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 filePath);
         }
 
+        /// <summary>Gets override file index.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>FindFileIndex( m_OverrideFiles, filePath)</c>.</returns>
         public int GetOverrideFileIndex(string filePath)
         {
             return FindFileIndex(
@@ -469,11 +539,17 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 filePath);
         }
 
+        /// <summary>Evaluates the ContainsOverrideFile predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>GetOverrideFileIndex(filePath) &gt;= 0</c>.</returns>
         public bool ContainsOverrideFile(string filePath)
         {
             return GetOverrideFileIndex(filePath) >= 0;
         }
 
+        /// <summary>Removes override file.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>RemoveStandaloneFile( m_OverrideFiles, filePath)</c>.</returns>
         public int RemoveOverrideFile(string filePath)
         {
             return RemoveStandaloneFile(
@@ -481,11 +557,14 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 filePath);
         }
 
+        /// <summary>Removes all override files.</summary>
         public void RemoveAllOverrideFiles()
         {
             m_OverrideFiles.Clear();
         }
 
+        /// <summary>Gets override file array.</summary>
+        /// <returns>The value of <c>GetTypedFileList( m_OverrideFiles).ToArray()</c>.</returns>
         public string[] GetOverrideFileArray()
         {
             return GetTypedFileList(
@@ -496,6 +575,9 @@ namespace Odyssey.Classes.Systems.ModuleSystem
 
         #region Lip-Sync Module Management
 
+        /// <summary>Gets lips module index.</summary>
+        /// <param name="moduleName">The module name value.</param>
+        /// <returns>The value of <c>FindModuleIndex( m_LipsModules, moduleName)</c>.</returns>
         public int GetLipsModuleIndex(string moduleName)
         {
             return FindModuleIndex(
@@ -503,6 +585,9 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 moduleName);
         }
 
+        /// <summary>Gets lips module.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>GetModuleEntry( m_LipsModules, index)</c>.</returns>
         public ModuleFileEntry GetLipsModule(int index)
         {
             return GetModuleEntry(
@@ -510,17 +595,26 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 index);
         }
 
+        /// <summary>Gets lips module.</summary>
+        /// <param name="moduleName">The module name value.</param>
+        /// <returns>The value of <c>GetLipsModule( GetLipsModuleIndex(moduleName))</c>.</returns>
         public ModuleFileEntry GetLipsModule(string moduleName)
         {
             return GetLipsModule(
                 GetLipsModuleIndex(moduleName));
         }
 
+        /// <summary>Evaluates the ContainsLipsModule predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="moduleName">The module name value.</param>
+        /// <returns>The value of <c>GetLipsModuleIndex(moduleName) &gt;= 0</c>.</returns>
         public bool ContainsLipsModule(string moduleName)
         {
             return GetLipsModuleIndex(moduleName) >= 0;
         }
 
+        /// <summary>Adds lips module.</summary>
+        /// <param name="name">The name value.</param>
+        /// <returns>The value of <c>AddModuleEntry( m_LipsModules, name)</c>.</returns>
         public int AddLipsModule(string name)
         {
             return AddModuleEntry(
@@ -528,6 +622,9 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 name);
         }
 
+        /// <summary>Adds lips module.</summary>
+        /// <param name="module">The module value.</param>
+        /// <returns>The value of <c>AddModuleEntry( m_LipsModules, module)</c>.</returns>
         public int AddLipsModule(ModuleFileEntry module)
         {
             return AddModuleEntry(
@@ -535,6 +632,10 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 module);
         }
 
+        /// <summary>Adds lips module file.</summary>
+        /// <param name="moduleName">The module name value.</param>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>AddFileToModule( m_LipsModules, moduleName, filePath)</c>.</returns>
         public int AddLipsModuleFile(
             string moduleName,
             string filePath)
@@ -545,6 +646,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 filePath);
         }
 
+        /// <summary>Removes lips module.</summary>
+        /// <param name="moduleName">The module name value.</param>
         public void RemoveLipsModule(string moduleName)
         {
             RemoveModuleEntry(
@@ -552,11 +655,14 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 moduleName);
         }
 
+        /// <summary>Removes all lips modules.</summary>
         public void RemoveAllLipsModules()
         {
             m_LipsModules.Clear();
         }
 
+        /// <summary>Removes all lips module files.</summary>
+        /// <param name="moduleName">The module name value.</param>
         public void RemoveAllLipsModuleFiles(
             string moduleName)
         {
@@ -565,11 +671,16 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 moduleName);
         }
 
+        /// <summary>Gets lips module names.</summary>
+        /// <returns>The value of <c>GetModuleNameList(m_LipsModules)</c>.</returns>
         public ArrayList GetLipsModuleNames()
         {
             return GetModuleNameList(m_LipsModules);
         }
 
+        /// <summary>Gets lips module files.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>GetModuleFileCollection( m_LipsModules, index)</c>.</returns>
         public ArrayList GetLipsModuleFiles(int index)
         {
             return GetModuleFileCollection(
@@ -577,6 +688,9 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 index);
         }
 
+        /// <summary>Gets lips module files.</summary>
+        /// <param name="moduleName">The module name value.</param>
+        /// <returns>The value of <c>GetLipsModuleFiles( GetLipsModuleIndex(moduleName))</c>.</returns>
         public ArrayList GetLipsModuleFiles(
             string moduleName)
         {
@@ -584,6 +698,10 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 GetLipsModuleIndex(moduleName));
         }
 
+        /// <summary>Removes lips module file.</summary>
+        /// <param name="moduleName">The module name value.</param>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>RemoveFileFromModule( m_LipsModules, moduleName, filePath)</c>.</returns>
         public int RemoveLipsModuleFile(
             string moduleName,
             string filePath)
@@ -594,6 +712,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 filePath);
         }
 
+        /// <summary>Gets lips modules.</summary>
+        /// <returns>The value of <c>GetTypedModuleList(m_LipsModules)</c>.</returns>
         public List<ModuleFileEntry> GetLipsModules()
         {
             return GetTypedModuleList(m_LipsModules);
@@ -603,6 +723,9 @@ namespace Odyssey.Classes.Systems.ModuleSystem
 
         #region Streamed Audio Module Management
 
+        /// <summary>Gets stream waves module index.</summary>
+        /// <param name="moduleName">The module name value.</param>
+        /// <returns>The value of <c>FindModuleIndex( m_StreamWavesModules, moduleName)</c>.</returns>
         public int GetStreamWavesModuleIndex(
             string moduleName)
         {
@@ -611,6 +734,9 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 moduleName);
         }
 
+        /// <summary>Gets stream waves module.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>GetModuleEntry( m_StreamWavesModules, index)</c>.</returns>
         public ModuleFileEntry GetStreamWavesModule(
             int index)
         {
@@ -619,6 +745,9 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 index);
         }
 
+        /// <summary>Gets stream waves module.</summary>
+        /// <param name="moduleName">The module name value.</param>
+        /// <returns>The value of <c>GetStreamWavesModule( GetStreamWavesModuleIndex(moduleName))</c>.</returns>
         public ModuleFileEntry GetStreamWavesModule(
             string moduleName)
         {
@@ -626,12 +755,18 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 GetStreamWavesModuleIndex(moduleName));
         }
 
+        /// <summary>Evaluates the ContainsStreamWavesModule predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="moduleName">The module name value.</param>
+        /// <returns>The value of <c>GetStreamWavesModuleIndex(moduleName) &gt;= 0</c>.</returns>
         public bool ContainsStreamWavesModule(
             string moduleName)
         {
             return GetStreamWavesModuleIndex(moduleName) >= 0;
         }
 
+        /// <summary>Adds stream waves module.</summary>
+        /// <param name="name">The name value.</param>
+        /// <returns>The value of <c>AddModuleEntry( m_StreamWavesModules, name)</c>.</returns>
         public int AddStreamWavesModule(string name)
         {
             return AddModuleEntry(
@@ -639,6 +774,9 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 name);
         }
 
+        /// <summary>Adds stream waves module.</summary>
+        /// <param name="module">The module value.</param>
+        /// <returns>The value of <c>AddModuleEntry( m_StreamWavesModules, module)</c>.</returns>
         public int AddStreamWavesModule(
             ModuleFileEntry module)
         {
@@ -647,6 +785,10 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 module);
         }
 
+        /// <summary>Adds stream waves module file.</summary>
+        /// <param name="moduleName">The module name value.</param>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>AddFileToModule( m_StreamWavesModules, moduleName, filePath)</c>.</returns>
         public int AddStreamWavesModuleFile(
             string moduleName,
             string filePath)
@@ -657,6 +799,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 filePath);
         }
 
+        /// <summary>Removes stream waves module.</summary>
+        /// <param name="moduleName">The module name value.</param>
         public void RemoveStreamWavesModule(
             string moduleName)
         {
@@ -665,11 +809,14 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 moduleName);
         }
 
+        /// <summary>Removes all stream waves modules.</summary>
         public void RemoveAllStreamWavesModules()
         {
             m_StreamWavesModules.Clear();
         }
 
+        /// <summary>Removes all stream waves module files.</summary>
+        /// <param name="moduleName">The module name value.</param>
         public void RemoveAllStreamWavesModuleFiles(
             string moduleName)
         {
@@ -678,12 +825,17 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 moduleName);
         }
 
+        /// <summary>Gets stream waves module names.</summary>
+        /// <returns>The value of <c>GetModuleNameList( m_StreamWavesModules)</c>.</returns>
         public ArrayList GetStreamWavesModuleNames()
         {
             return GetModuleNameList(
                 m_StreamWavesModules);
         }
 
+        /// <summary>Gets stream waves module files.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>GetModuleFileCollection( m_StreamWavesModules, index)</c>.</returns>
         public ArrayList GetStreamWavesModuleFiles(
             int index)
         {
@@ -692,6 +844,9 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 index);
         }
 
+        /// <summary>Gets stream waves module files.</summary>
+        /// <param name="moduleName">The module name value.</param>
+        /// <returns>The value of <c>GetStreamWavesModuleFiles( GetStreamWavesModuleIndex(moduleName))</c>.</returns>
         public ArrayList GetStreamWavesModuleFiles(
             string moduleName)
         {
@@ -699,6 +854,10 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 GetStreamWavesModuleIndex(moduleName));
         }
 
+        /// <summary>Removes stream waves module file.</summary>
+        /// <param name="moduleName">The module name value.</param>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>RemoveFileFromModule( m_StreamWavesModules, moduleName, filePath)</c>.</returns>
         public int RemoveStreamWavesModuleFile(
             string moduleName,
             string filePath)
@@ -709,6 +868,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 filePath);
         }
 
+        /// <summary>Gets stream waves modules.</summary>
+        /// <returns>The value of <c>GetTypedModuleList( m_StreamWavesModules)</c>.</returns>
         public List<ModuleFileEntry> GetStreamWavesModules()
         {
             return GetTypedModuleList(
@@ -719,6 +880,9 @@ namespace Odyssey.Classes.Systems.ModuleSystem
 
         #region Standalone Streamed Audio Management
 
+        /// <summary>Adds stream waves file.</summary>
+        /// <param name="name">The name value.</param>
+        /// <returns>The value of <c>AddStandaloneFile( m_StreamWavesFiles, name)</c>.</returns>
         public int AddStreamWavesFile(string name)
         {
             return AddStandaloneFile(
@@ -726,6 +890,9 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 name);
         }
 
+        /// <summary>Gets stream waves file index.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>FindFileIndex( m_StreamWavesFiles, filePath)</c>.</returns>
         public int GetStreamWavesFileIndex(string filePath)
         {
             return FindFileIndex(
@@ -733,11 +900,17 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 filePath);
         }
 
+        /// <summary>Evaluates the ContainsStreamWavesFile predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>GetStreamWavesFileIndex(filePath) &gt;= 0</c>.</returns>
         public bool ContainsStreamWavesFile(string filePath)
         {
             return GetStreamWavesFileIndex(filePath) >= 0;
         }
 
+        /// <summary>Removes stream waves file.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>RemoveStandaloneFile( m_StreamWavesFiles, filePath)</c>.</returns>
         public int RemoveStreamWavesFile(string filePath)
         {
             return RemoveStandaloneFile(
@@ -745,11 +918,14 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 filePath);
         }
 
+        /// <summary>Removes all stream waves files.</summary>
         public void RemoveAllStreamWavesFiles()
         {
             m_StreamWavesFiles.Clear();
         }
 
+        /// <summary>Gets stream waves file array.</summary>
+        /// <returns>The value of <c>GetTypedFileList( m_StreamWavesFiles).ToArray()</c>.</returns>
         public string[] GetStreamWavesFileArray()
         {
             return GetTypedFileList(
@@ -777,6 +953,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// Returns every resource reference contained in the project.
         /// Duplicate references are preserved.
         /// </summary>
+        /// <returns>The value of <c>files</c>.</returns>
         public List<string> GetAllResourceFiles()
         {
             List<string> files = new List<string>();
@@ -797,6 +974,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Returns every distinct resource reference.
         /// </summary>
+        /// <returns>The value of <c>result</c>.</returns>
         public List<string> GetUniqueResourceFiles()
         {
             HashSet<string> knownFiles =
@@ -820,6 +998,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// Creates an independent copy of the entire project,
         /// including its module and resource collections.
         /// </summary>
+        /// <returns>The value of <c>result</c>.</returns>
         public clsProject Clone()
         {
             clsProject result = new clsProject();
@@ -850,6 +1029,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Returns a descriptive representation of the project.
         /// </summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public override string ToString()
         {
             return string.Format(
@@ -867,6 +1047,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Determines whether a game index is supported.
         /// </summary>
+        /// <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
+        /// <returns>The value of <c>gameIndex == GameUnspecified || gameIndex == GameKotor || gameIndex == GameKotor2</c>.</returns>
         public static bool IsValidGameIndex(int gameIndex)
         {
             return gameIndex == GameUnspecified ||
@@ -878,6 +1060,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// Validates the project's configuration and resource collections.
         /// Returns a collection of validation errors.
         /// </summary>
+        /// <returns>The value of <c>errors</c>.</returns>
         public List<string> Validate()
         {
             List<string> errors = new List<string>();
@@ -936,6 +1119,10 @@ namespace Odyssey.Classes.Systems.ModuleSystem
 
         #region Internal Module Collection Operations
 
+        /// <summary>Finds module index.</summary>
+        /// <param name="modules">The modules value.</param>
+        /// <param name="moduleName">The module name value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static int FindModuleIndex(
             ArrayList modules,
             string moduleName)
@@ -964,6 +1151,10 @@ namespace Odyssey.Classes.Systems.ModuleSystem
             return -1;
         }
 
+        /// <summary>Gets module entry.</summary>
+        /// <param name="modules">The modules value.</param>
+        /// <param name="index">The index value.</param>
+        /// <returns>The resulting <c>ModuleFileEntry</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static ModuleFileEntry GetModuleEntry(
             ArrayList modules,
             int index)
@@ -976,6 +1167,10 @@ namespace Odyssey.Classes.Systems.ModuleSystem
             return RequireModule(modules[index]);
         }
 
+        /// <summary>Adds module entry.</summary>
+        /// <param name="modules">The modules value.</param>
+        /// <param name="moduleName">The module name value.</param>
+        /// <returns>The value of <c>AddModuleEntry( modules, new ModuleFileEntry(moduleName))</c>.</returns>
         private static int AddModuleEntry(
             ArrayList modules,
             string moduleName)
@@ -987,6 +1182,11 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 new ModuleFileEntry(moduleName));
         }
 
+        /// <summary>Adds module entry.</summary>
+        /// <param name="modules">The modules value.</param>
+        /// <param name="module">The module value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: module.</exception>
         private static int AddModuleEntry(
             ArrayList modules,
             ModuleFileEntry module)
@@ -1012,6 +1212,9 @@ namespace Odyssey.Classes.Systems.ModuleSystem
             return modules.Add(module);
         }
 
+        /// <summary>Removes module entry.</summary>
+        /// <param name="modules">The modules value.</param>
+        /// <param name="moduleName">The module name value.</param>
         private static void RemoveModuleEntry(
             ArrayList modules,
             string moduleName)
@@ -1026,6 +1229,11 @@ namespace Odyssey.Classes.Systems.ModuleSystem
             }
         }
 
+        /// <summary>Adds file to module.</summary>
+        /// <param name="modules">The modules value.</param>
+        /// <param name="moduleName">The module name value.</param>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static int AddFileToModule(
             ArrayList modules,
             string moduleName,
@@ -1045,6 +1253,11 @@ namespace Odyssey.Classes.Systems.ModuleSystem
             return OperationSuccess;
         }
 
+        /// <summary>Removes file from module.</summary>
+        /// <param name="modules">The modules value.</param>
+        /// <param name="moduleName">The module name value.</param>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static int RemoveFileFromModule(
             ArrayList modules,
             string moduleName,
@@ -1064,6 +1277,9 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 : OperationFailed;
         }
 
+        /// <summary>Clears module files.</summary>
+        /// <param name="modules">The modules value.</param>
+        /// <param name="moduleName">The module name value.</param>
         private static void ClearModuleFiles(
             ArrayList modules,
             string moduleName)
@@ -1078,6 +1294,10 @@ namespace Odyssey.Classes.Systems.ModuleSystem
             }
         }
 
+        /// <summary>Gets module file collection.</summary>
+        /// <param name="modules">The modules value.</param>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>module != null ? module.ModuleFiles : null</c>.</returns>
         private static ArrayList GetModuleFileCollection(
             ArrayList modules,
             int index)
@@ -1090,6 +1310,9 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                 : null;
         }
 
+        /// <summary>Gets module name list.</summary>
+        /// <param name="modules">The modules value.</param>
+        /// <returns>The value of <c>names</c>.</returns>
         private static ArrayList GetModuleNameList(
             ArrayList modules)
         {
@@ -1105,6 +1328,9 @@ namespace Odyssey.Classes.Systems.ModuleSystem
             return names;
         }
 
+        /// <summary>Gets typed module list.</summary>
+        /// <param name="modules">The modules value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
         private static List<ModuleFileEntry> GetTypedModuleList(
             ArrayList modules)
         {
@@ -1120,6 +1346,9 @@ namespace Odyssey.Classes.Systems.ModuleSystem
             return result;
         }
 
+        /// <summary>Clones module collection.</summary>
+        /// <param name="modules">The modules value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
         private static ArrayList CloneModuleCollection(
             ArrayList modules)
         {
@@ -1135,6 +1364,9 @@ namespace Odyssey.Classes.Systems.ModuleSystem
             return result;
         }
 
+        /// <summary>Performs the count module resources operation.</summary>
+        /// <param name="modules">The modules value.</param>
+        /// <returns>The value of <c>count</c>.</returns>
         private static int CountModuleResources(
             ArrayList modules)
         {
@@ -1148,6 +1380,9 @@ namespace Odyssey.Classes.Systems.ModuleSystem
             return count;
         }
 
+        /// <summary>Appends module resources.</summary>
+        /// <param name="destination">The destination value.</param>
+        /// <param name="modules">The modules value.</param>
         private static void AppendModuleResources(
             List<string> destination,
             ArrayList modules)
@@ -1163,6 +1398,10 @@ namespace Odyssey.Classes.Systems.ModuleSystem
 
         #region Internal File Collection Operations
 
+        /// <summary>Finds file index.</summary>
+        /// <param name="files">The files value.</param>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static int FindFileIndex(
             ArrayList files,
             string filePath)
@@ -1191,6 +1430,10 @@ namespace Odyssey.Classes.Systems.ModuleSystem
             return -1;
         }
 
+        /// <summary>Adds standalone file.</summary>
+        /// <param name="files">The files value.</param>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static int AddStandaloneFile(
             ArrayList files,
             string filePath)
@@ -1209,6 +1452,10 @@ namespace Odyssey.Classes.Systems.ModuleSystem
             return files.Add(filePath);
         }
 
+        /// <summary>Removes standalone file.</summary>
+        /// <param name="files">The files value.</param>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static int RemoveStandaloneFile(
             ArrayList files,
             string filePath)
@@ -1227,6 +1474,9 @@ namespace Odyssey.Classes.Systems.ModuleSystem
             return OperationSuccess;
         }
 
+        /// <summary>Gets typed file list.</summary>
+        /// <param name="files">The files value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
         private static List<string> GetTypedFileList(
             ArrayList files)
         {
@@ -1241,6 +1491,9 @@ namespace Odyssey.Classes.Systems.ModuleSystem
             return result;
         }
 
+        /// <summary>Creates file hash table.</summary>
+        /// <param name="files">The files value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
         private static Hashtable CreateFileHashTable(
             ArrayList files)
         {
@@ -1267,6 +1520,10 @@ namespace Odyssey.Classes.Systems.ModuleSystem
 
         #region Internal Validation
 
+        /// <summary>Validates name.</summary>
+        /// <param name="value">The value value.</param>
+        /// <param name="parameterName">The parameter name value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A non-empty value must be specified..</exception>
         private static void ValidateName(
             string value,
             string parameterName)
@@ -1279,6 +1536,10 @@ namespace Odyssey.Classes.Systems.ModuleSystem
             }
         }
 
+        /// <summary>Performs the require module operation.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The value of <c>module</c>.</returns>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         private static ModuleFileEntry RequireModule(
             object value)
         {
@@ -1295,6 +1556,10 @@ namespace Odyssey.Classes.Systems.ModuleSystem
             return module;
         }
 
+        /// <summary>Performs the require file name operation.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The value of <c>filePath</c>.</returns>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         private static string RequireFileName(
             object value)
         {
@@ -1310,6 +1575,10 @@ namespace Odyssey.Classes.Systems.ModuleSystem
             return filePath;
         }
 
+        /// <summary>Validates file collection.</summary>
+        /// <param name="files">The files value.</param>
+        /// <param name="collectionName">The collection name value.</param>
+        /// <param name="errors">The errors value.</param>
         private static void ValidateFileCollection(
             ArrayList files,
             string collectionName,
@@ -1347,6 +1616,10 @@ namespace Odyssey.Classes.Systems.ModuleSystem
             }
         }
 
+        /// <summary>Validates module collection.</summary>
+        /// <param name="modules">The modules value.</param>
+        /// <param name="collectionName">The collection name value.</param>
+        /// <param name="errors">The errors value.</param>
         private static void ValidateModuleCollection(
             ArrayList modules,
             string collectionName,

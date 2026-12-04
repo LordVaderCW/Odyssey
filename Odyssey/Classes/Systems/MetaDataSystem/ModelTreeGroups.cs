@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: ModelTreeGroups.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections.Generic;
 
 namespace Odyssey.Classes.Systems.MetaDataSystem
@@ -13,14 +21,18 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
     {
         #region Constants
 
+        /// <summary>Stores the group prefix.</summary>
         private const string GroupPrefix = "mdl-group:";
 
+        /// <summary>Stores the map group prefix.</summary>
         private const string MapGroupPrefix = "mdl-group:Maps/";
 
+        /// <summary>Stores the category description.</summary>
         private const string CategoryDescription =
             "Model naming group. Individual models retain " +
             "their original archive identity.";
 
+        /// <summary>Stores the map description.</summary>
         private const string MapDescription =
             "Map models grouped by location and level.";
 
@@ -35,6 +47,9 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
         /// Non-model resources and resources belonging
         /// to other games are excluded.
         /// </summary>
+        /// <param name="resources">The resources value.</param>
+        /// <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
+        /// <returns>The value of <c>Apply( resources, gameIndex, false)</c>.</returns>
         public static ModelResourceGroup Apply(
             IEnumerable<ModelResourceEntry> resources,
             int gameIndex)
@@ -49,6 +64,10 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
         /// Builds a model hierarchy with optional
         /// restriction to BIFF archive resources.
         /// </summary>
+        /// <param name="resources">The resources value.</param>
+        /// <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
+        /// <param name="biffOnly">The biff only value.</param>
+        /// <returns>The value of <c>root</c>.</returns>
         public static ModelResourceGroup Apply(
             IEnumerable<ModelResourceEntry> resources,
             int gameIndex,
@@ -158,6 +177,10 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
 
         #region Map Grouping
 
+        /// <summary>Adds map levels.</summary>
+        /// <param name="maps">The maps value.</param>
+        /// <param name="resources">The resources value.</param>
+        /// <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
         private static void AddMapLevels(
             ModelResourceGroup maps,
             List<ModelResourceEntry> resources,
@@ -248,6 +271,11 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
             }
         }
 
+        /// <summary>Performs the map folder operation.</summary>
+        /// <param name="title">The title value.</param>
+        /// <param name="identity">The identity value.</param>
+        /// <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
+        /// <returns>The resulting <c>ModelResourceGroup</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static ModelResourceGroup MapFolder(
             string title,
             string identity,
@@ -268,6 +296,8 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
         /// Retrieves all resources contained within a
         /// group and its descendant groups.
         /// </summary>
+        /// <param name="group">The group value.</param>
+        /// <returns>The value of <c>group.GetAllResources()</c>.</returns>
         public static List<ModelResourceEntry> ResourceLeaves(
             ModelResourceGroup group)
         {
@@ -282,6 +312,9 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
         /// <summary>
         /// Retrieves all resources in a specified category.
         /// </summary>
+        /// <param name="root">The root value.</param>
+        /// <param name="category">The category value.</param>
+        /// <returns>The resulting <c>List&lt;ModelResourceEntry&gt;</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static List<ModelResourceEntry> GetCategoryResources(
             ModelResourceGroup root,
             string category)
@@ -304,6 +337,9 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
         /// <summary>
         /// Retrieves all map resources from a location.
         /// </summary>
+        /// <param name="root">The root value.</param>
+        /// <param name="location">The location value.</param>
+        /// <returns>The resulting <c>List&lt;ModelResourceEntry&gt;</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static List<ModelResourceEntry> GetLocationResources(
             ModelResourceGroup root,
             string location)
@@ -335,6 +371,9 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
         /// Retrieves resources belonging to a canonical
         /// area-family identifier.
         /// </summary>
+        /// <param name="root">The root value.</param>
+        /// <param name="areaIdentifier">The area identifier value.</param>
+        /// <returns>The resulting <c>List&lt;ModelResourceEntry&gt;</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static List<ModelResourceEntry> GetAreaResources(
             ModelResourceGroup root,
             string areaIdentifier)
@@ -387,6 +426,8 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
         ///
         /// Replaces graphical parent-node traversal.
         /// </summary>
+        /// <param name="resource">The resource value.</param>
+        /// <returns>The value of <c>resource.ArchivePath</c>.</returns>
         public static string FindArchive(
             ModelResourceEntry resource)
         {
@@ -398,6 +439,10 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
             return resource.ArchivePath;
         }
 
+        /// <summary>Gets archive type.</summary>
+        /// <param name="resource">The resource value.</param>
+        /// <returns>The value of <c>resource.ArchiveType</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: resource.</exception>
         public static string GetArchiveType(
             ModelResourceEntry resource)
         {
@@ -413,6 +458,8 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
         /// Retrieves the distinct archive paths associated
         /// with a resource group.
         /// </summary>
+        /// <param name="group">The group value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
         public static string[] GetSourceArchives(
             ModelResourceGroup group)
         {
@@ -445,6 +492,10 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
 
         #region Group Statistics
 
+        /// <summary>Gets category counts.</summary>
+        /// <param name="root">The root value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: root.</exception>
         public static Dictionary<string, int> GetCategoryCounts(
             ModelResourceGroup root)
         {

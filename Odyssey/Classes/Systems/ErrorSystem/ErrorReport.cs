@@ -1,14 +1,29 @@
-﻿using System;
+// Odyssey SDK: ErrorReport.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 using System.Text;
 using System.Globalization;
 
 namespace Odyssey.Classes.Systems.ErrorSystem
 {
+    /// <summary>Provides error report functionality in the Odyssey.Classes.Systems.ErrorSystem namespace.</summary>
     public sealed class ErrorReport
     {
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>ErrorReport</c>.</summary>
+        /// <param name="exception">The exception value.</param>
+        /// <param name="details">The details value.</param>
+        /// <param name="subsystem">The subsystem value.</param>
+        /// <param name="operation">The operation value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: details.</exception>
         internal ErrorReport(
             Exception exception,
             ErrorDetails details,
@@ -41,18 +56,21 @@ namespace Odyssey.Classes.Systems.ErrorSystem
 
         #region Properties
 
+        /// <summary>Gets the report id.</summary>
         public Guid ReportID
         {
             get;
             private set;
         }
 
+        /// <summary>Gets the timestamp.</summary>
         public DateTime Timestamp
         {
             get;
             private set;
         }
 
+        /// <summary>Gets the local timestamp.</summary>
         public DateTime LocalTimestamp
         {
             get
@@ -61,48 +79,56 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             }
         }
 
+        /// <summary>Gets the exception.</summary>
         public Exception Exception
         {
             get;
             private set;
         }
 
+        /// <summary>Gets the details.</summary>
         public ErrorDetails Details
         {
             get;
             private set;
         }
 
+        /// <summary>Gets the subsystem.</summary>
         public string Subsystem
         {
             get;
             private set;
         }
 
+        /// <summary>Gets the operation.</summary>
         public string Operation
         {
             get;
             private set;
         }
 
+        /// <summary>Gets or sets the diagnostic text.</summary>
         public string DiagnosticText
         {
             get;
             internal set;
         }
 
+        /// <summary>Gets or sets the log file path.</summary>
         public string LogFilePath
         {
             get;
             internal set;
         }
 
+        /// <summary>Gets or sets the logging error.</summary>
         public string LoggingError
         {
             get;
             internal set;
         }
 
+        /// <summary>Gets the severity.</summary>
         public ErrorSeverity Severity
         {
             get
@@ -111,6 +137,7 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             }
         }
 
+        /// <summary>Gets whether the terminating condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsTerminating
         {
             get
@@ -119,6 +146,7 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             }
         }
 
+        /// <summary>Gets whether the unhandled condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsUnhandled
         {
             get
@@ -127,6 +155,7 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             }
         }
 
+        /// <summary>Gets whether this object has exception.</summary>
         public bool HasException
         {
             get
@@ -135,6 +164,7 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             }
         }
 
+        /// <summary>Gets whether this object has been logged.</summary>
         public bool HasBeenLogged
         {
             get
@@ -144,6 +174,7 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             }
         }
 
+        /// <summary>Gets the suggested file name.</summary>
         public string SuggestedFileName
         {
             get
@@ -162,6 +193,9 @@ namespace Odyssey.Classes.Systems.ErrorSystem
 
         #region Report Export System
 
+        /// <summary>Saves the current object.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A report file path is required..</exception>
         public void Save(string filePath)
         {
             if (string.IsNullOrWhiteSpace(filePath))
@@ -175,6 +209,10 @@ namespace Odyssey.Classes.Systems.ErrorSystem
                 new UTF8Encoding(false));
         }
 
+        /// <summary>Writes the current object.</summary>
+        /// <param name="output">The output used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: output.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The output stream is not writable..</exception>
         public void Write(Stream output)
         {
             if (output == null)
@@ -195,6 +233,8 @@ namespace Odyssey.Classes.Systems.ErrorSystem
                 data.Length);
         }
 
+        /// <summary>Performs the to byte array operation.</summary>
+        /// <returns>The value of <c>Encoding.UTF8.GetBytes( DiagnosticText)</c>.</returns>
         public byte[] ToByteArray()
         {
             return Encoding.UTF8.GetBytes(
@@ -205,6 +245,8 @@ namespace Odyssey.Classes.Systems.ErrorSystem
 
         #region Information System
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>DiagnosticText</c>.</returns>
         public override string ToString()
         {
             return DiagnosticText;

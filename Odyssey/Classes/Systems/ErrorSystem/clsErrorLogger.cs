@@ -1,28 +1,42 @@
-﻿using System;
+// Odyssey SDK: clsErrorLogger.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 using System.Text;
 using System.Collections.Generic;
 
 namespace Odyssey.Classes.Systems.ErrorSystem
 {
+    /// <summary>Provides error logger functionality in the Odyssey.Classes.Systems.ErrorSystem namespace.</summary>
     public sealed class clsErrorLogger
     {
         #region Fields
 
+        /// <summary>Stores the synchronization root.</summary>
         private readonly object synchronizationRoot =
             new object();
 
+        /// <summary>Stores the log directory.</summary>
         private string logDirectory;
 
         #endregion
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>clsErrorLogger</c>.</summary>
         public clsErrorLogger()
             : this(GetDefaultLogDirectory())
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsErrorLogger</c>.</summary>
+        /// <param name="logDirectory">The log directory value.</param>
         public clsErrorLogger(
             string logDirectory)
         {
@@ -35,12 +49,14 @@ namespace Odyssey.Classes.Systems.ErrorSystem
 
         #region Properties
 
+        /// <summary>Gets or sets the enabled.</summary>
         public bool Enabled
         {
             get;
             set;
         }
 
+        /// <summary>Gets or sets the log directory.</summary>
         public string LogDirectory
         {
             get
@@ -68,6 +84,7 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             }
         }
 
+        /// <summary>Gets the log directory exists.</summary>
         public bool LogDirectoryExists
         {
             get
@@ -77,6 +94,7 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             }
         }
 
+        /// <summary>Gets the log count.</summary>
         public int LogCount
         {
             get
@@ -85,6 +103,7 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             }
         }
 
+        /// <summary>Gets the total log size.</summary>
         public long TotalLogSize
         {
             get
@@ -109,6 +128,8 @@ namespace Odyssey.Classes.Systems.ErrorSystem
 
         #region Directory System
 
+        /// <summary>Gets default log directory.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string GetDefaultLogDirectory()
         {
             return Path.Combine(
@@ -120,6 +141,7 @@ namespace Odyssey.Classes.Systems.ErrorSystem
                 "Errors");
         }
 
+        /// <summary>Checks log directory.</summary>
         public void EnsureLogDirectory()
         {
             lock (synchronizationRoot)
@@ -133,6 +155,10 @@ namespace Odyssey.Classes.Systems.ErrorSystem
 
         #region Error Logging System
 
+        /// <summary>Performs the log operation.</summary>
+        /// <param name="report">The report value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: report.</exception>
         public string Log(ErrorReport report)
         {
             if (report == null)
@@ -177,6 +203,11 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             }
         }
 
+        /// <summary>Attempts to log.</summary>
+        /// <param name="report">The report value.</param>
+        /// <param name="filePath">Receives file path when the operation returns; inspect the result before using this value.</param>
+        /// <param name="errorMessage">Receives error message when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TryLog(
             ErrorReport report,
             out string filePath,
@@ -210,6 +241,8 @@ namespace Odyssey.Classes.Systems.ErrorSystem
 
         #region Log Retrieval System
 
+        /// <summary>Gets log files.</summary>
+        /// <returns>The resulting <c>string[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string[] GetLogFiles()
         {
             lock (synchronizationRoot)
@@ -233,6 +266,8 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             }
         }
 
+        /// <summary>Gets latest log file.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetLatestLogFile()
         {
             string[] files =
@@ -244,6 +279,8 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             return files[0];
         }
 
+        /// <summary>Reads latest log.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string ReadLatestLog()
         {
             string filePath =
@@ -255,6 +292,10 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             return ReadLog(filePath);
         }
 
+        /// <summary>Reads log.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>File.ReadAllText( filePath, Encoding.UTF8)</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: A log file path is required..</exception>
         public string ReadLog(
             string filePath)
         {
@@ -272,6 +313,10 @@ namespace Odyssey.Classes.Systems.ErrorSystem
 
         #region Log Maintenance System
 
+        /// <summary>Deletes logs older than.</summary>
+        /// <param name="maximumAge">The maximum age value.</param>
+        /// <returns>The value of <c>deleted</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: maximumAge.</exception>
         public int DeleteLogsOlderThan(
             TimeSpan maximumAge)
         {
@@ -302,6 +347,8 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             return deleted;
         }
 
+        /// <summary>Clears logs.</summary>
+        /// <returns>The value of <c>deleted</c>.</returns>
         public int ClearLogs()
         {
             int deleted = 0;
@@ -324,6 +371,8 @@ namespace Odyssey.Classes.Systems.ErrorSystem
 
         #region Information System
 
+        /// <summary>Gets information.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetInformation()
         {
             StringBuilder builder =
@@ -351,6 +400,8 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             return builder.ToString();
         }
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>GetInformation()</c>.</returns>
         public override string ToString()
         {
             return GetInformation();

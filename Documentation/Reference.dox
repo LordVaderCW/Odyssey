@@ -1,0 +1,41 @@
+/*
+ * Doxygen entry points and logical SDK areas; this is a documentation-only input.
+ * Copyright (C) 2026 LordVaderCW
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
+/** @defgroup sdk_application Application and configuration
+ * Initialize one session with host-owned options, select a game, and manage its lifetime.
+ * @see Odyssey::Classes::Global::Application::clsMain
+ * @see Odyssey::Classes::Global::Application::OdysseyContext
+ * @see Odyssey::Classes::Global::Settings::Options
+ */
+/** @defgroup sdk_resources Resources and archives
+ * Discover resources, reuse catalogue indexes, read bytes and extract explicit copies.
+ * @see Odyssey::Classes::Systems::Resources::clsResourceManager
+ * @see Odyssey::Classes::Systems::Resources::clsResourceCatalog
+ * @see Odyssey::Classes::Systems::Resources::clsResourceExtractor
+ */
+/** @defgroup sdk_editors Typed resource editors
+ * Edit resource-specific fields, inspect validation and choose a save destination.
+ * @see Odyssey::Classes::Systems::Editor::Creatures::clsUTCEditor
+ * @see Odyssey::Classes::Systems::Editor::Waypoints::clsUTWEditor
+ */
+/** @defgroup sdk_maps Map databases
+ * Read trusted legacy BFD databases or the preferred serialized XML representation.
+ * @see Odyssey::Classes::Systems::MapSystem::clsMapInfoStatus
+ * @see Odyssey::Classes::Systems::MapSystem::clsMapInfoSerializer
+ */
+/** @defgroup sdk_extensions External-tool extensions
+ * Extend resource operations through manifests and external tools without recompiling Odyssey.
+ * @see Odyssey::Classes::Systems::PluginSystem::clsPluginManager
+ */
+/** @defgroup sdk_hosts Terminal and Unreal integration
+ * Use the SDK in a persistent terminal session or through the native Unreal adapter.
+ * @see OdysseyDeveloperTerminal::DemoSession
+ * @see UOdysseySubsystem
+ * @see UOdysseyAsyncAction
+ */
+/** @defgroup sdk_examples Living SDK examples
+ * The compiled function library demonstrates SDK workflows. Review writes and illustrative paths before calling an example.
+ * @see Odyssey::Examples::FunctionLibrary
+ */

@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsImageSystem.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Drawing.Drawing2D;
@@ -39,18 +47,24 @@ namespace Odyssey.Classes.Systems.Texture
     // Compatibility:
     //
     // C# 4.0
-    // .NET Framework 4.0
-    // Visual Studio 2010
+    // .NET Framework 4.8
+    // Visual Studio 2022
     // #########################################################################
 
+    /// <summary>Provides image system functionality in the Odyssey.Classes.Systems.Texture namespace.</summary>
     public class clsImageSystem
     {
         #region Image Format Systems
 
+        /// <summary>Stores the jpg system.</summary>
         private readonly clsJPGSystem _jpgSystem;
+        /// <summary>Stores the png system.</summary>
         private readonly clsPNGSystem _pngSystem;
+        /// <summary>Stores the tga system.</summary>
         private readonly clsTGASystem _tgaSystem;
+        /// <summary>Stores the tpc system.</summary>
         private readonly clsTPCSystem _tpcSystem;
+        /// <summary>Stores the txi system.</summary>
         private readonly clsTXISystem _txiSystem;
 
         // DXT1 and DXT5 decoding is handled internally
@@ -60,6 +74,7 @@ namespace Odyssey.Classes.Systems.Texture
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>clsImageSystem</c>.</summary>
         public clsImageSystem()
         {
             this._jpgSystem = new clsJPGSystem();
@@ -75,26 +90,31 @@ namespace Odyssey.Classes.Systems.Texture
 
         #region Image System Accessors
 
+        /// <summary>Gets the jpg system.</summary>
         public clsJPGSystem JPGSystem
         {
             get { return this._jpgSystem; }
         }
 
+        /// <summary>Gets the png system.</summary>
         public clsPNGSystem PNGSystem
         {
             get { return this._pngSystem; }
         }
 
+        /// <summary>Gets the tga system.</summary>
         public clsTGASystem TGASystem
         {
             get { return this._tgaSystem; }
         }
 
+        /// <summary>Gets the tpc system.</summary>
         public clsTPCSystem TPCSystem
         {
             get { return this._tpcSystem; }
         }
 
+        /// <summary>Gets the txi system.</summary>
         public clsTXISystem TXISystem
         {
             get { return this._txiSystem; }
@@ -104,50 +124,71 @@ namespace Odyssey.Classes.Systems.Texture
 
         #region Image Properties
 
+        /// <summary>Gets or sets the px data.</summary>
         public byte[] PxData { get; set; }
 
+        /// <summary>Gets or sets the tpc data.</summary>
         public byte[] TPCData { get; set; }
 
+        /// <summary>Gets or sets the original tpc data.</summary>
         public byte[] OriginalTPCData { get; set; }
 
+        /// <summary>Gets or sets the pixel data.</summary>
         public byte[] PixelData { get; set; }
 
+        /// <summary>Gets or sets the x size.</summary>
         public short XSize { get; set; }
 
+        /// <summary>Gets or sets the y size.</summary>
         public short YSize { get; set; }
 
+        /// <summary>Gets or sets the bits per pixel.</summary>
         public short BitsPerPixel { get; set; }
 
+        /// <summary>Gets or sets the file name.</summary>
         public string FileName { get; set; }
 
+        /// <summary>Gets the source format.</summary>
         public string SourceFormat { get; private set; }
 
+        /// <summary>Gets or sets the need to flip for writing.</summary>
         public bool NeedToFlipForWriting { get; set; }
 
+        /// <summary>Gets or sets the data size.</summary>
         public int DataSize { get; set; }
 
+        /// <summary>Gets or sets the encoding.</summary>
         public int Encoding { get; set; }
 
+        /// <summary>Gets or sets the mip map count.</summary>
         public int MipMapCount { get; set; }
 
+        /// <summary>Gets or sets the decode command.</summary>
         public int DecodeCommand { get; set; }
 
+        /// <summary>Gets or sets the flag1.</summary>
         public byte Flag1 { get; set; }
 
+        /// <summary>Gets or sets the flag2.</summary>
         public byte Flag2 { get; set; }
 
+        /// <summary>Gets or sets the flag3.</summary>
         public byte Flag3 { get; set; }
 
+        /// <summary>Gets or sets the flag4.</summary>
         public byte Flag4 { get; set; }
 
+        /// <summary>Gets the image info text.</summary>
         public string ImageInfoText { get; private set; }
 
+        /// <summary>Gets or sets the use tgarle compression.</summary>
         public bool UseTGARLECompression { get; set; }
 
         #endregion
 
         #region Calculated Properties
 
+        /// <summary>Gets whether this object has pixel data.</summary>
         public bool HasPixelData
         {
             get
@@ -157,6 +198,7 @@ namespace Odyssey.Classes.Systems.Texture
             }
         }
 
+        /// <summary>Gets whether this object has tpc data.</summary>
         public bool HasTPCData
         {
             get
@@ -166,6 +208,7 @@ namespace Odyssey.Classes.Systems.Texture
             }
         }
 
+        /// <summary>Gets whether this object has original tpc data.</summary>
         public bool HasOriginalTPCData
         {
             get
@@ -175,6 +218,7 @@ namespace Odyssey.Classes.Systems.Texture
             }
         }
 
+        /// <summary>Gets whether this object has image info.</summary>
         public bool HasImageInfo
         {
             get
@@ -184,6 +228,7 @@ namespace Odyssey.Classes.Systems.Texture
             }
         }
 
+        /// <summary>Gets whether the image loaded condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsImageLoaded
         {
             get
@@ -194,6 +239,7 @@ namespace Odyssey.Classes.Systems.Texture
             }
         }
 
+        /// <summary>Gets whether this object has alpha.</summary>
         public bool HasAlpha
         {
             get
@@ -202,6 +248,7 @@ namespace Odyssey.Classes.Systems.Texture
             }
         }
 
+        /// <summary>Gets whether the compressed tpc condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsCompressedTPC
         {
             get
@@ -211,6 +258,7 @@ namespace Odyssey.Classes.Systems.Texture
             }
         }
 
+        /// <summary>Gets whether the dxt1 condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsDXT1
         {
             get
@@ -220,6 +268,7 @@ namespace Odyssey.Classes.Systems.Texture
             }
         }
 
+        /// <summary>Gets whether the dxt5 condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsDXT5
         {
             get
@@ -229,16 +278,19 @@ namespace Odyssey.Classes.Systems.Texture
             }
         }
 
+        /// <summary>Gets the width.</summary>
         public int Width
         {
             get { return this.XSize; }
         }
 
+        /// <summary>Gets the height.</summary>
         public int Height
         {
             get { return this.YSize; }
         }
 
+        /// <summary>Gets the bytes per pixel.</summary>
         public int BytesPerPixel
         {
             get
@@ -247,6 +299,7 @@ namespace Odyssey.Classes.Systems.Texture
             }
         }
 
+        /// <summary>Gets the stride.</summary>
         public int Stride
         {
             get
@@ -256,6 +309,7 @@ namespace Odyssey.Classes.Systems.Texture
             }
         }
 
+        /// <summary>Gets the pixel count.</summary>
         public int PixelCount
         {
             get
@@ -265,6 +319,7 @@ namespace Odyssey.Classes.Systems.Texture
             }
         }
 
+        /// <summary>Gets the pixel data size.</summary>
         public int PixelDataSize
         {
             get
@@ -275,6 +330,7 @@ namespace Odyssey.Classes.Systems.Texture
             }
         }
 
+        /// <summary>Gets the original tpc size.</summary>
         public int OriginalTPCSize
         {
             get
@@ -285,6 +341,7 @@ namespace Odyssey.Classes.Systems.Texture
             }
         }
 
+        /// <summary>Gets the image pixel format.</summary>
         public PixelFormat ImagePixelFormat
         {
             get
@@ -303,6 +360,7 @@ namespace Odyssey.Classes.Systems.Texture
             }
         }
 
+        /// <summary>Gets the compression name.</summary>
         public string CompressionName
         {
             get
@@ -330,11 +388,17 @@ namespace Odyssey.Classes.Systems.Texture
 
         #region Data Initialization
 
+        /// <summary>Performs the setup pixel array operation.</summary>
+        /// <param name="data">The data value.</param>
         public void SetupPixelArray(Array data)
         {
             this.PxData = CopyByteArray(data);
         }
 
+        /// <summary>Performs the setup tpc data operation.</summary>
+        /// <param name="data">The data value.</param>
+        /// <param name="filename">The file-system path used by this operation.</param>
+        /// <exception cref="InvalidDataException">An explicit check fails: The TPC resource header is incomplete..</exception>
         public void SetupTPCData(
             Array data,
             string filename)
@@ -361,6 +425,12 @@ namespace Odyssey.Classes.Systems.Texture
             this.SourceFormat = "TPC";
         }
 
+        /// <summary>Performs the setup pixel data operation.</summary>
+        /// <param name="pixelData">The pixel data bytes.</param>
+        /// <param name="width">The width value.</param>
+        /// <param name="height">The height value.</param>
+        /// <param name="bitsPerPixel">The bits per pixel value.</param>
+        /// <param name="filename">The file-system path used by this operation.</param>
         public void SetupPixelData(
             byte[] pixelData,
             int width,
@@ -409,6 +479,11 @@ namespace Odyssey.Classes.Systems.Texture
             this.NeedToFlipForWriting = false;
         }
 
+        /// <summary>Copies byte array.</summary>
+        /// <param name="data">The data value.</param>
+        /// <returns>The value of <c>(byte[])buffer.Clone()</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: data.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The supplied array must be a byte array..</exception>
         private static byte[] CopyByteArray(Array data)
         {
             if (data == null)
@@ -432,6 +507,8 @@ namespace Odyssey.Classes.Systems.Texture
 
         #region Automatic Image Loading
 
+        /// <summary>Loads image file.</summary>
+        /// <param name="filepath">The file-system path used by this operation.</param>
         public void LoadImageFile(string filepath)
         {
             ValidateInputPath(filepath);
@@ -445,6 +522,11 @@ namespace Odyssey.Classes.Systems.Texture
                 Path.GetFileName(filepath));
         }
 
+        /// <summary>Loads image data.</summary>
+        /// <param name="imageData">The image data bytes.</param>
+        /// <param name="formatName">The format name value.</param>
+        /// <param name="filename">The file-system path used by this operation.</param>
+        /// <exception cref="NotSupportedException">An explicit validation or operation check in this member fails.</exception>
         public void LoadImageData(
             byte[] imageData,
             string formatName,
@@ -493,6 +575,8 @@ namespace Odyssey.Classes.Systems.Texture
 
         #region TPC Loading
 
+        /// <summary>Loads tpc file.</summary>
+        /// <param name="filepath">The file-system path used by this operation.</param>
         public void LoadTPCFile(string filepath)
         {
             ValidateInputPath(filepath);
@@ -502,6 +586,9 @@ namespace Odyssey.Classes.Systems.Texture
                 Path.GetFileName(filepath));
         }
 
+        /// <summary>Imports tpc image.</summary>
+        /// <param name="filepath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>this.DecodeImage()</c>.</returns>
         public clsImageDecodeResult ImportTPCImage(
             string filepath)
         {
@@ -510,6 +597,10 @@ namespace Odyssey.Classes.Systems.Texture
             return this.DecodeImage();
         }
 
+        /// <summary>Imports tpc image.</summary>
+        /// <param name="imageData">The image data bytes.</param>
+        /// <param name="filename">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>this.DecodeImage()</c>.</returns>
         public clsImageDecodeResult ImportTPCImage(
             byte[] imageData,
             string filename)
@@ -525,6 +616,10 @@ namespace Odyssey.Classes.Systems.Texture
 
         #region TPC and DXT Decoding
 
+        /// <summary>Decodes image.</summary>
+        /// <returns>The value of <c>result</c>.</returns>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No TPC image has been loaded..</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: The TPC resource header is incomplete.; The TPC decoder returned no result..</exception>
         public clsImageDecodeResult DecodeImage()
         {
             // Always decode from the original complete TPC
@@ -671,6 +766,9 @@ namespace Odyssey.Classes.Systems.Texture
         // The calling application owns the returned Image
         // and is responsible for disposing of it.
 
+        /// <summary>Loads jpg image.</summary>
+        /// <param name="imageData">The image data bytes.</param>
+        /// <returns>The value of <c>this._jpgSystem.LoadImage(imageData)</c>.</returns>
         public Image LoadJPGImage(byte[] imageData)
         {
             ValidateImageData(imageData);
@@ -678,6 +776,9 @@ namespace Odyssey.Classes.Systems.Texture
             return this._jpgSystem.LoadImage(imageData);
         }
 
+        /// <summary>Loads jpg image.</summary>
+        /// <param name="filepath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>this.LoadJPGImage( File.ReadAllBytes(filepath))</c>.</returns>
         public Image LoadJPGImage(string filepath)
         {
             ValidateInputPath(filepath);
@@ -686,6 +787,9 @@ namespace Odyssey.Classes.Systems.Texture
                 File.ReadAllBytes(filepath));
         }
 
+        /// <summary>Loads png image.</summary>
+        /// <param name="imageData">The image data bytes.</param>
+        /// <returns>The value of <c>this._pngSystem.LoadImage(imageData)</c>.</returns>
         public Image LoadPNGImage(byte[] imageData)
         {
             ValidateImageData(imageData);
@@ -693,6 +797,9 @@ namespace Odyssey.Classes.Systems.Texture
             return this._pngSystem.LoadImage(imageData);
         }
 
+        /// <summary>Loads png image.</summary>
+        /// <param name="filepath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>this.LoadPNGImage( File.ReadAllBytes(filepath))</c>.</returns>
         public Image LoadPNGImage(string filepath)
         {
             ValidateInputPath(filepath);
@@ -701,6 +808,9 @@ namespace Odyssey.Classes.Systems.Texture
                 File.ReadAllBytes(filepath));
         }
 
+        /// <summary>Loads tga image.</summary>
+        /// <param name="imageData">The image data bytes.</param>
+        /// <returns>The value of <c>this._tgaSystem.LoadImage(imageData)</c>.</returns>
         public Image LoadTGAImage(byte[] imageData)
         {
             ValidateImageData(imageData);
@@ -708,6 +818,9 @@ namespace Odyssey.Classes.Systems.Texture
             return this._tgaSystem.LoadImage(imageData);
         }
 
+        /// <summary>Loads tga image.</summary>
+        /// <param name="filepath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>this._tgaSystem.LoadImage(filepath)</c>.</returns>
         public Image LoadTGAImage(string filepath)
         {
             ValidateInputPath(filepath);
@@ -719,6 +832,8 @@ namespace Odyssey.Classes.Systems.Texture
 
         #region JPG Image Importing
 
+        /// <summary>Imports jpg image.</summary>
+        /// <param name="filepath">The file-system path used by this operation.</param>
         public void ImportJPGImage(string filepath)
         {
             ValidateInputPath(filepath);
@@ -728,6 +843,9 @@ namespace Odyssey.Classes.Systems.Texture
                 Path.GetFileName(filepath));
         }
 
+        /// <summary>Imports jpg image.</summary>
+        /// <param name="imageData">The image data bytes.</param>
+        /// <param name="filename">The file-system path used by this operation.</param>
         public void ImportJPGImage(
             byte[] imageData,
             string filename)
@@ -747,6 +865,8 @@ namespace Odyssey.Classes.Systems.Texture
 
         #region PNG Image Importing
 
+        /// <summary>Imports png image.</summary>
+        /// <param name="filepath">The file-system path used by this operation.</param>
         public void ImportPNGImage(string filepath)
         {
             ValidateInputPath(filepath);
@@ -756,6 +876,9 @@ namespace Odyssey.Classes.Systems.Texture
                 Path.GetFileName(filepath));
         }
 
+        /// <summary>Imports png image.</summary>
+        /// <param name="imageData">The image data bytes.</param>
+        /// <param name="filename">The file-system path used by this operation.</param>
         public void ImportPNGImage(
             byte[] imageData,
             string filename)
@@ -777,6 +900,9 @@ namespace Odyssey.Classes.Systems.Texture
 
         #region TGA Image Importing
 
+        /// <summary>Imports tga image.</summary>
+        /// <param name="filepath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>this.ImportTGAImage( File.ReadAllBytes(filepath), Path.GetFileName(filepath))</c>.</returns>
         public clsTGADecodeResult ImportTGAImage(
             string filepath)
         {
@@ -787,6 +913,11 @@ namespace Odyssey.Classes.Systems.Texture
                 Path.GetFileName(filepath));
         }
 
+        /// <summary>Imports tga image.</summary>
+        /// <param name="imageData">The image data bytes.</param>
+        /// <param name="filename">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>result</c>.</returns>
+        /// <exception cref="InvalidDataException">An explicit check fails: The TGA decoder returned no result..</exception>
         public clsTGADecodeResult ImportTGAImage(
             byte[] imageData,
             string filename)
@@ -842,6 +973,10 @@ namespace Odyssey.Classes.Systems.Texture
 
         #region Standard Image Importing
 
+        /// <summary>Imports image.</summary>
+        /// <param name="image">The image value.</param>
+        /// <param name="filename">The file-system path used by this operation.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: image.</exception>
         public void ImportImage(
             Image image,
             string filename)
@@ -858,6 +993,12 @@ namespace Odyssey.Classes.Systems.Texture
                 true);
         }
 
+        /// <summary>Imports standard image.</summary>
+        /// <param name="image">The image value.</param>
+        /// <param name="filename">The file-system path used by this operation.</param>
+        /// <param name="sourceFormat">The source format value.</param>
+        /// <param name="preserveAlpha">The preserve alpha value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: image.</exception>
         private void ImportStandardImage(
             Image image,
             string filename,
@@ -982,6 +1123,9 @@ namespace Odyssey.Classes.Systems.Texture
 
         #region TXI Information Loading
 
+        /// <summary>Loads txi file.</summary>
+        /// <param name="filepath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>this.ImageInfoText</c>.</returns>
         public string LoadTXIFile(string filepath)
         {
             ValidateInputPath(filepath);
@@ -995,6 +1139,10 @@ namespace Odyssey.Classes.Systems.Texture
             return this.ImageInfoText;
         }
 
+        /// <summary>Imports txi data.</summary>
+        /// <param name="txiData">The txi data bytes.</param>
+        /// <returns>The value of <c>this.ImageInfoText</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: txiData.</exception>
         public string ImportTXIData(byte[] txiData)
         {
             if (txiData == null)
@@ -1011,12 +1159,15 @@ namespace Odyssey.Classes.Systems.Texture
             return this.ImageInfoText;
         }
 
+        /// <summary>Sets image info text.</summary>
+        /// <param name="text">The text value.</param>
         public void SetImageInfoText(string text)
         {
             this.ImageInfoText =
                 text ?? string.Empty;
         }
 
+        /// <summary>Clears image info text.</summary>
         public void ClearImageInfoText()
         {
             this.ImageInfoText = string.Empty;
@@ -1026,6 +1177,8 @@ namespace Odyssey.Classes.Systems.Texture
 
         #region TGA Image Writing
 
+        /// <summary>Writes tga file.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
         public void WriteTGAFile(string outputPath)
         {
             this.WriteTGAFile(
@@ -1033,6 +1186,9 @@ namespace Odyssey.Classes.Systems.Texture
                 this.UseTGARLECompression);
         }
 
+        /// <summary>Writes tga file.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="useRLECompression">The use rle compression value.</param>
         public void WriteTGAFile(
             string outputPath,
             bool useRLECompression)
@@ -1055,6 +1211,8 @@ namespace Odyssey.Classes.Systems.Texture
 
         #region PNG Image Writing
 
+        /// <summary>Writes png file.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
         public void WritePNGFile(string outputPath)
         {
             this.EnsurePixelData();
@@ -1075,6 +1233,8 @@ namespace Odyssey.Classes.Systems.Texture
 
         #region JPG Image Writing
 
+        /// <summary>Writes jpg file.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
         public void WriteJPGFile(string outputPath)
         {
             this.WriteJPGFile(
@@ -1082,6 +1242,9 @@ namespace Odyssey.Classes.Systems.Texture
                 Color.Black);
         }
 
+        /// <summary>Writes jpg file.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="backgroundColor">The background color value.</param>
         public void WriteJPGFile(
             string outputPath,
             Color backgroundColor)
@@ -1129,6 +1292,10 @@ namespace Odyssey.Classes.Systems.Texture
 
         #region TPC Image Writing
 
+        /// <summary>Writes tpc file.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: The original TPC resource is incomplete..</exception>
         public void WriteTPCFile(string outputPath)
         {
             // Export the complete original TPC resource.
@@ -1161,6 +1328,9 @@ namespace Odyssey.Classes.Systems.Texture
 
         #region TXI Information Writing
 
+        /// <summary>Writes txi file.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="text">The text value.</param>
         public void WriteTXIFile(
             string outputPath,
             string text)
@@ -1173,6 +1343,8 @@ namespace Odyssey.Classes.Systems.Texture
                 text ?? string.Empty);
         }
 
+        /// <summary>Writes txi file.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
         public void WriteTXIFile(string outputPath)
         {
             this.WriteTXIFile(
@@ -1184,6 +1356,10 @@ namespace Odyssey.Classes.Systems.Texture
 
         #region Automatic Image Exporting
 
+        /// <summary>Exports image.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="formatName">The format name value.</param>
+        /// <exception cref="NotSupportedException">An explicit validation or operation check in this member fails.</exception>
         public void ExportImage(
             string outputPath,
             string formatName)
@@ -1217,6 +1393,9 @@ namespace Odyssey.Classes.Systems.Texture
             }
         }
 
+        /// <summary>Exports image.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: An output path is required..</exception>
         public void ExportImage(string outputPath)
         {
             if (string.IsNullOrWhiteSpace(outputPath))
@@ -1231,6 +1410,11 @@ namespace Odyssey.Classes.Systems.Texture
                 Path.GetExtension(outputPath));
         }
 
+        /// <summary>Exports image with txi.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="formatName">The format name value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: An image export format is required..</exception>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public void ExportImageWithTXI(
             string outputPath,
             string formatName)
@@ -1274,6 +1458,9 @@ namespace Odyssey.Classes.Systems.Texture
 
         #region Format Information
 
+        /// <summary>Evaluates the IsSupportedImageFormat predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="formatName">The format name value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool IsSupportedImageFormat(
             string formatName)
         {
@@ -1296,6 +1483,9 @@ namespace Odyssey.Classes.Systems.Texture
             }
         }
 
+        /// <summary>Evaluates the CanExport predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="formatName">The format name value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool CanExport(string formatName)
         {
             if (!IsSupportedImageFormat(formatName))
@@ -1329,6 +1519,8 @@ namespace Odyssey.Classes.Systems.Texture
             }
         }
 
+        /// <summary>Gets supported image formats.</summary>
+        /// <returns>The resulting <c>string[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string[] GetSupportedImageFormats()
         {
             return new string[]
@@ -1341,6 +1533,9 @@ namespace Odyssey.Classes.Systems.Texture
             };
         }
 
+        /// <summary>Performs the default export name operation.</summary>
+        /// <param name="formatName">The format name value.</param>
+        /// <returns>The value of <c>baseName + &quot;.&quot; + this.ExportExtension(formatName)</c>.</returns>
         public string DefaultExportName(
             string formatName)
         {
@@ -1357,6 +1552,10 @@ namespace Odyssey.Classes.Systems.Texture
                 this.ExportExtension(formatName);
         }
 
+        /// <summary>Exports extension.</summary>
+        /// <param name="formatName">The format name value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="NotSupportedException">An explicit validation or operation check in this member fails.</exception>
         public string ExportExtension(
             string formatName)
         {
@@ -1387,12 +1586,19 @@ namespace Odyssey.Classes.Systems.Texture
         // Retained for compatibility with existing
         // consuming applications.
 
+        /// <summary>Exports dialog filter.</summary>
+        /// <param name="formatName">The format name value.</param>
+        /// <returns>The value of <c>this.ExportExtension(formatName)</c>.</returns>
         public string ExportDialogFilter(
             string formatName)
         {
             return this.ExportExtension(formatName);
         }
 
+        /// <summary>Normalizes format.</summary>
+        /// <param name="formatName">The format name value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: An image format is required..</exception>
         private static string NormalizeFormat(
             string formatName)
         {
@@ -1420,6 +1626,8 @@ namespace Odyssey.Classes.Systems.Texture
 
         #region Image Information
 
+        /// <summary>Performs the image summary operation.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string ImageSummary()
         {
             if (!this.IsImageLoaded)
@@ -1434,6 +1642,8 @@ namespace Odyssey.Classes.Systems.Texture
                 this.BitsPerPixel);
         }
 
+        /// <summary>Performs the detailed image summary operation.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string DetailedImageSummary()
         {
             if (!this.IsImageLoaded)
@@ -1500,6 +1710,8 @@ namespace Odyssey.Classes.Systems.Texture
             return builder.ToString();
         }
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>this.ImageSummary()</c>.</returns>
         public override string ToString()
         {
             return this.ImageSummary();
@@ -1509,6 +1721,8 @@ namespace Odyssey.Classes.Systems.Texture
 
         #region Bitmap Creation
 
+        /// <summary>Creates bitmap.</summary>
+        /// <returns>The value of <c>bitmap</c>.</returns>
         public Bitmap CreateBitmap()
         {
             this.EnsurePixelData();
@@ -1574,11 +1788,15 @@ namespace Odyssey.Classes.Systems.Texture
             }
         }
 
+        /// <summary>Creates image.</summary>
+        /// <returns>The value of <c>this.CreateBitmap()</c>.</returns>
         public Image CreateImage()
         {
             return this.CreateBitmap();
         }
 
+        /// <summary>Gets pixel data copy.</summary>
+        /// <returns>The value of <c>buffer</c>.</returns>
         public byte[] GetPixelDataCopy()
         {
             this.EnsurePixelData();
@@ -1602,6 +1820,7 @@ namespace Odyssey.Classes.Systems.Texture
 
         #region Image Manipulation
 
+        /// <summary>Performs the flip vertically operation.</summary>
         public void FlipVertically()
         {
             this.EnsurePixelData();
@@ -1612,6 +1831,7 @@ namespace Odyssey.Classes.Systems.Texture
                 this.YSize);
         }
 
+        /// <summary>Performs the flip horizontally operation.</summary>
         public void FlipHorizontally()
         {
             this.EnsurePixelData();
@@ -1623,6 +1843,11 @@ namespace Odyssey.Classes.Systems.Texture
                 this.BytesPerPixel);
         }
 
+        /// <summary>Performs the flip image vertically operation.</summary>
+        /// <param name="pixelData">The pixel data value.</param>
+        /// <param name="stride">The stride value.</param>
+        /// <param name="ySize">The y size value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A byte array is required..</exception>
         public static void FlipImageVertically(
             ref Array pixelData,
             int stride,
@@ -1643,6 +1868,13 @@ namespace Odyssey.Classes.Systems.Texture
                 ySize);
         }
 
+        /// <summary>Performs the flip image vertically operation.</summary>
+        /// <param name="pixelData">The pixel data bytes.</param>
+        /// <param name="stride">The stride value.</param>
+        /// <param name="ySize">The y size value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: pixelData.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: stride; ySize.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The pixel buffer is too small..</exception>
         public static void FlipImageVertically(
             byte[] pixelData,
             int stride,
@@ -1706,6 +1938,15 @@ namespace Odyssey.Classes.Systems.Texture
             }
         }
 
+        /// <summary>Performs the flip image horizontally operation.</summary>
+        /// <param name="pixelData">The pixel data bytes.</param>
+        /// <param name="width">The width value.</param>
+        /// <param name="height">The height value.</param>
+        /// <param name="bytesPerPixel">The bytes per pixel value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: pixelData.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: width; height.</exception>
+        /// <exception cref="NotSupportedException">An explicit check fails: Only BGR and BGRA pixels are supported..</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The pixel buffer is incomplete..</exception>
         public static void FlipImageHorizontally(
             byte[] pixelData,
             int width,
@@ -1781,6 +2022,7 @@ namespace Odyssey.Classes.Systems.Texture
             }
         }
 
+        /// <summary>Performs the swap red blue channels operation.</summary>
         public void SwapRedBlueChannels()
         {
             this.EnsurePixelData();
@@ -1808,6 +2050,8 @@ namespace Odyssey.Classes.Systems.Texture
 
         #region Validation
 
+        /// <summary>Checks pixel data.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No decoded pixel data is available..</exception>
         private void EnsurePixelData()
         {
             if (this.PixelData == null)
@@ -1823,6 +2067,10 @@ namespace Odyssey.Classes.Systems.Texture
                 this.BitsPerPixel);
         }
 
+        /// <summary>Validates dimensions.</summary>
+        /// <param name="width">The width value.</param>
+        /// <param name="height">The height value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: width; height.</exception>
         private static void ValidateDimensions(
             int width,
             int height)
@@ -1844,6 +2092,14 @@ namespace Odyssey.Classes.Systems.Texture
             }
         }
 
+        /// <summary>Validates pixel buffer.</summary>
+        /// <param name="pixelData">The pixel data bytes.</param>
+        /// <param name="width">The width value.</param>
+        /// <param name="height">The height value.</param>
+        /// <param name="bitsPerPixel">The bits per pixel value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: pixelData.</exception>
+        /// <exception cref="NotSupportedException">An explicit validation or operation check in this member fails.</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: The pixel buffer is incomplete..</exception>
         private static void ValidatePixelBuffer(
             byte[] pixelData,
             int width,
@@ -1878,6 +2134,10 @@ namespace Odyssey.Classes.Systems.Texture
             }
         }
 
+        /// <summary>Validates image data.</summary>
+        /// <param name="imageData">The image data bytes.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: imageData.</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: The image resource is empty..</exception>
         private static void ValidateImageData(
             byte[] imageData)
         {
@@ -1894,6 +2154,10 @@ namespace Odyssey.Classes.Systems.Texture
             }
         }
 
+        /// <summary>Validates input path.</summary>
+        /// <param name="filepath">The file-system path used by this operation.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A valid file path is required..</exception>
+        /// <exception cref="FileNotFoundException">An explicit check fails: The specified file does not exist..</exception>
         private static void ValidateInputPath(
             string filepath)
         {
@@ -1912,6 +2176,10 @@ namespace Odyssey.Classes.Systems.Texture
             }
         }
 
+        /// <summary>Performs the prepare output path operation.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <returns>The value of <c>fullPath</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: An output path is required..</exception>
         private static string PrepareOutputPath(
             string outputPath)
         {
@@ -1940,6 +2208,7 @@ namespace Odyssey.Classes.Systems.Texture
 
         #region Reset
 
+        /// <summary>Clears the current object.</summary>
         public void Clear()
         {
             this.PxData = null;

@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsDXTSystem.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -25,10 +33,16 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
 
 
 
+    /// <summary>Provides dxt system functionality in the Odyssey.Classes.Systems.FileFormats.Media namespace.</summary>
     public static class clsDXTSystem
     {
         #region DXT1 Decoding
 
+        /// <summary>Decodes dxt1.</summary>
+        /// <param name="sourceData">The source data bytes.</param>
+        /// <param name="width">The width value.</param>
+        /// <param name="height">The height value.</param>
+        /// <returns>The value of <c>output</c>.</returns>
         public static byte[] DecodeDXT1(
             byte[] sourceData,
             int width,
@@ -123,6 +137,11 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
 
         #region DXT5 Decoding
 
+        /// <summary>Decodes dxt5.</summary>
+        /// <param name="sourceData">The source data bytes.</param>
+        /// <param name="width">The width value.</param>
+        /// <param name="height">The height value.</param>
+        /// <returns>The value of <c>output</c>.</returns>
         public static byte[] DecodeDXT5(
             byte[] sourceData,
             int width,
@@ -248,6 +267,11 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
 
         #region Colour Interpolation
 
+        /// <summary>Builds colour table.</summary>
+        /// <param name="colour0">The colour0 value.</param>
+        /// <param name="colour1">The colour1 value.</param>
+        /// <param name="table">The table bytes.</param>
+        /// <param name="forceFourColours">The force four colours value.</param>
         private static void BuildColourTable(
             ushort colour0,
             ushort colour1,
@@ -304,6 +328,10 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
             }
         }
 
+        /// <summary>Decodes rgb565.</summary>
+        /// <param name="value">The value value.</param>
+        /// <param name="output">The output bytes.</param>
+        /// <param name="offset">The offset value.</param>
         private static void DecodeRGB565(
             ushort value,
             byte[] output,
@@ -333,6 +361,10 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
 
         #region Alpha Interpolation
 
+        /// <summary>Builds alpha table.</summary>
+        /// <param name="alpha0">The alpha0 value.</param>
+        /// <param name="alpha1">The alpha1 value.</param>
+        /// <param name="table">The table bytes.</param>
         private static void BuildAlphaTable(
             byte alpha0,
             byte alpha1,
@@ -368,6 +400,10 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
 
         #region Binary Reading
 
+        /// <summary>Reads u int16.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <param name="offset">The offset value.</param>
+        /// <returns>The value of <c>(ushort)( data[offset] | (data[offset + 1] &lt;&lt; 8))</c>.</returns>
         private static ushort ReadUInt16(
             byte[] data,
             int offset)
@@ -377,6 +413,10 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
                 (data[offset + 1] << 8));
         }
 
+        /// <summary>Reads u int32.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <param name="offset">The offset value.</param>
+        /// <returns>The resulting <c>uint</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static uint ReadUInt32(
             byte[] data,
             int offset)
@@ -392,6 +432,14 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
 
         #region Validation
 
+        /// <summary>Validates source.</summary>
+        /// <param name="sourceData">The source data bytes.</param>
+        /// <param name="width">The width value.</param>
+        /// <param name="height">The height value.</param>
+        /// <param name="bytesPerBlock">The bytes per block value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: sourceData.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: width; height.</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: The compressed texture data is incomplete..</exception>
         private static void ValidateSource(
             byte[] sourceData,
             int width,

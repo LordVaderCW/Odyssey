@@ -1,3 +1,11 @@
+// Odyssey SDK: TerminalShell.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -22,14 +30,21 @@ using Odyssey.Classes.Systems.Walkmesh;
 
 namespace OdysseyDeveloperTerminal
 {
+    /// <summary>Provides terminal shell functionality in the OdysseyDeveloperTerminal namespace.</summary>
     internal sealed class TerminalShell : IDisposable
     {
+        /// <summary>Stores the session.</summary>
         internal readonly DemoSession Session = new DemoSession();
+        /// <summary>Gets the exit requested.</summary>
         internal bool ExitRequested { get; private set; }
+        /// <summary>Stores the batch depth.</summary>
         private int batchDepth;
+        /// <summary>Stores the interactive controls.</summary>
         private readonly bool interactiveControls;
+        /// <summary>Stores the commands.</summary>
         private readonly Dictionary<string, Action<string[]>> commands;
 
+        /// <summary>Stores the help.</summary>
         private static readonly string[][] Help = {
             new[] { "help", "help [topic]", "Command reference. Quote paths with spaces; backslashes stay literal." },
             new[] { "game", "game set <1|2> <directory> | use <1|2> | info", "Configure session-only installations and select the active game." },
@@ -48,6 +63,7 @@ namespace OdysseyDeveloperTerminal
             new[] { "bytes", "bytes show <file> [offset] [count] | find <file> <hex-pattern> [offset]", "Hex inspection and pattern search through SDK storage backends." },
             new[] { "audio", "audio info <file> | play <file> | pause | resume | stop", "Inspect audio or use the FMOD playback backend." },
             new[] { "plugin", "plugin load <root> | list | info <id> | exec <id> <action> <input> <output>", "Initialize/load a plugin registry; explicitly execute installed tools." },
+            new[] { "unreal", "unreal status | workspace <Odyssey-directory> | plugin [plugin-directory] | project <file.uproject> | install <file.uproject> [built-plugin-directory] | blueprints | workflow | texture <input-texture> <new-output.png> | model <input-ascii-model> <new-output.gltf>", "Inspect the UE 5.6 integration, install a built plugin without replacing existing files, and prepare SDK assets for import. Workflow prints build/test instructions without running them." },
             new[] { "sdk", "sdk types [filter] | members <type> [filter] | examples [filter] | eval <C#-statements> | run <file.cs> [args...]", "Browse the full SDK or run C# 4 statements with session and args. Scripts have normal .NET file/process access." },
             new[] { "demo", "demo [maps|table|gff|creature|model|all]", "Run in-memory examples with no game installation required." },
             new[] { "run", "run <commands.odyssey>", "Execute a command file in this session; stop on the first failure. # starts a comment line." },
@@ -57,6 +73,8 @@ namespace OdysseyDeveloperTerminal
             new[] { "exit", "exit (alias: quit)", "Dispose session resources and close the terminal." }
         };
 
+        /// <summary>Initializes a new instance of <c>TerminalShell</c>.</summary>
+        /// <param name="interactiveControls">The interactive controls value. The default is true.</param>
         internal TerminalShell(bool interactiveControls = true)
         {
             this.interactiveControls = interactiveControls;
@@ -68,14 +86,22 @@ namespace OdysseyDeveloperTerminal
                 { "plugin", Plugin }, { "sdk", Sdk }, { "demo", Demo }, { "run", Batch }
             };
             commands.Add("editor", a => EditorCommands.Execute(Session, a));
+            commands.Add("unreal", new UnrealCommands(Session).Execute);
         }
 
+        /// <summary>Executes line.</summary>
+        /// <param name="line">The line value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         internal int ExecuteLine(string line)
         {
             try { return Execute(CommandLine.Parse(line)); }
             catch (ArgumentException error) { TerminalOutput.Error(error.Message); return 2; }
         }
 
+        /// <summary>Executes the current object.</summary>
+        /// <param name="args">The args value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: Close the MCP connection to end the session, or use terminal_reset to start a new session.; Clearing the screen is only available in the interactive terminal..</exception>
         internal int Execute(string[] args)
         {
             if (args.Length == 0) return 0;
@@ -120,6 +146,9 @@ namespace OdysseyDeveloperTerminal
             }
         }
 
+        /// <summary>Prints help.</summary>
+        /// <param name="topic">The topic value.</param>
+        /// <exception cref="ArgumentException">An explicit validation or operation check in this member fails.</exception>
         private static void PrintHelp(string topic)
         {
             TerminalOutput.Heading(topic.Length == 0 ? "Command reference" : "Help / " + topic);
@@ -135,30 +164,66 @@ namespace OdysseyDeveloperTerminal
             TerminalOutput.Note("SDK scripts and external plugins can write files and run programs.");
         }
 
+        /// <summary>Performs the count operation.</summary>
+        /// <param name="a">The a value.</param>
+        /// <param name="min">The min value.</param>
+        /// <param name="max">The max value.</param>
+        /// <param name="usage">The usage value.</param>
+        /// <exception cref="ArgumentException">An explicit validation or operation check in this member fails.</exception>
         private static void Count(string[] a, int min, int max, string usage)
         {
             if (a.Length < min || a.Length > max) throw new ArgumentException("Usage: " + usage);
         }
+        /// <summary>Performs the action operation.</summary>
+        /// <param name="a">The a value.</param>
+        /// <returns>The value of <c>a[1].ToLowerInvariant()</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit validation or operation check in this member fails.</exception>
         private static string Action(string[] a)
         {
             if (a.Length < 2) throw new ArgumentException("Type 'help " + a[0] + "' for usage.");
             return a[1].ToLowerInvariant();
         }
+        /// <summary>Performs the unknown operation.</summary>
+        /// <param name="group">The group value.</param>
+        /// <exception cref="ArgumentException">An explicit validation or operation check in this member fails.</exception>
         private static void Unknown(string group) { throw new ArgumentException("Type 'help " + group + "' for usage."); }
+        /// <summary>Performs the loaded operation.</summary>
+        /// <param name="value">The value value.</param>
+        /// <param name="name">The name value.</param>
+        /// <typeparam name="T">The type used for T.</typeparam>
+        /// <returns>The value of <c>value</c>.</returns>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         private static T Loaded<T>(T value, string name) where T : class
         {
             if (value == null) throw new InvalidOperationException("Load a " + name + " first.");
             return value;
         }
+        /// <summary>Performs the number operation.</summary>
+        /// <param name="text">The text value.</param>
+        /// <returns>The value of <c>Int32.Parse(text, CultureInfo.InvariantCulture)</c>.</returns>
         private static int Number(string text) { return Int32.Parse(text, CultureInfo.InvariantCulture); }
+        /// <summary>Performs the limit operation.</summary>
+        /// <param name="a">The a value.</param>
+        /// <param name="position">The position value.</param>
+        /// <param name="fallback">The fallback value.</param>
+        /// <returns>The value of <c>value</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: Limit must be between 1 and 10000..</exception>
         private static int Limit(string[] a, int position, int fallback)
         {
             int value = a.Length > position ? Number(a[position]) : fallback;
             if (value < 1 || value > 10000) throw new ArgumentException("Limit must be between 1 and 10000.");
             return value;
         }
+        /// <summary>Performs the contains operation.</summary>
+        /// <param name="value">The value value.</param>
+        /// <param name="filter">The filter value.</param>
+        /// <returns>The value of <c>(value ?? &quot;&quot;).IndexOf(filter, StringComparison.OrdinalIgnoreCase) &gt;= 0</c>.</returns>
         private static bool Contains(string value, string filter)
         { return (value ?? "").IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0; }
+        /// <summary>Performs the game number operation.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The value of <c>number - 1</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: Game must be 1 or 2..</exception>
         private static int GameNumber(string value)
         {
             int number = Number(value);
@@ -166,6 +231,8 @@ namespace OdysseyDeveloperTerminal
             return number - 1;
         }
 
+        /// <summary>Performs the game operation.</summary>
+        /// <param name="a">The a value.</param>
         private void Game(string[] a)
         {
             switch (Action(a))
@@ -181,11 +248,15 @@ namespace OdysseyDeveloperTerminal
                 Session.App.GetGame(i).DirectoryPath }));
             TerminalOutput.Note("* Active game for this session");
         }
+        /// <summary>Performs the cache operation.</summary>
+        /// <param name="a">The a value.</param>
         private void Cache(string[] a)
         {
             Count(a, 2, 2, "cache clear"); if (Action(a) != "clear") { Unknown("cache"); return; }
             Session.App.Resources.ClearCache(); TerminalOutput.Success("Resource caches cleared.");
         }
+        /// <summary>Performs the types operation.</summary>
+        /// <param name="a">The a value.</param>
         private static void Types(string[] a)
         {
             Count(a, 1, 2, "types [filter]"); string filter = a.Length == 2 ? a[1] : "";
@@ -194,12 +265,19 @@ namespace OdysseyDeveloperTerminal
                 .Where(item => Contains(item.Value, filter) || Contains(clsResourceTypeRegistry.GetDescription(item.Key), filter))
                 .Select(item => new[] { item.Key.ToString(), item.Value, clsResourceTypeRegistry.GetDescription(item.Key) }));
         }
+        /// <summary>Performs the entries operation.</summary>
+        /// <param name="entries">The entries value.</param>
+        /// <param name="filter">The filter value.</param>
+        /// <param name="limit">The limit value.</param>
         private static void Entries(IEnumerable<clsResourceCatalog.Entry> entries, string filter, int limit)
         {
             var matches = entries.Where(e => Contains(e.FileName, filter)).ToArray();
             TerminalOutput.Table(new[] { "Resource", "Archive" }, matches.Take(limit).Select(entry => new[] { entry.FileName, entry.ArchivePath }));
             TerminalOutput.Line("Showing {0} of {1} matches.", Math.Min(matches.Length, limit), matches.Length);
         }
+        /// <summary>Performs the resource operation.</summary>
+        /// <param name="a">The a value.</param>
+        /// <exception cref="FileNotFoundException">An explicit check fails: Resource not found..</exception>
         private void Resource(string[] a)
         {
             if (Action(a) == "list")
@@ -217,6 +295,10 @@ namespace OdysseyDeveloperTerminal
             }
             else Unknown("resource");
         }
+        /// <summary>Performs the archive operation.</summary>
+        /// <param name="a">The a value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: Unknown resource type..</exception>
+        /// <exception cref="FileNotFoundException">An explicit check fails: Resource not found..</exception>
         private void Archive(string[] a)
         {
             if (Action(a) == "list")
@@ -236,6 +318,9 @@ namespace OdysseyDeveloperTerminal
             else Unknown("archive");
         }
 
+        /// <summary>Performs the gff operation.</summary>
+        /// <param name="a">The a value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: This field is structured. Use sdk eval/run for structured edits..</exception>
         private void Gff(string[] a)
         {
             string action = Action(a);
@@ -277,12 +362,18 @@ namespace OdysseyDeveloperTerminal
                 default: Unknown("gff"); break;
             }
         }
+        /// <summary>Performs the value operation.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string Value(object value)
         {
             if (value == null) return "<null>";
             Array array = value as Array;
             return array != null ? "[" + array.Length + " elements]" : Convert.ToString(value, CultureInfo.InvariantCulture);
         }
+        /// <summary>Performs the table operation.</summary>
+        /// <param name="a">The a value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: start.</exception>
         private void Table(string[] a)
         {
             string action = Action(a);
@@ -311,6 +402,8 @@ namespace OdysseyDeveloperTerminal
                 default: Unknown("2da"); break;
             }
         }
+        /// <summary>Performs the tlk operation.</summary>
+        /// <param name="a">The a value.</param>
         private void Tlk(string[] a)
         {
             string action = Action(a);
@@ -337,6 +430,8 @@ namespace OdysseyDeveloperTerminal
             }
             else Unknown("tlk");
         }
+        /// <summary>Performs the maps operation.</summary>
+        /// <param name="a">The a value.</param>
         private void Maps(string[] a)
         {
             switch (Action(a))
@@ -353,6 +448,8 @@ namespace OdysseyDeveloperTerminal
                 default: Unknown("map"); break;
             }
         }
+        /// <summary>Performs the model operation.</summary>
+        /// <param name="a">The a value.</param>
         private void Model(string[] a)
         {
             string action = Action(a);
@@ -366,6 +463,8 @@ namespace OdysseyDeveloperTerminal
                 default: Unknown("model"); break;
             }
         }
+        /// <summary>Performs the image operation.</summary>
+        /// <param name="a">The a value.</param>
         private void Image(string[] a)
         {
             string action = Action(a);
@@ -382,6 +481,8 @@ namespace OdysseyDeveloperTerminal
                 default: Unknown("image"); break;
             }
         }
+        /// <summary>Performs the walkmesh operation.</summary>
+        /// <param name="a">The a value.</param>
         private void Walkmesh(string[] a)
         {
             string action = Action(a);
@@ -397,6 +498,9 @@ namespace OdysseyDeveloperTerminal
             }
         }
 
+        /// <summary>Performs the bytes operation.</summary>
+        /// <param name="a">The a value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: offset.</exception>
         private static void Bytes(string[] a)
         {
             string action = Action(a);
@@ -420,6 +524,8 @@ namespace OdysseyDeveloperTerminal
                     TerminalOutput.Line("{0:X8}: {1}", start + i, BitConverter.ToString(buffer, i, Math.Min(16, read - i)).Replace('-', ' '));
             }
         }
+        /// <summary>Performs the audio operation.</summary>
+        /// <param name="a">The a value.</param>
         private void Audio(string[] a)
         {
             switch (Action(a))
@@ -434,6 +540,9 @@ namespace OdysseyDeveloperTerminal
                 default: Unknown("audio"); break;
             }
         }
+        /// <summary>Performs the plugin operation.</summary>
+        /// <param name="a">The a value.</param>
+        /// <exception cref="InvalidOperationException">An explicit check fails: Terminal exports require a plugin that waits for completion..</exception>
         private void Plugin(string[] a)
         {
             string action = Action(a);
@@ -474,6 +583,8 @@ namespace OdysseyDeveloperTerminal
             }
             else Unknown("plugin");
         }
+        /// <summary>Performs the sdk operation.</summary>
+        /// <param name="a">The a value.</param>
         private void Sdk(string[] a)
         {
             switch (Action(a))
@@ -486,6 +597,9 @@ namespace OdysseyDeveloperTerminal
                 default: Unknown("sdk"); break;
             }
         }
+        /// <summary>Performs the demo operation.</summary>
+        /// <param name="a">The a value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: Unknown demo. Type &apos;demo&apos; for choices..</exception>
         private void Demo(string[] a)
         {
             Count(a, 1, 2, "demo [maps|table|gff|creature|model|all]");
@@ -515,6 +629,9 @@ namespace OdysseyDeveloperTerminal
                 default: throw new ArgumentException("Unknown demo. Type 'demo' for choices.");
             }
         }
+        /// <summary>Performs the batch operation.</summary>
+        /// <param name="a">The a value.</param>
+        /// <exception cref="InvalidOperationException">An explicit check fails: Command file nesting limit reached..</exception>
         private void Batch(string[] a)
         {
             Count(a, 2, 2, "run <commands.odyssey>");
@@ -534,6 +651,7 @@ namespace OdysseyDeveloperTerminal
             }
             finally { batchDepth--; }
         }
+        /// <summary>Releases this object's resources and updates its disposed state.</summary>
         public void Dispose() { Session.Dispose(); }
     }
 }

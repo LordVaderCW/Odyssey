@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: ByteInspectionResult.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Globalization;
 
 namespace Odyssey.Classes.Systems.ByteSystem
@@ -9,8 +17,16 @@ namespace Odyssey.Classes.Systems.ByteSystem
     /// </summary>
     public sealed class ByteInspectionResult
     {
+        /// <summary>Stores the bytes.</summary>
         private readonly byte[] _bytes;
 
+        /// <summary>Initializes a new instance of <c>ByteInspectionResult</c>.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <param name="bytes">The bytes bytes.</param>
+        /// <param name="byteOrder">The byte order value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: offset; byteOrder.</exception>
+        /// <exception cref="ArgumentNullException">An explicit check fails: bytes.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: At least one byte is required..</exception>
         public ByteInspectionResult(
             long offset,
             byte[] bytes,
@@ -47,25 +63,31 @@ namespace Odyssey.Classes.Systems.ByteSystem
             _bytes = (byte[])bytes.Clone();
         }
 
+        /// <summary>Gets the offset.</summary>
         public long Offset { get; private set; }
 
+        /// <summary>Gets the byte order.</summary>
         public ByteOrder ByteOrder { get; private set; }
 
+        /// <summary>Gets the available bytes.</summary>
         public int AvailableBytes
         {
             get { return _bytes.Length; }
         }
 
+        /// <summary>Gets the u int8.</summary>
         public byte UInt8
         {
             get { return _bytes[0]; }
         }
 
+        /// <summary>Gets the int8.</summary>
         public sbyte Int8
         {
             get { return unchecked((sbyte)_bytes[0]); }
         }
 
+        /// <summary>Gets the u int16.</summary>
         public ushort? UInt16
         {
             get
@@ -77,6 +99,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets the int16.</summary>
         public short? Int16
         {
             get
@@ -88,6 +111,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets the u int32.</summary>
         public uint? UInt32
         {
             get
@@ -99,6 +123,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets the int32.</summary>
         public int? Int32
         {
             get
@@ -110,6 +135,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets the u int64.</summary>
         public ulong? UInt64
         {
             get
@@ -121,6 +147,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets the int64.</summary>
         public long? Int64
         {
             get
@@ -132,6 +159,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets the single.</summary>
         public float? Single
         {
             get
@@ -143,6 +171,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets the double.</summary>
         public double? Double
         {
             get
@@ -154,6 +183,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets the offset hex.</summary>
         public string OffsetHex
         {
             get
@@ -164,6 +194,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets the hex.</summary>
         public string Hex
         {
             get
@@ -174,6 +205,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets the binary.</summary>
         public string Binary
         {
             get
@@ -183,6 +215,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets the ascii.</summary>
         public char Ascii
         {
             get
@@ -191,6 +224,7 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets the classification.</summary>
         public ByteClassification Classification
         {
             get
@@ -199,11 +233,16 @@ namespace Odyssey.Classes.Systems.ByteSystem
             }
         }
 
+        /// <summary>Gets bytes.</summary>
+        /// <returns>The value of <c>(byte[])_bytes.Clone()</c>.</returns>
         public byte[] GetBytes()
         {
             return (byte[])_bytes.Clone();
         }
 
+        /// <summary>Gets ordered bytes.</summary>
+        /// <param name="count">The count value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
         private byte[] GetOrderedBytes(int count)
         {
             byte[] result = new byte[count];
@@ -224,6 +263,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
             return result;
         }
 
+        /// <summary>Performs the to printable ascii operation.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The value of <c>value &gt;= 32 &amp;&amp; value &lt;= 126 ? (char)value : &apos;.&apos;</c>.</returns>
         public static char ToPrintableAscii(byte value)
         {
             return value >= 32 && value <= 126
@@ -231,6 +273,9 @@ namespace Odyssey.Classes.Systems.ByteSystem
                 : '.';
         }
 
+        /// <summary>Performs the classify operation.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
         public static ByteClassification Classify(byte value)
         {
             ByteClassification result =
@@ -290,6 +335,8 @@ namespace Odyssey.Classes.Systems.ByteSystem
             return result;
         }
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>OffsetHex + &quot;: &quot; + Hex</c>.</returns>
         public override string ToString()
         {
             return OffsetHex + ": " + Hex;

@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsExceptionClassifier.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 using System.Reflection;
 using System.Security;
@@ -6,10 +14,15 @@ using System.Runtime.InteropServices;
 
 namespace Odyssey.Classes.Systems.ErrorSystem
 {
+    /// <summary>Provides exception classifier functionality in the Odyssey.Classes.Systems.ErrorSystem namespace.</summary>
     public static class clsExceptionClassifier
     {
         #region Exception Classification System
 
+        /// <summary>Performs the classify exception operation.</summary>
+        /// <param name="exception">The exception value.</param>
+        /// <param name="isTerminating">The is terminating value.</param>
+        /// <returns>The value of <c>ClassifyException( exception, isTerminating, false)</c>.</returns>
         public static ErrorDetails ClassifyException(
             Exception exception,
             bool isTerminating)
@@ -20,6 +33,11 @@ namespace Odyssey.Classes.Systems.ErrorSystem
                 false);
         }
 
+        /// <summary>Performs the classify exception operation.</summary>
+        /// <param name="exception">The exception value.</param>
+        /// <param name="isTerminating">The is terminating value.</param>
+        /// <param name="isUnhandled">The is unhandled value.</param>
+        /// <returns>The value of <c>details</c>.</returns>
         public static ErrorDetails ClassifyException(
             Exception exception,
             bool isTerminating,
@@ -501,6 +519,14 @@ namespace Odyssey.Classes.Systems.ErrorSystem
 
         #region Classification Utilities
 
+        /// <summary>Sets classification.</summary>
+        /// <param name="details">The details value.</param>
+        /// <param name="title">The title value.</param>
+        /// <param name="category">The category value.</param>
+        /// <param name="impact">The impact value.</param>
+        /// <param name="nextStep">The next step value.</param>
+        /// <param name="likelyCause">The likely cause value.</param>
+        /// <param name="recoveryGuidance">The recovery guidance value.</param>
         private static void SetClassification(
             ErrorDetails details,
             string title,
@@ -525,6 +551,8 @@ namespace Odyssey.Classes.Systems.ErrorSystem
             details.UserMessage = impact;
         }
 
+        /// <summary>Applies termination status.</summary>
+        /// <param name="details">The details value.</param>
         private static void ApplyTerminationStatus(
             ErrorDetails details)
         {
@@ -549,6 +577,9 @@ namespace Odyssey.Classes.Systems.ErrorSystem
 
         #region Diagnostic Summary System
 
+        /// <summary>Gets diagnostic summary.</summary>
+        /// <param name="exception">The exception value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string GetDiagnosticSummary(
             Exception exception)
         {
@@ -589,6 +620,9 @@ namespace Odyssey.Classes.Systems.ErrorSystem
                 exception.Message;
         }
 
+        /// <summary>Formats file name.</summary>
+        /// <param name="fileName">The file-system path used by this operation.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string FormatFileName(
             string fileName)
         {

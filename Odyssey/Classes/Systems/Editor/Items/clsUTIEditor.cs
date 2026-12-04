@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsUTIEditor.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Globalization;
@@ -13,74 +21,112 @@ using Odyssey.Classes.Systems.Editor.ItemProperties;
 
 namespace Odyssey.Classes.Systems.Editor.Items
 {
+    /// <summary>Provides uti editor functionality in the Odyssey.Classes.Systems.Editor.Items namespace.</summary>
     public sealed class clsUTIEditor
     {
+        /// <summary>Stores the resource extension.</summary>
         public const string ResourceExtension = ".uti";
+        /// <summary>Stores the resource signature.</summary>
         public const string ResourceSignature = "UTI";
+        /// <summary>Stores the properties list name.</summary>
         public const string PropertiesListName = "PropertiesList";
+        /// <summary>Stores the xml data set name.</summary>
         public const string XMLDataSetName = "Kotor_ItemProperties_File";
+        /// <summary>Stores the maximum res ref length.</summary>
         public const int MaximumResRefLength = 16;
+        /// <summary>Stores the default language id.</summary>
         public const int DefaultLanguageID = 0;
 
         #region Fields
 
+        /// <summary>Stores the uti.</summary>
         private readonly clsUTI _uti;
+        /// <summary>Stores the dialog tlk.</summary>
         private readonly clsDialogTlk _dialogTlk;
+        /// <summary>Stores the kotor version index.</summary>
         private readonly int _kotorVersionIndex;
 
+        /// <summary>Stores the values.</summary>
         private readonly Dictionary<string, object> _values =
             new Dictionary<string, object>(StringComparer.Ordinal);
 
+        /// <summary>Stores the original values.</summary>
         private readonly Dictionary<string, object> _originalValues =
             new Dictionary<string, object>(StringComparer.Ordinal);
 
+        /// <summary>Stores the properties.</summary>
         private readonly List<UTIItemProperty> _properties =
             new List<UTIItemProperty>();
 
+        /// <summary>Stores the original properties.</summary>
         private readonly List<UTIItemProperty> _originalProperties =
             new List<UTIItemProperty>();
 
+        /// <summary>Stores the table cache.</summary>
         private readonly Dictionary<string, cls2DA> _tableCache =
             new Dictionary<string, cls2DA>(
                 StringComparer.OrdinalIgnoreCase);
 
+        /// <summary>Stores the override files.</summary>
         private readonly List<string> _overrideFiles =
             new List<string>();
 
+        /// <summary>Stores the base item names.</summary>
         private readonly List<string> _baseItemNames =
             new List<string>();
 
+        /// <summary>Stores the resource loader.</summary>
         private Func<string, byte[]> _resourceLoader;
 
+        /// <summary>Stores the game directory.</summary>
         private string _gameDirectory = String.Empty;
+        /// <summary>Stores the editing file path.</summary>
         private string _editingFilePath = String.Empty;
 
+        /// <summary>Stores the is direct edit.</summary>
         private bool _isDirectEdit;
+        /// <summary>Stores the use override files.</summary>
         private bool _useOverrideFiles = true;
+        /// <summary>Stores the base items loaded.</summary>
         private bool _baseItemsLoaded;
 
+        /// <summary>Stores the name lang.</summary>
         private int _nameLang;
+        /// <summary>Stores the unident desc lang.</summary>
         private int _unidentDescLang;
+        /// <summary>Stores the ident desc lang.</summary>
         private int _identDescLang;
 
+        /// <summary>Stores the original name lang.</summary>
         private int _originalNameLang;
+        /// <summary>Stores the original unident desc lang.</summary>
         private int _originalUnidentDescLang;
+        /// <summary>Stores the original ident desc lang.</summary>
         private int _originalIdentDescLang;
 
         #endregion
 
         #region Events
 
+        /// <summary>Notifies subscribers about the item changed.</summary>
         public event EventHandler ItemChanged;
+        /// <summary>Notifies subscribers about the item loaded.</summary>
         public event EventHandler ItemLoaded;
+        /// <summary>Notifies subscribers about the item saved.</summary>
         public event EventHandler ItemSaved;
 
+        /// <summary>Notifies subscribers about the properties changed.</summary>
         public event EventHandler PropertiesChanged;
+        /// <summary>Notifies subscribers about the base items loaded.</summary>
         public event EventHandler BaseItemsLoaded;
 
+        /// <summary>Notifies subscribers about the changes applied.</summary>
         public event EventHandler ChangesApplied;
+        /// <summary>Notifies subscribers about the changes reset.</summary>
         public event EventHandler ChangesReset;
 
+        /// <summary>Performs the raise event operation.</summary>
+        /// <param name="handler">The handler value.</param>
         private void RaiseEvent(EventHandler handler)
         {
             if (handler != null)
@@ -91,6 +137,8 @@ namespace Odyssey.Classes.Systems.Editor.Items
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>clsUTIEditor</c>.</summary>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsUTIEditor(int kotorVersionIndex)
             : this(
                 new clsUTI(kotorVersionIndex),
@@ -101,6 +149,9 @@ namespace Odyssey.Classes.Systems.Editor.Items
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTIEditor</c>.</summary>
+        /// <param name="uti">The uti value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsUTIEditor(
             clsUTI uti,
             int kotorVersionIndex)
@@ -113,6 +164,10 @@ namespace Odyssey.Classes.Systems.Editor.Items
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTIEditor</c>.</summary>
+        /// <param name="uti">The uti value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="dialogTlk">The dialog tlk value.</param>
         public clsUTIEditor(
             clsUTI uti,
             int kotorVersionIndex,
@@ -126,6 +181,11 @@ namespace Odyssey.Classes.Systems.Editor.Items
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTIEditor</c>.</summary>
+        /// <param name="uti">The uti value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="isDirectEdit">The is direct edit value.</param>
+        /// <param name="editingPath">The editing path value.</param>
         public clsUTIEditor(
             clsUTI uti,
             int kotorVersionIndex,
@@ -140,6 +200,15 @@ namespace Odyssey.Classes.Systems.Editor.Items
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTIEditor</c>.</summary>
+        /// <param name="uti">The uti value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="dialogTlk">The dialog tlk value.</param>
+        /// <param name="isDirectEdit">The is direct edit value.</param>
+        /// <param name="editingPath">The editing path value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: uti.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: kotorVersionIndex.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: Direct editing requires a file path..</exception>
         public clsUTIEditor(
             clsUTI uti,
             int kotorVersionIndex,
@@ -176,6 +245,9 @@ namespace Odyssey.Classes.Systems.Editor.Items
             Setup();
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTIEditor</c>.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsUTIEditor(
             string filePath,
             int kotorVersionIndex)
@@ -188,6 +260,10 @@ namespace Odyssey.Classes.Systems.Editor.Items
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTIEditor</c>.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="dialogTlk">The dialog tlk value.</param>
         public clsUTIEditor(
             string filePath,
             int kotorVersionIndex,
@@ -201,6 +277,9 @@ namespace Odyssey.Classes.Systems.Editor.Items
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTIEditor</c>.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsUTIEditor(
             byte[] data,
             int kotorVersionIndex)
@@ -210,6 +289,10 @@ namespace Odyssey.Classes.Systems.Editor.Items
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTIEditor</c>.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="dialogTlk">The dialog tlk value.</param>
         public clsUTIEditor(
             byte[] data,
             int kotorVersionIndex,
@@ -221,6 +304,9 @@ namespace Odyssey.Classes.Systems.Editor.Items
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTIEditor</c>.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsUTIEditor(
             FileStream stream,
             int kotorVersionIndex)
@@ -234,51 +320,61 @@ namespace Odyssey.Classes.Systems.Editor.Items
 
         #region Resource Properties
 
+        /// <summary>Gets the uti.</summary>
         public clsUTI UTI
         {
             get { return _uti; }
         }
 
+        /// <summary>Gets the dialog tlk.</summary>
         public clsDialogTlk DialogTlk
         {
             get { return _dialogTlk; }
         }
 
+        /// <summary>Gets whether this object has talk table.</summary>
         public bool HasTalkTable
         {
             get { return _dialogTlk != null; }
         }
 
+        /// <summary>Gets the kotor version index.</summary>
         public int KotorVersionIndex
         {
             get { return _kotorVersionIndex; }
         }
 
+        /// <summary>Gets whether the kotor1 condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsKotor1
         {
             get { return _kotorVersionIndex == 0; }
         }
 
+        /// <summary>Gets whether the kotor2 condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsKotor2
         {
             get { return _kotorVersionIndex == 1; }
         }
 
+        /// <summary>Gets the game name.</summary>
         public string GameName
         {
             get { return IsKotor1 ? "KotOR I" : "KotOR II"; }
         }
 
+        /// <summary>Gets the game directory.</summary>
         public string GameDirectory
         {
             get { return _gameDirectory; }
         }
 
+        /// <summary>Gets whether this object has resource loader.</summary>
         public bool HasResourceLoader
         {
             get { return _resourceLoader != null; }
         }
 
+        /// <summary>Gets or sets the use override files.</summary>
         public bool UseOverrideFiles
         {
             get { return _useOverrideFiles; }
@@ -297,11 +393,13 @@ namespace Odyssey.Classes.Systems.Editor.Items
 
         #region File Properties
 
+        /// <summary>Gets the editing file path.</summary>
         public string EditingFilePath
         {
             get { return _editingFilePath; }
         }
 
+        /// <summary>Gets the editing file name.</summary>
         public string EditingFileName
         {
             get
@@ -312,6 +410,7 @@ namespace Odyssey.Classes.Systems.Editor.Items
             }
         }
 
+        /// <summary>Gets the editing directory.</summary>
         public string EditingDirectory
         {
             get
@@ -322,6 +421,7 @@ namespace Odyssey.Classes.Systems.Editor.Items
             }
         }
 
+        /// <summary>Gets whether this object has editing path.</summary>
         public bool HasEditingPath
         {
             get
@@ -331,6 +431,7 @@ namespace Odyssey.Classes.Systems.Editor.Items
             }
         }
 
+        /// <summary>Gets the editing file exists.</summary>
         public bool EditingFileExists
         {
             get
@@ -340,16 +441,19 @@ namespace Odyssey.Classes.Systems.Editor.Items
             }
         }
 
+        /// <summary>Gets whether the direct edit condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsDirectEdit
         {
             get { return _isDirectEdit; }
         }
 
+        /// <summary>Gets whether the save game mode condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsSaveGameMode
         {
             get { return _isDirectEdit; }
         }
 
+        /// <summary>Gets the suggested file name.</summary>
         public string SuggestedFileName
         {
             get
@@ -365,60 +469,70 @@ namespace Odyssey.Classes.Systems.Editor.Items
 
         #region Item Properties
 
+        /// <summary>Gets or sets the template res ref.</summary>
         public string TemplateResRef
         {
             get { return GetValue<string>("TemplateResRef"); }
             set { SetValue("TemplateResRef", value ?? String.Empty); }
         }
 
+        /// <summary>Gets or sets the tag.</summary>
         public string Tag
         {
             get { return GetValue<string>("Tag"); }
             set { SetValue("Tag", value ?? String.Empty); }
         }
 
+        /// <summary>Gets or sets the localized name.</summary>
         public string LocalizedName
         {
             get { return GetValue<string>("LocalizedName"); }
             set { SetValue("LocalizedName", value ?? String.Empty); }
         }
 
+        /// <summary>Gets or sets the name.</summary>
         public string Name
         {
             get { return LocalizedName; }
             set { LocalizedName = value; }
         }
 
+        /// <summary>Gets or sets the base item.</summary>
         public int BaseItem
         {
             get { return GetValue<int>("BaseItem"); }
             set { SetValue("BaseItem", value); }
         }
 
+        /// <summary>Gets or sets the base item id.</summary>
         public int BaseItemID
         {
             get { return BaseItem; }
             set { BaseItem = value; }
         }
 
+        /// <summary>Gets or sets the cost.</summary>
         public uint Cost
         {
             get { return GetValue<uint>("Cost"); }
             set { SetValue("Cost", value); }
         }
 
+        /// <summary>Gets or sets the additional cost.</summary>
         public uint AdditionalCost
         {
             get { return GetValue<uint>("AddCost"); }
             set { SetValue("AddCost", value); }
         }
 
+        /// <summary>Gets or sets the add cost.</summary>
         public uint AddCost
         {
             get { return AdditionalCost; }
             set { AdditionalCost = value; }
         }
 
+        /// <summary>Gets the total cost.</summary>
         public ulong TotalCost
         {
             get
@@ -427,84 +541,98 @@ namespace Odyssey.Classes.Systems.Editor.Items
             }
         }
 
+        /// <summary>Gets or sets the model variation.</summary>
         public byte ModelVariation
         {
             get { return GetValue<byte>("ModelVariation"); }
             set { SetValue("ModelVariation", value); }
         }
 
+        /// <summary>Gets or sets the texture variation.</summary>
         public byte TextureVariation
         {
             get { return GetValue<byte>("TextureVar"); }
             set { SetValue("TextureVar", value); }
         }
 
+        /// <summary>Gets or sets the body variation.</summary>
         public byte BodyVariation
         {
             get { return GetValue<byte>("BodyVariation"); }
             set { SetValue("BodyVariation", value); }
         }
 
+        /// <summary>Gets or sets the upgrade level.</summary>
         public byte UpgradeLevel
         {
             get { return GetValue<byte>("UpgradeLevel"); }
             set { SetValue("UpgradeLevel", value); }
         }
 
+        /// <summary>Gets or sets the charges.</summary>
         public byte Charges
         {
             get { return GetValue<byte>("Charges"); }
             set { SetValue("Charges", value); }
         }
 
+        /// <summary>Gets or sets the stack size.</summary>
         public ushort StackSize
         {
             get { return GetValue<ushort>("StackSize"); }
             set { SetValue("StackSize", value); }
         }
 
+        /// <summary>Gets or sets the palette id.</summary>
         public byte PaletteID
         {
             get { return GetValue<byte>("PaletteID"); }
             set { SetValue("PaletteID", value); }
         }
 
+        /// <summary>Gets or sets the plot.</summary>
         public bool Plot
         {
             get { return GetValue<bool>("Plot"); }
             set { SetValue("Plot", value); }
         }
 
+        /// <summary>Gets or sets the is plot item.</summary>
         public bool IsPlotItem
         {
             get { return Plot; }
             set { Plot = value; }
         }
 
+        /// <summary>Gets or sets the stolen.</summary>
         public bool Stolen
         {
             get { return GetValue<bool>("Stolen"); }
             set { SetValue("Stolen", value); }
         }
 
+        /// <summary>Gets or sets the is stolen.</summary>
         public bool IsStolen
         {
             get { return Stolen; }
             set { Stolen = value; }
         }
 
+        /// <summary>Gets or sets the identified.</summary>
         public bool Identified
         {
             get { return GetValue<bool>("Identified"); }
             set { SetValue("Identified", value); }
         }
 
+        /// <summary>Gets or sets the is identified.</summary>
         public bool IsIdentified
         {
             get { return Identified; }
             set { Identified = value; }
         }
 
+        /// <summary>Gets or sets the description.</summary>
         public string Description
         {
             get { return GetValue<string>("Description"); }
@@ -517,12 +645,14 @@ namespace Odyssey.Classes.Systems.Editor.Items
             }
         }
 
+        /// <summary>Gets or sets the unidentified description.</summary>
         public string UnidentifiedDescription
         {
             get { return Description; }
             set { Description = value; }
         }
 
+        /// <summary>Gets or sets the identified description.</summary>
         public string IdentifiedDescription
         {
             get { return GetValue<string>("DescIdentified"); }
@@ -535,6 +665,7 @@ namespace Odyssey.Classes.Systems.Editor.Items
             }
         }
 
+        /// <summary>Gets the active description.</summary>
         public string ActiveDescription
         {
             get
@@ -545,6 +676,7 @@ namespace Odyssey.Classes.Systems.Editor.Items
             }
         }
 
+        /// <summary>Gets or sets the comment.</summary>
         public string Comment
         {
             get { return GetValue<string>("Comment"); }
@@ -555,56 +687,67 @@ namespace Odyssey.Classes.Systems.Editor.Items
 
         #region Optional Field Properties
 
+        /// <summary>Gets whether this object has model variation.</summary>
         public bool HasModelVariation
         {
             get { return HasGFFField("ModelVariation"); }
         }
 
+        /// <summary>Gets whether this object has texture variation.</summary>
         public bool HasTextureVariation
         {
             get { return HasGFFField("TextureVar"); }
         }
 
+        /// <summary>Gets whether this object has body variation.</summary>
         public bool HasBodyVariation
         {
             get { return HasGFFField("BodyVariation"); }
         }
 
+        /// <summary>Gets whether this object has upgrade level.</summary>
         public bool HasUpgradeLevel
         {
             get { return HasGFFField("UpgradeLevel"); }
         }
 
+        /// <summary>Gets whether this object has properties list.</summary>
         public bool HasPropertiesList
         {
             get { return HasGFFField(PropertiesListName); }
         }
 
+        /// <summary>Gets whether this object has name.</summary>
         public bool HasName
         {
             get { return !String.IsNullOrWhiteSpace(LocalizedName); }
         }
 
+        /// <summary>Gets whether this object has tag.</summary>
         public bool HasTag
         {
             get { return !String.IsNullOrWhiteSpace(Tag); }
         }
 
+        /// <summary>Gets whether this object has charges.</summary>
         public bool HasCharges
         {
             get { return Charges > 0; }
         }
 
+        /// <summary>Gets whether the stacked condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsStacked
         {
             get { return StackSize > 1; }
         }
 
+        /// <summary>Gets whether this object has description.</summary>
         public bool HasDescription
         {
             get { return !String.IsNullOrWhiteSpace(Description); }
         }
 
+        /// <summary>Gets whether this object has identified description.</summary>
         public bool HasIdentifiedDescription
         {
             get
@@ -614,6 +757,7 @@ namespace Odyssey.Classes.Systems.Editor.Items
             }
         }
 
+        /// <summary>Gets the display name.</summary>
         public string DisplayName
         {
             get
@@ -632,24 +776,31 @@ namespace Odyssey.Classes.Systems.Editor.Items
 
         #region Language Properties
 
+        /// <summary>Gets or sets the name lang.</summary>
         public int NameLang
         {
             get { return _nameLang; }
             set { SetLanguage(ref _nameLang, value); }
         }
 
+        /// <summary>Gets or sets the unident desc lang.</summary>
         public int UnidentDescLang
         {
             get { return _unidentDescLang; }
             set { SetLanguage(ref _unidentDescLang, value); }
         }
 
+        /// <summary>Gets or sets the ident desc lang.</summary>
         public int IdentDescLang
         {
             get { return _identDescLang; }
             set { SetLanguage(ref _identDescLang, value); }
         }
 
+        /// <summary>Sets language.</summary>
+        /// <param name="field">The field value.</param>
+        /// <param name="value">The value value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: value.</exception>
         private void SetLanguage(ref int field, int value)
         {
             if (value < 0)
@@ -667,6 +818,10 @@ namespace Odyssey.Classes.Systems.Editor.Items
 
         #region Internal Value System
 
+        /// <summary>Gets value.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <typeparam name="T">The type used for T.</typeparam>
+        /// <returns>The resulting <c>T</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private T GetValue<T>(string fieldName)
         {
             object value;
@@ -680,6 +835,9 @@ namespace Odyssey.Classes.Systems.Editor.Items
             return (T)value;
         }
 
+        /// <summary>Sets value.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <param name="value">The value value.</param>
         private void SetValue(string fieldName, object value)
         {
             object currentValue;
@@ -695,6 +853,9 @@ namespace Odyssey.Classes.Systems.Editor.Items
             RaiseEvent(ItemChanged);
         }
 
+        /// <summary>Reads string.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The value of <c>Convert.ToString( _uti.GetNodeValue(fieldName), CultureInfo.InvariantCulture) ?? String.Empty</c>.</returns>
         private string ReadString(string fieldName)
         {
             return Convert.ToString(
@@ -702,6 +863,10 @@ namespace Odyssey.Classes.Systems.Editor.Items
                 CultureInfo.InvariantCulture) ?? String.Empty;
         }
 
+        /// <summary>Reads int32.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <param name="defaultValue">The default value value.</param>
+        /// <returns>The value of <c>value == null ? defaultValue : Convert.ToInt32(value, CultureInfo.InvariantCulture)</c>.</returns>
         private int ReadInt32(string fieldName, int defaultValue)
         {
             object value = _uti.GetNodeValue(fieldName);
@@ -711,6 +876,10 @@ namespace Odyssey.Classes.Systems.Editor.Items
                 : Convert.ToInt32(value, CultureInfo.InvariantCulture);
         }
 
+        /// <summary>Reads u int32.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <param name="defaultValue">The default value value.</param>
+        /// <returns>The value of <c>value == null ? defaultValue : Convert.ToUInt32(value, CultureInfo.InvariantCulture)</c>.</returns>
         private uint ReadUInt32(string fieldName, uint defaultValue)
         {
             object value = _uti.GetNodeValue(fieldName);
@@ -720,6 +889,10 @@ namespace Odyssey.Classes.Systems.Editor.Items
                 : Convert.ToUInt32(value, CultureInfo.InvariantCulture);
         }
 
+        /// <summary>Reads u int16.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <param name="defaultValue">The default value value.</param>
+        /// <returns>The value of <c>value == null ? defaultValue : Convert.ToUInt16(value, CultureInfo.InvariantCulture)</c>.</returns>
         private ushort ReadUInt16(
             string fieldName,
             ushort defaultValue)
@@ -731,6 +904,10 @@ namespace Odyssey.Classes.Systems.Editor.Items
                 : Convert.ToUInt16(value, CultureInfo.InvariantCulture);
         }
 
+        /// <summary>Reads byte.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <param name="defaultValue">The default value value.</param>
+        /// <returns>The value of <c>value == null ? defaultValue : Convert.ToByte(value, CultureInfo.InvariantCulture)</c>.</returns>
         private byte ReadByte(string fieldName, byte defaultValue)
         {
             object value = _uti.GetNodeValue(fieldName);
@@ -740,6 +917,9 @@ namespace Odyssey.Classes.Systems.Editor.Items
                 : Convert.ToByte(value, CultureInfo.InvariantCulture);
         }
 
+        /// <summary>Reads boolean.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private bool ReadBoolean(string fieldName)
         {
             object value = _uti.GetNodeValue(fieldName);
@@ -750,6 +930,9 @@ namespace Odyssey.Classes.Systems.Editor.Items
                        CultureInfo.InvariantCulture);
         }
 
+        /// <summary>Reads localized string.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private string ReadLocalizedString(string fieldName)
         {
             GFFExoLocString localized =
@@ -778,6 +961,9 @@ namespace Odyssey.Classes.Systems.Editor.Items
             return String.Empty;
         }
 
+        /// <summary>Reads language.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private int ReadLanguage(string fieldName)
         {
             GFFExoLocString localized =
@@ -798,6 +984,9 @@ namespace Odyssey.Classes.Systems.Editor.Items
                 : Math.Max(0, substring.StringID);
         }
 
+        /// <summary>Normalizes description.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string NormalizeDescription(string value)
         {
             if (value == null)
@@ -810,6 +999,7 @@ namespace Odyssey.Classes.Systems.Editor.Items
 
         #region Setup System
 
+        /// <summary>Performs the setup operation.</summary>
         public void Setup()
         {
             _values.Clear();
@@ -861,6 +1051,7 @@ namespace Odyssey.Classes.Systems.Editor.Items
             RaiseEvent(ItemLoaded);
         }
 
+        /// <summary>Reloads the current object.</summary>
         public void Reload()
         {
             Setup();
@@ -870,6 +1061,9 @@ namespace Odyssey.Classes.Systems.Editor.Items
 
         #region Resource Loading System
 
+        /// <summary>Configures resource loader.</summary>
+        /// <param name="gameDirectory">The root directory of the selected game installation.</param>
+        /// <param name="resourceLoader">The resource loader callback.</param>
         public void ConfigureResourceLoader(
             string gameDirectory,
             Func<string, byte[]> resourceLoader)
@@ -880,6 +1074,11 @@ namespace Odyssey.Classes.Systems.Editor.Items
                 true);
         }
 
+        /// <summary>Configures resource loader.</summary>
+        /// <param name="gameDirectory">The root directory of the selected game installation.</param>
+        /// <param name="resourceLoader">The resource loader callback.</param>
+        /// <param name="useOverrideFiles">The use override files value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: resourceLoader.</exception>
         public void ConfigureResourceLoader(
             string gameDirectory,
             Func<string, byte[]> resourceLoader,
@@ -898,6 +1097,10 @@ namespace Odyssey.Classes.Systems.Editor.Items
             Clear2DACache();
         }
 
+        /// <summary>Normalizes table name.</summary>
+        /// <param name="tableName">The table name value.</param>
+        /// <returns>The value of <c>name.ToLowerInvariant()</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: A 2DA name is required.; Invalid 2DA resource name..</exception>
         public static string NormalizeTableName(string tableName)
         {
             if (String.IsNullOrWhiteSpace(tableName))
@@ -918,6 +1121,11 @@ namespace Odyssey.Classes.Systems.Editor.Items
             return name.ToLowerInvariant();
         }
 
+        /// <summary>Performs the read2 da data operation.</summary>
+        /// <param name="tableName">The table name value.</param>
+        /// <returns>The resulting <c>byte[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No 2DA resource loader has been configured..</exception>
+        /// <exception cref="FileNotFoundException">An explicit check fails: The requested 2DA resource could not be loaded..</exception>
         public byte[] Read2DAData(string tableName)
         {
             string name = NormalizeTableName(tableName);
@@ -959,11 +1167,17 @@ namespace Odyssey.Classes.Systems.Editor.Items
             return result;
         }
 
+        /// <summary>Reads cls2 da.</summary>
+        /// <param name="tableName">The table name value.</param>
+        /// <returns>The resulting <c>cls2DA</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public cls2DA ReadCls2DA(string tableName)
         {
             return new cls2DA(Read2DAData(tableName));
         }
 
+        /// <summary>Gets cls2 da.</summary>
+        /// <param name="tableName">The table name value.</param>
+        /// <returns>The resulting <c>cls2DA</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public cls2DA GetCls2DA(string tableName)
         {
             string name = NormalizeTableName(tableName);
@@ -980,6 +1194,7 @@ namespace Odyssey.Classes.Systems.Editor.Items
             return table;
         }
 
+        /// <summary>Performs the load2 d as operation.</summary>
         public void Load2DAs()
         {
             GetCls2DA("itempropdef");
@@ -987,6 +1202,7 @@ namespace Odyssey.Classes.Systems.Editor.Items
             GetCls2DA("iprp_paramtable");
         }
 
+        /// <summary>Performs the clear2 da cache operation.</summary>
         public void Clear2DACache()
         {
             _tableCache.Clear();
@@ -996,17 +1212,23 @@ namespace Odyssey.Classes.Systems.Editor.Items
             _baseItemsLoaded = false;
         }
 
+        /// <summary>Gets the cached2 da count.</summary>
         public int Cached2DACount
         {
             get { return _tableCache.Count; }
         }
 
+        /// <summary>Evaluates the IsTableCached predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="tableName">The table name value.</param>
+        /// <returns>The value of <c>_tableCache.ContainsKey( NormalizeTableName(tableName))</c>.</returns>
         public bool IsTableCached(string tableName)
         {
             return _tableCache.ContainsKey(
                 NormalizeTableName(tableName));
         }
 
+        /// <summary>Gets cached2 da names.</summary>
+        /// <returns>The value of <c>names</c>.</returns>
         public string[] GetCached2DANames()
         {
             string[] names = new string[_tableCache.Count];
@@ -1018,11 +1240,14 @@ namespace Odyssey.Classes.Systems.Editor.Items
             return names;
         }
 
+        /// <summary>Gets whether this object has override files.</summary>
         public bool HasOverrideFiles
         {
             get { return _overrideFiles.Count > 0; }
         }
 
+        /// <summary>Gets override files.</summary>
+        /// <returns>The value of <c>_overrideFiles.ToArray()</c>.</returns>
         public string[] GetOverrideFiles()
         {
             return _overrideFiles.ToArray();
@@ -1032,21 +1257,25 @@ namespace Odyssey.Classes.Systems.Editor.Items
 
         #region Base Item System
 
+        /// <summary>Gets whether this object has base item table.</summary>
         public bool HasBaseItemTable
         {
             get { return _baseItemsLoaded; }
         }
 
+        /// <summary>Gets the base item count.</summary>
         public int BaseItemCount
         {
             get { return _baseItemNames.Count; }
         }
 
+        /// <summary>Gets the base items.</summary>
         public IList<string> BaseItems
         {
             get { return _baseItemNames.AsReadOnly(); }
         }
 
+        /// <summary>Gets the base item name.</summary>
         public string BaseItemName
         {
             get
@@ -1061,6 +1290,7 @@ namespace Odyssey.Classes.Systems.Editor.Items
             }
         }
 
+        /// <summary>Gets whether the base item valid condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsBaseItemValid
         {
             get
@@ -1073,11 +1303,15 @@ namespace Odyssey.Classes.Systems.Editor.Items
             }
         }
 
+        /// <summary>Loads base items.</summary>
         public void LoadBaseItems()
         {
             LoadBaseItems(GetCls2DA("baseitems"));
         }
 
+        /// <summary>Loads base items.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: data.</exception>
         public void LoadBaseItems(byte[] data)
         {
             if (data == null)
@@ -1086,6 +1320,9 @@ namespace Odyssey.Classes.Systems.Editor.Items
             LoadBaseItems(new cls2DA(data));
         }
 
+        /// <summary>Loads base items.</summary>
+        /// <param name="table">The table value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: table.</exception>
         public void LoadBaseItems(cls2DA table)
         {
             if (table == null)
@@ -1116,11 +1353,17 @@ namespace Odyssey.Classes.Systems.Editor.Items
             RaiseEvent(BaseItemsLoaded);
         }
 
+        /// <summary>Gets base item name.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>_baseItemNames[index]</c>.</returns>
         public string GetBaseItemName(int index)
         {
             return _baseItemNames[index];
         }
 
+        /// <summary>Finds base item.</summary>
+        /// <param name="name">The name value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int FindBaseItem(string name)
         {
             for (int i = 0; i < _baseItemNames.Count; i++)
@@ -1137,6 +1380,9 @@ namespace Odyssey.Classes.Systems.Editor.Items
             return -1;
         }
 
+        /// <summary>Sets base item.</summary>
+        /// <param name="index">The index value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: index.</exception>
         public void SetBaseItem(int index)
         {
             if (index < 0)
@@ -1151,6 +1397,9 @@ namespace Odyssey.Classes.Systems.Editor.Items
             BaseItem = index;
         }
 
+        /// <summary>Sets base item.</summary>
+        /// <param name="name">The name value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: Unknown base item..</exception>
         public void SetBaseItem(string name)
         {
             int index = FindBaseItem(name);
@@ -1161,6 +1410,9 @@ namespace Odyssey.Classes.Systems.Editor.Items
             SetBaseItem(index);
         }
 
+        /// <summary>Attempts to set base item.</summary>
+        /// <param name="name">The name value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TrySetBaseItem(string name)
         {
             int index = FindBaseItem(name);
@@ -1173,6 +1425,9 @@ namespace Odyssey.Classes.Systems.Editor.Items
             return true;
         }
 
+        /// <summary>Performs the search base items operation.</summary>
+        /// <param name="searchText">The search text value.</param>
+        /// <returns>The value of <c>results.ToArray()</c>.</returns>
         public string[] SearchBaseItems(string searchText)
         {
             List<string> results = new List<string>();
@@ -1196,16 +1451,19 @@ namespace Odyssey.Classes.Systems.Editor.Items
 
         #region Item Property Collection
 
+        /// <summary>Gets the property count.</summary>
         public int PropertyCount
         {
             get { return _properties.Count; }
         }
 
+        /// <summary>Gets whether this object has properties.</summary>
         public bool HasProperties
         {
             get { return _properties.Count > 0; }
         }
 
+        /// <summary>Gets the properties.</summary>
         public IList<UTIItemProperty> Properties
         {
             get
@@ -1220,6 +1478,7 @@ namespace Odyssey.Classes.Systems.Editor.Items
             }
         }
 
+        /// <summary>Gets the upgraded property count.</summary>
         public int UpgradedPropertyCount
         {
             get
@@ -1236,17 +1495,20 @@ namespace Odyssey.Classes.Systems.Editor.Items
             }
         }
 
+        /// <summary>Gets whether this object has upgraded properties.</summary>
         public bool HasUpgradedProperties
         {
             get { return UpgradedPropertyCount > 0; }
         }
 
+        /// <summary>Performs the notify properties changed operation.</summary>
         private void NotifyPropertiesChanged()
         {
             RaiseEvent(PropertiesChanged);
             RaiseEvent(ItemChanged);
         }
 
+        /// <summary>Reads properties.</summary>
         private void ReadProperties()
         {
             _properties.Clear();
@@ -1297,11 +1559,18 @@ namespace Odyssey.Classes.Systems.Editor.Items
             }
         }
 
+        /// <summary>Gets property.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>_properties[index].Clone()</c>.</returns>
         public UTIItemProperty GetProperty(int index)
         {
             return _properties[index].Clone();
         }
 
+        /// <summary>Adds property.</summary>
+        /// <param name="property">The property value.</param>
+        /// <returns>The value of <c>_properties.Count - 1</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: property.</exception>
         public int AddProperty(UTIItemProperty property)
         {
             if (property == null)
@@ -1316,12 +1585,19 @@ namespace Odyssey.Classes.Systems.Editor.Items
             return _properties.Count - 1;
         }
 
+        /// <summary>Adds property.</summary>
+        /// <param name="selection">The selection value.</param>
+        /// <returns>The value of <c>AddProperty( new UTIItemProperty(selection))</c>.</returns>
         public int AddProperty(ItemPropertySelection selection)
         {
             return AddProperty(
                 new UTIItemProperty(selection));
         }
 
+        /// <summary>Adds property.</summary>
+        /// <param name="selection">The selection value.</param>
+        /// <param name="chanceAppear">The chance appear value.</param>
+        /// <returns>The value of <c>AddProperty( new UTIItemProperty(selection, chanceAppear))</c>.</returns>
         public int AddProperty(
             ItemPropertySelection selection,
             int chanceAppear)
@@ -1330,6 +1606,11 @@ namespace Odyssey.Classes.Systems.Editor.Items
                 new UTIItemProperty(selection, chanceAppear));
         }
 
+        /// <summary>Adds property.</summary>
+        /// <param name="editor">The editor value.</param>
+        /// <param name="chanceAppear">The chance appear value.</param>
+        /// <returns>The value of <c>AddProperty(property)</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: editor.</exception>
         public int AddProperty(
             clsItemPropertyEditor editor,
             int chanceAppear)
@@ -1346,6 +1627,12 @@ namespace Odyssey.Classes.Systems.Editor.Items
             return AddProperty(property);
         }
 
+        /// <summary>Adds property.</summary>
+        /// <param name="propertyID">The property id value.</param>
+        /// <param name="subtypeID">The subtype id value.</param>
+        /// <param name="costTableID">The cost table id value.</param>
+        /// <param name="costValueID">The cost value id value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int AddProperty(
             int propertyID,
             int subtypeID,
@@ -1360,6 +1647,10 @@ namespace Odyssey.Classes.Systems.Editor.Items
                     costValueID));
         }
 
+        /// <summary>Inserts property.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="property">The property value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: property.</exception>
         public void InsertProperty(
             int index,
             UTIItemProperty property)
@@ -1374,6 +1665,10 @@ namespace Odyssey.Classes.Systems.Editor.Items
             NotifyPropertiesChanged();
         }
 
+        /// <summary>Updates property.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="property">The property value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: property.</exception>
         public void UpdateProperty(
             int index,
             UTIItemProperty property)
@@ -1388,6 +1683,10 @@ namespace Odyssey.Classes.Systems.Editor.Items
             NotifyPropertiesChanged();
         }
 
+        /// <summary>Updates property.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="selection">The selection value.</param>
+        /// <param name="chanceAppear">The chance appear value.</param>
         public void UpdateProperty(
             int index,
             ItemPropertySelection selection,
@@ -1398,6 +1697,8 @@ namespace Odyssey.Classes.Systems.Editor.Items
                 new UTIItemProperty(selection, chanceAppear));
         }
 
+        /// <summary>Removes property.</summary>
+        /// <param name="index">The index value.</param>
         public void RemoveProperty(int index)
         {
             _properties.RemoveAt(index);
@@ -1405,6 +1706,9 @@ namespace Odyssey.Classes.Systems.Editor.Items
             NotifyPropertiesChanged();
         }
 
+        /// <summary>Removes properties by id.</summary>
+        /// <param name="propertyID">The property id value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int RemovePropertiesByID(int propertyID)
         {
             int removed = _properties.RemoveAll(
@@ -1419,6 +1723,7 @@ namespace Odyssey.Classes.Systems.Editor.Items
             return removed;
         }
 
+        /// <summary>Clears properties.</summary>
         public void ClearProperties()
         {
             if (_properties.Count == 0)
@@ -1429,11 +1734,18 @@ namespace Odyssey.Classes.Systems.Editor.Items
             NotifyPropertiesChanged();
         }
 
+        /// <summary>Performs the duplicate property operation.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>AddProperty(_properties[index])</c>.</returns>
         public int DuplicateProperty(int index)
         {
             return AddProperty(_properties[index]);
         }
 
+        /// <summary>Moves property.</summary>
+        /// <param name="oldIndex">The old index value.</param>
+        /// <param name="newIndex">The new index value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: oldIndex; newIndex.</exception>
         public void MoveProperty(int oldIndex, int newIndex)
         {
             if (oldIndex < 0 || oldIndex >= _properties.Count)
@@ -1453,18 +1765,25 @@ namespace Odyssey.Classes.Systems.Editor.Items
             NotifyPropertiesChanged();
         }
 
+        /// <summary>Moves property up.</summary>
+        /// <param name="index">The index value.</param>
         public void MovePropertyUp(int index)
         {
             if (index > 0)
                 MoveProperty(index, index - 1);
         }
 
+        /// <summary>Moves property down.</summary>
+        /// <param name="index">The index value.</param>
         public void MovePropertyDown(int index)
         {
             if (index < _properties.Count - 1)
                 MoveProperty(index, index + 1);
         }
 
+        /// <summary>Finds property.</summary>
+        /// <param name="propertyID">The property id value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int FindProperty(int propertyID)
         {
             for (int i = 0; i < _properties.Count; i++)
@@ -1476,11 +1795,17 @@ namespace Odyssey.Classes.Systems.Editor.Items
             return -1;
         }
 
+        /// <summary>Evaluates the ContainsProperty predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="propertyID">The property id value.</param>
+        /// <returns>The value of <c>FindProperty(propertyID) &gt;= 0</c>.</returns>
         public bool ContainsProperty(int propertyID)
         {
             return FindProperty(propertyID) >= 0;
         }
 
+        /// <summary>Finds properties.</summary>
+        /// <param name="propertyID">The property id value.</param>
+        /// <returns>The value of <c>results.ToArray()</c>.</returns>
         public UTIItemProperty[] FindProperties(int propertyID)
         {
             List<UTIItemProperty> results =
@@ -1495,6 +1820,8 @@ namespace Odyssey.Classes.Systems.Editor.Items
             return results.ToArray();
         }
 
+        /// <summary>Gets upgraded properties.</summary>
+        /// <returns>The value of <c>results.ToArray()</c>.</returns>
         public UTIItemProperty[] GetUpgradedProperties()
         {
             List<UTIItemProperty> results =
@@ -1509,6 +1836,9 @@ namespace Odyssey.Classes.Systems.Editor.Items
             return results.ToArray();
         }
 
+        /// <summary>Sets property chance.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="chance">The chance value.</param>
         public void SetPropertyChance(int index, int chance)
         {
             _properties[index].SetChance(chance);
@@ -1516,6 +1846,9 @@ namespace Odyssey.Classes.Systems.Editor.Items
             NotifyPropertiesChanged();
         }
 
+        /// <summary>Sets property upgrade.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="upgradeID">The upgrade id value.</param>
         public void SetPropertyUpgrade(int index, int upgradeID)
         {
             _properties[index].SetUpgrade(upgradeID);
@@ -1523,6 +1856,8 @@ namespace Odyssey.Classes.Systems.Editor.Items
             NotifyPropertiesChanged();
         }
 
+        /// <summary>Clears property upgrade.</summary>
+        /// <param name="index">The index value.</param>
         public void ClearPropertyUpgrade(int index)
         {
             _properties[index].ClearUpgrade();
@@ -1530,6 +1865,10 @@ namespace Odyssey.Classes.Systems.Editor.Items
             NotifyPropertiesChanged();
         }
 
+        /// <summary>Sets property param1.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="parameterID">The parameter id value.</param>
+        /// <param name="valueID">The value id value.</param>
         public void SetPropertyParam1(
             int index,
             int parameterID,
@@ -1540,6 +1879,10 @@ namespace Odyssey.Classes.Systems.Editor.Items
             NotifyPropertiesChanged();
         }
 
+        /// <summary>Sets property param2.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="parameterID">The parameter id value.</param>
+        /// <param name="valueID">The value id value.</param>
         public void SetPropertyParam2(
             int index,
             int parameterID,
@@ -1550,6 +1893,8 @@ namespace Odyssey.Classes.Systems.Editor.Items
             NotifyPropertiesChanged();
         }
 
+        /// <summary>Clears property parameters.</summary>
+        /// <param name="index">The index value.</param>
         public void ClearPropertyParameters(int index)
         {
             _properties[index].ClearParameters();
@@ -1561,6 +1906,8 @@ namespace Odyssey.Classes.Systems.Editor.Items
 
         #region Property Definition System
 
+        /// <summary>Creates property editor.</summary>
+        /// <returns>The resulting <c>clsItemPropertyEditor</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public clsItemPropertyEditor CreatePropertyEditor()
         {
             return new clsItemPropertyEditor(
@@ -1572,6 +1919,9 @@ namespace Odyssey.Classes.Systems.Editor.Items
                 _dialogTlk);
         }
 
+        /// <summary>Creates property editor.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>editor</c>.</returns>
         public clsItemPropertyEditor CreatePropertyEditor(int index)
         {
             clsItemPropertyEditor editor = CreatePropertyEditor();
@@ -1582,6 +1932,9 @@ namespace Odyssey.Classes.Systems.Editor.Items
             return editor;
         }
 
+        /// <summary>Evaluates the IsUndefined predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static bool IsUndefined(string value)
         {
             return String.IsNullOrWhiteSpace(value) ||
@@ -1591,6 +1944,11 @@ namespace Odyssey.Classes.Systems.Editor.Items
                        StringComparison.Ordinal);
         }
 
+        /// <summary>Reads table cell.</summary>
+        /// <param name="table">The table value.</param>
+        /// <param name="row">The row value.</param>
+        /// <param name="column">The column value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string ReadTableCell(
             cls2DA table,
             int row,
@@ -1606,6 +1964,9 @@ namespace Odyssey.Classes.Systems.Editor.Items
             return table.GetIndiceData(row, column) ?? String.Empty;
         }
 
+        /// <summary>Resolves display name.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private string ResolveDisplayName(string value)
         {
             if (IsUndefined(value))
@@ -1629,6 +1990,11 @@ namespace Odyssey.Classes.Systems.Editor.Items
             return value;
         }
 
+        /// <summary>Resolves parameter.</summary>
+        /// <param name="parameterID">The parameter id value.</param>
+        /// <param name="valueID">The value id value.</param>
+        /// <param name="parameterName">Receives parameter name when the operation returns; inspect the result before using this value.</param>
+        /// <param name="valueName">Receives value name when the operation returns; inspect the result before using this value.</param>
         private void ResolveParameter(
             int parameterID,
             int valueID,
@@ -1664,6 +2030,10 @@ namespace Odyssey.Classes.Systems.Editor.Items
                     "name"));
         }
 
+        /// <summary>Resolves property names.</summary>
+        /// <param name="property">The property value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: property.</exception>
         public UTIItemProperty ResolvePropertyNames(
             UTIItemProperty property)
         {
@@ -1767,6 +2137,7 @@ namespace Odyssey.Classes.Systems.Editor.Items
             return result;
         }
 
+        /// <summary>Refreshes property names.</summary>
         public void RefreshPropertyNames()
         {
             List<UTIItemProperty> resolved =
@@ -1781,6 +2152,8 @@ namespace Odyssey.Classes.Systems.Editor.Items
             RaiseEvent(PropertiesChanged);
         }
 
+        /// <summary>Refreshes property names.</summary>
+        /// <param name="index">The index value.</param>
         public void RefreshPropertyNames(int index)
         {
             _properties[index] =
@@ -1793,6 +2166,11 @@ namespace Odyssey.Classes.Systems.Editor.Items
 
         #region Item Configuration System
 
+        /// <summary>Sets item identity.</summary>
+        /// <param name="templateResRef">The template res ref value.</param>
+        /// <param name="tag">The tag value.</param>
+        /// <param name="localizedName">The localized name value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: Invalid resource reference..</exception>
         public void SetItemIdentity(
             string templateResRef,
             string tag,
@@ -1806,12 +2184,18 @@ namespace Odyssey.Classes.Systems.Editor.Items
             LocalizedName = localizedName;
         }
 
+        /// <summary>Sets item name.</summary>
+        /// <param name="name">The name value.</param>
+        /// <param name="languageID">The language id value.</param>
         public void SetItemName(string name, int languageID)
         {
             NameLang = languageID;
             LocalizedName = name;
         }
 
+        /// <summary>Sets descriptions.</summary>
+        /// <param name="unidentifiedDescription">The unidentified description value.</param>
+        /// <param name="identifiedDescription">The identified description value.</param>
         public void SetDescriptions(
             string unidentifiedDescription,
             string identifiedDescription)
@@ -1820,6 +2204,9 @@ namespace Odyssey.Classes.Systems.Editor.Items
             IdentifiedDescription = identifiedDescription;
         }
 
+        /// <summary>Sets unidentified description.</summary>
+        /// <param name="description">The description value.</param>
+        /// <param name="languageID">The language id value.</param>
         public void SetUnidentifiedDescription(
             string description,
             int languageID)
@@ -1828,6 +2215,9 @@ namespace Odyssey.Classes.Systems.Editor.Items
             UnidentifiedDescription = description;
         }
 
+        /// <summary>Sets identified description.</summary>
+        /// <param name="description">The description value.</param>
+        /// <param name="languageID">The language id value.</param>
         public void SetIdentifiedDescription(
             string description,
             int languageID)
@@ -1836,12 +2226,19 @@ namespace Odyssey.Classes.Systems.Editor.Items
             IdentifiedDescription = description;
         }
 
+        /// <summary>Sets costs.</summary>
+        /// <param name="cost">The cost value.</param>
+        /// <param name="additionalCost">The additional cost value.</param>
         public void SetCosts(uint cost, uint additionalCost)
         {
             Cost = cost;
             AdditionalCost = additionalCost;
         }
 
+        /// <summary>Sets variations.</summary>
+        /// <param name="model">The model value.</param>
+        /// <param name="texture">The texture value.</param>
+        /// <param name="body">The body value.</param>
         public void SetVariations(
             byte model,
             byte texture,
@@ -1852,26 +2249,35 @@ namespace Odyssey.Classes.Systems.Editor.Items
             BodyVariation = body;
         }
 
+        /// <summary>Performs the identify item operation.</summary>
         public void IdentifyItem()
         {
             Identified = true;
         }
 
+        /// <summary>Performs the unidentify item operation.</summary>
         public void UnidentifyItem()
         {
             Identified = false;
         }
 
+        /// <summary>Sets plot item.</summary>
+        /// <param name="value">The value value.</param>
         public void SetPlotItem(bool value)
         {
             Plot = value;
         }
 
+        /// <summary>Sets stolen item.</summary>
+        /// <param name="value">The value value.</param>
         public void SetStolenItem(bool value)
         {
             Stolen = value;
         }
 
+        /// <summary>Sets stack size.</summary>
+        /// <param name="quantity">The quantity value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: quantity.</exception>
         public void SetStackSize(int quantity)
         {
             if (quantity < 1 || quantity > UInt16.MaxValue)
@@ -1880,6 +2286,9 @@ namespace Odyssey.Classes.Systems.Editor.Items
             StackSize = (ushort)quantity;
         }
 
+        /// <summary>Sets charges.</summary>
+        /// <param name="charges">The charges value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: charges.</exception>
         public void SetCharges(int charges)
         {
             if (charges < 0 || charges > Byte.MaxValue)
@@ -1888,12 +2297,14 @@ namespace Odyssey.Classes.Systems.Editor.Items
             Charges = (byte)charges;
         }
 
+        /// <summary>Clears descriptions.</summary>
         public void ClearDescriptions()
         {
             Description = String.Empty;
             IdentifiedDescription = String.Empty;
         }
 
+        /// <summary>Clears comment.</summary>
         public void ClearComment()
         {
             Comment = String.Empty;
@@ -1903,6 +2314,8 @@ namespace Odyssey.Classes.Systems.Editor.Items
 
         #region DataTable System
 
+        /// <summary>Builds data table.</summary>
+        /// <returns>The value of <c>table</c>.</returns>
         public static DataTable BuildDataTable()
         {
             DataTable table = new DataTable("ItemProperties");
@@ -1960,6 +2373,8 @@ namespace Odyssey.Classes.Systems.Editor.Items
             return table;
         }
 
+        /// <summary>Gets properties data table.</summary>
+        /// <returns>The value of <c>table</c>.</returns>
         public DataTable GetPropertiesDataTable()
         {
             DataTable table = BuildDataTable();
@@ -2003,6 +2418,12 @@ namespace Odyssey.Classes.Systems.Editor.Items
             return table;
         }
 
+        /// <summary>Reads row integer.</summary>
+        /// <param name="row">The row value.</param>
+        /// <param name="column">The column value.</param>
+        /// <param name="defaultValue">The default value value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private static int ReadRowInteger(
             DataRow row,
             string column,
@@ -2042,6 +2463,10 @@ namespace Odyssey.Classes.Systems.Editor.Items
             return value;
         }
 
+        /// <summary>Reads row string.</summary>
+        /// <param name="row">The row value.</param>
+        /// <param name="column">The column value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string ReadRowString(
             DataRow row,
             string column)
@@ -2057,6 +2482,9 @@ namespace Odyssey.Classes.Systems.Editor.Items
                 CultureInfo.InvariantCulture);
         }
 
+        /// <summary>Reads property row.</summary>
+        /// <param name="row">The row value.</param>
+        /// <returns>The value of <c>property</c>.</returns>
         private static UTIItemProperty ReadPropertyRow(DataRow row)
         {
             UTIItemProperty property = new UTIItemProperty();
@@ -2123,6 +2551,11 @@ namespace Odyssey.Classes.Systems.Editor.Items
             return property;
         }
 
+        /// <summary>Loads properties data table.</summary>
+        /// <param name="table">The table value.</param>
+        /// <param name="append">The append value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: table.</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: The table does not contain a PropertyID column..</exception>
         public void LoadPropertiesDataTable(
             DataTable table,
             bool append)
@@ -2153,6 +2586,8 @@ namespace Odyssey.Classes.Systems.Editor.Items
             NotifyPropertiesChanged();
         }
 
+        /// <summary>Loads properties data table.</summary>
+        /// <param name="table">The table value.</param>
         public void LoadPropertiesDataTable(DataTable table)
         {
             LoadPropertiesDataTable(table, false);
@@ -2162,11 +2597,17 @@ namespace Odyssey.Classes.Systems.Editor.Items
 
         #region XML System
 
+        /// <summary>Saves properties xml.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void SavePropertiesXML(string filePath)
         {
             SavePropertiesXML(filePath, true);
         }
 
+        /// <summary>Saves properties xml.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="includeSchema">The include schema value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A file path is required..</exception>
         public void SavePropertiesXML(
             string filePath,
             bool includeSchema)
@@ -2186,11 +2627,18 @@ namespace Odyssey.Classes.Systems.Editor.Items
             }
         }
 
+        /// <summary>Loads properties xml.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void LoadPropertiesXML(string filePath)
         {
             LoadPropertiesXML(filePath, false);
         }
 
+        /// <summary>Loads properties xml.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="append">The append value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A file path is required..</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: No valid item property table was found..</exception>
         public void LoadPropertiesXML(
             string filePath,
             bool append)
@@ -2233,11 +2681,15 @@ namespace Odyssey.Classes.Systems.Editor.Items
             }
         }
 
+        /// <summary>Appends properties xml.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void AppendPropertiesXML(string filePath)
         {
             LoadPropertiesXML(filePath, true);
         }
 
+        /// <summary>Gets properties xml.</summary>
+        /// <returns>The value of <c>writer.ToString()</c>.</returns>
         public string GetPropertiesXML()
         {
             using (DataSet dataSet = new DataSet(XMLDataSetName))
@@ -2260,6 +2712,7 @@ namespace Odyssey.Classes.Systems.Editor.Items
 
         #region Change Tracking System
 
+        /// <summary>Gets whether this object has property changes.</summary>
         public bool HasPropertyChanges
         {
             get
@@ -2277,6 +2730,7 @@ namespace Odyssey.Classes.Systems.Editor.Items
             }
         }
 
+        /// <summary>Gets whether this object has language changes.</summary>
         public bool HasLanguageChanges
         {
             get
@@ -2287,6 +2741,7 @@ namespace Odyssey.Classes.Systems.Editor.Items
             }
         }
 
+        /// <summary>Gets whether this object has changes.</summary>
         public bool HasChanges
         {
             get
@@ -2304,6 +2759,7 @@ namespace Odyssey.Classes.Systems.Editor.Items
             }
         }
 
+        /// <summary>Performs the capture original values operation.</summary>
         private void CaptureOriginalValues()
         {
             _originalValues.Clear();
@@ -2321,6 +2777,9 @@ namespace Odyssey.Classes.Systems.Editor.Items
             _originalIdentDescLang = _identDescLang;
         }
 
+        /// <summary>Evaluates the IsFieldModified predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool IsFieldModified(string fieldName)
         {
             object current;
@@ -2335,6 +2794,8 @@ namespace Odyssey.Classes.Systems.Editor.Items
             return !Object.Equals(current, original);
         }
 
+        /// <summary>Gets modified fields.</summary>
+        /// <returns>The value of <c>fields.ToArray()</c>.</returns>
         public string[] GetModifiedFields()
         {
             List<string> fields = new List<string>();
@@ -2354,6 +2815,10 @@ namespace Odyssey.Classes.Systems.Editor.Items
             return fields.ToArray();
         }
 
+        /// <summary>Gets original field value.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The value of <c>value</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: Unknown field..</exception>
         public object GetOriginalFieldValue(string fieldName)
         {
             object value;
@@ -2364,6 +2829,8 @@ namespace Odyssey.Classes.Systems.Editor.Items
             return value;
         }
 
+        /// <summary>Resets field.</summary>
+        /// <param name="fieldName">The field name value.</param>
         public void ResetField(string fieldName)
         {
             SetValue(
@@ -2371,6 +2838,7 @@ namespace Odyssey.Classes.Systems.Editor.Items
                 GetOriginalFieldValue(fieldName));
         }
 
+        /// <summary>Resets properties.</summary>
         public void ResetProperties()
         {
             _properties.Clear();
@@ -2381,6 +2849,7 @@ namespace Odyssey.Classes.Systems.Editor.Items
             NotifyPropertiesChanged();
         }
 
+        /// <summary>Resets changes.</summary>
         public void ResetChanges()
         {
             _values.Clear();
@@ -2402,6 +2871,7 @@ namespace Odyssey.Classes.Systems.Editor.Items
             RaiseEvent(ItemChanged);
         }
 
+        /// <summary>Cancels changes.</summary>
         public void CancelChanges()
         {
             ResetChanges();
@@ -2411,6 +2881,9 @@ namespace Odyssey.Classes.Systems.Editor.Items
 
         #region Validation System
 
+        /// <summary>Evaluates the IsValidResRef predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool IsValidResRef(string value)
         {
             if (String.IsNullOrWhiteSpace(value) ||
@@ -2434,6 +2907,8 @@ namespace Odyssey.Classes.Systems.Editor.Items
             return true;
         }
 
+        /// <summary>Gets validation errors.</summary>
+        /// <returns>The value of <c>errors</c>.</returns>
         public List<string> GetValidationErrors()
         {
             List<string> errors = new List<string>();
@@ -2462,6 +2937,8 @@ namespace Odyssey.Classes.Systems.Editor.Items
             return errors;
         }
 
+        /// <summary>Gets validation warnings.</summary>
+        /// <returns>The value of <c>warnings</c>.</returns>
         public List<string> GetValidationWarnings()
         {
             List<string> warnings = new List<string>();
@@ -2484,21 +2961,27 @@ namespace Odyssey.Classes.Systems.Editor.Items
             return warnings;
         }
 
+        /// <summary>Gets whether the valid condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsValid
         {
             get { return GetValidationErrors().Count == 0; }
         }
 
+        /// <summary>Gets the can save.</summary>
         public bool CanSave
         {
             get { return HasEditingPath && IsValid; }
         }
 
+        /// <summary>Validates item.</summary>
+        /// <returns>The value of <c>IsValid</c>.</returns>
         public bool ValidateItem()
         {
             return IsValid;
         }
 
+        /// <summary>Validates the current object.</summary>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public void Validate()
         {
             List<string> errors = GetValidationErrors();
@@ -2512,6 +2995,8 @@ namespace Odyssey.Classes.Systems.Editor.Items
             }
         }
 
+        /// <summary>Gets validation information.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetValidationInformation()
         {
             StringBuilder builder = new StringBuilder();
@@ -2537,11 +3022,18 @@ namespace Odyssey.Classes.Systems.Editor.Items
 
         #region GFF System
 
+        /// <summary>Evaluates the HasGFFField predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The value of <c>_uti.VerifyNodeExists(fieldName)</c>.</returns>
         public bool HasGFFField(string fieldName)
         {
             return _uti.VerifyNodeExists(fieldName);
         }
 
+        /// <summary>Writes field.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <param name="fieldType">The field type value.</param>
+        /// <param name="value">The value value.</param>
         private void WriteField(
             string fieldName,
             GFFField fieldType,
@@ -2561,6 +3053,11 @@ namespace Odyssey.Classes.Systems.Editor.Items
             }
         }
 
+        /// <summary>Writes modified field.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <param name="fieldType">The field type value.</param>
+        /// <param name="value">The value value.</param>
+        /// <param name="optional">The optional value.</param>
         private void WriteModifiedField(
             string fieldName,
             GFFField fieldType,
@@ -2576,6 +3073,12 @@ namespace Odyssey.Classes.Systems.Editor.Items
                 WriteField(fieldName, fieldType, value);
         }
 
+        /// <summary>Writes localized field.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <param name="value">The value value.</param>
+        /// <param name="languageID">The language id value.</param>
+        /// <param name="languageChanged">The language changed value.</param>
+        /// <exception cref="InvalidDataException">An explicit check fails: Invalid localized substring..</exception>
         private void WriteLocalizedField(
             string fieldName,
             string value,
@@ -2671,6 +3174,7 @@ namespace Odyssey.Classes.Systems.Editor.Items
             _uti.SetNodeValue(fieldName, existing);
         }
 
+        /// <summary>Writes properties.</summary>
         private void WriteProperties()
         {
             if (!HasPropertyChanges && HasPropertiesList)
@@ -2700,6 +3204,7 @@ namespace Odyssey.Classes.Systems.Editor.Items
             }
         }
 
+        /// <summary>Sets gff node values.</summary>
         private void SetGFFNodeValues()
         {
             Validate();
@@ -2821,6 +3326,7 @@ namespace Odyssey.Classes.Systems.Editor.Items
             WriteProperties();
         }
 
+        /// <summary>Applies changes.</summary>
         public void ApplyChanges()
         {
             SetGFFNodeValues();
@@ -2830,6 +3336,8 @@ namespace Odyssey.Classes.Systems.Editor.Items
             RaiseEvent(ChangesApplied);
         }
 
+        /// <summary>Builds resource.</summary>
+        /// <returns>The value of <c>_uti</c>.</returns>
         public clsUTI BuildResource()
         {
             ApplyChanges();
@@ -2841,6 +3349,9 @@ namespace Odyssey.Classes.Systems.Editor.Items
 
         #region File Configuration System
 
+        /// <summary>Sets editing file path.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A file path is required..</exception>
         public void SetEditingFilePath(string filePath)
         {
             if (String.IsNullOrWhiteSpace(filePath))
@@ -2849,6 +3360,9 @@ namespace Odyssey.Classes.Systems.Editor.Items
             _editingFilePath = Path.GetFullPath(filePath);
         }
 
+        /// <summary>Sets direct edit mode.</summary>
+        /// <param name="enabled">The enabled value.</param>
+        /// <exception cref="InvalidOperationException">An explicit check fails: Direct editing requires an editing path..</exception>
         public void SetDirectEditMode(bool enabled)
         {
             if (enabled && !HasEditingPath)
@@ -2860,6 +3374,8 @@ namespace Odyssey.Classes.Systems.Editor.Items
             _isDirectEdit = enabled;
         }
 
+        /// <summary>Sets direct edit mode.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void SetDirectEditMode(string filePath)
         {
             SetEditingFilePath(filePath);
@@ -2867,6 +3383,7 @@ namespace Odyssey.Classes.Systems.Editor.Items
             _isDirectEdit = true;
         }
 
+        /// <summary>Clears editing file path.</summary>
         public void ClearEditingFilePath()
         {
             _editingFilePath = String.Empty;
@@ -2877,6 +3394,8 @@ namespace Odyssey.Classes.Systems.Editor.Items
 
         #region Saving System
 
+        /// <summary>Saves the current object.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No editing file path has been specified..</exception>
         public void Save()
         {
             if (!HasEditingPath)
@@ -2888,11 +3407,19 @@ namespace Odyssey.Classes.Systems.Editor.Items
             Save(_editingFilePath, true);
         }
 
+        /// <summary>Saves the current object.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void Save(string filePath)
         {
             Save(filePath, true);
         }
 
+        /// <summary>Saves the current object.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A file path is required.; The output file must use the .uti extension..</exception>
+        /// <exception cref="DirectoryNotFoundException">An explicit validation or operation check in this member fails.</exception>
+        /// <exception cref="IOException">An explicit check fails: The output file already exists..</exception>
         public void Save(string filePath, bool overwrite)
         {
             if (String.IsNullOrWhiteSpace(filePath))
@@ -2964,16 +3491,26 @@ namespace Odyssey.Classes.Systems.Editor.Items
             RaiseEvent(ItemSaved);
         }
 
+        /// <summary>Saves as.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void SaveAs(string filePath)
         {
             Save(filePath, false);
         }
 
+        /// <summary>Saves as.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced.</param>
         public void SaveAs(string filePath, bool overwrite)
         {
             Save(filePath, overwrite);
         }
 
+        /// <summary>Saves to directory.</summary>
+        /// <param name="directory">The directory value.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced.</param>
+        /// <returns>The value of <c>Path.GetFullPath(filePath)</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: A directory is required..</exception>
         public string SaveToDirectory(
             string directory,
             bool overwrite)
@@ -2994,16 +3531,23 @@ namespace Odyssey.Classes.Systems.Editor.Items
 
         #region Information System
 
+        /// <summary>Gets editor title.</summary>
+        /// <returns>The value of <c>&quot;Item Editor - &quot; + GameName</c>.</returns>
         public string GetEditorTitle()
         {
             return "Item Editor - " + GameName;
         }
 
+        /// <summary>Gets editor title.</summary>
+        /// <param name="name">The name value.</param>
+        /// <returns>The value of <c>&quot;Item Editor - &quot; + name</c>.</returns>
         public string GetEditorTitle(string name)
         {
             return "Item Editor - " + name;
         }
 
+        /// <summary>Gets property information.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetPropertyInformation()
         {
             StringBuilder builder = new StringBuilder();
@@ -3025,6 +3569,8 @@ namespace Odyssey.Classes.Systems.Editor.Items
             return builder.ToString();
         }
 
+        /// <summary>Gets item information.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetItemInformation()
         {
             StringBuilder builder = new StringBuilder();
@@ -3102,6 +3648,8 @@ namespace Odyssey.Classes.Systems.Editor.Items
             return builder.ToString();
         }
 
+        /// <summary>Gets information.</summary>
+        /// <returns>The value of <c>GetItemInformation() + Environment.NewLine + GetPropertyInformation()</c>.</returns>
         public string GetInformation()
         {
             return GetItemInformation() +
@@ -3109,11 +3657,15 @@ namespace Odyssey.Classes.Systems.Editor.Items
                    GetPropertyInformation();
         }
 
+        /// <summary>Gets gff information.</summary>
+        /// <returns>The value of <c>_uti.ToString()</c>.</returns>
         public string GetGFFInformation()
         {
             return _uti.ToString();
         }
 
+        /// <summary>Exports information.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void ExportInformation(string filePath)
         {
             File.WriteAllText(
@@ -3122,6 +3674,8 @@ namespace Odyssey.Classes.Systems.Editor.Items
                 Encoding.UTF8);
         }
 
+        /// <summary>Exports property information.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void ExportPropertyInformation(string filePath)
         {
             File.WriteAllText(
@@ -3130,6 +3684,8 @@ namespace Odyssey.Classes.Systems.Editor.Items
                 Encoding.UTF8);
         }
 
+        /// <summary>Exports gff information.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void ExportGFFInformation(string filePath)
         {
             File.WriteAllText(
@@ -3138,6 +3694,8 @@ namespace Odyssey.Classes.Systems.Editor.Items
                 Encoding.UTF8);
         }
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>GetItemInformation()</c>.</returns>
         public override string ToString()
         {
             return GetItemInformation();

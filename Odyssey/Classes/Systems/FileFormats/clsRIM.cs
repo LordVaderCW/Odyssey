@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsRIM.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -15,37 +23,54 @@ namespace Odyssey.Classes.Systems.FileFormats
     {
         #region Constants
 
+        /// <summary>Stores the header size.</summary>
         public const int HeaderSize = 120;
+        /// <summary>Stores the key entry size.</summary>
         public const int KeyEntrySize = 32;
+        /// <summary>Stores the resource name length.</summary>
         public const int ResourceNameLength = 16;
 
+        /// <summary>Stores the expected signature.</summary>
         public const string ExpectedSignature = "RIM ";
+        /// <summary>Stores the expected version.</summary>
         public const string ExpectedVersion = "V1.0";
 
+        /// <summary>Stores the copy buffer size.</summary>
         private const int CopyBufferSize = 65536;
 
         #endregion
 
         #region Original Public Fields
 
+        /// <summary>Stores the entry count.</summary>
         public int EntryCount;
+        /// <summary>Stores the off key list.</summary>
         public int OffKeyList;
+        /// <summary>Stores the key entry list.</summary>
         public ArrayList KeyEntryList;
 
         #endregion
 
         #region Private Fields
 
+        /// <summary>Stores the stream.</summary>
         private Stream m_Stream;
+        /// <summary>Stores the reader.</summary>
         private BinaryReader m_Reader;
 
+        /// <summary>Stores the owns stream.</summary>
         private bool m_OwnsStream;
+        /// <summary>Stores the disposed.</summary>
         private bool m_Disposed;
 
+        /// <summary>Stores the file path.</summary>
         private string m_FilePath;
+        /// <summary>Stores the file type.</summary>
         private string m_FileType;
+        /// <summary>Stores the version.</summary>
         private string m_Version;
 
+        /// <summary>Stores the archive length.</summary>
         private long m_ArchiveLength;
 
         #endregion
@@ -67,6 +92,7 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Opens a memory-resident RIM archive.
         /// </summary>
+        /// <param name="indata">The indata bytes.</param>
         public clsRIM(byte[] indata)
             : this()
         {
@@ -76,6 +102,7 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Opens a RIM archive from disk.
         /// </summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public clsRIM(string filePath)
             : this()
         {
@@ -85,6 +112,7 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Opens a RIM archive from a caller-owned stream.
         /// </summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
         public clsRIM(Stream stream)
             : this()
         {
@@ -95,6 +123,8 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// Opens a RIM archive from a stream with
         /// configurable stream ownership.
         /// </summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="ownsStream">The owns stream value.</param>
         public clsRIM(
             Stream stream,
             bool ownsStream)
@@ -235,6 +265,7 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Opens a RIM archive from disk.
         /// </summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void Open(string filePath)
         {
             ThrowIfDisposed();
@@ -271,6 +302,7 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Opens a RIM archive from a byte array.
         /// </summary>
+        /// <param name="indata">The indata bytes.</param>
         public void Open(byte[] indata)
         {
             ThrowIfDisposed();
@@ -301,6 +333,7 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Opens a caller-owned stream.
         /// </summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
         public void Open(Stream stream)
         {
             Open(stream, false);
@@ -310,6 +343,8 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// Opens a readable, seekable archive stream.
         /// Archive offsets are relative to stream position zero.
         /// </summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="ownsStream">The owns stream value.</param>
         public void Open(
             Stream stream,
             bool ownsStream)
@@ -494,6 +529,7 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Reads a fixed-length, null-terminated resource name.
         /// </summary>
+        /// <returns>The value of <c>Encoding.ASCII.GetString( nameBytes, 0, nameLength)</c>.</returns>
         private string ReadResourceName()
         {
             byte[] nameBytes = ReadExactBytes(
@@ -518,6 +554,8 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// Reads an exact number of bytes or throws
         /// when the archive ends unexpectedly.
         /// </summary>
+        /// <param name="count">The count value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
         private byte[] ReadExactBytes(int count)
         {
             byte[] result = m_Reader.ReadBytes(count);
@@ -538,6 +576,8 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Determines whether a resource table index is valid.
         /// </summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>IsOpen &amp;&amp; index &gt;= 0 &amp;&amp; index &lt; KeyEntryList.Count</c>.</returns>
         public bool IsValidResourceIndex(int index)
         {
             return IsOpen &&
@@ -548,6 +588,8 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Returns resource information at the specified index.
         /// </summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>entry</c>.</returns>
         public RIMKeyEntry GetResourceInfo(int index)
         {
             EnsureOpen();
@@ -575,6 +617,9 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// Returns information for a named resource.
         /// Returns null when the resource cannot be found.
         /// </summary>
+        /// <param name="resourceName">The resource name value.</param>
+        /// <param name="resourceType">The resource type value.</param>
+        /// <returns>The value of <c>index &gt;= 0 ? GetResourceInfo(index) : null</c>.</returns>
         public RIMKeyEntry GetResourceInfo(
             string resourceName,
             int resourceType)
@@ -591,6 +636,9 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Returns information for a named resource extension.
         /// </summary>
+        /// <param name="resourceName">The resource name value.</param>
+        /// <param name="extension">The extension value.</param>
+        /// <returns>The resulting <c>RIMKeyEntry</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public RIMKeyEntry GetResourceInfo(
             string resourceName,
             string extension)
@@ -612,6 +660,7 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Returns an independent copy of the resource table.
         /// </summary>
+        /// <returns>The value of <c>result</c>.</returns>
         public RIMKeyEntry[] GetResourceInfoList()
         {
             EnsureOpen();
@@ -633,6 +682,7 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Returns the filenames of all archived resources.
         /// </summary>
+        /// <returns>The value of <c>names</c>.</returns>
         public string[] GetResourceNames()
         {
             EnsureOpen();
@@ -654,6 +704,8 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Returns all resources of the specified type.
         /// </summary>
+        /// <param name="resourceType">The resource type value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
         public List<RIMKeyEntry> GetResourcesByType(
             int resourceType)
         {
@@ -676,6 +728,8 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Returns all resources matching an extension.
         /// </summary>
+        /// <param name="extension">The extension value.</param>
+        /// <returns>The resulting <c>List&lt;RIMKeyEntry&gt;</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public List<RIMKeyEntry> GetResourcesByType(
             string extension)
         {
@@ -696,6 +750,7 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Returns the number of resources of each type.
         /// </summary>
+        /// <returns>The value of <c>result</c>.</returns>
         public Dictionary<int, int> GetResourceTypeCounts()
         {
             EnsureOpen();
@@ -726,6 +781,9 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// Finds a resource table index by name and type.
         /// Returns -1 when the resource cannot be found.
         /// </summary>
+        /// <param name="resourceName">The resource name value.</param>
+        /// <param name="resourceType">The resource type value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int FindIndexForResRef(
             string resourceName,
             int resourceType)
@@ -760,6 +818,9 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Finds a resource table index by name and extension.
         /// </summary>
+        /// <param name="resourceName">The resource name value.</param>
+        /// <param name="extension">The extension value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int FindIndexForResRef(
             string resourceName,
             string extension)
@@ -784,6 +845,8 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// Finds a resource by its stored resource identifier.
         /// The identifier is not assumed to be a table index.
         /// </summary>
+        /// <param name="resourceID">The resource id value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int FindIndexForResourceID(int resourceID)
         {
             EnsureOpen();
@@ -805,6 +868,9 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Determines whether a named resource exists.
         /// </summary>
+        /// <param name="resourceName">The resource name value.</param>
+        /// <param name="resourceType">The resource type value.</param>
+        /// <returns>The value of <c>FindIndexForResRef( resourceName, resourceType) &gt;= 0</c>.</returns>
         public bool ResourceExists(
             string resourceName,
             int resourceType)
@@ -817,6 +883,9 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Determines whether a named resource extension exists.
         /// </summary>
+        /// <param name="resourceName">The resource name value.</param>
+        /// <param name="extension">The extension value.</param>
+        /// <returns>The value of <c>FindIndexForResRef( resourceName, extension) &gt;= 0</c>.</returns>
         public bool ResourceExists(
             string resourceName,
             string extension)
@@ -834,6 +903,8 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// Original compatibility method for reading
         /// a resource by its table index.
         /// </summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>GetResource(index)</c>.</returns>
         public byte[] GetRIMResource(int index)
         {
             return GetResource(index);
@@ -842,6 +913,8 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Reads a complete resource into memory.
         /// </summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>ReadExactBytes( (int)entry.DataLength)</c>.</returns>
         public byte[] GetResource(int index)
         {
             RIMKeyEntry entry = GetResourceInfo(index);
@@ -866,6 +939,9 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Reads a resource by name and type.
         /// </summary>
+        /// <param name="resourceName">The resource name value.</param>
+        /// <param name="resourceType">The resource type value.</param>
+        /// <returns>The value of <c>GetResource(index)</c>.</returns>
         public byte[] GetResource(
             string resourceName,
             int resourceType)
@@ -887,6 +963,9 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Reads a resource by name and extension.
         /// </summary>
+        /// <param name="resourceName">The resource name value.</param>
+        /// <param name="extension">The extension value.</param>
+        /// <returns>The value of <c>GetResource( resourceName, resourceType)</c>.</returns>
         public byte[] GetResource(
             string resourceName,
             string extension)
@@ -910,6 +989,8 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Reads a resource using its stored resource identifier.
         /// </summary>
+        /// <param name="resourceID">The resource id value.</param>
+        /// <returns>The value of <c>GetResource(index)</c>.</returns>
         public byte[] GetResourceByID(int resourceID)
         {
             int index = FindIndexForResourceID(
@@ -929,6 +1010,10 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// Returns false only when the resource is not found.
         /// Archive reading errors are propagated.
         /// </summary>
+        /// <param name="resourceName">The resource name value.</param>
+        /// <param name="resourceType">The resource type value.</param>
+        /// <param name="resourceData">Receives resource data when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TryGetResource(
             string resourceName,
             int resourceType,
@@ -953,6 +1038,10 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Attempts to read a named resource extension.
         /// </summary>
+        /// <param name="resourceName">The resource name value.</param>
+        /// <param name="extension">The extension value.</param>
+        /// <param name="resourceData">Receives resource data when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TryGetResource(
             string resourceName,
             string extension,
@@ -981,6 +1070,9 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// Reads up to the specified number of bytes from
         /// the beginning of a resource.
         /// </summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="headerLength">The header length value.</param>
+        /// <returns>The value of <c>ReadExactBytes(bytesToRead)</c>.</returns>
         public byte[] GetResourceHeader(
             int index,
             int headerLength)
@@ -1014,6 +1106,8 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// Extracts a resource into a caller-owned output stream.
         /// Does not close the destination stream.
         /// </summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="destination">The destination used for I/O. Ownership and final position are not yet documented for this overload.</param>
         public void ExtractResource(
             int index,
             Stream destination)
@@ -1084,6 +1178,9 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// Extracts a resource to a file.
         /// Existing files are protected unless overwrite is enabled.
         /// </summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced. The default is false.</param>
         public void ExtractResource(
             int index,
             string outputPath,
@@ -1137,6 +1234,10 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Extracts a named resource to a file.
         /// </summary>
+        /// <param name="resourceName">The resource name value.</param>
+        /// <param name="extension">The extension value.</param>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced. The default is false.</param>
         public void ExtractResource(
             string resourceName,
             string extension,
@@ -1164,6 +1265,9 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// Extracts every resource into the specified directory.
         /// Returns the number of successfully extracted resources.
         /// </summary>
+        /// <param name="outputDirectory">The output directory value.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced. The default is false.</param>
+        /// <returns>The value of <c>extractedCount</c>.</returns>
         public int ExtractAll(
             string outputDirectory,
             bool overwrite = false)
@@ -1200,6 +1304,10 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Extracts all resources matching a specified type.
         /// </summary>
+        /// <param name="resourceType">The resource type value.</param>
+        /// <param name="outputDirectory">The output directory value.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced. The default is false.</param>
+        /// <returns>The value of <c>extractedCount</c>.</returns>
         public int ExtractResourcesByType(
             int resourceType,
             string outputDirectory,
@@ -1242,6 +1350,10 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Extracts all resources matching an extension.
         /// </summary>
+        /// <param name="extension">The extension value.</param>
+        /// <param name="outputDirectory">The output directory value.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced. The default is false.</param>
+        /// <returns>The value of <c>ExtractResourcesByType( resourceType, outputDirectory, overwrite)</c>.</returns>
         public int ExtractResourcesByType(
             string extension,
             string outputDirectory,
@@ -1272,6 +1384,7 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// Returns structural validation errors and warnings
         /// associated with the currently loaded archive.
         /// </summary>
+        /// <returns>The value of <c>errors</c>.</returns>
         public List<string> ValidateArchive()
         {
             EnsureOpen();
@@ -1365,6 +1478,7 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// Determines whether the archive passes
         /// structural validation.
         /// </summary>
+        /// <returns>The value of <c>ValidateArchive().Count == 0</c>.</returns>
         public bool IsValidArchive()
         {
             return ValidateArchive().Count == 0;
@@ -1373,6 +1487,7 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Validates the boundaries of an individual resource.
         /// </summary>
+        /// <param name="entry">The entry value.</param>
         private void ValidateResourceBounds(
             RIMKeyEntry entry)
         {
@@ -1393,6 +1508,8 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// Returns resource information from a RIM file
         /// without retaining an open archive.
         /// </summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>archive.GetResourceInfoList()</c>.</returns>
         public static RIMKeyEntry[] GetRIMResourceInfoList(
             string filePath)
         {
@@ -1405,6 +1522,9 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Reads a resource directly from a RIM archive file.
         /// </summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>archive.GetResource(index)</c>.</returns>
         public static byte[] GetRIMResource(
             string filePath,
             int index)
@@ -1418,6 +1538,10 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Reads a named resource directly from a RIM archive.
         /// </summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="resourceName">The resource name value.</param>
+        /// <param name="extension">The extension value.</param>
+        /// <returns>The value of <c>archive.GetResource( resourceName, extension)</c>.</returns>
         public static byte[] GetRIMResource(
             string filePath,
             string resourceName,
@@ -1435,6 +1559,8 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// Determines whether a file contains a readable
         /// RIM V1.0 archive.
         /// </summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool IsRIMFile(string filePath)
         {
             try
@@ -1536,6 +1662,8 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Internal Helpers
 
+        /// <summary>Performs the throw if disposed operation.</summary>
+        /// <exception cref="ObjectDisposedException">An explicit validation or operation check in this member fails.</exception>
         private void ThrowIfDisposed()
         {
             if (m_Disposed)
@@ -1545,6 +1673,8 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Checks open.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No RIM archive is currently open..</exception>
         private void EnsureOpen()
         {
             ThrowIfDisposed();
@@ -1556,6 +1686,10 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Performs the prepare output directory operation.</summary>
+        /// <param name="outputDirectory">The output directory value.</param>
+        /// <returns>The value of <c>directory</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: An output directory must be specified..</exception>
         private static string PrepareOutputDirectory(
             string outputDirectory)
         {
@@ -1575,6 +1709,11 @@ namespace Odyssey.Classes.Systems.FileFormats
             return directory;
         }
 
+        /// <summary>Gets safe output path.</summary>
+        /// <param name="directory">The directory value.</param>
+        /// <param name="filename">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>outputPath</c>.</returns>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private static string GetSafeOutputPath(
             string directory,
             string filename)
@@ -1619,6 +1758,7 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Returns a descriptive archive summary.
         /// </summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public override string ToString()
         {
             if (!IsOpen)
@@ -1643,8 +1783,12 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// </summary>
         private sealed class NonClosingStream : Stream
         {
+            /// <summary>Stores the inner stream.</summary>
             private readonly Stream m_InnerStream;
 
+            /// <summary>Initializes a new instance of <c>NonClosingStream</c>.</summary>
+            /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+            /// <exception cref="ArgumentNullException">An explicit check fails: stream.</exception>
             public NonClosingStream(Stream stream)
             {
                 if (stream == null)
@@ -1655,37 +1799,48 @@ namespace Odyssey.Classes.Systems.FileFormats
                 m_InnerStream = stream;
             }
 
+            /// <summary>Gets the can read.</summary>
             public override bool CanRead
             {
                 get { return m_InnerStream.CanRead; }
             }
 
+            /// <summary>Gets the can seek.</summary>
             public override bool CanSeek
             {
                 get { return m_InnerStream.CanSeek; }
             }
 
+            /// <summary>Gets the can write.</summary>
             public override bool CanWrite
             {
                 get { return m_InnerStream.CanWrite; }
             }
 
+            /// <summary>Gets the length.</summary>
             public override long Length
             {
                 get { return m_InnerStream.Length; }
             }
 
+            /// <summary>Gets or sets the position.</summary>
             public override long Position
             {
                 get { return m_InnerStream.Position; }
                 set { m_InnerStream.Position = value; }
             }
 
+            /// <summary>Performs the flush operation.</summary>
             public override void Flush()
             {
                 m_InnerStream.Flush();
             }
 
+            /// <summary>Reads the current object.</summary>
+            /// <param name="buffer">The buffer bytes.</param>
+            /// <param name="offset">The offset value.</param>
+            /// <param name="count">The count value.</param>
+            /// <returns>The value of <c>m_InnerStream.Read( buffer, offset, count)</c>.</returns>
             public override int Read(
                 byte[] buffer,
                 int offset,
@@ -1697,6 +1852,10 @@ namespace Odyssey.Classes.Systems.FileFormats
                     count);
             }
 
+            /// <summary>Performs the seek operation.</summary>
+            /// <param name="offset">The offset value.</param>
+            /// <param name="origin">The origin value.</param>
+            /// <returns>The value of <c>m_InnerStream.Seek( offset, origin)</c>.</returns>
             public override long Seek(
                 long offset,
                 SeekOrigin origin)
@@ -1706,11 +1865,17 @@ namespace Odyssey.Classes.Systems.FileFormats
                     origin);
             }
 
+            /// <summary>Sets length.</summary>
+            /// <param name="value">The value value.</param>
             public override void SetLength(long value)
             {
                 m_InnerStream.SetLength(value);
             }
 
+            /// <summary>Writes the current object.</summary>
+            /// <param name="buffer">The buffer bytes.</param>
+            /// <param name="offset">The offset value.</param>
+            /// <param name="count">The count value.</param>
             public override void Write(
                 byte[] buffer,
                 int offset,
@@ -1722,6 +1887,8 @@ namespace Odyssey.Classes.Systems.FileFormats
                     count);
             }
 
+            /// <summary>Releases this object's resources and updates its disposed state.</summary>
+            /// <param name="disposing">The disposing value.</param>
             protected override void Dispose(bool disposing)
             {
                 // Intentionally preserve the underlying stream.

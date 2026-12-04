@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: cls2DABinarySerializer.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections.Generic;
 using System.Data;
 using System.IO;
@@ -12,13 +20,19 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
     /// </summary>
     public static class cls2DABinarySerializer
     {
+        /// <summary>Stores the file signature.</summary>
         public const string FileSignature = "2DA V2.b";
+        /// <summary>Stores the file extension.</summary>
         public const string FileExtension = "2da";
+        /// <summary>Stores the row label column name.</summary>
         public const string RowLabelColumnName = "(Row Label)";
+        /// <summary>Stores the empty value.</summary>
         public const string EmptyValue = "****";
 
+        /// <summary>Stores the maximum string data size.</summary>
         public const int MaximumStringDataSize = UInt16.MaxValue;
 
+        /// <summary>Stores the text encoding.</summary>
         private static readonly Encoding TextEncoding =
             Encoding.GetEncoding(
                 20127,
@@ -27,6 +41,10 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
 
         #region Resource Loading
 
+        /// <summary>Reads file.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>Deserialize( File.ReadAllBytes(path), Path.GetFileName(path))</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: A file path is required..</exception>
         public static DataTable ReadFile(string path)
         {
             if (String.IsNullOrWhiteSpace(path))
@@ -38,11 +56,20 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
                 Path.GetFileName(path));
         }
 
+        /// <summary>Reads the current object.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <returns>The value of <c>Read(stream, &quot;2DA&quot;)</c>.</returns>
         public static DataTable Read(Stream stream)
         {
             return Read(stream, "2DA");
         }
 
+        /// <summary>Reads the current object.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="tableName">The table name value.</param>
+        /// <returns>The value of <c>Deserialize( buffer.ToArray(), tableName)</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: stream.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The stream is not readable..</exception>
         public static DataTable Read(
             Stream stream,
             string tableName)
@@ -64,11 +91,20 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
             }
         }
 
+        /// <summary>Deserializes the current object.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <returns>The value of <c>Deserialize(data, &quot;2DA&quot;)</c>.</returns>
         public static DataTable Deserialize(byte[] data)
         {
             return Deserialize(data, "2DA");
         }
 
+        /// <summary>Deserializes the current object.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <param name="tableName">The table name value.</param>
+        /// <returns>The value of <c>table</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: data.</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: The 2DA resource is incomplete.; Unsupported 2DA resource signature.; Invalid 2DA column header..</exception>
         public static DataTable Deserialize(
             byte[] data,
             string tableName)
@@ -226,6 +262,10 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
 
         #region Resource Serialization
 
+        /// <summary>Serializes the current object.</summary>
+        /// <param name="table">The table value.</param>
+        /// <returns>The value of <c>output.ToArray()</c>.</returns>
+        /// <exception cref="InvalidDataException">An explicit check fails: A cell contains a null character..</exception>
         public static byte[] Serialize(DataTable table)
         {
             ValidateTable(table);
@@ -352,6 +392,11 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
             }
         }
 
+        /// <summary>Writes the current object.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="table">The table value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: stream.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The stream is not writable..</exception>
         public static void Write(
             Stream stream,
             DataTable table)
@@ -368,6 +413,10 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
             stream.Write(data, 0, data.Length);
         }
 
+        /// <summary>Writes file.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="table">The table value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A file path is required..</exception>
         public static void WriteFile(
             string path,
             DataTable table)
@@ -385,6 +434,10 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
 
         #region Table Creation
 
+        /// <summary>Creates table.</summary>
+        /// <param name="tableName">The table name value.</param>
+        /// <param name="columnNames">The column names value.</param>
+        /// <returns>The value of <c>table</c>.</returns>
         public static DataTable CreateTable(
             string tableName,
             params string[] columnNames)
@@ -424,6 +477,10 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
 
         #region Validation
 
+        /// <summary>Validates table.</summary>
+        /// <param name="table">The table value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: table.</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: The first column must be the row-label column.; All 2DA columns must contain strings..</exception>
         public static void ValidateTable(DataTable table)
         {
             if (table == null)
@@ -463,6 +520,10 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
             ValidateColumnNames(names);
         }
 
+        /// <summary>Validates column names.</summary>
+        /// <param name="columnNames">The column names value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: columnNames.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: At least one data column is required.; columnNames.</exception>
         public static void ValidateColumnNames(
             string[] columnNames)
         {
@@ -490,6 +551,9 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
             }
         }
 
+        /// <summary>Validates column name.</summary>
+        /// <param name="name">The name value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A column name is required.; The row-label column name is reserved.; The column name contains invalid characters..</exception>
         public static void ValidateColumnName(string name)
         {
             if (String.IsNullOrWhiteSpace(name))
@@ -517,6 +581,10 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
             TextEncoding.GetBytes(name);
         }
 
+        /// <summary>Validates row label.</summary>
+        /// <param name="label">The label value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: label.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The row label contains invalid characters..</exception>
         public static void ValidateRowLabel(string label)
         {
             if (label == null)
@@ -533,6 +601,9 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
             TextEncoding.GetBytes(label);
         }
 
+        /// <summary>Normalizes cell value.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string NormalizeCellValue(object value)
         {
             if (value == null || value == DBNull.Value)
@@ -549,6 +620,11 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
 
         #region Internal Binary Functions
 
+        /// <summary>Reads terminated string.</summary>
+        /// <param name="reader">The reader used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="terminator">The terminator value.</param>
+        /// <returns>The value of <c>TextEncoding.GetString( buffer.ToArray())</c>.</returns>
+        /// <exception cref="InvalidDataException">An explicit check fails: An unterminated 2DA string was encountered..</exception>
         private static string ReadTerminatedString(
             BinaryReader reader,
             byte terminator)
@@ -573,6 +649,11 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
                 "An unterminated 2DA string was encountered.");
         }
 
+        /// <summary>Reads cell string.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <param name="offset">The offset value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="InvalidDataException">An explicit check fails: An unterminated cell string was encountered..</exception>
         private static string ReadCellString(
             byte[] data,
             ushort offset)
@@ -603,6 +684,9 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
                 end - offset);
         }
 
+        /// <summary>Writes raw string.</summary>
+        /// <param name="writer">The writer used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="value">The value value.</param>
         private static void WriteRawString(
             BinaryWriter writer,
             string value)
@@ -611,6 +695,10 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
                 TextEncoding.GetBytes(value));
         }
 
+        /// <summary>Writes file atomic.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="data">The data bytes.</param>
+        /// <exception cref="DirectoryNotFoundException">An explicit validation or operation check in this member fails.</exception>
         internal static void WriteFileAtomic(
             string path,
             byte[] data)

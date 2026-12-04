@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsNCSDecompileResult.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 using System.Text;
 
@@ -12,24 +20,43 @@ namespace Odyssey.Classes.Systems.ScriptSystem
     /// </summary>
     public sealed class clsNCSDecompileResult
     {
+        /// <summary>Gets the filename.</summary>
         public string Filename { get; private set; }
+        /// <summary>Gets the res ref.</summary>
         public string ResRef { get; private set; }
 
+        /// <summary>Gets the kotor version index.</summary>
         public int KotorVersionIndex { get; private set; }
+        /// <summary>Gets the game number.</summary>
         public int GameNumber { get; private set; }
 
+        /// <summary>Gets the working directory.</summary>
         public string WorkingDirectory { get; private set; }
+        /// <summary>Gets the input path.</summary>
         public string InputPath { get; private set; }
+        /// <summary>Gets the output path.</summary>
         public string OutputPath { get; private set; }
 
+        /// <summary>Gets the source text.</summary>
         public string SourceText { get; private set; }
 
+        /// <summary>Gets the execution result.</summary>
         public clsPluginExecutionResult ExecutionResult
         {
             get;
             private set;
         }
 
+        /// <summary>Initializes a new instance of <c>clsNCSDecompileResult</c>.</summary>
+        /// <param name="filename">The file-system path used by this operation.</param>
+        /// <param name="resref">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="gameNumber">The game number value.</param>
+        /// <param name="workingDirectory">The working directory value.</param>
+        /// <param name="inputPath">The path of the input file to read.</param>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="sourceText">The source text value.</param>
+        /// <param name="executionResult">The execution result value.</param>
         internal clsNCSDecompileResult(
             string filename,
             string resref,
@@ -55,6 +82,7 @@ namespace Odyssey.Classes.Systems.ScriptSystem
             ExecutionResult = executionResult;
         }
 
+        /// <summary>Gets the success.</summary>
         public bool Success
         {
             get
@@ -65,6 +93,7 @@ namespace Odyssey.Classes.Systems.ScriptSystem
             }
         }
 
+        /// <summary>Gets whether this object has source.</summary>
         public bool HasSource
         {
             get
@@ -73,16 +102,22 @@ namespace Odyssey.Classes.Systems.ScriptSystem
             }
         }
 
+        /// <summary>Gets the source length.</summary>
         public int SourceLength
         {
             get { return SourceText.Length; }
         }
 
+        /// <summary>Gets the source filename.</summary>
         public string SourceFilename
         {
             get { return Path.GetFileName(OutputPath); }
         }
 
+        /// <summary>Saves source.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced. The default is false.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: filePath.</exception>
         public void SaveSource(
             string filePath,
             bool overwrite = false)
@@ -124,6 +159,8 @@ namespace Odyssey.Classes.Systems.ScriptSystem
             }
         }
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>SourceFilename</c>.</returns>
         public override string ToString()
         {
             return SourceFilename;

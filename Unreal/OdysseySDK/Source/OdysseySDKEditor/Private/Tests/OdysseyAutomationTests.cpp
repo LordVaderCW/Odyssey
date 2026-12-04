@@ -1,3 +1,8 @@
+// Odyssey Unreal adapter: OdysseyAutomationTests.cpp
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under GNU GPL version 3 only; see LICENSE. No warranty.
+
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "OdysseySubsystem.h"
@@ -34,7 +39,9 @@ namespace
         FAutomationTestBase* Test;
         TSharedRef<FRunState> State;
     public:
+        /** Captures the automation test and persistent state for the queued test steps. */
         FRunSteps(FAutomationTestBase* InTest, TSharedRef<FRunState> InState) : Test(InTest), State(InState) {}
+        /** Advances asynchronous test steps and verifies completion or timeout. */
         virtual bool Update() override
         {
             auto* SDK = GEngine->GetEngineSubsystem<UOdysseySubsystem>();
@@ -66,6 +73,7 @@ namespace
                 if (!State->bImportStarted)
                 {
                     State->bImportStarted = true; State->Started = FPlatformTime::Seconds();
+                    /** Converts through the SDK, then creates a new unsaved texture asset; reports completion on the game thread. */
                     FOdysseyTextureImporter::Import(State->ImportSource, FOdysseyTextureImported::CreateLambda(
                         [State = State](UTexture2D* Texture, const FString& Message) {
                             State->Texture = Texture; State->ImportMessage = Message; State->bImported = true;
@@ -88,6 +96,7 @@ namespace
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseySessionTest, "Odyssey.SDK.Session", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+/** Schedules the automation scenario; installed-game reads require explicitly supplied paths. */
 bool FOdysseySessionTest::RunTest(const FString& Parameters)
 {
     auto* SDK = GEngine->GetEngineSubsystem<UOdysseySubsystem>();
@@ -122,6 +131,7 @@ bool FOdysseySessionTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyGameReadTest, "Odyssey.SDK.InstalledGames", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+/** Schedules the automation scenario; installed-game reads require explicitly supplied paths. */
 bool FOdysseyGameReadTest::RunTest(const FString& Parameters)
 {
     const auto State = MakeShared<FRunState>();

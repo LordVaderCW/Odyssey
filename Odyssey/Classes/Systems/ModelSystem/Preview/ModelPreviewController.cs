@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: ModelPreviewController.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 using System.Threading.Tasks;
 
@@ -10,38 +18,54 @@ using Odyssey.Classes.Systems.ModelSystem.Export;
 
 namespace Odyssey.Classes.Systems.ModelSystem.Preview
 {
+    /// <summary>Provides model preview controller functionality in the Odyssey.Classes.Systems.ModelSystem.Preview namespace.</summary>
     public sealed class ModelPreviewController : IModelPreviewController
     {
+        /// <summary>Stores the document.</summary>
         private ModelDocument _document;
 
+        /// <summary>Stores the animation.</summary>
         private ModelAnimationController _animation;
 
+        /// <summary>Stores the state.</summary>
         private ModelPreviewState _state;
 
+        /// <summary>Stores the texture reader.</summary>
         private Func<string, byte[]> _textureReader;
 
+        /// <summary>Stores the disposed.</summary>
         private bool _disposed;
 
+        /// <summary>Notifies subscribers about the model changed.</summary>
         public event EventHandler ModelChanged;
+        /// <summary>Notifies subscribers about the state changed.</summary>
         public event EventHandler StateChanged;
+        /// <summary>Notifies subscribers about the frame updated.</summary>
         public event EventHandler FrameUpdated;
 
+        /// <summary>Notifies subscribers about the playback changed.</summary>
         public event Action<string, bool> PlaybackChanged;
 
+        /// <summary>Notifies subscribers about the send to max.</summary>
         public event Action<bool> SendToMax;
 
+        /// <summary>Gets the display settings.</summary>
         public ModelPreviewDisplaySettings DisplaySettings
         {
             get;
             private set;
         }
 
+        /// <summary>Gets the model name.</summary>
         public string ModelName { get; private set; }
 
+        /// <summary>Gets the status message.</summary>
         public string StatusMessage { get; private set; }
 
+        /// <summary>Gets the last error.</summary>
         public string LastError { get; private set; }
 
+        /// <summary>Initializes a new instance of <c>ModelPreviewController</c>.</summary>
         public ModelPreviewController()
         {
             DisplaySettings =
@@ -54,12 +78,16 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             _state = ModelPreviewState.Empty;
         }
 
+        /// <summary>Initializes a new instance of <c>ModelPreviewController</c>.</summary>
+        /// <param name="asciiPath">The ascii path value.</param>
         public ModelPreviewController(string asciiPath)
             : this()
         {
             LoadModel(asciiPath);
         }
 
+        /// <summary>Initializes a new instance of <c>ModelPreviewController</c>.</summary>
+        /// <param name="document">The document value.</param>
         public ModelPreviewController(
             ModelDocument document)
             : this()
@@ -67,21 +95,25 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             ReplaceModel(document);
         }
 
+        /// <summary>Gets the document.</summary>
         public ModelDocument Document
         {
             get { return _document; }
         }
 
+        /// <summary>Gets the animation.</summary>
         public ModelAnimationController Animation
         {
             get { return _animation; }
         }
 
+        /// <summary>Gets the state.</summary>
         public ModelPreviewState State
         {
             get { return _state; }
         }
 
+        /// <summary>Gets whether the ready condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsReady
         {
             get
@@ -91,6 +123,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             }
         }
 
+        /// <summary>Gets whether the loading condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsLoading
         {
             get
@@ -100,16 +133,19 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             }
         }
 
+        /// <summary>Gets whether the disposed condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsDisposed
         {
             get { return _disposed; }
         }
 
+        /// <summary>Gets whether this object has model.</summary>
         public bool HasModel
         {
             get { return _document != null; }
         }
 
+        /// <summary>Gets whether this object has animations.</summary>
         public bool HasAnimations
         {
             get
@@ -119,6 +155,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             }
         }
 
+        /// <summary>Gets the animation count.</summary>
         public int AnimationCount
         {
             get
@@ -129,6 +166,8 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             }
         }
 
+        /// <summary>Configures texture reader.</summary>
+        /// <param name="reader">The reader callback.</param>
         public void ConfigureTextureReader(
             Func<string, byte[]> reader)
         {
@@ -137,6 +176,8 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             _textureReader = reader;
         }
 
+        /// <summary>Shows loading.</summary>
+        /// <param name="modelName">The model name value.</param>
         public void ShowLoading(string modelName)
         {
             EnsureNotDisposed();
@@ -152,6 +193,8 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             SetState(ModelPreviewState.Loading);
         }
 
+        /// <summary>Shows load error.</summary>
+        /// <param name="message">The message value.</param>
         public void ShowLoadError(string message)
         {
             EnsureNotDisposed();
@@ -168,6 +211,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             SetState(ModelPreviewState.Failed);
         }
 
+        /// <summary>Cancels loading.</summary>
         public void CancelLoading()
         {
             EnsureNotDisposed();
@@ -185,6 +229,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
                     : ModelPreviewState.Empty);
         }
 
+        /// <summary>Loads model.</summary>
+        /// <param name="asciiPath">The ascii path value.</param>
+        /// <param name="supermodelResolver">The supermodel resolver callback. The default is null.</param>
         public void LoadModel(
             string asciiPath,
             Func<string, string> supermodelResolver = null)
@@ -210,6 +257,11 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             }
         }
 
+        /// <summary>Attempts to load model.</summary>
+        /// <param name="asciiPath">The ascii path value.</param>
+        /// <param name="error">Receives error when the operation returns; inspect the result before using this value.</param>
+        /// <param name="supermodelResolver">The supermodel resolver callback. The default is null.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TryLoadModel(
             string asciiPath,
             out string error,
@@ -259,6 +311,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             }
         }
 
+        /// <summary>Replaces model.</summary>
+        /// <param name="asciiPath">The ascii path value.</param>
+        /// <param name="supermodelResolver">The supermodel resolver callback. The default is null.</param>
         public void ReplaceModel(
             string asciiPath,
             Func<string, string> supermodelResolver = null)
@@ -268,6 +323,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
                 supermodelResolver);
         }
 
+        /// <summary>Replaces model.</summary>
+        /// <param name="document">The document value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: document.</exception>
         public void ReplaceModel(ModelDocument document)
         {
             EnsureNotDisposed();
@@ -304,6 +362,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             RaiseEvent(ModelChanged);
         }
 
+        /// <summary>Performs the frame model operation.</summary>
         public void FrameModel()
         {
             EnsureNotDisposed();
@@ -340,6 +399,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             DisplaySettings.Zoom = 1.0;
         }
 
+        /// <summary>Resets display.</summary>
         public void ResetDisplay()
         {
             EnsureNotDisposed();
@@ -351,6 +411,8 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             RaiseEvent(FrameUpdated);
         }
 
+        /// <summary>Selects animation.</summary>
+        /// <param name="index">The index value.</param>
         public void SelectAnimation(int index)
         {
             EnsureReady();
@@ -358,6 +420,8 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             _animation.SelectClip(index);
         }
 
+        /// <summary>Selects animation.</summary>
+        /// <param name="name">The name value.</param>
         public void SelectAnimation(string name)
         {
             EnsureReady();
@@ -365,6 +429,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             _animation.SelectClip(name);
         }
 
+        /// <summary>Performs the play operation.</summary>
         public void Play()
         {
             EnsureReady();
@@ -372,6 +437,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             _animation.Play();
         }
 
+        /// <summary>Performs the pause operation.</summary>
         public void Pause()
         {
             EnsureReady();
@@ -379,6 +445,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             _animation.Pause();
         }
 
+        /// <summary>Stops the current object.</summary>
         public void Stop()
         {
             EnsureReady();
@@ -386,6 +453,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             _animation.Stop();
         }
 
+        /// <summary>Performs the toggle playback operation.</summary>
         public void TogglePlayback()
         {
             EnsureReady();
@@ -393,6 +461,8 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             _animation.TogglePlayback();
         }
 
+        /// <summary>Sets loop.</summary>
+        /// <param name="enabled">The enabled value.</param>
         public void SetLoop(bool enabled)
         {
             EnsureReady();
@@ -400,6 +470,8 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             _animation.Loop = enabled;
         }
 
+        /// <summary>Sets playback speed.</summary>
+        /// <param name="speed">The speed value.</param>
         public void SetPlaybackSpeed(double speed)
         {
             EnsureReady();
@@ -407,6 +479,8 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             _animation.PlaybackSpeed = speed;
         }
 
+        /// <summary>Performs the seek operation.</summary>
+        /// <param name="seconds">The seconds value.</param>
         public void Seek(double seconds)
         {
             EnsureReady();
@@ -416,6 +490,8 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             RaiseEvent(FrameUpdated);
         }
 
+        /// <summary>Performs the seek normalized operation.</summary>
+        /// <param name="amount">The amount value.</param>
         public void SeekNormalized(double amount)
         {
             EnsureReady();
@@ -425,6 +501,8 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             RaiseEvent(FrameUpdated);
         }
 
+        /// <summary>Updates the current object.</summary>
+        /// <param name="elapsedSeconds">The elapsed seconds value.</param>
         public void Update(double elapsedSeconds)
         {
             EnsureNotDisposed();
@@ -439,6 +517,8 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             RaiseEvent(FrameUpdated);
         }
 
+        /// <summary>Gets current pose.</summary>
+        /// <returns>The value of <c>_animation.EvaluatePose()</c>.</returns>
         public ModelMatrix4x4[] GetCurrentPose()
         {
             EnsureReady();
@@ -446,6 +526,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             return _animation.EvaluatePose();
         }
 
+        /// <summary>Gets node matrix.</summary>
+        /// <param name="nodeIndex">The node index value.</param>
+        /// <returns>The value of <c>_animation.EvaluateWorldMatrix( nodeIndex)</c>.</returns>
         public ModelMatrix4x4 GetNodeMatrix(int nodeIndex)
         {
             EnsureReady();
@@ -454,6 +537,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
                 nodeIndex);
         }
 
+        /// <summary>Exports gltf.</summary>
+        /// <param name="includeAnimations">The include animations value. The default is true.</param>
+        /// <returns>The value of <c>exporter.Export( _document, _textureReader)</c>.</returns>
         public string ExportGLTF(
             bool includeAnimations = true)
         {
@@ -470,6 +556,10 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
                 _textureReader);
         }
 
+        /// <summary>Exports gltf.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="includeAnimations">The include animations value. The default is true.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced. The default is false.</param>
         public void ExportGLTF(
             string outputPath,
             bool includeAnimations = true,
@@ -490,6 +580,8 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
                 overwrite);
         }
 
+        /// <summary>Performs the request send to max operation.</summary>
+        /// <param name="includeAnimations">The include animations value.</param>
         public void RequestSendToMax(
             bool includeAnimations)
         {
@@ -501,6 +593,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
                 handler(includeAnimations);
         }
 
+        /// <summary>Clears model.</summary>
         public void ClearModel()
         {
             EnsureNotDisposed();
@@ -522,6 +615,8 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             RaiseEvent(ModelChanged);
         }
 
+        /// <summary>Performs the prepare close async operation.</summary>
+        /// <returns>The value of <c>completion.Task</c>.</returns>
         public Task PrepareCloseAsync()
         {
             Dispose();
@@ -537,6 +632,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             return completion.Task;
         }
 
+        /// <summary>Performs the animation playback changed operation.</summary>
+        /// <param name="reason">The reason value.</param>
+        /// <param name="playing">The playing value.</param>
         private void AnimationPlaybackChanged(
             string reason,
             bool playing)
@@ -548,6 +646,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
                 handler(reason, playing);
         }
 
+        /// <summary>Performs the detach animation operation.</summary>
         private void DetachAnimation()
         {
             if (_animation == null)
@@ -561,6 +660,8 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             _animation = null;
         }
 
+        /// <summary>Sets state.</summary>
+        /// <param name="state">The state value.</param>
         private void SetState(ModelPreviewState state)
         {
             _state = state;
@@ -568,12 +669,16 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             RaiseEvent(StateChanged);
         }
 
+        /// <summary>Performs the raise event operation.</summary>
+        /// <param name="handler">The handler value.</param>
         private void RaiseEvent(EventHandler handler)
         {
             if (handler != null)
                 handler(this, EventArgs.Empty);
         }
 
+        /// <summary>Checks ready.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No model is ready for preview..</exception>
         private void EnsureReady()
         {
             EnsureNotDisposed();
@@ -583,6 +688,8 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
                     "No model is ready for preview.");
         }
 
+        /// <summary>Checks not disposed.</summary>
+        /// <exception cref="ObjectDisposedException">An explicit check fails: ModelPreviewController.</exception>
         private void EnsureNotDisposed()
         {
             if (_disposed)
@@ -590,6 +697,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
                     "ModelPreviewController");
         }
 
+        /// <summary>Releases this object's resources and updates its disposed state.</summary>
         public void Dispose()
         {
             if (_disposed)
@@ -613,6 +721,10 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
 
         #region Legacy Preview Compatibility
 
+        /// <summary>Replaces model.</summary>
+        /// <param name="directory">The directory value.</param>
+        /// <param name="modelName">The model name value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A model directory is required.; A model name is required..</exception>
         public void ReplaceModel(
             string directory,
             string modelName)
@@ -660,6 +772,12 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             }
         }
 
+        /// <summary>Resolves ascii model path.</summary>
+        /// <param name="directory">The directory value.</param>
+        /// <param name="modelName">The model name value.</param>
+        /// <returns>The value of <c>path</c>.</returns>
+        /// <exception cref="DirectoryNotFoundException">An explicit validation or operation check in this member fails.</exception>
+        /// <exception cref="FileNotFoundException">An explicit validation or operation check in this member fails.</exception>
         private static string ResolveAsciiModelPath(
             string directory,
             string modelName)
@@ -684,6 +802,11 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             return path;
         }
 
+        /// <summary>Attempts to resolve ascii model path.</summary>
+        /// <param name="directory">The directory value.</param>
+        /// <param name="modelName">The model name value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: Invalid model resource name..</exception>
         private static string TryResolveAsciiModelPath(
             string directory,
             string modelName)
@@ -758,6 +881,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             return null;
         }
 
+        /// <summary>Evaluates the IsAsciiModelFile predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static bool IsAsciiModelFile(string filePath)
         {
             using (FileStream stream = new FileStream(

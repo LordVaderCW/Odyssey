@@ -1,3 +1,7 @@
+# Copyright (C) 2026 LordVaderCW
+# SPDX-License-Identifier: GPL-3.0-only
+# Licensed under GNU GPL version 3 only; see LICENSE. No warranty.
+# Runs Unreal automation in an owned test project; game paths are optional explicit inputs.
 param(
     [string]$EngineDirectory = 'E:\Epic Unreal Engine\UE_5.6',
     [string]$PluginDirectory = (Join-Path $PSScriptRoot 'Build\OdysseySDK'),
@@ -22,6 +26,7 @@ $project = Join-Path $testDirectory 'OdysseyPluginTest.uproject'
     AdditionalPluginDirectories = @($plugin)
 } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $project -Encoding UTF8
 $report = Join-Path $testDirectory ('Reports\' + [Guid]::NewGuid().ToString('N'))
+# Quotes an Unreal command-line path and rejects embedded quotation marks.
 function Quote-UnrealPath([string]$Value) {
     if ($Value.Contains('"')) { throw 'A path cannot contain a quotation mark.' }
     return '"' + $Value.TrimEnd('\') + '"'

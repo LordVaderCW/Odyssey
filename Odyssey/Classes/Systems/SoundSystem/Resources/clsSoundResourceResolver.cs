@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsSoundResourceResolver.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 using System.Collections;
 using System.Collections.Generic;
@@ -16,32 +24,45 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
     {
         #region Constants
 
+        /// <summary>Stores the kotor.</summary>
         public const int Kotor = 0;
+        /// <summary>Stores the kotor2.</summary>
         public const int Kotor2 = 1;
 
+        /// <summary>Stores the wave resource type.</summary>
         public const int WaveResourceType = 4;
 
+        /// <summary>Stores the sound archive name.</summary>
         private const string SoundArchiveName = "sounds";
 
         #endregion
 
         #region Private Fields
 
+        /// <summary>Stores the game directory.</summary>
         private readonly string m_GameDirectory;
+        /// <summary>Stores the kotor version index.</summary>
         private readonly int m_KotorVersionIndex;
 
+        /// <summary>Stores the chitin key.</summary>
         private clsChitinKey m_ChitinKey;
 
+        /// <summary>Stores the sound bif files hash.</summary>
         private Hashtable m_SoundBifFilesHash;
 
+        /// <summary>Stores the sounds bif path.</summary>
         private string m_SoundsBifPath;
 
+        /// <summary>Stores the sounds res info.</summary>
         private BIFFVarRsrcEntryInfo[] m_SoundsResInfo;
 
+        /// <summary>Stores the archive initialized.</summary>
         private bool m_ArchiveInitialized;
 
+        /// <summary>Stores the use override files.</summary>
         private bool m_UseOverrideFiles;
 
+        /// <summary>Stores the prefer override files.</summary>
         private bool m_PreferOverrideFiles;
 
         #endregion
@@ -52,6 +73,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// Initializes a resolver for the specified
         /// KOTOR installation.
         /// </summary>
+        /// <param name="gameDirectory">The root directory of the selected game installation.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="useOverrideFiles">The use override files value. The default is true.</param>
         public clsSoundResourceResolver(
             string gameDirectory,
             int kotorVersionIndex,
@@ -103,6 +127,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
 
         #region Configuration Properties
 
+        /// <summary>Gets the game directory.</summary>
         public string GameDirectory
         {
             get
@@ -111,6 +136,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
             }
         }
 
+        /// <summary>Gets the kotor version index.</summary>
         public int KotorVersionIndex
         {
             get
@@ -119,6 +145,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
             }
         }
 
+        /// <summary>Gets or sets the use override files.</summary>
         public bool UseOverrideFiles
         {
             get
@@ -150,6 +177,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
             }
         }
 
+        /// <summary>Gets the chitin key path.</summary>
         public string ChitinKeyPath
         {
             get
@@ -160,6 +188,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
             }
         }
 
+        /// <summary>Gets the override directory.</summary>
         public string OverrideDirectory
         {
             get
@@ -170,6 +199,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
             }
         }
 
+        /// <summary>Gets the stream sounds directory.</summary>
         public string StreamSoundsDirectory
         {
             get
@@ -180,6 +210,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
             }
         }
 
+        /// <summary>Gets the stream voice directory.</summary>
         public string StreamVoiceDirectory
         {
             get
@@ -190,6 +221,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
             }
         }
 
+        /// <summary>Gets the stream waves directory.</summary>
         public string StreamWavesDirectory
         {
             get
@@ -200,6 +232,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
             }
         }
 
+        /// <summary>Gets the stream music directory.</summary>
         public string StreamMusicDirectory
         {
             get
@@ -214,6 +247,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
 
         #region Archive Properties
 
+        /// <summary>Gets whether the archive initialized condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsArchiveInitialized
         {
             get
@@ -222,6 +256,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
             }
         }
 
+        /// <summary>Gets the sounds bif path.</summary>
         public string SoundsBifPath
         {
             get
@@ -232,6 +267,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
             }
         }
 
+        /// <summary>Gets the archived sound count.</summary>
         public int ArchivedSoundCount
         {
             get
@@ -242,6 +278,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
             }
         }
 
+        /// <summary>Gets whether this object has sound archive.</summary>
         public bool HasSoundArchive
         {
             get
@@ -265,6 +302,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
             EnsureArchiveInitialized();
         }
 
+        /// <summary>Checks archive initialized.</summary>
+        /// <exception cref="FileNotFoundException">An explicit check fails: The game KEY file could not be located.; The game sound archive could not be located..</exception>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private void EnsureArchiveInitialized()
         {
             if (m_ArchiveInitialized)
@@ -396,6 +436,8 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// Resource references without extensions are
         /// assigned the conventional WAV extension.
         /// </summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string NormalizeSoundFileName(
             string resRef)
         {
@@ -437,6 +479,8 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         ///
         /// Returns null when the resource cannot be located.
         /// </summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <returns>The resulting <c>clsSoundResource</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public clsSoundResource Resolve(
             string resRef)
         {
@@ -492,6 +536,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// Returns false for missing resources.
         /// Invalid files and archive errors remain exceptions.
         /// </summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="resource">Receives resource when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The value of <c>resource != null</c>.</returns>
         public bool TryResolve(
             string resRef,
             out clsSoundResource resource)
@@ -505,6 +552,8 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// Resolves an audio resource or throws an exception
         /// if it cannot be located.
         /// </summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <returns>The value of <c>resource</c>.</returns>
         public clsSoundResource ResolveRequired(
             string resRef)
         {
@@ -522,6 +571,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
             return resource;
         }
 
+        /// <summary>Performs the resource exists operation.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <returns>The value of <c>Resolve(resRef) != null</c>.</returns>
         public bool ResourceExists(
             string resRef)
         {
@@ -536,6 +588,8 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// Resolves an audio resource directly from
         /// the game's sound BIFF archive.
         /// </summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <returns>The resulting <c>clsSoundResource</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public clsSoundResource ResolveArchivedSound(
             string resRef)
         {
@@ -603,6 +657,8 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// Determines whether the archive index contains
         /// the specified audio resource.
         /// </summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool ArchivedSoundExists(
             string resRef)
         {
@@ -623,6 +679,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// <summary>
         /// Returns a sorted list of indexed sound filenames.
         /// </summary>
+        /// <returns>The value of <c>filenames</c>.</returns>
         public List<string> GetArchivedSoundNames()
         {
             EnsureArchiveInitialized();
@@ -651,6 +708,8 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// Resolves an audio resource directly from
         /// the game's override directory.
         /// </summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <returns>The resulting <c>clsSoundResource</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public clsSoundResource ResolveOverrideSound(
             string resRef)
         {
@@ -676,6 +735,8 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// Resolves an audio resource from the game's
         /// streamed audio directories.
         /// </summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <returns>The resulting <c>clsSoundResource</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public clsSoundResource ResolveStreamedSound(
             string resRef)
         {
@@ -786,6 +847,11 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
 
         #region Loose File Resolution
 
+        /// <summary>Resolves loose file.</summary>
+        /// <param name="directory">The directory value.</param>
+        /// <param name="filename">The file-system path used by this operation.</param>
+        /// <param name="source">The source value.</param>
+        /// <returns>The resulting <c>clsSoundResource</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private clsSoundResource ResolveLooseFile(
             string directory,
             string filename,
@@ -806,6 +872,11 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
                 source);
         }
 
+        /// <summary>Resolves recursive file.</summary>
+        /// <param name="directory">The directory value.</param>
+        /// <param name="filename">The file-system path used by this operation.</param>
+        /// <param name="source">The source value.</param>
+        /// <returns>The resulting <c>clsSoundResource</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private clsSoundResource ResolveRecursiveFile(
             string directory,
             string filename,
@@ -826,6 +897,10 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
                 source);
         }
 
+        /// <summary>Creates loose resource.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="source">The source value.</param>
+        /// <returns>The resulting <c>clsSoundResource</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private clsSoundResource CreateLooseResource(
             string filePath,
             SoundResourceSource source)
@@ -853,6 +928,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// Reparse-point directories are excluded to
         /// prevent recursive junction traversal.
         /// </summary>
+        /// <param name="directory">The directory value.</param>
+        /// <param name="filename">The file-system path used by this operation.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string FindStreamFile(
             string directory,
             string filename)
@@ -942,6 +1020,8 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// Resolves an audio file independently of the
         /// configured KOTOR installation.
         /// </summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>clsSoundResource.FromFile( filePath)</c>.</returns>
         public static clsSoundResource ResolveExternalFile(
             string filePath)
         {
@@ -953,6 +1033,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
 
         #region Audio Format Inspection
 
+        /// <summary>Performs the inspect sound file operation.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>clsSoundFormatInspector.InspectSoundFile( filePath)</c>.</returns>
         public static KTSoundInfo InspectSoundFile(
             string filePath)
         {
@@ -960,6 +1043,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
                 filePath);
         }
 
+        /// <summary>Gets kotor sound info.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>clsSoundFormatInspector.GetKotorSoundInfo( filePath)</c>.</returns>
         public static KTSoundInfo GetKotorSoundInfo(
             string filePath)
         {
@@ -967,6 +1053,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
                 filePath);
         }
 
+        /// <summary>Performs the inspect sound data operation.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <returns>The value of <c>clsSoundFormatInspector.InspectSound( data)</c>.</returns>
         public static KTSoundInfo InspectSoundData(
             byte[] data)
         {
@@ -981,6 +1070,8 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// <summary>
         /// Resolves and reads an audio payload into memory.
         /// </summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <returns>The value of <c>ResolveRequired( resRef).ReadData()</c>.</returns>
         public byte[] ReadSoundData(
             string resRef)
         {
@@ -992,6 +1083,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// Resolves and extracts an audio resource using
         /// the specified destination filename.
         /// </summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced. The default is false.</param>
         public void ExtractSound(
             string resRef,
             string outputPath,
@@ -1009,6 +1103,10 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// Resolves and extracts an audio resource using
         /// its automatically detected audio extension.
         /// </summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="outputDirectory">The output directory value.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced. The default is false.</param>
+        /// <returns>The value of <c>resource.ExtractAudio( outputDirectory, overwrite)</c>.</returns>
         public string ExtractAudio(
             string resRef,
             string outputDirectory,

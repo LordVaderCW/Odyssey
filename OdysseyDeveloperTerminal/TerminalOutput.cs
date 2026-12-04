@@ -1,3 +1,11 @@
+// Odyssey SDK: TerminalOutput.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -7,21 +15,36 @@ using System.Runtime.InteropServices;
 
 namespace OdysseyDeveloperTerminal
 {
+    /// <summary>Provides terminal output functionality in the OdysseyDeveloperTerminal namespace.</summary>
     internal static class TerminalOutput
     {
+        /// <summary>Stores the sync.</summary>
         private static readonly object Sync = new object();
+        /// <summary>Stores the standard output.</summary>
         private static readonly TextWriter StandardOutput = Console.Out;
+        /// <summary>Stores the standard error.</summary>
         private static readonly TextWriter StandardError = Console.Error;
 
+        /// <summary>Gets std handle.</summary>
+        /// <param name="handle">The handle value.</param>
+        /// <returns>The resulting <c>IntPtr</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         [DllImport("kernel32.dll")]
         private static extern IntPtr GetStdHandle(int handle);
+        /// <summary>Gets console mode.</summary>
+        /// <param name="handle">The handle value.</param>
+        /// <param name="mode">Receives mode when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         [DllImport("kernel32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool GetConsoleMode(IntPtr handle, out uint mode);
 
         // Capture the original writers before regression tests or scripts redirect them.
+        /// <summary>Initializes the current object.</summary>
         internal static void Initialize() { }
 
+        /// <summary>Evaluates the IsConsole predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="error">The error value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static bool IsConsole(bool error)
         {
             if (!Object.ReferenceEquals(error ? Console.Error : Console.Out,
@@ -32,6 +55,7 @@ namespace OdysseyDeveloperTerminal
             catch (EntryPointNotFoundException) { return false; }
         }
 
+        /// <summary>Gets the width.</summary>
         private static int Width
         {
             get
@@ -43,6 +67,11 @@ namespace OdysseyDeveloperTerminal
             }
         }
 
+        /// <summary>Writes the current object.</summary>
+        /// <param name="text">The text value.</param>
+        /// <param name="color">The color value.</param>
+        /// <param name="error">The error value.</param>
+        /// <param name="newline">The newline value.</param>
         private static void Write(string text, ConsoleColor? color, bool error, bool newline)
         {
             lock (Sync)
@@ -65,20 +94,26 @@ namespace OdysseyDeveloperTerminal
             }
         }
 
+        /// <summary>Performs the banner operation.</summary>
         internal static void Banner()
         {
             Heading("ODYSSEY / SDK Demonstration Terminal");
-            Line("C# / .NET Framework 4.0 / " + (IntPtr.Size * 8) + "-bit");
+            Line("C# / .NET Framework 4.8 / " + (IntPtr.Size * 8) + "-bit");
             Note("help       Browse commands     demo all   Explore the SDK");
             Note("help sdk   Scripting reference  exit       Close the terminal");
+            Note("help unreal  Unreal plugin, Blueprints and asset export");
         }
 
+        /// <summary>Performs the prompt operation.</summary>
+        /// <param name="command">The command value.</param>
         internal static void Prompt(string command)
         {
             Write("\nodyssey> ", ConsoleColor.Cyan, false, false);
             if (command != null) Write(command, null, false, true);
         }
 
+        /// <summary>Performs the heading operation.</summary>
+        /// <param name="title">The title value.</param>
         internal static void Heading(string title)
         {
             Write("", null, false, true);
@@ -86,16 +121,41 @@ namespace OdysseyDeveloperTerminal
             Write("  " + new string('-', Math.Min(Width - 4, 64)), ConsoleColor.DarkGray, false, true);
         }
 
+        /// <summary>Performs the line operation.</summary>
+        /// <param name="value">The value value.</param>
         internal static void Line(object value) { Block(Convert.ToString(value, CultureInfo.InvariantCulture), "  ", null, false); }
+        /// <summary>Performs the line operation.</summary>
+        /// <param name="format">The format value.</param>
+        /// <param name="args">The args value.</param>
         internal static void Line(string format, params object[] args) { Line((object)(args.Length == 0 ? format : String.Format(CultureInfo.InvariantCulture, format, args))); }
+        /// <summary>Performs the note operation.</summary>
+        /// <param name="text">The text value.</param>
         internal static void Note(string text) { Block(text, "  ", ConsoleColor.DarkGray, false); }
+        /// <summary>Performs the success operation.</summary>
+        /// <param name="text">The text value.</param>
         internal static void Success(string text) { Block("[OK] " + text, "  ", ConsoleColor.Green, false); }
+        /// <summary>Performs the success operation.</summary>
+        /// <param name="format">The format value.</param>
+        /// <param name="args">The args value.</param>
         internal static void Success(string format, params object[] args) { Success(String.Format(CultureInfo.InvariantCulture, format, args)); }
+        /// <summary>Performs the warning operation.</summary>
+        /// <param name="text">The text value.</param>
         internal static void Warning(string text) { Block("[WARN] " + text, "  ", ConsoleColor.Yellow, false); }
+        /// <summary>Performs the error operation.</summary>
+        /// <param name="text">The text value.</param>
         internal static void Error(string text) { Block("[ERROR] " + text, "  ", ConsoleColor.Red, true); }
+        /// <summary>Performs the diagnostic operation.</summary>
+        /// <param name="text">The text value.</param>
+        /// <param name="warning">The warning value.</param>
         internal static void Diagnostic(string text, bool warning)
         { Block((warning ? "[WARN] " : "[ERROR] ") + text, "  ", warning ? ConsoleColor.Yellow : ConsoleColor.Red, true); }
+        /// <summary>Performs the key value operation.</summary>
+        /// <param name="label">The label value.</param>
+        /// <param name="value">The value value.</param>
         internal static void KeyValue(string label, object value) { Line(label + ": " + Convert.ToString(value, CultureInfo.InvariantCulture)); }
+        /// <summary>Performs the help operation.</summary>
+        /// <param name="syntax">The syntax value.</param>
+        /// <param name="description">The description value.</param>
         internal static void Help(string syntax, string description)
         {
             string group = syntax.Split(' ')[0];
@@ -106,6 +166,11 @@ namespace OdysseyDeveloperTerminal
             Write("", null, false, true);
         }
 
+        /// <summary>Performs the block operation.</summary>
+        /// <param name="text">The text value.</param>
+        /// <param name="indent">The indent value.</param>
+        /// <param name="color">The color value.</param>
+        /// <param name="error">The error value.</param>
         private static void Block(string text, string indent, ConsoleColor? color, bool error)
         {
             foreach (string line in (text ?? "").Replace("\r\n", "\n").Replace('\r', '\n').Split('\n'))
@@ -124,6 +189,9 @@ namespace OdysseyDeveloperTerminal
             }
         }
 
+        /// <summary>Performs the table operation.</summary>
+        /// <param name="headers">The headers value.</param>
+        /// <param name="values">The values value.</param>
         internal static void Table(string[] headers, IEnumerable<string[]> values)
         {
             var rows = values.Select(row => row.Select(Cell).ToArray()).ToList();
@@ -152,9 +220,16 @@ namespace OdysseyDeveloperTerminal
         }
 
         // Escape control characters in tabular cells without discarding their contents.
+        /// <summary>Performs the cell operation.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The value of <c>(value ?? &quot;&quot;).Replace(&quot;&#92;r&quot;, &quot;&#92;&#92;r&quot;).Replace(&quot;&#92;n&quot;, &quot;&#92;&#92;n&quot;).Replace(&quot;&#92;t&quot;, &quot;&#92;&#92;t&quot;)</c>.</returns>
         private static string Cell(string value)
         { return (value ?? "").Replace("\r", "\\r").Replace("\n", "\\n").Replace("\t", "\\t"); }
 
+        /// <summary>Performs the table row operation.</summary>
+        /// <param name="cells">The cells value.</param>
+        /// <param name="widths">The widths value.</param>
+        /// <param name="color">The color value.</param>
         private static void TableRow(string[] cells, int[] widths, ConsoleColor? color)
         {
             int lines = Math.Max(1, cells.Select((cell, i) => (cell.Length + widths[i] - 1) / widths[i]).Max());

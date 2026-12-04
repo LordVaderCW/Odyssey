@@ -1,39 +1,60 @@
-﻿using System;
+// Odyssey SDK: ModelMesh.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 using System.Collections.Generic;
 using Odyssey.Classes.Global.Shared.MathFunctions;
 
 namespace Odyssey.Classes.Systems.ModelSystem.Geometry
 {
+    /// <summary>Provides model mesh functionality in the Odyssey.Classes.Systems.ModelSystem.Geometry namespace.</summary>
     public sealed class ModelMesh
     {
+        /// <summary>Gets the vertices.</summary>
         public List<ModelVector3> Vertices { get; private set; }
 
+        /// <summary>Gets the texture vertices.</summary>
         public List<ModelVector2> TextureVertices
         {
             get;
             private set;
         }
 
+        /// <summary>Gets the faces.</summary>
         public List<ModelFace> Faces { get; private set; }
 
+        /// <summary>Gets the skin weights.</summary>
         public List<List<ModelSkinWeight>> SkinWeights
         {
             get;
             private set;
         }
 
+        /// <summary>Gets or sets the bitmap.</summary>
         public string Bitmap { get; set; }
+        /// <summary>Gets or sets the lightmap.</summary>
         public string Lightmap { get; set; }
 
+        /// <summary>Gets or sets the diffuse.</summary>
         public ModelVector3 Diffuse { get; set; }
+        /// <summary>Gets or sets the ambient.</summary>
         public ModelVector3 Ambient { get; set; }
 
+        /// <summary>Gets or sets the alpha.</summary>
         public double Alpha { get; set; }
 
+        /// <summary>Gets or sets the render.</summary>
         public bool Render { get; set; }
+        /// <summary>Gets or sets the shadow.</summary>
         public bool Shadow { get; set; }
 
+        /// <summary>Initializes a new instance of <c>ModelMesh</c>.</summary>
         public ModelMesh()
         {
             Vertices = new List<ModelVector3>();
@@ -54,21 +75,25 @@ namespace Odyssey.Classes.Systems.ModelSystem.Geometry
             Shadow = true;
         }
 
+        /// <summary>Gets the vertex count.</summary>
         public int VertexCount
         {
             get { return Vertices.Count; }
         }
 
+        /// <summary>Gets the face count.</summary>
         public int FaceCount
         {
             get { return Faces.Count; }
         }
 
+        /// <summary>Gets the texture vertex count.</summary>
         public int TextureVertexCount
         {
             get { return TextureVertices.Count; }
         }
 
+        /// <summary>Gets whether this object has geometry.</summary>
         public bool HasGeometry
         {
             get
@@ -77,11 +102,14 @@ namespace Odyssey.Classes.Systems.ModelSystem.Geometry
             }
         }
 
+        /// <summary>Gets whether this object has skin weights.</summary>
         public bool HasSkinWeights
         {
             get { return SkinWeights.Count > 0; }
         }
 
+        /// <summary>Validates the current object.</summary>
+        /// <exception cref="InvalidDataException">An explicit check fails: Null mesh face.; Face vertex index out of range.; Texture vertex index out of range..</exception>
         public void Validate()
         {
             for (int i = 0; i < Vertices.Count; i++)
@@ -160,6 +188,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Geometry
             }
         }
 
+        /// <summary>Performs the normalise skin weights operation.</summary>
         public void NormaliseSkinWeights()
         {
             Validate();
@@ -189,6 +218,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.Geometry
             }
         }
 
+        /// <summary>Gets bounds.</summary>
+        /// <param name="minimum">Receives minimum when the operation returns; inspect the result before using this value.</param>
+        /// <param name="maximum">Receives maximum when the operation returns; inspect the result before using this value.</param>
         public void GetBounds(
             out ModelVector3 minimum,
             out ModelVector3 maximum)

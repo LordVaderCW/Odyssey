@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: ProjectFileItemTreeNode.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -13,11 +21,14 @@ namespace Odyssey.Classes.Systems.ItemSystem.Project
     {
         #region Fields
 
+        /// <summary>Stores the file path.</summary>
         private string m_FilePath;
 
+        /// <summary>Stores the nodes.</summary>
         private readonly List<ProjectFileItemTreeNode>
             _nodes;
 
+        /// <summary>Stores the read only nodes.</summary>
         private readonly ReadOnlyCollection
             <ProjectFileItemTreeNode> _readOnlyNodes;
 
@@ -25,11 +36,14 @@ namespace Odyssey.Classes.Systems.ItemSystem.Project
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>ProjectFileItemTreeNode</c>.</summary>
         public ProjectFileItemTreeNode()
             : this(string.Empty)
         {
         }
 
+        /// <summary>Initializes a new instance of <c>ProjectFileItemTreeNode</c>.</summary>
+        /// <param name="NodeName">The node name value.</param>
         public ProjectFileItemTreeNode(string NodeName)
         {
             this.Text =
@@ -44,6 +58,9 @@ namespace Odyssey.Classes.Systems.ItemSystem.Project
                 this._nodes.AsReadOnly();
         }
 
+        /// <summary>Initializes a new instance of <c>ProjectFileItemTreeNode</c>.</summary>
+        /// <param name="NodeName">The node name value.</param>
+        /// <param name="NodeArray">The node array value.</param>
         public ProjectFileItemTreeNode(
             string NodeName,
             ProjectFileItemTreeNode[] NodeArray)
@@ -61,6 +78,9 @@ namespace Odyssey.Classes.Systems.ItemSystem.Project
             }
         }
 
+        /// <summary>Initializes a new instance of <c>ProjectFileItemTreeNode</c>.</summary>
+        /// <param name="nodeName">The node name value.</param>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public ProjectFileItemTreeNode(
             string nodeName,
             string filePath)
@@ -73,32 +93,39 @@ namespace Odyssey.Classes.Systems.ItemSystem.Project
 
         #region Node Properties
 
+        /// <summary>Gets or sets the text.</summary>
         public string Text { get; set; }
 
+        /// <summary>Gets or sets the tag.</summary>
         public object Tag { get; set; }
 
+        /// <summary>Gets the parent.</summary>
         public ProjectFileItemTreeNode Parent
         {
             get;
             private set;
         }
 
+        /// <summary>Gets the nodes.</summary>
         public ReadOnlyCollection<ProjectFileItemTreeNode>
             Nodes
         {
             get { return this._readOnlyNodes; }
         }
 
+        /// <summary>Gets the node count.</summary>
         public int NodeCount
         {
             get { return this._nodes.Count; }
         }
 
+        /// <summary>Gets whether this object has children.</summary>
         public bool HasChildren
         {
             get { return this.NodeCount > 0; }
         }
 
+        /// <summary>Gets whether the root condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsRoot
         {
             get { return this.Parent == null; }
@@ -108,6 +135,7 @@ namespace Odyssey.Classes.Systems.ItemSystem.Project
 
         #region File Properties
 
+        /// <summary>Gets or sets the file path.</summary>
         public string FilePath
         {
             get { return this.m_FilePath; }
@@ -119,6 +147,7 @@ namespace Odyssey.Classes.Systems.ItemSystem.Project
             }
         }
 
+        /// <summary>Gets or sets the filename.</summary>
         public string Filename
         {
             get
@@ -148,6 +177,7 @@ namespace Odyssey.Classes.Systems.ItemSystem.Project
             }
         }
 
+        /// <summary>Gets the file extension.</summary>
         public string FileExtension
         {
             get
@@ -157,6 +187,7 @@ namespace Odyssey.Classes.Systems.ItemSystem.Project
             }
         }
 
+        /// <summary>Gets the filename without extension.</summary>
         public string FilenameWithoutExtension
         {
             get
@@ -166,6 +197,7 @@ namespace Odyssey.Classes.Systems.ItemSystem.Project
             }
         }
 
+        /// <summary>Gets the directory path.</summary>
         public string DirectoryPath
         {
             get
@@ -175,6 +207,7 @@ namespace Odyssey.Classes.Systems.ItemSystem.Project
             }
         }
 
+        /// <summary>Gets whether this object has file path.</summary>
         public bool HasFilePath
         {
             get
@@ -184,6 +217,7 @@ namespace Odyssey.Classes.Systems.ItemSystem.Project
             }
         }
 
+        /// <summary>Gets the file exists.</summary>
         public bool FileExists
         {
             get
@@ -193,6 +227,7 @@ namespace Odyssey.Classes.Systems.ItemSystem.Project
             }
         }
 
+        /// <summary>Gets the directory exists.</summary>
         public bool DirectoryExists
         {
             get
@@ -202,6 +237,7 @@ namespace Odyssey.Classes.Systems.ItemSystem.Project
             }
         }
 
+        /// <summary>Gets the file size.</summary>
         public long FileSize
         {
             get
@@ -222,6 +258,11 @@ namespace Odyssey.Classes.Systems.ItemSystem.Project
 
         #region Node Management
 
+        /// <summary>Adds node.</summary>
+        /// <param name="node">The node value.</param>
+        /// <returns>The resulting <c>ProjectFileItemTreeNode</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: node.</exception>
+        /// <exception cref="InvalidOperationException">An explicit check fails: Circular node relationships are not permitted..</exception>
         public ProjectFileItemTreeNode AddNode(
             ProjectFileItemTreeNode node)
         {
@@ -260,6 +301,9 @@ namespace Odyssey.Classes.Systems.ItemSystem.Project
             return node;
         }
 
+        /// <summary>Adds node.</summary>
+        /// <param name="nodeName">The node name value.</param>
+        /// <returns>The value of <c>this.AddNode( new ProjectFileItemTreeNode( nodeName))</c>.</returns>
         public ProjectFileItemTreeNode AddNode(
             string nodeName)
         {
@@ -268,6 +312,10 @@ namespace Odyssey.Classes.Systems.ItemSystem.Project
                     nodeName));
         }
 
+        /// <summary>Adds file.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>this.AddNode(node)</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: A file path is required..</exception>
         public ProjectFileItemTreeNode AddFile(
             string filePath)
         {
@@ -286,6 +334,9 @@ namespace Odyssey.Classes.Systems.ItemSystem.Project
             return this.AddNode(node);
         }
 
+        /// <summary>Removes node.</summary>
+        /// <param name="node">The node value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool RemoveNode(
             ProjectFileItemTreeNode node)
         {
@@ -304,6 +355,7 @@ namespace Odyssey.Classes.Systems.ItemSystem.Project
             return true;
         }
 
+        /// <summary>Removes the current object.</summary>
         public void Remove()
         {
             if (this.Parent != null)
@@ -312,6 +364,7 @@ namespace Odyssey.Classes.Systems.ItemSystem.Project
             }
         }
 
+        /// <summary>Clears the current object.</summary>
         public void Clear()
         {
             foreach (ProjectFileItemTreeNode node
@@ -327,6 +380,10 @@ namespace Odyssey.Classes.Systems.ItemSystem.Project
 
         #region Resource Searching
 
+        /// <summary>Finds by filename.</summary>
+        /// <param name="filename">The file-system path used by this operation.</param>
+        /// <param name="recursive">The recursive value.</param>
+        /// <returns>The resulting <c>ProjectFileItemTreeNode</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public ProjectFileItemTreeNode FindByFilename(
             string filename,
             bool recursive)
@@ -360,6 +417,11 @@ namespace Odyssey.Classes.Systems.ItemSystem.Project
             return null;
         }
 
+        /// <summary>Gets files by extension.</summary>
+        /// <param name="extension">The extension value.</param>
+        /// <param name="recursive">The recursive value.</param>
+        /// <returns>The value of <c>results</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: A file extension is required..</exception>
         public List<ProjectFileItemTreeNode>
             GetFilesByExtension(
                 string extension,
@@ -386,6 +448,10 @@ namespace Odyssey.Classes.Systems.ItemSystem.Project
             return results;
         }
 
+        /// <summary>Performs the collect files by extension operation.</summary>
+        /// <param name="extension">The extension value.</param>
+        /// <param name="recursive">The recursive value.</param>
+        /// <param name="results">The results value.</param>
         private void CollectFilesByExtension(
             string extension,
             bool recursive,
@@ -417,6 +483,9 @@ namespace Odyssey.Classes.Systems.ItemSystem.Project
 
         #region Validation
 
+        /// <summary>Validates filename.</summary>
+        /// <param name="filename">The file-system path used by this operation.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A filename is required.; The filename is invalid..</exception>
         private static void ValidateFilename(
             string filename)
         {
@@ -448,6 +517,8 @@ namespace Odyssey.Classes.Systems.ItemSystem.Project
 
         #region Overrides
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>this.Text ?? string.Empty</c>.</returns>
         public override string ToString()
         {
             return this.Text ?? string.Empty;

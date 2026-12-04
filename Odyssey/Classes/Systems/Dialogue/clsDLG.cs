@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsDLG.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -9,32 +17,41 @@ using Odyssey.Classes.Systems.Editor.Dialogue;
 
 namespace Odyssey.Classes.Systems.Dialogue
 {
+    /// <summary>Provides dlg functionality in the Odyssey.Classes.Systems.Dialogue namespace.</summary>
     public class clsDLG : IDisposable
     {
         #region Fields
 
+        /// <summary>Stores the dlg gff.</summary>
         public clsGFF dlgGff;
 
+        /// <summary>Stores the current settings.</summary>
         public Options CurrentSettings;
 
+        /// <summary>Stores the dialog tlk.</summary>
         private clsDialogTlk dialogTlk;
 
+        /// <summary>Stores the owns dialog tlk.</summary>
         private bool ownsDialogTlk;
 
+        /// <summary>Stores the disposed.</summary>
         private bool disposed;
 
+        /// <summary>Stores the kotor version index.</summary>
         private readonly int kotorVersionIndex;
 
         #endregion
 
         #region Properties
 
+        /// <summary>Gets the root.</summary>
         public DLGConvListNode Root
         {
             get;
             private set;
         }
 
+        /// <summary>Gets the starting list.</summary>
         public List<DLGConvListNode> StartingList
         {
             get
@@ -43,18 +60,21 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets the entry node list.</summary>
         public List<DLGConvListNode> EntryNodeList
         {
             get;
             private set;
         }
 
+        /// <summary>Gets the reply node list.</summary>
         public List<DLGConvListNode> ReplyNodeList
         {
             get;
             private set;
         }
 
+        /// <summary>Gets the kotor version index.</summary>
         public int KotorVersionIndex
         {
             get
@@ -63,6 +83,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets the gff.</summary>
         public clsGFF GFF
         {
             get
@@ -73,6 +94,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets the dialog tlk.</summary>
         public clsDialogTlk DialogTlk
         {
             get
@@ -83,6 +105,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets whether this object has talk table.</summary>
         public bool HasTalkTable
         {
             get
@@ -91,6 +114,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets whether the disposed condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsDisposed
         {
             get
@@ -99,6 +123,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets the starting node count.</summary>
         public int StartingNodeCount
         {
             get
@@ -107,6 +132,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets the entry node count.</summary>
         public int EntryNodeCount
         {
             get
@@ -115,6 +141,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets the reply node count.</summary>
         public int ReplyNodeCount
         {
             get
@@ -123,6 +150,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets the dialogue node count.</summary>
         public int DialogueNodeCount
         {
             get
@@ -131,6 +159,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets whether this object has dialogue.</summary>
         public bool HasDialogue
         {
             get
@@ -139,6 +168,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets the file path.</summary>
         public string FilePath
         {
             get;
@@ -149,11 +179,17 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>clsDLG</c>.</summary>
+        /// <param name="KotorVerIndex">The kotor ver index value.</param>
         public clsDLG(int KotorVerIndex)
             : this(KotorVerIndex, true)
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsDLG</c>.</summary>
+        /// <param name="KotorVerIndex">The kotor ver index value.</param>
+        /// <param name="loadConfiguredTalkTable">The load configured talk table value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: KotorVerIndex.</exception>
         public clsDLG(
             int KotorVerIndex,
             bool loadConfiguredTalkTable)
@@ -177,6 +213,9 @@ namespace Odyssey.Classes.Systems.Dialogue
                 LoadConfiguredTalkTable();
         }
 
+        /// <summary>Initializes a new instance of <c>clsDLG</c>.</summary>
+        /// <param name="KotorVerIndex">The kotor ver index value.</param>
+        /// <param name="talkTable">The talk table value.</param>
         public clsDLG(
             int KotorVerIndex,
             clsDialogTlk talkTable)
@@ -185,6 +224,9 @@ namespace Odyssey.Classes.Systems.Dialogue
             SetTalkTable(talkTable, false);
         }
 
+        /// <summary>Initializes a new instance of <c>clsDLG</c>.</summary>
+        /// <param name="bytes">The bytes bytes.</param>
+        /// <param name="KotorVerIndex">The kotor ver index value.</param>
         public clsDLG(
             byte[] bytes,
             int KotorVerIndex)
@@ -201,6 +243,10 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Initializes a new instance of <c>clsDLG</c>.</summary>
+        /// <param name="bytes">The bytes bytes.</param>
+        /// <param name="KotorVerIndex">The kotor ver index value.</param>
+        /// <param name="talkTable">The talk table value.</param>
         public clsDLG(
             byte[] bytes,
             int KotorVerIndex,
@@ -218,6 +264,10 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Initializes a new instance of <c>clsDLG</c>.</summary>
+        /// <param name="bytes">The bytes bytes.</param>
+        /// <param name="KotorVerIndex">The kotor ver index value.</param>
+        /// <param name="loadConfiguredTalkTable">The load configured talk table value.</param>
         public clsDLG(
             byte[] bytes,
             int KotorVerIndex,
@@ -237,6 +287,9 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Initializes a new instance of <c>clsDLG</c>.</summary>
+        /// <param name="fs">The fs used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="KotorVerIndex">The kotor ver index value.</param>
         public clsDLG(
             FileStream fs,
             int KotorVerIndex)
@@ -246,6 +299,10 @@ namespace Odyssey.Classes.Systems.Dialogue
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsDLG</c>.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="KotorVerIndex">The kotor ver index value.</param>
+        /// <param name="talkTable">The talk table value.</param>
         public clsDLG(
             Stream stream,
             int KotorVerIndex,
@@ -257,6 +314,9 @@ namespace Odyssey.Classes.Systems.Dialogue
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsDLG</c>.</summary>
+        /// <param name="filepath">The file-system path used by this operation.</param>
+        /// <param name="KotorVerIndex">The kotor ver index value.</param>
         public clsDLG(
             string filepath,
             int KotorVerIndex)
@@ -267,6 +327,10 @@ namespace Odyssey.Classes.Systems.Dialogue
             FilePath = Path.GetFullPath(filepath);
         }
 
+        /// <summary>Initializes a new instance of <c>clsDLG</c>.</summary>
+        /// <param name="filepath">The file-system path used by this operation.</param>
+        /// <param name="KotorVerIndex">The kotor ver index value.</param>
+        /// <param name="talkTable">The talk table value.</param>
         public clsDLG(
             string filepath,
             int KotorVerIndex,
@@ -283,6 +347,8 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Talk Table Management
 
+        /// <summary>Loads configured talk table.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: Settings could not be loaded.; Game location is not configured..</exception>
         private void LoadConfiguredTalkTable()
         {
             CurrentSettings = UserSettings.GetSettings();
@@ -309,6 +375,9 @@ namespace Odyssey.Classes.Systems.Dialogue
                 true);
         }
 
+        /// <summary>Sets talk table.</summary>
+        /// <param name="talkTable">The talk table value.</param>
+        /// <param name="takeOwnership">The take ownership value. The default is false.</param>
         public void SetTalkTable(
             clsDialogTlk talkTable,
             bool takeOwnership = false)
@@ -331,6 +400,7 @@ namespace Odyssey.Classes.Systems.Dialogue
                 dlgGff.DialogTlk = talkTable;
         }
 
+        /// <summary>Releases talk table.</summary>
         private void ReleaseTalkTable()
         {
             if (dialogTlk != null && ownsDialogTlk)
@@ -345,6 +415,7 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Dialogue Creation System
 
+        /// <summary>Creates dialogue root.</summary>
         private void CreateDialogueRoot()
         {
             dlgGff.CreateList("", "EntryList");
@@ -353,6 +424,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             dlgGff.CreateList("", "StuntList");
         }
 
+        /// <summary>Resets tree.</summary>
         private void ResetTree()
         {
             Root = new DLGConvListNode("Root");
@@ -366,6 +438,7 @@ namespace Odyssey.Classes.Systems.Dialogue
                 new List<DLGConvListNode>();
         }
 
+        /// <summary>Clears the current object.</summary>
         public void Clear()
         {
             EnsureNotDisposed();
@@ -381,6 +454,10 @@ namespace Odyssey.Classes.Systems.Dialogue
             FilePath = null;
         }
 
+        /// <summary>Creates entry.</summary>
+        /// <param name="text">The text value.</param>
+        /// <param name="speaker">The speaker value. The default is &quot;&quot;.</param>
+        /// <returns>The value of <c>DLGConvListNode.CreateEntry( text, speaker)</c>.</returns>
         public DLGConvListNode CreateEntry(
             string text,
             string speaker = "")
@@ -392,6 +469,9 @@ namespace Odyssey.Classes.Systems.Dialogue
                 speaker);
         }
 
+        /// <summary>Creates reply.</summary>
+        /// <param name="text">The text value.</param>
+        /// <returns>The value of <c>DLGConvListNode.CreateReply(text)</c>.</returns>
         public DLGConvListNode CreateReply(
             string text)
         {
@@ -400,6 +480,10 @@ namespace Odyssey.Classes.Systems.Dialogue
             return DLGConvListNode.CreateReply(text);
         }
 
+        /// <summary>Creates link.</summary>
+        /// <param name="target">The target value.</param>
+        /// <param name="activeScript">The active script value. The default is &quot;&quot;.</param>
+        /// <returns>The value of <c>DLGConvListNode.CreateLink( target, activeScript)</c>.</returns>
         public DLGConvListNode CreateLink(
             DLGConvListNode target,
             string activeScript = "")
@@ -411,6 +495,10 @@ namespace Odyssey.Classes.Systems.Dialogue
                 activeScript);
         }
 
+        /// <summary>Adds starting entry.</summary>
+        /// <param name="text">The text value.</param>
+        /// <param name="speaker">The speaker value. The default is &quot;&quot;.</param>
+        /// <returns>The value of <c>node</c>.</returns>
         public DLGConvListNode AddStartingEntry(
             string text,
             string speaker = "")
@@ -423,6 +511,10 @@ namespace Odyssey.Classes.Systems.Dialogue
             return node;
         }
 
+        /// <summary>Adds starting node.</summary>
+        /// <param name="node">The node value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: node.</exception>
+        /// <exception cref="InvalidOperationException">An explicit check fails: A starting dialogue node must be an entry..</exception>
         public void AddStartingNode(
             DLGConvListNode node)
         {
@@ -440,6 +532,11 @@ namespace Odyssey.Classes.Systems.Dialogue
             RebuildLinks();
         }
 
+        /// <summary>Adds entry.</summary>
+        /// <param name="parent">The parent value.</param>
+        /// <param name="text">The text value.</param>
+        /// <param name="speaker">The speaker value. The default is &quot;&quot;.</param>
+        /// <returns>The value of <c>node</c>.</returns>
         public DLGConvListNode AddEntry(
             DLGConvListNode parent,
             string text,
@@ -453,6 +550,10 @@ namespace Odyssey.Classes.Systems.Dialogue
             return node;
         }
 
+        /// <summary>Adds reply.</summary>
+        /// <param name="parent">The parent value.</param>
+        /// <param name="text">The text value.</param>
+        /// <returns>The value of <c>node</c>.</returns>
         public DLGConvListNode AddReply(
             DLGConvListNode parent,
             string text)
@@ -465,6 +566,10 @@ namespace Odyssey.Classes.Systems.Dialogue
             return node;
         }
 
+        /// <summary>Adds child node.</summary>
+        /// <param name="parent">The parent value.</param>
+        /// <param name="child">The child value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: parent; child.</exception>
         public void AddChildNode(
             DLGConvListNode parent,
             DLGConvListNode child)
@@ -482,6 +587,11 @@ namespace Odyssey.Classes.Systems.Dialogue
             RebuildLinks();
         }
 
+        /// <summary>Adds linked node.</summary>
+        /// <param name="parent">The parent value.</param>
+        /// <param name="target">The target value.</param>
+        /// <param name="activeScript">The active script value. The default is &quot;&quot;.</param>
+        /// <returns>The value of <c>link</c>.</returns>
         public DLGConvListNode AddLinkedNode(
             DLGConvListNode parent,
             DLGConvListNode target,
@@ -495,6 +605,11 @@ namespace Odyssey.Classes.Systems.Dialogue
             return link;
         }
 
+        /// <summary>Removes node.</summary>
+        /// <param name="parent">The parent value.</param>
+        /// <param name="node">The node value.</param>
+        /// <returns>The value of <c>removed</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: parent.</exception>
         public bool RemoveNode(
             DLGConvListNode parent,
             DLGConvListNode node)
@@ -516,6 +631,11 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Loading System
 
+        /// <summary>Reads stream.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <returns>The value of <c>buffer.ToArray()</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: stream.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The stream must be readable..</exception>
         private static byte[] ReadStream(Stream stream)
         {
             if (stream == null)
@@ -535,6 +655,10 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Loads the current object.</summary>
+        /// <param name="bytes">The bytes bytes.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: bytes.</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: The resource is not a DLG file..</exception>
         public void Load(byte[] bytes)
         {
             EnsureNotDisposed();
@@ -589,6 +713,8 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Loads the current object.</summary>
+        /// <param name="filepath">The file-system path used by this operation.</param>
         public void Load(string filepath)
         {
             Load(File.ReadAllBytes(filepath));
@@ -596,11 +722,14 @@ namespace Odyssey.Classes.Systems.Dialogue
             FilePath = Path.GetFullPath(filepath);
         }
 
+        /// <summary>Loads the current object.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
         public void Load(Stream stream)
         {
             Load(ReadStream(stream));
         }
 
+        /// <summary>Loads and process.</summary>
         public void LoadAndProcess()
         {
             EnsureNotDisposed();
@@ -644,6 +773,11 @@ namespace Odyssey.Classes.Systems.Dialogue
             RebuildLinks();
         }
 
+        /// <summary>Reads index.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="targetList">The target list value.</param>
+        /// <returns>The value of <c>index</c>.</returns>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private int ReadIndex(
             string path,
             string targetList)
@@ -671,6 +805,10 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Dialogue Tree Construction
 
+        /// <summary>Builds tv.</summary>
+        /// <param name="listItemPath">The list item path value.</param>
+        /// <param name="dlgNode">The dlg node value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: dlgNode.</exception>
         public void BuildTV(
             string listItemPath,
             DLGConvListNode dlgNode)
@@ -690,6 +828,11 @@ namespace Odyssey.Classes.Systems.Dialogue
             RebuildLinks();
         }
 
+        /// <summary>Builds children.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="parent">The parent value.</param>
+        /// <param name="ancestors">The ancestors value.</param>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private void BuildChildren(
             string path,
             DLGConvListNode parent,
@@ -760,6 +903,13 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Reads node.</summary>
+        /// <param name="edgePath">The edge path value.</param>
+        /// <param name="targetList">The target list value.</param>
+        /// <param name="index">The index value.</param>
+        /// <param name="starting">The starting value.</param>
+        /// <param name="link">The link value.</param>
+        /// <returns>The value of <c>node</c>.</returns>
         private DLGConvListNode ReadNode(
             string edgePath,
             string targetList,
@@ -930,6 +1080,9 @@ namespace Odyssey.Classes.Systems.Dialogue
             return node;
         }
 
+        /// <summary>Reads animations.</summary>
+        /// <param name="node">The node value.</param>
+        /// <param name="targetPath">The target path value.</param>
         private void ReadAnimations(
             DLGConvListNode node,
             string targetPath)
@@ -962,6 +1115,9 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Resolves text.</summary>
+        /// <param name="loc">The loc value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private string ResolveText(GFFExoLocString loc)
         {
             if (loc == null)
@@ -992,6 +1148,7 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Link Management System
 
+        /// <summary>Rebuilds links.</summary>
         public void RebuildLinks()
         {
             EnsureNotDisposed();
@@ -1041,6 +1198,11 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Performs the collect nodes operation.</summary>
+        /// <param name="parent">The parent value.</param>
+        /// <param name="links">The links value.</param>
+        /// <param name="visited">The visited value.</param>
+        /// <exception cref="InvalidDataException">An explicit check fails: The dialogue contains an empty node..</exception>
         private void CollectNodes(
             DLGConvListNode parent,
             List<DLGConvListNode> links,
@@ -1088,6 +1250,9 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets entry node.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The resulting <c>DLGConvListNode</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public DLGConvListNode GetEntryNode(int index)
         {
             EnsureNotDisposed();
@@ -1099,6 +1264,9 @@ namespace Odyssey.Classes.Systems.Dialogue
                 });
         }
 
+        /// <summary>Gets reply node.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The resulting <c>DLGConvListNode</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public DLGConvListNode GetReplyNode(int index)
         {
             EnsureNotDisposed();
@@ -1110,6 +1278,8 @@ namespace Odyssey.Classes.Systems.Dialogue
                 });
         }
 
+        /// <summary>Gets unresolved links.</summary>
+        /// <returns>The value of <c>result</c>.</returns>
         public List<DLGConvListNode> GetUnresolvedLinks()
         {
             EnsureNotDisposed();
@@ -1125,6 +1295,10 @@ namespace Odyssey.Classes.Systems.Dialogue
             return result;
         }
 
+        /// <summary>Performs the collect unresolved links operation.</summary>
+        /// <param name="parent">The parent value.</param>
+        /// <param name="result">The result value.</param>
+        /// <param name="visited">The visited value.</param>
         private void CollectUnresolvedLinks(
             DLGConvListNode parent,
             List<DLGConvListNode> result,
@@ -1152,6 +1326,8 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Dialogue Validation System
 
+        /// <summary>Validates dialogue.</summary>
+        /// <exception cref="InvalidDataException">An explicit check fails: A starting node must be an entry..</exception>
         public void ValidateDialogue()
         {
             EnsureNotDisposed();
@@ -1171,6 +1347,10 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Validates node.</summary>
+        /// <param name="node">The node value.</param>
+        /// <param name="visited">The visited value.</param>
+        /// <exception cref="InvalidDataException">An explicit check fails: The dialogue contains an empty node.; A repeated dialogue node must use a link.; The dialogue node has no valid type..</exception>
         private void ValidateNode(
             DLGConvListNode node,
             HashSet<DLGConvListNode> visited)
@@ -1256,28 +1436,39 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Dialogue Serialization Context
 
+        /// <summary>Provides serialization context functionality in the Odyssey.Classes.Systems.Dialogue namespace.</summary>
         private sealed class SerializationContext
         {
+            /// <summary>Stores the gff.</summary>
             public clsGFF GFF;
 
+            /// <summary>Stores the entries.</summary>
             public GFFList Entries;
+            /// <summary>Stores the replies.</summary>
             public GFFList Replies;
+            /// <summary>Stores the starting.</summary>
             public GFFList Starting;
 
+            /// <summary>Stores the node indices.</summary>
             public Dictionary<DLGConvListNode, int> NodeIndices =
                 new Dictionary<DLGConvListNode, int>();
 
+            /// <summary>Stores the original nodes.</summary>
             public Dictionary<string, DLGConvListNode> OriginalNodes =
                 new Dictionary<string, DLGConvListNode>(
                     StringComparer.Ordinal);
 
+            /// <summary>Stores the serialized nodes.</summary>
             public HashSet<string> SerializedNodes =
                 new HashSet<string>(StringComparer.Ordinal);
 
+            /// <summary>Stores the used edge structures.</summary>
             public HashSet<int> UsedEdgeStructures =
                 new HashSet<int>();
         }
 
+        /// <summary>Creates serialization context.</summary>
+        /// <returns>The value of <c>context</c>.</returns>
         private SerializationContext CreateSerializationContext()
         {
             SerializationContext context =
@@ -1315,11 +1506,16 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region GFF Resource Construction System
 
+        /// <summary>Builds gff.</summary>
+        /// <returns>The value of <c>BuildGFF(false)</c>.</returns>
         public clsGFF BuildGFF()
         {
             return BuildGFF(false);
         }
 
+        /// <summary>Builds gff.</summary>
+        /// <param name="includeLegacyMetadata">The include legacy metadata value.</param>
+        /// <returns>The value of <c>resource</c>.</returns>
         public clsGFF BuildGFF(bool includeLegacyMetadata)
         {
             clsDialogueSerializer serializer =
@@ -1340,6 +1536,10 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #endregion
 
+        /// <summary>Registers dialogue node.</summary>
+        /// <param name="context">The context value.</param>
+        /// <param name="node">The node value.</param>
+        /// <exception cref="InvalidDataException">An explicit check fails: The original dialogue index is invalid..</exception>
         private void RegisterDialogueNode(
             SerializationContext context,
             DLGConvListNode node)
@@ -1399,6 +1599,10 @@ namespace Odyssey.Classes.Systems.Dialogue
             context.NodeIndices.Add(node, index);
         }
 
+        /// <summary>Gets node key.</summary>
+        /// <param name="entry">The entry value.</param>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>(entry ? &quot;E:&quot; : &quot;R:&quot;) + index</c>.</returns>
         private static string GetNodeKey(
             bool entry,
             int index)
@@ -1406,6 +1610,9 @@ namespace Odyssey.Classes.Systems.Dialogue
             return (entry ? "E:" : "R:") + index;
         }
 
+        /// <summary>Serializes dialogue node.</summary>
+        /// <param name="context">The context value.</param>
+        /// <param name="node">The node value.</param>
         private void SerializeDialogueNode(
             SerializationContext context,
             DLGConvListNode node)
@@ -1658,6 +1865,11 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Dialogue Edge Serialization
 
+        /// <summary>Serializes dialogue edge.</summary>
+        /// <param name="context">The context value.</param>
+        /// <param name="destination">The destination value.</param>
+        /// <param name="node">The node value.</param>
+        /// <param name="starting">The starting value.</param>
         private void SerializeDialogueEdge(
             SerializationContext context,
             GFFList destination,
@@ -1718,6 +1930,11 @@ namespace Odyssey.Classes.Systems.Dialogue
                 edge);
         }
 
+        /// <summary>Resolves serialized node index.</summary>
+        /// <param name="context">The context value.</param>
+        /// <param name="node">The node value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="InvalidDataException">An explicit check fails: The dialogue node was not registered.; Unable to resolve a dialogue link..</exception>
         private int ResolveSerializedNodeIndex(
             SerializationContext context,
             DLGConvListNode node)
@@ -1765,6 +1982,11 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Localized Text Serialization
 
+        /// <summary>Writes dialogue text.</summary>
+        /// <param name="gff">The gff value.</param>
+        /// <param name="structure">The structure value.</param>
+        /// <param name="node">The node value.</param>
+        /// <exception cref="InvalidDataException">An explicit check fails: Invalid dialogue localized string..</exception>
         private void WriteDialogueText(
             clsGFF gff,
             GFF_Struct structure,
@@ -1831,6 +2053,10 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Animation Serialization
 
+        /// <summary>Serializes animations.</summary>
+        /// <param name="context">The context value.</param>
+        /// <param name="structure">The structure value.</param>
+        /// <param name="node">The node value.</param>
         private void SerializeAnimations(
             SerializationContext context,
             GFF_Struct structure,
@@ -1910,6 +2136,12 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Serialization Helpers
 
+        /// <summary>Gets or create structure list.</summary>
+        /// <param name="gff">The gff value.</param>
+        /// <param name="structure">The structure value.</param>
+        /// <param name="label">The label value.</param>
+        /// <returns>The resulting <c>GFFList</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private static GFFList GetOrCreateStructureList(
             clsGFF gff,
             GFF_Struct structure,
@@ -1947,6 +2179,13 @@ namespace Odyssey.Classes.Systems.Dialogue
             return list;
         }
 
+        /// <summary>Writes node field.</summary>
+        /// <param name="gff">The gff value.</param>
+        /// <param name="structure">The structure value.</param>
+        /// <param name="label">The label value.</param>
+        /// <param name="defaultType">The default type value.</param>
+        /// <param name="value">The value value.</param>
+        /// <param name="createIfMissing">The create if missing value.</param>
         private static void WriteNodeField(
             clsGFF gff,
             GFF_Struct structure,
@@ -1983,6 +2222,10 @@ namespace Odyssey.Classes.Systems.Dialogue
                 value);
         }
 
+        /// <summary>Converts field value.</summary>
+        /// <param name="type">The type value.</param>
+        /// <param name="value">The value value.</param>
+        /// <returns>The resulting <c>object</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static object ConvertFieldValue(
             GFFField type,
             object value)
@@ -2045,11 +2288,16 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Saving System
 
+        /// <summary>Performs the to byte array operation.</summary>
+        /// <returns>The value of <c>ToByteArray(false)</c>.</returns>
         public byte[] ToByteArray()
         {
             return ToByteArray(false);
         }
 
+        /// <summary>Performs the to byte array operation.</summary>
+        /// <param name="includeLegacyMetadata">The include legacy metadata value.</param>
+        /// <returns>The value of <c>serializedGff.ToByteArray( &quot;DLG&quot;, includeLegacyMetadata)</c>.</returns>
         public byte[] ToByteArray(
             bool includeLegacyMetadata)
         {
@@ -2062,6 +2310,10 @@ namespace Odyssey.Classes.Systems.Dialogue
                 includeLegacyMetadata);
         }
 
+        /// <summary>Writes the current object.</summary>
+        /// <param name="output">The output used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="includeLegacyMetadata">The include legacy metadata value. The default is false.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: output.</exception>
         public void Write(
             Stream output,
             bool includeLegacyMetadata = false)
@@ -2079,11 +2331,17 @@ namespace Odyssey.Classes.Systems.Dialogue
                 includeLegacyMetadata);
         }
 
+        /// <summary>Writes file.</summary>
+        /// <param name="filepath">The file-system path used by this operation.</param>
         public void WriteFile(string filepath)
         {
             WriteFile(filepath, false);
         }
 
+        /// <summary>Writes file.</summary>
+        /// <param name="filepath">The file-system path used by this operation.</param>
+        /// <param name="includeLegacyMetadata">The include legacy metadata value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: An output path is required..</exception>
         public void WriteFile(
             string filepath,
             bool includeLegacyMetadata)
@@ -2101,11 +2359,17 @@ namespace Odyssey.Classes.Systems.Dialogue
             File.WriteAllBytes(filepath, bytes);
         }
 
+        /// <summary>Saves the current object.</summary>
+        /// <param name="filepath">The file-system path used by this operation.</param>
         public void Save(string filepath)
         {
             Save(filepath, false);
         }
 
+        /// <summary>Saves the current object.</summary>
+        /// <param name="filepath">The file-system path used by this operation.</param>
+        /// <param name="includeLegacyMetadata">The include legacy metadata value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: An output path is required..</exception>
         public void Save(
             string filepath,
             bool includeLegacyMetadata)
@@ -2132,6 +2396,8 @@ namespace Odyssey.Classes.Systems.Dialogue
             FilePath = fullPath;
         }
 
+        /// <summary>Saves the current object.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No dialogue output path has been assigned..</exception>
         public void Save()
         {
             EnsureNotDisposed();
@@ -2143,6 +2409,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             Save(FilePath);
         }
 
+        /// <summary>Performs the synchronize gff operation.</summary>
         public void SynchronizeGFF()
         {
             EnsureNotDisposed();
@@ -2156,6 +2423,8 @@ namespace Odyssey.Classes.Systems.Dialogue
             FilePath = previousPath;
         }
 
+        /// <summary>Clones the current object.</summary>
+        /// <returns>The resulting <c>clsDLG</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public clsDLG Clone()
         {
             EnsureNotDisposed();
@@ -2170,6 +2439,9 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region GFF Value Reading Helpers
 
+        /// <summary>Gets string value.</summary>
+        /// <param name="nodePath">The node path value.</param>
+        /// <returns>The value of <c>value == null ? string.Empty : Convert.ToString(value)</c>.</returns>
         private string GetStringValue(string nodePath)
         {
             object value =
@@ -2180,6 +2452,10 @@ namespace Odyssey.Classes.Systems.Dialogue
                 : Convert.ToString(value);
         }
 
+        /// <summary>Gets int32 value.</summary>
+        /// <param name="nodePath">The node path value.</param>
+        /// <param name="defaultValue">The default value value. The default is 0.</param>
+        /// <returns>The value of <c>value == null ? defaultValue : Convert.ToInt32(value)</c>.</returns>
         private int GetInt32Value(
             string nodePath,
             int defaultValue = 0)
@@ -2192,6 +2468,10 @@ namespace Odyssey.Classes.Systems.Dialogue
                 : Convert.ToInt32(value);
         }
 
+        /// <summary>Gets u int32 value.</summary>
+        /// <param name="nodePath">The node path value.</param>
+        /// <param name="defaultValue">The default value value. The default is 0U.</param>
+        /// <returns>The value of <c>value == null ? defaultValue : Convert.ToUInt32(value)</c>.</returns>
         private uint GetUInt32Value(
             string nodePath,
             uint defaultValue = 0U)
@@ -2204,6 +2484,10 @@ namespace Odyssey.Classes.Systems.Dialogue
                 : Convert.ToUInt32(value);
         }
 
+        /// <summary>Gets decimal value.</summary>
+        /// <param name="nodePath">The node path value.</param>
+        /// <param name="defaultValue">The default value value. The default is 0M.</param>
+        /// <returns>The value of <c>value == null ? defaultValue : Convert.ToDecimal(value)</c>.</returns>
         private decimal GetDecimalValue(
             string nodePath,
             decimal defaultValue = 0M)
@@ -2220,6 +2504,8 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Information System
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>dlgGff == null ? string.Empty : dlgGff.ToString()</c>.</returns>
         public override string ToString()
         {
             return dlgGff == null
@@ -2231,6 +2517,8 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Disposal System
 
+        /// <summary>Checks not disposed.</summary>
+        /// <exception cref="ObjectDisposedException">An explicit check fails: clsDLG.</exception>
         private void EnsureNotDisposed()
         {
             if (disposed)
@@ -2238,6 +2526,7 @@ namespace Odyssey.Classes.Systems.Dialogue
                     "clsDLG");
         }
 
+        /// <summary>Releases this object's resources and updates its disposed state.</summary>
         public void Dispose()
         {
             if (disposed)
@@ -2257,6 +2546,7 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Backward Compatibility Properties
 
+        /// <summary>Gets the game version index.</summary>
         public int GameVersionIndex
         {
             get
@@ -2265,6 +2555,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets the entry count.</summary>
         public int EntryCount
         {
             get
@@ -2273,6 +2564,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets the reply count.</summary>
         public int ReplyCount
         {
             get
@@ -2281,6 +2573,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets the starting count.</summary>
         public int StartingCount
         {
             get

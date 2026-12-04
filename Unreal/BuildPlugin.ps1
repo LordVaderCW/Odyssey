@@ -1,3 +1,7 @@
+# Copyright (C) 2026 LordVaderCW
+# SPDX-License-Identifier: GPL-3.0-only
+# Licensed under GNU GPL version 3 only; see LICENSE. No warranty.
+# Builds the x86 SDK host and packages the Win64 Unreal adapter using UE 5.6.
 param(
     [string]$EngineDirectory = 'E:\Epic Unreal Engine\UE_5.6'
 )
@@ -19,13 +23,11 @@ foreach ($path in @($buildDirectory, $packageDirectory)) {
 }
 $automation = Join-Path $EngineDirectory 'Engine\Build\BatchFiles\RunUAT.bat'
 if (!(Test-Path -LiteralPath $automation)) { throw "Unreal build tools not found: $automation" }
-$msbuild = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\MSBuild.exe'
-& $msbuild (Join-Path $solutionDirectory 'Odyssey.sln') /t:Build /p:Configuration=Release /p:Platform=x86 /nologo /verbosity:minimal
-if ($LASTEXITCODE -ne 0) { throw 'Odyssey SDK host build failed.' }
+& (Join-Path $solutionDirectory 'Build.ps1') -Configuration Release -Platform x86
 $sourceDirectory = Join-Path $solutionDirectory 'OdysseyDeveloperTerminal\bin\Release'
 $hostDirectory = Join-Path $pluginDirectory 'Binaries\ThirdParty\Odyssey'
 New-Item -ItemType Directory -Path $hostDirectory -Force | Out-Null
-foreach ($name in @('OdysseyDeveloperTerminal.exe', 'Odyssey.dll', 'fmodcl.dll', 'fmodex.dll')) {
+foreach ($name in @('OdysseyDeveloperTerminal.exe', 'OdysseyDeveloperTerminal.exe.config', 'OdysseyDeveloperTerminal.xml', 'Odyssey.dll', 'Odyssey.xml', 'fmodcl.dll', 'fmodex.dll', 'LICENSE', 'THIRD-PARTY-NOTICES.md')) {
     Copy-Item -LiteralPath (Join-Path $sourceDirectory $name) -Destination $hostDirectory -Force
 }
 $demoDirectory = Join-Path $hostDirectory 'Demos'
@@ -50,5 +52,9 @@ finally {
     foreach ($name in $previousEnvironment.Keys) {
         [Environment]::SetEnvironmentVariable($name, $previousEnvironment[$name], 'Process')
     }
+}
+# Keep the source licence and unresolved dependency notices visible at package root.
+foreach ($name in @('LICENSE', 'THIRD-PARTY-NOTICES.md')) {
+    Copy-Item -LiteralPath (Join-Path $solutionDirectory $name) -Destination $packageDirectory -Force
 }
 Write-Output "Built plugin: $packageDirectory"

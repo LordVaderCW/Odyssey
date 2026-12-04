@@ -1,16 +1,29 @@
-﻿using System;
+// Odyssey SDK: MyMapInfoSurrogate.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Globalization;
 using System.Reflection;
 using System.Runtime.Serialization;
 
 namespace Odyssey.Classes.Systems.MapSystem
 {
+    /// <summary>Provides my map info surrogate functionality in the Odyssey.Classes.Systems.MapSystem namespace.</summary>
     public class MyMapInfoSurrogate :
         ISerializationSurrogate,
         ISurrogateSelector
     {
+        /// <summary>Stores the assembly to migrate.</summary>
         private readonly Assembly _assemblyToMigrate;
 
+        /// <summary>Initializes a new instance of <c>MyMapInfoSurrogate</c>.</summary>
+        /// <param name="assemblyToMigrate">The assembly to migrate value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: assemblyToMigrate.</exception>
         public MyMapInfoSurrogate(Assembly assemblyToMigrate)
         {
             if (assemblyToMigrate == null)
@@ -22,11 +35,19 @@ namespace Odyssey.Classes.Systems.MapSystem
             _assemblyToMigrate = assemblyToMigrate;
         }
 
+        /// <summary>Gets the assembly to migrate.</summary>
         public Assembly AssemblyToMigrate
         {
             get { return _assemblyToMigrate; }
         }
 
+        /// <summary>Sets object data.</summary>
+        /// <param name="obj">The obj value.</param>
+        /// <param name="info">The info value.</param>
+        /// <param name="context">The context value.</param>
+        /// <param name="selector">The selector value.</param>
+        /// <returns>The value of <c>null</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: obj; info.</exception>
         public object SetObjectData(
             object obj,
             SerializationInfo info,
@@ -64,6 +85,11 @@ namespace Odyssey.Classes.Systems.MapSystem
             return null;
         }
 
+        /// <summary>Gets object data.</summary>
+        /// <param name="entity">The entity value.</param>
+        /// <param name="info">The info value.</param>
+        /// <param name="context">The context value.</param>
+        /// <exception cref="NotImplementedException">An explicit check fails: This surrogate supports deserialization only..</exception>
         public void GetObjectData(
             object entity,
             SerializationInfo info,
@@ -73,6 +99,12 @@ namespace Odyssey.Classes.Systems.MapSystem
                 "This surrogate supports deserialization only.");
         }
 
+        /// <summary>Gets surrogate.</summary>
+        /// <param name="type">The type value.</param>
+        /// <param name="context">The context value.</param>
+        /// <param name="selector">Receives selector when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>ISerializationSurrogate</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: type.</exception>
         public ISerializationSurrogate GetSurrogate(
             Type type,
             StreamingContext context,
@@ -94,11 +126,16 @@ namespace Odyssey.Classes.Systems.MapSystem
             return null;
         }
 
+        /// <summary>Gets next selector.</summary>
+        /// <returns>The value of <c>null</c>.</returns>
         public ISurrogateSelector GetNextSelector()
         {
             return null;
         }
 
+        /// <summary>Performs the chain selector operation.</summary>
+        /// <param name="selector">The selector value.</param>
+        /// <exception cref="NotImplementedException">An explicit check fails: ChainSelector not supported..</exception>
         public void ChainSelector(
             ISurrogateSelector selector)
         {
@@ -106,6 +143,10 @@ namespace Odyssey.Classes.Systems.MapSystem
                 "ChainSelector not supported.");
         }
 
+        /// <summary>Resolves field.</summary>
+        /// <param name="objectType">The object type value.</param>
+        /// <param name="serializedName">The serialized name value.</param>
+        /// <returns>The resulting <c>FieldInfo</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static FieldInfo ResolveField(
             Type objectType,
             string serializedName)
@@ -179,6 +220,11 @@ namespace Odyssey.Classes.Systems.MapSystem
             return null;
         }
 
+        /// <summary>Converts field value.</summary>
+        /// <param name="value">The value value.</param>
+        /// <param name="fieldType">The field type value.</param>
+        /// <returns>The resulting <c>object</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: fieldType.</exception>
         private static object ConvertFieldValue(
             object value,
             Type fieldType)

@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsResourceTypeRegistry.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -6,19 +14,23 @@ using System.Globalization;
 
 namespace Odyssey.Classes.Global.Shared
 {
+    /// <summary>Provides resource type registry functionality in the Odyssey.Classes.Global.Shared namespace.</summary>
     public static class ResourceTypeRegistry
     {
         #region Fields
 
+        /// <summary>Stores the resource types.</summary>
         private static readonly Dictionary<int, string>
             m_ResourceTypes =
                 new Dictionary<int, string>();
 
+        /// <summary>Stores the resource extensions.</summary>
         private static readonly Dictionary<string, int>
             m_ResourceExtensions =
                 new Dictionary<string, int>(
                     StringComparer.OrdinalIgnoreCase);
 
+        /// <summary>Stores the sync root.</summary>
         private static readonly object m_SyncRoot =
             new object();
 
@@ -26,6 +38,7 @@ namespace Odyssey.Classes.Global.Shared
 
         #region Static Constructor
 
+        /// <summary>Initializes shared state for <c>ResourceTypeRegistry</c>.</summary>
         static ResourceTypeRegistry()
         {
             // Standard resource types.
@@ -129,6 +142,12 @@ namespace Odyssey.Classes.Global.Shared
 
         #region Registration
 
+        /// <summary>Registers the current object.</summary>
+        /// <param name="resourceType">The resource type value.</param>
+        /// <param name="extension">The extension value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: resourceType.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: A resource extension must be specified..</exception>
+        /// <exception cref="InvalidOperationException">An explicit check fails: The resource type is already registered.; The resource extension is already registered..</exception>
         public static void Register(
             int resourceType,
             string extension)
@@ -189,6 +208,9 @@ namespace Odyssey.Classes.Global.Shared
 
         #region Resource Type Access
 
+        /// <summary>Gets extension.</summary>
+        /// <param name="resourceType">The resource type value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string GetExtension(
             int resourceType)
         {
@@ -209,6 +231,9 @@ namespace Odyssey.Classes.Global.Shared
                     CultureInfo.InvariantCulture);
         }
 
+        /// <summary>Gets resource type.</summary>
+        /// <param name="extension">The extension value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static int GetResourceType(
             string extension)
         {
@@ -229,6 +254,10 @@ namespace Odyssey.Classes.Global.Shared
             return -1;
         }
 
+        /// <summary>Attempts to get extension.</summary>
+        /// <param name="resourceType">The resource type value.</param>
+        /// <param name="extension">Receives extension when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The value of <c>m_ResourceTypes.TryGetValue( resourceType, out extension)</c>.</returns>
         public static bool TryGetExtension(
             int resourceType,
             out string extension)
@@ -241,6 +270,10 @@ namespace Odyssey.Classes.Global.Shared
             }
         }
 
+        /// <summary>Attempts to get resource type.</summary>
+        /// <param name="extension">The extension value.</param>
+        /// <param name="resourceType">Receives resource type when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool TryGetResourceType(
             string extension,
             out int resourceType)
@@ -262,6 +295,9 @@ namespace Odyssey.Classes.Global.Shared
             return false;
         }
 
+        /// <summary>Evaluates the IsKnownResourceType predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="resourceType">The resource type value.</param>
+        /// <returns>The value of <c>m_ResourceTypes.ContainsKey( resourceType)</c>.</returns>
         public static bool IsKnownResourceType(
             int resourceType)
         {
@@ -272,12 +308,17 @@ namespace Odyssey.Classes.Global.Shared
             }
         }
 
+        /// <summary>Evaluates the IsKnownExtension predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="extension">The extension value.</param>
+        /// <returns>The value of <c>GetResourceType(extension) &gt;= 0</c>.</returns>
         public static bool IsKnownExtension(
             string extension)
         {
             return GetResourceType(extension) >= 0;
         }
 
+        /// <summary>Gets registered resource types.</summary>
+        /// <returns>The resulting <c>Dictionary&lt;int, string&gt;</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static Dictionary<int, string>
             GetRegisteredResourceTypes()
         {
@@ -288,6 +329,7 @@ namespace Odyssey.Classes.Global.Shared
             }
         }
 
+        /// <summary>Gets the count.</summary>
         public static int Count
         {
             get
@@ -303,6 +345,9 @@ namespace Odyssey.Classes.Global.Shared
 
         #region Extension Management
 
+        /// <summary>Normalizes extension.</summary>
+        /// <param name="extension">The extension value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string NormalizeExtension(
             string extension)
         {

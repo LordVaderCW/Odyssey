@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsBWMEditor.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -7,25 +15,34 @@ using Odyssey.Classes.Systems.Walkmesh;
 
 namespace Odyssey.Classes.Systems.Editor.Walkmesh
 {
+    /// <summary>Provides bwm editor functionality in the Odyssey.Classes.Systems.Editor.Walkmesh namespace.</summary>
     public sealed class clsBWMEditor
     {
+        /// <summary>Stores the default parent name.</summary>
         public const string DefaultParentName =
             "walk_parent";
 
+        /// <summary>Stores the walk type count.</summary>
         public const int WalkTypeCount = 20;
 
+        /// <summary>Stores the unknown header value count.</summary>
         public const int UnknownHeaderValueCount = 13;
 
+        /// <summary>Stores the walk.</summary>
         private clsBWM _walk;
 
+        /// <summary>Stores the file path.</summary>
         private string _filePath =
             String.Empty;
 
+        /// <summary>Stores the parent name.</summary>
         private string _parentName =
             DefaultParentName;
 
+        /// <summary>Stores the is modified.</summary>
         private bool _isModified;
 
+        /// <summary>Stores the walk type names.</summary>
         private static readonly string[] WalkTypeNames =
         {
             "Not Defined",
@@ -52,29 +69,40 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
 
         #region Events
 
+        /// <summary>Notifies subscribers about the walkmesh loaded.</summary>
         public event EventHandler WalkmeshLoaded;
 
+        /// <summary>Notifies subscribers about the walkmesh saved.</summary>
         public event EventHandler WalkmeshSaved;
 
+        /// <summary>Notifies subscribers about the walkmesh changed.</summary>
         public event EventHandler WalkmeshChanged;
 
+        /// <summary>Notifies subscribers about the walkmesh cleared.</summary>
         public event EventHandler WalkmeshCleared;
 
+        /// <summary>Notifies subscribers about the modified state changed.</summary>
         public event EventHandler ModifiedStateChanged;
 
         #endregion
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>clsBWMEditor</c>.</summary>
         public clsBWMEditor()
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsBWMEditor</c>.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public clsBWMEditor(string filePath)
         {
             LoadBinary(filePath);
         }
 
+        /// <summary>Initializes a new instance of <c>clsBWMEditor</c>.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="isAscii">The is ascii value.</param>
         public clsBWMEditor(
             string filePath,
             bool isAscii)
@@ -89,6 +117,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Initializes a new instance of <c>clsBWMEditor</c>.</summary>
+        /// <param name="data">The data bytes.</param>
         public clsBWMEditor(byte[] data)
         {
             LoadBinary(
@@ -96,6 +126,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
                 String.Empty);
         }
 
+        /// <summary>Initializes a new instance of <c>clsBWMEditor</c>.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <param name="filename">The file-system path used by this operation.</param>
         public clsBWMEditor(
             byte[] data,
             string filename)
@@ -105,6 +138,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
                 filename);
         }
 
+        /// <summary>Initializes a new instance of <c>clsBWMEditor</c>.</summary>
+        /// <param name="walkmesh">The walkmesh value.</param>
         public clsBWMEditor(clsBWM walkmesh)
         {
             SetWalkmesh(
@@ -112,6 +147,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
                 String.Empty);
         }
 
+        /// <summary>Initializes a new instance of <c>clsBWMEditor</c>.</summary>
+        /// <param name="walkmesh">The walkmesh value.</param>
+        /// <param name="filename">The file-system path used by this operation.</param>
         public clsBWMEditor(
             clsBWM walkmesh,
             string filename)
@@ -125,16 +163,19 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
 
         #region Properties
 
+        /// <summary>Gets the walkmesh.</summary>
         public clsBWM Walkmesh
         {
             get { return _walk; }
         }
 
+        /// <summary>Gets whether this object has walkmesh.</summary>
         public bool HasWalkmesh
         {
             get { return _walk != null; }
         }
 
+        /// <summary>Gets whether this object has geometry.</summary>
         public bool HasGeometry
         {
             get
@@ -144,21 +185,25 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Gets whether the modified condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsModified
         {
             get { return _isModified; }
         }
 
+        /// <summary>Gets the can save.</summary>
         public bool CanSave
         {
             get { return HasWalkmesh; }
         }
 
+        /// <summary>Gets the file path.</summary>
         public string FilePath
         {
             get { return _filePath; }
         }
 
+        /// <summary>Gets the file name.</summary>
         public string FileName
         {
             get
@@ -169,6 +214,7 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Gets the file name without extension.</summary>
         public string FileNameWithoutExtension
         {
             get
@@ -180,6 +226,7 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Gets the file extension.</summary>
         public string FileExtension
         {
             get
@@ -191,6 +238,7 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Gets the file directory.</summary>
         public string FileDirectory
         {
             get
@@ -205,6 +253,7 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Gets whether this object has file path.</summary>
         public bool HasFilePath
         {
             get
@@ -214,6 +263,7 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Gets the source file exists.</summary>
         public bool SourceFileExists
         {
             get
@@ -223,21 +273,25 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Gets whether the pwk condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsPWK
         {
             get { return FileExtension == ".pwk"; }
         }
 
+        /// <summary>Gets whether the dwk condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsDWK
         {
             get { return FileExtension == ".dwk"; }
         }
 
+        /// <summary>Gets whether the wok condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsWOK
         {
             get { return FileExtension == ".wok"; }
         }
 
+        /// <summary>Gets whether the known walkmesh extension condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsKnownWalkmeshExtension
         {
             get
@@ -248,6 +302,7 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Gets the walkmesh type.</summary>
         public string WalkmeshType
         {
             get
@@ -271,11 +326,13 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Gets whether this object has compatibility warning.</summary>
         public bool HasCompatibilityWarning
         {
             get { return IsDWK; }
         }
 
+        /// <summary>Gets the compatibility warning.</summary>
         public string CompatibilityWarning
         {
             get
@@ -286,6 +343,7 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Gets or sets the parent name.</summary>
         public string ParentName
         {
             get { return _parentName; }
@@ -312,6 +370,7 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Gets the vertex count.</summary>
         public int VertexCount
         {
             get
@@ -323,6 +382,7 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Gets the face count.</summary>
         public int FaceCount
         {
             get
@@ -334,6 +394,7 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Gets the walk material count.</summary>
         public int WalkMaterialCount
         {
             get
@@ -345,6 +406,7 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Gets the aabb node count.</summary>
         public int AABBNodeCount
         {
             get
@@ -356,11 +418,13 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Gets whether this object has aabb nodes.</summary>
         public bool HasAABBNodes
         {
             get { return AABBNodeCount > 0; }
         }
 
+        /// <summary>Gets the unknown value count.</summary>
         public int UnknownValueCount
         {
             get
@@ -372,6 +436,7 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Gets whether this object has unknown header values.</summary>
         public bool HasUnknownHeaderValues
         {
             get
@@ -381,6 +446,7 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Gets the used walk type count.</summary>
         public int UsedWalkTypeCount
         {
             get
@@ -398,6 +464,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
 
         #region Walkmesh Loading
 
+        /// <summary>Loads binary.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void LoadBinary(string filePath)
         {
             ValidateInputFile(filePath);
@@ -413,6 +481,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
                 fullPath);
         }
 
+        /// <summary>Loads binary.</summary>
+        /// <param name="data">The data bytes.</param>
         public void LoadBinary(byte[] data)
         {
             LoadBinary(
@@ -420,6 +490,11 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
                 String.Empty);
         }
 
+        /// <summary>Loads binary.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <param name="filename">The file-system path used by this operation.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: data.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The walkmesh data is empty..</exception>
         public void LoadBinary(
             byte[] data,
             string filename)
@@ -445,6 +520,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
                 filename);
         }
 
+        /// <summary>Loads ascii.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void LoadASCII(string filePath)
         {
             ValidateInputFile(filePath);
@@ -463,6 +540,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
                 fullPath);
         }
 
+        /// <summary>Sets walkmesh.</summary>
+        /// <param name="walkmesh">The walkmesh value.</param>
         public void SetWalkmesh(clsBWM walkmesh)
         {
             SetWalkmesh(
@@ -470,6 +549,10 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
                 String.Empty);
         }
 
+        /// <summary>Sets walkmesh.</summary>
+        /// <param name="walkmesh">The walkmesh value.</param>
+        /// <param name="filename">The file-system path used by this operation.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: walkmesh.</exception>
         public void SetWalkmesh(
             clsBWM walkmesh,
             string filename)
@@ -485,6 +568,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
                 filename);
         }
 
+        /// <summary>Performs the assign walkmesh operation.</summary>
+        /// <param name="walkmesh">The walkmesh value.</param>
+        /// <param name="filename">The file-system path used by this operation.</param>
         private void AssignWalkmesh(
             clsBWM walkmesh,
             string filename)
@@ -502,6 +588,7 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             RaiseEvent(WalkmeshLoaded);
         }
 
+        /// <summary>Clears the current object.</summary>
         public void Clear()
         {
             _walk = null;
@@ -520,6 +607,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
 
         #region Walkmesh Saving
 
+        /// <summary>Saves binary.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void SaveBinary(string filePath)
         {
             EnsureWalkmeshLoaded();
@@ -534,6 +623,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             CompleteSave(fullPath);
         }
 
+        /// <summary>Saves ascii.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void SaveASCII(string filePath)
         {
             SaveASCII(
@@ -541,6 +632,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
                 _parentName);
         }
 
+        /// <summary>Saves ascii.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="parentName">The parent name value.</param>
         public void SaveASCII(
             string filePath,
             string parentName)
@@ -565,6 +659,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             CompleteSave(fullPath);
         }
 
+        /// <summary>Exports binary.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void ExportBinary(string filePath)
         {
             EnsureWalkmeshLoaded();
@@ -579,6 +675,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             _walk.WriteBinary(fullPath);
         }
 
+        /// <summary>Exports ascii.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void ExportASCII(string filePath)
         {
             ExportASCII(
@@ -586,6 +684,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
                 _parentName);
         }
 
+        /// <summary>Exports ascii.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="parentName">The parent name value.</param>
         public void ExportASCII(
             string filePath,
             string parentName)
@@ -604,6 +705,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
                 NormalizeParentName(parentName));
         }
 
+        /// <summary>Performs the complete save operation.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         private void CompleteSave(string filePath)
         {
             _filePath = filePath;
@@ -613,6 +716,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             RaiseEvent(WalkmeshSaved);
         }
 
+        /// <summary>Checks separate export path.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <exception cref="IOException">An explicit validation or operation check in this member fails.</exception>
         private void EnsureSeparateExportPath(
             string filePath)
         {
@@ -640,6 +746,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
 
         #region Walkmesh Conversion
 
+        /// <summary>Converts binary to ascii.</summary>
+        /// <param name="inputPath">The path of the input file to read.</param>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
         public static void ConvertBinaryToASCII(
             string inputPath,
             string outputPath)
@@ -650,6 +759,10 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
                 DefaultParentName);
         }
 
+        /// <summary>Converts binary to ascii.</summary>
+        /// <param name="inputPath">The path of the input file to read.</param>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="parentName">The parent name value.</param>
         public static void ConvertBinaryToASCII(
             string inputPath,
             string outputPath,
@@ -663,6 +776,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
                 parentName);
         }
 
+        /// <summary>Converts ascii to binary.</summary>
+        /// <param name="inputPath">The path of the input file to read.</param>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
         public static void ConvertASCIIToBinary(
             string inputPath,
             string outputPath)
@@ -675,6 +791,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             editor.ExportBinary(outputPath);
         }
 
+        /// <summary>Gets binary data.</summary>
+        /// <returns>The value of <c>_walk.ToByteArray()</c>.</returns>
         public byte[] GetBinaryData()
         {
             EnsureWalkmeshLoaded();
@@ -688,12 +806,18 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
 
         #region Vertex Management
 
+        /// <summary>Evaluates the IsValidVertexIndex predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>index &gt;= 0 &amp;&amp; index &lt; VertexCount</c>.</returns>
         public bool IsValidVertexIndex(int index)
         {
             return index >= 0 &&
                 index < VertexCount;
         }
 
+        /// <summary>Gets vertex coordinates.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The resulting <c>float[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public float[] GetVertexCoordinates(int index)
         {
             ValidateVertexIndex(index);
@@ -706,6 +830,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             };
         }
 
+        /// <summary>Gets vertex x.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>_walk.verts[index].x</c>.</returns>
         public float GetVertexX(int index)
         {
             ValidateVertexIndex(index);
@@ -713,6 +840,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             return _walk.verts[index].x;
         }
 
+        /// <summary>Gets vertex y.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>_walk.verts[index].y</c>.</returns>
         public float GetVertexY(int index)
         {
             ValidateVertexIndex(index);
@@ -720,6 +850,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             return _walk.verts[index].y;
         }
 
+        /// <summary>Gets vertex z.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>_walk.verts[index].z</c>.</returns>
         public float GetVertexZ(int index)
         {
             ValidateVertexIndex(index);
@@ -727,6 +860,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             return _walk.verts[index].z;
         }
 
+        /// <summary>Gets all vertex coordinates.</summary>
+        /// <returns>The value of <c>result</c>.</returns>
         public float[,] GetAllVertexCoordinates()
         {
             EnsureWalkmeshLoaded();
@@ -749,6 +884,10 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             return result;
         }
 
+        /// <summary>Gets vertex distance.</summary>
+        /// <param name="firstVertex">The first vertex value.</param>
+        /// <param name="secondVertex">The second vertex value.</param>
+        /// <returns>The value of <c>Math.Sqrt( x * x + y * y + z * z)</c>.</returns>
         public double GetVertexDistance(
             int firstVertex,
             int secondVertex)
@@ -778,12 +917,18 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
 
         #region Face Management
 
+        /// <summary>Evaluates the IsValidFaceIndex predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>index &gt;= 0 &amp;&amp; index &lt; FaceCount</c>.</returns>
         public bool IsValidFaceIndex(int index)
         {
             return index >= 0 &&
                 index < FaceCount;
         }
 
+        /// <summary>Gets face vertex indices.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The resulting <c>int[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int[] GetFaceVertexIndices(int index)
         {
             ValidateFaceIndex(index);
@@ -796,6 +941,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             };
         }
 
+        /// <summary>Gets all face vertex indices.</summary>
+        /// <returns>The value of <c>result</c>.</returns>
         public int[,] GetAllFaceVertexIndices()
         {
             EnsureWalkmeshLoaded();
@@ -818,6 +965,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             return result;
         }
 
+        /// <summary>Gets face vertex coordinates.</summary>
+        /// <param name="faceIndex">The face index value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
         public float[,] GetFaceVertexCoordinates(
             int faceIndex)
         {
@@ -844,6 +994,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             return result;
         }
 
+        /// <summary>Gets face center.</summary>
+        /// <param name="faceIndex">The face index value.</param>
+        /// <returns>The resulting <c>double[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public double[] GetFaceCenter(int faceIndex)
         {
             float[,] vertices =
@@ -865,6 +1018,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             };
         }
 
+        /// <summary>Gets face cross product.</summary>
+        /// <param name="faceIndex">The face index value.</param>
+        /// <returns>The resulting <c>double[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private double[] GetFaceCrossProduct(
             int faceIndex)
         {
@@ -903,6 +1059,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             };
         }
 
+        /// <summary>Gets face area.</summary>
+        /// <param name="faceIndex">The face index value.</param>
+        /// <returns>The value of <c>length * 0.5</c>.</returns>
         public double GetFaceArea(int faceIndex)
         {
             double[] cross =
@@ -916,6 +1075,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             return length * 0.5;
         }
 
+        /// <summary>Gets face normal.</summary>
+        /// <param name="faceIndex">The face index value.</param>
+        /// <returns>The resulting <c>double[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public double[] GetFaceNormal(int faceIndex)
         {
             double[] cross =
@@ -944,6 +1106,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             };
         }
 
+        /// <summary>Gets total surface area.</summary>
+        /// <returns>The value of <c>result</c>.</returns>
         public double GetTotalSurfaceArea()
         {
             EnsureWalkmeshLoaded();
@@ -958,6 +1122,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             return result;
         }
 
+        /// <summary>Evaluates the IsDegenerateFace predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="faceIndex">The face index value.</param>
+        /// <returns>The value of <c>IsDegenerateFace( faceIndex, 0.00000001)</c>.</returns>
         public bool IsDegenerateFace(int faceIndex)
         {
             return IsDegenerateFace(
@@ -965,6 +1132,11 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
                 0.00000001);
         }
 
+        /// <summary>Evaluates the IsDegenerateFace predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="faceIndex">The face index value.</param>
+        /// <param name="areaTolerance">The area tolerance value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: areaTolerance.</exception>
         public bool IsDegenerateFace(
             int faceIndex,
             double areaTolerance)
@@ -991,6 +1163,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
                 areaTolerance;
         }
 
+        /// <summary>Gets degenerate faces.</summary>
+        /// <returns>The value of <c>result.ToArray()</c>.</returns>
         public int[] GetDegenerateFaces()
         {
             EnsureWalkmeshLoaded();
@@ -1009,6 +1183,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             return result.ToArray();
         }
 
+        /// <summary>Gets faces using vertex.</summary>
+        /// <param name="vertexIndex">The vertex index value.</param>
+        /// <returns>The value of <c>result.ToArray()</c>.</returns>
         public int[] GetFacesUsingVertex(
             int vertexIndex)
         {
@@ -1034,12 +1211,18 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
 
         #region Walk Type Definitions
 
+        /// <summary>Evaluates the IsValidWalkType predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="walkType">The walk type value.</param>
+        /// <returns>The value of <c>walkType &gt;= 0 &amp;&amp; walkType &lt; WalkTypeCount</c>.</returns>
         public static bool IsValidWalkType(int walkType)
         {
             return walkType >= 0 &&
                 walkType < WalkTypeCount;
         }
 
+        /// <summary>Performs the walk type string operation.</summary>
+        /// <param name="walkType">The walk type value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string WalkTypeString(int walkType)
         {
             if (!IsValidWalkType(walkType))
@@ -1050,16 +1233,23 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             return WalkTypeNames[walkType];
         }
 
+        /// <summary>Gets walk type name.</summary>
+        /// <param name="walkType">The walk type value.</param>
+        /// <returns>The value of <c>WalkTypeString(walkType)</c>.</returns>
         public static string GetWalkTypeName(int walkType)
         {
             return WalkTypeString(walkType);
         }
 
+        /// <summary>Gets walk type names.</summary>
+        /// <returns>The value of <c>(string[])WalkTypeNames.Clone()</c>.</returns>
         public static string[] GetWalkTypeNames()
         {
             return (string[])WalkTypeNames.Clone();
         }
 
+        /// <summary>Gets walk type definitions.</summary>
+        /// <returns>The value of <c>result</c>.</returns>
         public static Dictionary<int, string>
             GetWalkTypeDefinitions()
         {
@@ -1076,6 +1266,10 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             return result;
         }
 
+        /// <summary>Attempts to get walk type id.</summary>
+        /// <param name="name">The name value.</param>
+        /// <param name="walkType">Receives walk type when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool TryGetWalkTypeID(
             string name,
             out int walkType)
@@ -1110,6 +1304,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
 
         #region Walk Type Management
 
+        /// <summary>Gets walk type.</summary>
+        /// <param name="faceIndex">The face index value.</param>
+        /// <returns>The value of <c>_walk.WalkTypes[faceIndex]</c>.</returns>
         public int GetWalkType(int faceIndex)
         {
             ValidateWalkTypeIndex(faceIndex);
@@ -1117,12 +1314,18 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             return _walk.WalkTypes[faceIndex];
         }
 
+        /// <summary>Gets face walk type name.</summary>
+        /// <param name="faceIndex">The face index value.</param>
+        /// <returns>The value of <c>WalkTypeString( GetWalkType(faceIndex))</c>.</returns>
         public string GetFaceWalkTypeName(int faceIndex)
         {
             return WalkTypeString(
                 GetWalkType(faceIndex));
         }
 
+        /// <summary>Sets walk type.</summary>
+        /// <param name="faceIndex">The face index value.</param>
+        /// <param name="walkType">The walk type value.</param>
         public void SetWalkType(
             int faceIndex,
             int walkType)
@@ -1142,6 +1345,10 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             NotifyWalkmeshChanged();
         }
 
+        /// <summary>Sets walk type.</summary>
+        /// <param name="faceIndex">The face index value.</param>
+        /// <param name="walkTypeName">The walk type name value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: The walk type name is not recognized..</exception>
         public void SetWalkType(
             int faceIndex,
             string walkTypeName)
@@ -1162,6 +1369,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
                 walkType);
         }
 
+        /// <summary>Gets walk types.</summary>
+        /// <returns>The resulting <c>int[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int[] GetWalkTypes()
         {
             EnsureWalkmeshLoaded();
@@ -1174,6 +1383,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             return (int[])_walk.WalkTypes.Clone();
         }
 
+        /// <summary>Sets all walk types.</summary>
+        /// <param name="walkType">The walk type value.</param>
         public void SetAllWalkTypes(int walkType)
         {
             EnsureWalkmeshLoaded();
@@ -1201,6 +1412,10 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Sets walk types.</summary>
+        /// <param name="walkTypes">The walk types value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: walkTypes.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: walkTypes.</exception>
         public void SetWalkTypes(int[] walkTypes)
         {
             EnsureWalkmeshLoaded();
@@ -1248,6 +1463,10 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Replaces walk type.</summary>
+        /// <param name="originalWalkType">The original walk type value.</param>
+        /// <param name="replacementWalkType">The replacement walk type value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int ReplaceWalkType(
             int originalWalkType,
             int replacementWalkType)
@@ -1286,6 +1505,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             return replaced;
         }
 
+        /// <summary>Gets faces by walk type.</summary>
+        /// <param name="walkType">The walk type value.</param>
+        /// <returns>The value of <c>result.ToArray()</c>.</returns>
         public int[] GetFacesByWalkType(int walkType)
         {
             EnsureWalkmeshLoaded();
@@ -1306,6 +1528,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             return result.ToArray();
         }
 
+        /// <summary>Performs the count faces by walk type operation.</summary>
+        /// <param name="walkType">The walk type value.</param>
+        /// <returns>The value of <c>count</c>.</returns>
         public int CountFacesByWalkType(int walkType)
         {
             EnsureWalkmeshLoaded();
@@ -1325,6 +1550,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             return count;
         }
 
+        /// <summary>Gets walk type usage.</summary>
+        /// <returns>The value of <c>result</c>.</returns>
         public Dictionary<int, int> GetWalkTypeUsage()
         {
             EnsureWalkmeshLoaded();
@@ -1359,6 +1586,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             return result;
         }
 
+        /// <summary>Gets walk type percentage.</summary>
+        /// <param name="walkType">The walk type value.</param>
+        /// <returns>The resulting <c>double</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public double GetWalkTypePercentage(int walkType)
         {
             EnsureWalkmeshLoaded();
@@ -1372,6 +1602,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
                 walkType) / FaceCount * 100.0;
         }
 
+        /// <summary>Gets walk type surface area.</summary>
+        /// <param name="walkType">The walk type value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
         public double GetWalkTypeSurfaceArea(int walkType)
         {
             EnsureWalkmeshLoaded();
@@ -1395,12 +1628,18 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
 
         #region Unknown Header Values
 
+        /// <summary>Evaluates the IsValidUnknownValueIndex predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>index &gt;= 0 &amp;&amp; index &lt; UnknownValueCount</c>.</returns>
         public bool IsValidUnknownValueIndex(int index)
         {
             return index >= 0 &&
                 index < UnknownValueCount;
         }
 
+        /// <summary>Gets unknown value.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>_walk.unk_singles[index]</c>.</returns>
         public float GetUnknownValue(int index)
         {
             ValidateUnknownValueIndex(index);
@@ -1408,6 +1647,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             return _walk.unk_singles[index];
         }
 
+        /// <summary>Gets unknown values.</summary>
+        /// <returns>The resulting <c>float[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public float[] GetUnknownValues()
         {
             EnsureWalkmeshLoaded();
@@ -1420,6 +1661,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             return (float[])_walk.unk_singles.Clone();
         }
 
+        /// <summary>Sets unknown value.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="value">The value value.</param>
         public void SetUnknownValue(
             int index,
             float value)
@@ -1441,6 +1685,10 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             NotifyWalkmeshChanged();
         }
 
+        /// <summary>Sets unknown values.</summary>
+        /// <param name="values">The values value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: values.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: values.</exception>
         public void SetUnknownValues(float[] values)
         {
             EnsureWalkmeshLoaded();
@@ -1488,6 +1736,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Gets unknown vector.</summary>
+        /// <param name="groupIndex">The group index value.</param>
+        /// <returns>The resulting <c>float[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public float[] GetUnknownVector(int groupIndex)
         {
             int startIndex =
@@ -1501,6 +1752,11 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             };
         }
 
+        /// <summary>Sets unknown vector.</summary>
+        /// <param name="groupIndex">The group index value.</param>
+        /// <param name="x">The x value.</param>
+        /// <param name="y">The y value.</param>
+        /// <param name="z">The z value.</param>
         public void SetUnknownVector(
             int groupIndex,
             float x,
@@ -1534,6 +1790,10 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             NotifyWalkmeshChanged();
         }
 
+        /// <summary>Gets unknown vector start index.</summary>
+        /// <param name="groupIndex">The group index value.</param>
+        /// <returns>The value of <c>1 + (groupIndex - 2) * 3</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: groupIndex.</exception>
         private static int GetUnknownVectorStartIndex(
             int groupIndex)
         {
@@ -1553,12 +1813,18 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
 
         #region AABB Node Inspection
 
+        /// <summary>Evaluates the IsValidAABBNodeIndex predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>index &gt;= 0 &amp;&amp; index &lt; AABBNodeCount</c>.</returns>
         public bool IsValidAABBNodeIndex(int index)
         {
             return index >= 0 &&
                 index < AABBNodeCount;
         }
 
+        /// <summary>Gets aabb node minimum.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The resulting <c>float[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public float[] GetAABBNodeMinimum(int index)
         {
             ValidateAABBNodeIndex(index);
@@ -1571,6 +1837,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             };
         }
 
+        /// <summary>Gets aabb node maximum.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The resulting <c>float[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public float[] GetAABBNodeMaximum(int index)
         {
             ValidateAABBNodeIndex(index);
@@ -1583,6 +1852,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             };
         }
 
+        /// <summary>Gets aabb node face number.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>checked((int)_walk.AABB_Nodes[index] .LeafFacePartNumber)</c>.</returns>
         public int GetAABBNodeFaceNumber(int index)
         {
             ValidateAABBNodeIndex(index);
@@ -1591,16 +1863,24 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
                 .LeafFacePartNumber);
         }
 
+        /// <summary>Evaluates the IsAABBLeafNode predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>GetAABBNodeFaceNumber(index) &gt;= 0</c>.</returns>
         public bool IsAABBLeafNode(int index)
         {
             return GetAABBNodeFaceNumber(index) >= 0;
         }
 
+        /// <summary>Evaluates the IsAABBInternalNode predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>GetAABBNodeFaceNumber(index) &lt; 0</c>.</returns>
         public bool IsAABBInternalNode(int index)
         {
             return GetAABBNodeFaceNumber(index) < 0;
         }
 
+        /// <summary>Gets aabb leaf node count.</summary>
+        /// <returns>The value of <c>count</c>.</returns>
         public int GetAABBLeafNodeCount()
         {
             EnsureWalkmeshLoaded();
@@ -1618,6 +1898,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             return count;
         }
 
+        /// <summary>Gets aabb internal node count.</summary>
+        /// <returns>The value of <c>AABBNodeCount - GetAABBLeafNodeCount()</c>.</returns>
         public int GetAABBInternalNodeCount()
         {
             EnsureWalkmeshLoaded();
@@ -1626,6 +1908,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
                 GetAABBLeafNodeCount();
         }
 
+        /// <summary>Gets aabb node center.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The resulting <c>double[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public double[] GetAABBNodeCenter(int index)
         {
             float[] minimum =
@@ -1642,6 +1927,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             };
         }
 
+        /// <summary>Gets aabb node dimensions.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The resulting <c>double[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public double[] GetAABBNodeDimensions(int index)
         {
             float[] minimum =
@@ -1658,6 +1946,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             };
         }
 
+        /// <summary>Gets aabb node volume.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>dimensions[0] * dimensions[1] * dimensions[2]</c>.</returns>
         public double GetAABBNodeVolume(int index)
         {
             double[] dimensions =
@@ -1668,6 +1959,12 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
                 dimensions[2];
         }
 
+        /// <summary>Evaluates the IsPointWithinAABBNode predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="x">The x value.</param>
+        /// <param name="y">The y value.</param>
+        /// <param name="z">The z value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool IsPointWithinAABBNode(
             int index,
             float x,
@@ -1688,6 +1985,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
                 z <= maximum[2];
         }
 
+        /// <summary>Gets aabb nodes for face.</summary>
+        /// <param name="faceIndex">The face index value.</param>
+        /// <returns>The value of <c>result.ToArray()</c>.</returns>
         public int[] GetAABBNodesForFace(int faceIndex)
         {
             ValidateFaceIndex(faceIndex);
@@ -1711,6 +2011,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
 
         #region Walkmesh Bounds
 
+        /// <summary>Gets minimum bounds.</summary>
+        /// <returns>The value of <c>new float[] { x, y, z }</c>.</returns>
         public float[] GetMinimumBounds()
         {
             EnsureGeometryAvailable();
@@ -1742,6 +2044,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             };
         }
 
+        /// <summary>Gets maximum bounds.</summary>
+        /// <returns>The value of <c>new float[] { x, y, z }</c>.</returns>
         public float[] GetMaximumBounds()
         {
             EnsureGeometryAvailable();
@@ -1773,6 +2077,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             };
         }
 
+        /// <summary>Gets walkmesh dimensions.</summary>
+        /// <returns>The resulting <c>double[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public double[] GetWalkmeshDimensions()
         {
             float[] minimum =
@@ -1789,6 +2095,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             };
         }
 
+        /// <summary>Gets walkmesh center.</summary>
+        /// <returns>The resulting <c>double[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public double[] GetWalkmeshCenter()
         {
             float[] minimum =
@@ -1805,6 +2113,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             };
         }
 
+        /// <summary>Gets walkmesh bounding volume.</summary>
+        /// <returns>The value of <c>dimensions[0] * dimensions[1] * dimensions[2]</c>.</returns>
         public double GetWalkmeshBoundingVolume()
         {
             double[] dimensions =
@@ -1819,11 +2129,15 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
 
         #region Geometry Validation
 
+        /// <summary>Evaluates the IsGeometryValid predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <returns>The value of <c>ValidateGeometry().Length == 0</c>.</returns>
         public bool IsGeometryValid()
         {
             return ValidateGeometry().Length == 0;
         }
 
+        /// <summary>Validates geometry.</summary>
+        /// <returns>The resulting <c>string[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string[] ValidateGeometry()
         {
             List<string> errors =
@@ -1916,6 +2230,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             return errors.ToArray();
         }
 
+        /// <summary>Validates aabb nodes.</summary>
+        /// <returns>The value of <c>errors.ToArray()</c>.</returns>
         public string[] ValidateAABBNodes()
         {
             EnsureWalkmeshLoaded();
@@ -1973,6 +2289,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             return errors.ToArray();
         }
 
+        /// <summary>Validates unknown header values.</summary>
+        /// <returns>The value of <c>errors.ToArray()</c>.</returns>
         public string[] ValidateUnknownHeaderValues()
         {
             EnsureWalkmeshLoaded();
@@ -2004,6 +2322,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             return errors.ToArray();
         }
 
+        /// <summary>Validates walkmesh.</summary>
+        /// <returns>The value of <c>errors.ToArray()</c>.</returns>
         public string[] ValidateWalkmesh()
         {
             List<string> errors =
@@ -2024,11 +2344,15 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             return errors.ToArray();
         }
 
+        /// <summary>Evaluates the IsWalkmeshValid predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <returns>The value of <c>ValidateWalkmesh().Length == 0</c>.</returns>
         public bool IsWalkmeshValid()
         {
             return ValidateWalkmesh().Length == 0;
         }
 
+        /// <summary>Checks valid geometry.</summary>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private void EnsureValidGeometry()
         {
             string[] errors =
@@ -2047,6 +2371,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
 
         #region Walkmesh Information
 
+        /// <summary>Gets information.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetInformation()
         {
             EnsureWalkmeshLoaded();
@@ -2065,6 +2391,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             return builder.ToString();
         }
 
+        /// <summary>Writes information.</summary>
+        /// <param name="writer">The writer value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: writer.</exception>
         public void WriteInformation(TextWriter writer)
         {
             EnsureWalkmeshLoaded();
@@ -2093,6 +2422,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Writes vertex information.</summary>
+        /// <param name="writer">The writer value.</param>
         public void WriteVertexInformation(
             TextWriter writer)
         {
@@ -2114,6 +2445,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Writes face information.</summary>
+        /// <param name="writer">The writer value.</param>
         public void WriteFaceInformation(
             TextWriter writer)
         {
@@ -2135,6 +2468,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Writes walk type information.</summary>
+        /// <param name="writer">The writer value.</param>
         public void WriteWalkTypeInformation(
             TextWriter writer)
         {
@@ -2158,6 +2493,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Writes aabb information.</summary>
+        /// <param name="writer">The writer value.</param>
         public void WriteAABBInformation(
             TextWriter writer)
         {
@@ -2186,6 +2523,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Gets vertex information.</summary>
+        /// <returns>The value of <c>writer.ToString()</c>.</returns>
         public string GetVertexInformation()
         {
             using (StringWriter writer =
@@ -2198,6 +2537,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Gets face information.</summary>
+        /// <returns>The value of <c>writer.ToString()</c>.</returns>
         public string GetFaceInformation()
         {
             using (StringWriter writer =
@@ -2210,6 +2551,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Gets walk type information.</summary>
+        /// <returns>The value of <c>writer.ToString()</c>.</returns>
         public string GetWalkTypeInformation()
         {
             using (StringWriter writer =
@@ -2222,6 +2565,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Gets aabb information.</summary>
+        /// <returns>The value of <c>writer.ToString()</c>.</returns>
         public string GetAABBInformation()
         {
             using (StringWriter writer =
@@ -2234,6 +2579,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Gets unknown header information.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetUnknownHeaderInformation()
         {
             EnsureWalkmeshLoaded();
@@ -2266,6 +2613,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
 
         #region Walkmesh Statistics
 
+        /// <summary>Gets statistics.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetStatistics()
         {
             EnsureWalkmeshLoaded();
@@ -2361,6 +2710,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             return builder.ToString();
         }
 
+        /// <summary>Gets walk type statistics.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetWalkTypeStatistics()
         {
             EnsureWalkmeshLoaded();
@@ -2408,6 +2759,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             return builder.ToString();
         }
 
+        /// <summary>Gets validation information.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetValidationInformation()
         {
             string[] errors =
@@ -2447,6 +2800,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
 
         #region Information Export
 
+        /// <summary>Exports information.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void ExportInformation(string filePath)
         {
             EnsureWalkmeshLoaded();
@@ -2502,6 +2857,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Exports statistics.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void ExportStatistics(string filePath)
         {
             EnsureWalkmeshLoaded();
@@ -2525,6 +2882,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Exports validation report.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void ExportValidationReport(
             string filePath)
         {
@@ -2545,6 +2904,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
 
         #region Default File Information
 
+        /// <summary>Gets default import location.</summary>
+        /// <param name="defaultImportLocation">The default import location value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetDefaultImportLocation(
             string defaultImportLocation)
         {
@@ -2563,6 +2925,10 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
                 String.Empty;
         }
 
+        /// <summary>Gets default save info.</summary>
+        /// <param name="defaultSaveLocation">The default save location value.</param>
+        /// <param name="saveDirectory">Receives save directory when the operation returns; inspect the result before using this value.</param>
+        /// <param name="saveFileName">Receives save file name when the operation returns; inspect the result before using this value.</param>
         public void GetDefaultSaveInfo(
             string defaultSaveLocation,
             out string saveDirectory,
@@ -2595,6 +2961,10 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Normalizes parent name.</summary>
+        /// <param name="parentName">The parent name value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: parentName.</exception>
         public static string NormalizeParentName(
             string parentName)
         {
@@ -2627,6 +2997,7 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
 
         #region Modified State Management
 
+        /// <summary>Performs the mark modified operation.</summary>
         public void MarkModified()
         {
             EnsureWalkmeshLoaded();
@@ -2634,11 +3005,14 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             NotifyWalkmeshChanged();
         }
 
+        /// <summary>Performs the mark unmodified operation.</summary>
         public void MarkUnmodified()
         {
             SetModifiedState(false);
         }
 
+        /// <summary>Sets modified state.</summary>
+        /// <param name="modified">The modified value.</param>
         private void SetModifiedState(bool modified)
         {
             if (_isModified == modified)
@@ -2652,6 +3026,7 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
                 ModifiedStateChanged);
         }
 
+        /// <summary>Performs the notify walkmesh changed operation.</summary>
         private void NotifyWalkmeshChanged()
         {
             SetModifiedState(true);
@@ -2664,6 +3039,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
 
         #region Status Information
 
+        /// <summary>Gets status.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetStatus()
         {
             if (!HasWalkmesh)
@@ -2686,6 +3063,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
                     : "Unmodified");
         }
 
+        /// <summary>Gets status.</summary>
+        /// <param name="message">The message value.</param>
+        /// <returns>The value of <c>status</c>.</returns>
         public string GetStatus(string message)
         {
             string status =
@@ -2703,6 +3083,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
 
         #region Validation Helpers
 
+        /// <summary>Checks walkmesh loaded.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No walkmesh is loaded..</exception>
         private void EnsureWalkmeshLoaded()
         {
             if (_walk == null)
@@ -2712,6 +3094,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Checks geometry available.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: The walkmesh contains no vertices..</exception>
         private void EnsureGeometryAvailable()
         {
             EnsureWalkmeshLoaded();
@@ -2723,6 +3107,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Checks walk type table valid.</summary>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private void EnsureWalkTypeTableValid()
         {
             EnsureWalkmeshLoaded();
@@ -2736,6 +3122,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Validates vertex index.</summary>
+        /// <param name="index">The index value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: index.</exception>
         private void ValidateVertexIndex(int index)
         {
             EnsureWalkmeshLoaded();
@@ -2747,6 +3136,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Validates face index.</summary>
+        /// <param name="index">The index value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: index.</exception>
         private void ValidateFaceIndex(int index)
         {
             EnsureWalkmeshLoaded();
@@ -2758,6 +3150,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Validates walk type index.</summary>
+        /// <param name="index">The index value.</param>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private void ValidateWalkTypeIndex(int index)
         {
             ValidateFaceIndex(index);
@@ -2770,6 +3165,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Validates walk type.</summary>
+        /// <param name="walkType">The walk type value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: walkType.</exception>
         private static void ValidateWalkType(
             int walkType)
         {
@@ -2780,6 +3178,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Validates unknown value index.</summary>
+        /// <param name="index">The index value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: index.</exception>
         private void ValidateUnknownValueIndex(
             int index)
         {
@@ -2792,6 +3193,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Validates aabb node index.</summary>
+        /// <param name="index">The index value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: index.</exception>
         private void ValidateAABBNodeIndex(int index)
         {
             EnsureWalkmeshLoaded();
@@ -2803,12 +3207,19 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Evaluates the IsFinite predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The value of <c>!Single.IsNaN(value) &amp;&amp; !Single.IsInfinity(value)</c>.</returns>
         private static bool IsFinite(float value)
         {
             return !Single.IsNaN(value) &&
                 !Single.IsInfinity(value);
         }
 
+        /// <summary>Validates finite value.</summary>
+        /// <param name="value">The value value.</param>
+        /// <param name="parameterName">The parameter name value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: The value must be finite..</exception>
         private static void ValidateFiniteValue(
             float value,
             string parameterName)
@@ -2821,6 +3232,10 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Validates input file.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A valid input path is required..</exception>
+        /// <exception cref="FileNotFoundException">An explicit check fails: The walkmesh file could not be found..</exception>
         private static void ValidateInputFile(
             string filePath)
         {
@@ -2839,6 +3254,11 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             }
         }
 
+        /// <summary>Validates output path.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>fullPath</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: A valid output path is required..</exception>
+        /// <exception cref="DirectoryNotFoundException">An explicit validation or operation check in this member fails.</exception>
         private static string ValidateOutputPath(
             string filePath)
         {
@@ -2864,6 +3284,9 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
             return fullPath;
         }
 
+        /// <summary>Validates writer.</summary>
+        /// <param name="writer">The writer value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: writer.</exception>
         private static void ValidateWriter(
             TextWriter writer)
         {
@@ -2878,6 +3301,8 @@ namespace Odyssey.Classes.Systems.Editor.Walkmesh
 
         #region Event Dispatch
 
+        /// <summary>Performs the raise event operation.</summary>
+        /// <param name="handler">The handler value.</param>
         private void RaiseEvent(EventHandler handler)
         {
             if (handler != null)

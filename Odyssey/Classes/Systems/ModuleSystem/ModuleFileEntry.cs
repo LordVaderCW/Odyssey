@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: ModuleFileEntry.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Xml.Serialization;
@@ -13,8 +21,11 @@ namespace Odyssey.Classes.Systems.ModuleSystem
     {
         #region Private Fields
 
+        /// <summary>Stores the module name.</summary>
         private string m_ModuleName;
+        /// <summary>Stores the package type.</summary>
         private string m_PackageType;
+        /// <summary>Stores the module files.</summary>
         private ArrayList m_ModuleFiles;
 
         #endregion
@@ -34,6 +45,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Initializes a module file entry with a specified name.
         /// </summary>
+        /// <param name="name">The name value.</param>
         public ModuleFileEntry(string name)
             : this()
         {
@@ -43,6 +55,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Initializes a named module with a specified package type.
         /// </summary>
+        /// <param name="name">The name value.</param>
+        /// <param name="packageType">The package type value.</param>
         public ModuleFileEntry(
             string name,
             string packageType)
@@ -55,6 +69,9 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// Initializes a module containing an existing collection
         /// of resource filenames.
         /// </summary>
+        /// <param name="name">The name value.</param>
+        /// <param name="packageType">The package type value.</param>
+        /// <param name="moduleFiles">The module files value.</param>
         public ModuleFileEntry(
             string name,
             string packageType,
@@ -191,6 +208,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <returns>
         /// True when the resource was added; otherwise false.
         /// </returns>
+        /// <param name="fileName">The file-system path used by this operation.</param>
         public bool AddFile(string fileName)
         {
             ValidateFileName(fileName);
@@ -211,6 +229,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <returns>
         /// Number of newly added resources.
         /// </returns>
+        /// <param name="fileNames">The file names value.</param>
         public int AddFiles(IEnumerable<string> fileNames)
         {
             if (fileNames == null)
@@ -245,6 +264,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// Determines whether the specified resource exists
         /// within the module resource collection.
         /// </summary>
+        /// <param name="fileName">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>IndexOfFile(fileName) &gt;= 0</c>.</returns>
         public bool ContainsFile(string fileName)
         {
             return IndexOfFile(fileName) >= 0;
@@ -254,6 +275,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// Returns the index of a resource filename.
         /// Returns -1 when the resource does not exist.
         /// </summary>
+        /// <param name="fileName">The file-system path used by this operation.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int IndexOfFile(string fileName)
         {
             if (string.IsNullOrWhiteSpace(fileName))
@@ -283,6 +306,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Returns the resource filename at the specified index.
         /// </summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>GetResourceName( m_ModuleFiles[index])</c>.</returns>
         public string GetFile(int index)
         {
             if (index < 0 || index >= m_ModuleFiles.Count)
@@ -297,6 +322,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Removes the first matching resource filename.
         /// </summary>
+        /// <param name="fileName">The file-system path used by this operation.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool RemoveFile(string fileName)
         {
             int index = IndexOfFile(fileName);
@@ -314,6 +341,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Removes the resource at the specified index.
         /// </summary>
+        /// <param name="index">The index value.</param>
         public void RemoveFileAt(int index)
         {
             if (index < 0 || index >= m_ModuleFiles.Count)
@@ -336,6 +364,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// Returns an independent, strongly typed list
         /// of module resource filenames.
         /// </summary>
+        /// <returns>The value of <c>files</c>.</returns>
         public List<string> GetFileList()
         {
             List<string> files = new List<string>(
@@ -352,6 +381,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Returns the module resource filenames as a string array.
         /// </summary>
+        /// <returns>The value of <c>GetFileList().ToArray()</c>.</returns>
         public string[] GetFileArray()
         {
             return GetFileList().ToArray();
@@ -360,6 +390,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Returns module resource filenames matching an extension.
         /// </summary>
+        /// <param name="extension">The extension value.</param>
+        /// <returns>The value of <c>files</c>.</returns>
         public List<string> GetFilesByExtension(
             string extension)
         {
@@ -400,6 +432,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// Removes duplicate resource filenames while preserving
         /// the order of their first occurrence.
         /// </summary>
+        /// <returns>The value of <c>removedCount</c>.</returns>
         public int RemoveDuplicateFiles()
         {
             HashSet<string> knownFiles =
@@ -449,6 +482,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// Creates an independent copy of the module entry
         /// and its resource collection.
         /// </summary>
+        /// <returns>The value of <c>result</c>.</returns>
         public ModuleFileEntry Clone()
         {
             ModuleFileEntry result = new ModuleFileEntry(
@@ -464,6 +498,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Returns a descriptive representation of the module.
         /// </summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public override string ToString()
         {
             return string.Format(
@@ -480,6 +515,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Validates a resource filename.
         /// </summary>
+        /// <param name="fileName">The file-system path used by this operation.</param>
         private static void ValidateFileName(string fileName)
         {
             if (string.IsNullOrWhiteSpace(fileName))
@@ -493,6 +529,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Retrieves a valid string from the legacy resource collection.
         /// </summary>
+        /// <param name="item">The item value.</param>
+        /// <returns>The value of <c>fileName</c>.</returns>
         private static string GetResourceName(object item)
         {
             string fileName = item as string;

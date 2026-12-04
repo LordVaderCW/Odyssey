@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsBWM.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -10,23 +18,31 @@ using Odyssey.Classes.Systems.FileFormats;
 
 namespace Odyssey.Classes.Systems.Walkmesh
 {
+    /// <summary>Provides bwm functionality in the Odyssey.Classes.Systems.Walkmesh namespace.</summary>
     public class clsBWM
     {
         #region Constants
 
+        /// <summary>Stores the file signature.</summary>
         private const string FileSignature = "BWM V1.0";
 
+        /// <summary>Stores the header size.</summary>
         private const int HeaderSize = 136;
 
+        /// <summary>Stores the vertex size.</summary>
         private const int VertexSize = 12;
 
+        /// <summary>Stores the face size.</summary>
         private const int FaceSize = 12;
 
+        /// <summary>Stores the aabb node size.</summary>
         private const int AABBNodeSize = 44;
 
+        /// <summary>Stores the invariant culture.</summary>
         private static readonly CultureInfo InvariantCulture =
             CultureInfo.InvariantCulture;
 
+        /// <summary>Stores the surface materials.</summary>
         private static readonly string[] SurfaceMaterials =
         {
             "Dirt",
@@ -55,77 +71,109 @@ namespace Odyssey.Classes.Systems.Walkmesh
 
         #region Public Fields
 
+        /// <summary>Stores the unk singles.</summary>
         public float[] unk_singles;
 
+        /// <summary>Stores the vert count.</summary>
         [CLSCompliant(false)]
         public uint vert_count;
 
+        /// <summary>Stores the verts offset.</summary>
         [CLSCompliant(false)]
         public uint verts_offset;
 
+        /// <summary>Stores the face count.</summary>
         [CLSCompliant(false)]
         public uint face_count;
 
+        /// <summary>Stores the faces offset.</summary>
         [CLSCompliant(false)]
         public uint faces_offset;
 
+        /// <summary>Stores the walk type offset.</summary>
         public int WalkType_Offset;
 
+        /// <summary>Stores the unk xyz offset.</summary>
         public int unkXYZ_offset;
 
+        /// <summary>Stores the unk3 offset.</summary>
         public int unk3_offset;
 
+        /// <summary>Stores the aabb offset.</summary>
         public int AABB_Offset;
 
+        /// <summary>Stores the unk5 offset.</summary>
         public int unk5_offset;
 
+        /// <summary>Stores the unk6 offset.</summary>
         public int unk6_offset;
 
+        /// <summary>Stores the unk7 offset.</summary>
         public int unk7_offset;
 
+        /// <summary>Stores the walk types.</summary>
         public int[] WalkTypes;
 
+        /// <summary>Stores the unk5.</summary>
         public int[] unk5;
 
+        /// <summary>Stores the unk2.</summary>
         public float[] unk2;
 
+        /// <summary>Stores the unk3.</summary>
         public float[] unk3;
 
+        /// <summary>Stores the unk4.</summary>
         public float[] unk4;
 
+        /// <summary>Stores the unk6.</summary>
         public unkIntPair[] unk6;
 
+        /// <summary>Stores the position.</summary>
         public vert Position;
 
+        /// <summary>Stores the aabb nodes.</summary>
         public AABB_Node[] AABB_Nodes;
 
+        /// <summary>Stores the verts.</summary>
         public vert[] verts;
 
+        /// <summary>Stores the faces.</summary>
         public face[] faces;
 
         #endregion
 
         #region Private Fields
 
+        /// <summary>Stores the aabb count.</summary>
         private int AABB_Count;
 
+        /// <summary>Stores the unk int32 1.</summary>
         private int unkInt32_1;
 
+        /// <summary>Stores the unk5 count.</summary>
         private int unk5_count;
 
+        /// <summary>Stores the unk6 count.</summary>
         private int unk6_count;
 
+        /// <summary>Stores the unk7 count.</summary>
         private int unk7_count;
 
         #endregion
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>clsBWM</c>.</summary>
         public clsBWM()
         {
             this.Initialize();
         }
 
+        /// <summary>Initializes a new instance of <c>clsBWM</c>.</summary>
+        /// <param name="v">The v value.</param>
+        /// <param name="f">The f value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: v; f.</exception>
         public clsBWM(vert[] v, face[] f)
             : this()
         {
@@ -150,6 +198,12 @@ namespace Odyssey.Classes.Systems.Walkmesh
             this.ValidateGeometry();
         }
 
+        /// <summary>Initializes a new instance of <c>clsBWM</c>.</summary>
+        /// <param name="vertices">The vertices value.</param>
+        /// <param name="faces">The faces value.</param>
+        /// <param name="walkTypes">The walk types value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: walkTypes.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: Every face must have a walk type..</exception>
         public clsBWM(
             vert[] vertices,
             face[] faces,
@@ -173,6 +227,9 @@ namespace Odyssey.Classes.Systems.Walkmesh
                 (int[])walkTypes.Clone();
         }
 
+        /// <summary>Initializes a new instance of <c>clsBWM</c>.</summary>
+        /// <param name="filepath">The file-system path used by this operation.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A walkmesh file path must be specified..</exception>
         public clsBWM(string filepath)
             : this()
         {
@@ -194,6 +251,9 @@ namespace Odyssey.Classes.Systems.Walkmesh
             }
         }
 
+        /// <summary>Initializes a new instance of <c>clsBWM</c>.</summary>
+        /// <param name="Data">The data bytes.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: Data.</exception>
         public clsBWM(byte[] Data)
             : this()
         {
@@ -209,18 +269,24 @@ namespace Odyssey.Classes.Systems.Walkmesh
             }
         }
 
+        /// <summary>Initializes a new instance of <c>clsBWM</c>.</summary>
+        /// <param name="ms">The ms value.</param>
         public clsBWM(MemoryStream ms)
             : this()
         {
             this.ReadFromStream(ms);
         }
 
+        /// <summary>Initializes a new instance of <c>clsBWM</c>.</summary>
+        /// <param name="fs">The fs used for I/O. Ownership and final position are not yet documented for this overload.</param>
         public clsBWM(FileStream fs)
             : this()
         {
             this.ReadFromStream(fs);
         }
 
+        /// <summary>Initializes a new instance of <c>clsBWM</c>.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
         public clsBWM(Stream stream)
             : this()
         {
@@ -231,6 +297,7 @@ namespace Odyssey.Classes.Systems.Walkmesh
 
         #region Initialization
 
+        /// <summary>Initializes the current object.</summary>
         private void Initialize()
         {
             this.unk_singles = new float[14];
@@ -288,6 +355,7 @@ namespace Odyssey.Classes.Systems.Walkmesh
             this.unk7_offset = 0;
         }
 
+        /// <summary>Updates counts.</summary>
         private void UpdateCounts()
         {
             this.vert_count =
@@ -306,6 +374,7 @@ namespace Odyssey.Classes.Systems.Walkmesh
 
         #region Properties
 
+        /// <summary>Gets the vertex count.</summary>
         public int VertexCount
         {
             get
@@ -316,6 +385,7 @@ namespace Odyssey.Classes.Systems.Walkmesh
             }
         }
 
+        /// <summary>Gets the face count.</summary>
         public int FaceCount
         {
             get
@@ -326,6 +396,7 @@ namespace Odyssey.Classes.Systems.Walkmesh
             }
         }
 
+        /// <summary>Gets the aabb count.</summary>
         public int AABBCount
         {
             get
@@ -336,6 +407,7 @@ namespace Odyssey.Classes.Systems.Walkmesh
             }
         }
 
+        /// <summary>Gets whether this object has geometry.</summary>
         public bool HasGeometry
         {
             get
@@ -345,6 +417,7 @@ namespace Odyssey.Classes.Systems.Walkmesh
             }
         }
 
+        /// <summary>Gets whether this object has aabb tree.</summary>
         public bool HasAABBTree
         {
             get
@@ -357,6 +430,11 @@ namespace Odyssey.Classes.Systems.Walkmesh
 
         #region Binary Reading
 
+        /// <summary>Reads from stream.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: stream.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: stream.</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: The BWM header is incomplete..</exception>
         private void ReadFromStream(Stream stream)
         {
             if (stream == null)
@@ -414,6 +492,9 @@ namespace Odyssey.Classes.Systems.Walkmesh
             }
         }
 
+        /// <summary>Reads header.</summary>
+        /// <param name="reader">The reader used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private void ReadHeader(BinaryReader reader)
         {
             string signature =
@@ -493,6 +574,8 @@ namespace Odyssey.Classes.Systems.Walkmesh
             }
         }
 
+        /// <summary>Reads vertices.</summary>
+        /// <param name="reader">The reader used for I/O. Ownership and final position are not yet documented for this overload.</param>
         private void ReadVertices(BinaryReader reader)
         {
             ValidateSection(
@@ -523,6 +606,8 @@ namespace Odyssey.Classes.Systems.Walkmesh
             }
         }
 
+        /// <summary>Reads faces.</summary>
+        /// <param name="reader">The reader used for I/O. Ownership and final position are not yet documented for this overload.</param>
         private void ReadFaces(BinaryReader reader)
         {
             ValidateSection(
@@ -555,6 +640,8 @@ namespace Odyssey.Classes.Systems.Walkmesh
             }
         }
 
+        /// <summary>Reads walk types.</summary>
+        /// <param name="reader">The reader used for I/O. Ownership and final position are not yet documented for this overload.</param>
         private void ReadWalkTypes(BinaryReader reader)
         {
             ValidateSection(
@@ -585,6 +672,8 @@ namespace Odyssey.Classes.Systems.Walkmesh
             }
         }
 
+        /// <summary>Reads aabb nodes.</summary>
+        /// <param name="reader">The reader used for I/O. Ownership and final position are not yet documented for this overload.</param>
         private void ReadAABBNodes(BinaryReader reader)
         {
             ValidateSection(
@@ -637,6 +726,9 @@ namespace Odyssey.Classes.Systems.Walkmesh
             }
         }
 
+        /// <summary>Reads vertex.</summary>
+        /// <param name="reader">The reader used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <returns>The resulting <c>vert</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static vert ReadVertex(
             BinaryReader reader)
         {
@@ -646,6 +738,13 @@ namespace Odyssey.Classes.Systems.Walkmesh
                 reader.ReadSingle());
         }
 
+        /// <summary>Validates section.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="offset">The offset value.</param>
+        /// <param name="count">The count value.</param>
+        /// <param name="elementSize">The element size value.</param>
+        /// <param name="sectionName">The section name value.</param>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private static void ValidateSection(
             Stream stream,
             long offset,
@@ -690,6 +789,9 @@ namespace Odyssey.Classes.Systems.Walkmesh
 
         #region Binary Writing
 
+        /// <summary>Writes binary.</summary>
+        /// <param name="filepath">The file-system path used by this operation.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: An output file path must be specified..</exception>
         public void WriteBinary(string filepath)
         {
             if (string.IsNullOrWhiteSpace(filepath))
@@ -704,6 +806,10 @@ namespace Odyssey.Classes.Systems.Walkmesh
             File.WriteAllBytes(filepath, data);
         }
 
+        /// <summary>Writes binary.</summary>
+        /// <param name="destination">The destination used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: destination.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The destination stream must be writable..</exception>
         public void WriteBinary(Stream destination)
         {
             if (destination == null)
@@ -727,6 +833,9 @@ namespace Odyssey.Classes.Systems.Walkmesh
                 data.Length);
         }
 
+        /// <summary>Performs the to byte array operation.</summary>
+        /// <returns>The value of <c>stream.ToArray()</c>.</returns>
+        /// <exception cref="InvalidDataException">An explicit check fails: The BWM header data is incomplete..</exception>
         public byte[] ToByteArray()
         {
             this.ValidateGeometry();
@@ -813,6 +922,8 @@ namespace Odyssey.Classes.Systems.Walkmesh
             }
         }
 
+        /// <summary>Writes header.</summary>
+        /// <param name="writer">The writer used for I/O. Ownership and final position are not yet documented for this overload.</param>
         private void WriteHeader(BinaryWriter writer)
         {
             writer.Write(
@@ -862,6 +973,8 @@ namespace Odyssey.Classes.Systems.Walkmesh
             writer.Write(this.unk7_offset);
         }
 
+        /// <summary>Writes vertices.</summary>
+        /// <param name="writer">The writer used for I/O. Ownership and final position are not yet documented for this overload.</param>
         private void WriteVertices(BinaryWriter writer)
         {
             for (int i = 0;
@@ -874,6 +987,8 @@ namespace Odyssey.Classes.Systems.Walkmesh
             }
         }
 
+        /// <summary>Writes faces.</summary>
+        /// <param name="writer">The writer used for I/O. Ownership and final position are not yet documented for this overload.</param>
         private void WriteFaces(BinaryWriter writer)
         {
             for (int i = 0;
@@ -888,6 +1003,8 @@ namespace Odyssey.Classes.Systems.Walkmesh
             }
         }
 
+        /// <summary>Writes walk types.</summary>
+        /// <param name="writer">The writer used for I/O. Ownership and final position are not yet documented for this overload.</param>
         private void WriteWalkTypes(BinaryWriter writer)
         {
             for (int i = 0;
@@ -899,6 +1016,8 @@ namespace Odyssey.Classes.Systems.Walkmesh
             }
         }
 
+        /// <summary>Writes placeholder vectors.</summary>
+        /// <param name="writer">The writer used for I/O. Ownership and final position are not yet documented for this overload.</param>
         private void WritePlaceholderVectors(
             BinaryWriter writer)
         {
@@ -914,6 +1033,8 @@ namespace Odyssey.Classes.Systems.Walkmesh
             }
         }
 
+        /// <summary>Writes placeholder scalars.</summary>
+        /// <param name="writer">The writer used for I/O. Ownership and final position are not yet documented for this overload.</param>
         private void WritePlaceholderScalars(
             BinaryWriter writer)
         {
@@ -925,6 +1046,8 @@ namespace Odyssey.Classes.Systems.Walkmesh
             }
         }
 
+        /// <summary>Writes aabb nodes.</summary>
+        /// <param name="writer">The writer used for I/O. Ownership and final position are not yet documented for this overload.</param>
         private void WriteAABBNodes(
             BinaryWriter writer)
         {
@@ -965,6 +1088,9 @@ namespace Odyssey.Classes.Systems.Walkmesh
             }
         }
 
+        /// <summary>Writes vertex.</summary>
+        /// <param name="writer">The writer used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="vertex">The vertex value.</param>
         private static void WriteVertex(
             BinaryWriter writer,
             vert vertex)
@@ -980,6 +1106,9 @@ namespace Odyssey.Classes.Systems.Walkmesh
 
         #region ASCII Parsing
 
+        /// <summary>Parses ascii walk mesh.</summary>
+        /// <param name="filepath">The file-system path used by this operation.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: An ASCII walkmesh path must be specified..</exception>
         public void ParseASCIIWalkMesh(
             string filepath)
         {
@@ -997,6 +1126,10 @@ namespace Odyssey.Classes.Systems.Walkmesh
             }
         }
 
+        /// <summary>Parses ascii walk mesh.</summary>
+        /// <param name="reader">The reader value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: reader.</exception>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         public void ParseASCIIWalkMesh(
             TextReader reader)
         {
@@ -1136,6 +1269,9 @@ namespace Odyssey.Classes.Systems.Walkmesh
                 aabbNodes);
         }
 
+        /// <summary>Parses ascii vertices.</summary>
+        /// <param name="reader">The reader value.</param>
+        /// <param name="count">The count value.</param>
         private void ParseASCIIVertices(
             TextReader reader,
             int count)
@@ -1159,6 +1295,9 @@ namespace Odyssey.Classes.Systems.Walkmesh
             }
         }
 
+        /// <summary>Parses ascii faces.</summary>
+        /// <param name="reader">The reader value.</param>
+        /// <param name="count">The count value.</param>
         private void ParseASCIIFaces(
             TextReader reader,
             int count)
@@ -1187,6 +1326,11 @@ namespace Odyssey.Classes.Systems.Walkmesh
             }
         }
 
+        /// <summary>Parses aabb node.</summary>
+        /// <param name="values">The values value.</param>
+        /// <param name="offset">The offset value.</param>
+        /// <returns>The value of <c>node</c>.</returns>
+        /// <exception cref="InvalidDataException">An explicit check fails: An ASCII AABB node is incomplete..</exception>
         private static AABB_Node ParseAABBNode(
             string[] values,
             int offset)
@@ -1223,6 +1367,8 @@ namespace Odyssey.Classes.Systems.Walkmesh
             return node;
         }
 
+        /// <summary>Performs the complete ascii parsing operation.</summary>
+        /// <param name="nodes">The nodes value.</param>
         private void CompleteASCIIParsing(
             List<AABB_Node> nodes)
         {
@@ -1243,6 +1389,10 @@ namespace Odyssey.Classes.Systems.Walkmesh
 
         #region ASCII Writing
 
+        /// <summary>Writes ascii.</summary>
+        /// <param name="filepath">The file-system path used by this operation.</param>
+        /// <param name="parentname">The parentname value. The default is &quot;walk_parent&quot;.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: An output file path must be specified..</exception>
         public void WriteASCII(
             string filepath,
             string parentname = "walk_parent")
@@ -1266,6 +1416,11 @@ namespace Odyssey.Classes.Systems.Walkmesh
             }
         }
 
+        /// <summary>Writes ascii.</summary>
+        /// <param name="writer">The writer value.</param>
+        /// <param name="parentname">The parentname value. The default is &quot;walk_parent&quot;.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: writer.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The parent name must be a valid node name..</exception>
         public void WriteASCII(
             TextWriter writer,
             string parentname = "walk_parent")
@@ -1381,6 +1536,9 @@ namespace Odyssey.Classes.Systems.Walkmesh
             writer.WriteLine("endnode");
         }
 
+        /// <summary>Performs the to ascii operation.</summary>
+        /// <param name="parentname">The parentname value. The default is &quot;walk_parent&quot;.</param>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string ToASCII(
             string parentname = "walk_parent")
         {
@@ -1404,12 +1562,18 @@ namespace Odyssey.Classes.Systems.Walkmesh
 
         #region AABB Tree Management
 
+        /// <summary>Provides pending aabb link functionality in the Odyssey.Classes.Systems.Walkmesh namespace.</summary>
         private struct PendingAABBLink
         {
+            /// <summary>Stores the parent index.</summary>
             public int ParentIndex;
 
+            /// <summary>Stores the is left child.</summary>
             public bool IsLeftChild;
 
+            /// <summary>Initializes a new instance of <c>PendingAABBLink</c>.</summary>
+            /// <param name="parentIndex">The parent index value.</param>
+            /// <param name="isLeftChild">The is left child value.</param>
             public PendingAABBLink(
                 int parentIndex,
                 bool isLeftChild)
@@ -1420,6 +1584,8 @@ namespace Odyssey.Classes.Systems.Walkmesh
             }
         }
 
+        /// <summary>Rebuilds aabb links.</summary>
+        /// <exception cref="InvalidDataException">An explicit check fails: The AABB tree is incomplete..</exception>
         public void RebuildAABBLinks()
         {
             if (this.AABB_Nodes == null ||
@@ -1506,6 +1672,10 @@ namespace Odyssey.Classes.Systems.Walkmesh
             this.AABB_Count = nodes.Length;
         }
 
+        /// <summary>Gets aabb node.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>this.AABB_Nodes[index]</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: index.</exception>
         public AABB_Node GetAABBNode(int index)
         {
             if (index < 0 ||
@@ -1522,6 +1692,10 @@ namespace Odyssey.Classes.Systems.Walkmesh
 
         #region Geometry Management
 
+        /// <summary>Gets vertex.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>this.verts[index]</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: index.</exception>
         public vert GetVertex(int index)
         {
             if (index < 0 ||
@@ -1534,6 +1708,10 @@ namespace Odyssey.Classes.Systems.Walkmesh
             return this.verts[index];
         }
 
+        /// <summary>Gets face.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>this.faces[index]</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: index.</exception>
         public face GetFace(int index)
         {
             if (index < 0 ||
@@ -1546,6 +1724,11 @@ namespace Odyssey.Classes.Systems.Walkmesh
             return this.faces[index];
         }
 
+        /// <summary>Gets walk type.</summary>
+        /// <param name="faceIndex">The face index value.</param>
+        /// <returns>The value of <c>this.WalkTypes[faceIndex]</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: faceIndex.</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: Walk type data is incomplete..</exception>
         public int GetWalkType(int faceIndex)
         {
             if (faceIndex < 0 ||
@@ -1565,6 +1748,11 @@ namespace Odyssey.Classes.Systems.Walkmesh
             return this.WalkTypes[faceIndex];
         }
 
+        /// <summary>Sets walk type.</summary>
+        /// <param name="faceIndex">The face index value.</param>
+        /// <param name="walkType">The walk type value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: faceIndex.</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: Walk type data is incomplete..</exception>
         public void SetWalkType(
             int faceIndex,
             int walkType)
@@ -1587,6 +1775,9 @@ namespace Odyssey.Classes.Systems.Walkmesh
                 walkType;
         }
 
+        /// <summary>Gets face vertices.</summary>
+        /// <param name="faceIndex">The face index value.</param>
+        /// <returns>The resulting <c>vert[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public vert[] GetFaceVertices(int faceIndex)
         {
             face currentFace =
@@ -1602,6 +1793,9 @@ namespace Odyssey.Classes.Systems.Walkmesh
             };
         }
 
+        /// <summary>Gets face normal.</summary>
+        /// <param name="faceIndex">The face index value.</param>
+        /// <returns>The resulting <c>vert</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public vert GetFaceNormal(int faceIndex)
         {
             vert[] vertices =
@@ -1647,6 +1841,9 @@ namespace Odyssey.Classes.Systems.Walkmesh
                 (float)(nz / length));
         }
 
+        /// <summary>Gets face center.</summary>
+        /// <param name="faceIndex">The face index value.</param>
+        /// <returns>The resulting <c>vert</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public vert GetFaceCenter(int faceIndex)
         {
             vert[] vertices =
@@ -1666,6 +1863,9 @@ namespace Odyssey.Classes.Systems.Walkmesh
                     vertices[2].z) / 3.0));
         }
 
+        /// <summary>Gets bounds.</summary>
+        /// <param name="minimum">Receives minimum when the operation returns; inspect the result before using this value.</param>
+        /// <param name="maximum">Receives maximum when the operation returns; inspect the result before using this value.</param>
         public void GetBounds(
             out vert minimum,
             out vert maximum)
@@ -1713,6 +1913,8 @@ namespace Odyssey.Classes.Systems.Walkmesh
 
         #region Geometry Validation
 
+        /// <summary>Validates geometry.</summary>
+        /// <exception cref="InvalidDataException">An explicit check fails: The walkmesh vertex array is missing.; The walkmesh face array is missing..</exception>
         public void ValidateGeometry()
         {
             if (this.verts == null)
@@ -1769,12 +1971,18 @@ namespace Odyssey.Classes.Systems.Walkmesh
             }
         }
 
+        /// <summary>Evaluates the IsValidVertexIndex predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>index &gt;= 0 &amp;&amp; index &lt; this.VertexCount</c>.</returns>
         public bool IsValidVertexIndex(int index)
         {
             return index >= 0 &&
                    index < this.VertexCount;
         }
 
+        /// <summary>Validates vertex.</summary>
+        /// <param name="vertex">The vertex value.</param>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private static void ValidateVertex(
             vert vertex)
         {
@@ -1795,6 +2003,9 @@ namespace Odyssey.Classes.Systems.Walkmesh
 
         #region ASCII Utilities
 
+        /// <summary>Performs the split values operation.</summary>
+        /// <param name="source">The source value.</param>
+        /// <returns>The resulting <c>string[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string[] SplitValues(
             string source)
         {
@@ -1808,6 +2019,10 @@ namespace Odyssey.Classes.Systems.Walkmesh
                 StringSplitOptions.RemoveEmptyEntries);
         }
 
+        /// <summary>Reads required values.</summary>
+        /// <param name="reader">The reader value.</param>
+        /// <returns>The value of <c>values</c>.</returns>
+        /// <exception cref="EndOfStreamException">An explicit check fails: Unexpected end of ASCII walkmesh..</exception>
         private static string[] ReadRequiredValues(
             TextReader reader)
         {
@@ -1831,6 +2046,11 @@ namespace Odyssey.Classes.Systems.Walkmesh
                 "Unexpected end of ASCII walkmesh.");
         }
 
+        /// <summary>Performs the require value count operation.</summary>
+        /// <param name="values">The values value.</param>
+        /// <param name="minimumCount">The minimum count value.</param>
+        /// <param name="section">The section value.</param>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private static void RequireValueCount(
             string[] values,
             int minimumCount,
@@ -1845,6 +2065,10 @@ namespace Odyssey.Classes.Systems.Walkmesh
             }
         }
 
+        /// <summary>Parses single.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private static float ParseSingle(string value)
         {
             float result;
@@ -1871,6 +2095,10 @@ namespace Odyssey.Classes.Systems.Walkmesh
             return result;
         }
 
+        /// <summary>Parses integer.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private static int ParseInteger(string value)
         {
             int result;
@@ -1889,6 +2117,10 @@ namespace Odyssey.Classes.Systems.Walkmesh
             return result;
         }
 
+        /// <summary>Parses count.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The value of <c>count</c>.</returns>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private static int ParseCount(string value)
         {
             int count = ParseInteger(value);
@@ -1903,6 +2135,9 @@ namespace Odyssey.Classes.Systems.Walkmesh
             return count;
         }
 
+        /// <summary>Formats vertex.</summary>
+        /// <param name="vertex">The vertex value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string FormatVertex(
             vert vertex)
         {
@@ -1918,6 +2153,8 @@ namespace Odyssey.Classes.Systems.Walkmesh
 
         #region Overrides
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public override string ToString()
         {
             return string.Format(
@@ -1933,15 +2170,23 @@ namespace Odyssey.Classes.Systems.Walkmesh
 
         #region Structures
 
+        /// <summary>Provides vert functionality in the Odyssey.Classes.Systems.Walkmesh namespace.</summary>
         [Serializable]
         public struct vert
         {
+            /// <summary>Stores the x.</summary>
             public float x;
 
+            /// <summary>Stores the y.</summary>
             public float y;
 
+            /// <summary>Stores the z.</summary>
             public float z;
 
+            /// <summary>Initializes a new instance of <c>vert</c>.</summary>
+            /// <param name="x">The x value.</param>
+            /// <param name="y">The y value.</param>
+            /// <param name="z">The z value.</param>
             public vert(
                 float x,
                 float y,
@@ -1954,6 +2199,8 @@ namespace Odyssey.Classes.Systems.Walkmesh
                 this.z = z;
             }
 
+            /// <summary>Returns the text representation of this object.</summary>
+            /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
             public override string ToString()
             {
                 return string.Format(
@@ -1965,15 +2212,23 @@ namespace Odyssey.Classes.Systems.Walkmesh
             }
         }
 
+        /// <summary>Provides face functionality in the Odyssey.Classes.Systems.Walkmesh namespace.</summary>
         [Serializable]
         public struct face
         {
+            /// <summary>Stores the v1.</summary>
             public int v1;
 
+            /// <summary>Stores the v2.</summary>
             public int v2;
 
+            /// <summary>Stores the v3.</summary>
             public int v3;
 
+            /// <summary>Initializes a new instance of <c>face</c>.</summary>
+            /// <param name="v1">The v1 value.</param>
+            /// <param name="v2">The v2 value.</param>
+            /// <param name="v3">The v3 value.</param>
             public face(
                 int v1,
                 int v2,
@@ -1986,6 +2241,8 @@ namespace Odyssey.Classes.Systems.Walkmesh
                 this.v3 = v3;
             }
 
+            /// <summary>Returns the text representation of this object.</summary>
+            /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
             public override string ToString()
             {
                 return string.Format(
@@ -1997,13 +2254,19 @@ namespace Odyssey.Classes.Systems.Walkmesh
             }
         }
 
+        /// <summary>Provides unk int pair functionality in the Odyssey.Classes.Systems.Walkmesh namespace.</summary>
         [Serializable]
         public struct unkIntPair
         {
+            /// <summary>Stores the int1.</summary>
             public int int1;
 
+            /// <summary>Stores the int2.</summary>
             public int int2;
 
+            /// <summary>Initializes a new instance of <c>unkIntPair</c>.</summary>
+            /// <param name="int1">The int1 value.</param>
+            /// <param name="int2">The int2 value.</param>
             public unkIntPair(
                 int int1,
                 int int2)
@@ -2014,23 +2277,32 @@ namespace Odyssey.Classes.Systems.Walkmesh
             }
         }
 
+        /// <summary>Provides aabb node functionality in the Odyssey.Classes.Systems.Walkmesh namespace.</summary>
         [Serializable]
         public struct AABB_Node
         {
+            /// <summary>Stores the b box min.</summary>
             public vert BBox_Min;
 
+            /// <summary>Stores the b box max.</summary>
             public vert BBox_Max;
 
+            /// <summary>Stores the leaf face part number.</summary>
             public int LeafFacePartNumber;
 
+            /// <summary>Stores the left node array index.</summary>
             public int LeftNodeArrayIndex;
 
+            /// <summary>Stores the right node array index.</summary>
             public int RightNodeArrayIndex;
 
+            /// <summary>Stores the always4.</summary>
             public int Always4;
 
+            /// <summary>Stores the most signif plane.</summary>
             public int MostSignifPlane;
 
+            /// <summary>Gets whether the leaf condition holds. Detailed conditions are not yet documented.</summary>
             public bool IsLeaf
             {
                 get
@@ -2039,6 +2311,7 @@ namespace Odyssey.Classes.Systems.Walkmesh
                 }
             }
 
+            /// <summary>Gets whether the branch condition holds. Detailed conditions are not yet documented.</summary>
             public bool IsBranch
             {
                 get
@@ -2047,6 +2320,7 @@ namespace Odyssey.Classes.Systems.Walkmesh
                 }
             }
 
+            /// <summary>Gets the center.</summary>
             public vert Center
             {
                 get
@@ -2063,6 +2337,7 @@ namespace Odyssey.Classes.Systems.Walkmesh
                 }
             }
 
+            /// <summary>Gets the size.</summary>
             public vert Size
             {
                 get
@@ -2079,6 +2354,9 @@ namespace Odyssey.Classes.Systems.Walkmesh
                 }
             }
 
+            /// <summary>Performs the contains operation.</summary>
+            /// <param name="point">The point value.</param>
+            /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
             public bool Contains(vert point)
             {
                 return
@@ -2096,8 +2374,16 @@ namespace Odyssey.Classes.Systems.Walkmesh
         #endregion
     }
     
+    /// <summary>Provides walk mesh loader functionality in the Odyssey.Classes.Systems.Walkmesh namespace.</summary>
     public static class WalkMeshLoader
     {
+        /// <summary>Loads walk mesh.</summary>
+        /// <param name="gameDirectory">The root directory of the selected game installation.</param>
+        /// <param name="resourceName">The resource name value.</param>
+        /// <param name="extension">The extension value. The default is &quot;wok&quot;.</param>
+        /// <returns>The resulting <c>clsBWM</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: Unknown resource extension..</exception>
+        /// <exception cref="FileNotFoundException">An explicit validation or operation check in this member fails.</exception>
         public static clsBWM LoadWalkMesh(
             string gameDirectory,
             string resourceName,

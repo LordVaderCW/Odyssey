@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: ModuleEditorProjectSettings.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 using System.Xml;
 using System.Xml.Serialization;
@@ -22,9 +30,11 @@ namespace Odyssey.Classes.Systems.ModuleSystem
 
         #region Private Fields
 
+        /// <summary>Stores the settings serializer.</summary>
         private static readonly XmlSerializer SettingsSerializer =
             new XmlSerializer(typeof(ModuleEditorProjectOptions));
 
+        /// <summary>Stores the serialization lock.</summary>
         private static readonly object SerializationLock =
             new object();
 
@@ -38,6 +48,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <param name="projectDirectory">
         /// Directory containing the module project.
         /// </param>
+        /// <returns>The value of <c>Path.Combine( Path.GetFullPath(projectDirectory), SettingsFileName)</c>.</returns>
         public static string GetSettingsFilePath(
             string projectDirectory)
         {
@@ -56,6 +67,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Determines whether a project settings file exists.
         /// </summary>
+        /// <param name="projectDirectory">The project directory value.</param>
+        /// <returns>The value of <c>File.Exists( GetSettingsFilePath(projectDirectory))</c>.</returns>
         public static bool SettingsExist(
             string projectDirectory)
         {
@@ -74,6 +87,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <param name="loadPath">
         /// Directory containing the module project.
         /// </param>
+        /// <returns>The resulting <c>ModuleEditorProjectOptions</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static ModuleEditorProjectOptions GetSettings(
             string loadPath)
         {
@@ -99,6 +113,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <param name="filePath">
         /// Absolute or relative path to the settings file.
         /// </param>
+        /// <returns>The value of <c>settings</c>.</returns>
         public static ModuleEditorProjectOptions LoadSettingsFile(
             string filePath)
         {
@@ -150,6 +165,10 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// Attempts to load project settings without propagating
         /// expected configuration or file access exceptions.
         /// </summary>
+        /// <param name="loadPath">The load path value.</param>
+        /// <param name="settings">Receives settings when the operation returns; inspect the result before using this value.</param>
+        /// <param name="error">Receives error when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool TryGetSettings(
             string loadPath,
             out ModuleEditorProjectOptions settings,
@@ -204,6 +223,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// Existing settings are replaced only after successful
         /// serialization.
         /// </summary>
+        /// <param name="currentSettings">The current settings value.</param>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public static void SaveSettingsFile(
             ModuleEditorProjectOptions currentSettings,
             string filePath)
@@ -292,6 +313,10 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// Attempts to save module project settings without
         /// propagating expected configuration or file exceptions.
         /// </summary>
+        /// <param name="currentSettings">The current settings value.</param>
+        /// <param name="savePath">The save path value.</param>
+        /// <param name="error">Receives error when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool TrySaveSettings(
             ModuleEditorProjectOptions currentSettings,
             string savePath,
@@ -327,6 +352,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// <summary>
         /// Creates a new default project configuration.
         /// </summary>
+        /// <returns>The resulting <c>ModuleEditorProjectOptions</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static ModuleEditorProjectOptions CreateDefaultSettings()
         {
             return new ModuleEditorProjectOptions();
@@ -336,6 +362,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// Replaces the existing project configuration
         /// with default settings.
         /// </summary>
+        /// <param name="projectDirectory">The project directory value.</param>
+        /// <returns>The value of <c>settings</c>.</returns>
         public static ModuleEditorProjectOptions ResetSettings(
             string projectDirectory)
         {
@@ -353,6 +381,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// Deletes the project's persistent settings file.
         /// Does not delete any other project resources.
         /// </summary>
+        /// <param name="projectDirectory">The project directory value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool DeleteSettings(
             string projectDirectory)
         {
@@ -380,6 +410,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// Determines whether an exception represents an expected
         /// configuration, serialization or file access failure.
         /// </summary>
+        /// <param name="error">The error value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static bool IsSettingsException(Exception error)
         {
             AggregateException aggregate =

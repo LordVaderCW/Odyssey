@@ -1,4 +1,13 @@
-﻿using System;
+// Odyssey SDK: AsciiAnimations.cs
+// Copyright (C) 2026 LordVaderCW (Odyssey contributions only)
+// LICENCE INFORMATION MISSING: the original GhostRigger repository, revision,
+// copyright holder and licence text have not been supplied. Retain the existing
+// attribution below; do not assume the upstream material is covered by Odyssey's licence.
+// LordVaderCW's contributions are offered under GNU GPL version 3 only; see LICENSE.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 using System.Collections.Generic;
 
@@ -12,19 +21,33 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
     // separation and named-node track matching.
     // Retain the original GhostRigger licence and attribution.
 
+    /// <summary>Provides ascii animations functionality in the Odyssey.Classes.Systems.ModelSystem.ASCII namespace.</summary>
     public static class AsciiAnimations
     {
+        /// <summary>Stores the maximum supermodel depth.</summary>
         public const int MaximumSupermodelDepth = 32;
+        /// <summary>Stores the maximum animation count.</summary>
         public const int MaximumAnimationCount = 4096;
+        /// <summary>Stores the maximum keyframe count.</summary>
         public const int MaximumKeyframeCount = 1000000;
 
+        /// <summary>Provides animation source functionality in the Odyssey.Classes.Systems.ModelSystem.ASCII namespace.</summary>
         private sealed class AnimationSource
         {
+            /// <summary>Stores the file path.</summary>
             public string FilePath;
+            /// <summary>Stores the name.</summary>
             public string Name;
+            /// <summary>Stores the parent.</summary>
             public string Parent;
         }
 
+        /// <summary>Reads the current object.</summary>
+        /// <param name="file">The file value.</param>
+        /// <param name="document">The document value.</param>
+        /// <param name="supermodelResolver">The supermodel resolver callback. The default is null.</param>
+        /// <returns>The value of <c>result</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: document.</exception>
         public static List<ModelAnimationClip> Read(
             string file,
             ModelDocument document,
@@ -135,6 +158,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
             return result;
         }
 
+        /// <summary>Builds node lookup.</summary>
+        /// <param name="document">The document value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
         private static Dictionary<string, int> BuildNodeLookup(
             ModelDocument document)
         {
@@ -170,6 +196,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
             return result;
         }
 
+        /// <summary>Reads header.</summary>
+        /// <param name="file">The file value.</param>
+        /// <returns>The value of <c>source</c>.</returns>
         private static AnimationSource ReadHeader(string file)
         {
             AsciiModel.ValidateFile(file);
@@ -217,6 +246,11 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
             return source;
         }
 
+        /// <summary>Gets sources.</summary>
+        /// <param name="file">The file value.</param>
+        /// <param name="resolver">The resolver callback.</param>
+        /// <param name="warnings">The warnings value.</param>
+        /// <returns>The value of <c>sources</c>.</returns>
         private static List<AnimationSource> GetSources(
             string file,
             Func<string, string> resolver,
@@ -325,6 +359,12 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
             return sources;
         }
 
+        /// <summary>Reads source.</summary>
+        /// <param name="source">The source value.</param>
+        /// <param name="names">The names value.</param>
+        /// <param name="warnings">The warnings value.</param>
+        /// <returns>The value of <c>clips</c>.</returns>
+        /// <exception cref="InvalidDataException">An explicit check fails: Invalid animation block.; Negative animation duration.; Unterminated animation block..</exception>
         private static List<ModelAnimationClip> ReadSource(
             AnimationSource source,
             Dictionary<string, int> names,
@@ -472,6 +512,15 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
             return clips;
         }
 
+        /// <summary>Reads track.</summary>
+        /// <param name="reader">The reader value.</param>
+        /// <param name="words">The words value.</param>
+        /// <param name="keyed">The keyed value.</param>
+        /// <param name="nodeIndex">The node index value.</param>
+        /// <param name="nodeName">The node name value.</param>
+        /// <param name="type">The type value.</param>
+        /// <returns>The resulting <c>ModelAnimationTrack</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="InvalidDataException">An explicit check fails: Unterminated animation controller or key limit reached..</exception>
         private static ModelAnimationTrack ReadTrack(
             StreamReader reader,
             string[] words,

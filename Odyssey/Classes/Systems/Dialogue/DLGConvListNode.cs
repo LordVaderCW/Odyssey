@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: DLGConvListNode.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using Odyssey.Classes.Global.Shared;
@@ -6,82 +14,127 @@ using Odyssey.Classes.Systems.FileFormats;
 
 namespace Odyssey.Classes.Systems.Dialogue
 {
+    /// <summary>Provides dlg conv list node functionality in the Odyssey.Classes.Systems.Dialogue namespace.</summary>
     public class DLGConvListNode
     {
         #region Fields
 
+        /// <summary>Stores the animlist.</summary>
         public ArrayList Animlist;
 
+        /// <summary>Stores the active script.</summary>
         public string ActiveScript;
+        /// <summary>Stores the comment.</summary>
         public string Comment;
+        /// <summary>Stores the internal text.</summary>
         public string InternalText;
+        /// <summary>Stores the listener.</summary>
         public string Listener;
+        /// <summary>Stores the quest.</summary>
         public string Quest;
+        /// <summary>Stores the script.</summary>
         public string Script;
+        /// <summary>Stores the speaker.</summary>
         public string Speaker;
+        /// <summary>Stores the sound.</summary>
         public string Sound;
+        /// <summary>Stores the vo res ref.</summary>
         public string VO_ResRef;
 
+        /// <summary>Stores the camera angle.</summary>
         public int CameraAngle;
+        /// <summary>Stores the camera id.</summary>
         public int CameraID;
+        /// <summary>Stores the cam vid effect.</summary>
         public int CamVidEffect;
+        /// <summary>Stores the fade type.</summary>
         public int FadeType;
+        /// <summary>Stores the plot index.</summary>
         public int PlotIndex;
+        /// <summary>Stores the sound exists.</summary>
         public int SoundExists;
+        /// <summary>Stores the wait flags.</summary>
         public int WaitFlags;
 
+        /// <summary>Stores the cam height offset.</summary>
         public decimal CamHeightOffset;
+        /// <summary>Stores the cam field of view.</summary>
         public decimal CamFieldOfView;
+        /// <summary>Stores the fade delay.</summary>
         public decimal FadeDelay;
+        /// <summary>Stores the fade length.</summary>
         public decimal FadeLength;
+        /// <summary>Stores the plot xp percentage.</summary>
         public decimal PlotXPPercentage;
+        /// <summary>Stores the tar height offset.</summary>
         public decimal TarHeightOffset;
 
+        /// <summary>Stores the delay.</summary>
         public uint Delay;
+        /// <summary>Stores the quest entry.</summary>
         public uint QuestEntry;
 
+        /// <summary>Stores the fade color.</summary>
         public GFFType17 FadeColor;
 
+        /// <summary>Stores the is link.</summary>
         public byte IsLink;
 
+        /// <summary>Stores the link id.</summary>
         public int LinkID;
+        /// <summary>Stores the linked to index.</summary>
         public int LinkedToIndex;
 
+        /// <summary>Stores the link desc.</summary>
         public string LinkDesc;
+        /// <summary>Stores the node original path.</summary>
         public string NodeOriginalPath;
 
+        /// <summary>Stores the linked to node.</summary>
         public DLGConvListNode LinkedToNode;
 
+        /// <summary>Stores the linked nodes list.</summary>
         public List<DLGConvListNode> LinkedNodesList =
             new List<DLGConvListNode>();
 
+        /// <summary>Stores the is entry.</summary>
         private bool m_IsEntry;
+        /// <summary>Stores the is reply.</summary>
         private bool m_IsReply;
 
+        /// <summary>Stores the text override.</summary>
         private string textOverride;
 
         #endregion
 
         #region Serialization Fields
 
+        /// <summary>Stores the original node index.</summary>
         public int OriginalNodeIndex = -1;
 
+        /// <summary>Stores the original structure index.</summary>
         public int OriginalStructureIndex = -1;
 
+        /// <summary>Stores the original edge structure index.</summary>
         public int OriginalEdgeStructureIndex = -1;
 
+        /// <summary>Stores the original string ref.</summary>
         public int OriginalStringRef = -1;
 
+        /// <summary>Stores the original resolved text.</summary>
         public string OriginalResolvedText = string.Empty;
 
+        /// <summary>Stores the original language id.</summary>
         public int OriginalLanguageID = 0;
 
+        /// <summary>Stores the original is entry.</summary>
         public bool OriginalIsEntry;
 
         #endregion
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>DLGConvListNode</c>.</summary>
         public DLGConvListNode()
         {
             Nodes = new List<DLGConvListNode>();
@@ -108,6 +161,8 @@ namespace Odyssey.Classes.Systems.Dialogue
             NodeOriginalPath = string.Empty;
         }
 
+        /// <summary>Initializes a new instance of <c>DLGConvListNode</c>.</summary>
+        /// <param name="NodeText">The node text value.</param>
         public DLGConvListNode(string NodeText)
             : this()
         {
@@ -118,18 +173,21 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Properties
 
+        /// <summary>Gets the nodes.</summary>
         public List<DLGConvListNode> Nodes
         {
             get;
             private set;
         }
 
+        /// <summary>Gets or sets the has outgoing dialogue.</summary>
         public bool HasOutgoingDialogue
         {
             get;
             set;
         }
 
+        /// <summary>Gets or sets the is entry.</summary>
         public bool IsEntry
         {
             get
@@ -143,6 +201,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets or sets the is reply.</summary>
         public bool IsReply
         {
             get
@@ -156,6 +215,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets whether the end dialog condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsEndDialog
         {
             get
@@ -166,6 +226,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets whether the continue dialog condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsContinueDialog
         {
             get
@@ -176,6 +237,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets whether this object has linked nodes.</summary>
         public bool HasLinkedNodes
         {
             get
@@ -185,6 +247,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets whether this object has children.</summary>
         public bool HasChildren
         {
             get
@@ -193,6 +256,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets the child count.</summary>
         public int ChildCount
         {
             get
@@ -201,6 +265,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets the linked node count.</summary>
         public int LinkedNodeCount
         {
             get
@@ -211,6 +276,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets the animation count.</summary>
         public int AnimationCount
         {
             get
@@ -221,6 +287,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets whether this object has animations.</summary>
         public bool HasAnimations
         {
             get
@@ -229,6 +296,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets or sets the text.</summary>
         public string Text
         {
             get
@@ -241,6 +309,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets the node desc.</summary>
         public string NodeDesc
         {
             get
@@ -281,6 +350,7 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Serialization Properties
 
+        /// <summary>Gets whether the linked dialogue node condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsLinkedDialogueNode
         {
             get
@@ -289,6 +359,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets whether the new node condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsNewNode
         {
             get
@@ -297,6 +368,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets whether this object has original node.</summary>
         public bool HasOriginalNode
         {
             get
@@ -305,6 +377,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets whether this object has original structure.</summary>
         public bool HasOriginalStructure
         {
             get
@@ -313,6 +386,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets whether this object has original edge structure.</summary>
         public bool HasOriginalEdgeStructure
         {
             get
@@ -321,6 +395,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets the target node index.</summary>
         public int TargetNodeIndex
         {
             get
@@ -331,6 +406,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets the target list name.</summary>
         public string TargetListName
         {
             get
@@ -341,6 +417,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets the target node path.</summary>
         public string TargetNodePath
         {
             get
@@ -350,6 +427,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets the outgoing list name.</summary>
         public string OutgoingListName
         {
             get
@@ -360,6 +438,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets the outgoing list path.</summary>
         public string OutgoingListPath
         {
             get
@@ -369,6 +448,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets whether this object has original path.</summary>
         public bool HasOriginalPath
         {
             get
@@ -378,6 +458,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets the original target node path.</summary>
         public string OriginalTargetNodePath
         {
             get
@@ -397,6 +478,7 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Localized String Serialization
 
+        /// <summary>Gets whether this object has talk table reference.</summary>
         public bool HasTalkTableReference
         {
             get
@@ -405,6 +487,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Gets whether this object has modified dialogue text.</summary>
         public bool HasModifiedDialogueText
         {
             get
@@ -417,6 +500,10 @@ namespace Odyssey.Classes.Systems.Dialogue
         }
 
 
+        /// <summary>Sets original localized string.</summary>
+        /// <param name="stringRef">The string ref value.</param>
+        /// <param name="languageID">The language id value.</param>
+        /// <param name="resolvedText">The resolved text value.</param>
         public void SetOriginalLocalizedString(
             int stringRef,
             int languageID,
@@ -442,6 +529,8 @@ namespace Odyssey.Classes.Systems.Dialogue
         //    UpdateLinkedNodesText();
         //}
 
+        /// <summary>Sets dialogue text.</summary>
+        /// <param name="text">The text value.</param>
         public void SetDialogueText(string text)
         {
             SetDialogueText(
@@ -449,6 +538,10 @@ namespace Odyssey.Classes.Systems.Dialogue
                 SerializationLanguageID);
         }
 
+        /// <summary>Sets dialogue text.</summary>
+        /// <param name="text">The text value.</param>
+        /// <param name="languageID">The language id value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: languageID.</exception>
         public void SetDialogueText(
             string text,
             int languageID)
@@ -472,6 +565,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             UpdateLinkedNodesText();
         }
 
+        /// <summary>Performs the restore original dialogue text operation.</summary>
         public void RestoreOriginalDialogueText()
         {
             InternalText =
@@ -482,12 +576,14 @@ namespace Odyssey.Classes.Systems.Dialogue
             UpdateLinkedNodesText();
         }
 
+        /// <summary>Performs the accept dialogue text changes operation.</summary>
         public void AcceptDialogueTextChanges()
         {
             OriginalResolvedText =
                 InternalText ?? string.Empty;
         }
 
+        /// <summary>Clears talk table reference.</summary>
         public void ClearTalkTableReference()
         {
             OriginalStringRef = -1;
@@ -497,6 +593,11 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Original Serialization State
 
+        /// <summary>Sets original node state.</summary>
+        /// <param name="nodeIndex">The node index value.</param>
+        /// <param name="structureIndex">The structure index value.</param>
+        /// <param name="edgeStructureIndex">The edge structure index value.</param>
+        /// <param name="originalPath">The original path value.</param>
         public void SetOriginalNodeState(
             int nodeIndex,
             int structureIndex,
@@ -516,6 +617,7 @@ namespace Odyssey.Classes.Systems.Dialogue
                 originalPath ?? string.Empty;
         }
 
+        /// <summary>Resets original node state.</summary>
         public void ResetOriginalNodeState()
         {
             OriginalNodeIndex = -1;
@@ -547,6 +649,8 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Child Node Management
 
+        /// <summary>Adds child.</summary>
+        /// <param name="node">The node value.</param>
         public void AddChild(DLGConvListNode node)
         {
             ValidateChild(node);
@@ -556,6 +660,9 @@ namespace Odyssey.Classes.Systems.Dialogue
             HasOutgoingDialogue = true;
         }
 
+        /// <summary>Inserts child.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="node">The node value.</param>
         public void InsertChild(
             int index,
             DLGConvListNode node)
@@ -567,6 +674,9 @@ namespace Odyssey.Classes.Systems.Dialogue
             HasOutgoingDialogue = true;
         }
 
+        /// <summary>Removes child.</summary>
+        /// <param name="node">The node value.</param>
+        /// <returns>The value of <c>removed</c>.</returns>
         public bool RemoveChild(DLGConvListNode node)
         {
             bool removed = Nodes.Remove(node);
@@ -576,6 +686,8 @@ namespace Odyssey.Classes.Systems.Dialogue
             return removed;
         }
 
+        /// <summary>Removes child at.</summary>
+        /// <param name="index">The index value.</param>
         public void RemoveChildAt(int index)
         {
             Nodes.RemoveAt(index);
@@ -583,6 +695,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             HasOutgoingDialogue = Nodes.Count > 0;
         }
 
+        /// <summary>Clears children.</summary>
         public void ClearChildren()
         {
             Nodes.Clear();
@@ -590,6 +703,10 @@ namespace Odyssey.Classes.Systems.Dialogue
             HasOutgoingDialogue = false;
         }
 
+        /// <summary>Moves child.</summary>
+        /// <param name="oldIndex">The old index value.</param>
+        /// <param name="newIndex">The new index value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: oldIndex; newIndex.</exception>
         public void MoveChild(
             int oldIndex,
             int newIndex)
@@ -614,11 +731,18 @@ namespace Odyssey.Classes.Systems.Dialogue
             Nodes.Insert(newIndex, node);
         }
 
+        /// <summary>Gets child.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>Nodes[index]</c>.</returns>
         public DLGConvListNode GetChild(int index)
         {
             return Nodes[index];
         }
 
+        /// <summary>Validates child.</summary>
+        /// <param name="node">The node value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: node.</exception>
+        /// <exception cref="InvalidOperationException">An explicit check fails: A dialogue node cannot contain itself.; Linked dialogue nodes cannot own children.; Entry and reply nodes must alternate..</exception>
         private void ValidateChild(DLGConvListNode node)
         {
             if (node == null)
@@ -646,6 +770,11 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Evaluates the ContainsNode predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="current">The current value.</param>
+        /// <param name="target">The target value.</param>
+        /// <param name="visited">The visited value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static bool ContainsNode(
             DLGConvListNode current,
             DLGConvListNode target,
@@ -670,6 +799,11 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Animation Management
 
+        /// <summary>Adds animation.</summary>
+        /// <param name="animationNumber">The animation number value.</param>
+        /// <param name="participant">The participant value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: animationNumber.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: An animation participant is required..</exception>
         public void AddAnimation(
             int animationNumber,
             string participant)
@@ -694,6 +828,11 @@ namespace Odyssey.Classes.Systems.Dialogue
             AddAnimation(entry);
         }
 
+        /// <summary>Adds animation.</summary>
+        /// <param name="entry">The entry value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: entry.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: entry.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: An animation participant is required..</exception>
         public void AddAnimation(AnimListEntry entry)
         {
             if (entry == null)
@@ -717,6 +856,10 @@ namespace Odyssey.Classes.Systems.Dialogue
             Animlist.Add(entry);
         }
 
+        /// <summary>Gets animation.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>(AnimListEntry)Animlist[index]</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: index.</exception>
         public AnimListEntry GetAnimation(int index)
         {
             if (Animlist == null)
@@ -725,6 +868,9 @@ namespace Odyssey.Classes.Systems.Dialogue
             return (AnimListEntry)Animlist[index];
         }
 
+        /// <summary>Removes animation.</summary>
+        /// <param name="index">The index value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: index.</exception>
         public void RemoveAnimation(int index)
         {
             if (Animlist == null)
@@ -733,6 +879,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             Animlist.RemoveAt(index);
         }
 
+        /// <summary>Clears animations.</summary>
         public void ClearAnimations()
         {
             if (Animlist == null)
@@ -741,6 +888,8 @@ namespace Odyssey.Classes.Systems.Dialogue
                 Animlist.Clear();
         }
 
+        /// <summary>Gets animations.</summary>
+        /// <returns>The value of <c>result</c>.</returns>
         public List<AnimListEntry> GetAnimations()
         {
             List<AnimListEntry> result =
@@ -759,6 +908,7 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Linked Node Management
 
+        /// <summary>Updates linked nodes text.</summary>
         public void UpdateLinkedNodesText()
         {
             if (!HasLinkedNodes)
@@ -774,6 +924,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             }
         }
 
+        /// <summary>Refreshes linked node.</summary>
         public void RefreshLinkedNode()
         {
             if (!IsLinkedDialogueNode ||
@@ -795,6 +946,10 @@ namespace Odyssey.Classes.Systems.Dialogue
             textOverride = null;
         }
 
+        /// <summary>Sets link target.</summary>
+        /// <param name="target">The target value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: target.</exception>
+        /// <exception cref="InvalidOperationException">An explicit check fails: A link must target a primary dialogue node.; A dialogue node cannot link to itself.; A linked node cannot own child nodes..</exception>
         public void SetLinkTarget(
             DLGConvListNode target)
         {
@@ -835,6 +990,10 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Node Creation System
 
+        /// <summary>Creates entry.</summary>
+        /// <param name="text">The text value.</param>
+        /// <param name="speaker">The speaker value. The default is &quot;&quot;.</param>
+        /// <returns>The value of <c>node</c>.</returns>
         public static DLGConvListNode CreateEntry(
             string text,
             string speaker = "")
@@ -852,6 +1011,9 @@ namespace Odyssey.Classes.Systems.Dialogue
             return node;
         }
 
+        /// <summary>Creates reply.</summary>
+        /// <param name="text">The text value.</param>
+        /// <returns>The value of <c>node</c>.</returns>
         public static DLGConvListNode CreateReply(
             string text)
         {
@@ -867,6 +1029,11 @@ namespace Odyssey.Classes.Systems.Dialogue
             return node;
         }
 
+        /// <summary>Creates link.</summary>
+        /// <param name="target">The target value.</param>
+        /// <param name="activeScript">The active script value. The default is &quot;&quot;.</param>
+        /// <returns>The value of <c>node</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: target.</exception>
         public static DLGConvListNode CreateLink(
             DLGConvListNode target,
             string activeScript = "")
@@ -889,6 +1056,8 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Copying System
 
+        /// <summary>Copies the current object.</summary>
+        /// <returns>The value of <c>copy</c>.</returns>
         public DLGConvListNode Copy()
         {
             DLGConvListNode copy =
@@ -927,6 +1096,8 @@ namespace Odyssey.Classes.Systems.Dialogue
             return copy;
         }
 
+        /// <summary>Creates independent copy.</summary>
+        /// <returns>The value of <c>copy</c>.</returns>
         public DLGConvListNode CreateIndependentCopy()
         {
             DLGConvListNode copy = Copy();
@@ -953,11 +1124,14 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Information System
 
+        /// <summary>Resets display text.</summary>
         public void ResetDisplayText()
         {
             textOverride = null;
         }
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>Text</c>.</returns>
         public override string ToString()
         {
             return Text;
@@ -967,30 +1141,35 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Serialization Compatibility Properties
 
+        /// <summary>Gets or sets the is modified.</summary>
         public bool IsModified
         {
             get;
             set;
         }
 
+        /// <summary>Gets or sets the is deleted.</summary>
         public bool IsDeleted
         {
             get;
             set;
         }
 
+        /// <summary>Gets or sets the replace localized string.</summary>
         public bool ReplaceLocalizedString
         {
             get;
             set;
         }
 
+        /// <summary>Gets or sets the serialization language id.</summary>
         public int SerializationLanguageID
         {
             get;
             set;
         }
 
+        /// <summary>Gets or sets the original target index.</summary>
         public int OriginalTargetIndex
         {
             get
@@ -1007,34 +1186,41 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Modification State Management
 
+        /// <summary>Performs the mark modified operation.</summary>
         public void MarkModified()
         {
             IsModified = true;
         }
 
+        /// <summary>Performs the mark unmodified operation.</summary>
         public void MarkUnmodified()
         {
             IsModified = false;
         }
 
+        /// <summary>Performs the mark deleted operation.</summary>
         public void MarkDeleted()
         {
             IsDeleted = true;
             IsModified = true;
         }
 
+        /// <summary>Performs the restore deleted operation.</summary>
         public void RestoreDeleted()
         {
             IsDeleted = false;
             IsModified = true;
         }
 
+        /// <summary>Performs the mark deleted operation.</summary>
+        /// <param name="deleted">The deleted value.</param>
         public void MarkDeleted(bool deleted)
         {
             IsDeleted = deleted;
             IsModified = true;
         }
 
+        /// <summary>Performs the accept changes operation.</summary>
         public void AcceptChanges()
         {
             IsModified = false;
@@ -1043,6 +1229,7 @@ namespace Odyssey.Classes.Systems.Dialogue
             AcceptDialogueTextChanges();
         }
 
+        /// <summary>Resets modification state.</summary>
         public void ResetModificationState()
         {
             IsModified = false;

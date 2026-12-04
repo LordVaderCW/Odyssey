@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: Utils.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections;
 using System.IO;
 using System.Text;
@@ -6,10 +14,12 @@ using System.Windows.Forms;
 
 namespace Odyssey.Classes.Global.Shared
 {
+    /// <summary>Provides utils functionality in the Odyssey.Classes.Global.Shared namespace.</summary>
     public class Utils
     {
         #region Constants
 
+        /// <summary>Stores the script encoding.</summary>
         private static readonly Encoding ScriptEncoding =
             Encoding.ASCII;
 
@@ -17,6 +27,14 @@ namespace Odyssey.Classes.Global.Shared
 
         #region Array Management
 
+        /// <summary>Copies array.</summary>
+        /// <param name="sourceArray">The source array value.</param>
+        /// <param name="destinationArray">The destination array value.</param>
+        /// <returns>The resulting <c>Array</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: destinationArray.</exception>
+        /// <exception cref="RankException">An explicit check fails: Source and destination arrays must have the same rank..</exception>
+        /// <exception cref="NotSupportedException">An explicit check fails: Only zero-based arrays are supported..</exception>
+        /// <exception cref="ArrayTypeMismatchException">An explicit check fails: Only the final array dimension may be resized..</exception>
         public static Array CopyArray(
             Array sourceArray,
             Array destinationArray)
@@ -113,6 +131,14 @@ namespace Odyssey.Classes.Global.Shared
 
         #region Script Resource Management
 
+        /// <summary>Loads script.</summary>
+        /// <param name="scriptName">The script name value.</param>
+        /// <param name="editingFilePath">The editing file path value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="resourceLoader">The resource loader callback. The default is null.</param>
+        /// <returns>The resulting <c>ScriptResource</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: A script name must be specified.; An editing file path must be specified..</exception>
+        /// <exception cref="FileNotFoundException">An explicit validation or operation check in this member fails.</exception>
         public static ScriptResource LoadScript(
             string scriptName,
             string editingFilePath,
@@ -192,6 +218,10 @@ namespace Odyssey.Classes.Global.Shared
                 scriptFilePath);
         }
 
+        /// <summary>Saves script.</summary>
+        /// <param name="resource">The resource value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: resource.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The script resource has no valid file path..</exception>
         public static void SaveScript(ScriptResource resource)
         {
             if (resource == null)
@@ -213,6 +243,10 @@ namespace Odyssey.Classes.Global.Shared
             resource.IsGameResource = false;
         }
 
+        /// <summary>Saves script.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="source">The source value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A script file path must be specified.; The script file must have an .nss extension..</exception>
         public static void SaveScript(
             string filePath,
             string source)
@@ -250,6 +284,10 @@ namespace Odyssey.Classes.Global.Shared
                 ScriptEncoding);
         }
 
+        /// <summary>Performs the script exists operation.</summary>
+        /// <param name="scriptName">The script name value.</param>
+        /// <param name="editingFilePath">The editing file path value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool ScriptExists(
             string scriptName,
             string editingFilePath)
@@ -277,6 +315,10 @@ namespace Odyssey.Classes.Global.Shared
 
         #region Script Name Management
 
+        /// <summary>Normalizes script name.</summary>
+        /// <param name="scriptName">The script name value.</param>
+        /// <returns>The value of <c>scriptName</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: A script name must be specified.; The script name is empty.; The script name contains invalid characters..</exception>
         public static string NormalizeScriptName(
             string scriptName)
         {
@@ -323,27 +365,35 @@ namespace Odyssey.Classes.Global.Shared
         #endregion
     }
 
+    /// <summary>Provides script resource functionality in the Odyssey.Classes.Global.Shared namespace.</summary>
     [Serializable]
     public class ScriptResource
     {
         #region Properties
 
+        /// <summary>Gets or sets the res ref.</summary>
         public string ResRef { get; set; }
 
+        /// <summary>Gets or sets the filename.</summary>
         public string Filename { get; set; }
 
+        /// <summary>Gets or sets the file path.</summary>
         public string FilePath { get; set; }
 
+        /// <summary>Gets or sets the source.</summary>
         public string Source { get; set; }
 
+        /// <summary>Gets or sets the kotor version index.</summary>
         public int KotorVersionIndex { get; set; }
 
+        /// <summary>Gets or sets the is game resource.</summary>
         public bool IsGameResource { get; set; }
 
         #endregion
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>ScriptResource</c>.</summary>
         public ScriptResource()
         {
             this.ResRef = string.Empty;
@@ -358,6 +408,8 @@ namespace Odyssey.Classes.Global.Shared
 
         #region Overrides
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>this.Source ?? string.Empty</c>.</returns>
         public override string ToString()
         {
             return this.Source ?? string.Empty;

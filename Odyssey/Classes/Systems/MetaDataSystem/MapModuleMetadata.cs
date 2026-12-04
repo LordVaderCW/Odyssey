@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: MapModuleMetadata.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 
@@ -15,12 +23,16 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
     {
         #region Constants
 
+        /// <summary>Stores the kotor.</summary>
         public const int Kotor = 0;
+        /// <summary>Stores the kotor2.</summary>
         public const int Kotor2 = 1;
 
+        /// <summary>Stores the unknown location.</summary>
         public const string UnknownLocation =
             "Unidentified levels";
 
+        /// <summary>Stores the unknown area.</summary>
         public const string UnknownArea =
             "Unknown area";
 
@@ -28,12 +40,14 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
 
         #region Regular Expressions
 
+        /// <summary>Stores the k1 area pattern.</summary>
         private static readonly Regex K1AreaPattern =
             new Regex(
                 @"^(m[0-9]{2}[a-z]{2})_",
                 RegexOptions.IgnoreCase |
                 RegexOptions.CultureInvariant);
 
+        /// <summary>Stores the k2 area pattern.</summary>
         private static readonly Regex K2AreaPattern =
             new Regex(
                 @"^([0-9]{3}[a-z]{3})(?:[a-z0-9_]|$)",
@@ -50,6 +64,7 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
         // M21AA's location remains unestablished.
         // M44AD shares rooms with stunt_unktemp.
 
+        /// <summary>Stores the k1 areas.</summary>
         private static readonly Dictionary<string, string> K1Areas =
             new Dictionary<string, string>(
                 StringComparer.OrdinalIgnoreCase)
@@ -188,6 +203,7 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
 
         #region KOTOR Room Metadata
 
+        /// <summary>Stores the k1 rooms.</summary>
         private static readonly Dictionary<string, string> K1Rooms =
             new Dictionary<string, string>(
                 StringComparer.OrdinalIgnoreCase)
@@ -211,6 +227,7 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
         // DRO names describe restoration-project usage.
         // They are not verified original-release area names.
 
+        /// <summary>Stores the k2 areas.</summary>
         private static readonly Dictionary<string, string> K2Areas =
             new Dictionary<string, string>(
                 StringComparer.OrdinalIgnoreCase)
@@ -319,6 +336,7 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
 
         #region KOTOR II Room Metadata
 
+        /// <summary>Stores the k2 rooms.</summary>
         private static readonly Dictionary<string, string> K2Rooms =
             new Dictionary<string, string>(
                 StringComparer.OrdinalIgnoreCase);
@@ -327,12 +345,18 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
 
         #region Game Validation
 
+        /// <summary>Evaluates the IsValidGameIndex predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
+        /// <returns>The value of <c>gameIndex == Kotor || gameIndex == Kotor2</c>.</returns>
         public static bool IsValidGameIndex(int gameIndex)
         {
             return gameIndex == Kotor ||
                    gameIndex == Kotor2;
         }
 
+        /// <summary>Validates game index.</summary>
+        /// <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: gameIndex.</exception>
         private static void ValidateGameIndex(int gameIndex)
         {
             if (!IsValidGameIndex(gameIndex))
@@ -347,6 +371,9 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
 
         #region Resource Name Normalisation
 
+        /// <summary>Normalizes resource name.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string NormalizeResourceName(string resRef)
         {
             if (string.IsNullOrWhiteSpace(resRef))
@@ -370,18 +397,27 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
 
         #region Internal Register Access
 
+        /// <summary>Gets areas.</summary>
+        /// <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
+        /// <returns>The value of <c>gameIndex == Kotor ? K1Areas : K2Areas</c>.</returns>
         private static Dictionary<string, string> GetAreas(
             int gameIndex)
         {
             return gameIndex == Kotor ? K1Areas : K2Areas;
         }
 
+        /// <summary>Gets rooms.</summary>
+        /// <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
+        /// <returns>The value of <c>gameIndex == Kotor ? K1Rooms : K2Rooms</c>.</returns>
         private static Dictionary<string, string> GetRooms(
             int gameIndex)
         {
             return gameIndex == Kotor ? K1Rooms : K2Rooms;
         }
 
+        /// <summary>Gets area pattern.</summary>
+        /// <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
+        /// <returns>The value of <c>gameIndex == Kotor ? K1AreaPattern : K2AreaPattern</c>.</returns>
         private static Regex GetAreaPattern(int gameIndex)
         {
             return gameIndex == Kotor
@@ -397,6 +433,9 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
         /// Retrieves the canonical area-family identifier
         /// from an area or model resource name.
         /// </summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string GetAreaIdentifier(
             string resRef,
             int gameIndex)
@@ -431,6 +470,9 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
         /// <summary>
         /// Retrieves the registered title of an exact area.
         /// </summary>
+        /// <param name="areaIdentifier">The area identifier value.</param>
+        /// <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string GetAreaName(
             string areaIdentifier,
             int gameIndex)
@@ -451,6 +493,10 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
             return string.Empty;
         }
 
+        /// <summary>Evaluates the ContainsArea predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="areaIdentifier">The area identifier value.</param>
+        /// <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
+        /// <returns>The value of <c>GetAreaName( areaIdentifier, gameIndex).Length &gt; 0</c>.</returns>
         public static bool ContainsArea(
             string areaIdentifier,
             int gameIndex)
@@ -471,6 +517,9 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
         /// Exact room overrides take precedence over
         /// area-family metadata.
         /// </summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string GetModuleName(
             string resRef,
             int gameIndex)
@@ -509,6 +558,11 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
                 gameIndex);
         }
 
+        /// <summary>Attempts to get module name.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
+        /// <param name="moduleName">Receives module name when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The value of <c>moduleName.Length &gt; 0</c>.</returns>
         public static bool TryGetModuleName(
             string resRef,
             int gameIndex,
@@ -532,6 +586,10 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
         /// Grouping uses the canonical area family,
         /// rather than individual room aliases.
         /// </summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
+        /// <param name="location">Receives location when the operation returns; inspect the result before using this value.</param>
+        /// <param name="level">Receives level when the operation returns; inspect the result before using this value.</param>
         public static void GetLevel(
             string resRef,
             int gameIndex,
@@ -586,6 +644,10 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
                 " / ");
         }
 
+        /// <summary>Gets location name.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
+        /// <returns>The value of <c>location</c>.</returns>
         public static string GetLocationName(
             string resRef,
             int gameIndex)
@@ -602,6 +664,10 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
             return location;
         }
 
+        /// <summary>Gets level name.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
+        /// <returns>The value of <c>level</c>.</returns>
         public static string GetLevelName(
             string resRef,
             int gameIndex)
@@ -625,6 +691,8 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
         /// <summary>
         /// Returns an independent copy of the area register.
         /// </summary>
+        /// <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
+        /// <returns>The resulting <c>Dictionary&lt;string, string&gt;</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static Dictionary<string, string> GetRegisteredAreas(
             int gameIndex)
         {
@@ -638,6 +706,8 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
         /// <summary>
         /// Returns an independent copy of the room register.
         /// </summary>
+        /// <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
+        /// <returns>The resulting <c>Dictionary&lt;string, string&gt;</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static Dictionary<string, string> GetRegisteredRooms(
             int gameIndex)
         {
@@ -648,6 +718,9 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
                 StringComparer.OrdinalIgnoreCase);
         }
 
+        /// <summary>Gets area count.</summary>
+        /// <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
+        /// <returns>The value of <c>GetAreas(gameIndex).Count</c>.</returns>
         public static int GetAreaCount(int gameIndex)
         {
             ValidateGameIndex(gameIndex);
@@ -655,6 +728,9 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
             return GetAreas(gameIndex).Count;
         }
 
+        /// <summary>Gets room count.</summary>
+        /// <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
+        /// <returns>The value of <c>GetRooms(gameIndex).Count</c>.</returns>
         public static int GetRoomCount(int gameIndex)
         {
             ValidateGameIndex(gameIndex);

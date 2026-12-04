@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: UTIItemProperty.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections.Generic;
 using Odyssey.Classes.Global.Shared;
 using Odyssey.Classes.Systems.FileFormats;
@@ -6,51 +14,77 @@ using Odyssey.Classes.Systems.Editor.ItemProperties;
 
 namespace Odyssey.Classes.Systems.Editor.Items
 {
+    /// <summary>Provides uti item property functionality in the Odyssey.Classes.Systems.Editor.Items namespace.</summary>
     public sealed class UTIItemProperty
     {
+        /// <summary>Stores the no selection.</summary>
         public const int NoSelection = -1;
+        /// <summary>Stores the no parameter.</summary>
         public const int NoParameter = 255;
+        /// <summary>Stores the default chance.</summary>
         public const int DefaultChance = 100;
 
         #region Properties
 
+        /// <summary>Gets or sets the property id.</summary>
         public int PropertyID { get; set; }
+        /// <summary>Gets or sets the subtype id.</summary>
         public int SubtypeID { get; set; }
+        /// <summary>Gets or sets the cost table id.</summary>
         public int CostTableID { get; set; }
+        /// <summary>Gets or sets the cost value id.</summary>
         public int CostValueID { get; set; }
 
+        /// <summary>Gets or sets the param1 id.</summary>
         public int Param1ID { get; set; }
+        /// <summary>Gets or sets the param1 value id.</summary>
         public int Param1ValueID { get; set; }
 
+        /// <summary>Gets or sets the param2 id.</summary>
         public int Param2ID { get; set; }
+        /// <summary>Gets or sets the param2 value id.</summary>
         public int Param2ValueID { get; set; }
 
+        /// <summary>Gets or sets the upgrade id.</summary>
         public int UpgradeID { get; set; }
+        /// <summary>Gets or sets the chance appear.</summary>
         public int ChanceAppear { get; set; }
 
+        /// <summary>Gets or sets the property name.</summary>
         public string PropertyName { get; set; }
+        /// <summary>Gets or sets the subtype name.</summary>
         public string SubtypeName { get; set; }
+        /// <summary>Gets or sets the cost table name.</summary>
         public string CostTableName { get; set; }
+        /// <summary>Gets or sets the cost value name.</summary>
         public string CostValueName { get; set; }
 
+        /// <summary>Gets or sets the param1 name.</summary>
         public string Param1Name { get; set; }
+        /// <summary>Gets or sets the param1 value name.</summary>
         public string Param1ValueName { get; set; }
 
+        /// <summary>Gets or sets the param2 name.</summary>
         public string Param2Name { get; set; }
+        /// <summary>Gets or sets the param2 value name.</summary>
         public string Param2ValueName { get; set; }
 
+        /// <summary>Gets or sets the upgrade name.</summary>
         public string UpgradeName { get; set; }
 
+        /// <summary>Gets whether this object has subtype.</summary>
         public bool HasSubtype
         {
             get { return SubtypeID >= 0; }
         }
 
+        /// <summary>Gets whether this object has cost table.</summary>
         public bool HasCostTable
         {
             get { return CostTableID > 0; }
         }
 
+        /// <summary>Gets whether this object has param1.</summary>
         public bool HasParam1
         {
             get
@@ -60,6 +94,7 @@ namespace Odyssey.Classes.Systems.Editor.Items
             }
         }
 
+        /// <summary>Gets whether this object has param2.</summary>
         public bool HasParam2
         {
             get
@@ -69,16 +104,19 @@ namespace Odyssey.Classes.Systems.Editor.Items
             }
         }
 
+        /// <summary>Gets whether this object has upgrade.</summary>
         public bool HasUpgrade
         {
             get { return UpgradeID >= 0; }
         }
 
+        /// <summary>Gets whether the guaranteed condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsGuaranteed
         {
             get { return ChanceAppear == 100; }
         }
 
+        /// <summary>Gets whether the valid condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsValid
         {
             get { return GetValidationErrors().Count == 0; }
@@ -88,6 +126,7 @@ namespace Odyssey.Classes.Systems.Editor.Items
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>UTIItemProperty</c>.</summary>
         public UTIItemProperty()
         {
             PropertyID = NoSelection;
@@ -118,6 +157,11 @@ namespace Odyssey.Classes.Systems.Editor.Items
             UpgradeName = String.Empty;
         }
 
+        /// <summary>Initializes a new instance of <c>UTIItemProperty</c>.</summary>
+        /// <param name="propertyID">The property id value.</param>
+        /// <param name="subtypeID">The subtype id value.</param>
+        /// <param name="costTableID">The cost table id value.</param>
+        /// <param name="costValueID">The cost value id value.</param>
         public UTIItemProperty(
             int propertyID,
             int subtypeID,
@@ -131,11 +175,16 @@ namespace Odyssey.Classes.Systems.Editor.Items
             CostValueID = costValueID;
         }
 
+        /// <summary>Initializes a new instance of <c>UTIItemProperty</c>.</summary>
+        /// <param name="selection">The selection value.</param>
         public UTIItemProperty(ItemPropertySelection selection)
             : this(selection, DefaultChance)
         {
         }
 
+        /// <summary>Initializes a new instance of <c>UTIItemProperty</c>.</summary>
+        /// <param name="selection">The selection value.</param>
+        /// <param name="chanceAppear">The chance appear value.</param>
         public UTIItemProperty(
             ItemPropertySelection selection,
             int chanceAppear)
@@ -150,6 +199,9 @@ namespace Odyssey.Classes.Systems.Editor.Items
 
         #region Selection System
 
+        /// <summary>Loads selection.</summary>
+        /// <param name="selection">The selection value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: selection.</exception>
         public void LoadSelection(ItemPropertySelection selection)
         {
             if (selection == null)
@@ -189,6 +241,8 @@ namespace Odyssey.Classes.Systems.Editor.Items
             Param2ValueName = String.Empty;
         }
 
+        /// <summary>Gets selection.</summary>
+        /// <returns>The value of <c>selection</c>.</returns>
         public ItemPropertySelection GetSelection()
         {
             ItemPropertySelection selection =
@@ -233,6 +287,9 @@ namespace Odyssey.Classes.Systems.Editor.Items
 
         #region Parameter System
 
+        /// <summary>Sets param1.</summary>
+        /// <param name="parameterID">The parameter id value.</param>
+        /// <param name="valueID">The value id value.</param>
         public void SetParam1(int parameterID, int valueID)
         {
             ValidateParameter(parameterID, valueID);
@@ -241,6 +298,9 @@ namespace Odyssey.Classes.Systems.Editor.Items
             Param1ValueID = valueID;
         }
 
+        /// <summary>Sets param2.</summary>
+        /// <param name="parameterID">The parameter id value.</param>
+        /// <param name="valueID">The value id value.</param>
         public void SetParam2(int parameterID, int valueID)
         {
             ValidateParameter(parameterID, valueID);
@@ -249,6 +309,7 @@ namespace Odyssey.Classes.Systems.Editor.Items
             Param2ValueID = valueID;
         }
 
+        /// <summary>Clears param1.</summary>
         public void ClearParam1()
         {
             Param1ID = NoParameter;
@@ -258,6 +319,7 @@ namespace Odyssey.Classes.Systems.Editor.Items
             Param1ValueName = String.Empty;
         }
 
+        /// <summary>Clears param2.</summary>
         public void ClearParam2()
         {
             Param2ID = NoSelection;
@@ -267,12 +329,17 @@ namespace Odyssey.Classes.Systems.Editor.Items
             Param2ValueName = String.Empty;
         }
 
+        /// <summary>Clears parameters.</summary>
         public void ClearParameters()
         {
             ClearParam1();
             ClearParam2();
         }
 
+        /// <summary>Validates parameter.</summary>
+        /// <param name="parameterID">The parameter id value.</param>
+        /// <param name="valueID">The value id value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: parameterID; valueID.</exception>
         private static void ValidateParameter(
             int parameterID,
             int valueID)
@@ -288,6 +355,9 @@ namespace Odyssey.Classes.Systems.Editor.Items
 
         #region Upgrade System
 
+        /// <summary>Sets upgrade.</summary>
+        /// <param name="upgradeID">The upgrade id value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: upgradeID.</exception>
         public void SetUpgrade(int upgradeID)
         {
             if (upgradeID < 0 || upgradeID > Byte.MaxValue)
@@ -296,6 +366,7 @@ namespace Odyssey.Classes.Systems.Editor.Items
             UpgradeID = upgradeID;
         }
 
+        /// <summary>Clears upgrade.</summary>
         public void ClearUpgrade()
         {
             UpgradeID = NoSelection;
@@ -306,6 +377,9 @@ namespace Odyssey.Classes.Systems.Editor.Items
 
         #region Chance System
 
+        /// <summary>Sets chance.</summary>
+        /// <param name="chance">The chance value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: chance.</exception>
         public void SetChance(int chance)
         {
             if (chance < 0 || chance > 100)
@@ -314,11 +388,13 @@ namespace Odyssey.Classes.Systems.Editor.Items
             ChanceAppear = chance;
         }
 
+        /// <summary>Sets guaranteed.</summary>
         public void SetGuaranteed()
         {
             ChanceAppear = 100;
         }
 
+        /// <summary>Sets disabled.</summary>
         public void SetDisabled()
         {
             ChanceAppear = 0;
@@ -328,6 +404,8 @@ namespace Odyssey.Classes.Systems.Editor.Items
 
         #region Validation System
 
+        /// <summary>Gets validation errors.</summary>
+        /// <returns>The value of <c>errors</c>.</returns>
         public List<string> GetValidationErrors()
         {
             List<string> errors = new List<string>();
@@ -377,6 +455,8 @@ namespace Odyssey.Classes.Systems.Editor.Items
             return errors;
         }
 
+        /// <summary>Validates the current object.</summary>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public void Validate()
         {
             List<string> errors = GetValidationErrors();
@@ -392,6 +472,8 @@ namespace Odyssey.Classes.Systems.Editor.Items
 
         #region GFF Serialization System
 
+        /// <summary>Builds gff structure.</summary>
+        /// <returns>The value of <c>structure</c>.</returns>
         public GFF_Struct BuildGFFStructure()
         {
             Validate();
@@ -467,11 +549,16 @@ namespace Odyssey.Classes.Systems.Editor.Items
 
         #region Copy System
 
+        /// <summary>Clones the current object.</summary>
+        /// <returns>The value of <c>(UTIItemProperty)MemberwiseClone()</c>.</returns>
         public UTIItemProperty Clone()
         {
             return (UTIItemProperty)MemberwiseClone();
         }
 
+        /// <summary>Performs the matches operation.</summary>
+        /// <param name="property">The property value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool Matches(UTIItemProperty property)
         {
             if (property == null)
@@ -493,6 +580,8 @@ namespace Odyssey.Classes.Systems.Editor.Items
 
         #region Information System
 
+        /// <summary>Gets information.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetInformation()
         {
             return String.Format(
@@ -517,6 +606,8 @@ namespace Odyssey.Classes.Systems.Editor.Items
                 Environment.NewLine);
         }
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public override string ToString()
         {
             if (!String.IsNullOrEmpty(PropertyName))

@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsNCS.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 using System.Text;
 
@@ -12,13 +20,21 @@ namespace Odyssey.Classes.Systems.ScriptSystem
     /// </summary>
     public static class clsNCS
     {
+        /// <summary>Stores the resource extension.</summary>
         public const string ResourceExtension = "ncs";
+        /// <summary>Stores the source extension.</summary>
         public const string SourceExtension = "nss";
+        /// <summary>Stores the decompile action.</summary>
         public const string DecompileAction = "decompile";
 
         /// <summary>
         /// Decompiles an NCS resource using the default plugin manager.
         /// </summary>
+        /// <param name="ncsBytes">The ncs bytes bytes.</param>
+        /// <param name="filename">The file-system path used by this operation.</param>
+        /// <param name="resref">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <returns>The resulting <c>clsNCSDecompileResult</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static clsNCSDecompileResult Decompile(
             byte[] ncsBytes,
             string filename,
@@ -41,6 +57,14 @@ namespace Odyssey.Classes.Systems.ScriptSystem
         /// Decompiles an NCS resource using a supplied plugin manager
         /// and working directory.
         /// </summary>
+        /// <param name="pluginManager">The plugin manager value.</param>
+        /// <param name="ncsBytes">The ncs bytes bytes.</param>
+        /// <param name="filename">The file-system path used by this operation.</param>
+        /// <param name="resref">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="workingDirectory">The working directory value.</param>
+        /// <param name="progressCallback">The progress callback callback. The default is null.</param>
+        /// <returns>The value of <c>result</c>.</returns>
         public static clsNCSDecompileResult Decompile(
             clsPluginManager pluginManager,
             byte[] ncsBytes,
@@ -206,6 +230,9 @@ namespace Odyssey.Classes.Systems.ScriptSystem
         /// <summary>
         /// Decompiles an NCS resource from a physical file.
         /// </summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <returns>The resulting <c>clsNCSDecompileResult</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static clsNCSDecompileResult DecompileFile(
             string filePath,
             int kotorVersionIndex)
@@ -225,6 +252,7 @@ namespace Odyssey.Classes.Systems.ScriptSystem
         /// <summary>
         /// Returns the default NCS decompilation working directory.
         /// </summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string GetNCSWorkingDirectory()
         {
             return Path.Combine(
@@ -239,6 +267,8 @@ namespace Odyssey.Classes.Systems.ScriptSystem
         /// Converts an internal game index to an external plugin
         /// game number.
         /// </summary>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static int NormalizeGameNumber(int kotorVersionIndex)
         {
             switch (kotorVersionIndex)
@@ -256,6 +286,10 @@ namespace Odyssey.Classes.Systems.ScriptSystem
             }
         }
 
+        /// <summary>Gets safe file name.</summary>
+        /// <param name="filename">The file-system path used by this operation.</param>
+        /// <param name="fallbackFileName">The fallback file name value.</param>
+        /// <returns>The value of <c>baseName + &quot;.ncs&quot;</c>.</returns>
         public static string GetSafeFileName(
             string filename,
             string fallbackFileName)
@@ -307,6 +341,9 @@ namespace Odyssey.Classes.Systems.ScriptSystem
             return baseName + ".ncs";
         }
 
+        /// <summary>Reads text file.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The value of <c>reader.ReadToEnd()</c>.</returns>
         public static string ReadTextFile(string filePath)
         {
             using (StreamReader reader = new StreamReader(
@@ -318,6 +355,10 @@ namespace Odyssey.Classes.Systems.ScriptSystem
             }
         }
 
+        /// <summary>Performs the report progress operation.</summary>
+        /// <param name="callback">The callback callback.</param>
+        /// <param name="status">The status value.</param>
+        /// <param name="progressValue">The progress value value.</param>
         private static void ReportProgress(
             Action<clsPluginProgressEventArgs> callback,
             string status,

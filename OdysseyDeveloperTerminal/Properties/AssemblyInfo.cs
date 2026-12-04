@@ -1,4 +1,12 @@
-﻿using System.Reflection;
+// Odyssey SDK: AssemblyInfo.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
@@ -6,11 +14,11 @@ using System.Runtime.InteropServices;
 // set of attributes. Change these attribute values to modify the information
 // associated with an assembly.
 [assembly: AssemblyTitle("OdysseyDeveloperTerminal")]
-[assembly: AssemblyDescription("")]
+[assembly: AssemblyDescription("Odyssey SDK demonstration terminal and local MCP host. GNU GPL v3; see LICENSE.")]
 [assembly: AssemblyConfiguration("")]
-[assembly: AssemblyCompany("")]
+[assembly: AssemblyCompany("LordVaderCW")]
 [assembly: AssemblyProduct("OdysseyDeveloperTerminal")]
-[assembly: AssemblyCopyright("Copyright ©  2026")]
+[assembly: AssemblyCopyright("Copyright © 2026 LordVaderCW")]
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
 

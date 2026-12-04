@@ -1,14 +1,37 @@
 # Odyssey SDK Demonstration Terminal
 
-A C# 4 / .NET Framework 4.0, x86 console host for Odyssey. It includes commands
+The SDK developer documentation under `Documentation/` in the solution covers
+the managed API, resource lifetimes and integration workflows. Copyright © 2026 LordVaderCW;
+GNU GPL v3 only. See the repository's LICENSE and THIRD-PARTY-NOTICES.md.
+
+A C# 4 / .NET Framework 4.8 console host for Odyssey, with x64 and x86 builds. It includes commands
 for common SDK workflows, a public API browser, the compiled SDK examples, and
 a C# statement runner for APIs that do not have dedicated commands.
 
-Build the solution using **Debug | x86** or **Release | x86**. Run
+Open `Odyssey.sln` in **Visual Studio 2022** with the .NET desktop development
+workload and .NET Framework 4.8 targeting pack installed. The solution's
+`.vsconfig` lists the workloads and components, including Unreal C++ tooling.
+The optional managed Unreal client and its test runner target .NET 8 and appear
+as separate projects; they use x64 for the x64 solution configuration and
+Any CPU for the other solution configurations.
+
+Build the solution using **Debug | x64** or **Release | x64**, or run
+`.\Build.ps1 -Configuration Release -Platform x64` from the solution directory.
+The build script defaults to x64. SDK and terminal x64 outputs are stored under
+each project's `bin\x64\Debug` or `bin\x64\Release` directory. Run
 `OdysseyDeveloperTerminal.exe` without arguments to open the `odyssey>` prompt.
 In Visual Studio, set OdysseyDeveloperTerminal as the startup project. The full
-.NET 4 Framework is required, rather than Client Profile. FMODCL.dll and the
-native fmodex.dll are copied beside the executable by the build.
+.NET Framework 4.8 runtime is required. FMODCL.dll is a managed wrapper and is
+copied for both architectures. The supplied native fmodex.dll is 32-bit and is
+copied only for x86/Any CPU builds. Audio inspection is available in x64;
+FMOD playback reports that it requires x86. Choose **Debug | x86** or
+**Release | x86** (or `-Platform x86`) for playback. The existing x86 terminal
+output paths remain `bin\Debug` and `bin\Release`.
+
+SDK scripts compile for the terminal process's architecture. The Unreal plugin
+continues to bundle the x86 terminal so it retains FMOD playback. The SDK and
+terminal retain C# 4 language compatibility. The solution
+now targets VS2022; .NET Framework 4.0 and VS2010 are no longer build targets.
 
 ## Reading the output
 
@@ -85,6 +108,7 @@ Changing the selected game affects subsequent loads, not already-open documents.
 | `bytes` | SDK byte-storage selection, hex viewing and pattern search |
 | `audio` | Sound inspection and FMOD play/pause/resume/stop; the session updates playback and disposes it on exit |
 | `plugin` | Registry initialization/loading, discovery, required-file inspection and explicit execution |
+| `unreal` | UE 5.6 plugin/project inspection, installation, Blueprint guidance and SDK texture/model export |
 | `sdk` | Full public type/member discovery, example discovery and C# statement execution |
 | `demo`, `run`, `selftest` | Built-in in-memory demos, command files and regression tests |
 
@@ -148,6 +172,54 @@ The example browser lists methods without executing them; invoke chosen example
 methods in a script with suitable arguments rather than running the entire
 FunctionLibrary indiscriminately.
 
+## Unreal Engine integration
+
+```text
+help unreal
+unreal status
+unreal blueprints
+unreal workflow
+unreal project "C:\Projects\MyGame\MyGame.uproject"
+unreal texture "C:\Exports\texture.tpc" "C:\Exports\texture-for-unreal.png"
+unreal model "C:\Exports\model.ascii" "C:\Exports\model-for-unreal.gltf"
+```
+
+`unreal workspace <directory>` selects the Odyssey solution directory for this
+session. The terminal also searches its own location and the working directory
+for the checkout. `unreal plugin [directory]` reads the plugin descriptor and
+checks for its editor modules and C# host files. File presence does not certify
+that a package is current or that its binaries work.
+
+`unreal workflow` prints the existing build/test script commands for a separate
+PowerShell window. Close Unreal and the terminal before building to release
+their executable/DLL files. The command does not start a build, run tests or launch Unreal.
+`run "Demos\Unreal.odyssey"` gives a read-only introduction.
+
+After building a package, run:
+
+```text
+unreal install "C:\Projects\MyGame\MyGame.uproject"
+```
+
+The default source is `Unreal/Build/OdysseySDK` in the selected checkout. Supply
+a different built-plugin directory as the last argument if needed. Installation
+copies the package through a temporary staging directory into the project's
+`Plugins/OdysseySDK` folder. It refuses existing destinations and links/junctions
+in the copied tree. It does not edit the `.uproject` file. Enable **Odyssey SDK**
+in Unreal's Plugins window, restart, and open **Tools > Odyssey SDK**. Rebuild
+the package before installing if source files have changed.
+
+Texture export decodes through Odyssey and writes a new PNG; model export takes
+an ASCII model and writes embedded glTF. Import those files in Unreal's Content
+Browser. These commands do not create `.uasset` files or reconstruct game
+materials. They preserve the terminal's loaded image/model and refuse to replace
+existing output files. The Unreal editor plugin's **Import texture** button can
+create a Texture2D inside the editor.
+
+All `unreal` commands are available through MCP's existing `terminal_execute`
+tool; discover their syntax with `terminal_help` and topic `unreal`. No extra MCP
+server or connection is required.
+
 ## Repeatable command files and testing
 
 ```text
@@ -170,6 +242,9 @@ One-shot invocation works from PowerShell, cmd or automation:
 
 Exit code 0 means success, 2 indicates command/argument or compilation errors,
 and 1 indicates an operation failure. Normal interactive exit returns 0.
+`exit` (or `quit`) disposes the session and terminates the standalone terminal
+process, including foreground threads started by SDK scripts. A parent command
+prompt or Visual Studio's debug console may remain open after the process ends.
 Tests generate fixtures in an owned temporary directory and clean them up.
 They cover maps, resource cache behavior, command parsing, editor state,
 save/reload workflows, overwrite protection, SDK execution and error recovery;
@@ -178,7 +253,7 @@ they do not inspect or modify installed games or saved settings.
 ## MCP connection
 
 Launch `OdysseyDeveloperTerminal.exe --mcp` from an MCP client. This starts a
-local stdio server in the same .NET Framework 4.0 x86 executable. It requires no
+local stdio server in the selected .NET Framework 4.8 x64 or x86 executable. It requires no
 Node.js, Python, web server, port, or separate SDK service. The normal launch
 still opens the human-readable interactive terminal.
 

@@ -1,10 +1,24 @@
-﻿using System;
+// Odyssey SDK: ModelGeometryMath.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections.Generic;
 
 namespace Odyssey.Classes.Global.Shared.MathFunctions
 {
+    /// <summary>Provides model geometry math functionality in the Odyssey.Classes.Global.Shared.MathFunctions namespace.</summary>
     public static class ModelGeometryMath
     {
+        /// <summary>Calculates face normal.</summary>
+        /// <param name="a">The a value.</param>
+        /// <param name="b">The b value.</param>
+        /// <param name="c">The c value.</param>
+        /// <returns>The value of <c>ModelVector3.Cross( b - a, c - a)</c>.</returns>
         public static ModelVector3 CalculateFaceNormal(
             ModelVector3 a,
             ModelVector3 b,
@@ -15,6 +29,11 @@ namespace Odyssey.Classes.Global.Shared.MathFunctions
                 c - a);
         }
 
+        /// <summary>Calculates triangle area.</summary>
+        /// <param name="a">The a value.</param>
+        /// <param name="b">The b value.</param>
+        /// <param name="c">The c value.</param>
+        /// <returns>The value of <c>CalculateFaceNormal(a, b, c).Length * 0.5</c>.</returns>
         public static double CalculateTriangleArea(
             ModelVector3 a,
             ModelVector3 b,
@@ -23,6 +42,10 @@ namespace Odyssey.Classes.Global.Shared.MathFunctions
             return CalculateFaceNormal(a, b, c).Length * 0.5;
         }
 
+        /// <summary>Performs the normalise normal operation.</summary>
+        /// <param name="normal">The normal value.</param>
+        /// <param name="fallback">The fallback value.</param>
+        /// <returns>The resulting <c>ModelVector3</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static ModelVector3 NormaliseNormal(
             ModelVector3 normal,
             ModelVector3 fallback)
@@ -36,6 +59,14 @@ namespace Odyssey.Classes.Global.Shared.MathFunctions
             return ModelVector3.UnitZ;
         }
 
+        /// <summary>Calculates corner normals.</summary>
+        /// <param name="vertices">The vertices value.</param>
+        /// <param name="triangles">The triangles value.</param>
+        /// <param name="smoothingGroups">The smoothing groups value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: vertices; triangles; smoothingGroups.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: Triangle and smoothing-group counts differ.; Invalid triangle..</exception>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: triangles.</exception>
         public static ModelVector3[] CalculateCornerNormals(
             IList<ModelVector3> vertices,
             IList<int[]> triangles,
@@ -159,6 +190,10 @@ namespace Odyssey.Classes.Global.Shared.MathFunctions
             return result;
         }
 
+        /// <summary>Calculates inverse bind matrix.</summary>
+        /// <param name="boneWorldMatrix">The bone world matrix value.</param>
+        /// <param name="meshWorldMatrix">The mesh world matrix value.</param>
+        /// <returns>The value of <c>boneWorldMatrix.Inverse() * meshWorldMatrix</c>.</returns>
         public static ModelMatrix4x4 CalculateInverseBindMatrix(
             ModelMatrix4x4 boneWorldMatrix,
             ModelMatrix4x4 meshWorldMatrix)
@@ -167,6 +202,11 @@ namespace Odyssey.Classes.Global.Shared.MathFunctions
                    meshWorldMatrix;
         }
 
+        /// <summary>Calculates skinning matrix.</summary>
+        /// <param name="meshWorldMatrix">The mesh world matrix value.</param>
+        /// <param name="animatedBoneWorldMatrix">The animated bone world matrix value.</param>
+        /// <param name="inverseBindMatrix">The inverse bind matrix value.</param>
+        /// <returns>The value of <c>meshWorldMatrix.Inverse() * animatedBoneWorldMatrix * inverseBindMatrix</c>.</returns>
         public static ModelMatrix4x4 CalculateSkinningMatrix(
             ModelMatrix4x4 meshWorldMatrix,
             ModelMatrix4x4 animatedBoneWorldMatrix,
@@ -177,6 +217,10 @@ namespace Odyssey.Classes.Global.Shared.MathFunctions
                    inverseBindMatrix;
         }
 
+        /// <summary>Performs the transform normal operation.</summary>
+        /// <param name="matrix">The matrix value.</param>
+        /// <param name="normal">The normal value.</param>
+        /// <returns>The value of <c>matrix.Inverse() .Transpose() .TransformDirection(normal) .Normalized()</c>.</returns>
         public static ModelVector3 TransformNormal(
             ModelMatrix4x4 matrix,
             ModelVector3 normal)

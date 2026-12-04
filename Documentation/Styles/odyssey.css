@@ -1,0 +1,25 @@
+/* Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only.
+ * Odyssey's presentation layer; Doxygen's generated theme and licence remain intact. */
+html {
+    --font-family-system: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-family-monospace: "Cascadia Code", Consolas, monospace;
+}
+body, table, div, p, dl { font-family: var(--font-family-system); }
+body { line-height: 1.65; }
+#projectname { font-weight: 700; letter-spacing: -.03em; }
+#projectbrief { line-height: 1.5; padding-top: .5rem; max-width: 34rem; }
+div.contents { padding: 1rem 1.75rem 3rem; }
+div.textblock { max-width: 76rem; }
+div.textblock > p, div.textblock > ul, div.textblock > ol { max-width: 68rem; }
+h1 { letter-spacing: -.025em; }
+h2 { margin-top: 2rem; padding-bottom: .35rem; }
+h3 { margin-top: 1.5rem; }
+div.fragment { border-radius: 6px; padding: .75rem; margin: 1rem 0; }
+div.line, code, pre.fragment { font-family: var(--font-family-monospace); }
+table.markdownTable { width: 100%; margin: 1.25rem 0; }
+td.markdownTableBodyLeft, th.markdownTableHeadLeft { padding: .65rem .85rem; }
+.memitem { margin-bottom: 1.75rem; }
+.memdoc { padding: 1rem 1.25rem; }
+.memtitle { padding: .6rem 1rem; }
+dl.section.note, dl.section.warning { padding: .75rem 1rem; border-radius: 4px; }
+@media (max-width: 768px) { div.contents { padding: .75rem; } }

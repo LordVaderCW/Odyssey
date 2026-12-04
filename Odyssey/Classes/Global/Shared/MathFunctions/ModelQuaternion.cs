@@ -1,14 +1,32 @@
-﻿using System;
+// Odyssey SDK: ModelQuaternion.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 
 namespace Odyssey.Classes.Global.Shared.MathFunctions
 {
+    /// <summary>Provides model quaternion functionality in the Odyssey.Classes.Global.Shared.MathFunctions namespace.</summary>
     public struct ModelQuaternion
     {
+        /// <summary>Stores the x.</summary>
         public double X;
+        /// <summary>Stores the y.</summary>
         public double Y;
+        /// <summary>Stores the z.</summary>
         public double Z;
+        /// <summary>Stores the w.</summary>
         public double W;
 
+        /// <summary>Initializes a new instance of <c>ModelQuaternion</c>.</summary>
+        /// <param name="x">The x value.</param>
+        /// <param name="y">The y value.</param>
+        /// <param name="z">The z value.</param>
+        /// <param name="w">The w value.</param>
         public ModelQuaternion(
             double x,
             double y,
@@ -21,6 +39,7 @@ namespace Odyssey.Classes.Global.Shared.MathFunctions
             W = w;
         }
 
+        /// <summary>Gets the identity.</summary>
         public static ModelQuaternion Identity
         {
             get
@@ -29,6 +48,7 @@ namespace Odyssey.Classes.Global.Shared.MathFunctions
             }
         }
 
+        /// <summary>Gets the length squared.</summary>
         public double LengthSquared
         {
             get
@@ -37,11 +57,15 @@ namespace Odyssey.Classes.Global.Shared.MathFunctions
             }
         }
 
+        /// <summary>Gets the length.</summary>
         public double Length
         {
             get { return System.Math.Sqrt(LengthSquared); }
         }
 
+        /// <summary>Performs the normalized operation.</summary>
+        /// <returns>The resulting <c>ModelQuaternion</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="InvalidOperationException">An explicit check fails: Cannot normalize an invalid quaternion..</exception>
         public ModelQuaternion Normalized()
         {
             double length = Length;
@@ -61,11 +85,16 @@ namespace Odyssey.Classes.Global.Shared.MathFunctions
                 W / length);
         }
 
+        /// <summary>Performs the conjugate operation.</summary>
+        /// <returns>The resulting <c>ModelQuaternion</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public ModelQuaternion Conjugate()
         {
             return new ModelQuaternion(-X, -Y, -Z, W);
         }
 
+        /// <summary>Performs the inverse operation.</summary>
+        /// <returns>The resulting <c>ModelQuaternion</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="InvalidOperationException">An explicit check fails: Quaternion is not invertible..</exception>
         public ModelQuaternion Inverse()
         {
             double lengthSquared = LengthSquared;
@@ -81,6 +110,11 @@ namespace Odyssey.Classes.Global.Shared.MathFunctions
                 W / lengthSquared);
         }
 
+        /// <summary>Performs the from axis angle operation.</summary>
+        /// <param name="axis">The axis value.</param>
+        /// <param name="radians">The radians value.</param>
+        /// <returns>The resulting <c>ModelQuaternion</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: Invalid axis-angle rotation.; Rotation axis cannot be zero..</exception>
         public static ModelQuaternion FromAxisAngle(
             ModelVector3 axis,
             double radians)
@@ -114,6 +148,10 @@ namespace Odyssey.Classes.Global.Shared.MathFunctions
                 System.Math.Cos(halfAngle));
         }
 
+        /// <summary>Performs the dot operation.</summary>
+        /// <param name="a">The a value.</param>
+        /// <param name="b">The b value.</param>
+        /// <returns>The value of <c>a.X * b.X + a.Y * b.Y + a.Z * b.Z + a.W * b.W</c>.</returns>
         public static double Dot(
             ModelQuaternion a,
             ModelQuaternion b)
@@ -124,6 +162,11 @@ namespace Odyssey.Classes.Global.Shared.MathFunctions
                    a.W * b.W;
         }
 
+        /// <summary>Performs the slerp operation.</summary>
+        /// <param name="a">The a value.</param>
+        /// <param name="b">The b value.</param>
+        /// <param name="amount">The amount value.</param>
+        /// <returns>The resulting <c>ModelQuaternion</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static ModelQuaternion Slerp(
             ModelQuaternion a,
             ModelQuaternion b,
@@ -174,6 +217,9 @@ namespace Odyssey.Classes.Global.Shared.MathFunctions
                 .Normalized();
         }
 
+        /// <summary>Performs the rotate operation.</summary>
+        /// <param name="vector">The vector value.</param>
+        /// <returns>The resulting <c>ModelVector3</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public ModelVector3 Rotate(ModelVector3 vector)
         {
             ModelQuaternion rotation = Normalized();
@@ -188,11 +234,17 @@ namespace Odyssey.Classes.Global.Shared.MathFunctions
                 result.X, result.Y, result.Z);
         }
 
+        /// <summary>Performs the to array operation.</summary>
+        /// <returns>The value of <c>new double[] { X, Y, Z, W }</c>.</returns>
         public double[] ToArray()
         {
             return new double[] { X, Y, Z, W };
         }
 
+        /// <summary>Applies the <c>*</c> operator to the supplied operands.</summary>
+        /// <param name="a">The a value.</param>
+        /// <param name="b">The b value.</param>
+        /// <returns>The resulting <c>ModelQuaternion</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static ModelQuaternion operator *(
             ModelQuaternion a,
             ModelQuaternion b)

@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsMapInfoCreator.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 using System.Collections.Generic;
 using System.Text;
@@ -15,24 +23,29 @@ namespace Odyssey.Classes.Systems.MapSystem
     {
         #region Constants
 
+        /// <summary>Stores the default map info filename.</summary>
         public const string DefaultMapInfoFilename =
             "MapInfo.xml";
 
+        /// <summary>Stores the default map table filename.</summary>
         public const string DefaultMapTableFilename =
             "maptable.txt";
 
+        /// <summary>Stores the default version.</summary>
         public const string DefaultVersion = "2005";
 
         #endregion
 
         #region Fields
 
+        /// <summary>Stores the mi.</summary>
         private MapInfo mi;
 
         #endregion
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>clsMapInfoCreator</c>.</summary>
         public clsMapInfoCreator()
         {
             this.mi = new MapInfo();
@@ -42,6 +55,7 @@ namespace Odyssey.Classes.Systems.MapSystem
 
         #region Properties
 
+        /// <summary>Gets the map information.</summary>
         public MapInfo MapInformation
         {
             get
@@ -50,6 +64,7 @@ namespace Odyssey.Classes.Systems.MapSystem
             }
         }
 
+        /// <summary>Gets the map count.</summary>
         public int MapCount
         {
             get
@@ -62,6 +77,8 @@ namespace Odyssey.Classes.Systems.MapSystem
 
         #region Default Database Creation
 
+        /// <summary>Creates default map info.</summary>
+        /// <returns>The value of <c>this.mi</c>.</returns>
         public MapInfo CreateDefaultMapInfo()
         {
             this.mi = new MapInfo();
@@ -78,6 +95,7 @@ namespace Odyssey.Classes.Systems.MapSystem
 
         #region Knights of the Old Republic Maps
 
+        /// <summary>Creates kotor maps.</summary>
         private void CreateKotorMaps()
         {
             AddMap(
@@ -165,6 +183,7 @@ namespace Odyssey.Classes.Systems.MapSystem
 
         #region Knights of the Old Republic II Maps
 
+        /// <summary>Creates kotor2 maps.</summary>
         private void CreateKotor2Maps()
         {
             AddMap(
@@ -434,6 +453,22 @@ namespace Odyssey.Classes.Systems.MapSystem
 
         #region Internal Map Creation
 
+        /// <summary>Adds map.</summary>
+        /// <param name="mapName">The map name value.</param>
+        /// <param name="moduleName">The module name value.</param>
+        /// <param name="mapAssembler">The map assembler value.</param>
+        /// <param name="mapCalibrator">The map calibrator value.</param>
+        /// <param name="hasLargeMap">The has large map value.</param>
+        /// <param name="largeXMultiplier">The large x multiplier value.</param>
+        /// <param name="largeYMultiplier">The large y multiplier value.</param>
+        /// <param name="largeXOffset">The large x offset value.</param>
+        /// <param name="largeYOffset">The large y offset value.</param>
+        /// <param name="hasSmallMap">The has small map value.</param>
+        /// <param name="smallXMultiplier">The small x multiplier value.</param>
+        /// <param name="smallYMultiplier">The small y multiplier value.</param>
+        /// <param name="smallXOffset">The small x offset value.</param>
+        /// <param name="smallYOffset">The small y offset value.</param>
+        /// <returns>The value of <c>map</c>.</returns>
         private MapInfo.Map AddMap(
             string mapName,
             string moduleName,
@@ -485,6 +520,7 @@ namespace Odyssey.Classes.Systems.MapSystem
         /// Creates and writes the default map database
         /// into the specified directory.
         /// </summary>
+        /// <param name="installedAppPath">The installed app path value.</param>
         public void Write(string installedAppPath)
         {
             if (string.IsNullOrWhiteSpace(installedAppPath))
@@ -512,11 +548,14 @@ namespace Odyssey.Classes.Systems.MapSystem
         /// <summary>
         /// Compatibility method for the original VB API.
         /// </summary>
+        /// <param name="InstalledAppPath">The installed app path value.</param>
         public void write(string InstalledAppPath)
         {
             this.Write(InstalledAppPath);
         }
 
+        /// <summary>Writes map info.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
         public void WriteMapInfo(string outputPath)
         {
             clsMapInfoSerializer.Save(
@@ -524,6 +563,9 @@ namespace Odyssey.Classes.Systems.MapSystem
                 this.mi);
         }
 
+        /// <summary>Writes map table.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: An output file path is required..</exception>
         public void WriteMapTable(string outputPath)
         {
             if (string.IsNullOrWhiteSpace(outputPath))

@@ -1,14 +1,30 @@
-﻿using System;
+// Odyssey SDK: ModelAnimationKeyFrame.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using Odyssey.Classes.Global.Shared.MathFunctions;
 
 namespace Odyssey.Classes.Systems.ModelSystem.Animation
 {
+    /// <summary>Provides model animation keyframe functionality in the Odyssey.Classes.Systems.ModelSystem.Animation namespace.</summary>
     public sealed class ModelAnimationKeyframe
     {
+        /// <summary>Gets the time.</summary>
         public double Time { get; private set; }
 
+        /// <summary>Gets the value.</summary>
         public ModelVector4 Value { get; private set; }
 
+        /// <summary>Initializes a new instance of <c>ModelAnimationKeyframe</c>.</summary>
+        /// <param name="time">The time value.</param>
+        /// <param name="value">The value value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: time.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: Invalid keyframe value..</exception>
         public ModelAnimationKeyframe(
             double time,
             ModelVector4 value)
@@ -36,6 +52,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.Animation
             Value = value;
         }
 
+        /// <summary>Initializes a new instance of <c>ModelAnimationKeyframe</c>.</summary>
+        /// <param name="time">The time value.</param>
+        /// <param name="value">The value value.</param>
         public ModelAnimationKeyframe(
             double time,
             ModelVector3 value)
@@ -49,6 +68,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.Animation
         {
         }
 
+        /// <summary>Initializes a new instance of <c>ModelAnimationKeyframe</c>.</summary>
+        /// <param name="time">The time value.</param>
+        /// <param name="value">The value value.</param>
         public ModelAnimationKeyframe(
             double time,
             ModelQuaternion value)
@@ -62,6 +84,8 @@ namespace Odyssey.Classes.Systems.ModelSystem.Animation
         {
         }
 
+        /// <summary>Gets vector3.</summary>
+        /// <returns>The resulting <c>ModelVector3</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public ModelVector3 GetVector3()
         {
             return new ModelVector3(
@@ -70,6 +94,8 @@ namespace Odyssey.Classes.Systems.ModelSystem.Animation
                 Value.Z);
         }
 
+        /// <summary>Gets quaternion.</summary>
+        /// <returns>The resulting <c>ModelQuaternion</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public ModelQuaternion GetQuaternion()
         {
             return new ModelQuaternion(

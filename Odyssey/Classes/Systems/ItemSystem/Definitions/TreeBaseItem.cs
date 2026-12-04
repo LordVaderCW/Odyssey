@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: TreeBaseItem.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Globalization;
 
 namespace Odyssey.Classes.Systems.ItemSystem.Definitions
@@ -12,20 +20,26 @@ namespace Odyssey.Classes.Systems.ItemSystem.Definitions
     {
         #region Legacy Fields
 
+        /// <summary>Stores the itemtype.</summary>
         public string _itemtype;
 
+        /// <summary>Stores the label.</summary>
         public string _label;
 
+        /// <summary>Stores the name.</summary>
         public string _name;
 
+        /// <summary>Stores the slots.</summary>
         public string _slots;
 
+        /// <summary>Stores the index.</summary>
         public int _index;
 
         #endregion
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>TreeBaseItem</c>.</summary>
         public TreeBaseItem()
             : this(
                 -1,
@@ -36,6 +50,12 @@ namespace Odyssey.Classes.Systems.ItemSystem.Definitions
         {
         }
 
+        /// <summary>Initializes a new instance of <c>TreeBaseItem</c>.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="itemtype">The itemtype value.</param>
+        /// <param name="label">The label value.</param>
+        /// <param name="name">The name value.</param>
+        /// <param name="slots">The slots value.</param>
         public TreeBaseItem(
             int index,
             string itemtype,
@@ -58,12 +78,14 @@ namespace Odyssey.Classes.Systems.ItemSystem.Definitions
 
         #region Properties
 
+        /// <summary>Gets or sets the index.</summary>
         public int Index
         {
             get { return this._index; }
             set { this._index = value; }
         }
 
+        /// <summary>Gets or sets the item type.</summary>
         public string ItemType
         {
             get { return this._itemtype; }
@@ -75,6 +97,7 @@ namespace Odyssey.Classes.Systems.ItemSystem.Definitions
             }
         }
 
+        /// <summary>Gets or sets the label.</summary>
         public string Label
         {
             get { return this._label; }
@@ -86,6 +109,7 @@ namespace Odyssey.Classes.Systems.ItemSystem.Definitions
             }
         }
 
+        /// <summary>Gets or sets the name.</summary>
         public string Name
         {
             get { return this._name; }
@@ -97,6 +121,7 @@ namespace Odyssey.Classes.Systems.ItemSystem.Definitions
             }
         }
 
+        /// <summary>Gets or sets the equipable slots.</summary>
         public string EquipableSlots
         {
             get { return this._slots; }
@@ -108,6 +133,7 @@ namespace Odyssey.Classes.Systems.ItemSystem.Definitions
             }
         }
 
+        /// <summary>Gets the text.</summary>
         public string Text
         {
             get
@@ -121,6 +147,7 @@ namespace Odyssey.Classes.Systems.ItemSystem.Definitions
             }
         }
 
+        /// <summary>Gets whether the valid condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsValid
         {
             get { return this.Index >= 0; }
@@ -136,6 +163,8 @@ namespace Odyssey.Classes.Systems.ItemSystem.Definitions
         ///
         /// Supports decimal and hexadecimal notation.
         /// </summary>
+        /// <param name="mask">Receives mask when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TryGetEquipableSlotMask(
             out uint mask)
         {
@@ -173,6 +202,7 @@ namespace Odyssey.Classes.Systems.ItemSystem.Definitions
                 out mask);
         }
 
+        /// <summary>Gets the equipable slot mask.</summary>
         public uint EquipableSlotMask
         {
             get
@@ -189,6 +219,7 @@ namespace Odyssey.Classes.Systems.ItemSystem.Definitions
             }
         }
 
+        /// <summary>Gets whether the equipable condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsEquipable
         {
             get
@@ -201,6 +232,8 @@ namespace Odyssey.Classes.Systems.ItemSystem.Definitions
         /// Determines whether all requested equipment
         /// slot bits are present in the item definition.
         /// </summary>
+        /// <param name="slotMask">The slot mask value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool SupportsEquipmentSlot(uint slotMask)
         {
             if (slotMask == 0U)
@@ -225,6 +258,8 @@ namespace Odyssey.Classes.Systems.ItemSystem.Definitions
 
         #region Cloning
 
+        /// <summary>Clones the current object.</summary>
+        /// <returns>The resulting <c>TreeBaseItem</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public TreeBaseItem Clone()
         {
             return new TreeBaseItem(
@@ -239,6 +274,8 @@ namespace Odyssey.Classes.Systems.ItemSystem.Definitions
 
         #region Overrides
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>this.Text</c>.</returns>
         public override string ToString()
         {
             return this.Text;

@@ -1,3 +1,6 @@
+# Copyright (C) 2026 LordVaderCW
+# SPDX-License-Identifier: GPL-3.0-only
+# Licensed under GNU GPL version 3 only; see LICENSE. No warranty.
 """Read real game data using the SDK demo and the MCP terminal. No game writes.
 
 Requires Python 3 and the official mcp package. Use --help for installation paths.
@@ -14,10 +17,12 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 
+# Quotes a value using the terminal command parser conventions.
 def quote(value):
     return '"' + str(value).replace('"', '""') + '"'
 
 
+# Records relative game-file paths, sizes and modification times for change detection.
 def manifest(root):
     result = {}
     for directory, _, files in os.walk(root):
@@ -28,11 +33,13 @@ def manifest(root):
     return result
 
 
+# Computes the SHA-256 digest of an input file without changing it.
 def digest(path):
     with open(path, "rb") as source:
         return hashlib.file_digest(source, "sha256").hexdigest()
 
 
+# Test helper: test game. Detailed edge-case contracts are not yet documented.
 async def test_game(exe, game, root, output):
     root = root.resolve()
     print("\nGame", game, root, flush=True)
@@ -49,6 +56,7 @@ async def test_game(exe, game, root, output):
         async with ClientSession(read, write) as client:
             await client.initialize()
 
+            # Executes one MCP command and checks its structured success and truncation result.
             async def command(text):
                 nonlocal calls
                 response = await client.call_tool("terminal_execute", {"command": text})
@@ -107,6 +115,7 @@ async def test_game(exe, game, root, output):
     print("PASS:", calls, "MCP terminal commands;", len(before), "game files unchanged;", len(source_hashes), "source hashes unchanged.", flush=True)
 
 
+# Test helper: main. Detailed edge-case contracts are not yet documented.
 async def main(options):
     with tempfile.TemporaryDirectory(prefix="OdysseyGameRead-") as temporary:
         output = Path(temporary)

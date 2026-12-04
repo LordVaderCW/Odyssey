@@ -1,4 +1,12 @@
-﻿
+// Odyssey SDK: clsUTMEditor.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+
 using System;
 using System.IO;
 using System.Text;
@@ -13,66 +21,94 @@ using Odyssey.Classes.Systems.Editor.Inventory;
 
 namespace Odyssey.Classes.Systems.Editor.Merchants
 {
+    /// <summary>Provides utm editor functionality in the Odyssey.Classes.Systems.Editor.Merchants namespace.</summary>
     public sealed class clsUTMEditor
     {
         #region Constants
 
+        /// <summary>Stores the resource extension.</summary>
         public const string ResourceExtension = ".utm";
+        /// <summary>Stores the resource signature.</summary>
         public const string ResourceSignature = "UTM";
 
+        /// <summary>Stores the maximum res ref length.</summary>
         public const int MaximumResRefLength = 16;
+        /// <summary>Stores the default language id.</summary>
         public const int DefaultLanguageID = 0;
 
         #endregion
 
         #region Fields
 
+        /// <summary>Stores the utm.</summary>
         private readonly clsUTM _utm;
+        /// <summary>Stores the dialog tlk.</summary>
         private readonly clsDialogTlk _dialogTlk;
+        /// <summary>Stores the kotor version index.</summary>
         private readonly int _kotorVersionIndex;
 
+        /// <summary>Stores the values.</summary>
         private readonly Dictionary<string, object> _values =
             new Dictionary<string, object>(
                 StringComparer.Ordinal);
 
+        /// <summary>Stores the original values.</summary>
         private readonly Dictionary<string, object> _originalValues =
             new Dictionary<string, object>(
                 StringComparer.Ordinal);
 
+        /// <summary>Stores the inventory.</summary>
         private readonly List<InventoryItem> _inventory =
             new List<InventoryItem>();
 
+        /// <summary>Stores the original inventory.</summary>
         private readonly List<InventoryItem> _originalInventory =
             new List<InventoryItem>();
 
+        /// <summary>Stores the editing file path.</summary>
         private string _editingFilePath = String.Empty;
 
+        /// <summary>Stores the is direct edit.</summary>
         private bool _isDirectEdit;
+        /// <summary>Stores the inventory modified.</summary>
         private bool _inventoryModified;
+        /// <summary>Stores the name modified.</summary>
         private bool _nameModified;
 
+        /// <summary>Stores the name lang.</summary>
         private int _nameLang;
+        /// <summary>Stores the original name lang.</summary>
         private int _originalNameLang;
 
         #endregion
 
         #region Events
 
+        /// <summary>Notifies subscribers about the merchant changed.</summary>
         public event EventHandler MerchantChanged;
+        /// <summary>Notifies subscribers about the merchant loaded.</summary>
         public event EventHandler MerchantLoaded;
+        /// <summary>Notifies subscribers about the merchant saved.</summary>
         public event EventHandler MerchantSaved;
 
+        /// <summary>Notifies subscribers about the inventory changed.</summary>
         public event EventHandler InventoryChanged;
+        /// <summary>Notifies subscribers about the pricing changed.</summary>
         public event EventHandler PricingChanged;
+        /// <summary>Notifies subscribers about the trade mode changed.</summary>
         public event EventHandler TradeModeChanged;
 
+        /// <summary>Notifies subscribers about the changes applied.</summary>
         public event EventHandler ChangesApplied;
+        /// <summary>Notifies subscribers about the changes reset.</summary>
         public event EventHandler ChangesReset;
 
         #endregion
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>clsUTMEditor</c>.</summary>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsUTMEditor(int kotorVersionIndex)
             : this(
                 new clsUTM(kotorVersionIndex),
@@ -80,6 +116,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTMEditor</c>.</summary>
+        /// <param name="utm">The utm value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsUTMEditor(
             clsUTM utm,
             int kotorVersionIndex)
@@ -92,6 +131,10 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTMEditor</c>.</summary>
+        /// <param name="utm">The utm value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="dialogTlk">The dialog tlk value.</param>
         public clsUTMEditor(
             clsUTM utm,
             int kotorVersionIndex,
@@ -105,6 +148,11 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTMEditor</c>.</summary>
+        /// <param name="utm">The utm value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="isDirectEdit">The is direct edit value.</param>
+        /// <param name="editingPath">The editing path value.</param>
         public clsUTMEditor(
             clsUTM utm,
             int kotorVersionIndex,
@@ -119,6 +167,15 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTMEditor</c>.</summary>
+        /// <param name="utm">The utm value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="dialogTlk">The dialog tlk value.</param>
+        /// <param name="isDirectEdit">The is direct edit value.</param>
+        /// <param name="editingPath">The editing path value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: utm.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: kotorVersionIndex.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: Direct editing requires a file path..</exception>
         public clsUTMEditor(
             clsUTM utm,
             int kotorVersionIndex,
@@ -155,6 +212,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             Setup();
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTMEditor</c>.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsUTMEditor(
             string filePath,
             int kotorVersionIndex)
@@ -167,6 +227,10 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTMEditor</c>.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="dialogTlk">The dialog tlk value.</param>
         public clsUTMEditor(
             string filePath,
             int kotorVersionIndex,
@@ -180,6 +244,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTMEditor</c>.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsUTMEditor(
             byte[] data,
             int kotorVersionIndex)
@@ -189,6 +256,10 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTMEditor</c>.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="dialogTlk">The dialog tlk value.</param>
         public clsUTMEditor(
             byte[] data,
             int kotorVersionIndex,
@@ -200,6 +271,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTMEditor</c>.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsUTMEditor(
             FileStream stream,
             int kotorVersionIndex)
@@ -213,36 +287,43 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
 
         #region Resource Properties
 
+        /// <summary>Gets the utm.</summary>
         public clsUTM UTM
         {
             get { return _utm; }
         }
 
+        /// <summary>Gets the dialog tlk.</summary>
         public clsDialogTlk DialogTlk
         {
             get { return _dialogTlk; }
         }
 
+        /// <summary>Gets whether this object has talk table.</summary>
         public bool HasTalkTable
         {
             get { return _dialogTlk != null; }
         }
 
+        /// <summary>Gets the kotor version index.</summary>
         public int KotorVersionIndex
         {
             get { return _kotorVersionIndex; }
         }
 
+        /// <summary>Gets whether the kotor1 condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsKotor1
         {
             get { return _kotorVersionIndex == 0; }
         }
 
+        /// <summary>Gets whether the kotor2 condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsKotor2
         {
             get { return _kotorVersionIndex == 1; }
         }
 
+        /// <summary>Gets the game name.</summary>
         public string GameName
         {
             get
@@ -257,6 +338,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
 
         #region Identity Properties
 
+        /// <summary>Gets or sets the localized name.</summary>
         public string LocalizedName
         {
             get
@@ -276,12 +358,14 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Gets or sets the name.</summary>
         public string Name
         {
             get { return LocalizedName; }
             set { LocalizedName = value; }
         }
 
+        /// <summary>Gets or sets the tag.</summary>
         public string Tag
         {
             get { return GetValue<string>("Tag"); }
@@ -293,6 +377,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Gets or sets the res ref.</summary>
         public string ResRef
         {
             get { return GetValue<string>("ResRef"); }
@@ -304,18 +389,21 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Gets or sets the resource reference.</summary>
         public string ResourceReference
         {
             get { return ResRef; }
             set { ResRef = value; }
         }
 
+        /// <summary>Gets or sets the id.</summary>
         public int ID
         {
             get { return GetValue<int>("ID"); }
             set { SetValue("ID", value); }
         }
 
+        /// <summary>Gets or sets the comment.</summary>
         public string Comment
         {
             get { return GetValue<string>("Comment"); }
@@ -327,6 +415,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Gets whether this object has name.</summary>
         public bool HasName
         {
             get
@@ -336,6 +425,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Gets whether this object has tag.</summary>
         public bool HasTag
         {
             get
@@ -344,6 +434,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Gets whether this object has resource reference.</summary>
         public bool HasResourceReference
         {
             get
@@ -352,6 +443,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Gets whether this object has comment.</summary>
         public bool HasComment
         {
             get
@@ -360,6 +452,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Gets the display name.</summary>
         public string DisplayName
         {
             get
@@ -378,6 +471,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
 
         #region Trade Properties
 
+        /// <summary>Gets or sets the buy sell flag.</summary>
         public int BuySellFlag
         {
             get
@@ -395,6 +489,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Gets or sets the trade mode.</summary>
         public MerchantTradeMode TradeMode
         {
             get
@@ -407,6 +502,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Gets the can buy.</summary>
         public bool CanBuy
         {
             get
@@ -417,6 +513,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Gets the can sell.</summary>
         public bool CanSell
         {
             get
@@ -427,6 +524,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Gets whether the buy only condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsBuyOnly
         {
             get
@@ -436,6 +534,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Gets whether the sell only condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsSellOnly
         {
             get
@@ -445,6 +544,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Gets whether the buy and sell condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsBuyAndSell
         {
             get
@@ -454,6 +554,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Gets whether the trade mode valid condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsTradeModeValid
         {
             get
@@ -462,6 +563,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Gets the trade mode name.</summary>
         public string TradeModeName
         {
             get
@@ -474,6 +576,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
 
         #region Pricing Properties
 
+        /// <summary>Gets or sets the mark up.</summary>
         public int MarkUp
         {
             get
@@ -491,6 +594,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Gets or sets the mark down.</summary>
         public int MarkDown
         {
             get
@@ -508,6 +612,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Gets the mark up multiplier.</summary>
         public decimal MarkUpMultiplier
         {
             get
@@ -516,6 +621,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Gets the mark down multiplier.</summary>
         public decimal MarkDownMultiplier
         {
             get
@@ -524,16 +630,19 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Gets whether this object has mark up.</summary>
         public bool HasMarkUp
         {
             get { return MarkUp != 0; }
         }
 
+        /// <summary>Gets whether this object has mark down.</summary>
         public bool HasMarkDown
         {
             get { return MarkDown != 0; }
         }
 
+        /// <summary>Gets whether this object has default pricing.</summary>
         public bool HasDefaultPricing
         {
             get
@@ -547,6 +656,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
 
         #region Script Properties
 
+        /// <summary>Gets or sets the on open store.</summary>
         public string OnOpenStore
         {
             get
@@ -559,6 +669,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Gets whether this object has on open store script.</summary>
         public bool HasOnOpenStoreScript
         {
             get
@@ -572,6 +683,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
 
         #region Inventory Properties
 
+        /// <summary>Gets whether this object has inventory list.</summary>
         public bool HasInventoryList
         {
             get
@@ -580,21 +692,25 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Gets whether this object has inventory items.</summary>
         public bool HasInventoryItems
         {
             get { return _inventory.Count > 0; }
         }
 
+        /// <summary>Gets whether the inventory empty condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsInventoryEmpty
         {
             get { return _inventory.Count == 0; }
         }
 
+        /// <summary>Gets the inventory entry count.</summary>
         public int InventoryEntryCount
         {
             get { return _inventory.Count; }
         }
 
+        /// <summary>Gets the inventory item count.</summary>
         public int InventoryItemCount
         {
             get
@@ -611,6 +727,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Gets the droppable item count.</summary>
         public int DroppableItemCount
         {
             get
@@ -630,6 +747,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Gets the non droppable item count.</summary>
         public int NonDroppableItemCount
         {
             get
@@ -639,11 +757,13 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Gets the inventory modified.</summary>
         public bool InventoryModified
         {
             get { return _inventoryModified; }
         }
 
+        /// <summary>Gets the inventory.</summary>
         public IList<InventoryItem> Inventory
         {
             get
@@ -656,12 +776,14 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
 
         #region Localization Properties
 
+        /// <summary>Gets or sets the name lang.</summary>
         public int NameLang
         {
             get { return _nameLang; }
             set { SetNameLanguage(value); }
         }
 
+        /// <summary>Gets or sets the name language id.</summary>
         public int NameLanguageID
         {
             get { return _nameLang; }
@@ -672,11 +794,13 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
 
         #region File Properties
 
+        /// <summary>Gets the editing file path.</summary>
         public string EditingFilePath
         {
             get { return _editingFilePath; }
         }
 
+        /// <summary>Gets the editing file name.</summary>
         public string EditingFileName
         {
             get
@@ -687,6 +811,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Gets the editing directory.</summary>
         public string EditingDirectory
         {
             get
@@ -697,6 +822,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Gets whether this object has editing path.</summary>
         public bool HasEditingPath
         {
             get
@@ -706,6 +832,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Gets the editing file exists.</summary>
         public bool EditingFileExists
         {
             get
@@ -715,16 +842,19 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Gets whether the direct edit condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsDirectEdit
         {
             get { return _isDirectEdit; }
         }
 
+        /// <summary>Gets whether the save game mode condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsSaveGameMode
         {
             get { return _isDirectEdit; }
         }
 
+        /// <summary>Gets the suggested file name.</summary>
         public string SuggestedFileName
         {
             get
@@ -735,6 +865,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Gets the can save.</summary>
         public bool CanSave
         {
             get
@@ -747,6 +878,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
 
         #region Change Tracking Properties
 
+        /// <summary>Gets whether this object has changes.</summary>
         public bool HasChanges
         {
             get
@@ -758,6 +890,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Gets whether the valid condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsValid
         {
             get
@@ -770,6 +903,10 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
 
         #region Internal Value Management
 
+        /// <summary>Gets value.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <typeparam name="T">The type used for T.</typeparam>
+        /// <returns>The resulting <c>T</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private T GetValue<T>(string fieldName)
         {
             object value;
@@ -787,6 +924,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             return (T)value;
         }
 
+        /// <summary>Sets value.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <param name="value">The value value.</param>
         private void SetValue(
             string fieldName,
             object value)
@@ -810,6 +950,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             RaiseEvent(MerchantChanged);
         }
 
+        /// <summary>Reads node.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The resulting <c>object</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private object ReadNode(string fieldName)
         {
             if (!_utm.VerifyNodeExists(fieldName))
@@ -818,6 +961,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             return _utm.GetNodeValue(fieldName);
         }
 
+        /// <summary>Reads string.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private string ReadString(string fieldName)
         {
             object value = ReadNode(fieldName);
@@ -829,6 +975,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
                 : String.Empty;
         }
 
+        /// <summary>Reads integer.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private int ReadInteger(string fieldName)
         {
             object value = ReadNode(fieldName);
@@ -840,6 +989,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
                 : 0;
         }
 
+        /// <summary>Reads boolean.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private bool ReadBoolean(string fieldName)
         {
             object value = ReadNode(fieldName);
@@ -850,6 +1002,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
                        CultureInfo.InvariantCulture);
         }
 
+        /// <summary>Reads localized string.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private string ReadLocalizedString(
             string fieldName)
         {
@@ -885,6 +1040,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             return String.Empty;
         }
 
+        /// <summary>Reads language id.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private int ReadLanguageID(string fieldName)
         {
             GFFExoLocString value =
@@ -906,6 +1064,8 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             return DefaultLanguageID;
         }
 
+        /// <summary>Performs the raise event operation.</summary>
+        /// <param name="handler">The handler value.</param>
         private void RaiseEvent(EventHandler handler)
         {
             if (handler != null)
@@ -916,6 +1076,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
 
         #region Setup System
 
+        /// <summary>Performs the setup operation.</summary>
         public void Setup()
         {
             _values.Clear();
@@ -956,6 +1117,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             RaiseEvent(MerchantLoaded);
         }
 
+        /// <summary>Reloads the current object.</summary>
         public void Reload()
         {
             Setup();
@@ -965,6 +1127,13 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
 
         #region Identity System
 
+        /// <summary>Sets merchant identity.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <param name="name">The name value.</param>
+        /// <param name="tag">The tag value.</param>
+        /// <param name="id">The id value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: Invalid merchant resource reference..</exception>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: id.</exception>
         public void SetMerchantIdentity(
             string resourceReference,
             string name,
@@ -989,11 +1158,16 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             ID = id;
         }
 
+        /// <summary>Sets merchant name.</summary>
+        /// <param name="name">The name value.</param>
         public void SetMerchantName(string name)
         {
             LocalizedName = name;
         }
 
+        /// <summary>Sets merchant name.</summary>
+        /// <param name="name">The name value.</param>
+        /// <param name="languageID">The language id value.</param>
         public void SetMerchantName(
             string name,
             int languageID)
@@ -1007,6 +1181,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             RaiseEvent(MerchantChanged);
         }
 
+        /// <summary>Sets merchant id.</summary>
+        /// <param name="id">The id value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: id.</exception>
         public void SetMerchantID(int id)
         {
             if (id < 0)
@@ -1015,6 +1192,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             ID = id;
         }
 
+        /// <summary>Sets resource reference.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: Invalid merchant resource reference..</exception>
         public void SetResourceReference(
             string resourceReference)
         {
@@ -1030,6 +1210,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             ResRef = resourceReference;
         }
 
+        /// <summary>Clears comment.</summary>
         public void ClearComment()
         {
             Comment = String.Empty;
@@ -1039,11 +1220,16 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
 
         #region Trade System
 
+        /// <summary>Evaluates the IsValidTradeMode predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The value of <c>value &gt;= 1 &amp;&amp; value &lt;= 3</c>.</returns>
         public static bool IsValidTradeMode(int value)
         {
             return value >= 1 && value <= 3;
         }
 
+        /// <summary>Gets trade modes.</summary>
+        /// <returns>The resulting <c>MerchantTradeMode[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static MerchantTradeMode[] GetTradeModes()
         {
             return new MerchantTradeMode[]
@@ -1054,6 +1240,8 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             };
         }
 
+        /// <summary>Gets trade mode names.</summary>
+        /// <returns>The value of <c>new string[] { &quot;Buy Only&quot;, &quot;Sell Only&quot;, &quot;Buy and Sell&quot; }</c>.</returns>
         public static string[] GetTradeModeNames()
         {
             return new string[]
@@ -1064,6 +1252,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             };
         }
 
+        /// <summary>Gets trade mode name.</summary>
+        /// <param name="tradeMode">The trade mode value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string GetTradeModeName(
             MerchantTradeMode tradeMode)
         {
@@ -1086,6 +1277,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Sets trade mode.</summary>
+        /// <param name="tradeMode">The trade mode value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: tradeMode.</exception>
         public void SetTradeMode(
             MerchantTradeMode tradeMode)
         {
@@ -1098,28 +1292,37 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             BuySellFlag = (int)tradeMode;
         }
 
+        /// <summary>Sets trade mode.</summary>
+        /// <param name="tradeMode">The trade mode value.</param>
         public void SetTradeMode(int tradeMode)
         {
             SetTradeMode(
                 (MerchantTradeMode)tradeMode);
         }
 
+        /// <summary>Sets buy only.</summary>
         public void SetBuyOnly()
         {
             SetTradeMode(MerchantTradeMode.Buy);
         }
 
+        /// <summary>Sets sell only.</summary>
         public void SetSellOnly()
         {
             SetTradeMode(MerchantTradeMode.Sell);
         }
 
+        /// <summary>Sets buy and sell.</summary>
         public void SetBuyAndSell()
         {
             SetTradeMode(
                 MerchantTradeMode.BuyAndSell);
         }
 
+        /// <summary>Configures trading.</summary>
+        /// <param name="canBuy">The can buy value.</param>
+        /// <param name="canSell">The can sell value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: At least one trade operation must be enabled..</exception>
         public void ConfigureTrading(
             bool canBuy,
             bool canSell)
@@ -1142,6 +1345,8 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             SetTradeMode(mode);
         }
 
+        /// <summary>Gets trade mode index.</summary>
+        /// <returns>The value of <c>IsTradeModeValid ? BuySellFlag - 1 : -1</c>.</returns>
         public int GetTradeModeIndex()
         {
             return IsTradeModeValid
@@ -1149,6 +1354,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
                 : -1;
         }
 
+        /// <summary>Sets trade mode index.</summary>
+        /// <param name="index">The index value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: index.</exception>
         public void SetTradeModeIndex(int index)
         {
             if (index < 0 || index > 2)
@@ -1161,6 +1369,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
 
         #region Pricing System
 
+        /// <summary>Configures pricing.</summary>
+        /// <param name="markUp">The mark up value.</param>
+        /// <param name="markDown">The mark down value.</param>
         public void ConfigurePricing(
             int markUp,
             int markDown)
@@ -1177,6 +1388,8 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             MarkDown = markDown;
         }
 
+        /// <summary>Sets mark up.</summary>
+        /// <param name="percentage">The percentage value.</param>
         public void SetMarkUp(int percentage)
         {
             ValidatePricingPercentage(
@@ -1186,6 +1399,8 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             MarkUp = percentage;
         }
 
+        /// <summary>Sets mark down.</summary>
+        /// <param name="percentage">The percentage value.</param>
         public void SetMarkDown(int percentage)
         {
             ValidatePricingPercentage(
@@ -1195,11 +1410,15 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             MarkDown = percentage;
         }
 
+        /// <summary>Resets pricing.</summary>
         public void ResetPricing()
         {
             ConfigurePricing(0, 0);
         }
 
+        /// <summary>Copies pricing from.</summary>
+        /// <param name="source">The source value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: source.</exception>
         public void CopyPricingFrom(
             clsUTMEditor source)
         {
@@ -1211,6 +1430,10 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
                 source.MarkDown);
         }
 
+        /// <summary>Validates pricing percentage.</summary>
+        /// <param name="percentage">The percentage value.</param>
+        /// <param name="parameterName">The parameter name value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit validation or operation check in this member fails.</exception>
         private static void ValidatePricingPercentage(
             int percentage,
             string parameterName)
@@ -1222,6 +1445,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Validates base price.</summary>
+        /// <param name="basePrice">The base price value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: basePrice.</exception>
         private static void ValidateBasePrice(
             int basePrice)
         {
@@ -1232,6 +1458,10 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Converts calculated price.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="OverflowException">An explicit check fails: The calculated price exceeds Int32..</exception>
         private static int ConvertCalculatedPrice(
             decimal value)
         {
@@ -1249,6 +1479,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
                     MidpointRounding.AwayFromZero));
         }
 
+        /// <summary>Calculates merchant sell price.</summary>
+        /// <param name="basePrice">The base price value.</param>
+        /// <returns>The value of <c>ConvertCalculatedPrice( basePrice * MarkUpMultiplier)</c>.</returns>
         public int CalculateMerchantSellPrice(
             int basePrice)
         {
@@ -1258,6 +1491,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
                 basePrice * MarkUpMultiplier);
         }
 
+        /// <summary>Calculates merchant buy price.</summary>
+        /// <param name="basePrice">The base price value.</param>
+        /// <returns>The value of <c>ConvertCalculatedPrice( basePrice * MarkDownMultiplier)</c>.</returns>
         public int CalculateMerchantBuyPrice(
             int basePrice)
         {
@@ -1267,6 +1503,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
                 basePrice * MarkDownMultiplier);
         }
 
+        /// <summary>Calculates player purchase price.</summary>
+        /// <param name="basePrice">The base price value.</param>
+        /// <returns>The value of <c>CalculateMerchantSellPrice( basePrice)</c>.</returns>
         public int CalculatePlayerPurchasePrice(
             int basePrice)
         {
@@ -1274,6 +1513,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
                 basePrice);
         }
 
+        /// <summary>Calculates player sale price.</summary>
+        /// <param name="basePrice">The base price value.</param>
+        /// <returns>The value of <c>CalculateMerchantBuyPrice( basePrice)</c>.</returns>
         public int CalculatePlayerSalePrice(
             int basePrice)
         {
@@ -1281,6 +1523,11 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
                 basePrice);
         }
 
+        /// <summary>Calculates purchase total.</summary>
+        /// <param name="basePrice">The base price value.</param>
+        /// <param name="quantity">The quantity value.</param>
+        /// <returns>The value of <c>checked( CalculatePlayerPurchasePrice(basePrice) * quantity)</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: quantity.</exception>
         public int CalculatePurchaseTotal(
             int basePrice,
             int quantity)
@@ -1294,6 +1541,11 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
                 quantity);
         }
 
+        /// <summary>Calculates sale total.</summary>
+        /// <param name="basePrice">The base price value.</param>
+        /// <param name="quantity">The quantity value.</param>
+        /// <returns>The value of <c>checked( CalculatePlayerSalePrice(basePrice) * quantity)</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: quantity.</exception>
         public int CalculateSaleTotal(
             int basePrice,
             int quantity)
@@ -1307,6 +1559,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
                 quantity);
         }
 
+        /// <summary>Calculates price difference.</summary>
+        /// <param name="basePrice">The base price value.</param>
+        /// <returns>The value of <c>checked( CalculateMerchantSellPrice(basePrice) - CalculateMerchantBuyPrice(basePrice))</c>.</returns>
         public int CalculatePriceDifference(
             int basePrice)
         {
@@ -1315,6 +1570,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
                 CalculateMerchantBuyPrice(basePrice));
         }
 
+        /// <summary>Calculates price difference percentage.</summary>
+        /// <param name="basePrice">The base price value.</param>
+        /// <returns>The resulting <c>decimal</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public decimal CalculatePriceDifferencePercentage(
             int basePrice)
         {
@@ -1328,6 +1586,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
                  (decimal)basePrice) * 100M;
         }
 
+        /// <summary>Gets price comparison.</summary>
+        /// <param name="basePrice">The base price value.</param>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetPriceComparison(
             int basePrice)
         {
@@ -1362,6 +1623,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
 
         #region Script System
 
+        /// <summary>Sets on open store script.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: Invalid script resource reference..</exception>
         public void SetOnOpenStoreScript(
             string resourceReference)
         {
@@ -1382,16 +1646,21 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
                 resourceReference);
         }
 
+        /// <summary>Gets on open store script.</summary>
+        /// <returns>The value of <c>OnOpenStore</c>.</returns>
         public string GetOnOpenStoreScript()
         {
             return OnOpenStore;
         }
 
+        /// <summary>Clears on open store script.</summary>
         public void ClearOnOpenStoreScript()
         {
             OnOpenStore = String.Empty;
         }
 
+        /// <summary>Gets assigned script references.</summary>
+        /// <returns>The resulting <c>string[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string[] GetAssignedScriptReferences()
         {
             if (!HasOnOpenStoreScript)
@@ -1403,6 +1672,10 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             };
         }
 
+        /// <summary>Gets script file name.</summary>
+        /// <param name="compiled">The compiled value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="InvalidDataException">An explicit check fails: Invalid script resource reference..</exception>
         public string GetScriptFileName(bool compiled)
         {
             if (!HasOnOpenStoreScript)
@@ -1418,6 +1691,11 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
                 (compiled ? ".ncs" : ".nss");
         }
 
+        /// <summary>Gets script file path.</summary>
+        /// <param name="directory">The directory value.</param>
+        /// <param name="compiled">The compiled value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: directory.</exception>
         public string GetScriptFilePath(
             string directory,
             bool compiled)
@@ -1436,6 +1714,10 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
                 fileName);
         }
 
+        /// <summary>Performs the script file exists operation.</summary>
+        /// <param name="directory">The directory value.</param>
+        /// <param name="compiled">The compiled value.</param>
+        /// <returns>The value of <c>File.Exists( GetScriptFilePath( directory, compiled))</c>.</returns>
         public bool ScriptFileExists(
             string directory,
             bool compiled)
@@ -1446,6 +1728,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
                     compiled));
         }
 
+        /// <summary>Copies script from.</summary>
+        /// <param name="source">The source value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: source.</exception>
         public void CopyScriptFrom(
             clsUTMEditor source)
         {
@@ -1459,6 +1744,10 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
 
         #region Inventory Loading System
 
+        /// <summary>Copies inventory item.</summary>
+        /// <param name="item">The item value.</param>
+        /// <returns>The value of <c>item.Clone()</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: item.</exception>
         private static InventoryItem CopyInventoryItem(
             InventoryItem item)
         {
@@ -1468,6 +1757,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             return item.Clone();
         }
 
+        /// <summary>Loads inventory from resource.</summary>
         private void LoadInventoryFromResource()
         {
             _inventory.Clear();
@@ -1502,6 +1792,10 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Adds inventory item internal.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <param name="quantity">The quantity value.</param>
+        /// <param name="droppable">The droppable value.</param>
         private void AddInventoryItemInternal(
             string resourceReference,
             int quantity,
@@ -1532,6 +1826,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             _inventory.Add(newItem);
         }
 
+        /// <summary>Performs the notify inventory changed operation.</summary>
         private void NotifyInventoryChanged()
         {
             _inventoryModified = true;
@@ -1544,6 +1839,8 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
 
         #region Inventory Query System
 
+        /// <summary>Gets inventory items.</summary>
+        /// <returns>The value of <c>result</c>.</returns>
         public List<InventoryItem> GetInventoryItems()
         {
             List<InventoryItem> result =
@@ -1558,6 +1855,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             return result;
         }
 
+        /// <summary>Gets inventory item.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>CopyInventoryItem( _inventory[index])</c>.</returns>
         public InventoryItem GetInventoryItem(
             int index)
         {
@@ -1565,6 +1865,10 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
                 _inventory[index]);
         }
 
+        /// <summary>Finds inventory item.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <param name="droppable">The droppable value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int FindInventoryItem(
             string resourceReference,
             bool droppable)
@@ -1587,6 +1891,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             return -1;
         }
 
+        /// <summary>Evaluates the ContainsInventoryItem predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool ContainsInventoryItem(
             string resourceReference)
         {
@@ -1604,6 +1911,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             return false;
         }
 
+        /// <summary>Gets inventory quantity.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <returns>The value of <c>quantity</c>.</returns>
         public int GetInventoryQuantity(
             string resourceReference)
         {
@@ -1624,6 +1934,10 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             return quantity;
         }
 
+        /// <summary>Gets inventory quantity.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <param name="droppable">The droppable value.</param>
+        /// <returns>The value of <c>quantity</c>.</returns>
         public int GetInventoryQuantity(
             string resourceReference,
             bool droppable)
@@ -1646,6 +1960,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             return quantity;
         }
 
+        /// <summary>Performs the search inventory operation.</summary>
+        /// <param name="searchText">The search text value.</param>
+        /// <returns>The value of <c>result.ToArray()</c>.</returns>
         public InventoryItem[] SearchInventory(
             string searchText)
         {
@@ -1669,6 +1986,8 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             return result.ToArray();
         }
 
+        /// <summary>Gets droppable items.</summary>
+        /// <returns>The value of <c>result.ToArray()</c>.</returns>
         public InventoryItem[] GetDroppableItems()
         {
             List<InventoryItem> result =
@@ -1683,6 +2002,8 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             return result.ToArray();
         }
 
+        /// <summary>Gets non droppable items.</summary>
+        /// <returns>The value of <c>result.ToArray()</c>.</returns>
         public InventoryItem[] GetNonDroppableItems()
         {
             List<InventoryItem> result =
@@ -1697,6 +2018,8 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             return result.ToArray();
         }
 
+        /// <summary>Gets inventory resource references.</summary>
+        /// <returns>The value of <c>result</c>.</returns>
         public string[] GetInventoryResourceReferences()
         {
             HashSet<string> references =
@@ -1722,6 +2045,8 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
 
         #region Inventory Management System
 
+        /// <summary>Adds inventory item.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
         public void AddInventoryItem(
             string resourceReference)
         {
@@ -1731,6 +2056,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
                 true);
         }
 
+        /// <summary>Adds inventory item.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <param name="quantity">The quantity value.</param>
         public void AddInventoryItem(
             string resourceReference,
             int quantity)
@@ -1741,6 +2069,12 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
                 true);
         }
 
+        /// <summary>Adds inventory item.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <param name="quantity">The quantity value.</param>
+        /// <param name="droppable">The droppable value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: Invalid inventory resource reference..</exception>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: quantity.</exception>
         public void AddInventoryItem(
             string resourceReference,
             int quantity,
@@ -1770,6 +2104,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             NotifyInventoryChanged();
         }
 
+        /// <summary>Adds inventory item.</summary>
+        /// <param name="item">The item value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: item.</exception>
         public void AddInventoryItem(
             InventoryItem item)
         {
@@ -1782,6 +2119,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
                 item.Droppable);
         }
 
+        /// <summary>Validates inventory capacity.</summary>
+        /// <param name="quantity">The quantity value.</param>
+        /// <exception cref="InvalidOperationException">An explicit check fails: Inventory position range exceeded..</exception>
         private static void ValidateInventoryCapacity(
             long quantity)
         {
@@ -1793,6 +2133,10 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Sets inventory quantity.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="quantity">The quantity value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: quantity.</exception>
         public void SetInventoryQuantity(
             int index,
             int quantity)
@@ -1819,6 +2163,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             NotifyInventoryChanged();
         }
 
+        /// <summary>Sets inventory item droppable.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="droppable">The droppable value.</param>
         public void SetInventoryItemDroppable(
             int index,
             bool droppable)
@@ -1834,6 +2181,8 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             NotifyInventoryChanged();
         }
 
+        /// <summary>Sets all inventory items droppable.</summary>
+        /// <param name="droppable">The droppable value.</param>
         public void SetAllInventoryItemsDroppable(
             bool droppable)
         {
@@ -1852,6 +2201,8 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
                 NotifyInventoryChanged();
         }
 
+        /// <summary>Removes inventory item at.</summary>
+        /// <param name="index">The index value.</param>
         public void RemoveInventoryItemAt(int index)
         {
             _inventory.RemoveAt(index);
@@ -1859,6 +2210,10 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             NotifyInventoryChanged();
         }
 
+        /// <summary>Removes inventory item.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <param name="droppable">The droppable value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool RemoveInventoryItem(
             string resourceReference,
             bool droppable)
@@ -1875,6 +2230,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             return true;
         }
 
+        /// <summary>Removes inventory items.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int RemoveInventoryItems(
             string resourceReference)
         {
@@ -1893,6 +2251,11 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             return removed;
         }
 
+        /// <summary>Removes inventory quantity.</summary>
+        /// <param name="resourceReference">The resource reference value.</param>
+        /// <param name="quantity">The quantity value.</param>
+        /// <returns>The value of <c>totalRemoved</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: quantity.</exception>
         public int RemoveInventoryQuantity(
             string resourceReference,
             int quantity)
@@ -1938,6 +2301,10 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             return totalRemoved;
         }
 
+        /// <summary>Moves inventory item.</summary>
+        /// <param name="sourceIndex">The source index value.</param>
+        /// <param name="destinationIndex">The destination index value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: sourceIndex; destinationIndex.</exception>
         public void MoveInventoryItem(
             int sourceIndex,
             int destinationIndex)
@@ -1968,6 +2335,8 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             NotifyInventoryChanged();
         }
 
+        /// <summary>Sorts inventory by resource reference.</summary>
+        /// <param name="ascending">The ascending value.</param>
         public void SortInventoryByResourceReference(
             bool ascending)
         {
@@ -1989,6 +2358,8 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             NotifyInventoryChanged();
         }
 
+        /// <summary>Sorts inventory by quantity.</summary>
+        /// <param name="ascending">The ascending value.</param>
         public void SortInventoryByQuantity(
             bool ascending)
         {
@@ -2009,6 +2380,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             NotifyInventoryChanged();
         }
 
+        /// <summary>Performs the consolidate inventory operation.</summary>
         public void ConsolidateInventory()
         {
             List<InventoryItem> items =
@@ -2027,6 +2399,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             NotifyInventoryChanged();
         }
 
+        /// <summary>Clears inventory.</summary>
         public void ClearInventory()
         {
             if (_inventory.Count == 0)
@@ -2037,6 +2410,10 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             NotifyInventoryChanged();
         }
 
+        /// <summary>Sets inventory items.</summary>
+        /// <param name="items">The items value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: items.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The inventory contains a null item.; Invalid inventory resource reference.; Invalid inventory quantity..</exception>
         public void SetInventoryItems(
             IEnumerable<InventoryItem> items)
         {
@@ -2079,6 +2456,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             NotifyInventoryChanged();
         }
 
+        /// <summary>Copies inventory from.</summary>
+        /// <param name="source">The source value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: source.</exception>
         public void CopyInventoryFrom(
             clsUTMEditor source)
         {
@@ -2089,6 +2469,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
                 source.GetInventoryItems());
         }
 
+        /// <summary>Resets inventory.</summary>
         public void ResetInventory()
         {
             _inventory.Clear();
@@ -2110,6 +2491,10 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
 
         #region Inventory Valuation System
 
+        /// <summary>Calculates inventory base value.</summary>
+        /// <param name="basePriceResolver">The base price resolver callback.</param>
+        /// <returns>The value of <c>total</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: basePriceResolver.</exception>
         public long CalculateInventoryBaseValue(
             Func<string, int> basePriceResolver)
         {
@@ -2134,6 +2519,10 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             return total;
         }
 
+        /// <summary>Calculates inventory sell value.</summary>
+        /// <param name="basePriceResolver">The base price resolver callback.</param>
+        /// <returns>The value of <c>total</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: basePriceResolver.</exception>
         public long CalculateInventorySellValue(
             Func<string, int> basePriceResolver)
         {
@@ -2160,6 +2549,10 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             return total;
         }
 
+        /// <summary>Calculates inventory buy value.</summary>
+        /// <param name="basePriceResolver">The base price resolver callback.</param>
+        /// <returns>The value of <c>total</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: basePriceResolver.</exception>
         public long CalculateInventoryBuyValue(
             Func<string, int> basePriceResolver)
         {
@@ -2190,6 +2583,8 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
 
         #region Inventory Editor Integration
 
+        /// <summary>Creates inventory editor.</summary>
+        /// <returns>The value of <c>editor</c>.</returns>
         public clsInventoryEditor CreateInventoryEditor()
         {
             clsInventoryEditor editor =
@@ -2211,6 +2606,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             return editor;
         }
 
+        /// <summary>Applies inventory editor.</summary>
+        /// <param name="editor">The editor value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: editor.</exception>
         public void ApplyInventoryEditor(
             clsInventoryEditor editor)
         {
@@ -2234,6 +2632,10 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
 
         #region Localization System
 
+        /// <summary>Sets name language.</summary>
+        /// <param name="languageID">The language id value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: languageID.</exception>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public void SetNameLanguage(int languageID)
         {
             if (languageID < 0)
@@ -2255,6 +2657,8 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             RaiseEvent(MerchantChanged);
         }
 
+        /// <summary>Resets name language.</summary>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public void ResetNameLanguage()
         {
             if (_nameModified)
@@ -2271,6 +2675,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
 
         #region Change Tracking System
 
+        /// <summary>Performs the capture original values operation.</summary>
         private void CaptureOriginalValues()
         {
             _originalValues.Clear();
@@ -2297,6 +2702,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             _inventoryModified = false;
         }
 
+        /// <summary>Evaluates the IsFieldModified predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool IsFieldModified(string fieldName)
         {
             if (fieldName == "ItemList")
@@ -2330,6 +2738,8 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
                 currentValue);
         }
 
+        /// <summary>Gets modified fields.</summary>
+        /// <returns>The value of <c>fields.ToArray()</c>.</returns>
         public string[] GetModifiedFields()
         {
             List<string> fields =
@@ -2352,6 +2762,10 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             return fields.ToArray();
         }
 
+        /// <summary>Gets original field value.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The value of <c>value</c>.</returns>
+        /// <exception cref="KeyNotFoundException">An explicit validation or operation check in this member fails.</exception>
         public object GetOriginalFieldValue(
             string fieldName)
         {
@@ -2368,6 +2782,8 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             return value;
         }
 
+        /// <summary>Resets field.</summary>
+        /// <param name="fieldName">The field name value.</param>
         public void ResetField(string fieldName)
         {
             if (fieldName == "ItemList")
@@ -2405,6 +2821,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             RaiseEvent(MerchantChanged);
         }
 
+        /// <summary>Resets changes.</summary>
         public void ResetChanges()
         {
             _values.Clear();
@@ -2438,6 +2855,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             RaiseEvent(MerchantChanged);
         }
 
+        /// <summary>Cancels changes.</summary>
         public void CancelChanges()
         {
             ResetChanges();
@@ -2447,6 +2865,10 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
 
         #region Validation System
 
+        /// <summary>Evaluates the IsValidResRef predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="value">The value value.</param>
+        /// <param name="allowEmpty">The allow empty value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool IsValidResRef(
             string value,
             bool allowEmpty)
@@ -2472,6 +2894,8 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             return true;
         }
 
+        /// <summary>Gets required field names.</summary>
+        /// <returns>The resulting <c>string[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string[] GetRequiredFieldNames()
         {
             return new string[]
@@ -2488,11 +2912,16 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             };
         }
 
+        /// <summary>Evaluates the HasGFFField predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The value of <c>_utm.VerifyNodeExists(fieldName)</c>.</returns>
         public bool HasGFFField(string fieldName)
         {
             return _utm.VerifyNodeExists(fieldName);
         }
 
+        /// <summary>Gets missing fields.</summary>
+        /// <returns>The value of <c>fields.ToArray()</c>.</returns>
         public string[] GetMissingFields()
         {
             List<string> fields =
@@ -2508,6 +2937,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             return fields.ToArray();
         }
 
+        /// <summary>Gets whether this object has complete structure.</summary>
         public bool HasCompleteStructure
         {
             get
@@ -2516,6 +2946,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Validates existing field type.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <param name="errors">The errors value.</param>
         private void ValidateExistingFieldType(
             string fieldName,
             List<string> errors)
@@ -2553,6 +2986,8 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Gets validation errors.</summary>
+        /// <returns>The value of <c>errors.ToArray()</c>.</returns>
         public string[] GetValidationErrors()
         {
             List<string> errors =
@@ -2633,6 +3068,8 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             return errors.ToArray();
         }
 
+        /// <summary>Gets validation warnings.</summary>
+        /// <returns>The value of <c>warnings.ToArray()</c>.</returns>
         public string[] GetValidationWarnings()
         {
             List<string> warnings =
@@ -2665,11 +3102,15 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             return warnings.ToArray();
         }
 
+        /// <summary>Validates merchant.</summary>
+        /// <returns>The value of <c>GetValidationErrors().Length == 0</c>.</returns>
         public bool ValidateMerchant()
         {
             return GetValidationErrors().Length == 0;
         }
 
+        /// <summary>Validates the current object.</summary>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public void Validate()
         {
             string[] errors =
@@ -2684,6 +3125,8 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Gets validation information.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetValidationInformation()
         {
             StringBuilder builder =
@@ -2713,6 +3156,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
 
         #region GFF Serialization System
 
+        /// <summary>Writes modified field.</summary>
+        /// <param name="fieldName">The field name value.</param>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         private void WriteModifiedField(
             string fieldName)
         {
@@ -2745,6 +3191,8 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
                 value);
         }
 
+        /// <summary>Builds inventory structures.</summary>
+        /// <returns>The value of <c>structures</c>.</returns>
         private List<GFF_Struct> BuildInventoryStructures()
         {
             List<GFF_Struct> structures =
@@ -2798,6 +3246,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             return structures;
         }
 
+        /// <summary>Writes inventory.</summary>
         private void WriteInventory()
         {
             if (!_inventoryModified)
@@ -2828,6 +3277,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             }
         }
 
+        /// <summary>Sets gff node values.</summary>
         private void SetGFFNodeValues()
         {
             Validate();
@@ -2855,6 +3305,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             WriteInventory();
         }
 
+        /// <summary>Applies changes.</summary>
         public void ApplyChanges()
         {
             SetGFFNodeValues();
@@ -2864,6 +3315,8 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             RaiseEvent(ChangesApplied);
         }
 
+        /// <summary>Builds resource.</summary>
+        /// <returns>The value of <c>_utm</c>.</returns>
         public clsUTM BuildResource()
         {
             ApplyChanges();
@@ -2875,6 +3328,10 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
 
         #region File Management System
 
+        /// <summary>Sets editing file path.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: filePath.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The file must have a .utm extension..</exception>
         public void SetEditingFilePath(
             string filePath)
         {
@@ -2897,6 +3354,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             _editingFilePath = fullPath;
         }
 
+        /// <summary>Sets direct edit mode.</summary>
+        /// <param name="enabled">The enabled value.</param>
+        /// <exception cref="InvalidOperationException">An explicit check fails: Direct editing requires a file path..</exception>
         public void SetDirectEditMode(bool enabled)
         {
             if (enabled && !HasEditingPath)
@@ -2908,6 +3368,8 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             _isDirectEdit = enabled;
         }
 
+        /// <summary>Sets direct edit mode.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void SetDirectEditMode(
             string filePath)
         {
@@ -2916,6 +3378,7 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             _isDirectEdit = true;
         }
 
+        /// <summary>Clears editing file path.</summary>
         public void ClearEditingFilePath()
         {
             _editingFilePath = String.Empty;
@@ -2926,6 +3389,8 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
 
         #region Saving System
 
+        /// <summary>Saves the current object.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No editing file path has been specified..</exception>
         public void Save()
         {
             if (!HasEditingPath)
@@ -2939,6 +3404,8 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
                 true);
         }
 
+        /// <summary>Saves the current object.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void Save(string filePath)
         {
             Save(
@@ -2946,6 +3413,13 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
                 true);
         }
 
+        /// <summary>Saves the current object.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: filePath.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The file must have a .utm extension..</exception>
+        /// <exception cref="DirectoryNotFoundException">An explicit validation or operation check in this member fails.</exception>
+        /// <exception cref="IOException">An explicit check fails: The destination file already exists..</exception>
         public void Save(
             string filePath,
             bool overwrite)
@@ -3028,6 +3502,8 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             RaiseEvent(MerchantSaved);
         }
 
+        /// <summary>Saves as.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void SaveAs(string filePath)
         {
             Save(
@@ -3035,6 +3511,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
                 false);
         }
 
+        /// <summary>Saves as.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced.</param>
         public void SaveAs(
             string filePath,
             bool overwrite)
@@ -3044,6 +3523,11 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
                 overwrite);
         }
 
+        /// <summary>Saves to directory.</summary>
+        /// <param name="directory">The directory value.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced.</param>
+        /// <returns>The value of <c>Path.GetFullPath(filePath)</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: directory.</exception>
         public string SaveToDirectory(
             string directory,
             bool overwrite)
@@ -3067,16 +3551,23 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
 
         #region Information System
 
+        /// <summary>Gets editor title.</summary>
+        /// <returns>The value of <c>&quot;Merchant Editor - &quot; + GameName</c>.</returns>
         public string GetEditorTitle()
         {
             return "Merchant Editor - " + GameName;
         }
 
+        /// <summary>Gets editor title.</summary>
+        /// <param name="name">The name value.</param>
+        /// <returns>The value of <c>&quot;Merchant Editor - &quot; + name</c>.</returns>
         public string GetEditorTitle(string name)
         {
             return "Merchant Editor - " + name;
         }
 
+        /// <summary>Gets trade information.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetTradeInformation()
         {
             StringBuilder builder =
@@ -3097,6 +3588,8 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             return builder.ToString();
         }
 
+        /// <summary>Gets pricing information.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetPricingInformation()
         {
             StringBuilder builder =
@@ -3119,6 +3612,8 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             return builder.ToString();
         }
 
+        /// <summary>Gets script information.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetScriptInformation()
         {
             StringBuilder builder =
@@ -3135,6 +3630,8 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             return builder.ToString();
         }
 
+        /// <summary>Gets inventory information.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetInventoryInformation()
         {
             StringBuilder builder =
@@ -3173,6 +3670,9 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             return builder.ToString();
         }
 
+        /// <summary>Gets inventory valuation information.</summary>
+        /// <param name="basePriceResolver">The base price resolver callback.</param>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetInventoryValuationInformation(
             Func<string, int> basePriceResolver)
         {
@@ -3197,6 +3697,8 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             return builder.ToString();
         }
 
+        /// <summary>Gets merchant information.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetMerchantInformation()
         {
             StringBuilder builder =
@@ -3246,16 +3748,22 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
             return builder.ToString();
         }
 
+        /// <summary>Gets information.</summary>
+        /// <returns>The value of <c>GetMerchantInformation()</c>.</returns>
         public string GetInformation()
         {
             return GetMerchantInformation();
         }
 
+        /// <summary>Gets gff information.</summary>
+        /// <returns>The value of <c>_utm.ToString()</c>.</returns>
         public string GetGFFInformation()
         {
             return _utm.ToString();
         }
 
+        /// <summary>Exports information.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void ExportInformation(
             string filePath)
         {
@@ -3265,6 +3773,8 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
                 Encoding.UTF8);
         }
 
+        /// <summary>Exports inventory information.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void ExportInventoryInformation(
             string filePath)
         {
@@ -3274,6 +3784,8 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
                 Encoding.UTF8);
         }
 
+        /// <summary>Exports gff information.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void ExportGFFInformation(
             string filePath)
         {
@@ -3283,6 +3795,8 @@ namespace Odyssey.Classes.Systems.Editor.Merchants
                 Encoding.UTF8);
         }
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>GetMerchantInformation()</c>.</returns>
         public override string ToString()
         {
             return GetMerchantInformation();

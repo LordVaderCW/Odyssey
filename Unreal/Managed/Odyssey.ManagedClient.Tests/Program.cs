@@ -1,9 +1,18 @@
+// Odyssey SDK: Program.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
 using Odyssey.ManagedClient;
 
 if (args.Length != 1 && args.Length != 3)
     throw new ArgumentException("Usage: <OdysseyDeveloperTerminal.exe> [<KotOR directory> <KotOR II directory>]");
 string executable = Path.GetFullPath(args[0]);
 int checks = 0;
+// Records a passing assertion or throws immediately with the failed check's description.
 void Check(bool condition, string description)
 {
     if (!condition) throw new InvalidOperationException(description);

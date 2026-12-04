@@ -1,28 +1,42 @@
-﻿using System;
+// Odyssey SDK: clsFilterDesigner.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Data;
 using System.Collections.Generic;
 using Odyssey.Classes.Global.Shared;
 
 namespace Odyssey.Classes.Systems.Editor.Filtering
 {
+    /// <summary>Provides filter designer functionality in the Odyssey.Classes.Systems.Editor.Filtering namespace.</summary>
     public sealed class clsFilterDesigner
     {
         #region Fields
 
+        /// <summary>Stores the column list.</summary>
         private readonly List<ColumnEntry> columnList =
             new List<ColumnEntry>();
 
+        /// <summary>Stores the row filter.</summary>
         private RowFilter rowFilter;
 
         #endregion
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>clsFilterDesigner</c>.</summary>
         public clsFilterDesigner()
         {
             rowFilter = new RowFilter();
         }
 
+        /// <summary>Initializes a new instance of <c>clsFilterDesigner</c>.</summary>
+        /// <param name="columns">The columns value.</param>
         public clsFilterDesigner(
             ColumnEntryList columns)
             : this()
@@ -30,6 +44,9 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             SetColumns(columns);
         }
 
+        /// <summary>Initializes a new instance of <c>clsFilterDesigner</c>.</summary>
+        /// <param name="columns">The columns value.</param>
+        /// <param name="filter">The filter value.</param>
         public clsFilterDesigner(
             ColumnEntryList columns,
             RowFilter filter)
@@ -38,6 +55,8 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             LoadFilter(filter);
         }
 
+        /// <summary>Initializes a new instance of <c>clsFilterDesigner</c>.</summary>
+        /// <param name="table">The table value.</param>
         public clsFilterDesigner(
             DataTable table)
             : this()
@@ -45,6 +64,9 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             LoadColumns(table);
         }
 
+        /// <summary>Initializes a new instance of <c>clsFilterDesigner</c>.</summary>
+        /// <param name="table">The table value.</param>
+        /// <param name="filter">The filter value.</param>
         public clsFilterDesigner(
             DataTable table,
             RowFilter filter)
@@ -57,6 +79,7 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
 
         #region Properties
 
+        /// <summary>Gets the rf.</summary>
         public RowFilter RF
         {
             get
@@ -65,6 +88,7 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             }
         }
 
+        /// <summary>Gets the filter string.</summary>
         public string FilterString
         {
             get
@@ -73,6 +97,7 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             }
         }
 
+        /// <summary>Gets the active filter string.</summary>
         public string ActiveFilterString
         {
             get
@@ -81,6 +106,7 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             }
         }
 
+        /// <summary>Gets the filter count.</summary>
         public int FilterCount
         {
             get
@@ -89,6 +115,7 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             }
         }
 
+        /// <summary>Gets the column count.</summary>
         public int ColumnCount
         {
             get
@@ -97,6 +124,7 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             }
         }
 
+        /// <summary>Gets whether this object has filters.</summary>
         public bool HasFilters
         {
             get
@@ -105,6 +133,7 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             }
         }
 
+        /// <summary>Gets whether this object has columns.</summary>
         public bool HasColumns
         {
             get
@@ -113,6 +142,7 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             }
         }
 
+        /// <summary>Gets or sets the active.</summary>
         public bool Active
         {
             get
@@ -126,6 +156,7 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             }
         }
 
+        /// <summary>Gets or sets the filter type.</summary>
         public string FilterType
         {
             get
@@ -140,6 +171,7 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             }
         }
 
+        /// <summary>Gets whether the valid condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsValid
         {
             get
@@ -152,6 +184,10 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
 
         #region Column Management System
 
+        /// <summary>Sets columns.</summary>
+        /// <param name="columns">The columns value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: columns.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: columns.</exception>
         public void SetColumns(
             ColumnEntryList columns)
         {
@@ -190,6 +226,9 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             columnList.AddRange(newColumns);
         }
 
+        /// <summary>Adds column.</summary>
+        /// <param name="column">The column value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: column.</exception>
         public void AddColumn(
             ColumnEntry column)
         {
@@ -206,6 +245,10 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             columnList.Add(column);
         }
 
+        /// <summary>Adds column.</summary>
+        /// <param name="nativeColumnName">The native column name value.</param>
+        /// <param name="displayColumnName">The display column name value.</param>
+        /// <param name="dataType">The data type value.</param>
         public void AddColumn(
             string nativeColumnName,
             string displayColumnName,
@@ -226,6 +269,10 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             AddColumn(column);
         }
 
+        /// <summary>Loads columns.</summary>
+        /// <param name="table">The table value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: table.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: table.</exception>
         public void LoadColumns(
             DataTable table)
         {
@@ -277,11 +324,17 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             columnList.AddRange(newColumns);
         }
 
+        /// <summary>Gets columns.</summary>
+        /// <returns>The value of <c>columnList.ToArray()</c>.</returns>
         public ColumnEntry[] GetColumns()
         {
             return columnList.ToArray();
         }
 
+        /// <summary>Gets column.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>columnList[index]</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: index.</exception>
         public ColumnEntry GetColumn(
             int index)
         {
@@ -295,6 +348,9 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             return columnList[index];
         }
 
+        /// <summary>Gets column.</summary>
+        /// <param name="nativeColumnName">The native column name value.</param>
+        /// <returns>The resulting <c>ColumnEntry</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public ColumnEntry GetColumn(
             string nativeColumnName)
         {
@@ -319,6 +375,10 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             return null;
         }
 
+        /// <summary>Gets column by display name.</summary>
+        /// <param name="displayColumnName">The display column name value.</param>
+        /// <returns>The value of <c>result</c>.</returns>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public ColumnEntry GetColumnByDisplayName(
             string displayColumnName)
         {
@@ -348,6 +408,9 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             return result;
         }
 
+        /// <summary>Evaluates the ContainsColumn predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="nativeColumnName">The native column name value.</param>
+        /// <returns>The value of <c>GetColumn( nativeColumnName) != null</c>.</returns>
         public bool ContainsColumn(
             string nativeColumnName)
         {
@@ -355,6 +418,10 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
                 nativeColumnName) != null;
         }
 
+        /// <summary>Removes column.</summary>
+        /// <param name="nativeColumnName">The native column name value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public bool RemoveColumn(
             string nativeColumnName)
         {
@@ -383,6 +450,8 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             return columnList.Remove(column);
         }
 
+        /// <summary>Clears columns.</summary>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public void ClearColumns()
         {
             if (HasFilters)
@@ -395,6 +464,8 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             columnList.Clear();
         }
 
+        /// <summary>Gets native column names.</summary>
+        /// <returns>The value of <c>names.ToArray()</c>.</returns>
         public string[] GetNativeColumnNames()
         {
             List<string> names =
@@ -409,6 +480,8 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             return names.ToArray();
         }
 
+        /// <summary>Gets display column names.</summary>
+        /// <returns>The value of <c>names.ToArray()</c>.</returns>
         public string[] GetDisplayColumnNames()
         {
             List<string> names =
@@ -423,6 +496,10 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             return names.ToArray();
         }
 
+        /// <summary>Validates column definition.</summary>
+        /// <param name="column">The column value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: column.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: A native column name is required.; A column data type is required..</exception>
         private static void ValidateColumnDefinition(
             ColumnEntry column)
         {
@@ -452,6 +529,10 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
 
         #region Match Operator System
 
+        /// <summary>Gets match operators.</summary>
+        /// <param name="dataType">The data type value.</param>
+        /// <returns>The resulting <c>string[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: dataType.</exception>
         public static string[] GetMatchOperators(
             Type dataType)
         {
@@ -495,6 +576,10 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             return new string[0];
         }
 
+        /// <summary>Gets match operators.</summary>
+        /// <param name="nativeColumnName">The native column name value.</param>
+        /// <returns>The value of <c>GetMatchOperators( column.data_type)</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: nativeColumnName.</exception>
         public string[] GetMatchOperators(
             string nativeColumnName)
         {
@@ -513,6 +598,10 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
                 column.data_type);
         }
 
+        /// <summary>Evaluates the IsMatchOperatorSupported predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="dataType">The data type value.</param>
+        /// <param name="matchOperator">The match operator value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool IsMatchOperatorSupported(
             Type dataType,
             string matchOperator)
@@ -541,6 +630,10 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             return false;
         }
 
+        /// <summary>Evaluates the IsMatchOperatorSupported predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="nativeColumnName">The native column name value.</param>
+        /// <param name="matchOperator">The match operator value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool IsMatchOperatorSupported(
             string nativeColumnName,
             string matchOperator)
@@ -558,6 +651,9 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
                 matchOperator);
         }
 
+        /// <summary>Evaluates the IsColumnTypeSupported predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="nativeColumnName">The native column name value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool IsColumnTypeSupported(
             string nativeColumnName)
         {
@@ -577,6 +673,8 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
 
         #region Concatenation Operator System
 
+        /// <summary>Gets concat operators.</summary>
+        /// <returns>The value of <c>new string[] { string.Empty, &quot;AND&quot;, &quot;OR&quot; }</c>.</returns>
         public static string[] GetConcatOperators()
         {
             return new string[]
@@ -587,6 +685,9 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             };
         }
 
+        /// <summary>Evaluates the IsConcatOperatorSupported predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="concatOperator">The concat operator value.</param>
+        /// <returns>The value of <c>normalizedOperator.Length == 0 || normalizedOperator == "AND" || normalizedOperator == "OR"</c>.</returns>
         public static bool IsConcatOperatorSupported(
             string concatOperator)
         {
@@ -598,6 +699,9 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
                 normalizedOperator == "OR";
         }
 
+        /// <summary>Normalizes operator.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The value of <c>value == null ? string.Empty : value.Trim().ToUpperInvariant()</c>.</returns>
         private static string NormalizeOperator(
             string value)
         {
@@ -610,6 +714,13 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
 
         #region Filter Creation System
 
+        /// <summary>Creates filter part.</summary>
+        /// <param name="nativeColumnName">The native column name value.</param>
+        /// <param name="matchOperator">The match operator value.</param>
+        /// <param name="filterText">The filter text value.</param>
+        /// <param name="concatOperator">The concat operator value.</param>
+        /// <returns>The resulting <c>RowFilterPart</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: nativeColumnName; matchOperator; Invalid concatenation operator..</exception>
         public RowFilterPart CreateFilterPart(
             string nativeColumnName,
             string matchOperator,
@@ -661,6 +772,11 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
                 column.data_type.Name);
         }
 
+        /// <summary>Adds filter.</summary>
+        /// <param name="nativeColumnName">The native column name value.</param>
+        /// <param name="matchOperator">The match operator value.</param>
+        /// <param name="filterText">The filter text value.</param>
+        /// <returns>The resulting <c>RowFilterPart</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public RowFilterPart AddFilter(
             string nativeColumnName,
             string matchOperator,
@@ -673,6 +789,12 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
                 string.Empty);
         }
 
+        /// <summary>Adds filter.</summary>
+        /// <param name="nativeColumnName">The native column name value.</param>
+        /// <param name="matchOperator">The match operator value.</param>
+        /// <param name="filterText">The filter text value.</param>
+        /// <param name="concatOperator">The concat operator value.</param>
+        /// <returns>The value of <c>part</c>.</returns>
         public RowFilterPart AddFilter(
             string nativeColumnName,
             string matchOperator,
@@ -691,6 +813,8 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             return part;
         }
 
+        /// <summary>Adds filter.</summary>
+        /// <param name="part">The part value.</param>
         public void AddFilter(
             RowFilterPart part)
         {
@@ -699,6 +823,14 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             rowFilter.FilterParts.Add(part);
         }
 
+        /// <summary>Inserts filter.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="nativeColumnName">The native column name value.</param>
+        /// <param name="matchOperator">The match operator value.</param>
+        /// <param name="filterText">The filter text value.</param>
+        /// <param name="concatOperator">The concat operator value.</param>
+        /// <returns>The value of <c>part</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: index.</exception>
         public RowFilterPart InsertFilter(
             int index,
             string nativeColumnName,
@@ -731,6 +863,9 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
 
         #region Filter Retrieval System
 
+        /// <summary>Gets filter.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>(RowFilterPart) rowFilter.FilterParts[index]</c>.</returns>
         public RowFilterPart GetFilter(
             int index)
         {
@@ -740,6 +875,8 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
                 rowFilter.FilterParts[index];
         }
 
+        /// <summary>Gets filters.</summary>
+        /// <returns>The value of <c>parts.ToArray()</c>.</returns>
         public RowFilterPart[] GetFilters()
         {
             List<RowFilterPart> parts =
@@ -754,6 +891,9 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             return parts.ToArray();
         }
 
+        /// <summary>Gets filters.</summary>
+        /// <param name="nativeColumnName">The native column name value.</param>
+        /// <returns>The value of <c>results.ToArray()</c>.</returns>
         public RowFilterPart[] GetFilters(
             string nativeColumnName)
         {
@@ -775,6 +915,9 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             return results.ToArray();
         }
 
+        /// <summary>Evaluates the ContainsFilter predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="nativeColumnName">The native column name value.</param>
+        /// <returns>The value of <c>GetFilters( nativeColumnName).Length &gt; 0</c>.</returns>
         public bool ContainsFilter(
             string nativeColumnName)
         {
@@ -786,6 +929,9 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
 
         #region Filter Modification System
 
+        /// <summary>Replaces filter.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="part">The part value.</param>
         public void ReplaceFilter(
             int index,
             RowFilterPart part)
@@ -797,6 +943,13 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             rowFilter.FilterParts[index] = part;
         }
 
+        /// <summary>Replaces filter.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="nativeColumnName">The native column name value.</param>
+        /// <param name="matchOperator">The match operator value.</param>
+        /// <param name="filterText">The filter text value.</param>
+        /// <param name="concatOperator">The concat operator value.</param>
+        /// <returns>The value of <c>part</c>.</returns>
         public RowFilterPart ReplaceFilter(
             int index,
             string nativeColumnName,
@@ -818,6 +971,9 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             return part;
         }
 
+        /// <summary>Sets filter criteria.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="filterText">The filter text value.</param>
         public void SetFilterCriteria(
             int index,
             string filterText)
@@ -833,6 +989,9 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
                 part.concatOperator);
         }
 
+        /// <summary>Sets filter match operator.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="matchOperator">The match operator value.</param>
         public void SetFilterMatchOperator(
             int index,
             string matchOperator)
@@ -848,6 +1007,9 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
                 part.concatOperator);
         }
 
+        /// <summary>Sets filter concat operator.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="concatOperator">The concat operator value.</param>
         public void SetFilterConcatOperator(
             int index,
             string concatOperator)
@@ -863,6 +1025,9 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
                 concatOperator);
         }
 
+        /// <summary>Sets filter column.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="nativeColumnName">The native column name value.</param>
         public void SetFilterColumn(
             int index,
             string nativeColumnName)
@@ -882,6 +1047,8 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
 
         #region Filter Removal System
 
+        /// <summary>Removes filter.</summary>
+        /// <param name="index">The index value.</param>
         public void RemoveFilter(
             int index)
         {
@@ -892,6 +1059,9 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             NormalizeConcatOperators("AND");
         }
 
+        /// <summary>Removes filters.</summary>
+        /// <param name="nativeColumnName">The native column name value.</param>
+        /// <returns>The value of <c>removed</c>.</returns>
         public int RemoveFilters(
             string nativeColumnName)
         {
@@ -922,11 +1092,13 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             return removed;
         }
 
+        /// <summary>Clears filters.</summary>
         public void ClearFilters()
         {
             rowFilter.FilterParts.Clear();
         }
 
+        /// <summary>Resets the current object.</summary>
         public void Reset()
         {
             ClearFilters();
@@ -936,6 +1108,9 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
 
         #region Filter Ordering System
 
+        /// <summary>Evaluates the CanMoveFilterUp predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>index &gt; 0 &amp;&amp; index &lt; FilterCount</c>.</returns>
         public bool CanMoveFilterUp(
             int index)
         {
@@ -943,6 +1118,9 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
                 index < FilterCount;
         }
 
+        /// <summary>Evaluates the CanMoveFilterDown predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>index &gt;= 0 &amp;&amp; index &lt; FilterCount - 1</c>.</returns>
         public bool CanMoveFilterDown(
             int index)
         {
@@ -950,6 +1128,9 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
                 index < FilterCount - 1;
         }
 
+        /// <summary>Moves filter up.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool MoveFilterUp(
             int index)
         {
@@ -965,6 +1146,9 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             return true;
         }
 
+        /// <summary>Moves filter down.</summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool MoveFilterDown(
             int index)
         {
@@ -980,6 +1164,9 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             return true;
         }
 
+        /// <summary>Moves filter.</summary>
+        /// <param name="sourceIndex">The source index value.</param>
+        /// <param name="destinationIndex">The destination index value.</param>
         public void MoveFilter(
             int sourceIndex,
             int destinationIndex)
@@ -1028,6 +1215,9 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             NormalizeConcatOperators("AND");
         }
 
+        /// <summary>Performs the swap filters operation.</summary>
+        /// <param name="firstIndex">The first index value.</param>
+        /// <param name="secondIndex">The second index value.</param>
         public void SwapFilters(
             int firstIndex,
             int secondIndex)
@@ -1072,11 +1262,15 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
 
         #region Filter Concatenation Management
 
+        /// <summary>Normalizes concat operators.</summary>
         public void NormalizeConcatOperators()
         {
             NormalizeConcatOperators("AND");
         }
 
+        /// <summary>Normalizes concat operators.</summary>
+        /// <param name="defaultOperator">The default operator value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: The default operator must be AND or OR..</exception>
         public void NormalizeConcatOperators(
             string defaultOperator)
         {
@@ -1128,6 +1322,10 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
 
         #region Filter Loading System
 
+        /// <summary>Loads filter.</summary>
+        /// <param name="filter">The filter value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: filter.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The filter contains a null condition..</exception>
         public void LoadFilter(
             RowFilter filter)
         {
@@ -1169,6 +1367,8 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             rowFilter = copy;
         }
 
+        /// <summary>Copies filter.</summary>
+        /// <returns>The value of <c>copy</c>.</returns>
         public RowFilter CopyFilter()
         {
             RowFilter copy =
@@ -1196,6 +1396,8 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             return copy;
         }
 
+        /// <summary>Builds filter.</summary>
+        /// <returns>The value of <c>CopyFilter()</c>.</returns>
         public RowFilter BuildFilter()
         {
             Validate();
@@ -1207,6 +1409,9 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
 
         #region Filter Validation System
 
+        /// <summary>Validates filter index.</summary>
+        /// <param name="index">The index value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: index.</exception>
         private void ValidateFilterIndex(
             int index)
         {
@@ -1218,6 +1423,10 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             }
         }
 
+        /// <summary>Validates filter part.</summary>
+        /// <param name="part">The part value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: part.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: part; Invalid concatenation operator.; Filter criteria cannot be empty..</exception>
         public void ValidateFilterPart(
             RowFilterPart part)
         {
@@ -1265,6 +1474,8 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             }
         }
 
+        /// <summary>Gets validation errors.</summary>
+        /// <returns>The value of <c>errors.ToArray()</c>.</returns>
         public string[] GetValidationErrors()
         {
             List<string> errors =
@@ -1358,6 +1569,8 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             return errors.ToArray();
         }
 
+        /// <summary>Validates the current object.</summary>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public void Validate()
         {
             string[] errors =
@@ -1372,6 +1585,8 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             }
         }
 
+        /// <summary>Creates validation table.</summary>
+        /// <returns>The value of <c>table</c>.</returns>
         private DataTable CreateValidationTable()
         {
             DataTable table =
@@ -1401,6 +1616,10 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
 
         #region Filter Application System
 
+        /// <summary>Applies filter.</summary>
+        /// <param name="table">The table value.</param>
+        /// <returns>The value of <c>view</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: table.</exception>
         public DataView ApplyFilter(
             DataTable table)
         {
@@ -1430,6 +1649,9 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             }
         }
 
+        /// <summary>Applies filter.</summary>
+        /// <param name="view">The view value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: view.</exception>
         public void ApplyFilter(
             DataView view)
         {
@@ -1445,6 +1667,10 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
                 ActiveFilterString;
         }
 
+        /// <summary>Selects rows.</summary>
+        /// <param name="table">The table value.</param>
+        /// <returns>The value of <c>table.Select( ActiveFilterString)</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: table.</exception>
         public DataRow[] SelectRows(
             DataTable table)
         {
@@ -1460,6 +1686,9 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
                 ActiveFilterString);
         }
 
+        /// <summary>Gets filtered table.</summary>
+        /// <param name="table">The table value.</param>
+        /// <returns>The value of <c>view.ToTable()</c>.</returns>
         public DataTable GetFilteredTable(
             DataTable table)
         {
@@ -1470,6 +1699,9 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             }
         }
 
+        /// <summary>Gets filtered row count.</summary>
+        /// <param name="table">The table value.</param>
+        /// <returns>The value of <c>view.Count</c>.</returns>
         public int GetFilteredRowCount(
             DataTable table)
         {
@@ -1480,6 +1712,9 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
             }
         }
 
+        /// <summary>Removes applied filter.</summary>
+        /// <param name="view">The view value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: view.</exception>
         public static void RemoveAppliedFilter(
             DataView view)
         {
@@ -1497,6 +1732,8 @@ namespace Odyssey.Classes.Systems.Editor.Filtering
 
         #region Information System
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>FilterString</c>.</returns>
         public override string ToString()
         {
             return FilterString;

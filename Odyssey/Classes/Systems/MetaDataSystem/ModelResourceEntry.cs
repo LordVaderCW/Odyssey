@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: ModelResourceEntry.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 
 namespace Odyssey.Classes.Systems.MetaDataSystem
@@ -11,24 +19,32 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
     {
         #region Constants
 
+        /// <summary>Stores the model resource type.</summary>
         public const int ModelResourceType = 2002;
 
         #endregion
 
         #region Resource Properties
 
+        /// <summary>Gets the res ref.</summary>
         public string ResRef { get; private set; }
 
+        /// <summary>Gets the res type.</summary>
         public int ResType { get; private set; }
 
+        /// <summary>Gets the resource id.</summary>
         public int ResourceID { get; private set; }
 
+        /// <summary>Gets the resource index.</summary>
         public int ResourceIndex { get; private set; }
 
+        /// <summary>Gets the kotor ver index.</summary>
         public int KotorVerIndex { get; private set; }
 
+        /// <summary>Gets the archive path.</summary>
         public string ArchivePath { get; private set; }
 
+        /// <summary>Gets the archive type.</summary>
         public string ArchiveType { get; private set; }
 
         /// <summary>
@@ -41,24 +57,30 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
 
         #region Metadata Properties
 
+        /// <summary>Gets the metadata.</summary>
         public ModelMetadataRegistry.Classification Metadata
         {
             get;
             private set;
         }
 
+        /// <summary>Gets the module name.</summary>
         public string ModuleName { get; private set; }
 
+        /// <summary>Gets the location.</summary>
         public string Location { get; private set; }
 
+        /// <summary>Gets the level.</summary>
         public string Level { get; private set; }
 
+        /// <summary>Gets the area identifier.</summary>
         public string AreaIdentifier { get; private set; }
 
         #endregion
 
         #region Derived Properties
 
+        /// <summary>Gets whether the model condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsModel
         {
             get
@@ -67,6 +89,7 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
             }
         }
 
+        /// <summary>Gets whether the map condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsMap
         {
             get
@@ -77,6 +100,7 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
             }
         }
 
+        /// <summary>Gets the filename.</summary>
         public string Filename
         {
             get
@@ -90,6 +114,7 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
             }
         }
 
+        /// <summary>Gets the archive name.</summary>
         public string ArchiveName
         {
             get
@@ -98,6 +123,7 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
             }
         }
 
+        /// <summary>Gets the category.</summary>
         public string Category
         {
             get
@@ -106,6 +132,7 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
             }
         }
 
+        /// <summary>Gets the detail.</summary>
         public string Detail
         {
             get
@@ -114,6 +141,7 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
             }
         }
 
+        /// <summary>Gets the evidence.</summary>
         public string Evidence
         {
             get
@@ -122,6 +150,7 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
             }
         }
 
+        /// <summary>Gets the display name.</summary>
         public string DisplayName
         {
             get
@@ -144,6 +173,14 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>ModelResourceEntry</c>.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="resourceType">The resource type value.</param>
+        /// <param name="resourceID">The resource id value.</param>
+        /// <param name="resourceIndex">The resource index value.</param>
+        /// <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
+        /// <param name="archivePath">The archive path value.</param>
+        /// <param name="archiveType">The archive type value.</param>
         public ModelResourceEntry(
             string resRef,
             int resourceType,
@@ -164,6 +201,17 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
         {
         }
 
+        /// <summary>Initializes a new instance of <c>ModelResourceEntry</c>.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <param name="resourceType">The resource type value.</param>
+        /// <param name="resourceID">The resource id value.</param>
+        /// <param name="resourceIndex">The resource index value.</param>
+        /// <param name="gameIndex">The SDK game index: 0 for KotOR, 1 for KotOR II.</param>
+        /// <param name="archivePath">The archive path value.</param>
+        /// <param name="archiveType">The archive type value.</param>
+        /// <param name="sourceResource">The source resource value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: gameIndex; resourceType.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: A resource name is required..</exception>
         public ModelResourceEntry(
             string resRef,
             int resourceType,
@@ -215,6 +263,7 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
 
         #region Metadata Initialization
 
+        /// <summary>Initializes metadata.</summary>
         private void InitializeMetadata()
         {
             this.ModuleName = string.Empty;
@@ -269,6 +318,8 @@ namespace Odyssey.Classes.Systems.MetaDataSystem
 
         #region Overrides
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>this.DisplayName</c>.</returns>
         public override string ToString()
         {
             return this.DisplayName;

@@ -1,3 +1,11 @@
+// Odyssey SDK: RegressionTests.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
 using System;
 using System.IO;
 using System.Text;
@@ -18,8 +26,12 @@ namespace OdysseyDeveloperTerminal
     /// </summary>
     internal static class RegressionTests
     {
+        /// <summary>Stores the assertions.</summary>
         private static int assertions;
 
+        /// <summary>Runs the current object.</summary>
+        /// <returns>The value of <c>exitCode</c>.</returns>
+        /// <exception cref="IOException">An explicit check fails: Unexpected self-test cleanup path..</exception>
         internal static int Run()
         {
             assertions = 0;
@@ -66,6 +78,10 @@ namespace OdysseyDeveloperTerminal
             return exitCode;
         }
 
+        /// <summary>Checks the current object.</summary>
+        /// <param name="condition">The condition value.</param>
+        /// <param name="message">The message value.</param>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         private static void Check(bool condition, string message)
         {
             if (!condition)
@@ -73,6 +89,11 @@ namespace OdysseyDeveloperTerminal
             assertions++;
         }
 
+        /// <summary>Performs the throws operation.</summary>
+        /// <param name="action">The action value.</param>
+        /// <param name="message">The message value.</param>
+        /// <typeparam name="T">The type used for T.</typeparam>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         private static void Throws<T>(Action action, string message) where T : Exception
         {
             try { action(); }
@@ -80,6 +101,9 @@ namespace OdysseyDeveloperTerminal
             throw new InvalidOperationException(message);
         }
 
+        /// <summary>Performs the make map operation.</summary>
+        /// <param name="version">The version value.</param>
+        /// <returns>The value of <c>map</c>.</returns>
         private static MapInfo MakeMap(string version)
         {
             MapInfo map = new MapInfo();
@@ -92,6 +116,8 @@ namespace OdysseyDeveloperTerminal
             return map;
         }
 
+        /// <summary>Tests maps.</summary>
+        /// <param name="root">The root value.</param>
         private static void TestMaps(string root)
         {
             string xml = Path.Combine(root, "MapInfo.xml");
@@ -171,14 +197,23 @@ namespace OdysseyDeveloperTerminal
             Check(status.MapInfo.Version == "binary", "Removing XML must restore BFD discovery.");
         }
 
+        /// <summary>Provides fixture map binder functionality in the OdysseyDeveloperTerminal namespace.</summary>
         private sealed class FixtureMapBinder : SerializationBinder
         {
+            /// <summary>Performs the bind to name operation.</summary>
+            /// <param name="type">The type value.</param>
+            /// <param name="assemblyName">Receives assembly name when the operation returns; inspect the result before using this value.</param>
+            /// <param name="typeName">Receives type name when the operation returns; inspect the result before using this value.</param>
             public override void BindToName(Type type, out string assemblyName, out string typeName)
             {
                 assemblyName = type == typeof(MapInfo) ? "OdysseyHistoricalFixture" : null;
                 typeName = type == typeof(MapInfo) ? "Legacy.MapInfo" : null;
             }
 
+            /// <summary>Performs the bind to type operation.</summary>
+            /// <param name="assemblyName">The assembly name value.</param>
+            /// <param name="typeName">The type name value.</param>
+            /// <returns>The value of <c>typeName == &quot;Legacy.MapInfo&quot; ? typeof(MapInfo) : Type.GetType(typeName + &quot;, &quot; + assemblyName, true)</c>.</returns>
             public override Type BindToType(string assemblyName, string typeName)
             {
                 return typeName == "Legacy.MapInfo" ? typeof(MapInfo) :
@@ -186,6 +221,9 @@ namespace OdysseyDeveloperTerminal
             }
         }
 
+        /// <summary>Tests resources.</summary>
+        /// <param name="root">The root value.</param>
+        /// <exception cref="InvalidOperationException">An explicit check fails: Concurrent lookup returned incorrect data..</exception>
         private static void TestResources(string root)
         {
             string first = Directory.CreateDirectory(Path.Combine(root, "game1")).FullName;
@@ -291,6 +329,10 @@ namespace OdysseyDeveloperTerminal
                 "Deleted KEY must not be served from stale cache.");
         }
 
+        /// <summary>Writes game.</summary>
+        /// <param name="root">The root value.</param>
+        /// <param name="name">The name value.</param>
+        /// <param name="value">The value value.</param>
         internal static void WriteGame(string root, string name, byte value)
         {
             WriteBiff(Path.Combine(root, "other.bif"), value, 0);
@@ -298,6 +340,9 @@ namespace OdysseyDeveloperTerminal
             WriteKey(root, name);
         }
 
+        /// <summary>Writes name.</summary>
+        /// <param name="writer">The writer used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="name">The name value.</param>
         private static void WriteName(BinaryWriter writer, string name)
         {
             byte[] bytes = new byte[16];
@@ -305,6 +350,9 @@ namespace OdysseyDeveloperTerminal
             writer.Write(bytes);
         }
 
+        /// <summary>Writes key.</summary>
+        /// <param name="root">The root value.</param>
+        /// <param name="name">The name value.</param>
         private static void WriteKey(string root, string name)
         {
             byte[] names = Encoding.ASCII.GetBytes("other.bif\0templates.bif\0");
@@ -321,6 +369,11 @@ namespace OdysseyDeveloperTerminal
             }
         }
 
+        /// <summary>Writes biff.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="value">The value value.</param>
+        /// <param name="padding">The padding value.</param>
+        /// <param name="reverse">The reverse value. The default is false.</param>
         private static void WriteBiff(string path, byte value, int padding, bool reverse = false)
         {
             using (BinaryWriter writer = new BinaryWriter(File.Create(path)))
@@ -337,6 +390,11 @@ namespace OdysseyDeveloperTerminal
             }
         }
 
+        /// <summary>Writes rim.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="name">The name value.</param>
+        /// <param name="value">The value value.</param>
+        /// <param name="padding">The padding value.</param>
         internal static void WriteRim(string path, string name, byte value, int padding)
         {
             using (BinaryWriter writer = new BinaryWriter(File.Create(path)))

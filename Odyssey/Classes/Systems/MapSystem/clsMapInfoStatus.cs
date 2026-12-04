@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsMapInfoStatus.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 using System.Data;
 using System.Text;
@@ -8,30 +16,43 @@ using System.Runtime.Serialization.Formatters.Binary;
 
 namespace Odyssey.Classes.Systems.MapSystem
 {
+    /// <summary>Provides map info status functionality in the Odyssey.Classes.Systems.MapSystem namespace.</summary>
     public sealed class clsMapInfoStatus
     {
         // Retained for callers that explicitly refer to the legacy filename.
+        /// <summary>Stores the default map info file name.</summary>
         public const string DefaultMapInfoFileName =
             "MapInfo.bfd";
 
+        /// <summary>Stores the default xml map info file name.</summary>
         public const string DefaultXmlMapInfoFileName =
             clsMapInfoCreator.DefaultMapInfoFilename;
 
+        /// <summary>Stores the default maps directory name.</summary>
         public const string DefaultMapsDirectoryName =
             "maps";
 
+        /// <summary>Stores the application root path.</summary>
         private string _applicationRootPath;
+        /// <summary>Stores the maps path.</summary>
         private string _mapsPath;
+        /// <summary>Stores the map info file path.</summary>
         private string _mapInfoFilePath;
+        /// <summary>Stores the use default map info path.</summary>
         private bool _useDefaultMapInfoPath;
 
+        /// <summary>Stores the map info.</summary>
         private MapInfo _mapInfo;
 
+        /// <summary>Stores the entries.</summary>
         private readonly List<MapStatusEntry> _entries;
 
+        /// <summary>Notifies subscribers about the map info loaded.</summary>
         public event EventHandler MapInfoLoaded;
+        /// <summary>Notifies subscribers about the status refreshed.</summary>
         public event EventHandler StatusRefreshed;
 
+        /// <summary>Initializes a new instance of <c>clsMapInfoStatus</c>.</summary>
         public clsMapInfoStatus()
         {
             _entries = new List<MapStatusEntry>();
@@ -40,6 +61,8 @@ namespace Odyssey.Classes.Systems.MapSystem
                 AppDomain.CurrentDomain.BaseDirectory);
         }
 
+        /// <summary>Initializes a new instance of <c>clsMapInfoStatus</c>.</summary>
+        /// <param name="applicationRootPath">The application root path value.</param>
         public clsMapInfoStatus(
             string applicationRootPath)
             : this()
@@ -47,6 +70,9 @@ namespace Odyssey.Classes.Systems.MapSystem
             ConfigureApplicationRoot(applicationRootPath);
         }
 
+        /// <summary>Initializes a new instance of <c>clsMapInfoStatus</c>.</summary>
+        /// <param name="applicationRootPath">The application root path value.</param>
+        /// <param name="mapInfo">The map info value.</param>
         public clsMapInfoStatus(
             string applicationRootPath,
             MapInfo mapInfo)
@@ -55,11 +81,13 @@ namespace Odyssey.Classes.Systems.MapSystem
             LoadMapInfo(mapInfo);
         }
 
+        /// <summary>Gets the application root path.</summary>
         public string ApplicationRootPath
         {
             get { return _applicationRootPath; }
         }
 
+        /// <summary>Gets or sets the maps path.</summary>
         public string MapsPath
         {
             get { return _mapsPath; }
@@ -77,10 +105,8 @@ namespace Odyssey.Classes.Systems.MapSystem
             }
         }
 
-        /// <summary>
-        /// Uses MapInfo.xml when present, otherwise MapInfo.bfd. Setting a path
-        /// explicitly disables discovery until ConfigureApplicationRoot is called.
-        /// </summary>
+        /// <summary>Gets or sets the map database path.</summary>
+        /// <remarks>Default discovery prefers the XML database, falls back to MapInfo.bfd when XML is absent, and selects XML when neither exists. Explicit assignment disables discovery until ConfigureApplicationRoot is called again.</remarks>
         public string MapInfoFilePath
         {
             get
@@ -113,31 +139,37 @@ namespace Odyssey.Classes.Systems.MapSystem
             }
         }
 
+        /// <summary>Gets the map info.</summary>
         public MapInfo MapInfo
         {
             get { return _mapInfo; }
         }
 
+        /// <summary>Gets whether this object has map info.</summary>
         public bool HasMapInfo
         {
             get { return _mapInfo != null; }
         }
 
+        /// <summary>Gets the map info file exists.</summary>
         public bool MapInfoFileExists
         {
             get { return File.Exists(MapInfoFilePath); }
         }
 
+        /// <summary>Gets the maps directory exists.</summary>
         public bool MapsDirectoryExists
         {
             get { return Directory.Exists(_mapsPath); }
         }
 
+        /// <summary>Gets the map count.</summary>
         public int MapCount
         {
             get { return _entries.Count; }
         }
 
+        /// <summary>Gets the available map count.</summary>
         public int AvailableMapCount
         {
             get
@@ -150,6 +182,7 @@ namespace Odyssey.Classes.Systems.MapSystem
             }
         }
 
+        /// <summary>Gets the missing map count.</summary>
         public int MissingMapCount
         {
             get
@@ -162,6 +195,7 @@ namespace Odyssey.Classes.Systems.MapSystem
             }
         }
 
+        /// <summary>Gets the unsupported map count.</summary>
         public int UnsupportedMapCount
         {
             get
@@ -174,6 +208,7 @@ namespace Odyssey.Classes.Systems.MapSystem
             }
         }
 
+        /// <summary>Gets the available small map count.</summary>
         public int AvailableSmallMapCount
         {
             get
@@ -186,6 +221,7 @@ namespace Odyssey.Classes.Systems.MapSystem
             }
         }
 
+        /// <summary>Gets the available large map count.</summary>
         public int AvailableLargeMapCount
         {
             get
@@ -198,6 +234,9 @@ namespace Odyssey.Classes.Systems.MapSystem
             }
         }
 
+        /// <summary>Sets the application root and restores default map-file and database discovery.</summary>
+        /// <param name="applicationRootPath">The application root path value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: An application root is required..</exception>
         public void ConfigureApplicationRoot(
             string applicationRootPath)
         {
@@ -222,6 +261,10 @@ namespace Odyssey.Classes.Systems.MapSystem
             _useDefaultMapInfoPath = true;
         }
 
+        /// <summary>Creates map info formatter.</summary>
+        /// <param name="type">The type value.</param>
+        /// <returns>The resulting <c>BinaryFormatter</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: type.</exception>
         public static BinaryFormatter CreateMapInfoFormatter(
             Type type)
         {
@@ -242,6 +285,10 @@ namespace Odyssey.Classes.Systems.MapSystem
                 context);
         }
 
+        /// <summary>Reads XML or a legacy BFD map database by inspecting its content.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The map metadata read from the selected representation.</returns>
+        /// <remarks>Legacy BFD deserialization uses BinaryFormatter compatibility handling: read only trusted files. Loading does not convert or rewrite the input. Prefer XML for new databases.</remarks>
         public static MapInfo ReadMapInfoFile(
             string filePath)
         {
@@ -250,10 +297,11 @@ namespace Odyssey.Classes.Systems.MapSystem
                 null);
         }
 
-        /// <summary>
-        /// Reads XML or a legacy BFD by content. BinaryFormatter-based BFD files
-        /// must come from a trusted source; XML is preferred for new databases.
-        /// </summary>
+        /// <summary>Reads XML or a legacy BFD map database by inspecting its content.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="legacyFormatter">The legacy formatter value.</param>
+        /// <returns>The map metadata read from the selected representation.</returns>
+        /// <remarks>Legacy BFD deserialization uses BinaryFormatter compatibility handling: read only trusted files. Loading does not convert or rewrite the input. Prefer XML for new databases.</remarks>
         public static MapInfo ReadMapInfoFile(
             string filePath,
             IFormatter legacyFormatter)
@@ -317,6 +365,9 @@ namespace Odyssey.Classes.Systems.MapSystem
             }
         }
 
+        /// <summary>Evaluates the HasBinaryMapHeader predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static bool HasBinaryMapHeader(Stream stream)
         {
             byte[] header = new byte[17];
@@ -340,12 +391,15 @@ namespace Odyssey.Classes.Systems.MapSystem
             return true;
         }
 
+        /// <summary>Loads map info.</summary>
         public void LoadMapInfo()
         {
             LoadMapInfo(
                 ReadMapInfoFile(MapInfoFilePath));
         }
 
+        /// <summary>Loads map info.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void LoadMapInfo(string filePath)
         {
             MapInfoFilePath = filePath;
@@ -353,6 +407,9 @@ namespace Odyssey.Classes.Systems.MapSystem
             LoadMapInfo();
         }
 
+        /// <summary>Loads map info.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="legacyFormatter">The legacy formatter value.</param>
         public void LoadMapInfo(
             string filePath,
             IFormatter legacyFormatter)
@@ -365,6 +422,9 @@ namespace Odyssey.Classes.Systems.MapSystem
                     legacyFormatter));
         }
 
+        /// <summary>Loads map info.</summary>
+        /// <param name="mapInfo">The map info value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: mapInfo.</exception>
         public void LoadMapInfo(MapInfo mapInfo)
         {
             if (mapInfo == null)
@@ -384,6 +444,9 @@ namespace Odyssey.Classes.Systems.MapSystem
             }
         }
 
+        /// <summary>Validates map name.</summary>
+        /// <param name="mapName">The map name value.</param>
+        /// <exception cref="InvalidDataException">An explicit check fails: Invalid map resource name..</exception>
         private static void ValidateMapName(
             string mapName)
         {
@@ -398,6 +461,9 @@ namespace Odyssey.Classes.Systems.MapSystem
             }
         }
 
+        /// <summary>Gets small map path.</summary>
+        /// <param name="mapName">The map name value.</param>
+        /// <returns>The value of <c>Path.Combine( _mapsPath, &quot;map&quot; + mapName + &quot;.map&quot;)</c>.</returns>
         public string GetSmallMapPath(
             string mapName)
         {
@@ -408,6 +474,9 @@ namespace Odyssey.Classes.Systems.MapSystem
                 "map" + mapName + ".map");
         }
 
+        /// <summary>Gets large map path.</summary>
+        /// <param name="mapName">The map name value.</param>
+        /// <returns>The value of <c>Path.Combine( _mapsPath, &quot;map&quot; + mapName + &quot;_lg.map&quot;)</c>.</returns>
         public string GetLargeMapPath(
             string mapName)
         {
@@ -418,6 +487,10 @@ namespace Odyssey.Classes.Systems.MapSystem
                 "map" + mapName + "_lg.map");
         }
 
+        /// <summary>Checks availability.</summary>
+        /// <param name="supported">The supported value.</param>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <returns>The resulting <c>MapAvailability</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static MapAvailability CheckAvailability(
             bool supported,
             string filePath)
@@ -432,6 +505,8 @@ namespace Odyssey.Classes.Systems.MapSystem
                 : MapAvailability.FileMissing;
         }
 
+        /// <summary>Rechecks map-file availability against the currently loaded metadata.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: Map information has not been loaded..</exception>
         public void RefreshStatus()
         {
             if (_mapInfo == null)
@@ -496,11 +571,14 @@ namespace Odyssey.Classes.Systems.MapSystem
             }
         }
 
+        /// <summary>Shows status.</summary>
         public void ShowStatus()
         {
             RefreshStatus();
         }
 
+        /// <summary>Gets entries.</summary>
+        /// <returns>The value of <c>result.ToArray()</c>.</returns>
         public MapStatusEntry[] GetEntries()
         {
             List<MapStatusEntry> result =
@@ -514,6 +592,9 @@ namespace Odyssey.Classes.Systems.MapSystem
             return result.ToArray();
         }
 
+        /// <summary>Gets map.</summary>
+        /// <param name="mapName">The map name value.</param>
+        /// <returns>The resulting <c>MapStatusEntry</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public MapStatusEntry GetMap(string mapName)
         {
             MapStatusEntry entry = _entries.Find(
@@ -530,11 +611,17 @@ namespace Odyssey.Classes.Systems.MapSystem
                 : entry.Clone();
         }
 
+        /// <summary>Evaluates the ContainsMap predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="mapName">The map name value.</param>
+        /// <returns>The value of <c>GetMap(mapName) != null</c>.</returns>
         public bool ContainsMap(string mapName)
         {
             return GetMap(mapName) != null;
         }
 
+        /// <summary>Evaluates the IsSmallMapAvailable predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="mapName">The map name value.</param>
+        /// <returns>The value of <c>entry != null &amp;&amp; entry.HasSmallMap</c>.</returns>
         public bool IsSmallMapAvailable(string mapName)
         {
             MapStatusEntry entry = GetMap(mapName);
@@ -542,6 +629,9 @@ namespace Odyssey.Classes.Systems.MapSystem
             return entry != null && entry.HasSmallMap;
         }
 
+        /// <summary>Evaluates the IsLargeMapAvailable predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="mapName">The map name value.</param>
+        /// <returns>The value of <c>entry != null &amp;&amp; entry.HasLargeMap</c>.</returns>
         public bool IsLargeMapAvailable(string mapName)
         {
             MapStatusEntry entry = GetMap(mapName);
@@ -549,6 +639,9 @@ namespace Odyssey.Classes.Systems.MapSystem
             return entry != null && entry.HasLargeMap;
         }
 
+        /// <summary>Performs the filter entries operation.</summary>
+        /// <param name="predicate">The predicate value.</param>
+        /// <returns>The value of <c>result.ToArray()</c>.</returns>
         private MapStatusEntry[] FilterEntries(
             Predicate<MapStatusEntry> predicate)
         {
@@ -566,6 +659,8 @@ namespace Odyssey.Classes.Systems.MapSystem
             return result.ToArray();
         }
 
+        /// <summary>Gets available maps.</summary>
+        /// <returns>The resulting <c>MapStatusEntry[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public MapStatusEntry[] GetAvailableMaps()
         {
             return FilterEntries(
@@ -575,6 +670,8 @@ namespace Odyssey.Classes.Systems.MapSystem
                 });
         }
 
+        /// <summary>Gets missing maps.</summary>
+        /// <returns>The resulting <c>MapStatusEntry[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public MapStatusEntry[] GetMissingMaps()
         {
             return FilterEntries(
@@ -584,6 +681,8 @@ namespace Odyssey.Classes.Systems.MapSystem
                 });
         }
 
+        /// <summary>Gets unsupported maps.</summary>
+        /// <returns>The resulting <c>MapStatusEntry[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public MapStatusEntry[] GetUnsupportedMaps()
         {
             return FilterEntries(
@@ -593,6 +692,9 @@ namespace Odyssey.Classes.Systems.MapSystem
                 });
         }
 
+        /// <summary>Performs the search maps operation.</summary>
+        /// <param name="search">The search value.</param>
+        /// <returns>The resulting <c>MapStatusEntry[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public MapStatusEntry[] SearchMaps(string search)
         {
             search = search ?? String.Empty;
@@ -613,6 +715,8 @@ namespace Odyssey.Classes.Systems.MapSystem
                 });
         }
 
+        /// <summary>Builds data table.</summary>
+        /// <returns>The value of <c>table</c>.</returns>
         public DataTable BuildDataTable()
         {
             DataTable table =
@@ -652,6 +756,8 @@ namespace Odyssey.Classes.Systems.MapSystem
             return table;
         }
 
+        /// <summary>Builds data view.</summary>
+        /// <returns>The value of <c>view</c>.</returns>
         public DataView BuildDataView()
         {
             DataView view =
@@ -666,6 +772,8 @@ namespace Odyssey.Classes.Systems.MapSystem
             return view;
         }
 
+        /// <summary>Gets missing file paths.</summary>
+        /// <returns>The value of <c>result.ToArray()</c>.</returns>
         public string[] GetMissingFilePaths()
         {
             List<string> result =
@@ -689,12 +797,15 @@ namespace Odyssey.Classes.Systems.MapSystem
             return result.ToArray();
         }
 
+        /// <summary>Clears the current object.</summary>
         public void Clear()
         {
             _mapInfo = null;
             _entries.Clear();
         }
 
+        /// <summary>Gets information.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetInformation()
         {
             StringBuilder builder =
@@ -738,6 +849,8 @@ namespace Odyssey.Classes.Systems.MapSystem
             return builder.ToString();
         }
 
+        /// <summary>Gets detailed information.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetDetailedInformation()
         {
             StringBuilder builder =
@@ -753,6 +866,8 @@ namespace Odyssey.Classes.Systems.MapSystem
             return builder.ToString();
         }
 
+        /// <summary>Exports information.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void ExportInformation(
             string filePath)
         {
@@ -762,6 +877,8 @@ namespace Odyssey.Classes.Systems.MapSystem
                 Encoding.UTF8);
         }
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>GetInformation()</c>.</returns>
         public override string ToString()
         {
             return GetInformation();

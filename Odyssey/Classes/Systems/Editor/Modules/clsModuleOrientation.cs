@@ -1,29 +1,47 @@
-﻿using System;
+// Odyssey SDK: clsModuleOrientation.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using Odyssey.Classes.Global.Shared;
 using Odyssey.Classes.Systems.FileFormats;
 
 namespace Odyssey.Classes.Systems.Editor.Modules
 {
+    /// <summary>Provides module orientation functionality in the Odyssey.Classes.Systems.Editor.Modules namespace.</summary>
     public static class clsModuleOrientation
     {
         #region Constants
 
+        /// <summary>Stores the degrees per radian.</summary>
         public const double DegreesPerRadian =
             180.0 / Math.PI;
 
+        /// <summary>Stores the radians per degree.</summary>
         public const double RadiansPerDegree =
             Math.PI / 180.0;
 
+        /// <summary>Stores the full rotation.</summary>
         public const double FullRotation = 360.0;
 
+        /// <summary>Stores the half rotation.</summary>
         public const double HalfRotation = 180.0;
 
+        /// <summary>Stores the epsilon.</summary>
         private const double Epsilon = 0.00000001;
 
         #endregion
 
         #region Numeric Validation
 
+        /// <summary>Validates finite.</summary>
+        /// <param name="value">The value value.</param>
+        /// <param name="parameterName">The parameter name value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: The value must be finite..</exception>
         public static void ValidateFinite(
             double value,
             string parameterName)
@@ -41,6 +59,9 @@ namespace Odyssey.Classes.Systems.Editor.Modules
 
         #region Angle Conversion
 
+        /// <summary>Performs the degrees to radians operation.</summary>
+        /// <param name="degrees">The degrees value.</param>
+        /// <returns>The value of <c>degrees * RadiansPerDegree</c>.</returns>
         public static double DegreesToRadians(
             double degrees)
         {
@@ -49,6 +70,9 @@ namespace Odyssey.Classes.Systems.Editor.Modules
             return degrees * RadiansPerDegree;
         }
 
+        /// <summary>Performs the radians to degrees operation.</summary>
+        /// <param name="radians">The radians value.</param>
+        /// <returns>The value of <c>radians * DegreesPerRadian</c>.</returns>
         public static double RadiansToDegrees(
             double radians)
         {
@@ -57,6 +81,9 @@ namespace Odyssey.Classes.Systems.Editor.Modules
             return radians * DegreesPerRadian;
         }
 
+        /// <summary>Performs the normalise degrees operation.</summary>
+        /// <param name="degrees">The degrees value.</param>
+        /// <returns>The value of <c>degrees</c>.</returns>
         public static double NormaliseDegrees(
             double degrees)
         {
@@ -72,6 +99,9 @@ namespace Odyssey.Classes.Systems.Editor.Modules
             return degrees;
         }
 
+        /// <summary>Performs the normalise signed degrees operation.</summary>
+        /// <param name="degrees">The degrees value.</param>
+        /// <returns>The value of <c>degrees</c>.</returns>
         public static double NormaliseSignedDegrees(
             double degrees)
         {
@@ -85,6 +115,9 @@ namespace Odyssey.Classes.Systems.Editor.Modules
             return degrees;
         }
 
+        /// <summary>Performs the normalise radians operation.</summary>
+        /// <param name="radians">The radians value.</param>
+        /// <returns>The value of <c>radians</c>.</returns>
         public static double NormaliseRadians(
             double radians)
         {
@@ -100,6 +133,9 @@ namespace Odyssey.Classes.Systems.Editor.Modules
             return radians;
         }
 
+        /// <summary>Performs the normalise signed radians operation.</summary>
+        /// <param name="radians">The radians value.</param>
+        /// <returns>The value of <c>radians</c>.</returns>
         public static double NormaliseSignedRadians(
             double radians)
         {
@@ -117,6 +153,10 @@ namespace Odyssey.Classes.Systems.Editor.Modules
 
         #region XY Orientation
 
+        /// <summary>Performs the orientation to angle operation.</summary>
+        /// <param name="xOrientation">The x orientation value.</param>
+        /// <param name="yOrientation">The y orientation value.</param>
+        /// <returns>The resulting <c>double</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static double OrientationToAngle(
             float xOrientation,
             float yOrientation)
@@ -143,6 +183,10 @@ namespace Odyssey.Classes.Systems.Editor.Modules
                 RadiansToDegrees(angle));
         }
 
+        /// <summary>Performs the angle to orientation operation.</summary>
+        /// <param name="angle">The angle value.</param>
+        /// <param name="xOrientation">Receives x orientation when the operation returns; inspect the result before using this value.</param>
+        /// <param name="yOrientation">Receives y orientation when the operation returns; inspect the result before using this value.</param>
         public static void AngleToOrientation(
             double angle,
             out float xOrientation,
@@ -160,6 +204,9 @@ namespace Odyssey.Classes.Systems.Editor.Modules
                 5);
         }
 
+        /// <summary>Gets x orientation.</summary>
+        /// <param name="angle">The angle value.</param>
+        /// <returns>The value of <c>x</c>.</returns>
         public static float GetXOrientation(
             double angle)
         {
@@ -174,6 +221,9 @@ namespace Odyssey.Classes.Systems.Editor.Modules
             return x;
         }
 
+        /// <summary>Gets y orientation.</summary>
+        /// <param name="angle">The angle value.</param>
+        /// <returns>The value of <c>y</c>.</returns>
         public static float GetYOrientation(
             double angle)
         {
@@ -188,6 +238,10 @@ namespace Odyssey.Classes.Systems.Editor.Modules
             return y;
         }
 
+        /// <summary>Gets orientation magnitude.</summary>
+        /// <param name="xOrientation">The x orientation value.</param>
+        /// <param name="yOrientation">The y orientation value.</param>
+        /// <returns>The value of <c>Math.Sqrt( (x * x) + (y * y))</c>.</returns>
         public static double GetOrientationMagnitude(
             float xOrientation,
             float yOrientation)
@@ -207,6 +261,10 @@ namespace Odyssey.Classes.Systems.Editor.Modules
                 (x * x) + (y * y));
         }
 
+        /// <summary>Evaluates the IsUnitOrientation predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="xOrientation">The x orientation value.</param>
+        /// <param name="yOrientation">The y orientation value.</param>
+        /// <returns>The value of <c>Math.Abs( magnitude - 1.0) &lt;= 0.00002</c>.</returns>
         public static bool IsUnitOrientation(
             float xOrientation,
             float yOrientation)
@@ -220,6 +278,10 @@ namespace Odyssey.Classes.Systems.Editor.Modules
                 magnitude - 1.0) <= 0.00002;
         }
 
+        /// <summary>Performs the normalise orientation operation.</summary>
+        /// <param name="xOrientation">The x orientation value.</param>
+        /// <param name="yOrientation">The y orientation value.</param>
+        /// <exception cref="InvalidOperationException">An explicit check fails: A zero-length orientation cannot be normalised..</exception>
         public static void NormaliseOrientation(
             ref float xOrientation,
             ref float yOrientation)
@@ -246,6 +308,9 @@ namespace Odyssey.Classes.Systems.Editor.Modules
 
         #region Door Bearing
 
+        /// <summary>Performs the angle to door bearing operation.</summary>
+        /// <param name="angle">The angle value.</param>
+        /// <returns>The value of <c>(float)DegreesToRadians( 180.0 - angle)</c>.</returns>
         public static float AngleToDoorBearing(
             double angle)
         {
@@ -255,6 +320,9 @@ namespace Odyssey.Classes.Systems.Editor.Modules
                 180.0 - angle);
         }
 
+        /// <summary>Performs the door bearing to angle operation.</summary>
+        /// <param name="bearing">The bearing value.</param>
+        /// <returns>The value of <c>NormaliseDegrees( 180.0 - RadiansToDegrees(bearing))</c>.</returns>
         public static double DoorBearingToAngle(
             float bearing)
         {
@@ -268,6 +336,9 @@ namespace Odyssey.Classes.Systems.Editor.Modules
 
         #region Placeable Bearing
 
+        /// <summary>Performs the angle to placeable bearing operation.</summary>
+        /// <param name="angle">The angle value.</param>
+        /// <returns>The resulting <c>float</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static float AngleToPlaceableBearing(
             double angle)
         {
@@ -283,6 +354,9 @@ namespace Odyssey.Classes.Systems.Editor.Modules
                 -angle - 90.0);
         }
 
+        /// <summary>Performs the placeable bearing to angle operation.</summary>
+        /// <param name="bearing">The bearing value.</param>
+        /// <returns>The value of <c>NormaliseDegrees( 270.0 - RadiansToDegrees(bearing))</c>.</returns>
         public static double PlaceableBearingToAngle(
             float bearing)
         {
@@ -296,6 +370,11 @@ namespace Odyssey.Classes.Systems.Editor.Modules
 
         #region Module Item Bearing
 
+        /// <summary>Performs the angle to bearing operation.</summary>
+        /// <param name="itemType">The item type value.</param>
+        /// <param name="angle">The angle value.</param>
+        /// <returns>The resulting <c>float</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: This resource type does not use a scalar bearing..</exception>
         public static float AngleToBearing(
             ModuleItemType itemType,
             double angle)
@@ -315,6 +394,11 @@ namespace Odyssey.Classes.Systems.Editor.Modules
             }
         }
 
+        /// <summary>Performs the bearing to angle operation.</summary>
+        /// <param name="itemType">The item type value.</param>
+        /// <param name="bearing">The bearing value.</param>
+        /// <returns>The resulting <c>double</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: This resource type does not use a scalar bearing..</exception>
         public static double BearingToAngle(
             ModuleItemType itemType,
             float bearing)
@@ -339,6 +423,9 @@ namespace Odyssey.Classes.Systems.Editor.Modules
 
         #region Encounter Spawn Point Bearing
 
+        /// <summary>Performs the angle to spawn point bearing operation.</summary>
+        /// <param name="angle">The angle value.</param>
+        /// <returns>The value of <c>(float)DegreesToRadians( NormaliseSignedDegrees(angle))</c>.</returns>
         public static float AngleToSpawnPointBearing(
             double angle)
         {
@@ -346,6 +433,9 @@ namespace Odyssey.Classes.Systems.Editor.Modules
                 NormaliseSignedDegrees(angle));
         }
 
+        /// <summary>Performs the spawn point bearing to angle operation.</summary>
+        /// <param name="bearing">The bearing value.</param>
+        /// <returns>The value of <c>NormaliseDegrees( RadiansToDegrees(bearing))</c>.</returns>
         public static double SpawnPointBearingToAngle(
             float bearing)
         {
@@ -359,6 +449,12 @@ namespace Odyssey.Classes.Systems.Editor.Modules
 
         #region Quaternion Management
 
+        /// <summary>Creates quaternion.</summary>
+        /// <param name="w">The w value.</param>
+        /// <param name="x">The x value.</param>
+        /// <param name="y">The y value.</param>
+        /// <param name="z">The z value.</param>
+        /// <returns>The value of <c>quaternion</c>.</returns>
         public static GFFType16 CreateQuaternion(
             float w,
             float x,
@@ -380,6 +476,8 @@ namespace Odyssey.Classes.Systems.Editor.Modules
             return quaternion;
         }
 
+        /// <summary>Performs the identity quaternion operation.</summary>
+        /// <returns>The value of <c>CreateQuaternion( 1.0F, 0.0F, 0.0F, 0.0F)</c>.</returns>
         public static GFFType16 IdentityQuaternion()
         {
             return CreateQuaternion(
@@ -389,6 +487,9 @@ namespace Odyssey.Classes.Systems.Editor.Modules
                 0.0F);
         }
 
+        /// <summary>Copies quaternion.</summary>
+        /// <param name="quaternion">The quaternion value.</param>
+        /// <returns>The resulting <c>GFFType16</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static GFFType16 CopyQuaternion(
             GFFType16 quaternion)
         {
@@ -399,6 +500,9 @@ namespace Odyssey.Classes.Systems.Editor.Modules
                 quaternion.Z);
         }
 
+        /// <summary>Gets quaternion magnitude.</summary>
+        /// <param name="quaternion">The quaternion value.</param>
+        /// <returns>The value of <c>Math.Sqrt( (w * w) + (x * x) + (y * y) + (z * z))</c>.</returns>
         public static double GetQuaternionMagnitude(
             GFFType16 quaternion)
         {
@@ -419,6 +523,9 @@ namespace Odyssey.Classes.Systems.Editor.Modules
                 (z * z));
         }
 
+        /// <summary>Evaluates the IsUnitQuaternion predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="quaternion">The quaternion value.</param>
+        /// <returns>The value of <c>Math.Abs( GetQuaternionMagnitude(quaternion) - 1.0) &lt;= 0.00001</c>.</returns>
         public static bool IsUnitQuaternion(
             GFFType16 quaternion)
         {
@@ -427,6 +534,10 @@ namespace Odyssey.Classes.Systems.Editor.Modules
                 1.0) <= 0.00001;
         }
 
+        /// <summary>Performs the normalise quaternion operation.</summary>
+        /// <param name="quaternion">The quaternion value.</param>
+        /// <returns>The resulting <c>GFFType16</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: A zero-length quaternion is invalid..</exception>
         public static GFFType16 NormaliseQuaternion(
             GFFType16 quaternion)
         {
@@ -451,6 +562,11 @@ namespace Odyssey.Classes.Systems.Editor.Modules
 
         #region Euler Angles
 
+        /// <summary>Creates euler angles.</summary>
+        /// <param name="x">The x value.</param>
+        /// <param name="y">The y value.</param>
+        /// <param name="z">The z value.</param>
+        /// <returns>The value of <c>angles</c>.</returns>
         public static GFFType17 CreateEulerAngles(
             float x,
             float y,
@@ -469,6 +585,9 @@ namespace Odyssey.Classes.Systems.Editor.Modules
             return angles;
         }
 
+        /// <summary>Copies euler angles.</summary>
+        /// <param name="angles">The angles value.</param>
+        /// <returns>The value of <c>CreateEulerAngles( angles.X, angles.Y, angles.Z)</c>.</returns>
         public static GFFType17 CopyEulerAngles(
             GFFType17 angles)
         {
@@ -482,6 +601,9 @@ namespace Odyssey.Classes.Systems.Editor.Modules
 
         #region Euler To Quaternion
 
+        /// <summary>Performs the euler to quaternion operation.</summary>
+        /// <param name="angles">The angles value.</param>
+        /// <returns>The value of <c>EulerToQuaternion( angles.X, angles.Y, angles.Z)</c>.</returns>
         public static GFFType16 EulerToQuaternion(
             GFFType17 angles)
         {
@@ -491,6 +613,11 @@ namespace Odyssey.Classes.Systems.Editor.Modules
                 angles.Z);
         }
 
+        /// <summary>Performs the euler to quaternion operation.</summary>
+        /// <param name="xDegrees">The x degrees value.</param>
+        /// <param name="yDegrees">The y degrees value.</param>
+        /// <param name="zDegrees">The z degrees value.</param>
+        /// <returns>The value of <c>NormaliseQuaternion(quaternion)</c>.</returns>
         public static GFFType16 EulerToQuaternion(
             float xDegrees,
             float yDegrees,
@@ -538,6 +665,9 @@ namespace Odyssey.Classes.Systems.Editor.Modules
 
         #region Quaternion To Euler
 
+        /// <summary>Performs the quaternion to euler operation.</summary>
+        /// <param name="quaternion">The quaternion value.</param>
+        /// <returns>The resulting <c>GFFType17</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static GFFType17 QuaternionToEuler(
             GFFType16 quaternion)
         {
@@ -608,6 +738,10 @@ namespace Odyssey.Classes.Systems.Editor.Modules
 
         #region Quaternion Comparison
 
+        /// <summary>Performs the are equivalent quaternions operation.</summary>
+        /// <param name="first">The first value.</param>
+        /// <param name="second">The second value.</param>
+        /// <returns>The value of <c>AreEquivalentQuaternions( first, second, 0.00001)</c>.</returns>
         public static bool AreEquivalentQuaternions(
             GFFType16 first,
             GFFType16 second)
@@ -618,6 +752,12 @@ namespace Odyssey.Classes.Systems.Editor.Modules
                 0.00001);
         }
 
+        /// <summary>Performs the are equivalent quaternions operation.</summary>
+        /// <param name="first">The first value.</param>
+        /// <param name="second">The second value.</param>
+        /// <param name="tolerance">The tolerance value.</param>
+        /// <returns>The value of <c>Math.Abs( 1.0 - Math.Min( 1.0, Math.Abs(dot))) &lt;= tolerance</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: tolerance.</exception>
         public static bool AreEquivalentQuaternions(
             GFFType16 first,
             GFFType16 second,

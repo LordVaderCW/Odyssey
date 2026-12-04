@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsBIFF.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -8,44 +16,61 @@ using Odyssey.Classes.Global.Security;
 
 namespace Odyssey.Classes.Systems.FileFormats
 {
+    /// <summary>Provides biff archive functionality in the Odyssey.Classes.Systems.FileFormats namespace.</summary>
     public class BIFFArchive : IDisposable
     {
         #region Constants
 
+        /// <summary>Stores the header size.</summary>
         private const int HeaderSize = 20;
 
+        /// <summary>Stores the variable entry size.</summary>
         private const int VariableEntrySize = 16;
 
+        /// <summary>Stores the fixed entry size.</summary>
         private const int FixedEntrySize = 20;
 
+        /// <summary>Stores the buffer size.</summary>
         private const int BufferSize = 200000;
 
+        /// <summary>Stores the expected signature.</summary>
         private const string ExpectedSignature = "BIFF";
 
+        /// <summary>Stores the expected version.</summary>
         private const string ExpectedVersion = "V1  ";
 
         #endregion
 
         #region Fields
 
+        /// <summary>Stores the var res cnt.</summary>
         private int VarResCnt;
 
+        /// <summary>Stores the fixed res cnt.</summary>
         private int FixedResCnt;
 
+        /// <summary>Stores the var res entry off.</summary>
         private int VarResEntryOff;
 
+        /// <summary>Stores the fixed res entry off.</summary>
         private long FixedResEntryOff;
 
+        /// <summary>Stores the fs.</summary>
         private Stream fs;
 
+        /// <summary>Stores the signature.</summary>
         private string signature;
 
+        /// <summary>Stores the version.</summary>
         private string version;
 
+        /// <summary>Stores the owns stream.</summary>
         private bool m_OwnsStream;
 
+        /// <summary>Stores the disposed.</summary>
         private bool m_Disposed;
 
+        /// <summary>Stores the sync root.</summary>
         private readonly object m_SyncRoot =
             new object();
 
@@ -53,20 +78,28 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>BIFFArchive</c>.</summary>
         public BIFFArchive()
         {
         }
 
+        /// <summary>Initializes a new instance of <c>BIFFArchive</c>.</summary>
+        /// <param name="fsin">The fsin used for I/O. Ownership and final position are not yet documented for this overload.</param>
         public BIFFArchive(FileStream fsin)
         {
             this.Open(fsin, false);
         }
 
+        /// <summary>Initializes a new instance of <c>BIFFArchive</c>.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
         public BIFFArchive(Stream stream)
         {
             this.Open(stream, false);
         }
 
+        /// <summary>Initializes a new instance of <c>BIFFArchive</c>.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="ownsStream">The owns stream value.</param>
         public BIFFArchive(
             Stream stream,
             bool ownsStream)
@@ -74,11 +107,15 @@ namespace Odyssey.Classes.Systems.FileFormats
             this.Open(stream, ownsStream);
         }
 
+        /// <summary>Initializes a new instance of <c>BIFFArchive</c>.</summary>
+        /// <param name="biffPath">The biff path value.</param>
         public BIFFArchive(string biffPath)
         {
             this.Open(biffPath);
         }
 
+        /// <summary>Initializes a new instance of <c>BIFFArchive</c>.</summary>
+        /// <param name="data">The data bytes.</param>
         public BIFFArchive(byte[] data)
         {
             this.Open(data);
@@ -88,6 +125,7 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Properties
 
+        /// <summary>Gets the res count.</summary>
         public int ResCount
         {
             get
@@ -96,6 +134,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets the variable resource count.</summary>
         public int VariableResourceCount
         {
             get
@@ -104,6 +143,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets the fixed resource count.</summary>
         public int FixedResourceCount
         {
             get
@@ -112,6 +152,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets the total resource count.</summary>
         public long TotalResourceCount
         {
             get
@@ -121,6 +162,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets the variable resource table offset.</summary>
         public int VariableResourceTableOffset
         {
             get
@@ -129,6 +171,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets the fixed resource table offset.</summary>
         public long FixedResourceTableOffset
         {
             get
@@ -137,6 +180,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets the signature.</summary>
         public string Signature
         {
             get
@@ -145,6 +189,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets the version.</summary>
         public string Version
         {
             get
@@ -153,12 +198,14 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets the file path.</summary>
         public string FilePath
         {
             get;
             private set;
         }
 
+        /// <summary>Gets whether the open condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsOpen
         {
             get
@@ -168,6 +215,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets the archive length.</summary>
         public long ArchiveLength
         {
             get
@@ -185,6 +233,9 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Archive Opening
 
+        /// <summary>Opens the current object.</summary>
+        /// <param name="biffPath">The biff path value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A BIF archive path must be specified..</exception>
         public void Open(string biffPath)
         {
             this.ThrowIfDisposed();
@@ -220,6 +271,9 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Opens the current object.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: data.</exception>
         public void Open(byte[] data)
         {
             this.ThrowIfDisposed();
@@ -244,6 +298,12 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Opens the current object.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="ownsStream">The owns stream value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: stream.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: stream.</exception>
+        /// <exception cref="InvalidOperationException">An explicit check fails: The supplied stream is already open..</exception>
         public void Open(
             Stream stream,
             bool ownsStream)
@@ -298,6 +358,9 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Header Parsing
 
+        /// <summary>Reads biff header.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <exception cref="InvalidDataException">An explicit check fails: The BIF archive header is incomplete.; The supplied resource is not a BIF archive..</exception>
         private void readBIFFHeader(Stream stream)
         {
             if (stream.Length < HeaderSize)
@@ -392,6 +455,9 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Resource Information
 
+        /// <summary>Gets biff resource info.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <returns>The resulting <c>BIFFVarRsrcEntryInfo</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public BIFFVarRsrcEntryInfo getBIFFResourceInfo(
             int offset)
         {
@@ -438,6 +504,9 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets resource info.</summary>
+        /// <param name="resourceIndex">The resource index value.</param>
+        /// <returns>The value of <c>this.getBIFFResourceInfo( resourceIndex)</c>.</returns>
         public BIFFVarRsrcEntryInfo GetResourceInfo(
             int resourceIndex)
         {
@@ -445,6 +514,9 @@ namespace Odyssey.Classes.Systems.FileFormats
                 resourceIndex);
         }
 
+        /// <summary>Gets resource info by id.</summary>
+        /// <param name="resourceID">The resource id value.</param>
+        /// <returns>The value of <c>this.getBIFFResourceInfo( resourceIndex)</c>.</returns>
         public BIFFVarRsrcEntryInfo GetResourceInfoByID(
             int resourceID)
         {
@@ -456,6 +528,8 @@ namespace Odyssey.Classes.Systems.FileFormats
                 resourceIndex);
         }
 
+        /// <summary>Gets resource info list.</summary>
+        /// <returns>The value of <c>entries</c>.</returns>
         public BIFFVarRsrcEntryInfo[]
             GetResourceInfoList()
         {
@@ -479,6 +553,9 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets biff resource info list.</summary>
+        /// <param name="biffPath">The biff path value.</param>
+        /// <returns>The value of <c>archive.GetResourceInfoList()</c>.</returns>
         public static BIFFVarRsrcEntryInfo[]
             GetBIFFResourceInfoList(
                 string biffPath)
@@ -494,6 +571,9 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Resource Extraction
 
+        /// <summary>Gets biff resource.</summary>
+        /// <param name="offset">The offset value.</param>
+        /// <returns>The value of <c>resource</c>.</returns>
         public BIFFVarRsrcEntry getBIFFResource(
             int offset)
         {
@@ -520,6 +600,9 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets resource.</summary>
+        /// <param name="resourceIndex">The resource index value.</param>
+        /// <returns>The value of <c>this.getBIFFResource( resourceIndex)</c>.</returns>
         public BIFFVarRsrcEntry GetResource(
             int resourceIndex)
         {
@@ -527,6 +610,9 @@ namespace Odyssey.Classes.Systems.FileFormats
                 resourceIndex);
         }
 
+        /// <summary>Gets resource by id.</summary>
+        /// <param name="resourceID">The resource id value.</param>
+        /// <returns>The value of <c>this.getBIFFResource( resourceIndex)</c>.</returns>
         public BIFFVarRsrcEntry GetResourceByID(
             int resourceID)
         {
@@ -538,6 +624,9 @@ namespace Odyssey.Classes.Systems.FileFormats
                 resourceIndex);
         }
 
+        /// <summary>Gets resource data.</summary>
+        /// <param name="resourceIndex">The resource index value.</param>
+        /// <returns>The value of <c>this.getBIFFResource( resourceIndex).data</c>.</returns>
         public byte[] GetResourceData(
             int resourceIndex)
         {
@@ -545,6 +634,9 @@ namespace Odyssey.Classes.Systems.FileFormats
                 resourceIndex).data;
         }
 
+        /// <summary>Gets resource data by id.</summary>
+        /// <param name="resourceID">The resource id value.</param>
+        /// <returns>The value of <c>this.GetResourceByID( resourceID).data</c>.</returns>
         public byte[] GetResourceDataByID(
             int resourceID)
         {
@@ -552,6 +644,10 @@ namespace Odyssey.Classes.Systems.FileFormats
                 resourceID).data;
         }
 
+        /// <summary>Gets biff resource.</summary>
+        /// <param name="biffPath">The biff path value.</param>
+        /// <param name="resourceID">The resource id value.</param>
+        /// <returns>The value of <c>archive.GetResourceByID( resourceID)</c>.</returns>
         public static BIFFVarRsrcEntry getBIFFResource(
             string biffPath,
             int resourceID)
@@ -568,6 +664,13 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Stream Extraction
 
+        /// <summary>Extracts resource.</summary>
+        /// <param name="resourceIndex">The resource index value.</param>
+        /// <param name="destination">The destination used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: destination.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: The destination stream must be writable..</exception>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
+        /// <exception cref="EndOfStreamException">An explicit check fails: The BIF resource is incomplete..</exception>
         public void ExtractResource(
             int resourceIndex,
             Stream destination)
@@ -641,6 +744,9 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Extracts resource by id.</summary>
+        /// <param name="resourceID">The resource id value.</param>
+        /// <param name="destination">The destination used for I/O. Ownership and final position are not yet documented for this overload.</param>
         public void ExtractResourceByID(
             int resourceID,
             Stream destination)
@@ -658,6 +764,12 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region File Extraction
 
+        /// <summary>Extracts resource.</summary>
+        /// <param name="resourceIndex">The resource index value.</param>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced. The default is false.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: An output file path must be specified..</exception>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public void ExtractResource(
             int resourceIndex,
             string outputPath,
@@ -721,6 +833,10 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Extracts resource by id.</summary>
+        /// <param name="resourceID">The resource id value.</param>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced. The default is false.</param>
         public void ExtractResourceByID(
             int resourceID,
             string outputPath,
@@ -740,6 +856,9 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Resource Validation
 
+        /// <summary>Evaluates the IsValidResourceIndex predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="resourceIndex">The resource index value.</param>
+        /// <returns>The value of <c>this.IsOpen &amp;&amp; resourceIndex &gt;= 0 &amp;&amp; resourceIndex &lt; this.VarResCnt</c>.</returns>
         public bool IsValidResourceIndex(
             int resourceIndex)
         {
@@ -748,6 +867,9 @@ namespace Odyssey.Classes.Systems.FileFormats
                    resourceIndex < this.VarResCnt;
         }
 
+        /// <summary>Validates resource index.</summary>
+        /// <param name="resourceIndex">The resource index value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: resourceIndex.</exception>
         private void ValidateResourceIndex(
             int resourceIndex)
         {
@@ -761,6 +883,10 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Validates resource boundary.</summary>
+        /// <param name="resourceOffset">The resource offset value.</param>
+        /// <param name="resourceSize">The resource size value.</param>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private void ValidateResourceBoundary(
             int resourceOffset,
             int resourceSize)
@@ -789,6 +915,12 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Binary Utilities
 
+        /// <summary>Reads exact bytes.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="count">The count value.</param>
+        /// <returns>The value of <c>data</c>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: count.</exception>
+        /// <exception cref="EndOfStreamException">An explicit check fails: Unexpected end of BIF archive..</exception>
         private static byte[] ReadExactBytes(
             Stream stream,
             int count)
@@ -822,6 +954,10 @@ namespace Odyssey.Classes.Systems.FileFormats
             return data;
         }
 
+        /// <summary>Reads int32.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <param name="offset">The offset value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static int ReadInt32(
             byte[] data,
             int offset)
@@ -837,6 +973,8 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region State Management
 
+        /// <summary>Checks open.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No BIF archive is currently open..</exception>
         private void EnsureOpen()
         {
             this.ThrowIfDisposed();
@@ -848,6 +986,8 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Performs the throw if disposed operation.</summary>
+        /// <exception cref="ObjectDisposedException">An explicit check fails: BIFFArchive.</exception>
         private void ThrowIfDisposed()
         {
             if (this.m_Disposed)
@@ -857,6 +997,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Closes archive.</summary>
         private void CloseArchive()
         {
             try
@@ -889,6 +1030,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Closes the current object.</summary>
         public void Close()
         {
             lock (this.m_SyncRoot)
@@ -897,6 +1039,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Releases this object's resources and updates its disposed state.</summary>
         public void Dispose()
         {
             lock (this.m_SyncRoot)
@@ -922,35 +1065,48 @@ namespace Odyssey.Classes.Systems.FileFormats
         #endregion
     }
 
+    /// <summary>Provides biff entry functionality in the Odyssey.Classes.Systems.FileFormats namespace.</summary>
     [Serializable]
     public class BIFFEntry
     {
         #region Constants
 
+        /// <summary>Stores the entry size.</summary>
         public const int EntrySize = 12;
 
         #endregion
 
         #region Fields
 
+        /// <summary>Stores the index.</summary>
         public int index;
 
+        /// <summary>Stores the filelength.</summary>
         public int filelength;
 
+        /// <summary>Stores the stringoffset.</summary>
         public int stringoffset;
 
+        /// <summary>Stores the stringlength.</summary>
         public int stringlength;
 
+        /// <summary>Stores the location.</summary>
         public int location;
 
+        /// <summary>Stores the filename.</summary>
         public string filename;
 
+        /// <summary>Stores the bi fname.</summary>
         public string BIFname;
 
         #endregion
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>BIFFEntry</c>.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="fs">The fs used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="offset">The offset value.</param>
         public BIFFEntry(
             int index,
             FileStream fs,
@@ -959,6 +1115,10 @@ namespace Odyssey.Classes.Systems.FileFormats
         {
         }
 
+        /// <summary>Initializes a new instance of <c>BIFFEntry</c>.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="ms">The ms value.</param>
+        /// <param name="offset">The offset value.</param>
         public BIFFEntry(
             int index,
             MemoryStream ms,
@@ -967,6 +1127,11 @@ namespace Odyssey.Classes.Systems.FileFormats
         {
         }
 
+        /// <summary>Initializes a new instance of <c>BIFFEntry</c>.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="data">The data bytes.</param>
+        /// <param name="offset">The offset value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: data.</exception>
         public BIFFEntry(
             int index,
             byte[] data,
@@ -987,6 +1152,10 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Initializes a new instance of <c>BIFFEntry</c>.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="offset">The offset value.</param>
         public BIFFEntry(
             int index,
             Stream stream,
@@ -1002,6 +1171,7 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Properties
 
+        /// <summary>Gets the index.</summary>
         public int Index
         {
             get
@@ -1010,6 +1180,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets the file length.</summary>
         public long FileLength
         {
             get
@@ -1019,6 +1190,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets the filename.</summary>
         public string Filename
         {
             get
@@ -1027,6 +1199,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets the archive name.</summary>
         public string ArchiveName
         {
             get
@@ -1035,6 +1208,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets the location.</summary>
         public int Location
         {
             get
@@ -1047,6 +1221,14 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Binary Parsing
 
+        /// <summary>Reads entry.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="offset">The offset value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: stream.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: stream.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: index; offset.</exception>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private void ReadEntry(
             int index,
             Stream stream,
@@ -1148,6 +1330,9 @@ namespace Odyssey.Classes.Systems.FileFormats
                     this.filename);
         }
 
+        /// <summary>Validates filename boundary.</summary>
+        /// <param name="streamLength">The stream length value.</param>
+        /// <exception cref="InvalidDataException">An explicit check fails: The BIF filename offset is invalid.; The BIF filename length is invalid..</exception>
         private void ValidateFilenameBoundary(
             long streamLength)
         {
@@ -1179,6 +1364,10 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Filename Management
 
+        /// <summary>Normalizes filename.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The value of <c>value</c>.</returns>
+        /// <exception cref="InvalidDataException">An explicit check fails: The BIF archive filename is empty.; The BIF archive filename is invalid..</exception>
         private static string NormalizeFilename(
             string value)
         {
@@ -1210,6 +1399,9 @@ namespace Odyssey.Classes.Systems.FileFormats
             return value;
         }
 
+        /// <summary>Gets archive name.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string GetArchiveName(
             string value)
         {
@@ -1239,6 +1431,11 @@ namespace Odyssey.Classes.Systems.FileFormats
             return value;
         }
 
+        /// <summary>Gets full path.</summary>
+        /// <param name="gameDirectory">The root directory of the selected game installation.</param>
+        /// <returns>The value of <c>archivePath</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: A game directory must be specified..</exception>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         public string GetFullPath(
             string gameDirectory)
         {
@@ -1283,6 +1480,9 @@ namespace Odyssey.Classes.Systems.FileFormats
             return archivePath;
         }
 
+        /// <summary>Performs the archive exists operation.</summary>
+        /// <param name="gameDirectory">The root directory of the selected game installation.</param>
+        /// <returns>The value of <c>File.Exists( this.GetFullPath(gameDirectory))</c>.</returns>
         public bool ArchiveExists(
             string gameDirectory)
         {
@@ -1290,6 +1490,9 @@ namespace Odyssey.Classes.Systems.FileFormats
                 this.GetFullPath(gameDirectory));
         }
 
+        /// <summary>Validates archive length.</summary>
+        /// <param name="gameDirectory">The root directory of the selected game installation.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool ValidateArchiveLength(
             string gameDirectory)
         {
@@ -1312,6 +1515,11 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Binary Utilities
 
+        /// <summary>Reads exact bytes.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="count">The count value.</param>
+        /// <returns>The value of <c>data</c>.</returns>
+        /// <exception cref="EndOfStreamException">An explicit check fails: Unexpected end of KEY file..</exception>
         private static byte[] ReadExactBytes(
             Stream stream,
             int count)
@@ -1340,6 +1548,10 @@ namespace Odyssey.Classes.Systems.FileFormats
             return data;
         }
 
+        /// <summary>Reads int32.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <param name="offset">The offset value.</param>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static int ReadInt32(
             byte[] data,
             int offset)
@@ -1351,6 +1563,10 @@ namespace Odyssey.Classes.Systems.FileFormats
                 (data[offset + 3] << 24);
         }
 
+        /// <summary>Reads u int16.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <param name="offset">The offset value.</param>
+        /// <returns>The value of <c>data[offset] | (data[offset + 1] &lt;&lt; 8)</c>.</returns>
         private static int ReadUInt16(
             byte[] data,
             int offset)
@@ -1364,6 +1580,8 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Overrides
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>this.filename ?? string.Empty</c>.</returns>
         public override string ToString()
         {
             return this.filename ??
@@ -1373,21 +1591,27 @@ namespace Odyssey.Classes.Systems.FileFormats
         #endregion
     }
 
+    /// <summary>Provides biff var rsrc entry functionality in the Odyssey.Classes.Systems.FileFormats namespace.</summary>
     [Serializable]
     public class BIFFVarRsrcEntry
     {
         #region Fields
 
+        /// <summary>Stores the data.</summary>
         public byte[] data;
 
         #endregion
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>BIFFVarRsrcEntry</c>.</summary>
         public BIFFVarRsrcEntry()
         {
         }
 
+        /// <summary>Initializes a new instance of <c>BIFFVarRsrcEntry</c>.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: data.</exception>
         public BIFFVarRsrcEntry(byte[] data)
         {
             if (data == null)
@@ -1403,6 +1627,7 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Properties
 
+        /// <summary>Gets the length.</summary>
         public int Length
         {
             get
@@ -1413,6 +1638,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets the long length.</summary>
         public long LongLength
         {
             get
@@ -1423,6 +1649,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets whether this object has data.</summary>
         public bool HasData
         {
             get
@@ -1432,6 +1659,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets whether the empty condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsEmpty
         {
             get
@@ -1444,6 +1672,8 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Methods
 
+        /// <summary>Gets data copy.</summary>
+        /// <returns>The resulting <c>byte[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public byte[] GetDataCopy()
         {
             if (this.data == null)
@@ -1454,6 +1684,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             return (byte[])this.data.Clone();
         }
 
+        /// <summary>Clears the current object.</summary>
         public void Clear()
         {
             this.data = null;
@@ -1462,34 +1693,47 @@ namespace Odyssey.Classes.Systems.FileFormats
         #endregion
     }
 
+    /// <summary>Provides biff var rsrc entry info functionality in the Odyssey.Classes.Systems.FileFormats namespace.</summary>
     [Serializable]
     public class BIFFVarRsrcEntryInfo
     {
         #region Constants
 
+        /// <summary>Stores the entry size.</summary>
         public const int EntrySize = 16;
 
+        /// <summary>Stores the resource index mask.</summary>
         private const uint ResourceIndexMask =
             0x000FFFFF;
 
+        /// <summary>Stores the bif index shift.</summary>
         private const int BifIndexShift = 20;
 
         #endregion
 
         #region Fields
 
+        /// <summary>Stores the res id.</summary>
         public int ResID;
 
+        /// <summary>Stores the offset.</summary>
         public int Offset;
 
+        /// <summary>Stores the file size.</summary>
         public int FileSize;
 
+        /// <summary>Stores the resource type.</summary>
         public int ResourceType;
 
         #endregion
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>BIFFVarRsrcEntryInfo</c>.</summary>
+        /// <param name="ResID">The res id value.</param>
+        /// <param name="Offset">The offset value.</param>
+        /// <param name="FileSize">The file size value.</param>
+        /// <param name="ResourceType">The resource type value.</param>
         public BIFFVarRsrcEntryInfo(
             int ResID,
             int Offset,
@@ -1509,6 +1753,7 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Properties
 
+        /// <summary>Gets the bif index.</summary>
         public int BifIndex
         {
             get
@@ -1519,6 +1764,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets the resource index.</summary>
         public int ResourceIndex
         {
             get
@@ -1529,6 +1775,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets the unsigned resource id.</summary>
         public uint UnsignedResourceID
         {
             get
@@ -1538,6 +1785,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets the data offset.</summary>
         public long DataOffset
         {
             get
@@ -1547,6 +1795,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets the data length.</summary>
         public long DataLength
         {
             get
@@ -1556,6 +1805,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets the end offset.</summary>
         public long EndOffset
         {
             get
@@ -1565,6 +1815,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets the extension.</summary>
         public string Extension
         {
             get
@@ -1574,6 +1825,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets whether the empty condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsEmpty
         {
             get
@@ -1582,6 +1834,7 @@ namespace Odyssey.Classes.Systems.FileFormats
             }
         }
 
+        /// <summary>Gets whether the known resource type condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsKnownResourceType
         {
             get
@@ -1596,6 +1849,9 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Validation
 
+        /// <summary>Evaluates the IsWithinArchive predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="archiveLength">The archive length value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool IsWithinArchive(
             long archiveLength)
         {
@@ -1612,6 +1868,8 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Binary Serialization
 
+        /// <summary>Performs the to byte array operation.</summary>
+        /// <returns>The value of <c>data</c>.</returns>
         public byte[] ToByteArray()
         {
             byte[] data = new byte[EntrySize];
@@ -1639,6 +1897,10 @@ namespace Odyssey.Classes.Systems.FileFormats
             return data;
         }
 
+        /// <summary>Writes int32.</summary>
+        /// <param name="data">The data bytes.</param>
+        /// <param name="offset">The offset value.</param>
+        /// <param name="value">The value value.</param>
         private static void WriteInt32(
             byte[] data,
             int offset,
@@ -1664,6 +1926,8 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         #region Overrides
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public override string ToString()
         {
             return string.Format(

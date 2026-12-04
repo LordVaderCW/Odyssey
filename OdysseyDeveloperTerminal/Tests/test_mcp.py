@@ -1,3 +1,6 @@
+# Copyright (C) 2026 LordVaderCW
+# SPDX-License-Identifier: GPL-3.0-only
+# Licensed under GNU GPL version 3 only; see LICENSE. No warranty.
 """Run with Python 3: python Tests/test_mcp.py [path-to-terminal.exe]."""
 import asyncio
 import json
@@ -13,6 +16,7 @@ sys.argv = sys.argv[:1]
 
 
 class Connection:
+    # Initializes the test connection and its output-reader threads.
     def __init__(self):
         self.process = subprocess.Popen([str(EXE), "--mcp"], stdin=subprocess.PIPE,
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", bufsize=1)
@@ -24,21 +28,25 @@ class Connection:
         self.error_reader.start()
         self.serial = 0
 
+    # Test helper: read. Detailed edge-case contracts are not yet documented.
     def read(self):
         for line in self.process.stdout:
             self.lines.put(line)
         self.lines.put(None)
 
+    # Test helper: send. Detailed edge-case contracts are not yet documented.
     def send(self, message):
         self.process.stdin.write(message + "\n")
         self.process.stdin.flush()
 
+    # Test helper: receive. Detailed edge-case contracts are not yet documented.
     def receive(self):
         line = self.lines.get(timeout=30)
         if line is None:
             raise AssertionError("MCP server exited unexpectedly: " + "".join(self.errors))
         return json.loads(line)
 
+    # Test helper: request. Detailed edge-case contracts are not yet documented.
     def request(self, method, params=None):
         self.serial += 1
         self.send(json.dumps(dict(jsonrpc="2.0", id=self.serial, method=method, params=params or {})))
@@ -46,15 +54,18 @@ class Connection:
         assert response["id"] == self.serial, response
         return response
 
+    # Negotiates the test MCP connection and sends the initialized notification.
     def initialize(self, version="2025-11-25"):
         result = self.request("initialize", dict(protocolVersion=version, capabilities={},
             clientInfo=dict(name="odyssey-tests", version="1.0")))
         self.send(json.dumps(dict(jsonrpc="2.0", method="notifications/initialized")))
         return result
 
+    # Test helper: call. Detailed edge-case contracts are not yet documented.
     def call(self, command):
         return self.request("tools/call", dict(name="terminal_execute", arguments=dict(command=command)))["result"]
 
+    # Closes the child input and waits for clean shutdown, terminating a hung test host.
     def close(self):
         try:
             self.process.stdin.close()
@@ -72,10 +83,12 @@ class Connection:
 
 
 class McpTests(unittest.TestCase):
+    # Creates an isolated test connection and registers cleanup.
     def setUp(self):
         self.c = Connection()
         self.addCleanup(self.c.close)
 
+    # Test helper: test lifecycle and discovery. Detailed edge-case contracts are not yet documented.
     def test_lifecycle_and_discovery(self):
         self.assertEqual(self.c.request("tools/list")["error"]["code"], -32002)
         self.assertEqual(self.c.initialize()["result"]["protocolVersion"], "2025-11-25")
@@ -84,12 +97,15 @@ class McpTests(unittest.TestCase):
         self.assertEqual(self.c.request("ping")["result"], {})
         self.assertEqual(self.c.request("unknown")["error"]["code"], -32601)
 
+    # Test helper: test version negotiation. Detailed edge-case contracts are not yet documented.
     def test_version_negotiation(self):
         self.assertEqual(self.c.initialize("2025-06-18")["result"]["protocolVersion"], "2025-06-18")
 
+    # Test helper: test unknown version offers supported version. Detailed edge-case contracts are not yet documented.
     def test_unknown_version_offers_supported_version(self):
         self.assertEqual(self.c.initialize("2099-01-01")["result"]["protocolVersion"], "2025-11-25")
 
+    # Test helper: test state errors and reset. Detailed edge-case contracts are not yet documented.
     def test_state_errors_and_reset(self):
         self.c.initialize()
         self.assertFalse(self.c.call("demo table")["isError"])
@@ -105,6 +121,7 @@ class McpTests(unittest.TestCase):
         self.c.request("tools/call", dict(name="terminal_reset", arguments={}))
         self.assertTrue(self.c.call("2da get 0 label")["isError"])
 
+    # Test helper: test json and argument errors recover. Detailed edge-case contracts are not yet documented.
     def test_json_and_argument_errors_recover(self):
         self.c.send("{")
         self.assertEqual(self.c.receive()["error"]["code"], -32700)
@@ -118,6 +135,7 @@ class McpTests(unittest.TestCase):
             self.assertEqual(self.c.request("tools/call", dict(name="terminal_execute", arguments=arguments))["error"]["code"], -32602)
         self.assertFalse(self.c.call("version")["isError"])
 
+    # Test helper: test notifications do not execute or reply. Detailed edge-case contracts are not yet documented.
     def test_notifications_do_not_execute_or_reply(self):
         self.c.initialize()
         self.c.send(json.dumps(dict(jsonrpc="2.0", method="tools/call",
@@ -125,6 +143,7 @@ class McpTests(unittest.TestCase):
         self.c.send(json.dumps(dict(jsonrpc="2.0", method="notifications/cancelled", params=dict(requestId=123))))
         self.assertTrue(self.c.call("2da show")["isError"])
 
+    # Test helper: test scripts unicode stderr and output limit. Detailed edge-case contracts are not yet documented.
     def test_scripts_unicode_stderr_and_output_limit(self):
         self.c.initialize()
         result = self.c.call('sdk eval \'Console.WriteLine("Café Ω {braces}"); Console.Error.WriteLine("Diagnostic"); Console.WriteLine(Console.ReadLine() == null);\'')
@@ -140,6 +159,7 @@ class McpTests(unittest.TestCase):
         self.assertTrue(self.c.call("sdk eval 'this is invalid C#'")["isError"])
         self.assertFalse(self.c.call("version")["isError"])
 
+    # Test helper: test official python client. Detailed edge-case contracts are not yet documented.
     def test_official_python_client(self):
         try:
             from mcp import ClientSession, StdioServerParameters
@@ -147,6 +167,7 @@ class McpTests(unittest.TestCase):
         except ImportError:
             self.skipTest("Install the official mcp Python package for client compatibility testing")
 
+        # Test helper: verify. Detailed edge-case contracts are not yet documented.
         async def verify():
             async with stdio_client(StdioServerParameters(command=str(EXE), args=["--mcp"])) as (read, write):
                 async with ClientSession(read, write) as client:

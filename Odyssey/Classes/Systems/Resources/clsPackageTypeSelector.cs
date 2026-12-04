@@ -1,20 +1,32 @@
-﻿using System;
+// Odyssey SDK: clsPackageTypeSelector.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections.Generic;
 
 namespace Odyssey.Classes.Systems.Resources
 {
+    /// <summary>Provides package type selector functionality in the Odyssey.Classes.Systems.Resources namespace.</summary>
     public sealed class clsPackageTypeSelector
     {
         #region Backing Fields
 
+        /// <summary>Stores the package types.</summary>
         private readonly HashSet<string> _packageTypes;
 
+        /// <summary>Stores the package type.</summary>
         private string _packageType;
 
         #endregion
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>clsPackageTypeSelector</c>.</summary>
         public clsPackageTypeSelector()
         {
             _packageTypes = new HashSet<string>(
@@ -28,6 +40,8 @@ namespace Odyssey.Classes.Systems.Resources
             _packageType = String.Empty;
         }
 
+        /// <summary>Initializes a new instance of <c>clsPackageTypeSelector</c>.</summary>
+        /// <param name="packageType">The package type value.</param>
         public clsPackageTypeSelector(string packageType)
             : this()
         {
@@ -38,11 +52,13 @@ namespace Odyssey.Classes.Systems.Resources
 
         #region Public Properties
 
+        /// <summary>Gets the package type.</summary>
         public string PackageType
         {
             get { return _packageType; }
         }
 
+        /// <summary>Gets whether this object has selection.</summary>
         public bool HasSelection
         {
             get
@@ -51,6 +67,7 @@ namespace Odyssey.Classes.Systems.Resources
             }
         }
 
+        /// <summary>Gets the file extension.</summary>
         public string FileExtension
         {
             get
@@ -61,6 +78,7 @@ namespace Odyssey.Classes.Systems.Resources
             }
         }
 
+        /// <summary>Gets the archive signature.</summary>
         public string ArchiveSignature
         {
             get
@@ -71,6 +89,7 @@ namespace Odyssey.Classes.Systems.Resources
             }
         }
 
+        /// <summary>Gets the available package types.</summary>
         public string[] AvailablePackageTypes
         {
             get
@@ -92,6 +111,9 @@ namespace Odyssey.Classes.Systems.Resources
 
         #region Public Methods
 
+        /// <summary>Selects package type.</summary>
+        /// <param name="packageType">The package type value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: packageType.</exception>
         public void SelectPackageType(string packageType)
         {
             packageType = NormalisePackageType(packageType);
@@ -106,6 +128,9 @@ namespace Odyssey.Classes.Systems.Resources
             _packageType = packageType;
         }
 
+        /// <summary>Attempts to select package type.</summary>
+        /// <param name="packageType">The package type value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TrySelectPackageType(string packageType)
         {
             if (!IsSupportedPackageType(packageType))
@@ -118,6 +143,9 @@ namespace Odyssey.Classes.Systems.Resources
             return true;
         }
 
+        /// <summary>Evaluates the IsSupportedPackageType predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="packageType">The package type value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool IsSupportedPackageType(string packageType)
         {
             if (String.IsNullOrWhiteSpace(packageType))
@@ -129,6 +157,9 @@ namespace Odyssey.Classes.Systems.Resources
                 NormalisePackageType(packageType));
         }
 
+        /// <summary>Registers package type.</summary>
+        /// <param name="packageType">The package type value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: Package types must contain three characters.; Package types must contain ASCII letters..</exception>
         public void RegisterPackageType(string packageType)
         {
             packageType = NormalisePackageType(packageType);
@@ -153,11 +184,15 @@ namespace Odyssey.Classes.Systems.Resources
             _packageTypes.Add(packageType);
         }
 
+        /// <summary>Clears selection.</summary>
         public void ClearSelection()
         {
             _packageType = String.Empty;
         }
 
+        /// <summary>Gets required package type.</summary>
+        /// <returns>The value of <c>_packageType</c>.</returns>
+        /// <exception cref="InvalidOperationException">An explicit check fails: A package type has not been selected..</exception>
         public string GetRequiredPackageType()
         {
             if (!HasSelection)
@@ -169,6 +204,8 @@ namespace Odyssey.Classes.Systems.Resources
             return _packageType;
         }
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>_packageType</c>.</returns>
         public override string ToString()
         {
             return _packageType;
@@ -178,6 +215,10 @@ namespace Odyssey.Classes.Systems.Resources
 
         #region Internal Methods
 
+        /// <summary>Performs the normalise package type operation.</summary>
+        /// <param name="packageType">The package type value.</param>
+        /// <returns>The value of <c>packageType.Trim() .TrimStart(&apos;.&apos;) .ToUpperInvariant()</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: A package type is required..</exception>
         private static string NormalisePackageType(
             string packageType)
         {

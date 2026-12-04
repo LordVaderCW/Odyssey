@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsMDLPreview.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -11,14 +19,20 @@ using Odyssey.Classes.Systems.FileFormats;
 
 namespace Odyssey.Classes.Systems.ModelSystem.Preview
 {
+    /// <summary>Provides mdl preview functionality in the Odyssey.Classes.Systems.ModelSystem.Preview namespace.</summary>
     public sealed class clsMDLPreview : IDisposable
     {
+        /// <summary>Stores the resource type2 da.</summary>
         public const int ResourceType2DA = 2017;
+        /// <summary>Stores the resource type ssf.</summary>
         public const int ResourceTypeSSF = 2060;
 
+        /// <summary>Stores the kotor version.</summary>
         public const int KotorVersion = 0;
+        /// <summary>Stores the kotor2 version.</summary>
         public const int Kotor2Version = 1;
 
+        /// <summary>Stores the sound labels.</summary>
         private static readonly string[] SoundLabels =
         {
             "Battlecry 1",
@@ -56,66 +70,100 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             "Poisoned"
         };
 
+        /// <summary>Stores the audio tables.</summary>
         private readonly Dictionary<string, cls2DA>
             _audioTables;
 
+        /// <summary>Stores the audio groups.</summary>
         private readonly List<ModelAudioGroup>
             _audioGroups;
 
+        /// <summary>Stores the audio events.</summary>
         private readonly List<ModelAudioEvent>
             _audioEvents;
 
+        /// <summary>Stores the preview controller.</summary>
         private IModelPreviewController
             _previewController;
 
+        /// <summary>Stores the sound player.</summary>
         private IModelPreviewSoundPlayer
             _soundPlayer;
 
+        /// <summary>Stores the audio reader.</summary>
         private Func<string, int, byte[]>
             _audioReader;
 
+        /// <summary>Stores the soundset reader.</summary>
         private Func<string, byte[]>
             _soundsetReader;
 
+        /// <summary>Stores the tlk string reader.</summary>
         private Func<int, string>
             _tlkStringReader;
 
+        /// <summary>Stores the tlk sound reader.</summary>
         private Func<int, string>
             _tlkSoundReader;
 
+        /// <summary>Stores the model directory.</summary>
         private string _modelDirectory;
+        /// <summary>Stores the model name.</summary>
         private string _modelName;
+        /// <summary>Stores the status.</summary>
         private string _status;
 
+        /// <summary>Stores the sound game.</summary>
         private int _soundGame;
 
+        /// <summary>Stores the selected group index.</summary>
         private int _selectedGroupIndex;
+        /// <summary>Stores the selected sound index.</summary>
         private int _selectedSoundIndex;
 
+        /// <summary>Stores the audio category.</summary>
         private ModelAudioCategory _audioCategory;
 
+        /// <summary>Stores the sound paused.</summary>
         private bool _soundPaused;
+        /// <summary>Stores the sound playing.</summary>
         private bool _soundPlaying;
+        /// <summary>Stores the sound with clip.</summary>
         private bool _soundWithClip;
+        /// <summary>Stores the sound loop.</summary>
         private bool _soundLoop;
 
+        /// <summary>Stores the is loading.</summary>
         private bool _isLoading;
+        /// <summary>Stores the has model.</summary>
         private bool _hasModel;
+        /// <summary>Stores the disposed.</summary>
         private bool _disposed;
+        /// <summary>Stores the owns sound player.</summary>
         private bool _ownsSoundPlayer;
 
+        /// <summary>Stores the close task.</summary>
         private Task _closeTask;
 
+        /// <summary>Notifies subscribers about the send to max.</summary>
         public event Action<bool> SendToMax;
 
+        /// <summary>Notifies subscribers about the status changed.</summary>
         public event EventHandler StatusChanged;
+        /// <summary>Notifies subscribers about the audio category changed.</summary>
         public event EventHandler AudioCategoryChanged;
+        /// <summary>Notifies subscribers about the audio groups changed.</summary>
         public event EventHandler AudioGroupsChanged;
+        /// <summary>Notifies subscribers about the audio selection changed.</summary>
         public event EventHandler AudioSelectionChanged;
+        /// <summary>Notifies subscribers about the sound playback changed.</summary>
         public event EventHandler SoundPlaybackChanged;
+        /// <summary>Notifies subscribers about the model changed.</summary>
         public event EventHandler ModelChanged;
+        /// <summary>Notifies subscribers about the loading changed.</summary>
         public event EventHandler LoadingChanged;
 
+        /// <summary>Initializes a new instance of <c>clsMDLPreview</c>.</summary>
         public clsMDLPreview()
         {
             _audioTables =
@@ -141,6 +189,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
                 ModelAudioCategory.CreatureSoundsets;
         }
 
+        /// <summary>Initializes a new instance of <c>clsMDLPreview</c>.</summary>
+        /// <param name="directory">The directory value.</param>
+        /// <param name="modelName">The model name value.</param>
         public clsMDLPreview(
             string directory,
             string modelName)
@@ -149,6 +200,8 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             ReplaceModel(directory, modelName);
         }
 
+        /// <summary>Initializes a new instance of <c>clsMDLPreview</c>.</summary>
+        /// <param name="controller">The controller value.</param>
         public clsMDLPreview(
             IModelPreviewController controller)
             : this()
@@ -156,6 +209,10 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             SetPreviewController(controller);
         }
 
+        /// <summary>Initializes a new instance of <c>clsMDLPreview</c>.</summary>
+        /// <param name="directory">The directory value.</param>
+        /// <param name="modelName">The model name value.</param>
+        /// <param name="controller">The controller value.</param>
         public clsMDLPreview(
             string directory,
             string modelName,
@@ -165,36 +222,43 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             ReplaceModel(directory, modelName);
         }
 
+        /// <summary>Gets the model directory.</summary>
         public string ModelDirectory
         {
             get { return _modelDirectory; }
         }
 
+        /// <summary>Gets the model name.</summary>
         public string ModelName
         {
             get { return _modelName; }
         }
 
+        /// <summary>Gets the status.</summary>
         public string Status
         {
             get { return _status; }
         }
 
+        /// <summary>Gets whether this object has model.</summary>
         public bool HasModel
         {
             get { return _hasModel; }
         }
 
+        /// <summary>Gets whether the loading condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsLoading
         {
             get { return _isLoading; }
         }
 
+        /// <summary>Gets whether the disposed condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsDisposed
         {
             get { return _disposed; }
         }
 
+        /// <summary>Gets whether the closing condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsClosing
         {
             get
@@ -204,6 +268,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             }
         }
 
+        /// <summary>Gets whether the close ready condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsCloseReady
         {
             get
@@ -214,21 +279,25 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             }
         }
 
+        /// <summary>Gets whether this object has preview controller.</summary>
         public bool HasPreviewController
         {
             get { return _previewController != null; }
         }
 
+        /// <summary>Gets whether this object has sound player.</summary>
         public bool HasSoundPlayer
         {
             get { return _soundPlayer != null; }
         }
 
+        /// <summary>Gets whether this object has audio reader.</summary>
         public bool HasAudioReader
         {
             get { return _audioReader != null; }
         }
 
+        /// <summary>Gets the can send to max.</summary>
         public bool CanSendToMax
         {
             get
@@ -241,6 +310,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             }
         }
 
+        /// <summary>Gets whether the audio enabled condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsAudioEnabled
         {
             get
@@ -251,21 +321,25 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             }
         }
 
+        /// <summary>Gets the kotor version index.</summary>
         public int KotorVersionIndex
         {
             get { return _soundGame; }
         }
 
+        /// <summary>Gets whether the kotor1 condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsKotor1
         {
             get { return _soundGame == KotorVersion; }
         }
 
+        /// <summary>Gets whether the kotor2 condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsKotor2
         {
             get { return _soundGame == Kotor2Version; }
         }
 
+        /// <summary>Gets or sets the audio category.</summary>
         public ModelAudioCategory AudioCategory
         {
             get { return _audioCategory; }
@@ -273,6 +347,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             set { SelectAudioCategory(value); }
         }
 
+        /// <summary>Gets or sets the sound with clip.</summary>
         public bool SoundWithClip
         {
             get { return _soundWithClip; }
@@ -292,6 +367,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             }
         }
 
+        /// <summary>Gets or sets the sound loop.</summary>
         public bool SoundLoop
         {
             get { return _soundLoop; }
@@ -307,11 +383,13 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             }
         }
 
+        /// <summary>Gets the can loop sound.</summary>
         public bool CanLoopSound
         {
             get { return !_soundWithClip; }
         }
 
+        /// <summary>Gets whether the sound playing condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsSoundPlaying
         {
             get
@@ -320,26 +398,31 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             }
         }
 
+        /// <summary>Gets whether the sound paused condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsSoundPaused
         {
             get { return _soundPaused; }
         }
 
+        /// <summary>Gets the audio group count.</summary>
         public int AudioGroupCount
         {
             get { return _audioGroups.Count; }
         }
 
+        /// <summary>Gets the audio event count.</summary>
         public int AudioEventCount
         {
             get { return _audioEvents.Count; }
         }
 
+        /// <summary>Gets the cached audio table count.</summary>
         public int CachedAudioTableCount
         {
             get { return _audioTables.Count; }
         }
 
+        /// <summary>Gets or sets the selected group index.</summary>
         public int SelectedGroupIndex
         {
             get { return _selectedGroupIndex; }
@@ -347,6 +430,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             set { SelectAudioGroup(value); }
         }
 
+        /// <summary>Gets or sets the selected sound index.</summary>
         public int SelectedSoundIndex
         {
             get { return _selectedSoundIndex; }
@@ -354,6 +438,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             set { SelectAudioEvent(value); }
         }
 
+        /// <summary>Gets the selected audio group.</summary>
         public ModelAudioGroup SelectedAudioGroup
         {
             get
@@ -369,6 +454,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             }
         }
 
+        /// <summary>Gets the selected audio event.</summary>
         public ModelAudioEvent SelectedAudioEvent
         {
             get
@@ -384,6 +470,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             }
         }
 
+        /// <summary>Gets the can play sound.</summary>
         public bool CanPlaySound
         {
             get
@@ -398,6 +485,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             }
         }
 
+        /// <summary>Checks usable.</summary>
+        /// <exception cref="ObjectDisposedException">An explicit check fails: clsMDLPreview.</exception>
+        /// <exception cref="InvalidOperationException">An explicit check fails: The preview is closing or closed..</exception>
         private void EnsureUsable()
         {
             if (_disposed)
@@ -413,6 +503,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             }
         }
 
+        /// <summary>Validates game.</summary>
+        /// <param name="game">The game value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: game.</exception>
         private static void ValidateGame(int game)
         {
             if (game != KotorVersion &&
@@ -423,6 +516,8 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             }
         }
 
+        /// <summary>Performs the raise event operation.</summary>
+        /// <param name="handler">The handler value.</param>
         private void RaiseEvent(EventHandler handler)
         {
             if (handler != null)
@@ -431,6 +526,8 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             }
         }
 
+        /// <summary>Sets status.</summary>
+        /// <param name="status">The status value.</param>
         private void SetStatus(string status)
         {
             _status = status ?? String.Empty;
@@ -438,6 +535,8 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             RaiseEvent(StatusChanged);
         }
 
+        /// <summary>Sets preview controller.</summary>
+        /// <param name="controller">The controller value.</param>
         public void SetPreviewController(
             IModelPreviewController controller)
         {
@@ -458,12 +557,17 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             }
         }
 
+        /// <summary>Sets sound player.</summary>
+        /// <param name="player">The player value.</param>
         public void SetSoundPlayer(
             IModelPreviewSoundPlayer player)
         {
             SetSoundPlayer(player, false);
         }
 
+        /// <summary>Sets sound player.</summary>
+        /// <param name="player">The player value.</param>
+        /// <param name="ownsPlayer">The owns player value.</param>
         public void SetSoundPlayer(
             IModelPreviewSoundPlayer player,
             bool ownsPlayer)
@@ -484,6 +588,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             _ownsSoundPlayer = ownsPlayer;
         }
 
+        /// <summary>Configures talk table readers.</summary>
+        /// <param name="stringReader">The string reader callback.</param>
+        /// <param name="soundReader">The sound reader callback.</param>
         public void ConfigureTalkTableReaders(
             Func<int, string> stringReader,
             Func<int, string> soundReader)
@@ -494,6 +601,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             _tlkSoundReader = soundReader;
         }
 
+        /// <summary>Evaluates the IsValidAudioName predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The value of <c>value != null &amp;&amp; Regex.IsMatch( value, @"&#92;A[a-zA-Z0-9_-]{1,64}&#92;z")</c>.</returns>
         public static bool IsValidAudioName(
             string value)
         {
@@ -503,11 +613,16 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
                     @"\A[a-zA-Z0-9_-]{1,64}\z");
         }
 
+        /// <summary>Gets soundset labels.</summary>
+        /// <returns>The value of <c>(string[])SoundLabels.Clone()</c>.</returns>
         public static string[] GetSoundsetLabels()
         {
             return (string[])SoundLabels.Clone();
         }
 
+        /// <summary>Performs the audio table operation.</summary>
+        /// <param name="name">The name value.</param>
+        /// <returns>The resulting <c>cls2DA</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private cls2DA AudioTable(string name)
         {
             cls2DA table;
@@ -536,6 +651,10 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             return table;
         }
 
+        /// <summary>Finds column.</summary>
+        /// <param name="table">The table value.</param>
+        /// <param name="column">The column value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string FindColumn(
             cls2DA table,
             string column)
@@ -556,6 +675,11 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
                 });
         }
 
+        /// <summary>Performs the cell operation.</summary>
+        /// <param name="table">The table value.</param>
+        /// <param name="row">The row value.</param>
+        /// <param name="column">The column value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string Cell(
             cls2DA table,
             int row,
@@ -581,6 +705,11 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
                 actualColumn) ?? String.Empty;
         }
 
+        /// <summary>Performs the model matches operation.</summary>
+        /// <param name="table">The table value.</param>
+        /// <param name="row">The row value.</param>
+        /// <param name="column">The column value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private bool ModelMatches(
             cls2DA table,
             int row,
@@ -593,6 +722,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
                     StringComparison.OrdinalIgnoreCase);
         }
 
+        /// <summary>Gets audio event label.</summary>
+        /// <param name="column">The column value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string GetAudioEventLabel(
             string column)
         {
@@ -644,6 +776,12 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             }
         }
 
+        /// <summary>Adds audio columns.</summary>
+        /// <param name="sounds">The sounds value.</param>
+        /// <param name="table">The table value.</param>
+        /// <param name="row">The row value.</param>
+        /// <param name="columns">The columns value.</param>
+        /// <param name="prefix">The prefix value.</param>
         private void AddAudioColumns(
             List<ModelAudioEvent> sounds,
             cls2DA table,
@@ -668,6 +806,12 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             }
         }
 
+        /// <summary>Adds linked sounds.</summary>
+        /// <param name="sounds">The sounds value.</param>
+        /// <param name="tableName">The table name value.</param>
+        /// <param name="rowLabel">The row label value.</param>
+        /// <param name="columns">The columns value.</param>
+        /// <param name="prefix">The prefix value.</param>
         private void AddLinkedSounds(
             List<ModelAudioEvent> sounds,
             string tableName,
@@ -703,6 +847,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             }
         }
 
+        /// <summary>Clears audio table cache.</summary>
         public void ClearAudioTableCache()
         {
             EnsureUsable();
@@ -710,6 +855,11 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             _audioTables.Clear();
         }
 
+        /// <summary>Configures audio.</summary>
+        /// <param name="game">The game value.</param>
+        /// <param name="modelName">The model name value.</param>
+        /// <param name="reader">The reader callback.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: reader.</exception>
         public void ConfigureAudio(
             int game,
             string modelName,
@@ -751,6 +901,12 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             LoadAudioCategory();
         }
 
+        /// <summary>Configures audio.</summary>
+        /// <param name="game">The game value.</param>
+        /// <param name="modelName">The model name value.</param>
+        /// <param name="reader">The reader callback.</param>
+        /// <param name="tlkStringReader">The tlk string reader callback.</param>
+        /// <param name="tlkSoundReader">The tlk sound reader callback.</param>
         public void ConfigureAudio(
             int game,
             string modelName,
@@ -768,6 +924,8 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
                 reader);
         }
 
+        /// <summary>Performs the detect audio category operation.</summary>
+        /// <returns>The resulting <c>ModelAudioCategory</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public ModelAudioCategory DetectAudioCategory()
         {
             string[][] mappings =
@@ -826,6 +984,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             return ModelAudioCategory.CreatureSoundsets;
         }
 
+        /// <summary>Selects audio category.</summary>
+        /// <param name="category">The category value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: category.</exception>
         public void SelectAudioCategory(
             ModelAudioCategory category)
         {
@@ -844,6 +1005,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             LoadAudioCategory();
         }
 
+        /// <summary>Clears audio selection.</summary>
         private void ClearAudioSelection()
         {
             _audioGroups.Clear();
@@ -853,6 +1015,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             _selectedSoundIndex = -1;
         }
 
+        /// <summary>Loads audio category.</summary>
         public void LoadAudioCategory()
         {
             EnsureUsable();
@@ -961,6 +1124,8 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             RaiseEvent(AudioSelectionChanged);
         }
 
+        /// <summary>Loads object audio groups.</summary>
+        /// <param name="tableName">The table name value.</param>
         private void LoadObjectAudioGroups(
             string tableName)
         {
@@ -1009,6 +1174,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
                 columns);
         }
 
+        /// <summary>Loads item audio groups.</summary>
         private void LoadItemAudioGroups()
         {
             cls2DA table = AudioTable("baseitems");
@@ -1094,6 +1260,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
                 weaponColumns);
         }
 
+        /// <summary>Adds table groups.</summary>
+        /// <param name="tableName">The table name value.</param>
+        /// <param name="columns">The columns value.</param>
         private void AddTableGroups(
             string tableName,
             IEnumerable<string> columns)
@@ -1173,6 +1342,12 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             }
         }
 
+        /// <summary>Configures soundsets.</summary>
+        /// <param name="game">The game value.</param>
+        /// <param name="modelName">The model name value.</param>
+        /// <param name="tableBytes">The table bytes bytes.</param>
+        /// <param name="reader">The reader callback.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: reader.</exception>
         public void ConfigureSoundsets(
             int game,
             string modelName,
@@ -1219,6 +1394,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             RaiseEvent(AudioSelectionChanged);
         }
 
+        /// <summary>Loads soundset groups.</summary>
+        /// <param name="tableBytes">The table bytes bytes.</param>
+        /// <exception cref="InvalidDataException">An explicit check fails: soundset.2da is unavailable.; soundset.2da has no resref column..</exception>
         private void LoadSoundsetGroups(
             byte[] tableBytes)
         {
@@ -1276,6 +1454,8 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             }
         }
 
+        /// <summary>Finds suggested audio group.</summary>
+        /// <returns>The resulting <c>int</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public int FindSuggestedAudioGroup()
         {
             int match = -1;
@@ -1300,6 +1480,8 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             return match;
         }
 
+        /// <summary>Selects suggested audio group.</summary>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool SelectSuggestedAudioGroup()
         {
             int index = FindSuggestedAudioGroup();
@@ -1314,16 +1496,23 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             return true;
         }
 
+        /// <summary>Gets audio groups.</summary>
+        /// <returns>The value of <c>_audioGroups.ToArray()</c>.</returns>
         public ModelAudioGroup[] GetAudioGroups()
         {
             return _audioGroups.ToArray();
         }
 
+        /// <summary>Gets audio events.</summary>
+        /// <returns>The value of <c>_audioEvents.ToArray()</c>.</returns>
         public ModelAudioEvent[] GetAudioEvents()
         {
             return _audioEvents.ToArray();
         }
 
+        /// <summary>Performs the search audio groups operation.</summary>
+        /// <param name="search">The search value.</param>
+        /// <returns>The resulting <c>ModelAudioGroup[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public ModelAudioGroup[] SearchAudioGroups(
             string search)
         {
@@ -1343,6 +1532,8 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
                 }).ToArray();
         }
 
+        /// <summary>Gets available audio events.</summary>
+        /// <returns>The resulting <c>ModelAudioEvent[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public ModelAudioEvent[] GetAvailableAudioEvents()
         {
             return _audioEvents.FindAll(
@@ -1352,6 +1543,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
                 }).ToArray();
         }
 
+        /// <summary>Selects audio group.</summary>
+        /// <param name="index">The index value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: index.</exception>
         public void SelectAudioGroup(int index)
         {
             EnsureUsable();
@@ -1405,6 +1599,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             RaiseEvent(AudioSelectionChanged);
         }
 
+        /// <summary>Selects audio group.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool SelectAudioGroup(string resRef)
         {
             int index = _audioGroups.FindIndex(
@@ -1426,6 +1623,10 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             return true;
         }
 
+        /// <summary>Loads selected soundset.</summary>
+        /// <param name="group">The group value.</param>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No SSF resource reader is configured.; No TLK sound reader is configured..</exception>
+        /// <exception cref="FileNotFoundException">An explicit check fails: Soundset resource not found..</exception>
         private void LoadSelectedSoundset(
             ModelAudioGroup group)
         {
@@ -1457,6 +1658,12 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
                     _tlkSoundReader));
         }
 
+        /// <summary>Reads soundset events.</summary>
+        /// <param name="bytes">The bytes bytes.</param>
+        /// <param name="soundReader">The sound reader callback.</param>
+        /// <returns>The value of <c>result.ToArray()</c>.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: bytes; soundReader.</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: Invalid SSF header.; Truncated SSF sound table..</exception>
         public static ModelAudioEvent[] ReadSoundsetEvents(
             byte[] bytes,
             Func<int, string> soundReader)
@@ -1525,6 +1732,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             return result.ToArray();
         }
 
+        /// <summary>Selects audio event.</summary>
+        /// <param name="index">The index value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: index.</exception>
         public void SelectAudioEvent(int index)
         {
             EnsureUsable();
@@ -1543,6 +1753,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             RaiseEvent(AudioSelectionChanged);
         }
 
+        /// <summary>Selects audio event.</summary>
+        /// <param name="label">The label value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool SelectAudioEvent(string label)
         {
             int index = _audioEvents.FindIndex(
@@ -1564,6 +1777,8 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             return true;
         }
 
+        /// <summary>Performs the play preview sound operation.</summary>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool PlayPreviewSound()
         {
             EnsureUsable();
@@ -1611,6 +1826,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             }
         }
 
+        /// <summary>Stops preview sound.</summary>
         public void StopPreviewSound()
         {
             _soundPaused = false;
@@ -1624,6 +1840,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             RaiseEvent(SoundPlaybackChanged);
         }
 
+        /// <summary>Performs the pause preview sound operation.</summary>
         public void PausePreviewSound()
         {
             EnsureUsable();
@@ -1642,6 +1859,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             RaiseEvent(SoundPlaybackChanged);
         }
 
+        /// <summary>Performs the resume preview sound operation.</summary>
         public void ResumePreviewSound()
         {
             EnsureUsable();
@@ -1659,6 +1877,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             RaiseEvent(SoundPlaybackChanged);
         }
 
+        /// <summary>Performs the notify sound finished operation.</summary>
         public void NotifySoundFinished()
         {
             _soundPlaying = false;
@@ -1667,6 +1886,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             RaiseEvent(SoundPlaybackChanged);
         }
 
+        /// <summary>Handles animation playback changed.</summary>
+        /// <param name="reason">The reason value.</param>
+        /// <param name="playing">The playing value.</param>
         public void HandleAnimationPlaybackChanged(
             string reason,
             bool playing)
@@ -1713,6 +1935,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             }
         }
 
+        /// <summary>Performs the request send to max operation.</summary>
+        /// <param name="includeAnimations">The include animations value.</param>
+        /// <exception cref="InvalidOperationException">An explicit check fails: The model cannot be sent to 3ds Max..</exception>
         public void RequestSendToMax(
             bool includeAnimations)
         {
@@ -1732,6 +1957,8 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             }
         }
 
+        /// <summary>Shows loading.</summary>
+        /// <param name="modelName">The model name value.</param>
         public void ShowLoading(string modelName)
         {
             EnsureUsable();
@@ -1751,6 +1978,8 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             RaiseEvent(LoadingChanged);
         }
 
+        /// <summary>Shows load error.</summary>
+        /// <param name="message">The message value.</param>
         public void ShowLoadError(string message)
         {
             EnsureUsable();
@@ -1771,6 +2000,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             RaiseEvent(LoadingChanged);
         }
 
+        /// <summary>Cancels loading.</summary>
         public void CancelLoading()
         {
             EnsureUsable();
@@ -1787,6 +2017,10 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             RaiseEvent(LoadingChanged);
         }
 
+        /// <summary>Replaces model.</summary>
+        /// <param name="directory">The directory value.</param>
+        /// <param name="modelName">The model name value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: A model directory is required.; A model name is required..</exception>
         public void ReplaceModel(
             string directory,
             string modelName)
@@ -1835,6 +2069,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             RaiseEvent(AudioSelectionChanged);
         }
 
+        /// <summary>Performs the notify model loaded operation.</summary>
         public void NotifyModelLoaded()
         {
             EnsureUsable();
@@ -1849,6 +2084,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             RaiseEvent(LoadingChanged);
         }
 
+        /// <summary>Performs the prepare for close async operation.</summary>
+        /// <returns>The resulting <c>Task</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="InvalidOperationException">An explicit check fails: The controller returned no close task..</exception>
         public Task PrepareForCloseAsync()
         {
             if (_closeTask != null)
@@ -1908,6 +2146,8 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             return _closeTask;
         }
 
+        /// <summary>Creates completed task.</summary>
+        /// <returns>The value of <c>completion.Task</c>.</returns>
         private static Task CreateCompletedTask()
         {
             TaskCompletionSource<object> completion =
@@ -1918,6 +2158,8 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             return completion.Task;
         }
 
+        /// <summary>Gets information.</summary>
+        /// <returns>The value of <c>builder.ToString()</c>.</returns>
         public string GetInformation()
         {
             StringBuilder builder =
@@ -1973,11 +2215,15 @@ namespace Odyssey.Classes.Systems.ModelSystem.Preview
             return builder.ToString();
         }
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>GetInformation()</c>.</returns>
         public override string ToString()
         {
             return GetInformation();
         }
 
+        /// <summary>Releases this object's resources and updates its disposed state.</summary>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public void Dispose()
         {
             if (_disposed)

@@ -1,13 +1,23 @@
-﻿using System;
+// Odyssey SDK: clsResourceTypeRegistry.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 
 namespace Odyssey.Classes.Systems.Resources
 {
+    /// <summary>Provides resource type registry functionality in the Odyssey.Classes.Systems.Resources namespace.</summary>
     public static class clsResourceTypeRegistry
     {
         #region Resource Type Definitions
 
+        /// <summary>Stores the types.</summary>
         private static readonly Dictionary<int, string> Types =
             new Dictionary<int, string>
         {
@@ -109,6 +119,7 @@ namespace Odyssey.Classes.Systems.Resources
 
         #region Resource Type Descriptions
 
+        /// <summary>Stores the descriptions.</summary>
         private static readonly Dictionary<int, string> Descriptions =
             new Dictionary<int, string>
         {
@@ -153,6 +164,9 @@ namespace Odyssey.Classes.Systems.Resources
 
         #region Resource Identification
 
+        /// <summary>Gets id for rsrc type.</summary>
+        /// <param name="type">The type value.</param>
+        /// <returns>The resulting <c>short</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static short GetIDForRsrcType(string type)
         {
             if (String.IsNullOrWhiteSpace(type))
@@ -184,6 +198,9 @@ namespace Odyssey.Classes.Systems.Resources
             return -1;
         }
 
+        /// <summary>Gets rsrc type for id.</summary>
+        /// <param name="id">The id value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string GetRsrcTypeForID(int id)
         {
             string value;
@@ -198,6 +215,9 @@ namespace Odyssey.Classes.Systems.Resources
                 ")";
         }
 
+        /// <summary>Gets description.</summary>
+        /// <param name="id">The id value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static string GetDescription(int id)
         {
             string value;
@@ -210,6 +230,8 @@ namespace Odyssey.Classes.Systems.Resources
             return GetRsrcTypeForID(id);
         }
 
+        /// <summary>Gets types.</summary>
+        /// <returns>The resulting <c>IDictionary&lt;int, string&gt;</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static IDictionary<int, string> GetTypes()
         {
             return new Dictionary<int, string>(Types);

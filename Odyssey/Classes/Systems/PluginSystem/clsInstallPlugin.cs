@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsInstallPlugin.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 using System.Xml;
 using System.Text;
@@ -15,6 +23,7 @@ namespace Odyssey.Classes.Systems.PluginSystem
     {
         #region Events
 
+        /// <summary>Notifies subscribers about the progress changed.</summary>
         public event EventHandler<clsPluginProgressEventArgs>
             ProgressChanged;
 
@@ -22,24 +31,28 @@ namespace Odyssey.Classes.Systems.PluginSystem
 
         #region Properties
 
+        /// <summary>Gets or sets the archive extractor path.</summary>
         public string ArchiveExtractorPath
         {
             get;
             set;
         }
 
+        /// <summary>Gets or sets the extraction timeout milliseconds.</summary>
         public int ExtractionTimeoutMilliseconds
         {
             get;
             set;
         }
 
+        /// <summary>Gets or sets the overwrite existing plugin.</summary>
         public bool OverwriteExistingPlugin
         {
             get;
             set;
         }
 
+        /// <summary>Gets or sets the delete package after installation.</summary>
         public bool DeletePackageAfterInstallation
         {
             get;
@@ -50,6 +63,7 @@ namespace Odyssey.Classes.Systems.PluginSystem
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>clsInstallPlugin</c>.</summary>
         public clsInstallPlugin()
         {
             ArchiveExtractorPath = "";
@@ -65,6 +79,12 @@ namespace Odyssey.Classes.Systems.PluginSystem
 
         #region Plugin Installation Profiles
 
+        /// <summary>Installs plugin.</summary>
+        /// <param name="plugin">The plugin value.</param>
+        /// <param name="packagePath">The package path value.</param>
+        /// <param name="pluginsRoot">The plugins root value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="ArgumentNullException">An explicit check fails: plugin.</exception>
         public string InstallPlugin(
             clsPluginDefinition plugin,
             string packagePath,
@@ -103,6 +123,10 @@ namespace Odyssey.Classes.Systems.PluginSystem
                 pluginsRoot);
         }
 
+        /// <summary>Installs de ncs.</summary>
+        /// <param name="packagePath">The package path value.</param>
+        /// <param name="pluginsRoot">The plugins root value.</param>
+        /// <returns>The value of <c>InstallDeNCS( packagePath, pluginsRoot, &quot;1.0.2&quot;)</c>.</returns>
         public string InstallDeNCS(
             string packagePath,
             string pluginsRoot)
@@ -113,6 +137,12 @@ namespace Odyssey.Classes.Systems.PluginSystem
                 "1.0.2");
         }
 
+        /// <summary>Installs de ncs.</summary>
+        /// <param name="packagePath">The package path value.</param>
+        /// <param name="pluginsRoot">The plugins root value.</param>
+        /// <param name="version">The version value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="DirectoryNotFoundException">An explicit check fails: The NCSDecompCLI payload was not found..</exception>
         public string InstallDeNCS(
             string packagePath,
             string pluginsRoot,
@@ -171,6 +201,10 @@ namespace Odyssey.Classes.Systems.PluginSystem
                 });
         }
 
+        /// <summary>Installs mdl ops.</summary>
+        /// <param name="packagePath">The package path value.</param>
+        /// <param name="pluginsRoot">The plugins root value.</param>
+        /// <returns>The value of <c>InstallMDLOps( packagePath, pluginsRoot, &quot;1.0.2&quot;)</c>.</returns>
         public string InstallMDLOps(
             string packagePath,
             string pluginsRoot)
@@ -181,6 +215,12 @@ namespace Odyssey.Classes.Systems.PluginSystem
                 "1.0.2");
         }
 
+        /// <summary>Installs mdl ops.</summary>
+        /// <param name="packagePath">The package path value.</param>
+        /// <param name="pluginsRoot">The plugins root value.</param>
+        /// <param name="version">The version value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="FileNotFoundException">An explicit check fails: mdlops.exe was not found in the package.; The MDLOps Perl module was not found..</exception>
         public string InstallMDLOps(
             string packagePath,
             string pluginsRoot,
@@ -247,6 +287,10 @@ namespace Odyssey.Classes.Systems.PluginSystem
         /// Installs a third-party Odyssey plugin that supplies
         /// its own plugin.xml and command configuration.
         /// </summary>
+        /// <param name="plugin">The plugin value.</param>
+        /// <param name="packagePath">The package path value.</param>
+        /// <param name="pluginsRoot">The plugins root value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string InstallGenericPlugin(
             clsPluginDefinition plugin,
             string packagePath,
@@ -319,6 +363,11 @@ namespace Odyssey.Classes.Systems.PluginSystem
                 });
         }
 
+        /// <summary>Performs the matches plugin operation.</summary>
+        /// <param name="plugin">The plugin value.</param>
+        /// <param name="id">The id value.</param>
+        /// <param name="name">The name value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static bool MatchesPlugin(
             clsPluginDefinition plugin,
             string id,
@@ -338,6 +387,16 @@ namespace Odyssey.Classes.Systems.PluginSystem
 
         #region Installation Transaction
 
+        /// <summary>Installs profile.</summary>
+        /// <param name="packagePath">The package path value.</param>
+        /// <param name="pluginsRoot">The plugins root value.</param>
+        /// <param name="directoryName">The directory name value.</param>
+        /// <param name="prepareProfile">The prepare profile callback.</param>
+        /// <returns>The value of <c>targetRoot</c>.</returns>
+        /// <exception cref="IOException">An explicit check fails: The plugin is already installed..</exception>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
+        /// <exception cref="FileNotFoundException">An explicit check fails: The plugin command configuration is missing..</exception>
+        /// <exception cref="AggregateException">An explicit check fails: Plugin installation and rollback failed..</exception>
         private string InstallProfile(
             string packagePath,
             string pluginsRoot,
@@ -540,6 +599,8 @@ namespace Odyssey.Classes.Systems.PluginSystem
         /// <summary>
         /// Extracts a ZIP, 7Z or RAR package using 7-Zip.
         /// </summary>
+        /// <param name="packagePath">The package path value.</param>
+        /// <param name="outputDirectory">The output directory value.</param>
         public void ExtractArchivePackage(
             string packagePath,
             string outputDirectory)
@@ -613,6 +674,9 @@ namespace Odyssey.Classes.Systems.PluginSystem
             ValidateExtractedPackage(outputDirectory);
         }
 
+        /// <summary>Extracts zip package.</summary>
+        /// <param name="packagePath">The package path value.</param>
+        /// <param name="outputDirectory">The output directory value.</param>
         public void ExtractZipPackage(
             string packagePath,
             string outputDirectory)
@@ -624,6 +688,9 @@ namespace Odyssey.Classes.Systems.PluginSystem
                 outputDirectory);
         }
 
+        /// <summary>Performs the extract7z package operation.</summary>
+        /// <param name="packagePath">The package path value.</param>
+        /// <param name="outputDirectory">The output directory value.</param>
         public void Extract7zPackage(
             string packagePath,
             string outputDirectory)
@@ -635,6 +702,9 @@ namespace Odyssey.Classes.Systems.PluginSystem
                 outputDirectory);
         }
 
+        /// <summary>Extracts rar package.</summary>
+        /// <param name="packagePath">The package path value.</param>
+        /// <param name="outputDirectory">The output directory value.</param>
         public void ExtractRarPackage(
             string packagePath,
             string outputDirectory)
@@ -646,6 +716,10 @@ namespace Odyssey.Classes.Systems.PluginSystem
                 outputDirectory);
         }
 
+        /// <summary>Validates archive type.</summary>
+        /// <param name="packagePath">The package path value.</param>
+        /// <param name="expectedExtension">The expected extension value.</param>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private static void ValidateArchiveType(
             string packagePath,
             string expectedExtension)
@@ -662,6 +736,11 @@ namespace Odyssey.Classes.Systems.PluginSystem
             }
         }
 
+        /// <summary>Validates archive package arguments.</summary>
+        /// <param name="packagePath">The package path value.</param>
+        /// <param name="outputDirectory">The output directory value.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: packagePath; outputDirectory.</exception>
+        /// <exception cref="FileNotFoundException">An explicit check fails: The plugin package was not found..</exception>
         private static void ValidateArchivePackageArguments(
             string packagePath,
             string outputDirectory)
@@ -688,6 +767,10 @@ namespace Odyssey.Classes.Systems.PluginSystem
 
         #region Archive Security Validation
 
+        /// <summary>Validates archive listing.</summary>
+        /// <param name="listing">The listing value.</param>
+        /// <param name="outputDirectory">The output directory value.</param>
+        /// <exception cref="InvalidDataException">An explicit check fails: Archive links are not permitted.; Archive symbolic links are not permitted.; The archive contains no identifiable entries..</exception>
         private static void ValidateArchiveListing(
             string listing,
             string outputDirectory)
@@ -756,6 +839,10 @@ namespace Odyssey.Classes.Systems.PluginSystem
             }
         }
 
+        /// <summary>Validates archive entry path.</summary>
+        /// <param name="outputDirectory">The output directory value.</param>
+        /// <param name="relativePath">The relative path value.</param>
+        /// <exception cref="InvalidDataException">An explicit check fails: An archive entry has an empty path..</exception>
         private static void ValidateArchiveEntryPath(
             string outputDirectory,
             string relativePath)
@@ -805,6 +892,9 @@ namespace Odyssey.Classes.Systems.PluginSystem
                 normalized);
         }
 
+        /// <summary>Validates extracted package.</summary>
+        /// <param name="outputDirectory">The output directory value.</param>
+        /// <exception cref="InvalidDataException">An explicit check fails: No files were extracted from the package..</exception>
         private static void ValidateExtractedPackage(
             string outputDirectory)
         {
@@ -843,6 +933,9 @@ namespace Odyssey.Classes.Systems.PluginSystem
             }
         }
 
+        /// <summary>Checks not reparse point.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         private static void EnsureNotReparsePoint(
             string path)
         {
@@ -861,6 +954,9 @@ namespace Odyssey.Classes.Systems.PluginSystem
 
         #region External Archive Extractor
 
+        /// <summary>Finds seven zip extractor.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="FileNotFoundException">An explicit check fails: The configured archive extractor was not found..</exception>
         public string FindSevenZipExtractor()
         {
             if (!String.IsNullOrWhiteSpace(
@@ -925,6 +1021,9 @@ namespace Odyssey.Classes.Systems.PluginSystem
             return "";
         }
 
+        /// <summary>Adds program files candidate.</summary>
+        /// <param name="candidates">The candidates value.</param>
+        /// <param name="relativePath">The relative path value.</param>
         private static void AddProgramFilesCandidate(
             List<string> candidates,
             string relativePath)
@@ -952,6 +1051,12 @@ namespace Odyssey.Classes.Systems.PluginSystem
             }
         }
 
+        /// <summary>Runs external extractor.</summary>
+        /// <param name="extractorPath">The extractor path value.</param>
+        /// <param name="arguments">The arguments value.</param>
+        /// <returns>The value of <c>stdout.ToString()</c>.</returns>
+        /// <exception cref="InvalidOperationException">An explicit check fails: The extraction timeout must be positive.; The archive extractor could not be started..</exception>
+        /// <exception cref="TimeoutException">An explicit check fails: The archive extractor timed out..</exception>
         private string RunExternalExtractor(
             string extractorPath,
             string arguments)
@@ -1056,6 +1161,11 @@ namespace Odyssey.Classes.Systems.PluginSystem
 
         #region Directory and File Management
 
+        /// <summary>Finds directory.</summary>
+        /// <param name="root">The root value.</param>
+        /// <param name="directoryName">The directory name value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         public static string FindDirectory(
             string root,
             string directoryName)
@@ -1106,6 +1216,11 @@ namespace Odyssey.Classes.Systems.PluginSystem
                 : null;
         }
 
+        /// <summary>Finds file root.</summary>
+        /// <param name="root">The root value.</param>
+        /// <param name="filename">The file-system path used by this operation.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
+        /// <exception cref="InvalidDataException">An explicit validation or operation check in this member fails.</exception>
         public static string FindFileRoot(
             string root,
             string filename)
@@ -1162,6 +1277,12 @@ namespace Odyssey.Classes.Systems.PluginSystem
                 : null;
         }
 
+        /// <summary>Copies directory contents.</summary>
+        /// <param name="sourceDirectory">The source directory value.</param>
+        /// <param name="targetDirectory">The target directory value.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced.</param>
+        /// <exception cref="DirectoryNotFoundException">An explicit validation or operation check in this member fails.</exception>
+        /// <exception cref="IOException">An explicit validation or operation check in this member fails.</exception>
         public static void CopyDirectoryContents(
             string sourceDirectory,
             string targetDirectory,
@@ -1237,6 +1358,8 @@ namespace Odyssey.Classes.Systems.PluginSystem
             }
         }
 
+        /// <summary>Deletes directory tree.</summary>
+        /// <param name="directory">The directory value.</param>
         private static void DeleteDirectoryTree(string directory)
         {
             FileAttributes attributes =
@@ -1275,6 +1398,8 @@ namespace Odyssey.Classes.Systems.PluginSystem
             Directory.Delete(directory, false);
         }
 
+        /// <summary>Performs the cleanup downloaded package operation.</summary>
+        /// <param name="packagePath">The package path value.</param>
         public static void CleanupDownloadedPackage(
             string packagePath)
         {
@@ -1314,6 +1439,9 @@ namespace Odyssey.Classes.Systems.PluginSystem
             }
         }
 
+        /// <summary>Validates directory name.</summary>
+        /// <param name="directoryName">The directory name value.</param>
+        /// <exception cref="ArgumentException">An explicit validation or operation check in this member fails.</exception>
         private static void ValidateDirectoryName(
             string directoryName)
         {
@@ -1344,6 +1472,9 @@ namespace Odyssey.Classes.Systems.PluginSystem
             }
         }
 
+        /// <summary>Performs the quote argument operation.</summary>
+        /// <param name="value">The value value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string QuoteArgument(string value)
         {
             if (value == null)
@@ -1399,6 +1530,8 @@ namespace Odyssey.Classes.Systems.PluginSystem
 
         #region DeNCS Configuration Writers
 
+        /// <summary>Writes de ncs command ini.</summary>
+        /// <param name="pluginDirectory">The plugin directory value.</param>
         public static void WriteDeNCSCommandIni(
             string pluginDirectory)
         {
@@ -1439,6 +1572,9 @@ namespace Odyssey.Classes.Systems.PluginSystem
                 new UTF8Encoding(false));
         }
 
+        /// <summary>Writes de ncs plugin xml.</summary>
+        /// <param name="pluginDirectory">The plugin directory value.</param>
+        /// <param name="version">The version value.</param>
         public static void WriteDeNCSPluginXml(
             string pluginDirectory,
             string version)
@@ -1501,6 +1637,8 @@ namespace Odyssey.Classes.Systems.PluginSystem
 
         #region MDLOps Configuration Writers
 
+        /// <summary>Writes mdl ops command ini.</summary>
+        /// <param name="pluginDirectory">The plugin directory value.</param>
         public static void WriteMDLOpsCommandIni(
             string pluginDirectory)
         {
@@ -1541,6 +1679,9 @@ namespace Odyssey.Classes.Systems.PluginSystem
                 new UTF8Encoding(false));
         }
 
+        /// <summary>Writes mdl ops plugin xml.</summary>
+        /// <param name="pluginDirectory">The plugin directory value.</param>
+        /// <param name="version">The version value.</param>
         public static void WriteMDLOpsPluginXml(
             string pluginDirectory,
             string version)
@@ -1635,6 +1776,10 @@ namespace Odyssey.Classes.Systems.PluginSystem
 
         #region Generic Plugin Manifest Writer
 
+        /// <summary>Writes plugin manifest.</summary>
+        /// <param name="pluginDirectory">The plugin directory value.</param>
+        /// <param name="plugin">The plugin value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: plugin.</exception>
         public static void WritePluginManifest(
             string pluginDirectory,
             clsPluginDefinition plugin)
@@ -1840,6 +1985,13 @@ namespace Odyssey.Classes.Systems.PluginSystem
 
         #region Installed Plugin Registration
 
+        /// <summary>Registers installed plugin.</summary>
+        /// <param name="pluginsRoot">The plugins root value.</param>
+        /// <param name="directoryName">The directory name value.</param>
+        /// <param name="plugin">The plugin value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: plugin.</exception>
+        /// <exception cref="InvalidDataException">An explicit check fails: The plugin has no ID.; Invalid installed plugin registry..</exception>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public static void RegisterInstalledPlugin(
             string pluginsRoot,
             string directoryName,
@@ -1991,6 +2143,11 @@ namespace Odyssey.Classes.Systems.PluginSystem
 
         #region XML Utilities
 
+        /// <summary>Appends text element.</summary>
+        /// <param name="document">The document value.</param>
+        /// <param name="parent">The parent value.</param>
+        /// <param name="name">The name value.</param>
+        /// <param name="value">The value value.</param>
         private static void AppendTextElement(
             XmlDocument document,
             XmlElement parent,
@@ -2005,6 +2162,11 @@ namespace Odyssey.Classes.Systems.PluginSystem
             parent.AppendChild(child);
         }
 
+        /// <summary>Appends folder element.</summary>
+        /// <param name="document">The document value.</param>
+        /// <param name="parent">The parent value.</param>
+        /// <param name="name">The name value.</param>
+        /// <param name="value">The value value.</param>
         private static void AppendFolderElement(
             XmlDocument document,
             XmlElement parent,
@@ -2021,6 +2183,11 @@ namespace Odyssey.Classes.Systems.PluginSystem
             parent.AppendChild(child);
         }
 
+        /// <summary>Appends file element.</summary>
+        /// <param name="document">The document value.</param>
+        /// <param name="parent">The parent value.</param>
+        /// <param name="filename">The file-system path used by this operation.</param>
+        /// <param name="required">The required value.</param>
         private static void AppendFileElement(
             XmlDocument document,
             XmlElement parent,
@@ -2039,6 +2206,9 @@ namespace Odyssey.Classes.Systems.PluginSystem
             parent.AppendChild(child);
         }
 
+        /// <summary>Saves xml document.</summary>
+        /// <param name="document">The document value.</param>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         private static void SaveXmlDocument(
             XmlDocument document,
             string filePath)
@@ -2089,6 +2259,9 @@ namespace Odyssey.Classes.Systems.PluginSystem
             }
         }
 
+        /// <summary>Gets version tag.</summary>
+        /// <param name="version">The version value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static string GetVersionTag(string version)
         {
             version = (version ?? "").Trim();
@@ -2104,6 +2277,9 @@ namespace Odyssey.Classes.Systems.PluginSystem
 
         #region Progress Reporting
 
+        /// <summary>Performs the report progress operation.</summary>
+        /// <param name="status">The status value.</param>
+        /// <param name="progress">The callback receiving progress updates.</param>
         private void ReportProgress(
             string status,
             int progress)

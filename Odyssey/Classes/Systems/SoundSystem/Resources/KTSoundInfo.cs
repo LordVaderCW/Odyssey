@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: KTSoundInfo.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Globalization;
 
 namespace Odyssey.Classes.Systems.SoundSystem.Resources
@@ -46,6 +54,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// Initializes an audio information instance using
         /// the specified payload boundaries and format.
         /// </summary>
+        /// <param name="dataSize">The data size value.</param>
+        /// <param name="dataOffset">The data offset value.</param>
+        /// <param name="format">The format value.</param>
         public KTSoundInfo(
             int dataSize,
             int dataOffset,
@@ -72,6 +83,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// Initializes a copy of an existing audio
         /// information instance.
         /// </summary>
+        /// <param name="source">The source value.</param>
         public KTSoundInfo(KTSoundInfo source)
         {
             if (source == null)
@@ -522,6 +534,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         ///
         /// Example: MPEG 3-1
         /// </summary>
+        /// <param name="versionID">Receives version id when the operation returns; inspect the result before using this value.</param>
+        /// <param name="layerID">Receives layer id when the operation returns; inspect the result before using this value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool TryGetMPEGIdentifiers(
             out int versionID,
             out int layerID)
@@ -615,6 +630,8 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// Determines whether the audio payload is contained
         /// entirely within the specified file length.
         /// </summary>
+        /// <param name="fileLength">The file length value.</param>
+        /// <returns>The value of <c>fileLength &gt;= 0 &amp;&amp; IsValid &amp;&amp; EndOffset &lt;= fileLength</c>.</returns>
         public bool IsWithinFile(long fileLength)
         {
             return fileLength >= 0 &&
@@ -626,6 +643,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// Determines whether the audio payload is contained
         /// entirely within the specified archive resource.
         /// </summary>
+        /// <param name="resourceOffset">The resource offset value.</param>
+        /// <param name="resourceLength">The resource length value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public bool IsWithinResource(
             long resourceOffset,
             long resourceLength)
@@ -658,6 +678,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// Validates the audio payload against the specified
         /// containing file length.
         /// </summary>
+        /// <param name="fileLength">The file length value.</param>
         public void ValidateFileBounds(long fileLength)
         {
             if (fileLength < 0)
@@ -679,6 +700,8 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// Validates the audio payload against the specified
         /// archive resource boundaries.
         /// </summary>
+        /// <param name="resourceOffset">The resource offset value.</param>
+        /// <param name="resourceLength">The resource length value.</param>
         public void ValidateResourceBounds(
             long resourceOffset,
             long resourceLength)
@@ -714,6 +737,8 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// Gets the audio payload offset relative to the
         /// beginning of its containing archive resource.
         /// </summary>
+        /// <param name="resourceOffset">The resource offset value.</param>
+        /// <returns>The value of <c>(long)DataOffset - resourceOffset</c>.</returns>
         public long GetRelativeOffset(long resourceOffset)
         {
             if (resourceOffset < 0)
@@ -738,6 +763,8 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// Determines whether the audio payload begins after
         /// the beginning of its containing resource.
         /// </summary>
+        /// <param name="resourceOffset">The resource offset value.</param>
+        /// <returns>The value of <c>GetRelativeOffset(resourceOffset) &gt; 0</c>.</returns>
         public bool HasLeadingData(long resourceOffset)
         {
             return GetRelativeOffset(resourceOffset) > 0;
@@ -747,6 +774,8 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// Creates an audio information instance whose offset
         /// is relative to the containing resource.
         /// </summary>
+        /// <param name="resourceOffset">The resource offset value.</param>
+        /// <returns>The resulting <c>KTSoundInfo</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public KTSoundInfo ToRelativeSoundInfo(
             long resourceOffset)
         {
@@ -765,6 +794,8 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         ///
         /// The current DataOffset must be resource-relative.
         /// </summary>
+        /// <param name="resourceOffset">The resource offset value.</param>
+        /// <returns>The resulting <c>KTSoundInfo</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public KTSoundInfo ToAbsoluteSoundInfo(
             long resourceOffset)
         {
@@ -810,6 +841,9 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// Updates the audio information using validated
         /// payload boundaries and a format identifier.
         /// </summary>
+        /// <param name="dataSize">The data size value.</param>
+        /// <param name="dataOffset">The data offset value.</param>
+        /// <param name="format">The format value.</param>
         public void SetSoundInfo(
             int dataSize,
             int dataOffset,
@@ -836,6 +870,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// Creates an independent copy of the current
         /// audio information.
         /// </summary>
+        /// <returns>The resulting <c>KTSoundInfo</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public KTSoundInfo Clone()
         {
             return new KTSoundInfo(this);
@@ -844,6 +879,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Resources
         /// <summary>
         /// Returns a textual summary of the audio payload.
         /// </summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public override string ToString()
         {
             return string.Format(

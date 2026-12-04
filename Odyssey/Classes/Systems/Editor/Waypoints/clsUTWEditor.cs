@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsUTWEditor.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -8,71 +16,109 @@ using Odyssey.Classes.Systems.Dialogue;
 
 namespace Odyssey.Classes.Systems.Editor.Waypoints
 {
+    /// <summary>Provides utw editor functionality in the Odyssey.Classes.Systems.Editor.Waypoints namespace.</summary>
     public sealed class clsUTWEditor
     {
         #region Constants
 
+        /// <summary>Stores the resource extension.</summary>
         public const string ResourceExtension = ".utw";
+        /// <summary>Stores the maximum res ref length.</summary>
         public const int MaximumResRefLength = 16;
+        /// <summary>Stores the default language id.</summary>
         public const int DefaultLanguageID = 0;
 
         #endregion
 
         #region Backing Fields
 
+        /// <summary>Stores the utw.</summary>
         private readonly clsUTW _utw;
+        /// <summary>Stores the dialog tlk.</summary>
         private readonly clsDialogTlk _dialogTlk;
+        /// <summary>Stores the kotor version index.</summary>
         private readonly int _kotorVersionIndex;
 
+        /// <summary>Stores the editing file path.</summary>
         private string _editingFilePath;
+        /// <summary>Stores the is direct edit.</summary>
         private bool _isDirectEdit;
 
+        /// <summary>Stores the name lang.</summary>
         private int _nameLang;
 
+        /// <summary>Stores the template res ref.</summary>
         private string _templateResRef;
+        /// <summary>Stores the localized name.</summary>
         private string _localizedName;
+        /// <summary>Stores the tag.</summary>
         private string _tag;
+        /// <summary>Stores the linked to.</summary>
         private string _linkedTo;
+        /// <summary>Stores the description.</summary>
         private string _description;
+        /// <summary>Stores the map note.</summary>
         private string _mapNote;
+        /// <summary>Stores the comment.</summary>
         private string _comment;
 
+        /// <summary>Stores the has map note.</summary>
         private bool _hasMapNote;
+        /// <summary>Stores the map note enabled.</summary>
         private bool _mapNoteEnabled;
 
+        /// <summary>Stores the original template res ref.</summary>
         private string _originalTemplateResRef;
+        /// <summary>Stores the original localized name.</summary>
         private string _originalLocalizedName;
+        /// <summary>Stores the original tag.</summary>
         private string _originalTag;
+        /// <summary>Stores the original linked to.</summary>
         private string _originalLinkedTo;
+        /// <summary>Stores the original description.</summary>
         private string _originalDescription;
+        /// <summary>Stores the original map note.</summary>
         private string _originalMapNote;
+        /// <summary>Stores the original comment.</summary>
         private string _originalComment;
 
+        /// <summary>Stores the original has map note.</summary>
         private bool _originalHasMapNote;
+        /// <summary>Stores the original map note enabled.</summary>
         private bool _originalMapNoteEnabled;
 
+        /// <summary>Stores the name modified.</summary>
         private bool _nameModified;
+        /// <summary>Stores the description modified.</summary>
         private bool _descriptionModified;
+        /// <summary>Stores the map note modified.</summary>
         private bool _mapNoteModified;
 
         #endregion
 
         #region Events
 
+        /// <summary>Notifies subscribers about the waypoint changed.</summary>
         public event EventHandler WaypointChanged;
 
+        /// <summary>Notifies subscribers about the waypoint loaded.</summary>
         public event EventHandler WaypointLoaded;
 
+        /// <summary>Notifies subscribers about the waypoint saved.</summary>
         public event EventHandler WaypointSaved;
 
+        /// <summary>Notifies subscribers about the changes applied.</summary>
         public event EventHandler ChangesApplied;
 
+        /// <summary>Notifies subscribers about the changes reset.</summary>
         public event EventHandler ChangesReset;
 
         #endregion
 
         #region Constructors
 
+        /// <summary>Initializes a new instance of <c>clsUTWEditor</c>.</summary>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsUTWEditor(
             int kotorVersionIndex)
             : this(
@@ -84,6 +130,9 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTWEditor</c>.</summary>
+        /// <param name="waypoint">The waypoint value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsUTWEditor(
             clsUTW waypoint,
             int kotorVersionIndex)
@@ -96,6 +145,10 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTWEditor</c>.</summary>
+        /// <param name="waypoint">The waypoint value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="dialogTlk">The dialog tlk value.</param>
         public clsUTWEditor(
             clsUTW waypoint,
             int kotorVersionIndex,
@@ -109,6 +162,11 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTWEditor</c>.</summary>
+        /// <param name="waypoint">The waypoint value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="isDirectEdit">The is direct edit value.</param>
+        /// <param name="editingPath">The editing path value.</param>
         public clsUTWEditor(
             clsUTW waypoint,
             int kotorVersionIndex,
@@ -123,6 +181,15 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTWEditor</c>.</summary>
+        /// <param name="waypoint">The waypoint value.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="dialogTlk">The dialog tlk value.</param>
+        /// <param name="isDirectEdit">The is direct edit value.</param>
+        /// <param name="editingPath">The editing path value.</param>
+        /// <exception cref="ArgumentNullException">An explicit check fails: waypoint.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: kotorVersionIndex.</exception>
+        /// <exception cref="ArgumentException">An explicit check fails: Direct editing requires a file path..</exception>
         public clsUTWEditor(
             clsUTW waypoint,
             int kotorVersionIndex,
@@ -167,6 +234,9 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             Setup();
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTWEditor</c>.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsUTWEditor(
             string filePath,
             int kotorVersionIndex)
@@ -181,6 +251,10 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTWEditor</c>.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="dialogTlk">The dialog tlk value.</param>
         public clsUTWEditor(
             string filePath,
             int kotorVersionIndex,
@@ -196,6 +270,9 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTWEditor</c>.</summary>
+        /// <param name="resourceData">The resource data bytes.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsUTWEditor(
             byte[] resourceData,
             int kotorVersionIndex)
@@ -207,6 +284,10 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTWEditor</c>.</summary>
+        /// <param name="resourceData">The resource data bytes.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
+        /// <param name="dialogTlk">The dialog tlk value.</param>
         public clsUTWEditor(
             byte[] resourceData,
             int kotorVersionIndex,
@@ -220,6 +301,9 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
         {
         }
 
+        /// <summary>Initializes a new instance of <c>clsUTWEditor</c>.</summary>
+        /// <param name="stream">The stream used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="kotorVersionIndex">The kotor version index value.</param>
         public clsUTWEditor(
             FileStream stream,
             int kotorVersionIndex)
@@ -235,36 +319,43 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
 
         #region Resource Properties
 
+        /// <summary>Gets the utw.</summary>
         public clsUTW UTW
         {
             get { return _utw; }
         }
 
+        /// <summary>Gets the dialog tlk.</summary>
         public clsDialogTlk DialogTlk
         {
             get { return _dialogTlk; }
         }
 
+        /// <summary>Gets whether this object has talk table.</summary>
         public bool HasTalkTable
         {
             get { return _dialogTlk != null; }
         }
 
+        /// <summary>Gets the kotor version index.</summary>
         public int KotorVersionIndex
         {
             get { return _kotorVersionIndex; }
         }
 
+        /// <summary>Gets whether the kotor1 condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsKotor1
         {
             get { return _kotorVersionIndex == 0; }
         }
 
+        /// <summary>Gets whether the kotor2 condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsKotor2
         {
             get { return _kotorVersionIndex == 1; }
         }
 
+        /// <summary>Gets the game name.</summary>
         public string GameName
         {
             get
@@ -279,11 +370,13 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
 
         #region Editing Properties
 
+        /// <summary>Gets the editing file path.</summary>
         public string EditingFilePath
         {
             get { return _editingFilePath; }
         }
 
+        /// <summary>Gets the editing file name.</summary>
         public string EditingFileName
         {
             get
@@ -293,6 +386,7 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             }
         }
 
+        /// <summary>Gets the editing directory.</summary>
         public string EditingDirectory
         {
             get
@@ -305,16 +399,19 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             }
         }
 
+        /// <summary>Gets whether the direct edit condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsDirectEdit
         {
             get { return _isDirectEdit; }
         }
 
+        /// <summary>Gets whether the save game mode condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsSaveGameMode
         {
             get { return _isDirectEdit; }
         }
 
+        /// <summary>Gets whether this object has editing path.</summary>
         public bool HasEditingPath
         {
             get
@@ -324,6 +421,7 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             }
         }
 
+        /// <summary>Gets the editing file exists.</summary>
         public bool EditingFileExists
         {
             get
@@ -333,6 +431,7 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             }
         }
 
+        /// <summary>Gets whether this object has changes.</summary>
         public bool HasChanges
         {
             get
@@ -369,11 +468,13 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             }
         }
 
+        /// <summary>Gets whether the valid condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsValid
         {
             get { return ValidateWaypoint(); }
         }
 
+        /// <summary>Gets the can save.</summary>
         public bool CanSave
         {
             get
@@ -387,6 +488,7 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
 
         #region Waypoint Properties
 
+        /// <summary>Gets or sets the template res ref.</summary>
         public string TemplateResRef
         {
             get { return _templateResRef; }
@@ -399,6 +501,7 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             }
         }
 
+        /// <summary>Gets or sets the localized name.</summary>
         public string LocalizedName
         {
             get { return _localizedName; }
@@ -412,12 +515,14 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             }
         }
 
+        /// <summary>Gets or sets the name.</summary>
         public string Name
         {
             get { return LocalizedName; }
             set { LocalizedName = value; }
         }
 
+        /// <summary>Gets or sets the tag.</summary>
         public string Tag
         {
             get { return _tag; }
@@ -430,6 +535,7 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             }
         }
 
+        /// <summary>Gets or sets the linked to.</summary>
         public string LinkedTo
         {
             get { return _linkedTo; }
@@ -442,6 +548,7 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             }
         }
 
+        /// <summary>Gets or sets the description.</summary>
         public string Description
         {
             get { return _description; }
@@ -455,6 +562,7 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             }
         }
 
+        /// <summary>Gets or sets the map note.</summary>
         public string MapNote
         {
             get { return _mapNote; }
@@ -468,6 +576,7 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             }
         }
 
+        /// <summary>Gets or sets the comment.</summary>
         public string Comment
         {
             get { return _comment; }
@@ -480,6 +589,7 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             }
         }
 
+        /// <summary>Gets or sets the has map note.</summary>
         public bool HasMapNote
         {
             get { return _hasMapNote; }
@@ -492,6 +602,7 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             }
         }
 
+        /// <summary>Gets or sets the map note enabled.</summary>
         public bool MapNoteEnabled
         {
             get { return _mapNoteEnabled; }
@@ -504,6 +615,7 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             }
         }
 
+        /// <summary>Gets or sets the name lang.</summary>
         public int NameLang
         {
             get { return _nameLang; }
@@ -514,6 +626,7 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             }
         }
 
+        /// <summary>Gets or sets the language id.</summary>
         public int LanguageID
         {
             get { return _nameLang; }
@@ -528,6 +641,7 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
 
         #region Derived Properties
 
+        /// <summary>Gets whether this object has name.</summary>
         public bool HasName
         {
             get
@@ -537,6 +651,7 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             }
         }
 
+        /// <summary>Gets whether this object has tag.</summary>
         public bool HasTag
         {
             get
@@ -546,6 +661,7 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             }
         }
 
+        /// <summary>Gets whether this object has template res ref.</summary>
         public bool HasTemplateResRef
         {
             get
@@ -555,6 +671,7 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             }
         }
 
+        /// <summary>Gets whether this object has description.</summary>
         public bool HasDescription
         {
             get
@@ -564,6 +681,7 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             }
         }
 
+        /// <summary>Gets whether this object has comment.</summary>
         public bool HasComment
         {
             get
@@ -573,6 +691,7 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             }
         }
 
+        /// <summary>Gets whether this object has linked waypoint.</summary>
         public bool HasLinkedWaypoint
         {
             get
@@ -582,6 +701,7 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             }
         }
 
+        /// <summary>Gets whether this object has map note field.</summary>
         public bool HasMapNoteField
         {
             get
@@ -591,6 +711,7 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             }
         }
 
+        /// <summary>Gets whether this object has map note text.</summary>
         public bool HasMapNoteText
         {
             get
@@ -600,6 +721,7 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             }
         }
 
+        /// <summary>Gets whether the map note active condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsMapNoteActive
         {
             get
@@ -609,6 +731,7 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             }
         }
 
+        /// <summary>Gets the display name.</summary>
         public string DisplayName
         {
             get
@@ -632,6 +755,7 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             }
         }
 
+        /// <summary>Gets the suggested file name.</summary>
         public string SuggestedFileName
         {
             get
@@ -659,6 +783,7 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
 
         #region Setup System
 
+        /// <summary>Performs the setup operation.</summary>
         public void Setup()
         {
             _templateResRef =
@@ -694,11 +819,15 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             RaiseEvent(WaypointChanged);
         }
 
+        /// <summary>Reloads the current object.</summary>
         public void Reload()
         {
             Setup();
         }
 
+        /// <summary>Reads string.</summary>
+        /// <param name="nodePath">The node path value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private string ReadString(
             string nodePath)
         {
@@ -712,6 +841,9 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
                 ?? string.Empty;
         }
 
+        /// <summary>Reads localized string.</summary>
+        /// <param name="nodePath">The node path value.</param>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private string ReadLocalizedString(
             string nodePath)
         {
@@ -726,6 +858,9 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
                 ?? string.Empty;
         }
 
+        /// <summary>Reads boolean.</summary>
+        /// <param name="nodePath">The node path value.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private bool ReadBoolean(
             string nodePath)
         {
@@ -742,12 +877,17 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
 
         #region Editing System
 
+        /// <summary>Sets waypoint name.</summary>
+        /// <param name="name">The name value.</param>
         public void SetWaypointName(
             string name)
         {
             LocalizedName = name;
         }
 
+        /// <summary>Sets waypoint name.</summary>
+        /// <param name="name">The name value.</param>
+        /// <param name="languageID">The language id value.</param>
         public void SetWaypointName(
             string name,
             int languageID)
@@ -762,12 +902,17 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             RaiseEvent(WaypointChanged);
         }
 
+        /// <summary>Sets waypoint description.</summary>
+        /// <param name="description">The description value.</param>
         public void SetWaypointDescription(
             string description)
         {
             Description = description;
         }
 
+        /// <summary>Sets waypoint description.</summary>
+        /// <param name="description">The description value.</param>
+        /// <param name="languageID">The language id value.</param>
         public void SetWaypointDescription(
             string description,
             int languageID)
@@ -782,12 +927,17 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             RaiseEvent(WaypointChanged);
         }
 
+        /// <summary>Sets waypoint map note.</summary>
+        /// <param name="mapNote">The map note value.</param>
         public void SetWaypointMapNote(
             string mapNote)
         {
             MapNote = mapNote;
         }
 
+        /// <summary>Sets waypoint map note.</summary>
+        /// <param name="mapNote">The map note value.</param>
+        /// <param name="languageID">The language id value.</param>
         public void SetWaypointMapNote(
             string mapNote,
             int languageID)
@@ -802,6 +952,10 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             RaiseEvent(WaypointChanged);
         }
 
+        /// <summary>Sets waypoint identity.</summary>
+        /// <param name="templateResRef">The template res ref value.</param>
+        /// <param name="tag">The tag value.</param>
+        /// <param name="name">The name value.</param>
         public void SetWaypointIdentity(
             string templateResRef,
             string tag,
@@ -812,22 +966,27 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             LocalizedName = name;
         }
 
+        /// <summary>Sets waypoint link.</summary>
+        /// <param name="linkedTo">The linked to value.</param>
         public void SetWaypointLink(
             string linkedTo)
         {
             LinkedTo = linkedTo;
         }
 
+        /// <summary>Clears waypoint link.</summary>
         public void ClearWaypointLink()
         {
             LinkedTo = string.Empty;
         }
 
+        /// <summary>Clears description.</summary>
         public void ClearDescription()
         {
             Description = string.Empty;
         }
 
+        /// <summary>Clears comment.</summary>
         public void ClearComment()
         {
             Comment = string.Empty;
@@ -837,17 +996,22 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
 
         #region Map Note System
 
+        /// <summary>Performs the enable map note operation.</summary>
         public void EnableMapNote()
         {
             HasMapNote = true;
             MapNoteEnabled = true;
         }
 
+        /// <summary>Performs the disable map note operation.</summary>
         public void DisableMapNote()
         {
             MapNoteEnabled = false;
         }
 
+        /// <summary>Configures map note.</summary>
+        /// <param name="mapNote">The map note value.</param>
+        /// <param name="enabled">The enabled value.</param>
         public void ConfigureMapNote(
             string mapNote,
             bool enabled)
@@ -858,6 +1022,10 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             MapNoteEnabled = enabled;
         }
 
+        /// <summary>Configures map note.</summary>
+        /// <param name="mapNote">The map note value.</param>
+        /// <param name="enabled">The enabled value.</param>
+        /// <param name="languageID">The language id value.</param>
         public void ConfigureMapNote(
             string mapNote,
             bool enabled,
@@ -871,6 +1039,7 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             MapNoteEnabled = enabled;
         }
 
+        /// <summary>Removes map note.</summary>
         public void RemoveMapNote()
         {
             MapNoteEnabled = false;
@@ -882,6 +1051,10 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
 
         #region Language System
 
+        /// <summary>Sets language id.</summary>
+        /// <param name="languageID">The language id value.</param>
+        /// <exception cref="ArgumentOutOfRangeException">An explicit check fails: languageID.</exception>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public void SetLanguageID(
             int languageID)
         {
@@ -910,6 +1083,7 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             RaiseEvent(WaypointChanged);
         }
 
+        /// <summary>Resets language id.</summary>
         public void ResetLanguageID()
         {
             SetLanguageID(
@@ -920,6 +1094,9 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
 
         #region Change Tracking System
 
+        /// <summary>Sets string value.</summary>
+        /// <param name="target">The target value.</param>
+        /// <param name="value">The value value.</param>
         private void SetStringValue(
             ref string target,
             string value)
@@ -940,6 +1117,10 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             RaiseEvent(WaypointChanged);
         }
 
+        /// <summary>Sets localized value.</summary>
+        /// <param name="target">The target value.</param>
+        /// <param name="modified">The modified value.</param>
+        /// <param name="value">The value value.</param>
         private void SetLocalizedValue(
             ref string target,
             ref bool modified,
@@ -962,6 +1143,9 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             RaiseEvent(WaypointChanged);
         }
 
+        /// <summary>Sets boolean value.</summary>
+        /// <param name="target">The target value.</param>
+        /// <param name="value">The value value.</param>
         private void SetBooleanValue(
             ref bool target,
             bool value)
@@ -976,6 +1160,7 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             RaiseEvent(WaypointChanged);
         }
 
+        /// <summary>Performs the capture original values operation.</summary>
         private void CaptureOriginalValues()
         {
             _originalTemplateResRef =
@@ -1006,6 +1191,7 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             _mapNoteModified = false;
         }
 
+        /// <summary>Resets changes.</summary>
         public void ResetChanges()
         {
             _templateResRef =
@@ -1039,6 +1225,7 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             RaiseEvent(WaypointChanged);
         }
 
+        /// <summary>Cancels changes.</summary>
         public void CancelChanges()
         {
             ResetChanges();
@@ -1048,6 +1235,9 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
 
         #region Validation System
 
+        /// <summary>Evaluates the IsValidResRef predicate. Detailed predicate conditions are not yet documented.</summary>
+        /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
+        /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public static bool IsValidResRef(
             string resRef)
         {
@@ -1085,6 +1275,8 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             return true;
         }
 
+        /// <summary>Gets validation errors.</summary>
+        /// <returns>The value of <c>errors</c>.</returns>
         public List<string> GetValidationErrors()
         {
             List<string> errors =
@@ -1151,11 +1343,15 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             return errors;
         }
 
+        /// <summary>Validates waypoint.</summary>
+        /// <returns>The value of <c>GetValidationErrors().Count == 0</c>.</returns>
         public bool ValidateWaypoint()
         {
             return GetValidationErrors().Count == 0;
         }
 
+        /// <summary>Validates the current object.</summary>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public void Validate()
         {
             List<string> errors =
@@ -1172,6 +1368,8 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
                     errors.ToArray()));
         }
 
+        /// <summary>Gets validation information.</summary>
+        /// <returns>The resulting <c>string</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public string GetValidationInformation()
         {
             List<string> errors =
@@ -1191,6 +1389,7 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
 
         #region GFF Synchronization System
 
+        /// <summary>Sets gff node values.</summary>
         public void SetGFFNodeValues()
         {
             Validate();
@@ -1266,6 +1465,7 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             }
         }
 
+        /// <summary>Applies changes.</summary>
         public void ApplyChanges()
         {
             SetGFFNodeValues();
@@ -1276,6 +1476,8 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             RaiseEvent(WaypointChanged);
         }
 
+        /// <summary>Builds resource.</summary>
+        /// <returns>The value of <c>_utw</c>.</returns>
         public clsUTW BuildResource()
         {
             ApplyChanges();
@@ -1287,6 +1489,9 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
 
         #region File Configuration System
 
+        /// <summary>Sets editing file path.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <exception cref="ArgumentException">An explicit check fails: An editing file path is required..</exception>
         public void SetEditingFilePath(
             string filePath)
         {
@@ -1303,6 +1508,9 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             RaiseEvent(WaypointChanged);
         }
 
+        /// <summary>Sets direct edit mode.</summary>
+        /// <param name="enabled">The enabled value.</param>
+        /// <exception cref="InvalidOperationException">An explicit validation or operation check in this member fails.</exception>
         public void SetDirectEditMode(
             bool enabled)
         {
@@ -1318,6 +1526,8 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             RaiseEvent(WaypointChanged);
         }
 
+        /// <summary>Sets direct edit mode.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void SetDirectEditMode(
             string filePath)
         {
@@ -1326,6 +1536,7 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             SetDirectEditMode(true);
         }
 
+        /// <summary>Clears editing file path.</summary>
         public void ClearEditingFilePath()
         {
             _isDirectEdit = false;
@@ -1338,6 +1549,8 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
 
         #region Saving System
 
+        /// <summary>Saves the current object.</summary>
+        /// <exception cref="InvalidOperationException">An explicit check fails: No output file path has been specified..</exception>
         public void Save()
         {
             if (!HasEditingPath)
@@ -1349,12 +1562,18 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             Save(_editingFilePath);
         }
 
+        /// <summary>Saves the current object.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void Save(
             string filePath)
         {
             Save(filePath, true);
         }
 
+        /// <summary>Saves the current object.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced.</param>
+        /// <exception cref="IOException">An explicit check fails: The output file already exists..</exception>
         public void Save(
             string filePath,
             bool overwrite)
@@ -1419,12 +1638,17 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             RaiseEvent(WaypointChanged);
         }
 
+        /// <summary>Saves as.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
         public void SaveAs(
             string filePath)
         {
             Save(filePath, false);
         }
 
+        /// <summary>Saves as.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced.</param>
         public void SaveAs(
             string filePath,
             bool overwrite)
@@ -1432,6 +1656,11 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             Save(filePath, overwrite);
         }
 
+        /// <summary>Saves to directory.</summary>
+        /// <param name="directory">The directory value.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced.</param>
+        /// <returns>The value of <c>_editingFilePath</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: An output directory is required..</exception>
         public string SaveToDirectory(
             string directory,
             bool overwrite)
@@ -1453,6 +1682,13 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             return _editingFilePath;
         }
 
+        /// <summary>Validates output path.</summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="overwrite">Whether an existing output may be replaced.</param>
+        /// <returns>The value of <c>fullPath</c>.</returns>
+        /// <exception cref="ArgumentException">An explicit check fails: An output file path is required.; The output file must use the UTW extension..</exception>
+        /// <exception cref="DirectoryNotFoundException">An explicit validation or operation check in this member fails.</exception>
+        /// <exception cref="IOException">An explicit check fails: The output path is a directory.; The output file already exists..</exception>
         private static string ValidateOutputPath(
             string filePath,
             bool overwrite)
@@ -1506,12 +1742,17 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
 
         #region Information System
 
+        /// <summary>Gets editor title.</summary>
+        /// <returns>The value of <c>&quot;Waypoint Editor - KotOR &quot; + (IsKotor1 ? &quot;I&quot; : &quot;II&quot;)</c>.</returns>
         public string GetEditorTitle()
         {
             return "Waypoint Editor - KotOR " +
                 (IsKotor1 ? "I" : "II");
         }
 
+        /// <summary>Gets editor title.</summary>
+        /// <param name="name">The name value.</param>
+        /// <returns>The value of <c>&quot;Waypoint Editor - &quot; + (name ?? string.Empty)</c>.</returns>
         public string GetEditorTitle(
             string name)
         {
@@ -1519,6 +1760,8 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
                 (name ?? string.Empty);
         }
 
+        /// <summary>Gets waypoint information.</summary>
+        /// <returns>The value of <c>information.ToString()</c>.</returns>
         public string GetWaypointInformation()
         {
             StringBuilder information =
@@ -1557,6 +1800,8 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             return information.ToString();
         }
 
+        /// <summary>Gets information.</summary>
+        /// <returns>The value of <c>information.ToString()</c>.</returns>
         public string GetInformation()
         {
             StringBuilder information =
@@ -1588,11 +1833,15 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
             return information.ToString();
         }
 
+        /// <summary>Gets gff information.</summary>
+        /// <returns>The value of <c>_utw.ToString()</c>.</returns>
         public string GetGFFInformation()
         {
             return _utw.ToString();
         }
 
+        /// <summary>Exports information.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
         public void ExportInformation(
             string outputPath)
         {
@@ -1602,6 +1851,8 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
                 Encoding.UTF8);
         }
 
+        /// <summary>Exports gff information.</summary>
+        /// <param name="outputPath">The destination file path. Check this overload&apos;s overwrite behaviour before using an existing file.</param>
         public void ExportGFFInformation(
             string outputPath)
         {
@@ -1611,6 +1862,8 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
                 Encoding.UTF8);
         }
 
+        /// <summary>Returns the text representation of this object.</summary>
+        /// <returns>The value of <c>GetInformation()</c>.</returns>
         public override string ToString()
         {
             return GetInformation();
@@ -1620,6 +1873,8 @@ namespace Odyssey.Classes.Systems.Editor.Waypoints
 
         #region Event System
 
+        /// <summary>Performs the raise event operation.</summary>
+        /// <param name="handler">The handler value.</param>
         private void RaiseEvent(
             EventHandler handler)
         {

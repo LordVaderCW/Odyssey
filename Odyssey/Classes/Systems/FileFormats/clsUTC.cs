@@ -1,4 +1,12 @@
-﻿using System;
+// Odyssey SDK: clsUTC.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
+using System;
 using System.IO;
 
 namespace Odyssey.Classes.Systems.FileFormats
@@ -11,10 +19,14 @@ namespace Odyssey.Classes.Systems.FileFormats
     {
         #region Constants
 
+        /// <summary>Stores the resource type.</summary>
         public const int ResourceType = 2027;
+        /// <summary>Stores the root field count.</summary>
         public const int RootFieldCount = 69;
 
+        /// <summary>Stores the resource extension.</summary>
         public const string ResourceExtension = "utc";
+        /// <summary>Stores the resource signature.</summary>
         public const string ResourceSignature = "UTC ";
 
         #endregion
@@ -24,6 +36,7 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Creates an empty creature resource.
         /// </summary>
+        /// <param name="KotorVerIndex">The kotor ver index value.</param>
         public clsUTC(int KotorVerIndex)
             : base(KotorVerIndex)
         {
@@ -33,6 +46,8 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Loads a creature resource from a file stream.
         /// </summary>
+        /// <param name="fs">The fs used for I/O. Ownership and final position are not yet documented for this overload.</param>
+        /// <param name="KotorVerIndex">The kotor ver index value.</param>
         public clsUTC(
             FileStream fs,
             int KotorVerIndex)
@@ -43,6 +58,8 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Loads a creature resource from binary data.
         /// </summary>
+        /// <param name="bytes">The bytes bytes.</param>
+        /// <param name="KotorVerIndex">The kotor ver index value.</param>
         public clsUTC(
             byte[] bytes,
             int KotorVerIndex)
@@ -53,6 +70,8 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Loads a creature resource from a file.
         /// </summary>
+        /// <param name="filePath">The file-system path used by this operation.</param>
+        /// <param name="KotorVerIndex">The kotor ver index value.</param>
         public clsUTC(
             string filePath,
             int KotorVerIndex)
@@ -397,6 +416,9 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// Creates a GFF field with a correctly typed
         /// initial value.
         /// </summary>
+        /// <param name="fieldType">The field type value.</param>
+        /// <param name="fieldName">The field name value.</param>
+        /// <returns>The resulting <c>GFF_Field</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static GFF_Field CreateField(
             GFFField fieldType,
             string fieldName)
@@ -469,6 +491,8 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// <summary>
         /// Gets a GFF structure by its array index.
         /// </summary>
+        /// <param name="index">The index value.</param>
+        /// <returns>The value of <c>(GFF_Struct)g_structArr.GetValue( index)</c>.</returns>
         public GFF_Struct StructArray(int index)
         {
             if (g_structArr == null)
@@ -495,6 +519,7 @@ namespace Odyssey.Classes.Systems.FileFormats
         /// The individual structures remain shared
         /// with the underlying GFF resource.
         /// </summary>
+        /// <returns>The resulting <c>GFF_Struct[]</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         public GFF_Struct[] StructArray()
         {
             if (g_structArr == null)

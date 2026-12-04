@@ -1,3 +1,11 @@
+// Odyssey SDK: DemoSession.cs
+// Copyright (C) 2026 LordVaderCW
+// SPDX-License-Identifier: GPL-3.0-only
+// Licensed under the GNU General Public License, version 3 only. See LICENSE.
+// Distributed without any warranty; see LICENSE for the full terms.
+// Reference comments describe source-level operations. Missing contract details
+// are identified explicitly; consult Documentation for supported workflows.
+
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -17,26 +25,44 @@ using Odyssey.Classes.Systems.Walkmesh;
 
 namespace OdysseyDeveloperTerminal
 {
-    /// <summary>Shared SDK objects for terminal commands and C# demonstrations.</summary>
+    /// <summary>Owns the demonstration terminal's in-memory SDK settings, selected game and loaded resources.</summary>
+    /// <remarks>Built-in save helpers refuse existing destinations. Direct SDK scripts and external tools keep their normal filesystem access. Disposing the session releases its loaded objects; it does not persist global UserSettings.</remarks>
     public sealed class DemoSession : IDisposable
     {
+        /// <summary>Stores the settings.</summary>
         private readonly Options settings = new Options { bUseOverrideFiles = true };
+        /// <summary>Stores the audio gate.</summary>
         private readonly object audioGate = new object();
+        /// <summary>Stores the audio.</summary>
         private AudioPlaybackBackend audio;
+        /// <summary>Stores the audio timer.</summary>
         private Timer audioTimer;
+        /// <summary>Gets the app.</summary>
         public clsMain App { get; private set; }
+        /// <summary>Gets or sets the SDK game index used by this session: 0 for KotOR or 1 for KotOR II.</summary>
         public int GameIndex { get; set; }
+        /// <summary>Gets or sets the gff.</summary>
         public clsGFF Gff { get; set; }
+        /// <summary>Gets or sets the table.</summary>
         public DataTable Table { get; set; }
+        /// <summary>Gets or sets the talk table.</summary>
         public clsDialogTlk TalkTable { get; set; }
+        /// <summary>Gets or sets the maps.</summary>
         public MapInfo Maps { get; set; }
+        /// <summary>Gets or sets the model.</summary>
         public ModelDocument Model { get; set; }
+        /// <summary>Gets or sets the image.</summary>
         public clsImageSystem Image { get; set; }
+        /// <summary>Gets or sets the walkmesh.</summary>
         public clsBWM Walkmesh { get; set; }
+        /// <summary>Gets or sets the editor.</summary>
         public object Editor { get; set; }
+        /// <summary>Gets or sets the plugins.</summary>
         public clsPluginManager Plugins { get; set; }
+        /// <summary>Gets the variables.</summary>
         public Dictionary<string, object> Variables { get; private set; }
 
+        /// <summary>Initializes a new instance of <c>DemoSession</c>.</summary>
         public DemoSession()
         {
             App = new clsMain();
@@ -44,6 +70,9 @@ namespace OdysseyDeveloperTerminal
             Variables = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
         }
 
+        /// <summary>Sets game directory.</summary>
+        /// <param name="index">The index value.</param>
+        /// <param name="path">The file-system path used by this operation.</param>
         public void SetGameDirectory(int index, string path)
         {
             OdysseyGameContext game = new OdysseyGameContext(index, path);
@@ -58,6 +87,8 @@ namespace OdysseyDeveloperTerminal
         }
 
         /// <summary>Writes a new output file, refusing to overwrite any existing file.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="data">The data bytes.</param>
         public void SaveBytes(string path, byte[] data)
         {
             using (FileStream stream = new FileStream(Path.GetFullPath(path),
@@ -66,6 +97,9 @@ namespace OdysseyDeveloperTerminal
             TerminalOutput.Success("Saved: " + Path.GetFullPath(path));
         }
 
+        /// <summary>Saves text.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="text">The text value.</param>
         public void SaveText(string path, string text)
         {
             SaveBytes(path, new UTF8Encoding(false).GetBytes(text));
@@ -73,6 +107,10 @@ namespace OdysseyDeveloperTerminal
 
         // Some SDK exporters accept only a path. Generate next to the destination
         // and publish with File.Move, which also refuses an existing destination.
+        /// <summary>Saves generated.</summary>
+        /// <param name="path">The file-system path used by this operation.</param>
+        /// <param name="generate">The generate callback.</param>
+        /// <exception cref="IOException">An explicit validation or operation check in this member fails.</exception>
         internal void SaveGenerated(string path, Action<string> generate)
         {
             string destination = Path.GetFullPath(path);
@@ -88,6 +126,8 @@ namespace OdysseyDeveloperTerminal
             finally { if (File.Exists(temporary)) File.Delete(temporary); }
         }
 
+        /// <summary>Performs the use audio operation.</summary>
+        /// <param name="action">The action callback.</param>
         internal void UseAudio(Action<AudioPlaybackBackend> action)
         {
             lock (audioGate)
@@ -115,6 +155,7 @@ namespace OdysseyDeveloperTerminal
             }
         }
 
+        /// <summary>Releases this object's resources and updates its disposed state.</summary>
         public void Dispose()
         {
             lock (audioGate)
