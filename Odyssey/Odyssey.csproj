@@ -1,0 +1,232 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProductVersion>8.0.30703</ProductVersion>
+    <SchemaVersion>2.0</SchemaVersion>
+    <ProjectGuid>{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <AppDesignerFolder>Properties</AppDesignerFolder>
+    <RootNamespace>Odyssey</RootNamespace>
+    <AssemblyName>Odyssey</AssemblyName>
+    <TargetFrameworkVersion>v4.0</TargetFrameworkVersion>
+    <FileAlignment>512</FileAlignment>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>bin\Debug\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <DebugType>none</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\Release\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+    <DocumentationFile>
+    </DocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="FMODCL">
+      <HintPath>.\FMODCL.dll</HintPath>
+    </Reference>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Xml.Linq" />
+    <Reference Include="System.Data.DataSetExtensions" />
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Xml" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Classes\Global\Shared\clsResourceTypeRegistry.cs" />
+    <Compile Include="Classes\Global\Security\clsChitinKey.cs" />
+    <Compile Include="Classes\Global\Security\clsCrypt.cs" />
+    <Compile Include="Classes\Global\Security\clsKeyEntry.cs" />
+    <Compile Include="Classes\Global\Shared\AnimListEntry.cs" />
+    <Compile Include="Classes\Global\Shared\ColumnEntry.cs" />
+    <Compile Include="Classes\Global\Shared\ColumnEntryList.cs" />
+    <Compile Include="Classes\Global\Shared\RowFilter.cs" />
+    <Compile Include="Classes\Systems\AppearanceSystem\AppearanceDefinition.cs" />
+    <Compile Include="Classes\Systems\AppearanceSystem\AppearanceModelNaming.cs" />
+    <Compile Include="Classes\Systems\AppearanceSystem\AppearanceModelSet.cs" />
+    <Compile Include="Classes\Systems\AppearanceSystem\AppearanceMovementRate.cs" />
+    <Compile Include="Classes\Systems\AppearanceSystem\AppearanceSize.cs" />
+    <Compile Include="Classes\Systems\AppearanceSystem\clsAppearanceWizard.cs" />
+    <Compile Include="Classes\Systems\ByteSystem\ByteClassification.cs" />
+    <Compile Include="Classes\Systems\ByteSystem\ByteDisplayMode.cs" />
+    <Compile Include="Classes\Systems\ByteSystem\ByteFindMode.cs" />
+    <Compile Include="Classes\Systems\ByteSystem\ByteInspectionResult.cs" />
+    <Compile Include="Classes\Systems\ByteSystem\ByteOrder.cs" />
+    <Compile Include="Classes\Systems\ByteSystem\ByteRange.cs" />
+    <Compile Include="Classes\Systems\ByteSystem\ByteStorageMode.cs" />
+    <Compile Include="Classes\Systems\ByteSystem\ByteViewerEventArgs.cs" />
+    <Compile Include="Classes\Systems\ByteSystem\clsByteViewer.cs" />
+    <Compile Include="Classes\Systems\ByteSystem\Search\BytePatternSearch.cs" />
+    <Compile Include="Classes\Systems\ByteSystem\Storage\ByteDataSourceBase.cs" />
+    <Compile Include="Classes\Systems\ByteSystem\Storage\ByteDataSourceFactory.cs" />
+    <Compile Include="Classes\Systems\ByteSystem\Storage\IByteDataSource.cs" />
+    <Compile Include="Classes\Systems\ByteSystem\Storage\MappedByteDataSource.cs" />
+    <Compile Include="Classes\Systems\ByteSystem\Storage\MemoryByteDataSource.cs" />
+    <Compile Include="Classes\Systems\ByteSystem\Storage\StreamByteDataSource.cs" />
+    <Compile Include="Classes\Systems\Dialogue\clsDialogTlk.cs" />
+    <Compile Include="Classes\Systems\Editor\Archives\clsERFManager.cs" />
+    <Compile Include="Classes\Systems\Editor\Dialogue\clsDialogTlkEditor.cs" />
+    <Compile Include="Classes\Systems\Editor\Dialogue\clsDialogueAnimationEditor.cs" />
+    <Compile Include="Classes\Systems\Editor\Dialogue\clsDialogueEditor.cs" />
+    <Compile Include="Classes\Systems\Editor\Dialogue\clsDialogueSerializer.cs" />
+    <Compile Include="Classes\Systems\Editor\Dialogue\DialogTlkEditorProgressEventArgs.cs" />
+    <Compile Include="Classes\Systems\Editor\Dialogue\DialogueAnimationDefinition.cs" />
+    <Compile Include="Classes\Systems\Editor\Dialogue\DialogueEditorEventArgs.cs" />
+    <Compile Include="Classes\Systems\Editor\Dialogue\DialogueNodeCapabilities.cs" />
+    <Compile Include="Classes\Systems\Editor\Dialogue\DialogueRootSettings.cs" />
+    <Compile Include="Classes\Systems\Editor\Dialogue\DialogueStuntEntry.cs" />
+    <Compile Include="Classes\Systems\Editor\Filtering\clsFilterDesigner.cs" />
+    <Compile Include="Classes\Systems\Editor\GlobalVariables\clsGlobalVarEditor.cs" />
+    <Compile Include="Classes\Systems\Editor\Images\clsImageViewer.cs" />
+    <Compile Include="Classes\Systems\Editor\Images\ImagePreviewLayout.cs" />
+    <Compile Include="Classes\Systems\Editor\Images\ImagePreviewMode.cs" />
+    <Compile Include="Classes\Systems\Editor\Inventory\clsInventoryCatalogue.cs" />
+    <Compile Include="Classes\Systems\Editor\Inventory\clsInventoryEditor.cs" />
+    <Compile Include="Classes\Systems\Editor\Inventory\InventoryItemDefinition.cs" />
+    <Compile Include="Classes\Systems\Editor\Inventory\InventorySlot.cs" />
+    <Compile Include="Classes\Systems\Editor\ItemProperties\clsItemPropertyEditor.cs" />
+    <Compile Include="Classes\Systems\Editor\ItemProperties\ItemPropertyOption.cs" />
+    <Compile Include="Classes\Systems\Editor\ItemProperties\ItemPropertySelection.cs" />
+    <Compile Include="Classes\Systems\Editor\Items\clsUTIEditor.cs" />
+    <Compile Include="Classes\Systems\Editor\Items\UTIItemProperty.cs" />
+    <Compile Include="Classes\Systems\Editor\Localization\clsLocalizedStringLanguage.cs" />
+    <Compile Include="Classes\Systems\Editor\Merchants\clsUTMEditor.cs" />
+    <Compile Include="Classes\Systems\Editor\Merchants\MerchantTradeMode.cs" />
+    <Compile Include="Classes\Systems\Editor\Placeables\clsUTPEditor.cs" />
+    <Compile Include="Classes\Systems\Editor\Placeables\PlaceableAppearanceEntry.cs" />
+    <Compile Include="Classes\Systems\Editor\Placeables\PlaceableScriptEvent.cs" />
+    <Compile Include="Classes\Systems\Editor\Selection\clsInstanceOrRefPrompt.cs" />
+    <Compile Include="Classes\Systems\Editor\Selection\ItemClassType.cs" />
+    <Compile Include="Classes\Systems\Editor\Sounds\clsUTSEditor.cs" />
+    <Compile Include="Classes\Systems\Editor\Sounds\ISoundPreviewPlayer.cs" />
+    <Compile Include="Classes\Systems\Editor\Sounds\SoundPlaybackMode.cs" />
+    <Compile Include="Classes\Systems\Editor\Sounds\SoundPlaybackOrder.cs" />
+    <Compile Include="Classes\Systems\Editor\Sounds\SoundPlaybackTimes.cs" />
+    <Compile Include="Classes\Systems\Editor\Sounds\SoundPositionMode.cs" />
+    <Compile Include="Classes\Systems\Editor\Triggers\clsUTTEditor.cs" />
+    <Compile Include="Classes\Systems\Editor\Triggers\TriggerScriptEvents.cs" />
+    <Compile Include="Classes\Systems\Editor\Triggers\TriggerType.cs" />
+    <Compile Include="Classes\Systems\Editor\TwoDA\cls2DABinarySerializer.cs" />
+    <Compile Include="Classes\Systems\Editor\TwoDA\cls2DACsvSerializer.cs" />
+    <Compile Include="Classes\Systems\Editor\TwoDA\cls2DAEditor.cs" />
+    <Compile Include="Classes\Systems\Editor\TwoDA\cls2DAXMLSerializer.cs" />
+    <Compile Include="Classes\Systems\Editor\Walkmesh\clsBWMEditor.cs" />
+    <Compile Include="Classes\Systems\Editor\Waypoints\clsUTWEditor.cs" />
+    <Compile Include="Classes\Systems\ErrorSystem\clsErrorLogger.cs" />
+    <Compile Include="Classes\Systems\ErrorSystem\clsErrorManager.cs" />
+    <Compile Include="Classes\Systems\ErrorSystem\clsErrorReporter.cs" />
+    <Compile Include="Classes\Systems\ErrorSystem\clsExceptionClassifier.cs" />
+    <Compile Include="Classes\Systems\ErrorSystem\ErrorDetails.cs" />
+    <Compile Include="Classes\Systems\ErrorSystem\ErrorReport.cs" />
+    <Compile Include="Classes\Systems\ErrorSystem\ErrorReportEventArgs.cs" />
+    <Compile Include="Classes\Systems\ErrorSystem\ErrorSeverity.cs" />
+    <Compile Include="Classes\Systems\FileFormats\cls2DA.cs" />
+    <Compile Include="Classes\Global\Shared\clsGlobalVars.cs" />
+    <Compile Include="Classes\Systems\FileFormats\clsBIFF.cs" />
+    <Compile Include="Classes\Systems\FileFormats\clsUTC.cs" />
+    <Compile Include="Classes\Systems\FileFormats\clsUTD.cs" />
+    <Compile Include="Classes\Systems\FileFormats\clsUTI.cs" />
+    <Compile Include="Classes\Systems\FileFormats\clsUTM.cs" />
+    <Compile Include="Classes\Systems\FileFormats\clsUTP.cs" />
+    <Compile Include="Classes\Systems\FileFormats\clsUTS.cs" />
+    <Compile Include="Classes\Systems\FileFormats\clsUTT.cs" />
+    <Compile Include="Classes\Systems\FileFormats\clsUTW.cs" />
+    <Compile Include="Classes\Systems\FileFormats\Media\clsDXTSystem.cs" />
+    <Compile Include="Classes\Systems\FileFormats\Media\clsJPGSystem.cs" />
+    <Compile Include="Classes\Systems\FileFormats\Media\clsPNGSystem.cs" />
+    <Compile Include="Classes\Systems\FileFormats\Media\clsTGASystem.cs" />
+    <Compile Include="Classes\Systems\FileFormats\Media\clsTPCSystem.cs" />
+    <Compile Include="Classes\Systems\FileFormats\Media\clsTXISystem.cs" />
+    <Compile Include="Classes\Systems\ItemSystem\Definitions\TreeBaseItem.cs" />
+    <Compile Include="Classes\Systems\ItemSystem\Inventory\InventoryItem.cs" />
+    <Compile Include="Classes\Systems\ItemSystem\Module\ModItem.cs" />
+    <Compile Include="Classes\Systems\ItemSystem\Module\ModItemTvNode.cs" />
+    <Compile Include="Classes\Systems\ItemSystem\Project\ProjectFileItemTreeNode.cs" />
+    <Compile Include="Classes\Systems\MapSystem\clsMapInfoCreator.cs" />
+    <Compile Include="Classes\Systems\MapSystem\clsMapInfoSerializer.cs" />
+    <Compile Include="Classes\Systems\MapSystem\MapInfo.cs" />
+    <Compile Include="Classes\Systems\MetaDataSystem\MapModuleMetadata.cs" />
+    <Compile Include="Classes\Systems\MetaDataSystem\ModelMetadataRegistry.cs" />
+    <Compile Include="Classes\Systems\MetaDataSystem\ModelResourceEntry.cs" />
+    <Compile Include="Classes\Systems\MetaDataSystem\ModelResourceGroup.cs" />
+    <Compile Include="Classes\Systems\MetaDataSystem\ModelTreeGroups.cs" />
+    <Compile Include="Classes\Systems\ModuleSystem\clsProject.cs" />
+    <Compile Include="Classes\Systems\ModuleSystem\clsProjectManager.cs" />
+    <Compile Include="Classes\Systems\ModuleSystem\ModuleEditorProjectOptions.cs" />
+    <Compile Include="Classes\Systems\ModuleSystem\ModuleEditorProjectSettings.cs" />
+    <Compile Include="Classes\Systems\ModuleSystem\ModuleFileEntry.cs" />
+    <Compile Include="Classes\Systems\PluginSystem\clsDownloadPlugin.cs" />
+    <Compile Include="Classes\Systems\PluginSystem\clsInstallPlugin.cs" />
+    <Compile Include="Classes\Systems\PluginSystem\clsPluginCommand.cs" />
+    <Compile Include="Classes\Systems\PluginSystem\clsPluginDefinition.cs" />
+    <Compile Include="Classes\Systems\PluginSystem\clsPluginExecutionResult.cs" />
+    <Compile Include="Classes\Systems\PluginSystem\clsPluginHandle.cs" />
+    <Compile Include="Classes\Systems\PluginSystem\clsPluginManager.cs" />
+    <Compile Include="Classes\Systems\PluginSystem\clsPluginProgressEventArgs.cs" />
+    <Compile Include="Classes\Systems\FileFormats\clsERF.cs" />
+    <Compile Include="Classes\Systems\FileFormats\clsRIM.cs" />
+    <Compile Include="Classes\Systems\Resources\RIMKeyEntry.cs" />
+    <Compile Include="Classes\Systems\ScriptSystem\clsNCS.cs" />
+    <Compile Include="Classes\Systems\ScriptSystem\clsNCSDecompileResult.cs" />
+    <Compile Include="Classes\Systems\SoundSystem\Playback\AudioPlaybackBackend.cs" />
+    <Compile Include="Classes\Systems\SoundSystem\Playback\clsAnimationSoundPlayer.cs" />
+    <Compile Include="Classes\Systems\SoundSystem\Playback\clsDialogueSoundPlayer.cs" />
+    <Compile Include="Classes\Systems\SoundSystem\Playback\IAudioPlaybackBackend.cs" />
+    <Compile Include="Classes\Systems\SoundSystem\Resources\clsSoundFormatInspector.cs" />
+    <Compile Include="Classes\Systems\SoundSystem\Resources\clsSoundResource.cs" />
+    <Compile Include="Classes\Systems\SoundSystem\Resources\clsSoundResourceResolver.cs" />
+    <Compile Include="Classes\Systems\SoundSystem\Resources\KTSoundInfo.cs" />
+    <Compile Include="Classes\Systems\SoundSystem\SoundSets\clsSSF.cs" />
+    <Compile Include="Classes\Systems\Texture\clsImageSystem.cs" />
+    <Compile Include="Classes\Systems\Texture\Decoding\clsImageDecodeResult.cs" />
+    <Compile Include="Classes\Systems\Texture\Extraction\clsImageExtraction.cs" />
+    <Compile Include="Classes\Systems\Texture\Extraction\clsTextureBatchResult.cs" />
+    <Compile Include="Classes\Systems\Texture\Extraction\clsTextureExtractionProgress.cs" />
+    <Compile Include="Classes\Systems\Texture\Extraction\clsTextureExtractionResult.cs" />
+    <Compile Include="Classes\Systems\Texture\Extraction\clsTextureResourceEntry.cs" />
+    <Compile Include="Classes\Systems\Walkmesh\clsBWM.cs" />
+    <Compile Include="Examples\ErrorHandleExample.cs" />
+    <Compile Include="Examples\FunctionLibrary.cs" />
+    <Compile Include="Examples\HowToInitErrorSystem.cs" />
+    <Compile Include="Examples\ModuleBuildingExample.cs" />
+    <Compile Include="Examples\PluginSystemExample.cs" />
+    <Compile Include="Templates\BlankClass.cs" />
+    <Compile Include="Classes\Systems\Dialogue\clsDLG.cs" />
+    <Compile Include="Classes\Systems\FileFormats\clsGFF.cs" />
+    <Compile Include="Classes\Systems\Dialogue\DLGConvListNode.cs" />
+    <Compile Include="OdysseyMain.cs" />
+    <Compile Include="Classes\Global\Settings\Options.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="Classes\Global\Settings\UserSettings.cs" />
+    <Compile Include="Classes\Global\Shared\Utils.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Folder Include="Classes\Systems\Texture\Loading\" />
+  </ItemGroup>
+  <ItemGroup>
+    <WCFMetadata Include="Service References\" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <!-- To modify your build process, add your task inside one of the targets below and uncomment it. 
+       Other similar extension points exist, see Microsoft.Common.targets.
+  <Target Name="BeforeBuild">
+  </Target>
+  <Target Name="AfterBuild">
+  </Target>
+  -->
+</Project>

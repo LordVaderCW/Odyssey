@@ -1,0 +1,6 @@
+P:\OAI\Agent\Odyssey\Odyssey\Odyssey\bin\Debug\Odyssey.dll
+P:\OAI\Agent\Odyssey\Odyssey\Odyssey\bin\Debug\Odyssey.pdb
+P:\OAI\Agent\Odyssey\Odyssey\Odyssey\obj\Debug\Odyssey.dll
+P:\OAI\Agent\Odyssey\Odyssey\Odyssey\obj\Debug\Odyssey.pdb
+P:\OAI\Agent\Odyssey\Odyssey\Odyssey\bin\Debug\FMODCL.dll
+P:\OAI\Agent\Odyssey\Odyssey\Odyssey\obj\Debug\Odyssey.csprojResolveAssemblyReference.cache
