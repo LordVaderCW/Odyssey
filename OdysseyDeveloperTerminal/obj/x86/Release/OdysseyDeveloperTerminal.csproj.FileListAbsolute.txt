@@ -6,3 +6,10 @@ P:\OAI\Agent\Odyssey\Odyssey\OdysseyDeveloperTerminal\bin\Release\fmodcl.dll
 P:\OAI\Agent\Odyssey\Odyssey\OdysseyDeveloperTerminal\obj\x86\Release\OdysseyDeveloperTerminal.csprojResolveAssemblyReference.cache
 P:\OAI\Agent\Odyssey\Odyssey\OdysseyDeveloperTerminal\obj\x86\Release\OdysseyDeveloperTerminal.exe
 P:\OAI\Agent\Odyssey\Odyssey\OdysseyDeveloperTerminal\obj\x86\Release\OdysseyDeveloperTerminal.pdb
+P:\OAI\Agent\Odyssey\Odyssey\OdysseyDeveloperTerminal\bin\Release\README.md
+P:\OAI\Agent\Odyssey\Odyssey\OdysseyDeveloperTerminal\bin\Release\Demos\QuickStart.odyssey
+P:\OAI\Agent\Odyssey\Odyssey\OdysseyDeveloperTerminal\bin\Release\Demos\Creature.cs
+P:\OAI\Agent\Odyssey\Odyssey\OdysseyDeveloperTerminal\bin\Release\Demos\LivingSdkExamples.cs
+P:\OAI\Agent\Odyssey\Odyssey\OdysseyDeveloperTerminal\bin\Release\Demos\InspectResource.cs
+P:\OAI\Agent\Odyssey\Odyssey\OdysseyDeveloperTerminal\bin\Release\mcp.example.json
+P:\OAI\Agent\Odyssey\Odyssey\OdysseyDeveloperTerminal\bin\Release\Demos\ReadGameData.cs

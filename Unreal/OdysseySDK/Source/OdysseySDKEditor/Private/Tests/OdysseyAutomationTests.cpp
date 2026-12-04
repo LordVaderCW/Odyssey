@@ -1,0 +1,144 @@
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Misc/AutomationTest.h"
+#include "OdysseySubsystem.h"
+#include "OdysseyAsyncAction.h"
+#include "OdysseySettings.h"
+#include "OdysseyTextureImporter.h"
+#include "Engine/Engine.h"
+#include "Engine/Texture2D.h"
+#include "HAL/FileManager.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+
+namespace
+{
+    struct FStep { FString Command; bool Success; FString Contains; };
+    struct FRunState
+    {
+        TArray<FStep> Steps;
+        int32 Index = 0;
+        bool bWaiting = false;
+        bool bReceived = false;
+        FOdysseyCommandResult Result;
+        double Started = 0;
+        FString ImportSource;
+        bool bImportStarted = false;
+        bool bImported = false;
+        TWeakObjectPtr<UTexture2D> Texture;
+        FString ImportMessage;
+    };
+
+    class FRunSteps : public IAutomationLatentCommand
+    {
+        FAutomationTestBase* Test;
+        TSharedRef<FRunState> State;
+    public:
+        FRunSteps(FAutomationTestBase* InTest, TSharedRef<FRunState> InState) : Test(InTest), State(InState) {}
+        virtual bool Update() override
+        {
+            auto* SDK = GEngine->GetEngineSubsystem<UOdysseySubsystem>();
+            if (State->bWaiting)
+            {
+                if (!State->bReceived)
+                {
+                    if (FPlatformTime::Seconds() - State->Started < 75) return false;
+                    Test->AddError(TEXT("Odyssey automation step timed out.")); SDK->Disconnect(); return true;
+                }
+                const FStep& Step = State->Steps[State->Index];
+                Test->TestEqual(*Step.Command, State->Result.bSuccess, Step.Success);
+                if (!Step.Contains.IsEmpty()) Test->TestTrue(TEXT("Expected output"), (State->Result.Output + State->Result.Error).Contains(Step.Contains));
+                if (Step.Success && !State->Result.bSuccess) Test->AddError(State->Result.Error);
+                State->bWaiting = false; State->bReceived = false; State->Index++;
+            }
+            if (State->Index < State->Steps.Num())
+            {
+                State->bWaiting = true; State->Started = FPlatformTime::Seconds();
+                auto Callback = FOdysseyResultCallback::CreateLambda([State = State](const FOdysseyCommandResult& Result) {
+                    State->Result = Result; State->bReceived = true;
+                });
+                if (State->Steps[State->Index].Command == TEXT("@reset")) SDK->ResetSession(Callback);
+                else SDK->ExecuteCommand(State->Steps[State->Index].Command, Callback);
+                return false;
+            }
+            if (!State->ImportSource.IsEmpty())
+            {
+                if (!State->bImportStarted)
+                {
+                    State->bImportStarted = true; State->Started = FPlatformTime::Seconds();
+                    FOdysseyTextureImporter::Import(State->ImportSource, FOdysseyTextureImported::CreateLambda(
+                        [State = State](UTexture2D* Texture, const FString& Message) {
+                            State->Texture = Texture; State->ImportMessage = Message; State->bImported = true;
+                        }));
+                }
+                if (!State->bImported && FPlatformTime::Seconds() - State->Started < 75) return false;
+                Test->TestTrue(TEXT("SDK-decoded texture imported into Unreal"), State->Texture.IsValid());
+                if (State->Texture.IsValid())
+                {
+                    Test->TestTrue(TEXT("Texture source width"), State->Texture->Source.GetSizeX() == 1);
+                    Test->TestTrue(TEXT("Texture source height"), State->Texture->Source.GetSizeY() == 1);
+                }
+                else Test->AddError(State->ImportMessage);
+                IFileManager::Get().Delete(*State->ImportSource);
+            }
+            SDK->Disconnect();
+            return true;
+        }
+    };
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseySessionTest, "Odyssey.SDK.Session", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FOdysseySessionTest::RunTest(const FString& Parameters)
+{
+    auto* SDK = GEngine->GetEngineSubsystem<UOdysseySubsystem>();
+    TestNotNull(TEXT("Engine subsystem"), SDK);
+    if (!SDK) return false;
+    SDK->Disconnect();
+    TestNotNull(TEXT("Blueprint command node"), UOdysseyAsyncAction::StaticClass()->FindFunctionByName(TEXT("ExecuteOdysseyCommand")));
+    TestNotNull(TEXT("Blueprint configure node"), UOdysseyAsyncAction::StaticClass()->FindFunctionByName(TEXT("ConfigureOdysseyGame")));
+    TestNotNull(TEXT("Blueprint reset node"), UOdysseyAsyncAction::StaticClass()->FindFunctionByName(TEXT("ResetOdysseySession")));
+    const auto State = MakeShared<FRunState>();
+    State->Steps = {
+        { TEXT("version"), true, TEXT("32-bit") },
+        { TEXT("demo table"), true, TEXT("Odyssey") },
+        { TEXT("2da set 0 label \"Unreal SDK\""), true, TEXT("Updated") },
+        { TEXT("2da get 0 label"), true, TEXT("Unreal SDK") },
+        { TEXT("unknown-command"), false, TEXT("Unknown command") },
+        { TEXT("2da get 0 label"), true, TEXT("Unreal SDK") },
+        { TEXT("sdk eval 'Console.WriteLine(\"Caf\\u00e9 \\u03a9 {text}\"); Console.Error.WriteLine(\"diagnostic\");'"), true, TEXT("diagnostic") },
+        { TEXT("exit"), false, TEXT("MCP connection") },
+        { TEXT("@reset"), true, TEXT("Session reset") },
+        { TEXT("2da show"), false, TEXT("Load a") },
+        { TEXT("demo gff"), true, TEXT("OdysseyDemo") }
+    };
+    const FString FixtureDir = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("OdysseyTests")));
+    IFileManager::Get().MakeDirectory(*FixtureDir, true);
+    State->ImportSource = FPaths::Combine(FixtureDir, TEXT("OdysseyTest_") + FGuid::NewGuid().ToString(EGuidFormats::Digits) + TEXT(".png"));
+    const FString Code = TEXT("var image = new clsImageSystem(); image.SetupPixelData(new byte[] { 0, 0, 255 }, 1, 1, 24, \"fixture\"); image.WritePNGFile(@\"") +
+        State->ImportSource.Replace(TEXT("\""), TEXT("\"\"")) + TEXT("\");");
+    State->Steps.Add({ TEXT("sdk eval ") + UOdysseySubsystem::QuoteArgument(Code), true, TEXT("") });
+    ADD_LATENT_AUTOMATION_COMMAND(FRunSteps(this, State));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyGameReadTest, "Odyssey.SDK.InstalledGames", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FOdysseyGameReadTest::RunTest(const FString& Parameters)
+{
+    const auto State = MakeShared<FRunState>();
+    for (int32 Game = 1; Game <= 2; Game++)
+    {
+        FString Path;
+        if (!FParse::Value(FCommandLine::Get(), *FString::Printf(TEXT("OdysseyTestGame%d="), Game), Path)) continue;
+        State->Steps.Add({ UOdysseySubsystem::GameCommand(Game == 1 ? EOdysseyGame::KotOR : EOdysseyGame::KotOR2, Path), true, TEXT("available") });
+        State->Steps.Add({ TEXT("resource list appearance 5"), true, TEXT("appearance.2da") });
+        State->Steps.Add({ TEXT("tlk open ") + UOdysseySubsystem::QuoteArgument(FPaths::Combine(Path, TEXT("dialog.tlk"))), true, TEXT("Strings:") });
+        State->Steps.Add({ TEXT("tlk get 0"), true, TEXT("Bad StrRef") });
+        State->Steps.Add({ TEXT("sdk eval 'using (var t = cls2DABinarySerializer.Deserialize(session.App.GetGameResource(session.GameIndex, \"appearance\", \"2da\"))) { if (t.Rows.Count == 0) throw new Exception(\"Empty appearance table\"); Console.WriteLine(\"Appearance rows: \" + t.Rows.Count); }'"),
+            true, TEXT("Appearance rows:") });
+    }
+    if (State->Steps.IsEmpty()) { AddWarning(TEXT("No installation paths supplied. Use -OdysseyTestGame1= and -OdysseyTestGame2=.")); return true; }
+    GEngine->GetEngineSubsystem<UOdysseySubsystem>()->Disconnect();
+    ADD_LATENT_AUTOMATION_COMMAND(FRunSteps(this, State));
+    return true;
+}
+#endif

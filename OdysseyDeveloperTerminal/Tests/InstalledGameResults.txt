@@ -1,0 +1,52 @@
+Installed game read tests - 4 December 2026
+
+Host: OdysseyDeveloperTerminal, .NET Framework 4.0, x86, Debug build.
+Methods: Demos/ReadGameData.cs through sdk run, then terminal commands through
+the official Python MCP client's stdio connection to the executable's --mcp mode.
+
+KotOR
+  Installation: H:\steam\steamapps\common\swkotor
+  KEY index: 25,836 resources
+  appearance.2da: 509 rows, 81 columns including row label
+  baseitems.2da: 92 rows, 62 columns including row label
+  classes.2da: 9 rows, 50 columns including row label
+  Repeated table lookups: all 15 returned identical bytes
+  dialog.tlk: 49,265 strings
+  danm13_s.rim: 461 resources
+  dan13_ahlan.utc: 11 valid GFF structures; name resolved to Ahlan Matale
+  GUI texture decoded: 1024x768back.tpc
+  Walkmesh read and geometry validated: m01aa_01a.wok
+  MCP terminal commands: 22 passed
+  File inventory: all 15,584 file names, sizes and modification times unchanged
+  SHA-256: chitin.key, dialog.tlk, danm13_s.rim and swpc_tex_gui.erf unchanged
+
+KotOR II
+  Installation: H:\steam\steamapps\common\Knights of the Old Republic II
+  KEY index: 18,439 resources
+  appearance.2da: 671 rows, 95 columns including row label
+  baseitems.2da: 104 rows, 62 columns including row label
+  classes.2da: 17 rows, 30 columns including row label
+  Repeated table lookups: all 15 returned identical bytes
+  dialog.tlk: 136,329 strings
+  001EBO_s.rim: 201 resources
+  c_drdastro001.utc: 16 valid GFF structures; name resolved to 3C-FD
+  GUI texture decoded: Abutton.tpc
+  Walkmesh read and geometry validated: 000test.wok
+  MCP terminal commands: 22 passed
+  File inventory: all 18,596 file names, sizes and modification times unchanged
+  SHA-256: chitin.key, dialog.tlk, 001EBO_s.rim and swpc_tex_gui.erf unchanged
+
+The tests extracted copies only into an owned temporary directory, removed on
+completion. No game files or saved settings were written. These are representative
+read tests, not exhaustive validation of every resource. Audio playback, external
+plugins, binary model conversion and game launch were outside this test.
+
+Finding and fix
+  Reading a real creature without a dialogue table failed because its localized
+  name references dialog.tlk. The terminal now passes the loaded dialogue table
+  into typed editors. Load the correct game's dialog.tlk before editor open.
+  A fixture regression verifies name resolution and that direct editing remains
+  disabled when opening a localized creature.
+
+Repeat from the solution directory:
+  python OdysseyDeveloperTerminal\Tests\test_installed_games.py --game1 "H:\steam\steamapps\common\swkotor" --game2 "H:\steam\steamapps\common\Knights of the Old Republic II"

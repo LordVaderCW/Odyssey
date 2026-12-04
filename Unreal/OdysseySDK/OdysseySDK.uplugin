@@ -1,0 +1,17 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "0.1.0",
+  "FriendlyName": "Odyssey SDK",
+  "Description": "Odyssey SDK editor tools and asynchronous Blueprint access. Uses the C# Odyssey host.",
+  "Category": "Game Data",
+  "CreatedBy": "Odyssey",
+  "EngineVersion": "5.6.0",
+  "CanContainContent": false,
+  "IsBetaVersion": true,
+  "SupportedTargetPlatforms": ["Win64"],
+  "Modules": [
+    { "Name": "OdysseySDK", "Type": "Runtime", "LoadingPhase": "Default", "PlatformAllowList": ["Win64"] },
+    { "Name": "OdysseySDKEditor", "Type": "Editor", "LoadingPhase": "PostEngineInit", "PlatformAllowList": ["Win64"] }
+  ]
+}

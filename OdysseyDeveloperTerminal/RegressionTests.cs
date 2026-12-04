@@ -27,19 +27,22 @@ namespace OdysseyDeveloperTerminal
             string root = Path.Combine(temporaryRoot,
                 "OdysseySelfTest-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(root);
-            Console.WriteLine("Temporary fixtures: " + root);
+            TerminalOutput.Heading("Regression tests");
+            TerminalOutput.Line("Temporary test files: " + root);
             int exitCode = 0;
             try
             {
                 TestMaps(Directory.CreateDirectory(Path.Combine(root, "maps")).FullName);
-                Console.WriteLine("PASS: XML and legacy BFD map loading");
+                TerminalOutput.Success("PASS: XML and legacy BFD map loading");
                 TestResources(Directory.CreateDirectory(Path.Combine(root, "resources")).FullName);
-                Console.WriteLine("PASS: resource indexes, invalidation and isolation");
-                Console.WriteLine("PASS: " + assertions + " assertions");
+                TerminalOutput.Success("PASS: resource indexes, invalidation and isolation");
+                assertions += TerminalRegressionTests.Run(root);
+                TerminalOutput.Success("PASS: terminal workflows, exports, editors and SDK demonstrations");
+                TerminalOutput.Success("PASS: " + assertions + " assertions");
             }
             catch (Exception error)
             {
-                Console.Error.WriteLine("FAIL: " + error);
+                TerminalOutput.Error("FAIL: " + error);
                 exitCode = 1;
             }
             finally
@@ -56,7 +59,7 @@ namespace OdysseyDeveloperTerminal
                 }
                 catch (Exception error)
                 {
-                    Console.Error.WriteLine("Fixture cleanup failed: " + error.Message);
+                    TerminalOutput.Error("Fixture cleanup failed: " + error.Message);
                     exitCode = 1;
                 }
             }
@@ -288,7 +291,7 @@ namespace OdysseyDeveloperTerminal
                 "Deleted KEY must not be served from stale cache.");
         }
 
-        private static void WriteGame(string root, string name, byte value)
+        internal static void WriteGame(string root, string name, byte value)
         {
             WriteBiff(Path.Combine(root, "other.bif"), value, 0);
             WriteBiff(Path.Combine(root, "templates.bif"), (byte)(value + 10), 0);
@@ -334,7 +337,7 @@ namespace OdysseyDeveloperTerminal
             }
         }
 
-        private static void WriteRim(string path, string name, byte value, int padding)
+        internal static void WriteRim(string path, string name, byte value, int padding)
         {
             using (BinaryWriter writer = new BinaryWriter(File.Create(path)))
             {

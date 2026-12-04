@@ -5,6 +5,49 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Odyssey", "Odyssey\Odyssey.
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OdysseyDeveloperTerminal", "OdysseyDeveloperTerminal\OdysseyDeveloperTerminal.csproj", "{0CDE5BCC-6646-48F6-B011-039CE175856E}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Odyssey Unreal Plugin", "Odyssey Unreal Plugin", "{EF6AE932-8CED-4D4E-81C3-ECF05344D152}"
+	ProjectSection(SolutionItems) = preProject
+		Unreal\OdysseySDK\OdysseySDK.uplugin = Unreal\OdysseySDK\OdysseySDK.uplugin
+		Unreal\OdysseySDK\README.md = Unreal\OdysseySDK\README.md
+		Unreal\BuildPlugin.ps1 = Unreal\BuildPlugin.ps1
+		Unreal\TestPlugin.ps1 = Unreal\TestPlugin.ps1
+		Unreal\OdysseySDK\Config\FilterPlugin.ini = Unreal\OdysseySDK\Config\FilterPlugin.ini
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Runtime", "Runtime", "{3C47FBDB-F290-48C8-9875-C34C6675BF69}"
+	ProjectSection(SolutionItems) = preProject
+		Unreal\OdysseySDK\Source\OdysseySDK\OdysseySDK.Build.cs = Unreal\OdysseySDK\Source\OdysseySDK\OdysseySDK.Build.cs
+		Unreal\OdysseySDK\Source\OdysseySDK\Private\OdysseyAsyncAction.cpp = Unreal\OdysseySDK\Source\OdysseySDK\Private\OdysseyAsyncAction.cpp
+		Unreal\OdysseySDK\Source\OdysseySDK\Private\OdysseyBridge.cpp = Unreal\OdysseySDK\Source\OdysseySDK\Private\OdysseyBridge.cpp
+		Unreal\OdysseySDK\Source\OdysseySDK\Private\OdysseyBridge.h = Unreal\OdysseySDK\Source\OdysseySDK\Private\OdysseyBridge.h
+		Unreal\OdysseySDK\Source\OdysseySDK\Private\OdysseySDKModule.cpp = Unreal\OdysseySDK\Source\OdysseySDK\Private\OdysseySDKModule.cpp
+		Unreal\OdysseySDK\Source\OdysseySDK\Private\OdysseySubsystem.cpp = Unreal\OdysseySDK\Source\OdysseySDK\Private\OdysseySubsystem.cpp
+		Unreal\OdysseySDK\Source\OdysseySDK\Public\OdysseyAsyncAction.h = Unreal\OdysseySDK\Source\OdysseySDK\Public\OdysseyAsyncAction.h
+		Unreal\OdysseySDK\Source\OdysseySDK\Public\OdysseySettings.h = Unreal\OdysseySDK\Source\OdysseySDK\Public\OdysseySettings.h
+		Unreal\OdysseySDK\Source\OdysseySDK\Public\OdysseySubsystem.h = Unreal\OdysseySDK\Source\OdysseySDK\Public\OdysseySubsystem.h
+		Unreal\OdysseySDK\Source\OdysseySDK\Public\OdysseyTypes.h = Unreal\OdysseySDK\Source\OdysseySDK\Public\OdysseyTypes.h
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Editor", "Editor", "{EBD4FD3A-5DE1-4536-83EB-4201F606A38A}"
+	ProjectSection(SolutionItems) = preProject
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\OdysseySDKEditor.Build.cs = Unreal\OdysseySDK\Source\OdysseySDKEditor\OdysseySDKEditor.Build.cs
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseySDKEditorModule.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseySDKEditorModule.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyTextureImporter.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyTextureImporter.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyTextureImporter.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyTextureImporter.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\SOdysseyPanel.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\SOdysseyPanel.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\SOdysseyPanel.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\SOdysseyPanel.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyAutomationTests.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyAutomationTests.cpp
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Optional Managed Client", "Optional Managed Client", "{FA2DD5B5-94E0-4E31-8631-777C831C22F1}"
+	ProjectSection(SolutionItems) = preProject
+		Unreal\Managed\Odyssey.ManagedClient\Odyssey.ManagedClient.csproj = Unreal\Managed\Odyssey.ManagedClient\Odyssey.ManagedClient.csproj
+		Unreal\Managed\Odyssey.ManagedClient\OdysseyClient.cs = Unreal\Managed\Odyssey.ManagedClient\OdysseyClient.cs
+		Unreal\Managed\Odyssey.ManagedClient\OdysseyResult.cs = Unreal\Managed\Odyssey.ManagedClient\OdysseyResult.cs
+		Unreal\Managed\Odyssey.ManagedClient.Tests\Odyssey.ManagedClient.Tests.csproj = Unreal\Managed\Odyssey.ManagedClient.Tests\Odyssey.ManagedClient.Tests.csproj
+		Unreal\Managed\Odyssey.ManagedClient.Tests\Program.cs = Unreal\Managed\Odyssey.ManagedClient.Tests\Program.cs
+	EndProjectSection
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -27,6 +70,11 @@ Global
 		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Release|Any CPU.ActiveCfg = Release|x86
 		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Release|x86.ActiveCfg = Release|x86
 		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Release|x86.Build.0 = Release|x86
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{3C47FBDB-F290-48C8-9875-C34C6675BF69} = {EF6AE932-8CED-4D4E-81C3-ECF05344D152}
+		{EBD4FD3A-5DE1-4536-83EB-4201F606A38A} = {EF6AE932-8CED-4D4E-81C3-ECF05344D152}
+		{FA2DD5B5-94E0-4E31-8631-777C831C22F1} = {EF6AE932-8CED-4D4E-81C3-ECF05344D152}
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
