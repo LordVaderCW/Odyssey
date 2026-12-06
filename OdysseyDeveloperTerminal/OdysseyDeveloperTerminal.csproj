@@ -78,6 +78,7 @@
     <Compile Include="DemoSession.cs" />
     <Compile Include="EditorCommands.cs" />
     <Compile Include="UnrealCommands.cs" />
+    <Compile Include="UnrealAssetCommands.cs" />
     <Compile Include="SdkWorkbench.cs" />
     <Compile Include="TerminalShell.cs" />
     <Compile Include="TerminalRegressionTests.cs" />
@@ -113,6 +114,9 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="Demos\Unreal.odyssey">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Demos\CheckBinaryModels.cs">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="Demos\ReadGameData.cs">

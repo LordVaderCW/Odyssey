@@ -270,6 +270,7 @@
     <Compile Include="Classes\Systems\ModelSystem\Animation\ModelAnimationTrackType.cs" />
     <Compile Include="Classes\Systems\ModelSystem\ASCII\AsciiAnimations.cs" />
     <Compile Include="Classes\Systems\ModelSystem\ASCII\AsciiModel.cs" />
+    <Compile Include="Classes\Systems\ModelSystem\Binary\BinaryModel.cs" />
     <Compile Include="Classes\Systems\ModelSystem\Export\clsGLTFExporter.cs" />
     <Compile Include="Classes\Systems\ModelSystem\Extraction\clsMdlOpsSwitches.cs" />
     <Compile Include="Classes\Systems\ModelSystem\Extraction\ModelOutputFormat.cs" />

@@ -49,6 +49,36 @@ host to preserve FMOD playback. The native Unreal adapter remains Win64.
 
 ## Editor tools
 
+Version 0.2.1 provides a searchable **Odyssey Asset Browser**. Installed games are
+detected through the SDK when the panel opens; valid configured paths take precedence.
+Choose a game,
+connect, search models or textures, select a resource and click **Import selected**.
+**Props** and **Creatures** filter conventional `plc_` and `c_` names. Pages contain
+up to 100 results. Each import creates a new child folder under the destination,
+which follows the Content Browser's selected folder. Project, Engine and mounted
+plugin content folders are supported. Unreal's virtual browser paths are converted
+to package paths (for example `/Engine/Ody`); a destination can also be entered manually.
+**Show assets** focuses the result. The resizable
+activity report retains diagnostics, while status shows a concrete error message.
+The full terminal remains under **Advanced SDK terminal**.
+
+Binary game models convert through C# to textured **static rest-pose meshes**.
+Characters are previews: skeletons, deformation, animations, inherited supermodel
+motion, TXI shaders, transparency, particles, lights and walkmeshes are omitted.
+Interchange combines parts and creates base-colour materials and textures.
+This does not create playable or animated character assets.
+
+glTF/PNG and `.import.json` reports remain under `Saved/OdysseyImports` for reimport.
+Assets stay unsaved until reviewed. **Import file...** accepts glTF/PNG plus local TPC/TGA/JPG textures.
+The terminal/MCP equivalents are `unreal catalog model "crate" 0` and
+`unreal asset plc_crate model "C:\Exports\crate.gltf"` (new output file required).
+
+The opt-in `Odyssey.SDK.AssetImport` automation scenario accepts
+`-OdysseySampleGame="<KotOR I directory>"`. In a separate test editor process it
+imports and **saves** four samples plus an `OdysseySampleGallery` map in a new
+`/Game/Odyssey/Samples_...` folder and writes `Saved/OdysseySampleImports.txt`.
+Without the explicit game argument, this scenario is skipped.
+
 The standalone terminal also offers `help unreal`, `unreal status`,
 `unreal project <file.uproject>`, `unreal install <file.uproject>`, and
 `unreal blueprints`. `unreal texture` and `unreal model` prepare PNG/glTF files
@@ -58,9 +88,9 @@ running them. These commands are also available through the terminal's MCP API.
 Open **Tools > Odyssey SDK**. In **Project Settings > Plugins > Odyssey SDK**,
 you can set game directories, a custom terminal executable, and command timeout.
 Leaving the executable blank uses the bundled host. Disconnect before changing
-the host path or timeout. Game paths are applied only when you click **Use game**
-or explicitly run a configure command; the plugin does not discover or change
-game installations at startup.
+the host path or timeout. Discovery fills the game directory without saving settings
+or changing the active SDK game. Click **Connect and browse** to load the selected
+installation. Manual folder selection remains available when discovery finds nothing.
 
 Use the command field for the same commands as the demonstration terminal:
 
@@ -77,7 +107,7 @@ Use a resource name, type and a new output filename with `resource extract` or
 `editor open`, `2da open`, `image open`, or `walkmesh open`. Load the matching
 game's dialogue table before opening typed editors with localized names.
 
-**Import texture** accepts a file supported by Odyssey's image decoder,
+The SDK's texture conversion accepts a file supported by Odyssey's image decoder,
 including TPC, TGA, PNG and JPG. It converts the image through the C# SDK, then
 imports a new Texture2D under `/Game/Odyssey`. Existing assets are not replaced.
 The new asset remains unsaved for review. A decoded PNG is retained under

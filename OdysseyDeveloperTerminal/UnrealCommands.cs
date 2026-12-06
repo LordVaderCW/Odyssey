@@ -11,6 +11,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Web.Script.Serialization;
+using Odyssey.Classes.Global.Settings;
 using Odyssey.Classes.Systems.ModelSystem.ASCII;
 using Odyssey.Classes.Systems.ModelSystem.Export;
 using Odyssey.Classes.Systems.Texture;
@@ -50,6 +51,15 @@ namespace OdysseyDeveloperTerminal
             string action = args.Length == 1 ? "status" : args[1].ToLowerInvariant();
             switch (action)
             {
+                case "games-json":
+                    Count(args, 2, 2, "unreal games-json");
+                    DiscoverGames(); break;
+                case "catalog": case "catalog-json":
+                    Count(args, 4, 5, "unreal catalog <model|texture> <filter> [offset]");
+                    UnrealAssetCommands.Browse(session, args[2], args[3], args.Length == 5 ? Int32.Parse(args[4]) : 0, action == "catalog-json"); break;
+                case "asset":
+                    Count(args, 5, 5, "unreal asset <resource> <model|texture> <new-output.gltf|png>");
+                    UnrealAssetCommands.Export(session, args[2], args[3], args[4]); break;
                 case "status": Count(args, 1, 2, "unreal status"); Status(); break;
                 case "workspace":
                     Count(args, 3, 3, "unreal workspace <Odyssey-solution-directory>");
@@ -65,6 +75,16 @@ namespace OdysseyDeveloperTerminal
                 case "model": Count(args, 4, 4, "unreal model <input-ascii-model> <new-output.gltf>"); Model(args[2], args[3]); break;
                 default: throw new ArgumentException("Unknown Unreal command. Type 'help unreal'.");
             }
+        }
+
+        /// <summary>Returns SDK-discovered installations without changing the active game or saved settings.</summary>
+        private static void DiscoverGames()
+        {
+            Console.WriteLine(new JavaScriptSerializer().Serialize(new {
+                schema = 1,
+                kotor1 = clsPathManager.DetectKotor1Path() ?? String.Empty,
+                kotor2 = clsPathManager.DetectKotor2Path() ?? String.Empty
+            }));
         }
 
         /// <summary>Performs the count operation.</summary>

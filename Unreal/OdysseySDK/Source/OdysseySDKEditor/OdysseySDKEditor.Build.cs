@@ -17,7 +17,8 @@ public class OdysseySDKEditor : ModuleRules
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PrivateDependencyModuleNames.AddRange(new[] {
             "Core", "CoreUObject", "Engine", "OdysseySDK", "Slate", "SlateCore",
-            "UnrealEd", "ToolMenus", "AssetTools", "Settings", "Projects"
+            "UnrealEd", "ToolMenus", "AssetTools", "Settings", "Projects", "DesktopPlatform",
+            "ContentBrowser", "ContentBrowserData", "Json", "InputCore", "AssetRegistry", "InterchangeCore", "InterchangeEngine", "InterchangePipelines"
         });
     }
 }

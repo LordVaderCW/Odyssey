@@ -63,7 +63,7 @@ namespace OdysseyDeveloperTerminal
             new[] { "bytes", "bytes show <file> [offset] [count] | find <file> <hex-pattern> [offset]", "Hex inspection and pattern search through SDK storage backends." },
             new[] { "audio", "audio info <file> | play <file> | pause | resume | stop", "Inspect audio or use the FMOD playback backend." },
             new[] { "plugin", "plugin load <root> | list | info <id> | exec <id> <action> <input> <output>", "Initialize/load a plugin registry; explicitly execute installed tools." },
-            new[] { "unreal", "unreal status | workspace <Odyssey-directory> | plugin [plugin-directory] | project <file.uproject> | install <file.uproject> [built-plugin-directory] | blueprints | workflow | texture <input-texture> <new-output.png> | model <input-ascii-model> <new-output.gltf>", "Inspect the UE 5.6 integration, install a built plugin without replacing existing files, and prepare SDK assets for import. Workflow prints build/test instructions without running them." },
+            new[] { "unreal", "unreal status | catalog <model|texture> <filter> [offset] | asset <resource> <model|texture> <new-output.gltf|png> | workspace <Odyssey-directory> | plugin [plugin-directory] | project <file.uproject> | install <file.uproject> [built-plugin-directory] | blueprints | workflow | texture <input-texture> <new-output.png> | model <input-ascii-model> <new-output.gltf>", "Browse game assets, export textured static rest-pose models, and inspect/install the UE 5.6 integration. Skeletons, animation and TXI effects are not included in binary game-model exports. Workflow prints instructions without running them." },
             new[] { "sdk", "sdk types [filter] | members <type> [filter] | examples [filter] | eval <C#-statements> | run <file.cs> [args...]", "Browse the full SDK or run C# 4 statements with session and args. Scripts have normal .NET file/process access." },
             new[] { "demo", "demo [maps|table|gff|creature|model|all]", "Run in-memory examples with no game installation required." },
             new[] { "run", "run <commands.odyssey>", "Execute a command file in this session; stop on the first failure. # starts a comment line." },
@@ -132,7 +132,7 @@ namespace OdysseyDeveloperTerminal
                 Action<string[]> handler;
                 if (!commands.TryGetValue(command, out handler))
                     throw new ArgumentException("Unknown command: " + args[0] + ". Type 'help'.");
-                if (command != "run" && command != "demo")
+                if (command != "run" && command != "demo" && !(command == "unreal" && args.Length > 1 && (args[1].Equals("catalog-json", StringComparison.OrdinalIgnoreCase) || args[1].Equals("games-json", StringComparison.OrdinalIgnoreCase))))
                     TerminalOutput.Heading(command.ToUpperInvariant() + (args.Length > 1 ? " / " + args[1] : ""));
                 handler(args);
                 return 0;

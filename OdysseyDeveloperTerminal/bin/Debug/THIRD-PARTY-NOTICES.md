@@ -46,9 +46,12 @@ rights for a combined Unreal package.
 
 ## Documentation tooling
 
-DocFX is restored as a development tool from NuGet, pinned in
-`.config/dotnet-tools.json`. It is not linked into `Odyssey.dll`. Retain the
-tool/template notices supplied with any redistributed documentation assets.
+Doxygen 1.18.0 is restored as an official portable development tool by
+`Documentation/Tools/Restore-Doxygen.ps1`, with the published archive checksum
+verified before extraction. It is not linked into `Odyssey.dll`. Retain Doxygen's
+supplied licence and generated-asset notices when redistributing those materials.
+Odyssey's additional stylesheet and layout configuration carry their own source
+notices. The SDK's GPL notice does not replace Doxygen's terms.
 
 When missing information is recovered, add the exact source and licence text,
 identify which files it covers, and update both this notice and the affected

@@ -357,3 +357,35 @@ size and modification time, plus hashes of four source files, before and after.
 Add a handler and help entry for a new friendly command, or add a demo script
 without recompiling the terminal. Odyssey's compiled examples remain part of
 the library and are directly available to scripts.
+
+## Game asset browser and export
+
+The UE 5.6 panel now browses game model/texture catalogues, searches names and
+imports selected resources through the SDK. Its full terminal is under
+**Advanced SDK terminal**. These commands are also available through MCP:
+
+```text
+game set 1 "H:\steam\steamapps\common\swkotor"
+unreal catalog model "plc_" 0
+unreal catalog texture "gizka" 0
+unreal asset plc_crate model "C:\Exports\crate.gltf"
+```
+
+Catalogue pages contain up to 100 entries. `unreal catalog-json` returns the same
+page as versioned JSON for the Unreal browser; normal `catalog` output is readable.
+`unreal games-json` reports SDK-detected installations as versioned JSON with
+`schema`, `kotor1` and `kotor2` fields. Missing installations are empty strings;
+discovery does not alter the active session or saved settings. The Unreal panel
+uses this automatically and follows the Content Browser's destination folder,
+including Engine and mounted plugin content.
+Binary MDL/MDX models export as textured **static rest-pose meshes**. Character
+skeletons, animation, skin deformation and TXI shaders are not imported. PNG/glTF
+exports require new filenames and an existing parent directory. A companion
+`.import.json` records the game, resource, geometry counts and limitations.
+Texture resolution uses Override, KEY and the highest-quality installed texture
+pack. The model reader supports PC KotOR I and II layouts.
+
+After selecting KotOR I, `sdk run "Demos\CheckBinaryModels.cs"` checks four known
+sample geometries and 16 malformed-input cases entirely in memory. It writes no
+files. Unreal's optional sample-import test does write new assets and a gallery;
+see the Unreal integration guide before running it.

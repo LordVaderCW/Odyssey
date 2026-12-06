@@ -10082,7 +10082,7 @@
         <member name="M:Odyssey.Classes.Systems.Editor.Dialogue.clsDialogTlkEditor.FormatTextForDisplay(System.String)">
             <summary>Formats text for display.</summary>
             <param name="text">The text value.</param>
-            <returns>The value of <c>NormalizeText(text) .Replace(&quot;\n&quot;, Environment.NewLine)</c>.</returns>
+            <returns>The value of <c>NormalizeText(text) .Replace(&quot;&#92;n&quot;, Environment.NewLine)</c>.</returns>
         </member>
         <member name="M:Odyssey.Classes.Systems.Editor.Dialogue.clsDialogTlkEditor.NormalizeSoundResRef(System.String)">
             <summary>Normalizes sound res ref.</summary>
@@ -12075,7 +12075,7 @@
         <member name="M:Odyssey.Classes.Systems.Editor.Doors.clsUTDEditor.NormalizeLineEndings(System.String)">
             <summary>Normalizes line endings.</summary>
             <param name="value">The value value.</param>
-            <returns>The value of <c>(value ?? string.Empty) .Replace(&quot;\r\n&quot;, &quot;\n&quot;) .Replace(&quot;\r&quot;, &quot;\n&quot;)</c>.</returns>
+            <returns>The value of <c>(value ?? string.Empty) .Replace(&quot;&#92;r&#92;n&quot;, &quot;&#92;n&quot;) .Replace(&quot;&#92;r&quot;, &quot;&#92;n&quot;)</c>.</returns>
         </member>
         <member name="M:Odyssey.Classes.Systems.Editor.Doors.clsUTDEditor.NormalizeResRef(System.String,System.String[])">
             <summary>Normalizes res ref.</summary>
@@ -19888,7 +19888,7 @@
         </member>
         <member name="M:Odyssey.Classes.Systems.Editor.Placeables.clsUTPEditor.GetWindowsDescription">
             <summary>Gets windows description.</summary>
-            <returns>The value of <c>Description.Replace(&quot;\n&quot;, &quot;\r\n&quot;)</c>.</returns>
+            <returns>The value of <c>Description.Replace(&quot;&#92;n&quot;, &quot;&#92;r&#92;n&quot;)</c>.</returns>
         </member>
         <member name="M:Odyssey.Classes.Systems.Editor.Placeables.clsUTPEditor.SetNameLanguage(System.Int32)">
             <summary>Sets name language.</summary>
@@ -23620,7 +23620,7 @@
         </member>
         <member name="M:Odyssey.Classes.Systems.Editor.Text.clsTextEditor.GetLines">
             <summary>Gets lines.</summary>
-            <returns>The value of <c>NormalizeLineFeeds(_text).Split( new char[] { &apos;\n&apos; }, StringSplitOptions.None)</c>.</returns>
+            <returns>The value of <c>NormalizeLineFeeds(_text).Split( new char[] { &apos;&#92;n&apos; }, StringSplitOptions.None)</c>.</returns>
         </member>
         <member name="M:Odyssey.Classes.Systems.Editor.Text.clsTextEditor.GetLine(System.Int32)">
             <summary>Gets line.</summary>
@@ -23830,12 +23830,12 @@
         <member name="M:Odyssey.Classes.Systems.Editor.Text.clsTextEditor.NormalizeLineFeeds(System.String)">
             <summary>Normalizes line feeds.</summary>
             <param name="value">The value value.</param>
-            <returns>The value of <c>(value ?? String.Empty) .Replace(&quot;\r\n&quot;, &quot;\n&quot;) .Replace(&quot;\r&quot;, &quot;\n&quot;)</c>.</returns>
+            <returns>The value of <c>(value ?? String.Empty) .Replace(&quot;&#92;r&#92;n&quot;, &quot;&#92;n&quot;) .Replace(&quot;&#92;r&quot;, &quot;&#92;n&quot;)</c>.</returns>
         </member>
         <member name="M:Odyssey.Classes.Systems.Editor.Text.clsTextEditor.NormalizeCrLf(System.String)">
             <summary>Normalizes cr lf.</summary>
             <param name="value">The value value.</param>
-            <returns>The value of <c>NormalizeLineFeeds(value) .Replace(&quot;\n&quot;, &quot;\r\n&quot;)</c>.</returns>
+            <returns>The value of <c>NormalizeLineFeeds(value) .Replace(&quot;&#92;n&quot;, &quot;&#92;r&#92;n&quot;)</c>.</returns>
         </member>
         <member name="M:Odyssey.Classes.Systems.Editor.Text.clsTextEditor.ConvertToWindowsLineEndings">
             <summary>Converts to windows line endings.</summary>
@@ -29860,7 +29860,7 @@
         <member name="M:Odyssey.Classes.Systems.FileFormats.Media.clsTXISystem.ReadData(System.Byte[])">
             <summary>Reads data.</summary>
             <param name="data">The data bytes.</param>
-            <returns>The value of <c>TextEncoding .GetString(data) .TrimEnd(&apos;\0&apos;)</c>.</returns>
+            <returns>The value of <c>TextEncoding .GetString(data) .TrimEnd(&apos;&#92;0&apos;)</c>.</returns>
             <exception cref="T:System.ArgumentNullException">An explicit check fails: data.</exception>
         </member>
         <member name="M:Odyssey.Classes.Systems.FileFormats.Media.clsTXISystem.WriteFile(System.String,System.String)">
@@ -34806,6 +34806,78 @@
             <param name="value">The value value.</param>
             <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         </member>
+        <member name="T:Odyssey.Classes.Systems.ModelSystem.Binary.BinaryModel">
+            <summary>Reads the visible rest-pose geometry of PC KotOR MDL/MDX pairs into the SDK model representation.</summary>
+            <remarks>Coordinates remain in game metres, Z up. This reader imports static previews, including character geometry;
+            animation, skin bindings, supermodel animation inheritance, emitters, lights and TXI effects are not implemented.
+            These omissions are reported in the returned document's warnings. Binary layout reference:
+            https://github.com/OpenKotOR/PyKotor/blob/master/wiki/MDL-MDX-File-Format.md .</remarks>
+        </member>
+        <member name="F:Odyssey.Classes.Systems.ModelSystem.Binary.BinaryModel.mdl">
+            <summary>Owns a bounded copy of the model data section, excluding the twelve-byte wrapper.</summary>
+        </member>
+        <member name="F:Odyssey.Classes.Systems.ModelSystem.Binary.BinaryModel.mdx">
+            <summary>References the caller's read-only companion vertex data.</summary>
+        </member>
+        <member name="F:Odyssey.Classes.Systems.ModelSystem.Binary.BinaryModel.tsl">
+            <summary>Selects the 340-byte KotOR II mesh header.</summary>
+        </member>
+        <member name="F:Odyssey.Classes.Systems.ModelSystem.Binary.BinaryModel.names">
+            <summary>Maps binary name indices to node names.</summary>
+        </member>
+        <member name="F:Odyssey.Classes.Systems.ModelSystem.Binary.BinaryModel.visited">
+            <summary>Rejects cyclic or multiply referenced node offsets.</summary>
+        </member>
+        <member name="F:Odyssey.Classes.Systems.ModelSystem.Binary.BinaryModel.document">
+            <summary>Accumulates decoded geometry and explicit feature limitations.</summary>
+        </member>
+        <member name="M:Odyssey.Classes.Systems.ModelSystem.Binary.BinaryModel.#ctor(System.Byte[],System.Byte[],System.Boolean)">
+            <summary>Validates the file wrapper and captures the declared data section.</summary>
+            <param name="model">Complete MDL bytes.</param>
+            <param name="vertices">Complete matching MDX bytes.</param>
+            <param name="isKotOR2">True for KotOR II.</param>
+        </member>
+        <member name="M:Odyssey.Classes.Systems.ModelSystem.Binary.BinaryModel.Read(System.Byte[],System.Byte[],System.Boolean)">
+            <summary>Decodes a binary model without modifying either input buffer.</summary>
+            <param name="model">The complete MDL resource.</param>
+            <param name="vertices">Its matching MDX resource.</param>
+            <param name="isKotOR2">Selects the game's binary mesh header layout.</param>
+            <returns>A validated model suitable for static glTF export. Unsupported features are recorded as warnings.</returns>
+            <exception cref="T:System.IO.InvalidDataException">A required range, node graph or geometry value is malformed.</exception>
+        </member>
+        <member name="M:Odyssey.Classes.Systems.ModelSystem.Binary.BinaryModel.Range(System.Byte[],System.Int64,System.Int64)">
+            <summary>Rejects negative, overflowing or out-of-file ranges before any read or allocation.</summary>
+            <param name="data">Buffer to validate.</param><param name="offset">Byte offset.</param><param name="size">Byte count.</param>
+        </member>
+        <member name="M:Odyssey.Classes.Systems.ModelSystem.Binary.BinaryModel.Int(System.Int32)">
+            <summary>Reads a nonnegative 32-bit model offset or count.</summary><param name="p">Data-section offset.</param><returns>The integer value.</returns>
+        </member>
+        <member name="M:Odyssey.Classes.Systems.ModelSystem.Binary.BinaryModel.Count(System.Int32,System.Int32)">
+            <summary>Reads and limits a collection count.</summary><param name="p">Count field.</param><param name="max">Supported maximum.</param><returns>The bounded count.</returns>
+        </member>
+        <member name="M:Odyssey.Classes.Systems.ModelSystem.Binary.BinaryModel.Short(System.Int32)">
+            <summary>Reads a 16-bit index.</summary><param name="p">Data-section offset.</param><returns>The index.</returns>
+        </member>
+        <member name="M:Odyssey.Classes.Systems.ModelSystem.Binary.BinaryModel.Float(System.Byte[],System.Int32)">
+            <summary>Reads a finite float from either model buffer.</summary><param name="b">Buffer.</param><param name="p">Byte offset.</param><returns>The finite value.</returns>
+        </member>
+        <member name="M:Odyssey.Classes.Systems.ModelSystem.Binary.BinaryModel.Vector(System.Byte[],System.Int32)">
+            <summary>Reads a three-component vector.</summary><param name="b">Buffer.</param><param name="p">Byte offset.</param><returns>The vector.</returns>
+        </member>
+        <member name="M:Odyssey.Classes.Systems.ModelSystem.Binary.BinaryModel.Text(System.Int32,System.Int32)">
+            <summary>Reads a bounded zero-terminated ASCII string.</summary><param name="p">Start.</param><param name="maximum">Maximum field length.</param><returns>The trimmed string.</returns>
+        </member>
+        <member name="M:Odyssey.Classes.Systems.ModelSystem.Binary.BinaryModel.Node(System.Int32,System.String,System.Int32)">
+            <summary>Traverses the node hierarchy and reads supported visible mesh payloads.</summary><param name="p">Node offset.</param><param name="parent">Parent name.</param><param name="depth">Current recursion depth.</param>
+        </member>
+        <member name="M:Odyssey.Classes.Systems.ModelSystem.Binary.BinaryModel.Controllers(Odyssey.Classes.Systems.ModelSystem.Geometry.ModelNode,System.Int32)">
+            <summary>Applies constant scale and visibility controllers to the stored rest pose.</summary>
+            <param name="node">Decoded node.</param><param name="p">Binary node header.</param>
+        </member>
+        <member name="M:Odyssey.Classes.Systems.ModelSystem.Binary.BinaryModel.Mesh(Odyssey.Classes.Systems.ModelSystem.Geometry.ModelNode,System.Int32,System.Int32)">
+            <summary>Reads visible triangle geometry, base-colour texture references and UVs; preserves skin meshes as rest-pose static geometry.</summary>
+            <param name="node">Owning node.</param><param name="p">Mesh header offset.</param><param name="flags">Node flags.</param>
+        </member>
         <member name="T:Odyssey.Classes.Systems.ModelSystem.Export.clsGLTFExporter">
             <summary>Provides gltf exporter functionality in the Odyssey.Classes.Systems.ModelSystem.Export namespace.</summary>
         </member>
@@ -35736,7 +35808,7 @@
         <member name="M:Odyssey.Classes.Systems.ModelSystem.Preview.clsMDLPreview.IsValidAudioName(System.String)">
             <summary>Evaluates the IsValidAudioName predicate. Detailed predicate conditions are not yet documented.</summary>
             <param name="value">The value value.</param>
-            <returns>The value of <c>value != null &amp;&amp; Regex.IsMatch( value, @"\A[a-zA-Z0-9_-]{1,64}\z")</c>.</returns>
+            <returns>The value of <c>value != null &amp;&amp; Regex.IsMatch( value, @"&#92;A[a-zA-Z0-9_-]{1,64}&#92;z")</c>.</returns>
         </member>
         <member name="M:Odyssey.Classes.Systems.ModelSystem.Preview.clsMDLPreview.GetSoundsetLabels">
             <summary>Gets soundset labels.</summary>
@@ -39384,7 +39456,7 @@
             <summary>Performs the lookup key operation.</summary>
             <param name="name">The name value.</param>
             <param name="type">The type value.</param>
-            <returns>The value of <c>type.ToString(CultureInfo.InvariantCulture) + &quot;\0&quot; + name</c>.</returns>
+            <returns>The value of <c>type.ToString(CultureInfo.InvariantCulture) + &quot;&#92;0&quot; + name</c>.</returns>
         </member>
         <member name="M:Odyssey.Classes.Systems.Resources.clsResourceCatalog.GetCatalog(System.String,System.String,System.Func{Odyssey.Classes.Systems.Resources.clsResourceCatalog.Entry[]})">
             <summary>Gets catalog.</summary>
@@ -39485,7 +39557,7 @@
             <summary>Reads name.</summary>
             <param name="reader">The reader used for I/O. Ownership and final position are not yet documented for this overload.</param>
             <param name="count">The count value.</param>
-            <returns>The value of <c>Encoding.ASCII .GetString(bytes) .TrimEnd(&apos;\0&apos;)</c>.</returns>
+            <returns>The value of <c>Encoding.ASCII .GetString(bytes) .TrimEnd(&apos;&#92;0&apos;)</c>.</returns>
             <exception cref="T:System.IO.EndOfStreamException">An explicit validation or operation check in this member fails.</exception>
         </member>
         <member name="M:Odyssey.Classes.Systems.Resources.clsResourceCatalog.Header(System.IO.BinaryReader,System.String)">

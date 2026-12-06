@@ -129,7 +129,7 @@
         <member name="M:OdysseyDeveloperTerminal.TerminalOutput.Cell(System.String)">
             <summary>Performs the cell operation.</summary>
             <param name="value">The value value.</param>
-            <returns>The value of <c>(value ?? &quot;&quot;).Replace(&quot;\r&quot;, &quot;\\r&quot;).Replace(&quot;\n&quot;, &quot;\\n&quot;).Replace(&quot;\t&quot;, &quot;\\t&quot;)</c>.</returns>
+            <returns>The value of <c>(value ?? &quot;&quot;).Replace(&quot;&#92;r&quot;, &quot;&#92;&#92;r&quot;).Replace(&quot;&#92;n&quot;, &quot;&#92;&#92;n&quot;).Replace(&quot;&#92;t&quot;, &quot;&#92;&#92;t&quot;)</c>.</returns>
         </member>
         <member name="M:OdysseyDeveloperTerminal.TerminalOutput.TableRow(System.String[],System.Int32[],System.Nullable{System.ConsoleColor})">
             <summary>Performs the table row operation.</summary>
@@ -406,6 +406,9 @@
             <param name="args">The args value.</param>
             <exception cref="T:System.ArgumentException">An explicit check fails: Select the directory containing Odyssey.sln and Unreal/OdysseySDK.; Unknown Unreal command. Type &apos;help unreal&apos;..</exception>
         </member>
+        <member name="M:OdysseyDeveloperTerminal.UnrealCommands.DiscoverGames">
+            <summary>Returns SDK-discovered installations without changing the active game or saved settings.</summary>
+        </member>
         <member name="M:OdysseyDeveloperTerminal.UnrealCommands.Count(System.String[],System.Int32,System.Int32,System.String)">
             <summary>Performs the count operation.</summary>
             <param name="args">The args value.</param>
@@ -493,6 +496,35 @@
         </member>
         <member name="M:OdysseyDeveloperTerminal.UnrealCommands.Workflow">
             <summary>Performs the workflow operation.</summary>
+        </member>
+        <member name="T:OdysseyDeveloperTerminal.UnrealAssetCommands">
+            <summary>Browses installed game assets and exports new static glTF/PNG files through Odyssey.</summary>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.UnrealAssetCommands.Names(OdysseyDeveloperTerminal.DemoSession,System.String)">
+            <summary>Lists resource names from KEY, high-quality texture packs and Override, with Override taking precedence.</summary>
+            <param name="session">Configured SDK session.</param><param name="kind">model or texture.</param>
+            <returns>Distinct filenames, sorted for stable pagination.</returns>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.UnrealAssetCommands.Matches(System.String,System.String)">
+            <summary>Tests the supported import extensions.</summary><param name="file">Resource filename.</param><param name="kind">Requested category.</param><returns>True for a supported resource.</returns>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.UnrealAssetCommands.TexturePacks(System.String)">
+            <summary>Enumerates the highest-quality installed texture pack first, followed by GUI resources.</summary><param name="root">Game root.</param><returns>Existing archive paths.</returns>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.UnrealAssetCommands.Browse(OdysseyDeveloperTerminal.DemoSession,System.String,System.String,System.Int32,System.Boolean)">
+            <summary>Writes a 100-item catalogue page as human-readable rows or a versioned JSON object for Unreal.</summary>
+            <param name="session">Configured session.</param><param name="kind">model or texture.</param><param name="filter">Case-insensitive name fragment.</param><param name="offset">Zero-based result offset.</param><param name="json">Emits protocol data instead of a table.</param>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.UnrealAssetCommands.Texture(OdysseyDeveloperTerminal.DemoSession,System.String)">
+            <summary>Resolves texture bytes from Override, KEY or the selected quality pack and decodes them to PNG.</summary>
+            <param name="session">Configured session.</param><param name="name">Texture resref.</param><returns>PNG bytes, or null for a missing texture.</returns>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.UnrealAssetCommands.Png(System.Byte[],System.String,System.String)">
+            <summary>Decodes one texture using the SDK and writes PNG bytes in memory.</summary><param name="bytes">Encoded image.</param><param name="type">Source extension.</param><param name="name">Diagnostic name.</param><returns>PNG data.</returns>
+        </member>
+        <member name="M:OdysseyDeveloperTerminal.UnrealAssetCommands.Export(OdysseyDeveloperTerminal.DemoSession,System.String,System.String,System.String)">
+            <summary>Exports a game model or texture to a new file and writes a companion provenance report.</summary>
+            <param name="session">Configured session.</param><param name="resource">Resource name, optionally with extension.</param><param name="kind">model or texture.</param><param name="output">New glTF or PNG output path.</param>
         </member>
         <member name="T:OdysseyDeveloperTerminal.SdkWorkbench">
             <summary>Provides sdk workbench functionality in the OdysseyDeveloperTerminal namespace.</summary>
@@ -720,7 +752,7 @@
         <member name="M:OdysseyDeveloperTerminal.TerminalRegressionTests.Quote(System.String)">
             <summary>Performs the quote operation.</summary>
             <param name="path">The file-system path used by this operation.</param>
-            <returns>The value of <c>&quot;\&quot;&quot; + path.Replace(&quot;\&quot;&quot;, &quot;\&quot;\&quot;&quot;) + &quot;\&quot;&quot;</c>.</returns>
+            <returns>The value of <c>&quot;&#92;&quot;&quot; + path.Replace(&quot;&#92;&quot;&quot;, &quot;&#92;&quot;&#92;&quot;&quot;) + &quot;&#92;&quot;&quot;</c>.</returns>
         </member>
         <member name="M:OdysseyDeveloperTerminal.TerminalRegressionTests.Command(OdysseyDeveloperTerminal.TerminalShell,System.String,System.Boolean)">
             <summary>Performs the command operation.</summary>

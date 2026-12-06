@@ -24,7 +24,7 @@ foreach ($path in @($buildDirectory, $packageDirectory)) {
 $automation = Join-Path $EngineDirectory 'Engine\Build\BatchFiles\RunUAT.bat'
 if (!(Test-Path -LiteralPath $automation)) { throw "Unreal build tools not found: $automation" }
 & (Join-Path $solutionDirectory 'Build.ps1') -Configuration Release -Platform x86
-$sourceDirectory = Join-Path $solutionDirectory 'OdysseyDeveloperTerminal\bin\Release'
+$sourceDirectory = Join-Path $solutionDirectory 'OdysseyDeveloperTerminal\bin\x86\Release'
 $hostDirectory = Join-Path $pluginDirectory 'Binaries\ThirdParty\Odyssey'
 New-Item -ItemType Directory -Path $hostDirectory -Force | Out-Null
 foreach ($name in @('OdysseyDeveloperTerminal.exe', 'OdysseyDeveloperTerminal.exe.config', 'OdysseyDeveloperTerminal.xml', 'Odyssey.dll', 'Odyssey.xml', 'fmodcl.dll', 'fmodex.dll', 'LICENSE', 'THIRD-PARTY-NOTICES.md')) {

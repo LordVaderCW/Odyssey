@@ -9,6 +9,9 @@
 #include "OdysseyAsyncAction.h"
 #include "OdysseySettings.h"
 #include "OdysseyTextureImporter.h"
+#include "OdysseyAssetImporter.h"
+#include "ContentBrowserItemPath.h"
+#include "Misc/PackageName.h"
 #include "Engine/Engine.h"
 #include "Engine/Texture2D.h"
 #include "HAL/FileManager.h"
@@ -93,6 +96,39 @@ namespace
             return true;
         }
     };
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyDestinationTest, "Odyssey.SDK.ContentDestinations", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+/** Checks mounted folders and browser virtual paths without creating or saving assets in them. */
+bool FOdysseyDestinationTest::RunTest(const FString& Parameters)
+{
+    FString Resolved;
+    for (const FString& Path : { FString(TEXT("/Game")), FString(TEXT("/Game/Ody")), FString(TEXT("/Engine")), FString(TEXT("/Engine/Ody")) })
+    {
+        TestTrue(*Path, FOdysseyAssetImporter::ResolveDestination(Path, Resolved));
+        TestEqual(TEXT("Internal folder preserved"), Resolved, Path);
+        const FString Virtual = FContentBrowserItemPath(Path, EContentBrowserPathType::Internal).GetVirtualPathString();
+        TestTrue(*Virtual, FOdysseyAssetImporter::ResolveDestination(Virtual, Resolved));
+        TestEqual(TEXT("Browser path resolves to the same folder"), Resolved, Path);
+    }
+    TestTrue(TEXT("Trailing slash accepted"), FOdysseyAssetImporter::ResolveDestination(TEXT(" /Engine/Ody/ "), Resolved));
+    TestEqual(TEXT("Trailing slash normalized"), Resolved, FString(TEXT("/Engine/Ody")));
+    FPackageName::RegisterMountPoint(TEXT("/OdysseyTestMount/"), FPaths::ProjectSavedDir() / TEXT("OdysseyMountTest/"));
+    TestTrue(TEXT("Plugin-style content mount accepted"), FOdysseyAssetImporter::ResolveDestination(TEXT("/OdysseyTestMount/Ody"), Resolved));
+    FPackageName::UnRegisterMountPoint(TEXT("/OdysseyTestMount/"), FPaths::ProjectSavedDir() / TEXT("OdysseyMountTest/"));
+    for (const TCHAR* Path : { TEXT(""), TEXT("/All"), TEXT("/NotAMountedRoot/Ody"), TEXT("/Game/../Ody"), TEXT("/Game/Bad.Name"), TEXT("G:/Assets"), TEXT("Ody"), TEXT("/Temp/Ody") })
+        TestFalse(Path, FOdysseyAssetImporter::ResolveDestination(Path, Resolved));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyDiscoveryTest, "Odyssey.SDK.GameDiscovery", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+/** Verifies the bundled C# host exposes SDK discovery over the Unreal bridge. */
+bool FOdysseyDiscoveryTest::RunTest(const FString& Parameters)
+{
+    const auto State = MakeShared<FRunState>();
+    State->Steps = { { TEXT("unreal games-json"), true, TEXT("\"schema\":1") } };
+    ADD_LATENT_AUTOMATION_COMMAND(FRunSteps(this, State));
+    return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseySessionTest, "Odyssey.SDK.Session", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
