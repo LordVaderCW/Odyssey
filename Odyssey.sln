@@ -75,6 +75,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "SDK Documentation", "SDK Do
 		Documentation\guides\architecture.md = Documentation\guides\architecture.md
 		Documentation\guides\resources.md = Documentation\guides\resources.md
 		Documentation\guides\editing.md = Documentation\guides\editing.md
+		Documentation\guides\mods.md = Documentation\guides\mods.md
 		Documentation\guides\maps.md = Documentation\guides\maps.md
 		Documentation\guides\media.md = Documentation\guides\media.md
 		Documentation\guides\plugins.md = Documentation\guides\plugins.md
@@ -86,6 +87,18 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "SDK Documentation", "SDK Do
 		Documentation\guides\license-text.md = Documentation\guides\license-text.md
 		Documentation\Tools\Test-Documentation.ps1 = Documentation\Tools\Test-Documentation.ps1
 		Documentation\Tools\AuditDocumentation.csx = Documentation\Tools\AuditDocumentation.csx
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Game", "Game", "{A91CE1D6-B137-439D-A698-7D6496CF21DA}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "K1", "Game\K1", "{D3E2A0C7-573D-4608-B264-8A8F44EC6DA2}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "K2", "Game\K2", "{6243F0AB-FB07-4A18-9D1B-19158E1645E6}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Build", "Build", "{A1F83A42-48DA-4E5C-8133-6DCF2E00C286}"
+	ProjectSection(SolutionItems) = preProject
+		Directory.Build.props = Directory.Build.props
+		Directory.Build.targets = Directory.Build.targets
 	EndProjectSection
 EndProject
 Global
@@ -148,6 +161,8 @@ Global
 		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Release|x86.Build.0 = Release|x86
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
+		{D3E2A0C7-573D-4608-B264-8A8F44EC6DA2} = {A91CE1D6-B137-439D-A698-7D6496CF21DA}
+		{6243F0AB-FB07-4A18-9D1B-19158E1645E6} = {A91CE1D6-B137-439D-A698-7D6496CF21DA}
 		{E38FE339-0610-44DB-9E30-B573CD6B7F97} = {FA2DD5B5-94E0-4E31-8631-777C831C22F1}
 		{309D556D-C1AF-4E98-A113-521D264C87B3} = {FA2DD5B5-94E0-4E31-8631-777C831C22F1}
 		{3C47FBDB-F290-48C8-9875-C34C6675BF69} = {EF6AE932-8CED-4D4E-81C3-ECF05344D152}

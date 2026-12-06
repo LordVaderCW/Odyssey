@@ -8,7 +8,9 @@
 
 using System;
 
-namespace Odyssey.Classes.Systems.Dialogue
+using Odyssey.Classes.Systems.Dialogue;
+
+namespace Odyssey.Classes.Systems.Editor.Dialogue
 {
     /// <summary>Defines the available dialogue editor change type values.</summary>
     public enum DialogueEditorChangeType
@@ -51,7 +53,7 @@ namespace Odyssey.Classes.Systems.Dialogue
         ClipboardCleared = 17
     }
 
-    /// <summary>Provides dialogue editor event args functionality in the Odyssey.Classes.Systems.Dialogue namespace.</summary>
+    /// <summary>Provides dialogue editor event args functionality in the Odyssey.Classes.Systems.Editor.Dialogue namespace.</summary>
     public sealed class DialogueEditorEventArgs : EventArgs
     {
         /// <summary>Gets the change type.</summary>

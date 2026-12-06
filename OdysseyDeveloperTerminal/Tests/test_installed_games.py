@@ -126,7 +126,7 @@ async def main(options):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--exe", type=Path, default=Path(__file__).resolve().parents[1] / "bin/Debug/OdysseyDeveloperTerminal.exe")
+    parser.add_argument("--exe", type=Path, default=Path(__file__).resolve().parents[2] / "Build/x64/Debug/OdysseyDeveloperTerminal.exe")
     parser.add_argument("--game1", type=Path)
     parser.add_argument("--game2", type=Path)
     options = parser.parse_args()

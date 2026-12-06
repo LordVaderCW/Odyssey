@@ -17,7 +17,7 @@ From the solution root, when ready to build:
 ```
 
 This builds and stages the x86 SDK host and packages the native plugin. The output
-is `Unreal/Build/OdysseySDK`. Copy the whole plugin directory into your Unreal
+is `Build/Unreal/OdysseySDK`. Copy the whole plugin directory into your Unreal
 project's `Plugins` directory, enable it, and restart the editor. Do not substitute
 a source-only folder for a packaged plugin. The solution folder exposes native
 source for editing; ordinary C# solution builds do not compile the Unreal adapter.

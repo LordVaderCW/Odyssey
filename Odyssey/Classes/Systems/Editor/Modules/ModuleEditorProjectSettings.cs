@@ -11,7 +11,7 @@ using System.IO;
 using System.Xml;
 using System.Xml.Serialization;
 
-namespace Odyssey.Classes.Systems.ModuleSystem
+namespace Odyssey.Classes.Systems.Editor.Modules
 {
     /// <summary>
     /// Provides persistent XML configuration management

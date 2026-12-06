@@ -1,0 +1,18 @@
+Something super valuable is to print the file header and and compare it to the file name
+That's the cause of most crashes
+Those being mismatched - vriff
+
+Implemented after review, 6 December 2026:
+- SDK ResourceHeaderInspector.Inspect(filename, bytes).
+- Terminal: inspect header <file> and inspect headers <archive>.
+- Displays header ASCII/hex, checks supported signatures/versions against extensions,
+  and compares binary MDL internal names and GFF TemplateResRef with resource filenames.
+- Allows valid ERF-family aliases (including MOD headers in SAV files).
+- Reports unknown/headerless formats as unverified; embedded-name differences are
+  review warnings, not automatic rename instructions or proven crash diagnoses.
+- Rhen Var: 228 resource headers inspected; nine MDL names and the turret template
+  reference differ from their filenames. Exact findings are recorded as MOD-04
+  in patches required.md. No mod files were changed.
+
+The original claim about "most crashes" remains unverified. Documentation:
+Documentation/guides/diagnostics.md.

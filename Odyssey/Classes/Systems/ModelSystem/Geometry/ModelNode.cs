@@ -25,6 +25,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.Geometry
         /// <summary>Gets or sets the parent index.</summary>
         public int ParentIndex { get; internal set; }
 
+        /// <summary>Explicit parent identity when the document uses node references; null denotes a root.</summary>
+        public ModelNode ParentNode { get; set; }
+
         /// <summary>Gets or sets the local transform.</summary>
         public ModelTransform LocalTransform { get; set; }
 

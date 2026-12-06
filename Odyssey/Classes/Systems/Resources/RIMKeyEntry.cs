@@ -9,7 +9,7 @@
 using System;
 using Odyssey.Classes.Global.Shared;
 
-namespace Odyssey.Classes.Systems.FileFormats
+namespace Odyssey.Classes.Systems.Resources
 {
     /// <summary>
     /// Represents an individual resource entry within

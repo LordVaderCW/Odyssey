@@ -12,3 +12,9 @@ Console.WriteLine("UTW resource ID: " + FunctionLibrary.GetResourceTypeID("utw")
 var maps = FunctionLibrary.CreateDefaultMapDatabase();
 Console.WriteLine("Default maps: " + maps.Count);
 session.Maps = maps;
+
+// The workbench imports the editor subsystem namespaces automatically.
+// Type discovery does not construct a dialogue editor or read a game's dialog.tlk.
+Console.WriteLine("Dialogue editor: " + typeof(clsDialogueEditor).FullName);
+ModuleEditorProjectOptions options = FunctionLibrary.CreateModuleProjectOptions();
+Console.WriteLine("Module editor map size: " + options.MapSize);

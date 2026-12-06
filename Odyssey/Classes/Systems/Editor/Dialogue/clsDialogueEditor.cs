@@ -16,11 +16,11 @@ using System.Collections.ObjectModel;
 using Odyssey.Classes.Global.Shared;
 using Odyssey.Classes.Systems.FileFormats;
 using Odyssey.Classes.Systems.SoundSystem.Playback;
-using Odyssey.Classes.Systems.Editor.Dialogue;
+using Odyssey.Classes.Systems.Dialogue;
 
-namespace Odyssey.Classes.Systems.Dialogue
+namespace Odyssey.Classes.Systems.Editor.Dialogue
 {
-    /// <summary>Provides dialogue editor functionality in the Odyssey.Classes.Systems.Dialogue namespace.</summary>
+    /// <summary>Provides dialogue editor functionality in the Odyssey.Classes.Systems.Editor.Dialogue namespace.</summary>
     public sealed class clsDialogueEditor : IDisposable
     {
         #region Fields

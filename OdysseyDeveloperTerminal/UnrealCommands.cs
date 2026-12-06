@@ -117,7 +117,7 @@ namespace OdysseyDeveloperTerminal
         /// <exception cref="InvalidOperationException">An explicit check fails: Select a workspace with &apos;unreal workspace &lt;directory&gt;&apos;, or supply the built plugin directory..</exception>
         private string DefaultPlugin()
         {
-            if (workspace != null) return Path.Combine(workspace, "Unreal/Build/OdysseySDK");
+            if (workspace != null) return Path.Combine(workspace, "Build/Unreal/OdysseySDK");
             for (DirectoryInfo directory = new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory); directory != null; directory = directory.Parent)
                 if (File.Exists(Path.Combine(directory.FullName, "OdysseySDK.uplugin"))) return directory.FullName;
             throw new InvalidOperationException("Select a workspace with 'unreal workspace <directory>', or supply the built plugin directory.");

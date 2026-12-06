@@ -8,9 +8,9 @@
 
 using System;
 
-namespace Odyssey
+namespace Odyssey.Templates
 {
-    /// <summary>Provides class name functionality in the Odyssey namespace.</summary>
+    /// <summary>Provides class name functionality in the Odyssey.Templates namespace.</summary>
     public class ClassName
     {
         #region Fields

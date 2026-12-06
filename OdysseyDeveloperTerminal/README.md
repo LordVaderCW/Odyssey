@@ -17,21 +17,116 @@ Any CPU for the other solution configurations.
 
 Build the solution using **Debug | x64** or **Release | x64**, or run
 `.\Build.ps1 -Configuration Release -Platform x64` from the solution directory.
-The build script defaults to x64. SDK and terminal x64 outputs are stored under
-each project's `bin\x64\Debug` or `bin\x64\Release` directory. Run
+The build script defaults to x64. All managed projects share the solution-root
+`Build\<Platform>\<Configuration>` output directory (for example, `Build\x64\Debug`). Run
 `OdysseyDeveloperTerminal.exe` without arguments to open the `odyssey>` prompt.
 In Visual Studio, set OdysseyDeveloperTerminal as the startup project. The full
 .NET Framework 4.8 runtime is required. FMODCL.dll is a managed wrapper and is
 copied for both architectures. The supplied native fmodex.dll is 32-bit and is
 copied only for x86/Any CPU builds. Audio inspection is available in x64;
 FMOD playback reports that it requires x86. Choose **Debug | x86** or
-**Release | x86** (or `-Platform x86`) for playback. The existing x86 terminal
-output paths remain `bin\Debug` and `bin\Release`.
+**Release | x86** (or `-Platform x86`) for playback. The x86 SDK and terminal
+outputs use `Build\x86\Debug` and `Build\x86\Release`. Compiler intermediates
+are isolated by project under `Build\obj`. The entire `Build` tree is Git-ignored.
+
+The local `Game` tree is copied beside each project's binaries, with assets arranged
+as `Game/K1|K2/<type>/<author>/<mod name>/`. Existing output files survive builds
+and clean operations. `session.App.Context.Mods` exposes the SDK's `ModWorkspace`
+for authoring and XML manifests; see [mod workspaces](../Documentation/guides/mods.md).
+The local Rhen Var example can be verified from the output directory with
+`OdysseyDeveloperTerminal.exe sdk run "Demos\InspectMod.cs"`.
 
 SDK scripts compile for the terminal process's architecture. The Unreal plugin
 continues to bundle the x86 terminal so it retains FMOD playback. The SDK and
 terminal retain C# 4 language compatibility. The solution
 now targets VS2022; .NET Framework 4.0 and VS2010 are no longer build targets.
+
+## Command history
+
+Use **Up** and **Down** at the interactive prompt to recall the last 200 locally
+submitted commands. Recalled commands can be edited before pressing Enter. Down
+past the newest entry restores your unfinished draft and its cursor position.
+Blank lines and consecutive duplicates are skipped. History lasts for the current
+terminal session; it is not written to disk. Connection commands do not enter your
+local history or replace a draft or history selection.
+
+## Custom terminal colours
+
+Edit `TerminalTheme.xml` beside the executable and restart the terminal to load it.
+The path is relative to the executable, independent of the working directory.
+The source template is `OdysseyDeveloperTerminal/TerminalTheme.xml`; a build seeds
+each output directory only when its theme file is missing. Rebuilds and Clean
+preserve an existing customised output theme.
+
+```xml
+<OdysseyTerminalTheme version="1">
+  <Prompt>Magenta</Prompt>
+  <Heading>Cyan</Heading>
+  <Text>Gray</Text>
+  <Muted>DarkGray</Muted>
+  <Success>Green</Success>
+  <Warning>Yellow</Warning>
+  <Error>Red</Error>
+  <Background>Black</Background>
+</OdysseyTerminalTheme>
+```
+
+Colours use the 16 named .NET console colours listed in the supplied XML. Role
+names are case-sensitive; colour names are not. Omitted roles retain defaults.
+A missing file uses defaults silently; an invalid file falls back to the complete
+default palette with a warning on stderr. It does not rewrite your file.
+
+The palette covers the local prompt, headings/table headers, status messages and
+normal text, including commands received through the live connection. Raw
+`Console.WriteLine` script output uses the normal text colour; status words alone
+do not colour a line. Redirected output and connection-client streams remain plain
+text. Background applies to newly written cells without clearing previous output.
+
+## Connect to a running terminal
+
+Interactive terminals expose a local Windows named pipe through
+`TerminalCommandConnection`. The startup banner shows the process ID. From a
+second shell or an automation client, use:
+
+```powershell
+.\OdysseyDeveloperTerminal.exe --connections
+.\OdysseyDeveloperTerminal.exe --connect 12345 'version'
+.\OdysseyDeveloperTerminal.exe --connect 12345 'sdk run "C:\Scripts\InspectSave.cs"'
+```
+
+Replace `12345` with the host PID. Each invocation sends one command to that
+terminal's existing session, including loaded documents, game paths and
+`session.Variables`. Commands and results appear in the host console; stdout and
+stderr stream back to the client with the command's exit code. Local and remote
+commands execute sequentially. The connection becomes available only after
+starting this build; it cannot attach to older running builds.
+
+Only the current Windows user can connect; network logons are denied. This is a
+trusted local command interface with the same file/program access as the terminal,
+including unrestricted SDK scripts and plugins. Start with `--no-connection` to
+disable it. One-shot commands and `--mcp` do not open an interactive endpoint.
+Remote built-in `exit`, `quit`, `clear` and `cls` commands are rejected, including
+inside batches. Scripts that read `Console.In` receive EOF; local typing remains
+available. These conveniences are not a sandbox for scripts or plugins.
+
+The transport is one request per connection: a four-byte little-endian byte count
+followed by UTF-8 JSON, `{"command":"version"}`. Responses have `type` `stdout`
+or `stderr` with `text`, followed by `{"type":"complete","exitCode":0}`.
+Requests are limited to 256 KiB and commands to 32,768 characters. Incomplete
+requests and blocked output time out after ten seconds. Command execution has no
+time limit. If a client disconnects, a running command continues in the host;
+inspect its state before retrying a write. Closing the host waits for an active
+command to finish. Run `python Tests/test_command_connection.py` to test this
+interface against the default Debug x64 build.
+
+Connected commands reuse the host's prompt display. The host preserves the local
+edit buffer and caret while streaming remote output, then restores them.
+Redirected input/output use line-based input without idle prompts. Compiler errors
+from `sdk run` identify the original script; inline/generated code uses
+`odyssey-inline`.
+
+See [resource and mod diagnostics](../Documentation/guides/diagnostics.md) for the
+`inspect` commands, public API and the precise limits of each check.
 
 ## Reading the output
 
@@ -60,6 +155,8 @@ editor set TemplateResRef my_waypoint
 editor validate
 sdk types Inventory
 sdk members clsUTCEditor
+sdk members Odyssey.Classes.Systems.Editor.Dialogue.clsDialogueEditor
+sdk members Odyssey.Classes.Systems.Editor.Modules.ModuleEditorProjectSettings
 sdk examples Creature
 selftest
 ```
@@ -105,6 +202,7 @@ Changing the selected game affects subsequent loads, not already-open documents.
 | `model` | ASCII model loading, geometry/animation inspection and embedded glTF export |
 | `image` | Texture decoding and PNG/TGA/JPG/TPC export where supported by the SDK |
 | `walkmesh` | BWM geometry inspection/validation and binary/ASCII export |
+| `inspect` | File headers and embedded names, WOK pathfinding arrays, NCS instruction/branch inspection and game-aware mod dependencies |
 | `bytes` | SDK byte-storage selection, hex viewing and pattern search |
 | `audio` | Sound inspection and FMOD play/pause/resume/stop; the session updates playback and disposes it on exit |
 | `plugin` | Registry initialization/loading, discovery, required-file inspection and explicit execution |
@@ -201,7 +299,7 @@ After building a package, run:
 unreal install "C:\Projects\MyGame\MyGame.uproject"
 ```
 
-The default source is `Unreal/Build/OdysseySDK` in the selected checkout. Supply
+The default source is `Build/Unreal/OdysseySDK` in the selected checkout. Supply
 a different built-plugin directory as the last argument if needed. Installation
 copies the package through a temporary staging directory into the project's
 `Plugins/OdysseySDK` folder. It refuses existing destinations and links/junctions
@@ -249,6 +347,26 @@ Tests generate fixtures in an owned temporary directory and clean them up.
 They cover maps, resource cache behavior, command parsing, editor state,
 save/reload workflows, overwrite protection, SDK execution and error recovery;
 they do not inspect or modify installed games or saved settings.
+
+From the repository root, build with VS2022 MSBuild and run the compatibility
+checks (repeat with `Release` and/or `x86` as needed):
+
+```powershell
+msbuild .\Odyssey.sln /restore /t:Rebuild /p:Configuration=Debug /p:Platform=x64
+python .\OdysseyDeveloperTerminal\Tests\test_sdk_compatibility.py
+.\Build\x64\Debug\OdysseyDeveloperTerminal.exe selftest
+python .\OdysseyDeveloperTerminal\Tests\test_mcp.py .\Build\x64\Debug\OdysseyDeveloperTerminal.exe
+```
+
+Use a Visual Studio 2022 Developer PowerShell for `msbuild`. The SDK and terminal
+projects enforce `LangVersion=4` and `TargetFrameworkVersion=v4.8`; the separate
+managed pipe client retains .NET 8. The source checks verify folder namespaces,
+editor placement, project source inclusion and absence of Windows Forms imports
+and references. Selftest also checks relocated type discovery, C# 4 script
+restrictions, compiled editor examples and existing module-project XML.
+The terminal's `sdk eval` and `sdk run` import the corrected namespaces
+automatically; see the [namespace migration table](../Documentation/guides/architecture.md#namespace-organization-and-migration)
+for applications that specify their own imports or fully qualified names.
 
 ## MCP connection
 
@@ -331,7 +449,7 @@ Additional subprocess tests are in `Tests`. Run from the project directory:
 
 ```powershell
 python Tests\test_mcp.py
-python Tests\test_mcp.py bin\Release\OdysseyDeveloperTerminal.exe
+python Tests\test_mcp.py ..\Build\x64\Release\OdysseyDeveloperTerminal.exe
 python Tests\test_installed_games.py --game1 "H:\steam\steamapps\common\swkotor" --game2 "H:\steam\steamapps\common\Knights of the Old Republic II"
 ```
 

@@ -10,11 +10,13 @@ by your application. API signatures and source links are available in the
 - @subpage md__documentation_2guides_2architecture "Architecture and API map"
 - @subpage md__documentation_2guides_2resources "Resources, extraction and caching"
 - @subpage md__documentation_2guides_2editing "Editing and saving"
+- @subpage md__documentation_2guides_2mods "Mod workspaces and XML manifests"
 
 ## Resource systems
 
 - @subpage md__documentation_2guides_2maps "XML and legacy BFD map databases"
 - @subpage md__documentation_2guides_2media "Models, images and audio"
+- @subpage md__documentation_2guides_2diagnostics "Resource and mod diagnostics"
 - @subpage md__documentation_2guides_2plugins "External-tool extensions"
 
 ## Hosts and integration

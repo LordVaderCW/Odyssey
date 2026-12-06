@@ -11,7 +11,7 @@ import sys
 import threading
 import unittest
 
-EXE = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "bin/Debug/OdysseyDeveloperTerminal.exe").resolve()
+EXE = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[2] / "Build/x64/Debug/OdysseyDeveloperTerminal.exe").resolve()
 sys.argv = sys.argv[:1]
 
 

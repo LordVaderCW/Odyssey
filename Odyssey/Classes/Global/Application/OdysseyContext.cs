@@ -8,6 +8,7 @@
 
 using System;
 using Odyssey.Classes.Global.Settings;
+using Odyssey.Classes.Systems.ModuleSystem;
 
 namespace Odyssey.Classes.Global.Application
 {
@@ -18,6 +19,14 @@ namespace Odyssey.Classes.Global.Application
         /// <param name="settings">Non-null settings retained by this context; installation paths are captured during construction.</param>
         /// <exception cref="ArgumentNullException">An explicit check fails: settings.</exception>
         public OdysseyContext(Options settings)
+            : this(settings, new ModWorkspace())
+        {
+        }
+
+        /// <summary>Creates game contexts and uses a host-selected workspace for SDK-authored assets.</summary>
+        /// <param name="settings">Host settings containing installed-game paths.</param>
+        /// <param name="mods">Workspace rooted at the Game directory for mod development.</param>
+        public OdysseyContext(Options settings, ModWorkspace mods)
         {
             if (settings == null)
             {
@@ -25,6 +34,8 @@ namespace Odyssey.Classes.Global.Application
             }
 
             Settings = settings;
+            if (mods == null) throw new ArgumentNullException("mods");
+            Mods = mods;
 
             Kotor1 = new OdysseyGameContext(
                 0,
@@ -34,6 +45,9 @@ namespace Odyssey.Classes.Global.Application
                 1,
                 settings.KotorLocation(1));
         }
+
+        /// <summary>Gets the workspace for SDK-developed assets, separate from installed-game resources.</summary>
+        public ModWorkspace Mods { get; private set; }
 
         /// <summary>Gets the settings.</summary>
         public Options Settings

@@ -41,6 +41,8 @@ namespace OdysseyDeveloperTerminal
         private int batchDepth;
         /// <summary>Stores the interactive controls.</summary>
         private readonly bool interactiveControls;
+        // Set only while holding the interactive host's command gate, including nested batches.
+        internal bool ConnectionCommand { get; set; }
         /// <summary>Stores the commands.</summary>
         private readonly Dictionary<string, Action<string[]>> commands;
 
@@ -65,6 +67,7 @@ namespace OdysseyDeveloperTerminal
             new[] { "plugin", "plugin load <root> | list | info <id> | exec <id> <action> <input> <output>", "Initialize/load a plugin registry; explicitly execute installed tools." },
             new[] { "unreal", "unreal status | catalog <model|texture> <filter> [offset] | asset <resource> <model|texture> <new-output.gltf|png> | workspace <Odyssey-directory> | plugin [plugin-directory] | project <file.uproject> | install <file.uproject> [built-plugin-directory] | blueprints | workflow | texture <input-texture> <new-output.png> | model <input-ascii-model> <new-output.gltf>", "Browse game assets, export textured static rest-pose models, and inspect/install the UE 5.6 integration. Skeletons, animation and TXI effects are not included in binary game-model exports. Workflow prints instructions without running them." },
             new[] { "sdk", "sdk types [filter] | members <type> [filter] | examples [filter] | eval <C#-statements> | run <file.cs> [args...]", "Browse the full SDK or run C# 4 statements with session and args. Scripts have normal .NET file/process access." },
+            new[] { "inspect", "inspect header <file> [--details] | headers <archive> [--details] | walkmesh <file> [layout-room-count] | ncs <file> [disassemble] | mod <archive>", "Check file headers, walkmeshes, scripts and mod dependencies. Header results group skipped formats; --details shows raw headers. Testing in the game is still required." },
             new[] { "demo", "demo [maps|table|gff|creature|model|all]", "Run in-memory examples with no game installation required." },
             new[] { "run", "run <commands.odyssey>", "Execute a command file in this session; stop on the first failure. # starts a comment line." },
             new[] { "selftest", "selftest", "Run regression tests using disposable temporary fixtures." },
@@ -86,6 +89,7 @@ namespace OdysseyDeveloperTerminal
                 { "plugin", Plugin }, { "sdk", Sdk }, { "demo", Demo }, { "run", Batch }
             };
             commands.Add("editor", a => EditorCommands.Execute(Session, a));
+            commands.Add("inspect", a => InspectionCommands.Execute(Session, a));
             commands.Add("unreal", new UnrealCommands(Session).Execute);
         }
 
@@ -114,10 +118,11 @@ namespace OdysseyDeveloperTerminal
                         Count(args, 1, 2, "help [topic]");
                         PrintHelp(args.Length == 2 ? args[1] : ""); return 0;
                     case "exit": case "quit":
+                        if (ConnectionCommand) throw new ArgumentException("Exit the terminal at its local prompt.");
                         if (!interactiveControls) throw new ArgumentException("Close the MCP connection to end the session, or use terminal_reset to start a new session.");
                         Count(args, 1, 1, "exit"); ExitRequested = true; return 0;
                     case "clear": case "cls":
-                        if (!interactiveControls) throw new ArgumentException("Clearing the screen is only available in the interactive terminal.");
+                        if (!interactiveControls || ConnectionCommand) throw new ArgumentException("Clearing the screen is only available in the interactive terminal.");
                         Count(args, 1, 1, "clear"); Console.Clear(); return 0;
                     case "version":
                         Count(args, 1, 1, "version");
@@ -593,7 +598,7 @@ namespace OdysseyDeveloperTerminal
                 case "members": Count(a, 3, 4, "sdk members <type> [filter]"); SdkWorkbench.Members(a[2], a.Length == 4 ? a[3] : ""); break;
                 case "examples": Count(a, 2, 3, "sdk examples [filter]"); SdkWorkbench.Members("Odyssey.Examples.FunctionLibrary", a.Length == 3 ? a[2] : ""); break;
                 case "eval": Count(a, 3, 3, "sdk eval <C#-statements>"); SdkWorkbench.Run(Session, a[2], new string[0]); break;
-                case "run": Count(a, 3, Int32.MaxValue, "sdk run <file.cs> [args...]"); SdkWorkbench.Run(Session, File.ReadAllText(a[2]), a.Skip(3).ToArray()); break;
+                case "run": Count(a, 3, Int32.MaxValue, "sdk run <file.cs> [args...]"); SdkWorkbench.Run(Session, File.ReadAllText(a[2]), a.Skip(3).ToArray(), a[2]); break;
                 default: Unknown("sdk"); break;
             }
         }

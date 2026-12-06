@@ -8,9 +8,9 @@
 
 using System.Collections.Generic;
 
-namespace Odyssey.Classes.Systems.FileFormats.Media
+namespace Odyssey.Classes.Systems.Texture.Extraction
 {
-    /// <summary>Provides texture batch result functionality in the Odyssey.Classes.Systems.FileFormats.Media namespace.</summary>
+    /// <summary>Provides texture batch result functionality in the Odyssey.Classes.Systems.Texture.Extraction namespace.</summary>
     public class TextureBatchResult
     {
         /// <summary>Initializes a new instance of <c>TextureBatchResult</c>.</summary>

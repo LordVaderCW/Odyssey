@@ -24,6 +24,10 @@ formats. The terminal's `image` commands provide inspection and conversion;
 `unreal texture` prepares PNG output through the SDK. Consult `help image` and
 `help unreal` for exact argument forms.
 
+Batch extraction and its resource, result, progress and container types share
+`Odyssey.Classes.Systems.Texture.Extraction`. Format codecs remain under
+`Odyssey.Classes.Systems.FileFormats.Media`.
+
 The Unreal editor texture importer converts through the SDK and creates a new,
 unsaved `Texture2D` under `/Game/Odyssey`. Decoded image import does not implement
 all TXI material semantics, animated materials or complete game-material assembly.

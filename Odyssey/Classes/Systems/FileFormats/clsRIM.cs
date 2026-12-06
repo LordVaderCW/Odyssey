@@ -12,6 +12,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using Odyssey.Classes.Global.Shared;
+using Odyssey.Classes.Systems.Resources;
 
 namespace Odyssey.Classes.Systems.FileFormats
 {

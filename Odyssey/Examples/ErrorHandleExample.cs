@@ -11,7 +11,7 @@
 
 //using Odyssey.Classes.Systems.ErrorSystem;
 
-//namespace Odyssey.Classes.Systems.FileFormats
+//namespace Odyssey.Examples
 //{
 //    public static class ResourceLoadingExample
 //    {

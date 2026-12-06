@@ -46,10 +46,38 @@ the input. Choose a typed editor when you need resource-specific field names,
 validation, or localization support. Use the extractor when you need an explicit
 overwrite policy for files written from resource bytes.
 
-The library includes Windows-oriented framework dependencies, including drawing
-and Windows Forms references. “Standalone library” means it does not require the
-demonstration terminal or Unreal host; it is not a claim of cross-platform runtime
-support or absence of all dependencies.
+The SDK is UI-independent and has no Windows Forms reference or imports.
+`System.Drawing` remains necessary for image decoding, conversion and geometry
+types; it does not require a Windows Forms host. Other retained references are
+`System`, `System.Core`, `System.Data`, `System.Xml`, `System.Web.Extensions`
+(JSON serialization), and the managed FMOD wrapper. The terminal additionally
+uses `Microsoft.CSharp` for its C# 4 script compiler. The SDK still targets
+Windows/.NET Framework 4.8; UI independence does not imply cross-platform support.
+
+## Namespace organization and migration
+
+SDK namespaces match folders beneath `Odyssey/`. All editor classes and editor
+settings live beneath `Odyssey.Classes.Systems.Editor` and the matching subsystem
+folder. Format/data classes such as `clsDLG` and `DLGConvListNode` remain in
+`Odyssey.Classes.Systems.Dialogue`.
+
+Update imports and fully qualified type names when moving from older binaries:
+
+| Types | Previous namespace | Current namespace |
+| --- | --- | --- |
+| `clsDialogueEditor`, `DialogueEditorChangeType`, `DialogueEditorEventArgs`, `DialogueNodeCapabilities`, `DialogueRootSettings`, `DialogueStuntEntry` | `Systems.Dialogue` | `Systems.Editor.Dialogue` |
+| `ModuleEditorProjectOptions`, `ModuleEditorProjectSettings` | `Systems.ModuleSystem` | `Systems.Editor.Modules` |
+| `RIMKeyEntry` | `Systems.FileFormats` | `Systems.Resources` |
+| `TextureBatchResult`, `TextureExtractionProgress`, `TextureExtractionResult`, `TextureContainerType`, `TextureResourceEntry` | `Systems.FileFormats.Media` | `Systems.Texture.Extraction` |
+| `ClassName` (compiled template) | `Odyssey` | `Odyssey.Templates` |
+
+`Systems.*` entries are relative to `Odyssey.Classes`. Public member names,
+parameters and behavior are retained; the relocated types have new fully
+qualified identities, so dependent assemblies must be recompiled. Stored
+assembly-qualified type names and binary serialization payloads referring to
+old namespaces need migration. Module-project XML retains its existing root
+element and format. The .NET 8 managed client and Unreal build rules are separate
+from this namespace cleanup.
 
 ## Source and output layout
 
@@ -60,7 +88,13 @@ support or absence of all dependencies.
 | `Unreal/OdysseySDK/` | UE 5.6 runtime/editor plugin source |
 | `Unreal/Managed/Odyssey.ManagedClient/` | Optional .NET 8 pipe client |
 | `Documentation/` | Doxygen configuration, guides and generated reference/site |
+| `Game/K1/`, `Game/K2/` | Local SDK-authored assets grouped by type, author and mod name; excluded from Git |
 
-SDK and terminal x64 outputs use `bin/x64/<Configuration>`. SDK x86 outputs use
-`bin/x86/<Configuration>`; terminal x86 outputs retain `bin/<Configuration>`.
+All managed projects share `Build/<Platform>/<Configuration>` at the solution
+root, with compiler and NuGet intermediates isolated under `Build/obj/<Project>`.
+The optional .NET 8 projects use AnyCPU for the x86 and Any CPU solution configurations.
+Packaged Unreal plugins and test hosts use `Build/Unreal`. The `Build` tree is Git-ignored.
 The Unreal packaging script deliberately stages the x86 terminal for FMOD playback.
+Managed builds stage the Game tree beside their binaries and preserve existing
+destination assets. `OdysseyContext.Mods` provides the SDK authoring workspace;
+see [mod workspaces and XML manifests](mods.md).

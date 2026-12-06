@@ -17,6 +17,11 @@ Editor families include creatures (`clsUTCEditor`), items (`clsUTIEditor`), door
 (`clsUTMEditor`), waypoints (`clsUTWEditor`) and sounds (`clsUTSEditor`). Their
 constructors and save semantics differ; use the relevant reference entry.
 
+Import editors from `Odyssey.Classes.Systems.Editor.<Subsystem>`. For dialogue
+editing, use `Odyssey.Classes.Systems.Editor.Dialogue`; dialogue data types still
+use `Odyssey.Classes.Systems.Dialogue`. Module-project options and XML settings
+use `Odyssey.Classes.Systems.Editor.Modules`.
+
 ## File ownership
 
 An editor constructed with a file path may remember that path and enter direct
@@ -46,6 +51,8 @@ editor set Tag MyWaypoint
 editor set TemplateResRef my_waypoint
 editor validate
 help editor
+sdk members Odyssey.Classes.Systems.Editor.Dialogue.clsDialogueEditor
+sdk members Odyssey.Classes.Systems.Editor.Modules.ModuleEditorProjectSettings
 ```
 
 These changes are in the terminal session until an explicit save command. Use

@@ -4,7 +4,7 @@
 # Runs Unreal automation in an owned test project; game paths are optional explicit inputs.
 param(
     [string]$EngineDirectory = 'E:\Epic Unreal Engine\UE_5.6',
-    [string]$PluginDirectory = (Join-Path $PSScriptRoot 'Build\OdysseySDK'),
+    [string]$PluginDirectory = (Join-Path $PSScriptRoot '..\Build\Unreal\OdysseySDK'),
     [string]$KotORDirectory = '',
     [string]$KotOR2Directory = ''
 )
@@ -15,7 +15,7 @@ if (!(Test-Path -LiteralPath $editor)) { throw "Unreal editor not found: $editor
 if (!(Test-Path -LiteralPath (Join-Path $plugin 'Binaries\Win64\UnrealEditor-OdysseySDK.dll'))) {
     throw 'Build the plugin first, or supply a built PluginDirectory.'
 }
-$testDirectory = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'Build\TestHost'))
+$testDirectory = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\Build\Unreal\TestHost'))
 New-Item -ItemType Directory -Path $testDirectory -Force | Out-Null
 $project = Join-Path $testDirectory 'OdysseyPluginTest.uproject'
 @{

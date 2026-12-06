@@ -2604,42 +2604,42 @@ namespace Odyssey.Classes.Systems.FileFormats
     }
 
 
-    /// Dev Notes: 1.12.26
-    /// 
-    /// The following decisions should be considered before treating this implementation as production-ready:
-    /// - Localized strings: 
-    ///   I have retained the original ERF/HAK additional null-terminator convention. 
-    ///   The reader's handling of this convention is heuristic and needs verification against genuine archives, 
-    ///   particularly archives containing multiple localized descriptions.
-    ///   
-    /// - Encoding: 
-    ///   ASCII has been retained from the original source. 
-    ///   This does not reliably preserve international descriptions containing non-ASCII characters. 
-    ///   Language-specific encoding support remains outstanding.
-    ///   
-    /// - Archive sizes: 
-    ///   Signed 32-bit offsets and lengths are retained for compatibility with the original public fields. 
-    ///   Archives exceeding the supported 2 GiB range are not supported by the writer.
-    ///   
-    /// - Archive modification: 
-    ///   This implementation creates and extracts archives. 
-    ///   In-place resource replacement, deletion, insertion and 
-    ///   archive repacking have not yet been implemented as editing operations.
-    ///   
-    /// - Stream ownership: 
-    ///   Externally supplied streams remain open unless ownership is explicitly transferred. 
-    ///   The original archive-creation constructor now also opens the newly created archive for reading.
-    ///   
-    /// - Extraction safety: 
-    ///   Filename validation prevents ordinary path traversal, 
-    ///   but additional Windows reserved-name and filesystem junction checks 
-    ///   would be advisable when extracting untrusted archives.
-    ///   
-    /// - Resource registry: 
-    ///   Archive creation depends on the accuracy and completeness 
-    ///   of our existing ResourceTypeRegistry.
-    ///   
-    /// - Verification: Compilation, binary round-trip testing and 
-    ///   compatibility testing against genuine KOTOR I and KOTOR II archives remain outstanding.
+    // Dev Notes: 1.12.26
+    //
+    // The following decisions should be considered before treating this implementation as production-ready:
+    // - Localized strings:
+    //   I have retained the original ERF/HAK additional null-terminator convention.
+    //   The reader's handling of this convention is heuristic and needs verification against genuine archives,
+    //   particularly archives containing multiple localized descriptions.
+    //
+    // - Encoding:
+    //   ASCII has been retained from the original source.
+    //   This does not reliably preserve international descriptions containing non-ASCII characters.
+    //   Language-specific encoding support remains outstanding.
+    //
+    // - Archive sizes:
+    //   Signed 32-bit offsets and lengths are retained for compatibility with the original public fields.
+    //   Archives exceeding the supported 2 GiB range are not supported by the writer.
+    //
+    // - Archive modification:
+    //   This implementation creates and extracts archives.
+    //   In-place resource replacement, deletion, insertion and
+    //   archive repacking have not yet been implemented as editing operations.
+    //
+    // - Stream ownership:
+    //   Externally supplied streams remain open unless ownership is explicitly transferred.
+    //   The original archive-creation constructor now also opens the newly created archive for reading.
+    //
+    // - Extraction safety:
+    //   Filename validation prevents ordinary path traversal,
+    //   but additional Windows reserved-name and filesystem junction checks
+    //   would be advisable when extracting untrusted archives.
+    //
+    // - Resource registry:
+    //   Archive creation depends on the accuracy and completeness
+    //   of our existing ResourceTypeRegistry.
+    //
+    // - Verification: Compilation, binary round-trip testing and
+    //   compatibility testing against genuine KOTOR I and KOTOR II archives remain outstanding.
 
 }

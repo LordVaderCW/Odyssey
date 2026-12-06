@@ -1,7 +1,7 @@
 {
   "mcpServers": {
     "odyssey": {
-      "command": "P:\\OAI\\Agent\\Odyssey\\Odyssey\\OdysseyDeveloperTerminal\\bin\\Release\\OdysseyDeveloperTerminal.exe",
+      "command": "P:\\OAI\\Agent\\Odyssey\\Odyssey\\Build\\x64\\Release\\OdysseyDeveloperTerminal.exe",
       "args": ["--mcp"]
     }
   }

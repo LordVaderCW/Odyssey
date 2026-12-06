@@ -6,9 +6,9 @@
 // Reference comments describe source-level operations. Missing contract details
 // are identified explicitly; consult Documentation for supported workflows.
 
-namespace Odyssey.Classes.Systems.FileFormats.Media
+namespace Odyssey.Classes.Systems.Texture.Extraction
 {
-    /// <summary>Provides texture extraction progress functionality in the Odyssey.Classes.Systems.FileFormats.Media namespace.</summary>
+    /// <summary>Provides texture extraction progress functionality in the Odyssey.Classes.Systems.Texture.Extraction namespace.</summary>
     public class TextureExtractionProgress
     {
         /// <summary>Gets or sets the current index.</summary>

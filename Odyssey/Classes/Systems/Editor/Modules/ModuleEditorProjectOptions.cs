@@ -8,7 +8,7 @@
 
 using System;
 
-namespace Odyssey.Classes.Systems.ModuleSystem
+namespace Odyssey.Classes.Systems.Editor.Modules
 {
     /// <summary>
     /// Represents the persistent configuration of a module editor project.

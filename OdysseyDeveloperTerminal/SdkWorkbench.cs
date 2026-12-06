@@ -64,8 +64,9 @@ namespace OdysseyDeveloperTerminal
         /// <param name="session">The session value.</param>
         /// <param name="statements">The statements value.</param>
         /// <param name="arguments">The arguments value.</param>
+        /// <param name="sourcePath">Original script path for compiler diagnostics; null labels generated/inline input.</param>
         /// <exception cref="ArgumentException">An explicit check fails: Demo compilation failed..</exception>
-        internal static void Run(DemoSession session, string statements, string[] arguments)
+        internal static void Run(DemoSession session, string statements, string[] arguments, string sourcePath = null)
         {
             StringBuilder source = new StringBuilder();
             string[] standard = { "System", "System.IO", "System.Text", "System.Linq",
@@ -75,7 +76,8 @@ namespace OdysseyDeveloperTerminal
                 source.AppendLine("using " + ns + ";");
             source.AppendLine("public static class OdysseyDemoScript {");
             source.AppendLine("public static void Run(DemoSession session, string[] args) {");
-            source.AppendLine("#line 1 \"demo\"");
+            string sourceName = sourcePath == null ? "odyssey-inline" : Path.GetFullPath(sourcePath);
+            source.AppendLine("#line 1 \"" + sourceName.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "\\r").Replace("\n", "\\n") + "\"");
             source.AppendLine(statements);
             source.AppendLine("\n#line default\n} }");
 

@@ -10,6 +10,7 @@ using System;
 using System.IO;
 using Odyssey.Classes.Global.Settings;
 using Odyssey.Classes.Systems.Resources;
+using Odyssey.Classes.Systems.ModuleSystem;
 
 namespace Odyssey.Classes.Global.Application
 {
@@ -89,13 +90,22 @@ namespace Odyssey.Classes.Global.Application
         public OdysseyInitializationResult Initialize(
             Options settings)
         {
+            return Initialize(settings, new ModWorkspace());
+        }
+
+        /// <summary>Initializes the session with host settings and an explicit mod development workspace.</summary>
+        /// <param name="settings">Installed-game settings; no game installation is required for mod authoring.</param>
+        /// <param name="mods">Workspace to expose through Context.Mods. Initialization does not create files.</param>
+        /// <returns>A snapshot of installed-game availability.</returns>
+        public OdysseyInitializationResult Initialize(Options settings, ModWorkspace mods)
+        {
             if (disposed)
             {
                 throw new ObjectDisposedException("clsMain");
             }
 
             OdysseyContext context =
-                new OdysseyContext(settings);
+                new OdysseyContext(settings, mods);
 
             clsResourceManager resources =
                 new clsResourceManager(context);

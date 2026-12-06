@@ -32,6 +32,9 @@ namespace Odyssey.Classes.Systems.ModelSystem.Geometry
         /// <summary>Gets the nodes.</summary>
         public List<ModelNode> Nodes { get; private set; }
 
+        /// <summary>Resolve ParentNode identities instead of ambiguous display names. Binary imports enable this.</summary>
+        public bool UseExplicitParentLinks { get; set; }
+
         /// <summary>Gets the animations.</summary>
         public List<ModelAnimationClip> Animations
         {
@@ -226,6 +229,25 @@ namespace Odyssey.Classes.Systems.ModelSystem.Geometry
         /// <exception cref="InvalidDataException">An explicit check fails: Invalid self-parent reference..</exception>
         public void ResolveHierarchy()
         {
+            if (UseExplicitParentLinks)
+            {
+                var indices = new Dictionary<ModelNode, int>();
+                for (int i = 0; i < Nodes.Count; i++)
+                {
+                    if (Nodes[i] == null || indices.ContainsKey(Nodes[i]))
+                        throw new InvalidDataException("Null or repeated model node identity.");
+                    indices.Add(Nodes[i], i);
+                }
+                foreach (ModelNode node in Nodes)
+                {
+                    int parent = -1;
+                    if (node.ParentNode != null && !indices.TryGetValue(node.ParentNode, out parent))
+                        throw new InvalidDataException("Explicit model parent is outside this document.");
+                    node.ParentIndex = parent;
+                }
+                for (int i = 0; i < Nodes.Count; i++) ValidateHierarchy(i);
+                return;
+            }
             Dictionary<string, List<int>> candidates =
                 new Dictionary<string, List<int>>(
                     StringComparer.OrdinalIgnoreCase);

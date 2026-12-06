@@ -6,9 +6,9 @@
 // Reference comments describe source-level operations. Missing contract details
 // are identified explicitly; consult Documentation for supported workflows.
 
-namespace Odyssey.Classes.Systems.Dialogue
+namespace Odyssey.Classes.Systems.Editor.Dialogue
 {
-    /// <summary>Provides dialogue node capabilities functionality in the Odyssey.Classes.Systems.Dialogue namespace.</summary>
+    /// <summary>Provides dialogue node capabilities functionality in the Odyssey.Classes.Systems.Editor.Dialogue namespace.</summary>
     public sealed class DialogueNodeCapabilities
     {
         /// <summary>Gets or sets the can add child.</summary>

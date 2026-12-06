@@ -17,7 +17,6 @@
     <DebugSymbols>true</DebugSymbols>
     <DebugType>full</DebugType>
     <Optimize>false</Optimize>
-    <OutputPath>bin\Debug\</OutputPath>
     <DefineConstants>DEBUG;TRACE</DefineConstants>
     <ErrorReport>prompt</ErrorReport>
     <WarningLevel>4</WarningLevel>
@@ -25,21 +24,18 @@
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
     <DebugType>none</DebugType>
     <Optimize>true</Optimize>
-    <OutputPath>bin\Release\</OutputPath>
     <DefineConstants>TRACE</DefineConstants>
     <ErrorReport>prompt</ErrorReport>
     <WarningLevel>4</WarningLevel>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x86'">
     <DebugSymbols>true</DebugSymbols>
-    <OutputPath>bin\x86\Debug\</OutputPath>
     <DefineConstants>DEBUG;TRACE</DefineConstants>
     <DebugType>full</DebugType>
     <PlatformTarget>x86</PlatformTarget>
     <ErrorReport>prompt</ErrorReport>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Release|x86'">
-    <OutputPath>bin\x86\Release\</OutputPath>
     <DefineConstants>TRACE</DefineConstants>
     <Optimize>true</Optimize>
     <PlatformTarget>x86</PlatformTarget>
@@ -51,7 +47,6 @@
     <DebugSymbols>true</DebugSymbols>
     <DebugType>full</DebugType>
     <Optimize>false</Optimize>
-    <OutputPath>bin\x64\Debug\</OutputPath>
     <DefineConstants>DEBUG;TRACE</DefineConstants>
     <ErrorReport>prompt</ErrorReport>
     <WarningLevel>4</WarningLevel>
@@ -62,7 +57,6 @@
     <DebugSymbols>false</DebugSymbols>
     <DebugType>pdbonly</DebugType>
     <Optimize>true</Optimize>
-    <OutputPath>bin\x64\Release\</OutputPath>
     <DefineConstants>TRACE</DefineConstants>
     <ErrorReport>prompt</ErrorReport>
     <WarningLevel>4</WarningLevel>
@@ -78,10 +72,6 @@
     <Reference Include="System.Core" />
     <Reference Include="System.Drawing" />
     <Reference Include="System.Web.Extensions" />
-    <Reference Include="System.Windows.Forms" />
-    <Reference Include="System.Xml.Linq" />
-    <Reference Include="System.Data.DataSetExtensions" />
-    <Reference Include="Microsoft.CSharp" />
     <Reference Include="System.Data" />
     <Reference Include="System.Xml" />
   </ItemGroup>
@@ -188,6 +178,8 @@
     <Compile Include="Classes\Systems\Editor\Modules\clsModuleEditorOptions.cs" />
     <Compile Include="Classes\Systems\Editor\Modules\clsModuleItemBaseEditor.cs" />
     <Compile Include="Classes\Systems\Editor\Modules\clsModuleOrientation.cs" />
+    <Compile Include="Classes\Systems\Editor\Modules\ModuleEditorProjectOptions.cs" />
+    <Compile Include="Classes\Systems\Editor\Modules\ModuleEditorProjectSettings.cs" />
     <Compile Include="Classes\Systems\Editor\Modules\ModuleItemSource.cs" />
     <Compile Include="Classes\Systems\Editor\Modules\ModuleItemType.cs" />
     <Compile Include="Classes\Systems\Editor\Placeables\clsUTPEditor.cs" />
@@ -271,6 +263,11 @@
     <Compile Include="Classes\Systems\ModelSystem\ASCII\AsciiAnimations.cs" />
     <Compile Include="Classes\Systems\ModelSystem\ASCII\AsciiModel.cs" />
     <Compile Include="Classes\Systems\ModelSystem\Binary\BinaryModel.cs" />
+    <Compile Include="Classes\Systems\Diagnostics\DiagnosticReport.cs" />
+    <Compile Include="Classes\Systems\Diagnostics\ResourceHeaderInspector.cs" />
+    <Compile Include="Classes\Systems\Diagnostics\WalkmeshDiagnostics.cs" />
+    <Compile Include="Classes\Systems\Diagnostics\CompiledScriptInspector.cs" />
+    <Compile Include="Classes\Systems\Diagnostics\ModDependencyInspector.cs" />
     <Compile Include="Classes\Systems\ModelSystem\Export\clsGLTFExporter.cs" />
     <Compile Include="Classes\Systems\ModelSystem\Extraction\clsMdlOpsSwitches.cs" />
     <Compile Include="Classes\Systems\ModelSystem\Extraction\ModelOutputFormat.cs" />
@@ -291,8 +288,9 @@
     <Compile Include="Classes\Systems\ModelSystem\Preview\ModelPreviewState.cs" />
     <Compile Include="Classes\Systems\ModuleSystem\clsProject.cs" />
     <Compile Include="Classes\Systems\ModuleSystem\clsProjectManager.cs" />
-    <Compile Include="Classes\Systems\ModuleSystem\ModuleEditorProjectOptions.cs" />
-    <Compile Include="Classes\Systems\ModuleSystem\ModuleEditorProjectSettings.cs" />
+    <Compile Include="Classes\Systems\ModuleSystem\ModFile.cs" />
+    <Compile Include="Classes\Systems\ModuleSystem\ModManifest.cs" />
+    <Compile Include="Classes\Systems\ModuleSystem\ModWorkspace.cs" />
     <Compile Include="Classes\Systems\ModuleSystem\ModuleFileEntry.cs" />
     <Compile Include="Classes\Systems\PluginSystem\clsDownloadPlugin.cs" />
     <Compile Include="Classes\Systems\PluginSystem\clsInstallPlugin.cs" />

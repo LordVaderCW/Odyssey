@@ -35,6 +35,6 @@ The original source is copyright © 2026 LordVaderCW and licensed under GNU GPL
 version 3 only. Existing third-party attribution remains in place. Missing
 upstream information is called out in source and in the third-party notices.
 
-This documentation describes the source checkout. It does not certify that
-older packaged binaries contain the same changes. SDK Debug/Release builds and
-runtime regression checks have deliberately been left to the project owner.
+This documentation describes the source checkout. Older packaged binaries may
+use earlier namespaces; see the [namespace migration table](guides/architecture.md).
+Build and regression commands are in the [terminal guide](../OdysseyDeveloperTerminal/README.md).

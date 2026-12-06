@@ -7,6 +7,7 @@
 // are identified explicitly; consult Documentation for supported workflows.
 
 using System;
+using System.IO;
 
 namespace OdysseyDeveloperTerminal
 {
@@ -36,18 +37,28 @@ namespace OdysseyDeveloperTerminal
             {
                 TerminalOutput.Initialize();
                 if (args.Length == 1 && args[0] == "--mcp") return McpServer.Run();
+                if (args.Length > 0 && args[0] == "--connect") return TerminalCommandConnection.RunClient(args);
+                if (args.Length == 1 && args[0] == "--connections") return TerminalCommandConnection.ListConnections();
                 using (TerminalShell shell = new TerminalShell())
                 {
-                    if (args.Length != 0)
+                    bool disableConnection = args.Length == 1 && args[0] == "--no-connection";
+                    if (args.Length != 0 && !disableConnection)
                         return shell.Execute(args);
 
                     TerminalOutput.Banner();
-                    while (!shell.ExitRequested)
+                    object commandGate = new object();
+                    // Capture once: remote SDK scripts receive EOF instead of consuming the user's input.
+                    TextReader localInput = Console.In;
+                    var prompt = new InteractivePrompt(commandGate, localInput);
+                    using (TerminalCommandConnection connection = disableConnection ? null : new TerminalCommandConnection(shell, commandGate, prompt))
                     {
-                        TerminalOutput.Prompt(null);
-                        string line = Console.ReadLine();
-                        if (line == null) break;
-                        shell.ExecuteLine(line);
+                        if (connection != null) connection.Start();
+                        while (!shell.ExitRequested)
+                        {
+                            string line = prompt.ReadLine();
+                            if (line == null) break;
+                            lock (commandGate) shell.ExecuteLine(line);
+                        }
                     }
                     return 0;
                 }

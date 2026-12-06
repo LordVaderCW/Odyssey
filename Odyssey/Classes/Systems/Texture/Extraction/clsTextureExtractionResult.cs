@@ -8,9 +8,9 @@
 
 using System;
 
-namespace Odyssey.Classes.Systems.FileFormats.Media
+namespace Odyssey.Classes.Systems.Texture.Extraction
 {
-    /// <summary>Provides texture extraction result functionality in the Odyssey.Classes.Systems.FileFormats.Media namespace.</summary>
+    /// <summary>Provides texture extraction result functionality in the Odyssey.Classes.Systems.Texture.Extraction namespace.</summary>
     public class TextureExtractionResult
     {
         /// <summary>Gets or sets the resource.</summary>

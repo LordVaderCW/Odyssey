@@ -49,7 +49,13 @@ namespace OdysseyDeveloperTerminal
                 TestResources(Directory.CreateDirectory(Path.Combine(root, "resources")).FullName);
                 TerminalOutput.Success("PASS: resource indexes, invalidation and isolation");
                 assertions += TerminalRegressionTests.Run(root);
+                assertions += TerminalThemeRegressionTests.Run(root);
+                assertions += TerminalUsabilityRegressionTests.Run(root);
                 TerminalOutput.Success("PASS: terminal workflows, exports, editors and SDK demonstrations");
+                assertions += ModWorkspaceRegressionTests.Run(root);
+                TerminalOutput.Success("PASS: mod workspace paths, XML manifests and asset integrity");
+                assertions += InspectionRegressionTests.Run(root);
+                TerminalOutput.Success("PASS: model identity, malformed diagnostics, dependency precedence and terminal source/prompt handling");
                 TerminalOutput.Success("PASS: " + assertions + " assertions");
             }
             catch (Exception error)

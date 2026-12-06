@@ -4,6 +4,12 @@ C# 4 / .NET Framework 4.8 SDK for KotOR and KotOR II resources, with typed edito
 a compiled example library, demonstration terminal, MCP interface, and UE 5.6
 editor/Blueprint integration. Open `Odyssey.sln` in Visual Studio 2022.
 
+The SDK is UI-independent: it has no Windows Forms dependency. Image operations
+retain `System.Drawing`. SDK namespaces follow their physical folders, with
+editors under `Odyssey.Classes.Systems.Editor.<Subsystem>`; see the
+[namespace migration table](Documentation/guides/architecture.md#namespace-organization-and-migration)
+when updating consumers of older binaries.
+
 - [Developer documentation](Documentation/index.md)
 - [Getting started](Documentation/guides/getting-started.md)
 - [Terminal guide](OdysseyDeveloperTerminal/README.md)

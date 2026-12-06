@@ -8,9 +8,9 @@
 
 using System;
 
-namespace Odyssey.Classes.Systems.Dialogue
+namespace Odyssey.Classes.Systems.Editor.Dialogue
 {
-    /// <summary>Provides dialogue stunt entry functionality in the Odyssey.Classes.Systems.Dialogue namespace.</summary>
+    /// <summary>Provides dialogue stunt entry functionality in the Odyssey.Classes.Systems.Editor.Dialogue namespace.</summary>
     [Serializable]
     public sealed class DialogueStuntEntry
     {

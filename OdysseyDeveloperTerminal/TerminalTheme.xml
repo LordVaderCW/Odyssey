@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Edit the copy beside OdysseyDeveloperTerminal.exe, then restart the terminal.
+     Colors: Black, DarkBlue, DarkGreen, DarkCyan, DarkRed, DarkMagenta,
+     DarkYellow, Gray, DarkGray, Blue, Green, Cyan, Red, Magenta, Yellow, White.
+     Omitted roles keep their defaults. Role names are case-sensitive. -->
+<OdysseyTerminalTheme version="1">
+  <Prompt>Cyan</Prompt>
+  <Heading>Cyan</Heading>
+  <Text>Gray</Text>
+  <Muted>DarkGray</Muted>
+  <Success>Green</Success>
+  <Warning>Yellow</Warning>
+  <Error>Red</Error>
+  <Background>Black</Background>
+</OdysseyTerminalTheme>

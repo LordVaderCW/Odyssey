@@ -4,6 +4,8 @@
 /Odyssey/bin/Debug
 /Odyssey/obj
 /Odyssey/obj/Debug
+/OdysseyDeveloperTerminal/bin/
+/OdysseyDeveloperTerminal/obj/
 *.dll
 *.dll
 *.exe
@@ -22,3 +24,10 @@ Unreal/BuildPlugin.ps1
 /Documentation/.cache/
 Build-Documentation.ps1
 Unreal/TestPlugin.ps1
+
+# Local game content created with the SDK.
+/Game/K1/
+/Game/K2/
+
+# Shared build outputs and compiler intermediates.
+/Build/

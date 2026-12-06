@@ -25,6 +25,35 @@ namespace OdysseyDeveloperTerminal
         /// <summary>Stores the standard error.</summary>
         private static readonly TextWriter StandardError = Console.Error;
 
+        private static ConnectionOutputScope connectionOutput;
+        private static TerminalTheme theme = new TerminalTheme();
+
+        // Only the connection's known tee writers retain the local console destination.
+        // Arbitrary script/test redirection must still disable console formatting.
+        internal sealed class ConnectionOutputScope : IDisposable
+        {
+            internal readonly TextWriter Output = Console.Out, Error = Console.Error;
+            internal readonly TextWriter LocalOutput, LocalError;
+            private readonly ConnectionOutputScope previous;
+            internal ConnectionOutputScope(TextWriter localOutput, TextWriter localError)
+            {
+                LocalOutput = localOutput; LocalError = localError;
+                previous = connectionOutput; connectionOutput = this;
+            }
+            public void Dispose() { connectionOutput = previous; }
+        }
+
+        internal static bool HasStandardDestination(bool error)
+        {
+            TextWriter writer = error ? Console.Error : Console.Out;
+            TextWriter standard = error ? StandardError : StandardOutput;
+            if (Object.ReferenceEquals(writer, standard)) return true;
+            ConnectionOutputScope route = connectionOutput;
+            return route != null &&
+                Object.ReferenceEquals(writer, error ? route.Error : route.Output) &&
+                Object.ReferenceEquals(standard, error ? route.LocalError : route.LocalOutput);
+        }
+
         /// <summary>Gets std handle.</summary>
         /// <param name="handle">The handle value.</param>
         /// <returns>The resulting <c>IntPtr</c> value. Detailed return conditions are not yet documented for this overload.</returns>
@@ -40,15 +69,34 @@ namespace OdysseyDeveloperTerminal
 
         // Capture the original writers before regression tests or scripts redirect them.
         /// <summary>Initializes the current object.</summary>
-        internal static void Initialize() { }
+        internal static void Initialize()
+        {
+            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "TerminalTheme.xml");
+            string problem = null;
+            try { theme = TerminalTheme.Load(path); }
+            catch (Exception error)
+            {
+                if (!(error is IOException) && !(error is InvalidDataException) && !(error is UnauthorizedAccessException) && !(error is System.Xml.XmlException)) throw;
+                theme = new TerminalTheme();
+                problem = "Cannot load " + path + ": " + error.Message + " Using default colors.";
+            }
+            if (IsConsole(false))
+                try
+                {
+                    Console.ForegroundColor = theme[ThemeColor.Text];
+                    Console.BackgroundColor = theme[ThemeColor.Background];
+                }
+                catch (IOException) { }
+            // Keep startup diagnostics off stdout, including MCP's protocol stream.
+            if (problem != null) Diagnostic(problem, true);
+        }
 
         /// <summary>Evaluates the IsConsole predicate. Detailed predicate conditions are not yet documented.</summary>
         /// <param name="error">The error value.</param>
         /// <returns>The resulting <c>bool</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         private static bool IsConsole(bool error)
         {
-            if (!Object.ReferenceEquals(error ? Console.Error : Console.Out,
-                error ? StandardError : StandardOutput)) return false;
+            if (!HasStandardDestination(error)) return false;
             uint mode;
             try { return GetConsoleMode(GetStdHandle(error ? -12 : -11), out mode); }
             catch (DllNotFoundException) { return false; }
@@ -77,7 +125,8 @@ namespace OdysseyDeveloperTerminal
             lock (Sync)
             {
                 TextWriter writer = error ? Console.Error : Console.Out;
-                bool useColor = color.HasValue && IsConsole(error);
+                color = color ?? theme[ThemeColor.Text];
+                bool useColor = IsConsole(error);
                 ConsoleColor previous = ConsoleColor.Gray;
                 if (useColor)
                 {
@@ -108,17 +157,19 @@ namespace OdysseyDeveloperTerminal
         /// <param name="command">The command value.</param>
         internal static void Prompt(string command)
         {
-            Write("\nodyssey> ", ConsoleColor.Cyan, false, false);
+            Write("\nodyssey> ", theme[ThemeColor.Prompt], false, false);
             if (command != null) Write(command, null, false, true);
         }
+
+        internal static void InputPrompt() { Write("odyssey> ", theme[ThemeColor.Prompt], false, false); }
 
         /// <summary>Performs the heading operation.</summary>
         /// <param name="title">The title value.</param>
         internal static void Heading(string title)
         {
             Write("", null, false, true);
-            Block(title, "  ", ConsoleColor.Cyan, false);
-            Write("  " + new string('-', Math.Min(Width - 4, 64)), ConsoleColor.DarkGray, false, true);
+            Block(title, "  ", theme[ThemeColor.Heading], false);
+            Write("  " + new string('-', Math.Min(Width - 4, 64)), theme[ThemeColor.Muted], false, true);
         }
 
         /// <summary>Performs the line operation.</summary>
@@ -130,25 +181,25 @@ namespace OdysseyDeveloperTerminal
         internal static void Line(string format, params object[] args) { Line((object)(args.Length == 0 ? format : String.Format(CultureInfo.InvariantCulture, format, args))); }
         /// <summary>Performs the note operation.</summary>
         /// <param name="text">The text value.</param>
-        internal static void Note(string text) { Block(text, "  ", ConsoleColor.DarkGray, false); }
+        internal static void Note(string text) { Block(text, "  ", theme[ThemeColor.Muted], false); }
         /// <summary>Performs the success operation.</summary>
         /// <param name="text">The text value.</param>
-        internal static void Success(string text) { Block("[OK] " + text, "  ", ConsoleColor.Green, false); }
+        internal static void Success(string text) { Block("[OK] " + text, "  ", theme[ThemeColor.Success], false); }
         /// <summary>Performs the success operation.</summary>
         /// <param name="format">The format value.</param>
         /// <param name="args">The args value.</param>
         internal static void Success(string format, params object[] args) { Success(String.Format(CultureInfo.InvariantCulture, format, args)); }
         /// <summary>Performs the warning operation.</summary>
         /// <param name="text">The text value.</param>
-        internal static void Warning(string text) { Block("[WARN] " + text, "  ", ConsoleColor.Yellow, false); }
+        internal static void Warning(string text) { Block("[WARN] " + text, "  ", theme[ThemeColor.Warning], false); }
         /// <summary>Performs the error operation.</summary>
         /// <param name="text">The text value.</param>
-        internal static void Error(string text) { Block("[ERROR] " + text, "  ", ConsoleColor.Red, true); }
+        internal static void Error(string text) { Block("[ERROR] " + text, "  ", theme[ThemeColor.Error], true); }
         /// <summary>Performs the diagnostic operation.</summary>
         /// <param name="text">The text value.</param>
         /// <param name="warning">The warning value.</param>
         internal static void Diagnostic(string text, bool warning)
-        { Block((warning ? "[WARN] " : "[ERROR] ") + text, "  ", warning ? ConsoleColor.Yellow : ConsoleColor.Red, true); }
+        { Block((warning ? "[WARN] " : "[ERROR] ") + text, "  ", theme[warning ? ThemeColor.Warning : ThemeColor.Error], true); }
         /// <summary>Performs the key value operation.</summary>
         /// <param name="label">The label value.</param>
         /// <param name="value">The value value.</param>
@@ -161,7 +212,7 @@ namespace OdysseyDeveloperTerminal
             string group = syntax.Split(' ')[0];
             string[] forms = syntax.Split(new[] { " | " }, StringSplitOptions.None);
             for (int i = 0; i < forms.Length; i++)
-                Block((i == 0 ? "" : group + " ") + forms[i], "  ", ConsoleColor.Cyan, false);
+                Block((i == 0 ? "" : group + " ") + forms[i], "  ", theme[ThemeColor.Heading], false);
             Block(description, "      ", null, false);
             Write("", null, false, true);
         }
@@ -205,7 +256,7 @@ namespace OdysseyDeveloperTerminal
             {
                 for (int row = 0; row < rows.Count; row++)
                 {
-                    Write("  Record " + (row + 1), ConsoleColor.Cyan, false, true);
+                    Write("  Record " + (row + 1), theme[ThemeColor.Heading], false, true);
                     for (int column = 0; column < headers.Length; column++)
                         Block(headers[column] + ": " + rows[row][column], "    ", null, false);
                     Write("", null, false, true);
@@ -213,8 +264,8 @@ namespace OdysseyDeveloperTerminal
                 if (rows.Count == 0) Note("(no entries)");
                 return;
             }
-            TableRow(headers, widths, ConsoleColor.Cyan);
-            TableRow(widths.Select(width => new string('-', width)).ToArray(), widths, ConsoleColor.DarkGray);
+            TableRow(headers, widths, theme[ThemeColor.Heading]);
+            TableRow(widths.Select(width => new string('-', width)).ToArray(), widths, theme[ThemeColor.Muted]);
             foreach (string[] row in rows) TableRow(row, widths, null);
             if (rows.Count == 0) Note("(no entries)");
         }

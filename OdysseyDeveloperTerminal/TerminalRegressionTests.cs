@@ -11,6 +11,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using Odyssey.Classes.Systems.Dialogue;
+using Odyssey.Classes.Systems.Editor.Modules;
 using Odyssey.Classes.Systems.FileFormats;
 using Odyssey.Classes.Systems.MapSystem;
 using Odyssey.Classes.Systems.Texture;
@@ -224,10 +225,20 @@ namespace OdysseyDeveloperTerminal
 
                 Command(shell, "sdk types ModelDocument", true);
                 Command(shell, "sdk members clsUTCEditor Tag", true);
+                Command(shell, "sdk members Odyssey.Classes.Systems.Editor.Dialogue.clsDialogueEditor", true);
+                Command(shell, "sdk members Odyssey.Classes.Systems.Editor.Modules.ModuleEditorProjectSettings", true);
+                Command(shell, "sdk members Odyssey.Classes.Systems.Resources.RIMKeyEntry", true);
+                Command(shell, "sdk members Odyssey.Classes.Systems.Texture.Extraction.TextureBatchResult", true);
+                Command(shell, "sdk members Odyssey.Templates.ClassName", true);
                 Command(shell, "sdk examples Map", true);
                 Command(shell, "sdk eval 'session.Variables[\"answer\"] = 42;'", true);
                 Check((int)shell.Session.Variables["answer"] == 42, "SDK scripts must share session objects.");
                 Command(shell, "sdk eval 'this is invalid code;'", false);
+                Command(shell, "sdk eval 'Console.WriteLine(nameof(session));'", false);
+                Command(shell, "sdk eval 'System.Action action = async delegate { };'", false);
+                Check(!typeof(clsDLG).Assembly.GetReferencedAssemblies().Any(
+                    reference => reference.Name == "System.Windows.Forms"),
+                    "The SDK must not reference Windows Forms.");
                 Command(shell, "sdk eval 'throw new InvalidOperationException(\"fixture failure\");'", false);
                 Command(shell, "version", true);
                 string script = Path.Combine(root, "example.cs");
@@ -244,6 +255,16 @@ namespace OdysseyDeveloperTerminal
                 string demos = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Demos");
                 Command(shell, "sdk run " + Quote(Path.Combine(demos, "Creature.cs")) + " 'Sample Creature'", true);
                 Command(shell, "sdk run " + Quote(Path.Combine(demos, "LivingSdkExamples.cs")), true);
+                string settingsPath = Path.Combine(root, "legacy-project-settings.xml");
+                File.WriteAllText(settingsPath, "<ModuleEditorProjectOptions><MapSize>large</MapSize>" +
+                    "<ShowItemLabels>false</ShowItemLabels></ModuleEditorProjectOptions>");
+                ModuleEditorProjectOptions options = ModuleEditorProjectSettings.LoadSettingsFile(settingsPath);
+                Check(options.MapSize == "large" && !options.ShowItemLabels,
+                    "Module settings must still read existing XML after namespace relocation.");
+                ModuleEditorProjectSettings.SaveSettings(options, root);
+                options = ModuleEditorProjectSettings.GetSettings(root);
+                Check(options.MapSize == "large" && !options.ShowItemLabels,
+                    "Module settings must round-trip after namespace relocation.");
                 Command(shell, "run " + Quote(Path.Combine(demos, "QuickStart.odyssey")), true);
                 Command(shell, "quit", true);
                 Check(shell.ExitRequested, "Quit must close the session.");

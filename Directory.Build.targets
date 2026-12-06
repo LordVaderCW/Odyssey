@@ -1,0 +1,21 @@
+<Project>
+  <PropertyGroup>
+    <OdysseyGameSourceDirectory Condition="'$(OdysseyGameSourceDirectory)' == ''">$(MSBuildThisFileDirectory)Game\</OdysseyGameSourceDirectory>
+    <_OdysseyGameSourceDirectory>$([MSBuild]::EnsureTrailingSlash('$(OdysseyGameSourceDirectory)'))</_OdysseyGameSourceDirectory>
+    <OdysseyCopyGameContent Condition="'$(OdysseyCopyGameContent)' == ''">true</OdysseyCopyGameContent>
+    <OdysseyOverwriteGameFiles Condition="'$(OdysseyOverwriteGameFiles)' == ''">false</OdysseyOverwriteGameFiles>
+  </PropertyGroup>
+  <!-- Build-time items keep user content out of Visual Studio project items.
+       Do not add these paths to FileWrites: Clean must preserve authored assets. -->
+  <Target Name="CopyOdysseyGameContent" AfterTargets="Build"
+          Condition="'$(OdysseyCopyGameContent)' == 'true' and '$(DesignTimeBuild)' != 'true' and '$(IsCrossTargetingBuild)' != 'true'">
+    <ItemGroup>
+      <_OdysseyGameFile Include="$(_OdysseyGameSourceDirectory)**\*" />
+    </ItemGroup>
+    <MakeDir Directories="$(TargetDir)Game\K1;$(TargetDir)Game\K2" />
+    <Copy SourceFiles="@(_OdysseyGameFile)"
+          DestinationFolder="$(TargetDir)Game\%(_OdysseyGameFile.RecursiveDir)"
+          SkipUnchangedFiles="true" Retries="3" RetryDelayMilliseconds="100"
+          Condition="'$(OdysseyOverwriteGameFiles)' == 'true' or !Exists('$(TargetDir)Game\%(_OdysseyGameFile.RecursiveDir)%(_OdysseyGameFile.Filename)%(_OdysseyGameFile.Extension)')" />
+  </Target>
+</Project>

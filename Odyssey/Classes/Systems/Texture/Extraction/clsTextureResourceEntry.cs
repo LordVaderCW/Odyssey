@@ -8,7 +8,7 @@
 
 using System;
 
-namespace Odyssey.Classes.Systems.FileFormats.Media
+namespace Odyssey.Classes.Systems.Texture.Extraction
 {
     /// <summary>Defines the available texture container type values.</summary>
     public enum TextureContainerType
@@ -25,7 +25,7 @@ namespace Odyssey.Classes.Systems.FileFormats.Media
         RIM = 4
     }
 
-    /// <summary>Provides texture resource entry functionality in the Odyssey.Classes.Systems.FileFormats.Media namespace.</summary>
+    /// <summary>Provides texture resource entry functionality in the Odyssey.Classes.Systems.Texture.Extraction namespace.</summary>
     [Serializable]
     public class TextureResourceEntry
     {

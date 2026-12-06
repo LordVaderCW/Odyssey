@@ -20,7 +20,6 @@
     <DebugSymbols>true</DebugSymbols>
     <DebugType>full</DebugType>
     <Optimize>false</Optimize>
-    <OutputPath>bin\Debug\</OutputPath>
     <DefineConstants>DEBUG;TRACE</DefineConstants>
     <ErrorReport>prompt</ErrorReport>
     <WarningLevel>4</WarningLevel>
@@ -29,7 +28,6 @@
     <PlatformTarget>x86</PlatformTarget>
     <DebugType>pdbonly</DebugType>
     <Optimize>true</Optimize>
-    <OutputPath>bin\Release\</OutputPath>
     <DefineConstants>TRACE</DefineConstants>
     <ErrorReport>prompt</ErrorReport>
     <WarningLevel>4</WarningLevel>
@@ -40,7 +38,6 @@
     <DebugSymbols>true</DebugSymbols>
     <DebugType>full</DebugType>
     <Optimize>false</Optimize>
-    <OutputPath>bin\x64\Debug\</OutputPath>
     <DefineConstants>DEBUG;TRACE</DefineConstants>
     <ErrorReport>prompt</ErrorReport>
     <WarningLevel>4</WarningLevel>
@@ -51,7 +48,6 @@
     <DebugSymbols>false</DebugSymbols>
     <DebugType>pdbonly</DebugType>
     <Optimize>true</Optimize>
-    <OutputPath>bin\x64\Release\</OutputPath>
     <DefineConstants>TRACE</DefineConstants>
     <ErrorReport>prompt</ErrorReport>
     <WarningLevel>4</WarningLevel>
@@ -63,8 +59,6 @@
     <Reference Include="System" />
     <Reference Include="System.Core" />
     <Reference Include="System.Drawing" />
-    <Reference Include="System.Xml.Linq" />
-    <Reference Include="System.Data.DataSetExtensions" />
     <Reference Include="Microsoft.CSharp" />
     <Reference Include="System.Data" />
     <Reference Include="System.Xml" />
@@ -72,6 +66,10 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="TerminalCommandConnection.cs" />
+    <Compile Include="InteractivePrompt.cs" />
+    <Compile Include="InspectionCommands.cs" />
+    <Compile Include="InspectionRegressionTests.cs" />
     <Compile Include="TerminalOutput.cs" />
     <Compile Include="McpServer.cs" />
     <Compile Include="CommandLine.cs" />
@@ -83,7 +81,11 @@
     <Compile Include="TerminalShell.cs" />
     <Compile Include="TerminalRegressionTests.cs" />
     <Compile Include="RegressionTests.cs" />
+    <Compile Include="ModWorkspaceRegressionTests.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="TerminalTheme.cs" />
+    <Compile Include="TerminalThemeRegressionTests.cs" />
+    <Compile Include="TerminalUsabilityRegressionTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Odyssey\Odyssey.csproj">
@@ -93,6 +95,7 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config" />
+    <Content Include="TerminalTheme.xml" />
     <Content Include="..\LICENSE">
       <Link>LICENSE</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
@@ -108,6 +111,10 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <None Include="Tests\test_mcp.py" />
+    <None Include="Tests\test_command_connection.py" />
+    <None Include="Tests\test_terminal_theme.py" />
+    <None Include="Tests\test_sdk_compatibility.py" />
+    <None Include="Tests\test_game_build.py" />
     <None Include="Tests\test_installed_games.py" />
     <None Include="Tests\InstalledGameResults.txt" />
     <Content Include="Demos\QuickStart.odyssey">
@@ -131,8 +138,15 @@
     <Content Include="Demos\InspectResource.cs">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <Content Include="Demos\InspectMod.cs">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <!-- Seed once so rebuilds and Clean preserve the user's output palette. -->
+  <Target Name="SeedTerminalTheme" AfterTargets="Build" Condition="!Exists('$(TargetDir)TerminalTheme.xml')">
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\TerminalTheme.xml" DestinationFiles="$(TargetDir)TerminalTheme.xml" />
+  </Target>
   <!-- To modify your build process, add your task inside one of the targets below and uncomment it. 
        Other similar extension points exist, see Microsoft.Common.targets.
   <Target Name="BeforeBuild">

@@ -1,0 +1,17 @@
+<Project>
+  <PropertyGroup>
+    <Configuration Condition="'$(Configuration)' == ''">Debug</Configuration>
+    <Platform Condition="'$(Platform)' == ''">x64</Platform>
+    <OdysseyBuildRoot>$(MSBuildThisFileDirectory)Build\</OdysseyBuildRoot>
+    <BaseOutputPath>$(OdysseyBuildRoot)</BaseOutputPath>
+    <OutputPath>$(OdysseyBuildRoot)$(Platform)\$(Configuration)\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <!-- Keep project-specific compiler and NuGet state separate. -->
+    <BaseIntermediateOutputPath>$(OdysseyBuildRoot)obj\$(MSBuildProjectName)\</BaseIntermediateOutputPath>
+    <!-- Old local outputs must not become SDK-style compile items after relocation. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin\**;obj\**</DefaultItemExcludes>
+    <!-- Game files are discovered during Build rather than shown as project items. -->
+    <DisableFastUpToDateCheck>true</DisableFastUpToDateCheck>
+  </PropertyGroup>
+</Project>

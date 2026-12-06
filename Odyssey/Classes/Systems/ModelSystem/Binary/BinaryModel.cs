@@ -62,7 +62,8 @@ namespace Odyssey.Classes.Systems.ModelSystem.Binary
             int count = reader.Count(188, 65535), table = reader.Int(184);
             Range(reader.mdl, table, (long)count * 4);
             for (int i = 0; i < count; i++) reader.names.Add(reader.Text(reader.Int(table + i * 4), 256));
-            reader.Node(reader.Int(40), "NULL", 0);
+            reader.document.UseExplicitParentLinks = true;
+            reader.Node(reader.Int(40), null, 0);
             reader.document.Warnings.Add("Static rest-pose import: animations, skin deformation, inherited supermodel motion, lights, particles and TXI material effects are not imported.");
             reader.document.ResolveHierarchy();
             reader.document.Validate();
@@ -92,19 +93,19 @@ namespace Odyssey.Classes.Systems.ModelSystem.Binary
             return Encoding.ASCII.GetString(mdl, p, length).Trim();
         }
         /// <summary>Traverses the node hierarchy and reads supported visible mesh payloads.</summary><param name="p">Node offset.</param><param name="parent">Parent name.</param><param name="depth">Current recursion depth.</param>
-        private void Node(int p, string parent, int depth)
+        private void Node(int p, ModelNode parent, int depth)
         {
             if (depth > 128 || visited.Count >= 65535 || !visited.Add(p)) throw new InvalidDataException("Cyclic or excessive model hierarchy.");
             Range(mdl, p, 80); int flags = Short(p), nameIndex = Short(p + 4);
             if (nameIndex >= names.Count) throw new InvalidDataException("Invalid model node name index.");
-            var node = new ModelNode(names[nameIndex], "dummy") { ParentName = parent };
+            var node = new ModelNode(names[nameIndex], "dummy") { ParentName = parent == null ? "NULL" : parent.Name, ParentNode = parent };
             node.LocalTransform = new ModelTransform(Vector(mdl,p+16), new ModelQuaternion(Float(mdl,p+32),Float(mdl,p+36),Float(mdl,p+40),Float(mdl,p+28)), 1.0);
             document.Nodes.Add(node);
             if ((flags & 32) != 0 && (flags & (512 | 2048)) == 0) Mesh(node, p + 80, flags);
             else if ((flags & ~1) != 0) document.Warnings.Add(node.Name + ": non-mesh effects, walkmesh or saber geometry omitted.");
             Controllers(node, p);
             int count = Count(p+48,65535), children = Int(p+44); Range(mdl,children,(long)count*4);
-            for (int i=0;i<count;i++) Node(Int(children+i*4),node.Name,depth+1);
+            for (int i=0;i<count;i++) Node(Int(children+i*4),node,depth+1);
         }
         /// <summary>Applies constant scale and visibility controllers to the stored rest pose.</summary>
         /// <param name="node">Decoded node.</param><param name="p">Binary node header.</param>
