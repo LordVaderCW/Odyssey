@@ -31,3 +31,4 @@ Unreal/TestPlugin.ps1
 
 # Shared build outputs and compiler intermediates.
 /Build/
+/OdysseyDesktop/bin

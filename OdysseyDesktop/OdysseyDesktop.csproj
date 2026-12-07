@@ -1,0 +1,343 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{FD927CC3-43DA-41B6-8580-DC075279B0FA}</ProjectGuid>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>OdysseyDesktop</RootNamespace>
+    <AssemblyName>OdysseyDesktop</AssemblyName>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <FileAlignment>512</FileAlignment>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <PlatformTarget>x86</PlatformTarget>
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>..\Build\AnyCPU\Debug\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\Release\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Odyssey, Version=1.0.0.0, Culture=neutral, processorArchitecture=MSIL">
+      <SpecificVersion>False</SpecificVersion>
+      <HintPath>..\Build\AnyCPU\Debug\Odyssey.dll</HintPath>
+    </Reference>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Xml.Linq" />
+    <Reference Include="System.Data.DataSetExtensions" />
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Deployment" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Xml" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Forms\EditMenu\OdysseyFindForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\EditMenu\OdysseyFindForm.Designer.cs">
+      <DependentUpon>OdysseyFindForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\EditorMenu\Odyssey2DAEditorForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\EditorMenu\Odyssey2DAEditorForm.Designer.cs">
+      <DependentUpon>Odyssey2DAEditorForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\EditorMenu\OdysseyAreaEditorForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\EditorMenu\OdysseyAreaEditorForm.Designer.cs">
+      <DependentUpon>OdysseyAreaEditorForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\EditorMenu\OdysseyCreatureEditorForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\EditorMenu\OdysseyCreatureEditorForm.Designer.cs">
+      <DependentUpon>OdysseyCreatureEditorForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\EditorMenu\OdysseyDialogueEditorForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\EditorMenu\OdysseyDialogueEditorForm.Designer.cs">
+      <DependentUpon>OdysseyDialogueEditorForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\EditorMenu\OdysseyDoorEditorForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\EditorMenu\OdysseyDoorEditorForm.Designer.cs">
+      <DependentUpon>OdysseyDoorEditorForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\EditorMenu\OdysseyGFFEditorForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\EditorMenu\OdysseyGFFEditorForm.Designer.cs">
+      <DependentUpon>OdysseyGFFEditorForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\EditorMenu\OdysseyItemEditorForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\EditorMenu\OdysseyItemEditorForm.Designer.cs">
+      <DependentUpon>OdysseyItemEditorForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\EditorMenu\OdysseyJournalEditorForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\EditorMenu\OdysseyJournalEditorForm.Designer.cs">
+      <DependentUpon>OdysseyJournalEditorForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\EditorMenu\OdysseyMerchantEditorForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\EditorMenu\OdysseyMerchantEditorForm.Designer.cs">
+      <DependentUpon>OdysseyMerchantEditorForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\EditorMenu\OdysseyModelEditorForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\EditorMenu\OdysseyModelEditorForm.Designer.cs">
+      <DependentUpon>OdysseyModelEditorForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\EditorMenu\OdysseyModuleEditorForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\EditorMenu\OdysseyModuleEditorForm.Designer.cs">
+      <DependentUpon>OdysseyModuleEditorForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\EditorMenu\OdysseyPlaceableEditorForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\EditorMenu\OdysseyPlaceableEditorForm.Designer.cs">
+      <DependentUpon>OdysseyPlaceableEditorForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\EditorMenu\OdysseyScriptEditorForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\EditorMenu\OdysseyScriptEditorForm.Designer.cs">
+      <DependentUpon>OdysseyScriptEditorForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\EditorMenu\OdysseyTalkTableEditorForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\EditorMenu\OdysseyTalkTableEditorForm.Designer.cs">
+      <DependentUpon>OdysseyTalkTableEditorForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\EditorMenu\OdysseyTextureEditorForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\EditorMenu\OdysseyTextureEditorForm.Designer.cs">
+      <DependentUpon>OdysseyTextureEditorForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\EditorMenu\OdysseyWalkmeshEditorForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\EditorMenu\OdysseyWalkmeshEditorForm.Designer.cs">
+      <DependentUpon>OdysseyWalkmeshEditorForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\GameMenu\OdysseyConfigureGameInstallationForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\GameMenu\OdysseyConfigureGameInstallationForm.Designer.cs">
+      <DependentUpon>OdysseyConfigureGameInstallationForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\HelpMenu\OdysseyAboutOdysseyDesktopForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\HelpMenu\OdysseyAboutOdysseyDesktopForm.Designer.cs">
+      <DependentUpon>OdysseyAboutOdysseyDesktopForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\HelpMenu\OdysseyDocumentationForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\HelpMenu\OdysseyDocumentationForm.Designer.cs">
+      <DependentUpon>OdysseyDocumentationForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\HelpMenu\OdysseyGithubRepositoryForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\HelpMenu\OdysseyGithubRepositoryForm.Designer.cs">
+      <DependentUpon>OdysseyGithubRepositoryForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\HelpMenu\OdysseySDKReferenceForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\HelpMenu\OdysseySDKReferenceForm.Designer.cs">
+      <DependentUpon>OdysseySDKReferenceForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\OdysseyMainForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\OdysseyMainForm.Designer.cs">
+      <DependentUpon>OdysseyMainForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\FileMenu\OdysseyNewProjectForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\FileMenu\OdysseyNewProjectForm.Designer.cs">
+      <DependentUpon>OdysseyNewProjectForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\FileMenu\OdysseyOpenProjectForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\FileMenu\OdysseyOpenProjectForm.Designer.cs">
+      <DependentUpon>OdysseyOpenProjectForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\FileMenu\OdysseyOpenResourceForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\FileMenu\OdysseyOpenResourceForm.Designer.cs">
+      <DependentUpon>OdysseyOpenResourceForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\FileMenu\OdysseySaveAsDialogue.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\FileMenu\OdysseySaveAsDialogue.Designer.cs">
+      <DependentUpon>OdysseySaveAsDialogue.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\ResourceMenu\OdysseyExtractResourceForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\ResourceMenu\OdysseyExtractResourceForm.Designer.cs">
+      <DependentUpon>OdysseyExtractResourceForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\ResourceMenu\OdysseyImportResourceForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\ResourceMenu\OdysseyImportResourceForm.Designer.cs">
+      <DependentUpon>OdysseyImportResourceForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\ResourceMenu\OdysseySearchResourcesForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\ResourceMenu\OdysseySearchResourcesForm.Designer.cs">
+      <DependentUpon>OdysseySearchResourcesForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\ToolsMenu\OdysseyToolsOptionsForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\ToolsMenu\OdysseyToolsOptionsForm.Designer.cs">
+      <DependentUpon>OdysseyToolsOptionsForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\ToolsMenu\OdysseyArchiveManagerForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\ToolsMenu\OdysseyArchiveManagerForm.Designer.cs">
+      <DependentUpon>OdysseyArchiveManagerForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\ToolsMenu\OdysseyDeveloperTerminalForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\ToolsMenu\OdysseyDeveloperTerminalForm.Designer.cs">
+      <DependentUpon>OdysseyDeveloperTerminalForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\ToolsMenu\OdysseyResourceConverterForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\ToolsMenu\OdysseyResourceConverterForm.Designer.cs">
+      <DependentUpon>OdysseyResourceConverterForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\ToolsMenu\OdysseyResourceValidatorForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\ToolsMenu\OdysseyResourceValidatorForm.Designer.cs">
+      <DependentUpon>OdysseyResourceValidatorForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\ToolsMenu\OdysseyScriptCompilerForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\ToolsMenu\OdysseyScriptCompilerForm.Designer.cs">
+      <DependentUpon>OdysseyScriptCompilerForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\ToolsMenu\OdysseySDKDiagnosticsForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\ToolsMenu\OdysseySDKDiagnosticsForm.Designer.cs">
+      <DependentUpon>OdysseySDKDiagnosticsForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Program.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+    <EmbeddedResource Include="Forms\EditorMenu\Odyssey2DAEditorForm.resx">
+      <DependentUpon>Odyssey2DAEditorForm.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Forms\EditorMenu\OdysseyAreaEditorForm.resx">
+      <DependentUpon>OdysseyAreaEditorForm.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Forms\EditorMenu\OdysseyCreatureEditorForm.resx">
+      <DependentUpon>OdysseyCreatureEditorForm.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Forms\EditorMenu\OdysseyDialogueEditorForm.resx">
+      <DependentUpon>OdysseyDialogueEditorForm.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Forms\EditorMenu\OdysseyGFFEditorForm.resx">
+      <DependentUpon>OdysseyGFFEditorForm.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Forms\EditorMenu\OdysseyItemEditorForm.resx">
+      <DependentUpon>OdysseyItemEditorForm.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Forms\EditorMenu\OdysseyJournalEditorForm.resx">
+      <DependentUpon>OdysseyJournalEditorForm.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Forms\EditorMenu\OdysseyModuleEditorForm.resx">
+      <DependentUpon>OdysseyModuleEditorForm.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Forms\EditorMenu\OdysseyScriptEditorForm.resx">
+      <DependentUpon>OdysseyScriptEditorForm.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Forms\EditorMenu\OdysseyTalkTableEditorForm.resx">
+      <DependentUpon>OdysseyTalkTableEditorForm.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Forms\EditorMenu\OdysseyTextureEditorForm.resx">
+      <DependentUpon>OdysseyTextureEditorForm.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Forms\HelpMenu\OdysseyDocumentationForm.resx">
+      <DependentUpon>OdysseyDocumentationForm.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Forms\OdysseyMainForm.resx">
+      <DependentUpon>OdysseyMainForm.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Forms\FileMenu\OdysseyOpenProjectForm.resx">
+      <DependentUpon>OdysseyOpenProjectForm.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Properties\Resources.resx">
+      <Generator>ResXFileCodeGenerator</Generator>
+      <LastGenOutput>Resources.Designer.cs</LastGenOutput>
+      <SubType>Designer</SubType>
+    </EmbeddedResource>
+    <Compile Include="Properties\Resources.Designer.cs">
+      <AutoGen>True</AutoGen>
+      <DependentUpon>Resources.resx</DependentUpon>
+    </Compile>
+    <None Include="Properties\Settings.settings">
+      <Generator>SettingsSingleFileGenerator</Generator>
+      <LastGenOutput>Settings.Designer.cs</LastGenOutput>
+    </None>
+    <Compile Include="Properties\Settings.Designer.cs">
+      <AutoGen>True</AutoGen>
+      <DependentUpon>Settings.settings</DependentUpon>
+      <DesignTimeSharedInput>True</DesignTimeSharedInput>
+    </Compile>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="App.config" />
+  </ItemGroup>
+  <ItemGroup />
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>

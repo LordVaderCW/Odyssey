@@ -9,39 +9,39 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OdysseyDeveloperTerminal", 
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Odyssey Unreal Plugin", "Odyssey Unreal Plugin", "{EF6AE932-8CED-4D4E-81C3-ECF05344D152}"
 	ProjectSection(SolutionItems) = preProject
+		Unreal\BuildPlugin.ps1 = Unreal\BuildPlugin.ps1
+		Unreal\OdysseySDK\Config\FilterPlugin.ini = Unreal\OdysseySDK\Config\FilterPlugin.ini
 		Unreal\OdysseySDK\OdysseySDK.uplugin = Unreal\OdysseySDK\OdysseySDK.uplugin
 		Unreal\OdysseySDK\README.md = Unreal\OdysseySDK\README.md
-		Unreal\BuildPlugin.ps1 = Unreal\BuildPlugin.ps1
 		Unreal\TestPlugin.ps1 = Unreal\TestPlugin.ps1
-		Unreal\OdysseySDK\Config\FilterPlugin.ini = Unreal\OdysseySDK\Config\FilterPlugin.ini
 	EndProjectSection
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Runtime", "Runtime", "{3C47FBDB-F290-48C8-9875-C34C6675BF69}"
 	ProjectSection(SolutionItems) = preProject
-		Unreal\OdysseySDK\Source\OdysseySDK\OdysseySDK.Build.cs = Unreal\OdysseySDK\Source\OdysseySDK\OdysseySDK.Build.cs
 		Unreal\OdysseySDK\Source\OdysseySDK\Private\OdysseyAsyncAction.cpp = Unreal\OdysseySDK\Source\OdysseySDK\Private\OdysseyAsyncAction.cpp
+		Unreal\OdysseySDK\Source\OdysseySDK\Public\OdysseyAsyncAction.h = Unreal\OdysseySDK\Source\OdysseySDK\Public\OdysseyAsyncAction.h
 		Unreal\OdysseySDK\Source\OdysseySDK\Private\OdysseyBridge.cpp = Unreal\OdysseySDK\Source\OdysseySDK\Private\OdysseyBridge.cpp
 		Unreal\OdysseySDK\Source\OdysseySDK\Private\OdysseyBridge.h = Unreal\OdysseySDK\Source\OdysseySDK\Private\OdysseyBridge.h
+		Unreal\OdysseySDK\Source\OdysseySDK\OdysseySDK.Build.cs = Unreal\OdysseySDK\Source\OdysseySDK\OdysseySDK.Build.cs
 		Unreal\OdysseySDK\Source\OdysseySDK\Private\OdysseySDKModule.cpp = Unreal\OdysseySDK\Source\OdysseySDK\Private\OdysseySDKModule.cpp
-		Unreal\OdysseySDK\Source\OdysseySDK\Private\OdysseySubsystem.cpp = Unreal\OdysseySDK\Source\OdysseySDK\Private\OdysseySubsystem.cpp
-		Unreal\OdysseySDK\Source\OdysseySDK\Public\OdysseyAsyncAction.h = Unreal\OdysseySDK\Source\OdysseySDK\Public\OdysseyAsyncAction.h
 		Unreal\OdysseySDK\Source\OdysseySDK\Public\OdysseySettings.h = Unreal\OdysseySDK\Source\OdysseySDK\Public\OdysseySettings.h
+		Unreal\OdysseySDK\Source\OdysseySDK\Private\OdysseySubsystem.cpp = Unreal\OdysseySDK\Source\OdysseySDK\Private\OdysseySubsystem.cpp
 		Unreal\OdysseySDK\Source\OdysseySDK\Public\OdysseySubsystem.h = Unreal\OdysseySDK\Source\OdysseySDK\Public\OdysseySubsystem.h
 		Unreal\OdysseySDK\Source\OdysseySDK\Public\OdysseyTypes.h = Unreal\OdysseySDK\Source\OdysseySDK\Public\OdysseyTypes.h
 	EndProjectSection
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Editor", "Editor", "{EBD4FD3A-5DE1-4536-83EB-4201F606A38A}"
 	ProjectSection(SolutionItems) = preProject
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyAssetImporter.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyAssetImporter.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyAssetImporter.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyAssetImporter.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyAssetImportTests.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyAssetImportTests.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyAutomationTests.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyAutomationTests.cpp
 		Unreal\OdysseySDK\Source\OdysseySDKEditor\OdysseySDKEditor.Build.cs = Unreal\OdysseySDK\Source\OdysseySDKEditor\OdysseySDKEditor.Build.cs
 		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseySDKEditorModule.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseySDKEditorModule.cpp
 		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyTextureImporter.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyTextureImporter.cpp
 		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyTextureImporter.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyTextureImporter.h
-		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyAssetImporter.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyAssetImporter.cpp
-		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyAssetImporter.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyAssetImporter.h
-		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyAssetImportTests.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyAssetImportTests.cpp
 		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\SOdysseyPanel.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\SOdysseyPanel.cpp
 		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\SOdysseyPanel.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\SOdysseyPanel.h
-		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyAutomationTests.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyAutomationTests.cpp
 	EndProjectSection
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Optional Managed Client", "Optional Managed Client", "{FA2DD5B5-94E0-4E31-8631-777C831C22F1}"
@@ -52,48 +52,48 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "Odyssey.ManagedClient.Tests
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution Items", "{779226C9-5AE6-4CFE-BBB2-75F3738CC64B}"
 	ProjectSection(SolutionItems) = preProject
-		Build.ps1 = Build.ps1
 		.vsconfig = .vsconfig
+		Build.ps1 = Build.ps1
 	EndProjectSection
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "SDK Documentation", "SDK Documentation", "{8F451874-2E0A-4A11-9C42-17D6A49275EF}"
 	ProjectSection(SolutionItems) = preProject
-		README.md = README.md
-		LICENSE = LICENSE
-		THIRD-PARTY-NOTICES.md = THIRD-PARTY-NOTICES.md
+		Documentation\guides\architecture.md = Documentation\guides\architecture.md
+		Documentation\Tools\AuditDocumentation.csx = Documentation\Tools\AuditDocumentation.csx
 		Build-Documentation.ps1 = Build-Documentation.ps1
+		Documentation\guides\documentation.md = Documentation\guides\documentation.md
 		Documentation\Doxyfile = Documentation\Doxyfile
-		Documentation\DoxygenLayout.xml = Documentation\DoxygenLayout.xml
-		Documentation\Reference.dox = Documentation\Reference.dox
-		Documentation\Styles\odyssey.css = Documentation\Styles\odyssey.css
-		Documentation\Tools\Restore-Doxygen.ps1 = Documentation\Tools\Restore-Doxygen.ps1
 		Documentation\Tools\Doxygen-RecordFilter.ps1 = Documentation\Tools\Doxygen-RecordFilter.ps1
+		Documentation\DoxygenLayout.xml = Documentation\DoxygenLayout.xml
+		Documentation\guides\editing.md = Documentation\guides\editing.md
+		Documentation\guides\getting-started.md = Documentation\guides\getting-started.md
 		Documentation\index.md = Documentation\index.md
 		Documentation\api\index.md = Documentation\api\index.md
 		Documentation\guides\index.md = Documentation\guides\index.md
-		Documentation\guides\getting-started.md = Documentation\guides\getting-started.md
-		Documentation\guides\architecture.md = Documentation\guides\architecture.md
-		Documentation\guides\resources.md = Documentation\guides\resources.md
-		Documentation\guides\editing.md = Documentation\guides\editing.md
-		Documentation\guides\mods.md = Documentation\guides\mods.md
+		LICENSE = LICENSE
+		Documentation\guides\license-text.md = Documentation\guides\license-text.md
+		Documentation\guides\licensing.md = Documentation\guides\licensing.md
 		Documentation\guides\maps.md = Documentation\guides\maps.md
 		Documentation\guides\media.md = Documentation\guides\media.md
+		Documentation\guides\mods.md = Documentation\guides\mods.md
+		Documentation\Styles\odyssey.css = Documentation\Styles\odyssey.css
 		Documentation\guides\plugins.md = Documentation\guides\plugins.md
+		README.md = README.md
+		Documentation\Reference.dox = Documentation\Reference.dox
+		Documentation\guides\resources.md = Documentation\guides\resources.md
+		Documentation\Tools\Restore-Doxygen.ps1 = Documentation\Tools\Restore-Doxygen.ps1
 		Documentation\guides\terminal-mcp.md = Documentation\guides\terminal-mcp.md
-		Documentation\guides\unreal.md = Documentation\guides\unreal.md
-		Documentation\guides\troubleshooting.md = Documentation\guides\troubleshooting.md
-		Documentation\guides\documentation.md = Documentation\guides\documentation.md
-		Documentation\guides\licensing.md = Documentation\guides\licensing.md
-		Documentation\guides\license-text.md = Documentation\guides\license-text.md
 		Documentation\Tools\Test-Documentation.ps1 = Documentation\Tools\Test-Documentation.ps1
-		Documentation\Tools\AuditDocumentation.csx = Documentation\Tools\AuditDocumentation.csx
+		THIRD-PARTY-NOTICES.md = THIRD-PARTY-NOTICES.md
+		Documentation\guides\troubleshooting.md = Documentation\guides\troubleshooting.md
+		Documentation\guides\unreal.md = Documentation\guides\unreal.md
 	EndProjectSection
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Game", "Game", "{A91CE1D6-B137-439D-A698-7D6496CF21DA}"
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "K1", "Game\K1", "{D3E2A0C7-573D-4608-B264-8A8F44EC6DA2}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "K1", "K1", "{D3E2A0C7-573D-4608-B264-8A8F44EC6DA2}"
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "K2", "Game\K2", "{6243F0AB-FB07-4A18-9D1B-19158E1645E6}"
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "K2", "K2", "{6243F0AB-FB07-4A18-9D1B-19158E1645E6}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Build", "Build", "{A1F83A42-48DA-4E5C-8133-6DCF2E00C286}"
 	ProjectSection(SolutionItems) = preProject
@@ -101,75 +101,89 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Build", "Build", "{A1F83A42
 		Directory.Build.targets = Directory.Build.targets
 	EndProjectSection
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OdysseyDesktop", "OdysseyDesktop\OdysseyDesktop.csproj", "{FD927CC3-43DA-41B6-8580-DC075279B0FA}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
-		Debug|x64 = Debug|x64
-		Release|x64 = Release|x64
-		Debug|x86 = Debug|x86
-		Release|x86 = Release|x86
 		Debug|Any CPU = Debug|Any CPU
+		Debug|x64 = Debug|x64
+		Debug|x86 = Debug|x86
 		Release|Any CPU = Release|Any CPU
+		Release|x64 = Release|x64
+		Release|x86 = Release|x86
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
-		{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}.Debug|x64.ActiveCfg = Debug|x64
-		{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}.Debug|x64.Build.0 = Debug|x64
-		{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}.Release|x64.ActiveCfg = Release|x64
-		{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}.Release|x64.Build.0 = Release|x64
-		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Debug|x64.ActiveCfg = Debug|x64
-		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Debug|x64.Build.0 = Debug|x64
-		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Release|x64.ActiveCfg = Release|x64
-		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Release|x64.Build.0 = Release|x64
-		{E38FE339-0610-44DB-9E30-B573CD6B7F97}.Debug|x64.ActiveCfg = Debug|x64
-		{E38FE339-0610-44DB-9E30-B573CD6B7F97}.Debug|x64.Build.0 = Debug|x64
-		{E38FE339-0610-44DB-9E30-B573CD6B7F97}.Release|x64.ActiveCfg = Release|x64
-		{E38FE339-0610-44DB-9E30-B573CD6B7F97}.Release|x64.Build.0 = Release|x64
-		{309D556D-C1AF-4E98-A113-521D264C87B3}.Debug|x64.ActiveCfg = Debug|x64
-		{309D556D-C1AF-4E98-A113-521D264C87B3}.Debug|x64.Build.0 = Debug|x64
-		{309D556D-C1AF-4E98-A113-521D264C87B3}.Release|x64.ActiveCfg = Release|x64
-		{309D556D-C1AF-4E98-A113-521D264C87B3}.Release|x64.Build.0 = Release|x64
-		{E38FE339-0610-44DB-9E30-B573CD6B7F97}.Debug|x86.ActiveCfg = Debug|Any CPU
-		{E38FE339-0610-44DB-9E30-B573CD6B7F97}.Debug|x86.Build.0 = Debug|Any CPU
-		{E38FE339-0610-44DB-9E30-B573CD6B7F97}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{E38FE339-0610-44DB-9E30-B573CD6B7F97}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{E38FE339-0610-44DB-9E30-B573CD6B7F97}.Release|x86.ActiveCfg = Release|Any CPU
-		{E38FE339-0610-44DB-9E30-B573CD6B7F97}.Release|x86.Build.0 = Release|Any CPU
-		{E38FE339-0610-44DB-9E30-B573CD6B7F97}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{E38FE339-0610-44DB-9E30-B573CD6B7F97}.Release|Any CPU.Build.0 = Release|Any CPU
-		{309D556D-C1AF-4E98-A113-521D264C87B3}.Debug|x86.ActiveCfg = Debug|Any CPU
-		{309D556D-C1AF-4E98-A113-521D264C87B3}.Debug|x86.Build.0 = Debug|Any CPU
-		{309D556D-C1AF-4E98-A113-521D264C87B3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{309D556D-C1AF-4E98-A113-521D264C87B3}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{309D556D-C1AF-4E98-A113-521D264C87B3}.Release|x86.ActiveCfg = Release|Any CPU
-		{309D556D-C1AF-4E98-A113-521D264C87B3}.Release|x86.Build.0 = Release|Any CPU
-		{309D556D-C1AF-4E98-A113-521D264C87B3}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{309D556D-C1AF-4E98-A113-521D264C87B3}.Release|Any CPU.Build.0 = Release|Any CPU
 		{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}.Debug|x64.ActiveCfg = Debug|x64
+		{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}.Debug|x64.Build.0 = Debug|x64
 		{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}.Debug|x86.ActiveCfg = Debug|x86
 		{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}.Debug|x86.Build.0 = Debug|x86
 		{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}.Release|x64.ActiveCfg = Release|x64
+		{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}.Release|x64.Build.0 = Release|x64
 		{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}.Release|x86.ActiveCfg = Release|x86
 		{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}.Release|x86.Build.0 = Release|x86
 		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Debug|Any CPU.ActiveCfg = Debug|x86
 		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Debug|Any CPU.Build.0 = Debug|x86
+		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Debug|x64.ActiveCfg = Debug|x64
+		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Debug|x64.Build.0 = Debug|x64
 		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Debug|x86.ActiveCfg = Debug|x86
 		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Debug|x86.Build.0 = Debug|x86
 		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Release|Any CPU.ActiveCfg = Release|x86
 		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Release|Any CPU.Build.0 = Release|x86
+		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Release|x64.ActiveCfg = Release|x64
+		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Release|x64.Build.0 = Release|x64
 		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Release|x86.ActiveCfg = Release|x86
 		{0CDE5BCC-6646-48F6-B011-039CE175856E}.Release|x86.Build.0 = Release|x86
-	EndGlobalSection
-	GlobalSection(NestedProjects) = preSolution
-		{D3E2A0C7-573D-4608-B264-8A8F44EC6DA2} = {A91CE1D6-B137-439D-A698-7D6496CF21DA}
-		{6243F0AB-FB07-4A18-9D1B-19158E1645E6} = {A91CE1D6-B137-439D-A698-7D6496CF21DA}
-		{E38FE339-0610-44DB-9E30-B573CD6B7F97} = {FA2DD5B5-94E0-4E31-8631-777C831C22F1}
-		{309D556D-C1AF-4E98-A113-521D264C87B3} = {FA2DD5B5-94E0-4E31-8631-777C831C22F1}
-		{3C47FBDB-F290-48C8-9875-C34C6675BF69} = {EF6AE932-8CED-4D4E-81C3-ECF05344D152}
-		{EBD4FD3A-5DE1-4536-83EB-4201F606A38A} = {EF6AE932-8CED-4D4E-81C3-ECF05344D152}
-		{FA2DD5B5-94E0-4E31-8631-777C831C22F1} = {EF6AE932-8CED-4D4E-81C3-ECF05344D152}
+		{E38FE339-0610-44DB-9E30-B573CD6B7F97}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E38FE339-0610-44DB-9E30-B573CD6B7F97}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E38FE339-0610-44DB-9E30-B573CD6B7F97}.Debug|x64.ActiveCfg = Debug|x64
+		{E38FE339-0610-44DB-9E30-B573CD6B7F97}.Debug|x64.Build.0 = Debug|x64
+		{E38FE339-0610-44DB-9E30-B573CD6B7F97}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{E38FE339-0610-44DB-9E30-B573CD6B7F97}.Debug|x86.Build.0 = Debug|Any CPU
+		{E38FE339-0610-44DB-9E30-B573CD6B7F97}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E38FE339-0610-44DB-9E30-B573CD6B7F97}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E38FE339-0610-44DB-9E30-B573CD6B7F97}.Release|x64.ActiveCfg = Release|x64
+		{E38FE339-0610-44DB-9E30-B573CD6B7F97}.Release|x64.Build.0 = Release|x64
+		{E38FE339-0610-44DB-9E30-B573CD6B7F97}.Release|x86.ActiveCfg = Release|Any CPU
+		{E38FE339-0610-44DB-9E30-B573CD6B7F97}.Release|x86.Build.0 = Release|Any CPU
+		{309D556D-C1AF-4E98-A113-521D264C87B3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{309D556D-C1AF-4E98-A113-521D264C87B3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{309D556D-C1AF-4E98-A113-521D264C87B3}.Debug|x64.ActiveCfg = Debug|x64
+		{309D556D-C1AF-4E98-A113-521D264C87B3}.Debug|x64.Build.0 = Debug|x64
+		{309D556D-C1AF-4E98-A113-521D264C87B3}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{309D556D-C1AF-4E98-A113-521D264C87B3}.Debug|x86.Build.0 = Debug|Any CPU
+		{309D556D-C1AF-4E98-A113-521D264C87B3}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{309D556D-C1AF-4E98-A113-521D264C87B3}.Release|Any CPU.Build.0 = Release|Any CPU
+		{309D556D-C1AF-4E98-A113-521D264C87B3}.Release|x64.ActiveCfg = Release|x64
+		{309D556D-C1AF-4E98-A113-521D264C87B3}.Release|x64.Build.0 = Release|x64
+		{309D556D-C1AF-4E98-A113-521D264C87B3}.Release|x86.ActiveCfg = Release|Any CPU
+		{309D556D-C1AF-4E98-A113-521D264C87B3}.Release|x86.Build.0 = Release|Any CPU
+		{FD927CC3-43DA-41B6-8580-DC075279B0FA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FD927CC3-43DA-41B6-8580-DC075279B0FA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FD927CC3-43DA-41B6-8580-DC075279B0FA}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{FD927CC3-43DA-41B6-8580-DC075279B0FA}.Debug|x64.Build.0 = Debug|Any CPU
+		{FD927CC3-43DA-41B6-8580-DC075279B0FA}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{FD927CC3-43DA-41B6-8580-DC075279B0FA}.Debug|x86.Build.0 = Debug|Any CPU
+		{FD927CC3-43DA-41B6-8580-DC075279B0FA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{FD927CC3-43DA-41B6-8580-DC075279B0FA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{FD927CC3-43DA-41B6-8580-DC075279B0FA}.Release|x64.ActiveCfg = Release|Any CPU
+		{FD927CC3-43DA-41B6-8580-DC075279B0FA}.Release|x64.Build.0 = Release|Any CPU
+		{FD927CC3-43DA-41B6-8580-DC075279B0FA}.Release|x86.ActiveCfg = Release|Any CPU
+		{FD927CC3-43DA-41B6-8580-DC075279B0FA}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{3C47FBDB-F290-48C8-9875-C34C6675BF69} = {EF6AE932-8CED-4D4E-81C3-ECF05344D152}
+		{EBD4FD3A-5DE1-4536-83EB-4201F606A38A} = {EF6AE932-8CED-4D4E-81C3-ECF05344D152}
+		{FA2DD5B5-94E0-4E31-8631-777C831C22F1} = {EF6AE932-8CED-4D4E-81C3-ECF05344D152}
+		{E38FE339-0610-44DB-9E30-B573CD6B7F97} = {FA2DD5B5-94E0-4E31-8631-777C831C22F1}
+		{309D556D-C1AF-4E98-A113-521D264C87B3} = {FA2DD5B5-94E0-4E31-8631-777C831C22F1}
+		{D3E2A0C7-573D-4608-B264-8A8F44EC6DA2} = {A91CE1D6-B137-439D-A698-7D6496CF21DA}
+		{6243F0AB-FB07-4A18-9D1B-19158E1645E6} = {A91CE1D6-B137-439D-A698-7D6496CF21DA}
 	EndGlobalSection
 EndGlobal
