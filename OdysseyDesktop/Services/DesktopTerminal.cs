@@ -46,9 +46,9 @@ namespace OdysseyDesktop.Services
             output("Connected to desktop terminal PID " + process.Id + ". This session keeps its own open documents.\r\n", false);
         }
 
-        public int Execute(string command, OdysseyGameContext game, Action<string, bool> output, Options settingsSnapshot = null)
+        public int Execute(string command, OdysseyGameContext game, Action<string, bool> output, Options settingsSnapshot = null, CancellationToken cancellation = default(CancellationToken))
         {
-            EnsureStarted(output);
+            cancellation.ThrowIfCancellationRequested(); EnsureStarted(output); cancellation.ThrowIfCancellationRequested();
             if (game != null) game.EnsureAvailable();
             string identity = game == null ? "" : game.Version + ":" + game.DirectoryPath;
             var profile = game == null ? null : game.Configuration;
@@ -66,7 +66,7 @@ namespace OdysseyDesktop.Services
                 {
                     // The terminal tokenizer accepts quoted Windows paths; use forward slashes to avoid trailing escapes.
                     string path = game.DirectoryPath.Replace('\\', '/');
-                    code = TerminalCommandClient.Execute(process.Id, "game set " + (game.Version + 1) + " \"" + path + "\"", output, CancellationToken.None);
+                    code = TerminalCommandClient.Execute(process.Id, "game set " + (game.Version + 1) + " \"" + path + "\"", output, cancellation);
                 }
                 else
                 {
@@ -82,14 +82,14 @@ namespace OdysseyDesktop.Services
                     try
                     {
                         UserSettings.SaveSettings(settings, path);
-                        code = TerminalCommandClient.Execute(process.Id, "game profile " + (game.Version + 1) + " \"" + path.Replace('\\', '/') + "\"", output, CancellationToken.None);
+                        code = TerminalCommandClient.Execute(process.Id, "game profile " + (game.Version + 1) + " \"" + path.Replace('\\', '/') + "\"", output, cancellation);
                     }
                     finally { try { if (File.Exists(path)) File.Delete(path); } catch (IOException error) { output("Temporary profile cleanup: " + error.Message + Environment.NewLine, true); } }
                 }
                 if (code != 0) return code;
             }
             gameIdentity = identity;
-            return TerminalCommandClient.Execute(process.Id, command, output, CancellationToken.None);
+            return TerminalCommandClient.Execute(process.Id, command, output, cancellation);
         }
 
         public void Dispose()

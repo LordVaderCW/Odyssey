@@ -71,7 +71,8 @@ namespace OdysseyDesktop
             tscOutputSource.SelectedIndexChanged += delegate { RenderOutput(); };
             btnTerminalExecute.Click += async delegate { await ExecuteTerminalAsync(); };
             txtTerminalCommand.KeyDown += TerminalKeyDown;
-            Shown += async delegate { await RefreshResourcesAsync(); await ValidateStartupInstallationsAsync(); };
+            InitializePreferences();
+            Shown += async delegate { try { await StartupAsync(); } catch (Exception error) { if (!IsDisposed) RecordError("Startup",error); } };
             Disposed += delegate {
                 if (_resourceCancellation != null) _resourceCancellation.Cancel();
                 _session.Changed -= SessionChanged;
@@ -103,17 +104,43 @@ namespace OdysseyDesktop
             if (resourceSearch != null) resourceSearch.OpenResource = OpenResource;
             var extraction = child as Forms.ResourceMenu.OdysseyExtractResourceForm;
             if (extraction != null) extraction.OpenResource = OpenResource;
+            var converter = child as Forms.ToolsMenu.OdysseyResourceConverterForm;
+            if (converter != null) converter.OpenResource = OpenResource;
+            var validator = child as Forms.ToolsMenu.OdysseyResourceValidatorForm;
+            if (validator != null) validator.OpenResource = OpenResource;
+            var compiler = child as Forms.ToolsMenu.OdysseyScriptCompilerForm;
+            if (compiler != null) compiler.OpenScript = OpenCompilerSource;
             var talkTable = child as Forms.EditorMenu.OdysseyTalkTableEditorForm;
             if (talkTable != null) talkTable.OpenResource = OpenResource;
             var find = child as Forms.EditMenu.OdysseyFindForm;
             if (find != null) { find.GetCurrentDocument = GetActiveEditor; find.GetOpenDocuments = () => _editorWindows.Values.ToArray(); find.GetSelectedResource = () => tvwResources.SelectedNode == null ? null : tvwResources.SelectedNode.Tag as BrowserResource; find.OpenResource = OpenResource; }
+            var options = child as Forms.ToolsMenu.OdysseyToolsOptionsForm;
+            if (options != null) options.OpenDiagnostics = () => OpenToolWindow<Forms.ToolsMenu.OdysseySDKDiagnosticsForm>();
+            var reference = child as Forms.HelpMenu.OdysseySDKReferenceForm;
+            if (reference != null) reference.OpenDocumentation = () => OpenToolWindow<Forms.HelpMenu.OdysseyDocumentationForm>();
+            var about = child as Forms.HelpMenu.OdysseyAboutOdysseyDesktopForm;
+            if (about != null) about.OpenDocumentation = () => OpenToolWindow<Forms.HelpMenu.OdysseyDocumentationForm>();
+            DesktopPreferences.Attach(child,_session);
             var document = child as IDesktopDocument;
             if (document != null) document.CommandsChanged += DocumentCommandsChanged;
         }
+        private void OpenCompilerSource(Odyssey.Classes.Systems.ScriptSystem.ScriptSource source,int game,int line,int column)
+        {
+            string snapshot;
+            using (var hash = System.Security.Cryptography.SHA256.Create()) snapshot = source.Location + " (K" + (game+1) + " build snapshot " + BitConverter.ToString(hash.ComputeHash(source.Bytes)).Replace("-","") + ")";
+            OpenEditorDocument<Forms.EditorMenu.OdysseyScriptEditorForm>(editor => {
+                bool unchanged = File.Exists(source.Location) && new FileInfo(source.Location).Length == source.Bytes.Length && source.Bytes.Length <= 16*1024*1024 && File.ReadAllBytes(source.Location).SequenceEqual(source.Bytes);
+                bool opened = unchanged ? editor.LoadFile(source.Location,false,game) : editor.LoadBytes(source.Bytes,source.Name,snapshot,true,game);
+                if (opened && unchanged && editor.Document != null && (editor.Document.Editor.KotorVersionIndex != game || !editor.Document.GetBytes().SequenceEqual(source.Bytes))) opened = editor.LoadBytes(source.Bytes,source.Name,snapshot,true,game);
+                if (opened) editor.ShowSourceLocation(line,column); return opened;
+            });
+        }
+
         public bool OpenResource(ResourceOpenRequest request)
         {
             if (request == null) throw new ArgumentNullException("request");
             var resource = request.Resource;
+            if (_session.CurrentPreferences.OpenGameResourcesReadOnly && _session.IsGamePath(resource.Location)) request = new ResourceOpenRequest(resource,request.GameIndex,true);
             switch (ResourceDocuments.KindFor(resource.Name))
             {
                 case ResourceDocumentKind.Area:
@@ -210,6 +237,10 @@ namespace OdysseyDesktop
                     return OpenEditorDocument<Forms.EditorMenu.OdysseyScriptEditorForm>(editor => resource.Entry == null
                         ? editor.LoadFile(resource.Location, request.ReadOnly, request.GameIndex)
                         : editor.LoadBytes(ResourceBrowser.Read(resource, _session.App.Resources), resource.Name, resource.Location, true, request.GameIndex));
+                case ResourceDocumentKind.Archive:
+                    return OpenEditorDocument<Forms.ToolsMenu.OdysseyArchiveManagerForm>(editor => resource.Entry == null
+                        ? editor.LoadFile(resource.Location, request.ReadOnly, request.GameIndex)
+                        : editor.LoadResource(ResourceBrowser.Read(resource, _session.App.Resources), resource.Name, request.GameIndex, request.ReadOnly));
                 case ResourceDocumentKind.Module:
                     return OpenEditorDocument<Forms.EditorMenu.OdysseyModuleEditorForm>(editor => resource.Entry == null
                         ? editor.LoadFile(resource.Location, request.ReadOnly, request.GameIndex)
@@ -302,7 +333,8 @@ namespace OdysseyDesktop
             stlStatus.Text = "Reading " + game.GameName + " resources…";
             try
             {
-                var index = await Task.Run(() => ResourceBrowser.Load(game, workspace, current.Token));
+                var preferenceSnapshot = _session.Preferences;
+                var index = await Task.Run(() => ResourceBrowser.Load(game, workspace, current.Token, preferenceSnapshot));
                 if (IsDisposed || current.IsCancellationRequested) return;
                 _resources = index.Resources; RenderResources();
                 foreach (string problem in index.Problems) RecordError("Resource Manager", new IOException(problem));
@@ -408,10 +440,12 @@ namespace OdysseyDesktop
         private async Task ExecuteTerminalAsync()
         {
             string command = txtTerminalCommand.Text.Trim();
-            if (_terminalBusy || command.Length == 0) return;
+            if (_terminalBusy || command.Length == 0 || !_session.CurrentPreferences.EnableDeveloperTerminal) return;
+            if (_session.CurrentPreferences.ConfirmDestructiveCommands && MessageBox.Show(this,command,"Run this terminal command?",MessageBoxButtons.OKCancel,MessageBoxIcon.Question) != DialogResult.OK) return;
             _terminalBusy = true;
-            if (_terminalHistory.Count == 0 || _terminalHistory[_terminalHistory.Count - 1] != command) _terminalHistory.Add(command);
-            if (_terminalHistory.Count > 200) _terminalHistory.RemoveAt(0);
+            if (_session.CurrentPreferences.EnableCommandHistory && (_terminalHistory.Count == 0 || _terminalHistory[_terminalHistory.Count - 1] != command)) _terminalHistory.Add(command);
+            if (_session.CurrentPreferences.EnableCommandHistory && _session.CurrentPreferences.PersistCommandHistory) try { TerminalHistoryStore.Append(HistoryPath,command,_session.CurrentPreferences.TerminalHistoryLimit,_session.EnsureWritableOutput); } catch (Exception e) { RecordError("Terminal history",e); }
+            if (_terminalHistory.Count > _session.CurrentPreferences.TerminalHistoryLimit) _terminalHistory.RemoveAt(0);
             _historyPosition = _terminalHistory.Count; _historyDraft = ""; _historyDraftCaret = 0;
             txtTerminalCommand.Clear(); UpdateCommandStates();
             AppendTerminal("odyssey> " + command + Environment.NewLine, false);
@@ -433,7 +467,7 @@ namespace OdysseyDesktop
         private async void TerminalKeyDown(object sender, KeyEventArgs e)
         {
             if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await ExecuteTerminalAsync(); return; }
-            if (e.KeyCode != Keys.Up && e.KeyCode != Keys.Down) return;
+            if (!_session.CurrentPreferences.EnableCommandHistory || (e.KeyCode != Keys.Up && e.KeyCode != Keys.Down)) return;
             e.SuppressKeyPress = true;
             if (_historyPosition == _terminalHistory.Count)
             { _historyDraft = txtTerminalCommand.Text; _historyDraftCaret = txtTerminalCommand.SelectionStart; }
@@ -448,8 +482,9 @@ namespace OdysseyDesktop
             if (InvokeRequired) { try { BeginInvoke(new Action<string, bool>(AppendTerminal), text, error); } catch (InvalidOperationException) { } return; }
             rtbTerminal.SelectionStart = rtbTerminal.TextLength;
             rtbTerminal.SelectionColor = error ? System.Drawing.Color.OrangeRed : rtbTerminal.ForeColor;
+            if (_session.CurrentPreferences.ShowTerminalTimeStamps && (rtbTerminal.TextLength == 0 || rtbTerminal.Text.EndsWith("\n",StringComparison.Ordinal))) text = "["+DateTime.Now.ToString("HH:mm:ss")+"] "+text;
             rtbTerminal.AppendText(text);
-            if (rtbTerminal.TextLength > 500000) { rtbTerminal.Select(0, rtbTerminal.TextLength - 400000); rtbTerminal.SelectedText = ""; }
+            if (rtbTerminal.TextLength > _session.CurrentPreferences.TerminalOutputLimit) { rtbTerminal.Select(0, rtbTerminal.TextLength - _session.CurrentPreferences.TerminalOutputLimit*4/5); rtbTerminal.SelectedText = ""; }
             rtbTerminal.SelectionStart = rtbTerminal.TextLength; rtbTerminal.ScrollToCaret();
         }
 
@@ -457,6 +492,7 @@ namespace OdysseyDesktop
         {
             if (IsDisposed || Disposing) return;
             if (InvokeRequired) { try { BeginInvoke(new Action<string, string>(WriteOutput), message, source); } catch (InvalidOperationException) { } return; }
+            try { _session?.Log("Information",source,null,message); } catch (Exception logError) { System.Diagnostics.Debug.WriteLine(logError.Message); }
             _output.Add(new KeyValuePair<string, string>(source, "[" + DateTime.Now.ToString("HH:mm:ss") + "] [" + source + "] " + message + Environment.NewLine));
             if (_output.Count > 1000) _output.RemoveAt(0);
             RenderOutput();
@@ -470,6 +506,7 @@ namespace OdysseyDesktop
         private void RecordError(string source, Exception error)
         {
             if (IsDisposed || Disposing) return;
+            try { _session?.Log("Error",source,error); } catch (Exception logError) { WriteOutput("Could not save diagnostic log: "+logError.Message,"Logging"); }
             lvwErrors.Items.Add(new ListViewItem(new[] { "Error", error.GetType().Name, error.Message, "", source }));
             stlStatus.Text = source + ": " + error.Message;
             WriteOutput(error.Message, source);

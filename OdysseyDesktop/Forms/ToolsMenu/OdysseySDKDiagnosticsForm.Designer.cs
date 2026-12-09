@@ -1,4 +1,4 @@
-﻿
+
 namespace OdysseyDesktop.Forms.ToolsMenu
 {
     partial class OdysseySDKDiagnosticsForm
@@ -558,9 +558,9 @@ namespace OdysseyDesktop.Forms.ToolsMenu
                 System.Windows.Forms.Orientation.Horizontal;
             this.spcMain.Panel1.Controls.Add(this.spcWorkspace);
             this.spcMain.Panel2.Controls.Add(this.tabDiagnostics);
-            this.spcMain.Size = new System.Drawing.Size(1026, 430);
+            this.spcMain.Size = new System.Drawing.Size(1026, 606);
             this.spcMain.SplitterWidth = 6;
-            this.spcMain.SplitterDistance = 278;
+            this.spcMain.SplitterDistance = 350;
             this.spcMain.Panel1MinSize = 120;
             this.spcMain.Panel2MinSize = 100;
             this.spcMain.TabIndex = 3;
@@ -1371,7 +1371,7 @@ namespace OdysseyDesktop.Forms.ToolsMenu
             this.pnlFooter.Controls.Add(this.btnRunDiagnostics);
             this.pnlFooter.Controls.Add(this.btnCancelDiagnostics);
             this.pnlFooter.Controls.Add(this.btnClose);
-            this.pnlFooter.Location = new System.Drawing.Point(12, 628);
+            this.pnlFooter.Location = new System.Drawing.Point(12, 804);
             this.pnlFooter.Name = "pnlFooter";
             this.pnlFooter.Size = new System.Drawing.Size(1026, 32);
             this.pnlFooter.TabIndex = 4;
@@ -1671,7 +1671,7 @@ namespace OdysseyDesktop.Forms.ToolsMenu
             this.AutoScaleMode =
                 System.Windows.Forms.AutoScaleMode.Font;
             this.CancelButton = this.btnClose;
-            this.ClientSize = new System.Drawing.Size(1050, 684);
+            this.ClientSize = new System.Drawing.Size(1050, 860);
 
             this.Controls.Add(this.spcMain);
             this.Controls.Add(this.pnlOverview);
@@ -1684,7 +1684,7 @@ namespace OdysseyDesktop.Forms.ToolsMenu
                 System.Windows.Forms.FormBorderStyle.Sizable;
             this.MaximizeBox = true;
             this.MinimizeBox = false;
-            this.MinimumSize = new System.Drawing.Size(1000, 610);
+            this.MinimumSize = new System.Drawing.Size(1000, 760);
             this.Name = "OdysseySDKDiagnosticsForm";
             this.ShowInTaskbar = false;
             this.StartPosition =

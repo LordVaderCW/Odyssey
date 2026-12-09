@@ -53,7 +53,7 @@ namespace OdysseyDesktop.Forms.EditorMenu
             ofdScript.Filter = "NWScript source and bytecode (*.nss;*.ncs)|*.nss;*.ncs"; ofdScript.Multiselect = true;
             rtbSourceCode.AcceptsTab = true; rtbSourceCode.DetectUrls = false; rtbSourceCode.ShortcutsEnabled = false; rtbSourceCode.WordWrap = chkWordWrap.Checked;
             analysisTimer = new System.Windows.Forms.Timer(components) { Interval = 500 }; analysisTimer.Tick += delegate { analysisTimer.Stop(); Run(RefreshAnalysis); };
-            rtbSourceCode.TextChanged += delegate { if (!rendering && Writable) Run(() => { Document.SetText(ApplyViewEdit(Document.Editor.Text, rtbSourceCode.Text)); if (active != null) active.Placeholder = false; RefreshLabels(); analysisTimer.Stop(); analysisTimer.Start(); }); };
+            rtbSourceCode.TextChanged += delegate { if (!rendering && Writable) Run(() => { string edited = ApplyViewEdit(Document.Editor.Text, rtbSourceCode.Text); if (edited == Document.Editor.Text) return; Document.SetText(edited); if (active != null) active.Placeholder = false; RefreshLabels(); analysisTimer.Stop(); analysisTimer.Start(); }); };
             rtbSourceCode.SelectionChanged += delegate { if (!rendering && active != null) { active.Caret = rtbSourceCode.SelectionStart; UpdatePosition(); } };
             rtbSourceCode.KeyDown += SourceKeyDown; rtbSourceCode.VScroll += delegate { pnlLineNumbers.Invalidate(); };
             pnlLineNumbers.Paint += DrawLineNumbers; chkLineNumbers.CheckedChanged += delegate { pnlLineNumbers.Visible = chkLineNumbers.Checked; }; chkWordWrap.CheckedChanged += delegate { rtbSourceCode.WordWrap = chkWordWrap.Checked; pnlLineNumbers.Invalidate(); };
@@ -80,7 +80,7 @@ namespace OdysseyDesktop.Forms.EditorMenu
             Disposed += delegate { if (indexCancel != null) indexCancel.Cancel(); if (buildCancel != null) buildCancel.Cancel(); CommandsChanged = null; };
             NewScript(); Log("Editor", "Edit NSS source, inspect NCS bytecode and compile with a configured local compiler. Validation checks structure/includes; compilation performs language checks.");
         }
-        public void BindSession(DesktopSession value) { session = value ?? throw new ArgumentNullException("value"); if (active != null && active.Placeholder) { active.Game = session.GameIndex; active.Source.Editor.KotorVersionIndex = active.Game; } LoadCompilerProfile(); ShowSelected(); StartIndex(); }
+        public void BindSession(DesktopSession value) { session = value ?? throw new ArgumentNullException("value"); if (active != null && active.Placeholder) { active.Game = session.GameIndex; active.Source.Editor.KotorVersionIndex = active.Game; } LoadCompilerProfile(); ApplyEditorPreferences(); ShowSelected(); StartIndex(); }
         private void Wire(Action action, params ToolStripItem[] items) { foreach (var item in items) item.Click += delegate { Run(action); }; }
         private void Run(Action action) { try { action(); } catch (Exception error) { Report(error); } finally { if (!IsDisposed) RefreshLabels(); } }
         private void Report(Exception error) { Log("Editor", "Error: " + error.Message); stlStatus.Text = error.Message; stlStatus.ToolTipText = error.Message; }
@@ -160,6 +160,7 @@ namespace OdysseyDesktop.Forms.EditorMenu
         private static void CopyText(string text) { if (!String.IsNullOrEmpty(text)) Clipboard.SetText(text); }
         private void SourceKeyDown(object sender, KeyEventArgs e)
         {
+            if (e.KeyCode == Keys.Tab && !e.Control && !e.Alt && !e.Shift && Writable && session != null && session.CurrentPreferences.ConvertTabsToSpaces) { e.SuppressKeyPress = true; int width = session.CurrentPreferences.EditorTabSize; int column = rtbSourceCode.SelectionStart-rtbSourceCode.GetFirstCharIndexFromLine(rtbSourceCode.GetLineFromCharIndex(rtbSourceCode.SelectionStart)); rtbSourceCode.SelectedText = new string(' ',width-column%width); return; }
             if (e.Control) { DocumentCommand? command = e.KeyCode == Keys.Z ? DocumentCommand.Undo : e.KeyCode == Keys.Y ? DocumentCommand.Redo : e.KeyCode == Keys.X ? DocumentCommand.Cut : e.KeyCode == Keys.C ? DocumentCommand.Copy : e.KeyCode == Keys.V ? DocumentCommand.Paste : e.KeyCode == Keys.S ? DocumentCommand.Save : (DocumentCommand?)null; if (command.HasValue) { e.SuppressKeyPress = true; Run(() => Execute(command.Value)); } else if (e.KeyCode == Keys.A) { e.SuppressKeyPress = true; rtbSourceCode.SelectAll(); } else if (e.KeyCode == Keys.F || e.KeyCode == Keys.H || e.KeyCode == Keys.G) { e.SuppressKeyPress = true; Run(e.KeyCode == Keys.F ? (Action)Find : e.KeyCode == Keys.H ? (Action)Replace : GoToLine); } }
             if (e.KeyCode == Keys.Insert && !e.Control && !e.Shift) { e.SuppressKeyPress = true; stlInsertMode.Text = "INS"; }
         }

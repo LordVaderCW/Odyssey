@@ -70,6 +70,15 @@ namespace Odyssey.Classes.Systems.Resources
                 cache.Clear();
         }
 
+        private bool cachingEnabled = true;
+        private int maximumCachedCatalogs = 64;
+        /// <summary>Controls parsed-index caching. Disabling it discards retained indexes, never payloads.</summary>
+        public bool CachingEnabled { get { lock (cacheLock) return cachingEnabled; } set { lock (cacheLock) { cachingEnabled = value; if (!value) cache.Clear(); } } }
+        /// <summary>Maximum parsed indexes retained, from 1 to 1024. Reducing this discards the current cache.</summary>
+        public int MaximumCachedCatalogs { get { lock (cacheLock) return maximumCachedCatalogs; } set { if (value < 1 || value > 1024) throw new ArgumentOutOfRangeException("value"); lock (cacheLock) { maximumCachedCatalogs = value; if (cache.Count > value) cache.Clear(); } } }
+        /// <summary>Number of retained parsed indexes; no resource payloads or open files are retained.</summary>
+        public int CachedCatalogCount { get { lock (cacheLock) return cache.Count; } }
+
         /// <summary>Performs the lookup key operation.</summary>
         /// <param name="name">The name value.</param>
         /// <param name="type">The type value.</param>
@@ -126,7 +135,7 @@ namespace Odyssey.Classes.Systems.Resources
                         candidate.IDs.Add(entry.ResourceID, entry);
                 }
 
-                cache.Add(cacheKey, candidate);
+                if (cachingEnabled) { if (cache.Count >= maximumCachedCatalogs) cache.Clear(); cache.Add(cacheKey, candidate); }
                 return candidate;
             }
         }

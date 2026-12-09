@@ -43,7 +43,9 @@ namespace OdysseyDesktop.Forms.FileMenu
         public void BindSession(DesktopSession value)
         {
             session = value ?? throw new ArgumentNullException("value");
-            txtProjectLocation.Text = session.App.Context.Mods.RootDirectory;
+            var preferences = session.CurrentPreferences;
+            txtProjectLocation.Text = String.IsNullOrWhiteSpace(preferences.ProjectDirectory) ? session.App.Context.Mods.RootDirectory : preferences.ProjectDirectory;
+            chkCreateProjectDirectory.Checked = preferences.CreateProjectDirectories; chkCreateResourceDirectories.Checked = preferences.CreateStandardFolders;
             cboTargetGame.SelectedIndex = session.GameIndex + 1;
             Preview();
         }

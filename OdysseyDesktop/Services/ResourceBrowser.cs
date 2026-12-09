@@ -36,20 +36,26 @@ namespace OdysseyDesktop.Services
         private readonly clsResourceCatalog catalog = new clsResourceCatalog();
 
         public static ResourceBrowser Load(OdysseyGameContext game, string workspace, CancellationToken cancel)
+        { return Load(game,workspace,cancel,null); }
+
+        public static ResourceBrowser Load(OdysseyGameContext game, string workspace, CancellationToken cancel, Odyssey.Classes.Global.Settings.SdkHostPreferences preferences)
         {
             cancel.ThrowIfCancellationRequested();
+            var options = preferences ?? new Odyssey.Classes.Global.Settings.SdkHostPreferences(); options.Validate();
             var result = new ResourceBrowser();
+            result.catalog.CachingEnabled = options.EnableResourceCache; result.catalog.MaximumCachedCatalogs = options.ResourceCacheCatalogs;
             if (game.IsAvailable)
             {
                 result.TryRead(game.KeyPath, delegate { result.Resources.AddRange(result.catalog.ReadKey(game).Select(e => new BrowserResource("Game / KEY / " + Path.GetFileName(e.ArchivePath), e))); });
                 if (File.Exists(game.DialogTlkPath)) result.TryRead(game.DialogTlkPath, delegate { result.Resources.Add(new BrowserResource("Game / Talk table", game.DialogTlkPath)); });
-                result.AddDirectory(game.OverridePath, "Game / Override", false, cancel);
-                result.AddDirectory(game.ModulesPath, "Game / Modules", true, cancel);
+                if (options.IndexOverrideResources) result.AddDirectory(game.OverridePath, "Game / Override", false, cancel);
+                if (options.IndexModuleResources) result.AddDirectory(game.ModulesPath, "Game / Modules", true, cancel);
                 result.AddDirectory(game.TextureDirectory, "Game / Textures", true, cancel);
             }
             else result.Problems.Add("Configure " + game.GameName + " with a directory containing chitin.key to browse installed resources.");
             result.AddDirectory(Path.Combine(workspace, game.Version == 0 ? "K1" : "K2"), "SDK assets", true, cancel);
             cancel.ThrowIfCancellationRequested();
+            if (!options.IncludeDuplicateResources) result.Resources = result.Resources.GroupBy(r => r.Name,StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToList();
             return result;
         }
 

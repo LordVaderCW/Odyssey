@@ -15,6 +15,7 @@ namespace OdysseyDeveloperTerminal
         internal static int Run(string root)
         {
             checks = 0;
+            Check(new TerminalTheme()[ThemeColor.Prompt] == ConsoleColor.Cyan, "Default theme adapter must remain usable when startup XML is rejected.");
             string path = Path.Combine(root, "theme.xml");
             Check(TerminalTheme.Load(path)[ThemeColor.Prompt] == ConsoleColor.Cyan, "Missing theme must use defaults.");
             File.WriteAllText(path, "<OdysseyTerminalTheme version=\"1\"><Prompt>magenta</Prompt><Text>White</Text><Background>DarkBlue</Background></OdysseyTerminalTheme>");

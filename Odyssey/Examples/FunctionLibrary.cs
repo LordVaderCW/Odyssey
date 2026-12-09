@@ -65390,7 +65390,260 @@ namespace Odyssey.Examples
         public static string ApplyPreparedExtraction(Odyssey.Classes.Systems.Resources.ResourceExtractionPlan plan,System.Threading.CancellationToken cancellation)
         { plan.Apply(cancellation); return plan.ManifestPath; }
 
+        /// <summary>Lists additions, removals, replacements, renames and layout/format changes relative to the accepted archive baseline.</summary>
+        public static System.Collections.Generic.IList<Odyssey.Classes.Systems.Editor.Archives.ArchiveChange> ReviewArchiveChanges(Odyssey.Classes.Systems.Editor.Archives.ArchiveDocument archive)
+        { return archive.GetChanges(); }
+
+        /// <summary>Restores a selected pending change as one undoable action; a stale change record is rejected.</summary>
+        public static void RevertArchiveChange(Odyssey.Classes.Systems.Editor.Archives.ArchiveDocument archive,Odyssey.Classes.Systems.Editor.Archives.ArchiveChange change)
+        { archive.RevertChanges(new[] { change }); }
+
+        /// <summary>Restores exact accepted archive bytes without discarding the ability to undo the revert.</summary>
+        public static void RevertAllArchiveChanges(Odyssey.Classes.Systems.Editor.Archives.ArchiveDocument archive)
+        { archive.RevertAll(); }
+
+        /// <summary>Regenerates archive tables while retaining entry data and supported metadata; unreferenced padding may be omitted.</summary>
+        public static void RebuildArchiveLayout(Odyssey.Classes.Systems.Editor.Archives.ArchiveDocument archive)
+        { archive.Rebuild(); }
+
+        /// <summary>Returns actual serialized resource offsets and IDs for the current buffer without writing it.</summary>
+        public static System.Collections.Generic.IList<Odyssey.Classes.Systems.Editor.Archives.ArchiveEntryLayout> InspectArchiveLayout(Odyssey.Classes.Systems.Editor.Archives.ArchiveDocument archive)
+        { return archive.GetLayout(); }
+
+        /// <summary>Changes in-memory editing access; the host must still enforce protected destinations when saving.</summary>
+        public static void SetArchiveEditingAccess(Odyssey.Classes.Systems.Editor.Archives.ArchiveDocument archive,bool readOnly)
+        { archive.SetReadOnly(readOnly); }
+
+        /// <summary>Prepares unsaved buffer entries for protected extraction; a subsequent buffer change invalidates the plan.</summary>
+        public static Odyssey.Classes.Systems.Resources.ResourceExtractionPlan ExtractArchiveBuffer(Odyssey.Classes.Systems.Editor.Archives.ArchiveDocument archive,string[] names,string directory,Action<string> ensureWritableOutput)
+        { return archive.PrepareExtraction(names,directory,Odyssey.Classes.Systems.Resources.ResourceImportConflict.Abort,ensureWritableOutput); }
+
+        /// <summary>Saves an archive with backup after host protection checks. Saving over a changed/deleted loaded source is rejected.</summary>
+        public static string SaveArchiveWithSourceCheck(Odyssey.Classes.Systems.Editor.Archives.ArchiveDocument archive,string path,Action<string> ensureWritableOutput)
+        { if (ensureWritableOutput != null) ensureWritableOutput(path); return archive.Save(path,true,true); }
+
+        /// <summary>Lists the converter's explicit family/format targets, including one-way geometry and audio payload exports.</summary>
+        public static string[] ListResourceConversionTargets()
+        { return Odyssey.Classes.Systems.Resources.ResourceConversionService.Targets; }
+
+        /// <summary>Detects a known source family. Ambiguous interchange files require a chosen target family.</summary>
+        public static string DetectResourceConversionCategory(string filename)
+        { return Odyssey.Classes.Systems.Resources.ResourceConversionService.CategoryFor(filename); }
+
+        /// <summary>Loads an XML preset without executing its configured model tool.</summary>
+        public static Odyssey.Classes.Systems.Resources.ResourceConversionOptions LoadResourceConversionPreset(string path)
+        { return Odyssey.Classes.Systems.Resources.ResourceConversionService.LoadPreset(path); }
+
+        /// <summary>Saves conversion options with backup and any configured host protection callback.</summary>
+        public static string SaveResourceConversionPreset(string path,Odyssey.Classes.Systems.Resources.ResourceConversionOptions options)
+        { return Odyssey.Classes.Systems.Resources.ResourceConversionService.SavePreset(path,options); }
+
+        /// <summary>Prepares table CSV exports with preserved relative directories and a conversion report; writes no destination assets yet.</summary>
+        public static Odyssey.Classes.Systems.Resources.ResourceConversionPlan PrepareTableConversions(System.Collections.Generic.IEnumerable<Odyssey.Classes.Systems.Resources.ResourceImportInput> inputs,string directory,System.Threading.CancellationToken cancellation)
+        { return Odyssey.Classes.Systems.Resources.ResourceConversionService.Prepare(inputs,new Odyssey.Classes.Systems.Resources.ResourceConversionOptions { Target = "Table:Csv",Directory = directory,ContinueOnError = false },cancellation); }
+
+        /// <summary>Prepares conversion through existing SDK codecs; MDLOps may retain diagnostics separately before asset publication.</summary>
+        public static Odyssey.Classes.Systems.Resources.ResourceConversionPlan PrepareResourceConversions(System.Collections.Generic.IEnumerable<Odyssey.Classes.Systems.Resources.ResourceImportInput> inputs,Odyssey.Classes.Systems.Resources.ResourceConversionOptions options,System.Threading.CancellationToken cancellation)
+        { return Odyssey.Classes.Systems.Resources.ResourceConversionService.Prepare(inputs,options,cancellation); }
+
+        /// <summary>Returns concrete replacements for host review; all replaced files receive backups.</summary>
+        public static string[] ReviewConversionReplacements(Odyssey.Classes.Systems.Resources.ResourceConversionPlan plan)
+        { return plan.ReplacedFiles; }
+
+        /// <summary>Publishes the reviewed batch once, rolling back on cancellation or failure when no external edit intervenes.</summary>
+        public static string ApplyPreparedConversions(Odyssey.Classes.Systems.Resources.ResourceConversionPlan plan,System.Threading.CancellationToken cancellation)
+        { plan.Apply(cancellation); return plan.ReportPath; }
+
+        /// <summary>Creates ordered, bounded script include lookup. Null project/game disables those fallbacks.</summary>
+        public static Odyssey.Classes.Systems.ScriptSystem.ScriptBatchSourceResolver CreateBatchScriptResolver(string[] includes,string project,Odyssey.Classes.Global.Application.OdysseyGameContext game,Odyssey.Classes.Systems.Resources.clsResourceManager resources,System.Threading.CancellationToken cancellation)
+        { return new Odyssey.Classes.Systems.ScriptSystem.ScriptBatchSourceResolver(includes,project,game,resources,cancellation); }
+
+        /// <summary>Resolves a named include from the root script's folder, explicit folders, project, then selected game.</summary>
+        public static Odyssey.Classes.Systems.ScriptSystem.ScriptSource ResolveBatchScriptInclude(Odyssey.Classes.Systems.ScriptSystem.ScriptBatchSourceResolver resolver,string rootScript,string includeName)
+        { return resolver.Resolve(rootScript,includeName); }
+
+        /// <summary>Verifies that captured loose sources and game containers have not changed.</summary>
+        public static void CheckBatchScriptSources(Odyssey.Classes.Systems.ScriptSystem.ScriptBatchSourceResolver resolver)
+        { resolver.CheckUnchanged(); }
+
+        /// <summary>Captures a bounded NSS file independently of the desktop UI.</summary>
+        public static Odyssey.Classes.Systems.ScriptSystem.ScriptSource CaptureBatchScript(Odyssey.Classes.Systems.ScriptSystem.ScriptBatchSourceResolver resolver,string path)
+        { return resolver.ReadFile(path); }
+
+        /// <summary>Runs configured compiler processes against snapshots and prepares NCS/NDB publication; destination files are not yet changed.</summary>
+        public static Odyssey.Classes.Systems.ScriptSystem.ScriptBatchPlan PrepareScriptBatch(System.Collections.Generic.IEnumerable<Odyssey.Classes.Systems.Resources.ResourceImportInput> sources,Odyssey.Classes.Systems.ScriptSystem.ScriptBatchOptions options,System.Threading.CancellationToken cancellation)
+        { return Odyssey.Classes.Systems.ScriptSystem.ScriptBatchBuildService.Prepare(sources,options,cancellation); }
+
+        /// <summary>Returns existing compiled outputs for host replacement review.</summary>
+        public static string[] ReviewScriptBatchReplacements(Odyssey.Classes.Systems.ScriptSystem.ScriptBatchPlan plan)
+        { return plan.ReplacedFiles; }
+
+        /// <summary>Publishes a reviewed batch once with stale-source checks, backups and cancellation rollback.</summary>
+        public static string PublishScriptBatch(Odyssey.Classes.Systems.ScriptSystem.ScriptBatchPlan plan,System.Threading.CancellationToken cancellation)
+        { plan.Apply(cancellation); return plan.ReportPath; }
+
+        /// <summary>Returns XML describing actual current batch states, diagnostics, provenance and hashes without writing it.</summary>
+        public static string ExportScriptBatchReport(Odyssey.Classes.Systems.ScriptSystem.ScriptBatchPlan plan)
+        { return Odyssey.Classes.Systems.ScriptSystem.ScriptBatchBuildService.ExportReport(plan); }
+
+        /// <summary>Captures one validation source without changing it.</summary>
+        public static Odyssey.Classes.Systems.Resources.Search.DiscoveredResource CaptureValidationResource(string path)
+        { return Odyssey.Classes.Systems.Resources.ResourceExtractionCatalog.CaptureFile(path); }
+
+        /// <summary>Creates local/queued, optional project and explicit game dependency lookup; ambiguous names fail.</summary>
+        public static Odyssey.Classes.Systems.Diagnostics.ResourceValidationResolver CreateValidationResolver(System.Collections.Generic.IEnumerable<Odyssey.Classes.Systems.Resources.Search.DiscoveredResource> sources,string project,Odyssey.Classes.Global.Application.OdysseyGameContext game,System.Threading.CancellationToken cancellation)
+        { return new Odyssey.Classes.Systems.Diagnostics.ResourceValidationResolver(sources,project,game,cancellation); }
+
+        /// <summary>Validates a bounded selection with explicit static-check coverage and no asset writes.</summary>
+        public static Odyssey.Classes.Systems.Diagnostics.ResourceValidationReport ValidateResourceBatch(System.Collections.Generic.IEnumerable<Odyssey.Classes.Systems.Resources.Search.DiscoveredResource> sources,Odyssey.Classes.Systems.Diagnostics.ResourceValidationOptions options,Odyssey.Classes.Systems.Resources.clsResourceManager manager,Odyssey.Classes.Systems.Diagnostics.ResourceValidationResolver resolver,System.Threading.CancellationToken cancellation)
+        { return Odyssey.Classes.Systems.Diagnostics.ResourceValidationService.Validate(sources,options,manager,resolver == null ? (Func<Odyssey.Classes.Systems.Resources.Search.DiscoveredResource,string,Odyssey.Classes.Systems.Resources.Search.DiscoveredResource>)null : resolver.Resolve,cancellation); }
+
+        /// <summary>Lists resources needing review; successful parsing alone does not establish engine safety.</summary>
+        public static string[] ValidationResourcesNeedingReview(Odyssey.Classes.Systems.Diagnostics.ResourceValidationReport report)
+        { var names = new System.Collections.Generic.List<string>(); foreach (var item in report.Items) if (item.Status != "Checked") names.Add(item.Resource.Name + ": " + item.Status); return names.ToArray(); }
+
+        /// <summary>Exports captured hashes, findings, dependencies and incomplete coverage as XML.</summary>
+        public static string ExportResourceValidationReport(Odyssey.Classes.Systems.Diagnostics.ResourceValidationReport report,bool includeChecked)
+        { return report.ToXml(includeChecked); }
+
+        /// <summary>Rejects stale source metadata before inspecting or opening a previously reported resource.</summary>
+        public static void CheckValidationSource(Odyssey.Classes.Systems.Diagnostics.ResourceValidationItem item)
+        { item.Resource.EnsureUnchanged(); }
+
+        /// <summary>Recaptures current source metadata for an explicit fresh validation run.</summary>
+        public static Odyssey.Classes.Systems.Resources.Search.DiscoveredResource RefreshValidationSource(Odyssey.Classes.Systems.Diagnostics.ResourceValidationItem item,System.Threading.CancellationToken cancellation)
+        { return Odyssey.Classes.Systems.Diagnostics.ResourceValidationService.RefreshSource(item.Resource,cancellation); }
+
+        /// <summary>Lists live current-user Odyssey terminal endpoints without executing commands.</summary>
+        public static int[] ListLiveTerminalConnections()
+        { return Odyssey.Classes.Global.Application.TerminalCommandClient.ListConnections(); }
+
+        /// <summary>Loads the same XML colour scheme used by the console and desktop terminal.</summary>
+        public static Odyssey.Classes.Global.Application.TerminalPalette LoadTerminalPalette(string path)
+        { return Odyssey.Classes.Global.Application.TerminalPalette.Load(path); }
+
+        /// <summary>Creates bounded, in-memory terminal command history with draft restoration.</summary>
+        public static Odyssey.Classes.Global.Application.TerminalCommandHistory CreateTerminalHistory()
+        { return new Odyssey.Classes.Global.Application.TerminalCommandHistory(); }
+
+        /// <summary>Recalls one command or restores the draft without executing it.</summary>
+        public static Odyssey.Classes.Global.Application.TerminalHistoryLine NavigateTerminalHistory(Odyssey.Classes.Global.Application.TerminalCommandHistory history,bool older,string draft,int caret)
+        { return history.Move(older ? -1 : 1,draft,caret); }
+
+        /// <summary>Inspects exported SDK types and loaded host assemblies without activating plug-ins.</summary>
+        public static Odyssey.Classes.Systems.Diagnostics.SdkInspectionSnapshot InspectSdkHost()
+        { return Odyssey.Classes.Systems.Diagnostics.SdkDiagnosticsService.Inspect(); }
+
+        /// <summary>Samples actual process memory, CPU, thread and GC counters without forcing collection.</summary>
+        public static Odyssey.Classes.Systems.Diagnostics.SdkPerformanceSample SampleSdkPerformance()
+        { return Odyssey.Classes.Systems.Diagnostics.SdkDiagnosticsService.SamplePerformance(); }
+
+        /// <summary>Lists independent bounded SDK checks for a captured context.</summary>
+        public static System.Collections.Generic.IList<Odyssey.Classes.Systems.Diagnostics.SdkDiagnosticCheck> ListSdkDiagnosticChecks(Odyssey.Classes.Global.Application.OdysseyContext context,string applicationDirectory)
+        { return Odyssey.Classes.Systems.Diagnostics.SdkDiagnosticsService.Checks(context,applicationDirectory); }
+
+        /// <summary>Selects one diagnostic category without running it.</summary>
+        public static Odyssey.Classes.Systems.Diagnostics.SdkDiagnosticCheck[] SelectSdkDiagnosticCategory(System.Collections.Generic.IEnumerable<Odyssey.Classes.Systems.Diagnostics.SdkDiagnosticCheck> checks,string category)
+        { var selected = new System.Collections.Generic.List<Odyssey.Classes.Systems.Diagnostics.SdkDiagnosticCheck>(); foreach (var check in checks) if (check.Category == category) selected.Add(check); return selected.ToArray(); }
+
+        /// <summary>Runs selected checks, preserving completed and unattempted results when cancelled.</summary>
+        public static System.Collections.Generic.IList<Odyssey.Classes.Systems.Diagnostics.SdkDiagnosticResult> RunSdkDiagnostics(System.Collections.Generic.IEnumerable<Odyssey.Classes.Systems.Diagnostics.SdkDiagnosticCheck> checks,System.Threading.CancellationToken cancellation)
+        { return Odyssey.Classes.Systems.Diagnostics.SdkDiagnosticsService.Run(checks,cancellation); }
+
+        /// <summary>Exports actual diagnostic results as TXT, XML, JSON, HTML or CSV without writing files.</summary>
+        public static string ExportSdkDiagnostics(System.Collections.Generic.IEnumerable<Odyssey.Classes.Systems.Diagnostics.SdkDiagnosticResult> results,string format)
+        { return Odyssey.Classes.Systems.Diagnostics.SdkDiagnosticsService.ExportReport(results,format); }
+
         // END OF FILE. LORDVADERCW.
+
+        /// <summary>Loads bounded, validated host preferences; missing files return defaults without writes.</summary>
+        public static Odyssey.Classes.Global.Settings.SdkHostPreferences LoadHostPreferences(string path)
+        { return Odyssey.Classes.Global.Settings.HostPreferenceService.Load(path); }
+        /// <summary>Creates an independent Options draft, without changing a live host.</summary>
+        public static Odyssey.Classes.Global.Settings.SdkHostPreferences CloneHostPreferences(Odyssey.Classes.Global.Settings.SdkHostPreferences preferences)
+        { return Odyssey.Classes.Global.Settings.HostPreferenceService.Clone(preferences); }
+        /// <summary>Prepares a backed-up preference replacement using the bytes captured when editing began.</summary>
+        public static Odyssey.Classes.Global.Settings.HostPreferenceSavePlan PrepareHostPreferences(Odyssey.Classes.Global.Settings.SdkHostPreferences preferences,string path,byte[] original,Action<string> guard)
+        { return Odyssey.Classes.Global.Settings.HostPreferenceService.PrepareSave(preferences,path,original,guard); }
+        /// <summary>Includes a related XML configuration in the same transaction, then explicitly applies all prepared writes.</summary>
+        public static void ApplyHostPreferences(Odyssey.Classes.Global.Settings.HostPreferenceSavePlan plan,string relatedPath,byte[] relatedXml,byte[] original,System.Threading.CancellationToken cancellation)
+        { plan.AddConfiguration(relatedPath,relatedXml,original); plan.Apply(cancellation); }
+        /// <summary>Bounds or disables parsed resource catalogue caching; no payloads or file handles are retained.</summary>
+        public static void ConfigureResourceCatalogCache(Odyssey.Classes.Systems.Resources.clsResourceCatalog catalog,bool enabled,int maximum)
+        { catalog.MaximumCachedCatalogs = maximum; catalog.CachingEnabled = enabled; }
+        /// <summary>Prepares a changed XML palette without altering the original palette or filesystem.</summary>
+        public static byte[] ChangeTerminalPalette(Odyssey.Classes.Global.Application.TerminalPalette palette,Odyssey.Classes.Global.Application.TerminalColorRole role,ConsoleColor color)
+        { return palette.WithColor(role,color).Serialize(); }
+        /// <summary>Reads opt-in bounded command history without executing any commands.</summary>
+        public static Odyssey.Classes.Global.Application.TerminalCommandHistory LoadSavedTerminalHistory(string path,int maximum)
+        { return Odyssey.Classes.Global.Application.TerminalHistoryStore.Load(path,maximum); }
+        /// <summary>Appends one command to opt-in history; null explicitly clears saved history.</summary>
+        public static void UpdateSavedTerminalHistory(string path,string command,int maximum,Action<string> guard)
+        { Odyssey.Classes.Global.Application.TerminalHistoryStore.Append(path,command,maximum,guard); }
+        /// <summary>Returns terminal root-command suggestions, without completing paths or submitting commands.</summary>
+        public static string[] CompleteTerminalCommand(string prefix)
+        { return Odyssey.Classes.Global.Application.TerminalCommandCatalog.Complete(prefix); }
+        /// <summary>Gets bounded, linear NWScript colour spans. This is not compiler validation.</summary>
+        public static System.Collections.ObjectModel.ReadOnlyCollection<Odyssey.Classes.Systems.ScriptSystem.ScriptSyntaxSpan> InspectScriptSyntax(string source)
+        { return Odyssey.Classes.Systems.ScriptSystem.ScriptSyntax.Inspect(source); }
+
+        /// <summary>Captures bounded, read-only UTF-8 documentation from a local root.</summary>
+        public static Odyssey.Classes.Systems.Documentation.DocumentationCatalog LoadDocumentation(string root,System.Threading.CancellationToken cancellation)
+        { return Odyssey.Classes.Systems.Documentation.DocumentationCatalog.Load(root,cancellation); }
+        /// <summary>Searches literal words in captured guides without treating input as regular expressions.</summary>
+        public static System.Collections.ObjectModel.ReadOnlyCollection<Odyssey.Classes.Systems.Documentation.DocumentationMatch> SearchDocumentation(Odyssey.Classes.Systems.Documentation.DocumentationCatalog catalog,string text,System.Threading.CancellationToken cancellation)
+        { return catalog.Search(text,false,true,false,cancellation); }
+        /// <summary>Resolves a local relative guide reference while rejecting escapes and external URLs.</summary>
+        public static Odyssey.Classes.Systems.Documentation.DocumentationTopic ResolveDocumentationReference(Odyssey.Classes.Systems.Documentation.DocumentationCatalog catalog,Odyssey.Classes.Systems.Documentation.DocumentationTopic current,string reference)
+        { return catalog.Resolve(current,reference); }
+        /// <summary>Loads bounded XML bookmarks without executing or opening referenced topics.</summary>
+        public static System.Collections.Generic.List<Odyssey.Classes.Systems.Documentation.DocumentationBookmark> LoadDocumentationBookmarks(string path)
+        { return Odyssey.Classes.Systems.Documentation.DocumentationBookmarks.Load(path); }
+        /// <summary>Writes reviewed bookmarks with stale-file protection and backups.</summary>
+        public static void SaveDocumentationBookmarks(string path,System.Collections.Generic.IEnumerable<Odyssey.Classes.Systems.Documentation.DocumentationBookmark> bookmarks,byte[] original,Action<string> guard)
+        { Odyssey.Classes.Systems.Documentation.DocumentationBookmarks.Save(path,bookmarks,original,guard); }
+        /// <summary>Gets a repository guide destination without fetching it or asserting custom guides exist online.</summary>
+        public static string GetOnlineDocumentationAddress(string topicId)
+        { return Odyssey.Classes.Global.Application.SdkProjectInfo.DocumentationUrl(topicId); }
+
+        /// <summary>Inspects assembly metadata and matching XML in a temporary reflection-only domain, then unloads it. No inspected code is executed.</summary>
+        public static Odyssey.Classes.Systems.Documentation.SdkReferenceSnapshot InspectAssemblyReference(string assemblyPath,string xmlPath,System.Threading.CancellationToken cancellation)
+        { return Odyssey.Classes.Systems.Documentation.SdkReferenceCatalog.Load(assemblyPath,xmlPath,false,false,true,cancellation); }
+        /// <summary>Obtains the compiler XML ID for a reflected type/member, preserving overload and generic parameter identities.</summary>
+        public static string GetXmlDocumentationId(System.Reflection.MemberInfo member)
+        { return Odyssey.Classes.Systems.Documentation.SdkReferenceCatalog.DocumentationId(member); }
+        /// <summary>Exports captured metadata/comments to XML, JSON, HTML, Markdown or text without filesystem writes.</summary>
+        public static string ExportAssemblyReference(Odyssey.Classes.Systems.Documentation.SdkReferenceSnapshot snapshot,string format)
+        { return Odyssey.Classes.Systems.Documentation.SdkReferenceCatalog.Export(snapshot,format); }
+        /// <summary>Reads actual public-static C# function example bodies without compiling or executing them.</summary>
+        public static System.Collections.ObjectModel.ReadOnlyCollection<Odyssey.Classes.Systems.Documentation.FunctionExample> LoadFunctionExampleSource(string sourcePath,System.Threading.CancellationToken cancellation)
+        { return Odyssey.Classes.Systems.Documentation.FunctionExampleCatalog.Load(sourcePath,cancellation); }
+
+        /// <summary>Reads public repository metadata and bounded first pages, retaining section-specific failures.</summary>
+        public static Odyssey.Classes.Systems.Repositories.GithubRepositorySnapshot ReadPublicRepository(System.Threading.CancellationToken cancellation)
+        { return new Odyssey.Classes.Systems.Repositories.GithubRepositoryClient().ReadSnapshot(null,25,cancellation); }
+        /// <summary>Reads up to fifty commits for an explicit branch; no Git checkout is changed.</summary>
+        public static Odyssey.Classes.Systems.Repositories.GithubCommit[] ReadRepositoryCommits(string branch,System.Threading.CancellationToken cancellation)
+        { return new Odyssey.Classes.Systems.Repositories.GithubRepositoryClient().ReadCommits(branch,50,cancellation); }
+        /// <summary>Compares a stable numeric release tag with this SDK assembly; never installs an update.</summary>
+        public static Odyssey.Classes.Systems.Repositories.GithubUpdateCheck CheckSdkRelease(System.Threading.CancellationToken cancellation)
+        { return new Odyssey.Classes.Systems.Repositories.GithubRepositoryClient().CheckForUpdates(typeof(clsMain).Assembly.GetName().Version,cancellation); }
+        /// <summary>Downloads an explicitly selected release asset with byte-count/digest checks, guarded output and a backup on replacement.</summary>
+        public static Odyssey.Classes.Systems.Repositories.GithubDownloadResult DownloadRepositoryAsset(Odyssey.Classes.Systems.Repositories.GithubRepositoryClient client,Odyssey.Classes.Systems.Repositories.GithubAsset asset,string destination,bool replace,Action<string> guard,System.Threading.CancellationToken cancellation)
+        { return client.Download(asset,destination,replace,guard,cancellation); }
+        /// <summary>Describes a source ZIP for explicit later download without claiming a server-provided digest.</summary>
+        public static Odyssey.Classes.Systems.Repositories.GithubAsset DescribeRepositorySource(string branch)
+        { return new Odyssey.Classes.Systems.Repositories.GithubRepositoryClient().SourceArchive(branch); }
+
+        /// <summary>Captures real host/SDK/runtime metadata and bounded supplied notices without network access.</summary>
+        public static Odyssey.Classes.Systems.Diagnostics.SdkHostInformation CaptureHostInformation(System.Reflection.Assembly host,string distributionRoot,System.Threading.CancellationToken cancellation)
+        { return Odyssey.Classes.Systems.Diagnostics.SdkHostInformation.Capture(host,distributionRoot,cancellation); }
+        /// <summary>Exports the same captured information as TXT or XML, including local paths and original notice text.</summary>
+        public static string ExportHostInformation(Odyssey.Classes.Systems.Diagnostics.SdkHostInformation information,string format)
+        { return information.Export(format); }
+        /// <summary>Reads recorded attribution sections without inferring missing contributors or upstream licence terms.</summary>
+        public static System.Collections.ObjectModel.ReadOnlyCollection<Odyssey.Classes.Systems.Diagnostics.SdkAttributionSection> ReadRecordedAttributions(Odyssey.Classes.Systems.Diagnostics.SdkHostInformation information)
+        { return information.Attributions; }
 
     }
 }

@@ -15,6 +15,7 @@ namespace OdysseyDesktop.Forms.HelpMenu
         public OdysseyAboutOdysseyDesktopForm()
         {
             InitializeComponent();
+            InitializeSdkForm();
         }
     }
 }

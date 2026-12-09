@@ -1,4 +1,4 @@
-﻿using System.Reflection;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
@@ -6,11 +6,15 @@ using System.Runtime.InteropServices;
 // set of attributes. Change these attribute values to modify the information
 // associated with an assembly.
 [assembly: AssemblyTitle("OdysseyDesktop")]
-[assembly: AssemblyDescription("")]
-[assembly: AssemblyConfiguration("")]
-[assembly: AssemblyCompany("")]
-[assembly: AssemblyProduct("OdysseyDesktop")]
-[assembly: AssemblyCopyright("Copyright ©  2026")]
+[assembly: AssemblyDescription("Odyssey Desktop resource editors and tools, powered by the Odyssey SDK.")]
+#if DEBUG
+[assembly: AssemblyConfiguration("Debug")]
+#else
+[assembly: AssemblyConfiguration("Release")]
+#endif
+[assembly: AssemblyCompany("LordVaderCW")]
+[assembly: AssemblyProduct("Odyssey Desktop")]
+[assembly: AssemblyCopyright("Copyright © LordVaderCW 2026")]
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
 

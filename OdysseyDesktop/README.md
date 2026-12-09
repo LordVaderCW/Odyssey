@@ -15,11 +15,12 @@ SDK session and connects the resource browser, search box, selection properties,
 export, game launch preparation, output/error panels, recent projects and embedded
 terminal. Its designer layout and independent editor windows are preserved.
 
-Game configuration, project creation/opening, resource opening, Save As, 2DA, GFF,
-TLK, Dialogue, Script, Module and Area forms are connected. Other forms
-are awaiting their individual integration passes. Opening an editor or tool from
-a menu does not yet make that form's operations functional. See
-[FORM_INTEGRATION.md](FORM_INTEGRATION.md) for per-form status.
+All 37 forms have completed their sequential designer and SDK integration passes,
+including resource editors, project/game configuration, import/extract, archive and
+conversion tools, compilation/validation, terminal, diagnostics, preferences and Help.
+See [FORM_INTEGRATION.md](FORM_INTEGRATION.md) for each form's implemented behavior,
+workflow tests and capability limits. Automatic recovery/workspace restoration,
+network MCP and automatic installation remain explicitly documented future features.
 
 Desktop settings use the SDK `Options` XML format at
 `%LocalAppData%/OdysseyDesktop/settings.xml`. Recent project paths are stored in
@@ -376,3 +377,138 @@ dynamic/model/texture limitations appear in logs and inventories. Seven examples
 demonstrate indexing, reference inspection, review and apply. The extraction harness
 takes an evidence directory and optional K2 path. Broad directory indexes report
 limits; choosing a specific archive permits more focused browsing.
+
+Archive Manager edits ERF/MOD/RIM/SAV/HAK buffers, including unknown resource types,
+with pending changes, selective/all revert, undoable rebuild and real serialized
+offsets. Embedded editors save back to the owning buffer with stale-edit checks.
+KEY/BIF open as read-only indexes. Main routes Save/Undo/Redo/Find to this form.
+
+ArchiveDocument adds change/layout APIs, protected buffer-extraction plans and
+external-source checks on save, demonstrated by eight FunctionLibrary examples.
+The archive harness takes an evidence directory and optional K2 path; it covers
+102 assertions per architecture. Extraction is bounded to 64 MiB per resource and
+256 MiB per batch. Validation reports its coverage, and renaming does not rewrite
+references. Original game data is only read during the integration tests.
+
+Resource Converter uses ResourceConversionService for 30 targets across texture,
+table, structured/dialogue GFF, TLK, archive, walkmesh, model, audio and layout
+resources. Its XML presets include model process settings; loading a preset never
+runs a tool. Eight function examples show preparation, replacement review and
+publication. Complete texture/TXI and model/MDX packages share the batch transaction.
+
+The converter preserves sources by default, detects stale inputs/outputs, backs up
+replacements and publishes XML reports containing output SHA-256 values and coverage.
+Continue On Error retains valid preparations; publication rolls back on failure or
+cancellation. Model diagnostics remain separate. Cross-game reference remapping is
+not inferred, audio payload unwrap does not transcode, and walkmesh ASCII/glTF are
+one-way exports. Binary models require an explicit source game.
+
+The converter harness accepts an evidence directory, optional K2 installation,
+and optional MDLOps executable. With both optional inputs it verifies 104 assertions
+per architecture, including actual K2 table round trips and model pair conversion.
+
+Script Compiler uses the shared Script Editor compiler profile or an explicitly
+configured executable. ScriptBatchSourceResolver captures ordered include/project/
+game sources; ScriptBatchBuildService prepares verified NCS/NDB outputs and publishes
+reviewed replacements with backups and rollback. Eight examples document these APIs.
+Diagnostics retain source coordinates and navigate to the captured build snapshot
+without replacing unsaved editor text. Evidence and compiler logs remain available.
+
+The batch harness takes an evidence directory and optional K2 installation and checks
+79 assertions per architecture. It uses a controlled compiler-process fixture, not an
+NSS compiler. Actual game include resolution is also tested. An installed external
+NWScript compiler is required for real language compilation.
+
+Resource Validator connects the SDK's actual format readers and explicit dependency
+lookup through ResourceValidationService and ResourceValidationResolver. Reports
+record source hashes, failures, review findings and untested coverage. Selected
+rules never imply game runtime safety. Seven function examples demonstrate the API.
+Old findings reject stale source/context; explicit revalidation captures the current
+source. XML/log exports protect inspected files and resolved dependencies. The
+harness takes an evidence directory and optional K2 path; 80 checks pass per
+architecture, including byte-preserving stock module inspection.
+
+Developer Terminal now provides owned or attached live SDK sessions, streamed
+output, Enter/Up/Down history, editable TerminalTheme.xml colours, help, logs and
+session reset. TerminalPalette and TerminalCommandHistory are shared SDK APIs;
+TerminalCommandClient.ListConnections discovers current-user endpoints. Four new
+function examples cover these APIs. Attached sessions remain owned by their original
+terminal. Stop Waiting disconnects without claiming to cancel a submitted command.
+The harness uses real terminal processes and verifies 48 checks per architecture.
+
+SDK Diagnostics uses SdkDiagnosticsService for actual API/loaded-assembly inventory,
+process metrics, fourteen independent smoke checks and five report formats. Six
+function examples demonstrate the service. Categories and individual checks can
+be rerun; cancellation and exception evidence remain explicit. Performance sampling
+uses current process counters and does not force GC or run benchmarks. No game,
+terminal or MCP server is launched by these checks. The harness verifies 67 checks
+per architecture with an optional read-only K2 installation inspection.
+
+Options persists validated host-preferences.xml beside desktop settings.xml, with
+stale-file protection, backups, and one transaction for preferences, the shared
+script-compiler.xml and changed TerminalTheme.xml colours. Import/Defaults remain
+drafts until Apply; Cancel discards them. Appearance and terminal limits update now;
+resource inclusion changes apply on Refresh, and new document/compiler defaults
+apply on the next window. Game default applies at next launch. Game Configuration
+retains installation-specific write protection. Unsupported prototype services are
+listed accurately in SDK / MCP status rather than exposed as ineffective switches.
+
+SDK additions include bounded host preference XML, related configuration transactions,
+parsed-catalogue cache controls, opt-in command history (1000 entries/1 MiB maximum),
+command suggestions and linear source colour spans (256 KiB maximum). Ten function
+examples and 55 Options harness checks per architecture cover these features.
+Automatic document recovery, workspace restoration, automatic updating and network
+MCP transports remain future features; Options does not imply they are implemented.
+
+Documentation Centre reads the bundled repository Markdown or an explicitly selected
+local guide root through DocumentationCatalog. Search, navigation, bookmarks,
+clipboard, text/RTF export and print preview use captured content. Six examples
+cover the SDK documentation APIs. Scans/searches are bounded, links cannot escape
+local roots, and XML bookmarks reject stale overwrites. The viewer displays source
+markup; browser links are explicit actions. Desktop builds package the guides.
+DocumentationFormIntegration verifies 53 assertions on each architecture, including
+actual bundled files and print pagination rendered to memory without printer jobs.
+
+SDK Reference uses SdkReferenceCatalog to inspect managed assemblies in an isolated
+reflection-only AppDomain, join XML comments and then unload the domain. Filtering,
+history, parameters/returns/exceptions, inheritance, metadata and five export formats
+operate on detached snapshots. FunctionExampleCatalog reads actual packaged C# source;
+no examples, getters, initializers or attribute constructors execute. Four function
+examples demonstrate the APIs. ReferenceFormIntegration verifies 48 assertions each
+x86/x64, including real SDK metadata, compiler-generated generic IDs and unlocked files.
+
+XML ID handling follows the [C# documentation-comment specification](https://learn.microsoft.com/dotnet/csharp/language-reference/language-specification/documentation-comments)
+and is checked against actual compiler output for ref/array/generic/nested declarations.
+Displayed signatures are metadata declarations, not complete compilable source files.
+
+
+### GitHub Repository
+
+The GitHub form uses the SDK public repository client for metadata, bounded first-page
+lists, issue-state/local-text filters and branch commit queries. It opens issue and
+contribution pages only; it does not submit them. Release checks compare numeric tags,
+not installation state. Selected downloads verify size/digest when supplied, preserve
+existing files on failure and keep backups on replacement. Downloading does not install,
+extract or execute. API cooldowns are displayed without automatic retries. Target the
+host at .NET Framework 4.8 so Windows selects modern TLS defaults.
+
+The implementation follows GitHub's [versioned REST API](https://docs.github.com/en/rest/about-the-rest-api/api-versions),
+[release asset metadata](https://docs.github.com/en/rest/releases/assets), and
+[rate-limit guidance](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api).
+`GithubFormIntegration.cs` exercises 59 assertions on each architecture using deterministic
+HTTP-stream fixtures. A correctly targeted live SDK metadata request also succeeded.
+
+
+### About and final verification
+
+About reads real Desktop/SDK metadata and process details through SdkHostInformation.
+The build includes the repository LICENSE and THIRD-PARTY-NOTICES.md; the form shows
+original notice text and attribution sections, retaining all recorded provenance gaps.
+Copy/Save export the captured report (including local paths), with TXT/XML support,
+protected source/configuration paths and replacement backups. The Documentation link
+opens the integrated browser. FunctionLibrary includes three corresponding examples.
+
+Final checks passed: solution Debug/Release x86/x64; About 40, GitHub 59, SDK Reference
+48 and Main 50 assertions each architecture; existing SDK 322 each; compatibility 4.
+Earlier sections in the integration tracker retain each editor/tool's workflow tests.
+Test source files are locally available in Tests but excluded by the existing .gitignore.

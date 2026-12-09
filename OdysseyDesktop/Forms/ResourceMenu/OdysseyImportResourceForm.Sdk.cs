@@ -62,7 +62,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
             ttpImport.SetToolTip(cboConflictResolution,"Rename changes filenames only; embedded names and references are not rewritten.");
             UpdateState();
         }
-        public void BindSession(DesktopSession value) { if (session != null) session.Changed -= SessionChanged; session = value ?? throw new ArgumentNullException(nameof(value)); session.Changed += SessionChanged; SessionChanged(this,EventArgs.Empty); }
+        public void BindSession(DesktopSession value) { if (session != null) session.Changed -= SessionChanged; session = value ?? throw new ArgumentNullException(nameof(value)); session.Changed += SessionChanged; chkValidateResources.Checked = session.CurrentPreferences.ValidateImportedResources; cboConflictResolution.SelectedIndex = session.CurrentPreferences.ResourceConflictAction; SessionChanged(this,EventArgs.Empty); }
         private void SessionChanged(object sender,EventArgs args) { contextVersion++; cancellation?.Cancel(); LastPlan = null; cboTargetGame.SelectedIndex = session.GameIndex+1; UpdateDestination(); if (IsBusy) Log("SDK context changed. The pending operation has been cancelled."); }
         private void UpdateDestination()
         {

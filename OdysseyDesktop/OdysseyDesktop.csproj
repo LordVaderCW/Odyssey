@@ -210,6 +210,11 @@
     <None Include="Tests\ImportResourceFormIntegration.cs" />
     <None Include="Tests\ExtractResourceFormIntegration.cs" />
     <None Include="Tests\ArchiveManagerFormIntegration.cs" />
+    <None Include="Tests\ResourceConverterFormIntegration.cs" />
+    <None Include="Tests\ScriptCompilerFormIntegration.cs" />
+    <None Include="Tests\ResourceValidatorFormIntegration.cs" />
+    <None Include="Tests\DeveloperTerminalFormIntegration.cs" />
+    <None Include="Tests\SdkDiagnosticsFormIntegration.cs" />
     <Compile Include="Forms\EditorMenu\OdysseyPlaceableEditorForm.Fields.cs" />
     <Compile Include="Forms\EditorMenu\OdysseyPlaceableEditorForm.Inventory.cs" />
     <Compile Include="Forms\EditorMenu\OdysseyPlaceableEditorForm.Preview.cs" />
@@ -246,6 +251,7 @@
     <Compile Include="Forms\GameMenu\OdysseyConfigureGameInstallationForm.Designer.cs">
       <DependentUpon>OdysseyConfigureGameInstallationForm.cs</DependentUpon>
     </Compile>
+    <Compile Include="Forms\HelpMenu\OdysseyAboutOdysseyDesktopForm.Sdk.cs"><DependentUpon>OdysseyAboutOdysseyDesktopForm.cs</DependentUpon></Compile>
     <Compile Include="Forms\HelpMenu\OdysseyAboutOdysseyDesktopForm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -258,6 +264,7 @@
     <Compile Include="Forms\HelpMenu\OdysseyDocumentationForm.Designer.cs">
       <DependentUpon>OdysseyDocumentationForm.cs</DependentUpon>
     </Compile>
+    <Compile Include="Forms\HelpMenu\OdysseyGithubRepositoryForm.Sdk.cs"><DependentUpon>OdysseyGithubRepositoryForm.cs</DependentUpon></Compile>
     <Compile Include="Forms\HelpMenu\OdysseyGithubRepositoryForm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -327,36 +334,48 @@
     <Compile Include="Forms\ToolsMenu\OdysseyToolsOptionsForm.Designer.cs">
       <DependentUpon>OdysseyToolsOptionsForm.cs</DependentUpon>
     </Compile>
+    <Compile Include="Forms\ToolsMenu\OdysseyArchiveManagerForm.Sdk.cs" />
+    <Compile Include="Forms\ToolsMenu\OdysseyArchiveManagerForm.Resources.cs" />
     <Compile Include="Forms\ToolsMenu\OdysseyArchiveManagerForm.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="Forms\ToolsMenu\OdysseyArchiveManagerForm.Designer.cs">
       <DependentUpon>OdysseyArchiveManagerForm.cs</DependentUpon>
     </Compile>
+    <Compile Include="Forms\ToolsMenu\OdysseyDeveloperTerminalForm.Sdk.cs"><DependentUpon>OdysseyDeveloperTerminalForm.cs</DependentUpon></Compile>
     <Compile Include="Forms\ToolsMenu\OdysseyDeveloperTerminalForm.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="Forms\ToolsMenu\OdysseyDeveloperTerminalForm.Designer.cs">
       <DependentUpon>OdysseyDeveloperTerminalForm.cs</DependentUpon>
     </Compile>
+    <Compile Include="Forms\ToolsMenu\OdysseyResourceConverterForm.Sdk.cs" />
+    <Compile Include="Forms\ToolsMenu\OdysseyResourceConverterForm.Queue.cs" />
     <Compile Include="Forms\ToolsMenu\OdysseyResourceConverterForm.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="Forms\ToolsMenu\OdysseyResourceConverterForm.Designer.cs">
       <DependentUpon>OdysseyResourceConverterForm.cs</DependentUpon>
     </Compile>
+    <Compile Include="Forms\ToolsMenu\OdysseyResourceValidatorForm.Sdk.cs"><DependentUpon>OdysseyResourceValidatorForm.cs</DependentUpon></Compile>
+    <Compile Include="Forms\ToolsMenu\OdysseyResourceValidatorForm.Queue.cs"><DependentUpon>OdysseyResourceValidatorForm.cs</DependentUpon></Compile>
+    <Compile Include="Forms\ToolsMenu\OdysseyResourceValidatorForm.Results.cs"><DependentUpon>OdysseyResourceValidatorForm.cs</DependentUpon></Compile>
     <Compile Include="Forms\ToolsMenu\OdysseyResourceValidatorForm.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="Forms\ToolsMenu\OdysseyResourceValidatorForm.Designer.cs">
       <DependentUpon>OdysseyResourceValidatorForm.cs</DependentUpon>
     </Compile>
+    <Compile Include="Forms\ToolsMenu\OdysseyScriptCompilerForm.Sdk.cs" />
+    <Compile Include="Forms\ToolsMenu\OdysseyScriptCompilerForm.Queue.cs" />
     <Compile Include="Forms\ToolsMenu\OdysseyScriptCompilerForm.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="Forms\ToolsMenu\OdysseyScriptCompilerForm.Designer.cs">
       <DependentUpon>OdysseyScriptCompilerForm.cs</DependentUpon>
     </Compile>
+    <Compile Include="Forms\ToolsMenu\OdysseySDKDiagnosticsForm.Sdk.cs"><DependentUpon>OdysseySDKDiagnosticsForm.cs</DependentUpon></Compile>
+    <Compile Include="Forms\ToolsMenu\OdysseySDKDiagnosticsForm.Inventory.cs"><DependentUpon>OdysseySDKDiagnosticsForm.cs</DependentUpon></Compile>
     <Compile Include="Forms\ToolsMenu\OdysseySDKDiagnosticsForm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -519,6 +538,29 @@
     <Compile Include="Forms\EditorMenu\OdysseyScriptEditorForm.Reference.cs"><DependentUpon>OdysseyScriptEditorForm.cs</DependentUpon></Compile>
     <Compile Include="Forms\EditorMenu\OdysseyScriptEditorForm.Build.cs"><DependentUpon>OdysseyScriptEditorForm.cs</DependentUpon></Compile>
     <Compile Include="Services\EmbeddedResourceEditor.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Services\DesktopPreferences.cs" />
+    <Compile Include="Forms\OdysseyMainForm.Preferences.cs" />
+    <Compile Include="Forms\EditorMenu\OdysseyScriptEditorForm.Preferences.cs" />
+    <Compile Include="Forms\ToolsMenu\OdysseyToolsOptionsForm.Sdk.cs" />
+    <None Include="Tests\OptionsFormIntegration.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Forms\HelpMenu\OdysseyDocumentationForm.Sdk.cs" />
+    <None Include="Tests\DocumentationFormIntegration.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="..\Documentation\**\*.md"><Link>Documentation\%(RecursiveDir)%(Filename)%(Extension)</Link><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Forms\HelpMenu\OdysseySDKReferenceForm.Sdk.cs" />
+    <None Include="Tests\ReferenceFormIntegration.cs" />
+    <None Include="Tests\GithubFormIntegration.cs" />
+    <None Include="Tests\AboutFormIntegration.cs" />
+    <Content Include="..\LICENSE"><Link>LICENSE</Link><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
+    <Content Include="..\THIRD-PARTY-NOTICES.md"><Link>THIRD-PARTY-NOTICES.md</Link><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
+    <Content Include="..\Odyssey\Examples\FunctionLibrary.cs"><Link>Examples\FunctionLibrary.cs</Link><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

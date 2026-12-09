@@ -152,13 +152,7 @@ namespace OdysseyDeveloperTerminal
 
         internal static int ListConnections()
         {
-            string prefix = Prefix;
-            foreach (string path in Directory.GetFiles(@"\\.\pipe\"))
-            {
-                string name = Path.GetFileName(path);
-                if (name.StartsWith(prefix, StringComparison.Ordinal))
-                    Console.WriteLine(name.Substring(prefix.Length));
-            }
+            foreach (int id in Odyssey.Classes.Global.Application.TerminalCommandClient.ListConnections()) Console.WriteLine(id);
             return 0;
         }
 

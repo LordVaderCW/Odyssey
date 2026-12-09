@@ -12,7 +12,7 @@ using Odyssey.Classes.Systems.ModuleSystem;
 namespace OdysseyDesktop.Services
 {
     /// <summary>The main window owns this session; child forms borrow it and must not dispose it.</summary>
-    public sealed class DesktopSession : IDisposable
+    public sealed partial class DesktopSession : IDisposable
     {
         public clsMain App { get; private set; }
         public int GameIndex { get; private set; }
@@ -29,7 +29,7 @@ namespace OdysseyDesktop.Services
             SettingsPath = Path.GetFullPath(settingsPath);
             RecentProjects = new RecentProjectHistory(SettingsPath); RememberCurrentProject = true;
             App = new clsMain(); App.Initialize(settings, workspace ?? new ModWorkspace());
-            GameIndex = -1;
+            GameIndex = -1; InitializePreferences();
         }
         public static DesktopSession LoadDefault()
         {
@@ -117,8 +117,8 @@ namespace OdysseyDesktop.Services
                     throw new InvalidOperationException("This project is open read-only. Choose an output outside its mod directory.");
             }
         }
-        public void Notify() { var handler = Changed; if (handler != null) handler(this, EventArgs.Empty); }
-        public void Dispose() { App.Dispose(); Changed = null; BeforeProjectChange = null; }
+        public void Notify() { ConfigureResourceCache(); var handler = Changed; if (handler != null) handler(this, EventArgs.Empty); }
+        public void Dispose() { App.Dispose(); Changed = null; PreferencesChanged = null; BeforeProjectChange = null; }
     }
 
     public interface IDesktopSessionForm { void BindSession(DesktopSession session); }

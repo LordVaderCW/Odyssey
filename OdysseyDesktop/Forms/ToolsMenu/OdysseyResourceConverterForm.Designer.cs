@@ -1,4 +1,4 @@
-﻿
+
 namespace OdysseyDesktop.Forms.ToolsMenu
 {
     partial class OdysseyResourceConverterForm
@@ -481,9 +481,9 @@ namespace OdysseyDesktop.Forms.ToolsMenu
             // spcMain.Panel2
             //
             this.spcMain.Panel2.Controls.Add(this.tabDiagnostics);
-            this.spcMain.Size = new System.Drawing.Size(1026, 286);
+            this.spcMain.Size = new System.Drawing.Size(1026, 462);
             this.spcMain.SplitterWidth = 6;
-            this.spcMain.SplitterDistance = 190;
+            this.spcMain.SplitterDistance = 300;
             this.spcMain.Panel1MinSize = 80;
             this.spcMain.Panel2MinSize = 50;
             this.spcMain.TabIndex = 3;
@@ -849,7 +849,7 @@ namespace OdysseyDesktop.Forms.ToolsMenu
             this.grpOutputConfiguration.Controls.Add(
                 this.chkOpenOutputDirectory);
             this.grpOutputConfiguration.Location =
-                new System.Drawing.Point(12, 526);
+                new System.Drawing.Point(12, 702);
             this.grpOutputConfiguration.Name = "grpOutputConfiguration";
             this.grpOutputConfiguration.Size =
                 new System.Drawing.Size(1026, 92);
@@ -999,7 +999,7 @@ namespace OdysseyDesktop.Forms.ToolsMenu
             this.pnlFooter.Controls.Add(this.btnConvertAll);
             this.pnlFooter.Controls.Add(this.btnCancelOperation);
             this.pnlFooter.Controls.Add(this.btnClose);
-            this.pnlFooter.Location = new System.Drawing.Point(12, 624);
+            this.pnlFooter.Location = new System.Drawing.Point(12, 800);
             this.pnlFooter.Name = "pnlFooter";
             this.pnlFooter.Size = new System.Drawing.Size(1026, 32);
             this.pnlFooter.TabIndex = 5;
@@ -1367,7 +1367,7 @@ namespace OdysseyDesktop.Forms.ToolsMenu
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.CancelButton = this.btnClose;
-            this.ClientSize = new System.Drawing.Size(1050, 684);
+            this.ClientSize = new System.Drawing.Size(1050, 860);
             this.Controls.Add(this.spcMain);
             this.Controls.Add(this.grpConversionConfiguration);
             this.Controls.Add(this.grpOutputConfiguration);
@@ -1379,7 +1379,7 @@ namespace OdysseyDesktop.Forms.ToolsMenu
                 System.Windows.Forms.FormBorderStyle.Sizable;
             this.MaximizeBox = true;
             this.MinimizeBox = false;
-            this.MinimumSize = new System.Drawing.Size(1000, 610);
+            this.MinimumSize = new System.Drawing.Size(1000, 760);
             this.Name = "OdysseyResourceConverterForm";
             this.ShowInTaskbar = false;
             this.StartPosition =

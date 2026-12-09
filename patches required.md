@@ -751,3 +751,167 @@ Evidence: 84 assertions each x86/x64, real K2 KEY/BIF reads, four Desktop builds
 321 SDK checks each, four compatibility checks and Import 83/Search 94/Main 50/
 Module 111 regressions. No installed game assets changed. Broad directory catalogs
 report limits; extraction inventories are distinct from a project's mod.xml.
+
+### Desktop form 27 — Archive Manager (completed 2026-12-09)
+
+Connected every archive operation, resource filters/properties, embedded editor
+saves, extraction, validation coverage, pending changes and output controls.
+Main now includes this tool in document Save/Undo/Redo/Find tracking. KEY/BIF are
+read-only indexes; ERF/SAV/HAK routing opens Archive Manager.
+
+SDK additions expose actual offsets/IDs, pending change records, selective revert,
+undoable rebuild and extraction from unsaved buffers. Saving a loaded archive now
+rejects an externally changed/deleted source. Eight function examples demonstrate
+the APIs. Tests verify exact original restoration, unknown resource preservation,
+repeated embedded saves, stale callbacks, protected writes and cancellation rollback.
+
+Evidence: 102 assertions each x86/x64, four Desktop builds, 321 SDK checks each,
+four compatibility checks and Main 50/Find 97/Extract 84/Module 111 regressions.
+Real K2 RIM/KEY/BIF data was read without modification. Validation coverage remains
+explicit; resource renames do not rewrite references and rebuild can omit padding.
+
+### Desktop form 28 — Resource Converter (completed 2026-12-09)
+
+Connected queue management, format/game choices, read-only source opening,
+properties, model process settings, XML presets, output options, replacement review,
+reports and cancellation. Increased the designer's queue/results area. The new
+ResourceConversionService exposes 30 codec targets and eight function examples.
+
+Prepared conversion includes companions, detects source/destination conflicts,
+backs up replacements and rolls back partial publication. Output reports record
+coverage and SHA-256 hashes for primary and companion files. Testing confirmed
+that companion conflicts publish no orphan texture, and fixed cancelled operations
+remaining labelled Preparing. TLK newline checks compare to the existing SDK source
+normalization rather than assuming literal input CRLF.
+
+Evidence: 104 assertions each x86/x64, four Desktop builds, 321 SDK checks each,
+four compatibility checks, Main 50/Import 83/Archive 102/Texture 123 regressions.
+Real K2 table round trips and real MDLOps compile/decompile passed. Installed game
+assets were not modified. Cross-game semantic remapping is rejected; audio unwrap,
+walkmesh ASCII and preview glTF have explicit conversion limits. Model diagnostics
+may remain after cancellation, while destination assets use rollback.
+
+### Desktop form 29 — Script Compiler (completed 2026-12-09)
+
+Connected compiler profile selection, queue/include management, build options,
+progress/cancel, diagnostics, source navigation, clipboard and reports. Added batch
+source resolution and compilation services with eight function examples. Prepared
+NCS/NDB outputs detect stale sources, require replacement review, create backups and
+roll back failed publication. Tests fixed navigation opening stale source tabs or
+showing unsaved editor content against diagnostics from a different build snapshot.
+
+Evidence: 79 assertions each x86/x64, four Desktop builds, 321 SDK checks each,
+four compatibility checks, Main 50 and Script Editor 87 regressions. The process
+runner uses a controlled fixture; actual K2 definitions are read from KEY/BIF.
+Real NSS compilation requires a configured external compiler. No installed assets
+were modified.
+
+### Desktop form 30 — Resource Validator (completed 2026-12-09)
+
+Replaced unimplemented designer rule claims with SDK-backed check groups and wired
+queue/scope/profile/options, validation, dependency lookup, findings, summaries,
+read-only opening, reports, clipboard and cancellation. Added bounded validation
+and resolver APIs with seven function examples. Reports distinguish failures from
+checks not performed and retain source SHA-256 provenance.
+
+Testing covered stale findings and confirmed explicit revalidation recaptures changed
+sources. Report/log outputs protect inspected resources and resolved dependencies.
+Evidence: 80 assertions each x86/x64, four Desktop builds, 321 SDK checks each,
+four compatibility checks and Main 50 regression. Actual K2 module/KEY/BIF reads
+left installed assets unchanged. Runtime combat and unimplemented semantic checks
+remain explicitly outside validation coverage.
+
+### Desktop form 31 — Developer Terminal (completed 2026-12-09)
+
+Built the empty form into a live SDK terminal with owned/attached sessions, endpoint
+discovery, command input/output, history/draft restoration, XML colours, help,
+clipboard and backed-up log saves. Added shared palette/history APIs and four
+function examples; existing console colours now use the same SDK XML parser.
+
+Testing caught an uninitialized default adapter when invalid XML triggered startup
+fallback. Fixed it and added a permanent regression check. Stop Waiting reports
+unknown outcomes after submission; attached processes are never disposed by this
+window and no commands are automatically retried.
+
+Evidence: 48 assertions each x86/x64 with actual terminal processes, four Desktop
+and four Terminal builds, 322 SDK checks each, four compatibility checks, six
+console theme/native-colour tests and Main 50 regression. No installed assets changed.
+
+### Desktop form 32 — SDK Diagnostics (completed 2026-12-09)
+
+Connected inventory, check categories/reruns, filters, properties, exception detail,
+performance timer, cancellation and all five advertised report formats. Added
+SdkDiagnosticsService with actual process/API observations, fourteen bounded smoke
+checks and six function examples. API inventory and optional installation absence
+are labelled separately from test results. No external host/game is launched.
+
+Evidence: 67 assertions each x86/x64, four Desktop builds, 322 SDK checks each,
+four compatibility checks and actual K2 installation path inspection. Verified
+HTML escaping, report coverage, exception preservation, hidden-window timer stop,
+context-change cancellation and read-only operation. Installed assets were unchanged.
+
+### Desktop form 33 — Options (completed 2026-12-09)
+
+Connected preferences to actual host/SDK consumers and added validated XML with
+stale-write checks, transactional compiler/palette updates, backups and draft-only
+Import/Defaults. Added opt-in persistent terminal history, command suggestions,
+configurable index caching and bounded source-colour spans, with ten SDK examples.
+
+Testing found and fixed three regressions before completion: retained the existing
+three-argument ResourceBrowser.Load API, ignored formatting-only RichEdit events
+when marking documents dirty, and preserved import's Ask conflict default.
+Evidence: 55 checks each x86/x64; four Desktop builds; SDK 322 each; compatibility 4;
+Main 50, Script 83, Import 83 and real-terminal 47 regressions. No game writes.
+
+Feature requests still needing their own designs: document recovery/autosave and
+workspace restoration; automatic updates; authenticated network MCP transports and
+server lifecycle; defined experimental/compatibility modes. The original designer
+advertised these without implementations. Options now states their actual status
+and does not save ineffective flags. These are not claimed as implemented features.
+
+### Desktop form 34 — Documentation (completed 2026-12-09)
+
+Connected real packaged/local guides, index/search/history/references/bookmarks,
+zoom/find/copy/export/print preview, cancellation, and explicit repository links.
+Added bounded immutable DocumentationCatalog snapshots and transactional bookmark
+XML, with six function examples. Malformed bookmark files remain untouched and do
+not prevent guide reading. Fixed bookmark toolbar enabled-state wiring found by tests.
+Evidence: 53 assertions each x86/x64, four Desktop builds, SDK 322 each and compatibility
+4. Guide rendering/pagination was inspected without sending printer jobs or issues.
+
+### Desktop form 35 — SDK Reference (completed 2026-12-09)
+
+Connected metadata/XML browsing, public/inherited/obsolete filters, member tabs,
+source examples, history/search, five exports, source lookup and Documentation.
+Added isolated reflection-only SdkReferenceCatalog and actual FunctionExampleCatalog,
+with four function examples. Inspection domains unload and do not execute inspected
+assembly code. Fixed private-setter visibility, JSON export wiring and selection
+retention during metadata option reload. Source examples ship with Desktop builds.
+Evidence: 48 assertions each x86/x64, four Desktop builds, SDK 322 each and compatibility
+4. Compiler fixtures verify metadata IDs, no constructor/attribute execution and no
+retained file locks; actual SDK/example content is also exercised.
+
+
+### Desktop form 36: GitHub Repository — implemented and tested
+
+Connected every repository tab/action to a bounded public SDK client. Malformed JSON
+initially escaped the per-section error handler; the test exposed it and the handler
+now preserves successful sections. Verified 59 assertions per architecture, all four
+Desktop configurations, SDK 322 per architecture and compatibility 4. A live .NET 4.8
+SDK metadata request succeeded. Authenticated/private repositories, full pagination,
+issue submission and automatic installation are not implemented or presented as such.
+
+
+### Desktop form 37: About — implemented and tested
+
+Replaced static version/framework placeholders with SDK-captured assembly and runtime
+information. Packaged the actual licence/notices and preserved unknown attribution
+facts, with bounded UTF-8 reads and source hashes. Wired every tab, copy/save, notice,
+refresh, documentation and project-link action. Added capture/export/attribution
+FunctionLibrary examples. Forty assertions pass on each architecture.
+
+The sequential 37-form pass is complete. Final complete solution builds pass for
+Debug/Release x86/x64; SDK 322 each; compatibility 4; Main 50, Reference 48 and GitHub
+59 final regression checks each. See OdysseyDesktop/FORM_INTEGRATION.md for actual
+capabilities and limits. This does not establish a Rhen Var crash fix or implement the
+future recovery, network MCP and automatic-installation features recorded above.

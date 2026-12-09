@@ -3,6 +3,10 @@
 Work through one form and its designer at a time. A successful build or constructor
 test is not evidence that a form can load, edit or save a resource.
 
+All 37 form integration passes are complete as of 9 December 2026. Each section
+records implemented behavior, workflow evidence and remaining capability limits.
+Prototype options for unimplemented services are explicitly identified in section 33.
+
 ## 1. OdysseyMainForm
 
 Main-window SDK integration implemented on 8 December 2026. The host shares a
@@ -17,12 +21,12 @@ for `IDesktopDocument` implementations that explicitly support each command.
 | Properties | Read-only resource name, source, location and byte size; KEY-only sizes are explicitly marked as not read. |
 | Export | SDK resource reads, destination dialog and atomic replacement; cannot replace the source file/archive. Original game and mod files are not edited by browsing. |
 | Launch Game | Enabled only for an available game with its expected executable. New SDK `GameLaunchService` prepares executable and working directory. Tests validate preparation without starting a game. |
-| Save, Save As and Edit commands | Routed to the active `IDesktopDocument`; unsupported actions are disabled. Tested with a contract fixture; real editor save/edit operations await their form passes. |
+| Save, Save As and Edit commands | Routed to the active `IDesktopDocument`; unsupported actions are disabled. Tested with a contract fixture and the subsequent individual editor workflow suites. |
 | Save All and Close Project | SDK project save plus supported document saves; cancellation stops Save All. Closing editors honours their cancellation before clearing the project. |
 | Recent Projects | Ten persisted paths; double-click/Enter loads with `clsProjectManager`, preserves the current project if loading fails, and selects the project's target game. |
 | Output and Error List | Source-filtered, bounded output history; clearing survives filter changes. Errors report the operation and exception message. |
 | Embedded terminal | Persistent desktop-owned terminal using new SDK `TerminalCommandClient`; stdout/stderr, actual exit codes, Up/Down history, draft/caret restoration and duplicate-submit prevention. Terminal state is separate from desktop documents. |
-| Menus, toolbar, start links, window/view controls | Existing navigation/layout retained. Commands opening another form remain dependent on that form's pending implementation. |
+| Menus, toolbar, start links, window/view controls | Existing navigation/layout retained. Child forms now have the individual SDK integrations recorded below. |
 | Shutdown | Child close cancellation preserves the main window/session. Active terminal/export operations block closing; owned resources are disposed after successful closure. Borrowed sessions are not disposed by the form. |
 
 The two new SDK services have callable examples in `Odyssey/Examples/FunctionLibrary.cs`.
@@ -747,22 +751,337 @@ hashes, conflicts, stale sources, rollback and configured/project browsing. No
 installed game assets were modified. Directory indexes are bounded; a specific
 archive source can be selected when a broad directory index reaches its limit.
 
-## Remaining forms
+## 27. OdysseyArchiveManagerForm
 
-Each row needs its own designer/event audit, SDK binding, validation/error handling,
-save/cancel behaviour where applicable, examples for any new SDK API, and workflow
-tests before it is marked implemented. Archive Manager is next.
+Implemented on 9 December 2026. New/Open/Save/Save As/Close, browsing, filters,
+properties, access mode, add/replace/rename/remove, embedded resource editing,
+extraction, validation, pending changes, selective/all revert, rebuild and reports
+are connected. Main tracks the archive as a document for Save/Undo/Redo/Find.
+ERF/SAV/HAK/KEY/BIF routing opens this form; MOD/RIM retain module-editor routing.
 
-| Form | Status |
-| --- | --- |
-| OdysseyArchiveManagerForm | Pending |
-| OdysseyResourceConverterForm | Pending |
-| OdysseyScriptCompilerForm | Pending |
-| OdysseyResourceValidatorForm | Pending |
-| OdysseyDeveloperTerminalForm | Pending; distinct from the integrated main-form terminal panel |
-| OdysseySDKDiagnosticsForm | Pending |
-| OdysseyToolsOptionsForm | Pending |
-| OdysseyDocumentationForm | Pending |
-| OdysseySDKReferenceForm | Pending |
-| OdysseyGithubRepositoryForm | Pending |
-| OdysseyAboutOdysseyDesktopForm | Pending |
+The SDK now exposes actual serialized offsets/IDs, immutable change records,
+selective revert preserving original order/IDs, undoable rebuild, buffer extraction
+plans, and source-byte checks before overwriting a loaded archive. Eight callable
+FunctionLibrary examples cover these APIs. Extraction uses the tested transaction
+writer; current unsaved bytes are extracted without saving the archive first.
+
+KEY/BIF are metadata indexes with bounded payload reads and read-only access.
+Save As can materialize a bounded selection of all indexed contents as an editable
+archive; oversized indexes must be narrowed through extraction. Embedded saves
+reject intervening parent edits, and paired resource saves form one transaction.
+Unknown resource types retain numeric IDs and payloads. Validation distinguishes
+errors from unimplemented checks and does not assert game runtime safety. Rename
+does not rewrite embedded references; rebuilding may omit unreferenced padding.
+
+Evidence: 102 assertions each x86/x64, actual K2 RIM/KEY/BIF reads, four Desktop
+builds, 321 SDK checks each, four compatibility checks, and Main 50/Find 97/Extract
+84/Module 111 regressions. Tests cover pending-change identity, exact revert,
+external file conflicts, repeated embedded saves, stale edits, cancellation and
+rollback. Designer output was visually inspected. Installed game files were not
+modified.
+
+## 28. OdysseyResourceConverterForm
+
+Implemented on 9 December 2026. The queue supports files, folders, drag/drop,
+relative paths, duplicate suppression, selection, ordering, source opening and
+source/output locations. Category/source/target choices, game context, all output
+options, XML presets, model settings, reports, selected/all conversion and
+cancellation are connected. The designer now provides a larger queue and results
+area. Main supplies read-only source-editor routing.
+
+ResourceConversionService adds 30 explicit targets across textures, tables, GFF
+(including dialogue), TLK, archives, walkmesh ASCII, model preview/MDLOps, audio
+payload unwrapping and LYT/XML. It uses existing SDK codecs and retains texture
+TXI/model MDX companions. New XML presets load without executing external tools.
+Eight FunctionLibrary examples cover capabilities, presets, preparation, review
+and publication. MDLOps executable/evidence/dependency paths are editable in the
+batch model properties; compilation/decompilation uses the existing isolated SDK
+process runner. Binary models require an explicit source game.
+
+Plans capture source bytes, prepare complete paired outputs, reject collisions,
+review replacements, back up prior data and roll back on cancellation/failure
+unless an external edit intervenes. Reports include actual output hashes and
+coverage. Continue On Error excludes failed preparations; publication is still a
+single rollback-protected batch. Limits: 1000 inputs, 64 MiB per resource, 256 MiB
+each of inputs, outputs and rollback data. Model process evidence may be retained
+during preparation; asset output is published only after review.
+
+Preserve Sources refuses overlap. Disabling it permits same-resource replacement
+with backup, never deletion of differently named sources. Cross-game reference
+remapping is explicitly unsupported; changing a game selector cannot safely
+perform it. Walkmesh ASCII/glTF are exports, audio unwrap does not transcode, and
+codec/runtime coverage is reported. LYT XML retains editable original source text
+including comments and line endings. Ambiguous interchange uses the selected family.
+
+Evidence: 104 assertions each x86/x64, four Desktop builds, 321 SDK checks each,
+four compatibility checks, Main 50/Import 83/Archive 102/Texture 123 regressions.
+Actual K2 appearance data completed a full table round trip; real MDLOps compiled
+and decompiled a model pair. Tests cover every codec family, XML/report hashes,
+paired-output conflicts, source/destination changes, replacements and cancellation.
+A TLK test expectation was corrected to compare with the SDK's already-normalized
+source line endings; conversion itself retained them. No installed assets changed.
+
+## 29. OdysseyScriptCompilerForm
+
+Implemented on 9 December 2026. Queue and include ordering, saved/explicit compiler
+profiles, game/build options, source navigation, output review, reports, clipboard,
+progress and cancellation are connected. Enlarged the designer's working area.
+
+ScriptBatchSourceResolver captures local, ordered include, project and matching-game
+sources with provenance and stale-source checks. ScriptBatchBuildService prepares
+NCS/NDB pairs, validates bytecode, preserves compiler diagnostics and evidence,
+reviews replacements, backs up existing output and rolls back failed publication.
+Eight FunctionLibrary examples cover resolution, preparation and publication.
+
+Diagnostic navigation preserves unsaved editor buffers and opens the exact captured
+build source, using content/game identity to distinguish successive snapshots.
+The SDK hosts an explicitly configured external compiler; it is not an NSS language
+compiler. Basic bytecode structure checks always run; optional action-ID checks use
+the captured game definitions. Runtime behaviour remains untested.
+
+Evidence: 79 assertions each x86/x64, four Desktop builds, 321 SDK checks each,
+four compatibility checks, Main 50 and Script Editor 87 regressions. Compiler process
+behaviour was tested with a controlled fixture; actual K2 engine definitions were
+read from KEY/BIF. No installed game assets were modified.
+
+## 30. OdysseyResourceValidatorForm
+
+Implemented on 9 December 2026. Connected resource/folder/project queueing, scope
+and dependency selectors, profiles, actual SDK rule groups, selected/all validation,
+progress/cancel, diagnostics filters, read-only opening, details, dependency views,
+clipboard, summary and XML/log exports. Enlarged the designer's working area.
+
+ResourceValidationService adds bounded read-only inspection through the existing
+format readers, with source hashes, explicit coverage, archive expansion, duplicate
+review, warning policy, cancellation and report exports. ResourceValidationResolver
+uses local container/siblings, queued resources, optional project and explicit game
+globals; ambiguous names fail. Seven FunctionLibrary examples cover the APIs.
+
+Unsupported checks are labelled untested; successful parsing is not runtime safety.
+GFF/table TLK references, dynamic dependencies, model effects and combat behaviour
+are outside this run. Binary models require a selected game and matching MDX.
+Limits are 10000 resources, 64 MiB per payload, 256 MiB total, and bounded findings.
+Reports retain omitted/incomplete coverage; the results list caps at 10000 rows.
+
+Old findings reject changed source/context. Explicit revalidation recaptures current
+source metadata without changing the old report. Report/log exports cannot replace
+inspected source files or resolved dependencies. Existing reports receive backups.
+
+Evidence: 80 assertions each x86/x64, four Desktop builds, 321 SDK checks each,
+four compatibility checks and Main 50 regression. A stock K2 module and engine
+include resolution were read without changes; module bytes remained identical.
+Designer output was visually inspected. No installed game assets were modified.
+
+## 31. OdysseyDeveloperTerminalForm
+
+Implemented on 9 December 2026. Replaced the empty designer with a live terminal
+view: owned session or existing current-user PID, endpoint refresh, command input,
+streaming output, Enter/Up/Down, XML colours/reload, help, logs, clipboard, history
+clear and owned-session reset. Main binds the shared SDK session.
+
+TerminalCommandClient now exposes read-only endpoint discovery. TerminalPalette
+moves the existing XML parser into the SDK for both terminal hosts, while the
+console keeps a compatibility adapter. TerminalCommandHistory provides bounded
+session history with unfinished draft/caret restoration. Four function examples
+cover these additions. DesktopTerminal accepts client cancellation.
+
+Attached terminals retain their own game/documents and are not closed by the form.
+Owned sessions can receive a captured desktop game profile and preserve documents
+between commands. Stop Waiting disconnects the client; submitted commands can still
+finish. Unknown outcomes are explicit and commands are never retried automatically.
+Output queues/history are bounded and display truncation is reported. Logs receive
+backups and cannot replace the configured executable or XML palette.
+
+Evidence: 48 assertions each x86/x64 using real SDK terminal processes, four Desktop
+and four Terminal builds, 322 SDK checks each, four compatibility checks, six console
+XML/native-colour tests and Main 50 regression. The palette migration's default
+adapter was corrected after malformed-XML startup tests exposed an uninitialized
+fallback. The attach test needed the WinForms Shown event processed before checking
+endpoint discovery. No installed game resources were modified.
+
+## 32. OdysseySDKDiagnosticsForm
+
+Implemented on 9 December 2026. Connected actual SDK/assembly/API inventory,
+category/check selection, independent reruns, result filters, properties, exception
+details, output/report controls, progress/cancel and live performance sampling.
+Enlarged the designer's inventory/results area and corrected labels that implied a
+service-registration registry or guaranteed runtime health.
+
+SdkDiagnosticsService exposes inventory, process samples, fourteen independent
+checks and TXT/XML/JSON/HTML/CSV exports, with six FunctionLibrary examples. Checks
+exercise in-memory GFF/archive/table/TLK/layout operations, bytecode inspection,
+installation paths, runtime/dependency observations and terminal/MCP availability.
+They do not launch games, plug-ins, a terminal or an MCP server. API presence and
+unconfigured optional games are distinct from failed checks.
+
+Cancellation retains completed and explicitly unrun checks. Context changes discard
+interrupted-context results. Reports preserve exceptions and untested coverage;
+HTML escapes diagnostic content. XML/JSON/text identify the SDK/runtime context.
+Performance sampling reads real memory/CPU/thread/GC counters without forcing GC,
+and stops its timer while the window is hidden. Exports respect host protection,
+back up replacements and cannot replace SDK settings or application binaries.
+
+Evidence: 67 assertions each x86/x64, four Desktop builds, 322 SDK checks each,
+four compatibility checks and read-only actual K2 path inspection. Tests cover all
+five report formats, category/rerun actions, real timer updates, injected check
+exceptions, cancellation and context changes. Designer output was visually checked.
+No installed game assets were modified.
+
+## 33. OdysseyToolsOptionsForm
+
+Implemented on 9 December 2026. Replaced prototype switches with grouped, described
+preferences backed by real consumers: launch game/startup actions, resource browser
+sources/duplicates/tooltips, bounded SDK catalogue cache, recent projects, new-project
+and import defaults, script fonts/line numbers/wrapping/tab stops/syntax colours,
+shared compiler profile/defaults, window bounds/background appearance, terminal
+input/history/completion/output limits/fonts/XML palette, and local diagnostic logs.
+
+Added SdkHostPreferences/HostPreferenceService, transactional related configuration
+writes, TerminalHistoryStore, root-command suggestions and bounded ScriptSyntax
+colour spans. Ten FunctionLibrary examples cover the new APIs. History persistence
+is opt-in, capped at 1 MiB, and serialized across host processes. The catalogue cache
+retains indexes only. Syntax colours do not validate language semantics.
+
+Import/Export/Defaults operate on drafts; Apply validates fonts/values and checks all
+configuration destinations against their captured originals, backs up replacements,
+and publishes preferences/compiler/palette together. Cancel retains live settings.
+Malformed XML is preserved and can be repaired using the form. Active document
+buffers are retained; new-document/compiler defaults apply when windows next open.
+The browser uses inclusion changes on Refresh, and default-game changes on restart.
+
+SDK/MCP status explicitly identifies unsupported prototype features: HTTP/SSE and
+network authentication/automatic server startup, automatic updater, document recovery,
+workspace restoration and undefined experimental/compatibility modes. They are not
+presented as working switches. Game Configuration retains installation-specific
+write protection. No global checkbox disables mandatory structural checks or dirty
+save prompts. The Options form does not start a server or execute compiler commands.
+
+Evidence: 55 assertions each x86/x64, four Desktop builds, 322 SDK checks each and
+four compatibility checks. Regressions: Main 50, Script 83, Import 83, Terminal 47
+(without optional installed-game assertions). Testing caught and fixed a broken
+three-argument browser ABI, formatting events that marked empty source tabs edited,
+and an unintended change to the import Ask default. Designer output was inspected.
+No installed game assets changed.
+
+## 34. OdysseyDocumentationForm
+
+Implemented on 9 December 2026. Loads the real bundled/source/custom local guides;
+Desktop builds now package repository Markdown. Connected contents, index, search,
+case/word/title filters, history/home/adjacent navigation, local relative references,
+bookmarks/rename/remove/clear, zoom/find/copy, MD/TXT/RTF export, print preview and
+pagination, refresh/cancellation, and explicit repository/release/issue links.
+
+DocumentationCatalog captures UTF-8 topic snapshots and hashes, reports skipped files,
+and bounds file size/count, directory traversal and search results. It never follows
+links or executes guide content. Relative references cannot escape the chosen root.
+DocumentationBookmarks uses bounded XML, stale-write checks and backups. Malformed
+bookmark XML remains preserved and blocks bookmark writes while guides remain usable.
+Six examples cover discovery/search/reference resolution/bookmarks/online addresses.
+
+The viewer preserves source Markdown rather than claiming HTML rendering. Online
+commands open a browser only on request; View Releases does not claim an automatic
+update check. Custom local documents may not exist at their corresponding online
+path. Copy/save never execute examples. Print tests render to memory, not a printer.
+
+Evidence: 53 assertions each x86/x64; four Desktop builds; 322 SDK checks each;
+four compatibility checks; visually inspected designer. Tests exercise real packaged
+guides, immutable snapshots, cancellation, limits, traversal rejection, malformed and
+stale bookmarks, exports, clipboard and pagination. Testing found initially disabled
+bookmark toolbar controls, which are now updated with real selection state. No game
+assets, network submissions or printer jobs were changed.
+
+## 35. OdysseySDKReferenceForm
+
+Implemented on 9 December 2026. Reads actual managed metadata and optional compiler
+XML comments in a temporary reflection-only AppDomain, then unloads it. No inspected
+initializer, getter, attribute constructor or example executes; source files are not
+left locked. Connected assembly/XML selection, visibility/inheritance/obsolete and
+member-kind filters, search, navigation history, declaration/parameter/return/exception
+views, inheritance/interfaces, read-only metadata and XML/source examples.
+
+SdkReferenceCatalog maps compiler IDs for overloads, by-reference and multidimensional
+arrays, generic methods and constructed nested/inherited generic types. API declaration
+text is a metadata view, not a complete compilable source file. FunctionExampleCatalog
+extracts actual C# 4 public-static method bodies while respecting comments, escaped
+strings and verbatim strings; Desktop packages FunctionLibrary.cs. Related examples
+are labelled source matches, limited to twenty, and never executed. Four new function
+examples cover metadata inspection, XML IDs, export and example extraction.
+
+XML/JSON/HTML/Markdown/text exports preserve captured data; HTML escapes comments.
+Generate HTML writes a backed-up standalone index. Source lookup explicitly opens
+repository search and does not promise an exact revision/file mapping for external
+assemblies. Custom XML paths survive refresh and are protected from export. The
+Documentation action opens the integrated guide browser. Cancel retains prior data.
+
+Evidence: 48 assertions each x86/x64, four Desktop builds, SDK 322 each and compatibility
+4. A compiled fixture proves attributes/static initialization do not run, generic IDs
+match compiler XML, and inspection releases file locks. Tests also inspect the actual
+SDK and packaged examples, exercise all five export formats, clipboard, filters,
+selection-preserving reload and cancellation. Designer inspected; Generate HTML caption
+shortened to fit its button. No installed game assets changed.
+
+## 36. OdysseyGithubRepositoryForm
+
+Implemented on 9 December 2026. Connected repository metadata, first-page releases,
+issues (excluding pull requests), commits by branch/count, branches and contributors;
+selection-aware links/copy menus, issue text/state filters, release notes and actual
+asset selection, source ZIPs, stable-release version checks, refresh and cancellation.
+Open issues metadata is labelled issues/PRs because GitHub combines those counts.
+Text search covers only the fetched page. Update checks compare numeric tags with the
+installed SDK assembly version; nonnumeric tags remain explicitly uncomparable.
+
+GithubRepositoryClient uses public GET requests, bounded JSON/stream sizes, known
+HTTPS GitHub redirect hosts, cancellation, readable per-section failures, and local
+rate-limit cooldown without automatic retries. Downloads require explicit selection,
+check advertised size and SHA-256 when supplied, stage writes, recheck destination
+identity, preserve backups and never install/extract/execute. Source ZIPs carry a
+locally calculated hash, not a claimed server digest. Desktop guards its settings,
+application directory and protected game outputs. Five FunctionLibrary examples added.
+
+Evidence: 59 integration assertions each x86/x64; four Desktop builds; SDK 322 each;
+compatibility 4; designer inspected. Fixtures cover malformed JSON, partial failure,
+PR filtering, ref encoding, absent/nonnumeric releases, digest/size failures, concurrent
+output edits, cancellation, backups, API cooldown and real UI actions. One live SDK
+metadata read in a .NET Framework 4.8-targeted host succeeded for LordVaderCW/Odyssey
+(main, GPL-3.0). An initial ad-hoc harness without TargetFrameworkAttribute used legacy
+TLS defaults and failed; correctly targeting 4.8 resolved it without changing global
+TLS settings or certificate validation. No repository writes or game changes occurred.
+
+## 37. OdysseyAboutOdysseyDesktopForm
+
+Implemented on 9 December 2026. Replaced designer placeholders with actual Desktop
+and SDK assembly metadata, target framework, process/OS architecture, CLR, module ID,
+process counters and captured SDK API presence. Declared Desktop product, description,
+author and Debug/Release assembly metadata. The displayed OS value is explicitly the
+runtime-reported value, which can reflect Windows compatibility reporting.
+
+SdkHostInformation captures existing loaded metadata without activating assemblies,
+reads bounded strict UTF-8 LICENSE and THIRD-PARTY-NOTICES.md, preserves exact source
+text and hashes, and exposes literal attribution sections. Missing, malformed, empty
+or oversized notices remain unavailable; unknown upstream licence terms are never
+inferred. Both actual notice files are copied into all Desktop build outputs.
+
+All tabs, notice selection, full third-party notices, clipboard, TXT/XML export,
+refresh, documentation callback, project/contributor links and Close are connected.
+Reports identify captured values and include local paths; exports protect loaded
+assemblies, settings, preferences and source notices, backing up replaced reports.
+Three new FunctionLibrary examples cover capture, export and recorded attributions.
+
+Evidence: 40 assertions each x86/x64; complete solution builds in Debug/Release on
+both architectures; SDK 322 each and compatibility 4. Final regressions also pass
+Main 50, SDK Reference 48 and GitHub 59 on both architectures. Tests cover actual
+versions/framework, source hashes, notice gaps/bounds/encoding, structured XML,
+clipboard, backups, protected files, refresh and borrowed-session ownership.
+Designer reviewed on x86/x64. No installed game or mod assets changed.
+
+## Final verification and limits
+
+All 37 forms received sequential implementation and workflow checks. Evidence is
+under ignored Build/Diagnostics/DesktopIntegration; per-form test sources remain in
+OdysseyDesktop/Tests, which the existing user .gitignore intentionally excludes.
+The ignore rule was preserved. No commits were made by this implementation pass.
+
+Validation and static previews do not certify game-engine behavior or resolve the
+Rhen Var combat crash. External compilation/conversion still requires configured
+external tools. Section 33 records future recovery/workspace restoration, network
+MCP and automatic update features; no inactive switches imply they are implemented.

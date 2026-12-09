@@ -18,6 +18,7 @@ namespace OdysseyDesktop.Services
     {
         private readonly string path;
         public event EventHandler Changed;
+        public int MaximumEntries { get; set; } = 10;
         public RecentProjectHistory(string settingsPath) { path = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(settingsPath), "recent-projects.xml"); }
         public List<RecentProjectEntry> Read()
         {
@@ -29,14 +30,14 @@ namespace OdysseyDesktop.Services
                     ? ((List<string>)new XmlSerializer(typeof(List<string>)).Deserialize(reader)).Select(p => new RecentProjectEntry { Path = p }).ToList()
                     : (List<RecentProjectEntry>)new XmlSerializer(typeof(List<RecentProjectEntry>)).Deserialize(reader);
                 return entries.Where(e => e != null && !String.IsNullOrWhiteSpace(e.Path) && System.IO.Path.IsPathRooted(e.Path))
-                    .GroupBy(e => e.Path, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).Take(10).ToList();
+                    .GroupBy(e => e.Path, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).Take(Math.Max(0,Math.Min(100,MaximumEntries))).ToList();
             }
         }
         public void Record(string projectPath)
         {
             var entries = Read(); entries.RemoveAll(e => String.Equals(e.Path, projectPath, StringComparison.OrdinalIgnoreCase));
             entries.Insert(0, new RecentProjectEntry { Path = System.IO.Path.GetFullPath(projectPath), OpenedUtc = DateTime.UtcNow });
-            Save(entries.Take(10).ToList());
+            Save(entries.Take(Math.Max(0,Math.Min(100,MaximumEntries))).ToList());
         }
         public void Remove(string projectPath) { var entries = Read(); entries.RemoveAll(e => String.Equals(e.Path, projectPath, StringComparison.OrdinalIgnoreCase)); Save(entries); }
         public void Clear() { Save(new List<RecentProjectEntry>()); }

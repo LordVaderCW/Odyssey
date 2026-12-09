@@ -28,6 +28,18 @@ namespace Odyssey.Classes.Global.Application
     {
         private const int MaximumFrame = 262144;
 
+        /// <summary>Lists currently advertised current-user terminal PIDs without connecting or executing commands. A listed process may exit before use.</summary>
+        public static int[] ListConnections()
+        {
+            string prefix = "Odyssey.Terminal." + WindowsIdentity.GetCurrent().User.Value + ".";
+            var ids = new SortedSet<int>();
+            foreach (string path in Directory.EnumerateFiles(@"\\.\pipe\")) {
+                string name = Path.GetFileName(path); int id;
+                if (name.StartsWith(prefix,StringComparison.Ordinal) && Int32.TryParse(name.Substring(prefix.Length),NumberStyles.None,CultureInfo.InvariantCulture,out id) && id > 0) ids.Add(id);
+            }
+            var result = new int[ids.Count]; ids.CopyTo(result); return result;
+        }
+
         /// <summary>Executes one command, streaming stdout/stderr to the callback; returns the terminal exit code.</summary>
         /// <remarks>Blocking: UI hosts should call this on a worker. Cancellation disconnects the client; it does not stop a submitted command. No commands are retried.</remarks>
         public static int Execute(int processId, string command, Action<string, bool> output, CancellationToken cancellation)

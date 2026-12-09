@@ -65,7 +65,7 @@ namespace OdysseyDesktop.Forms.EditorMenu
         }
         private void RefreshAnalysis()
         {
-            analysis = Document == null ? null : ScriptAnalysis.Inspect(rtbSourceCode.Text, Document.Name); tvwSymbols.Nodes.Clear(); lvwIncludes.Items.Clear(); rendering = true; cboScriptSymbol.Items.Clear();
+            ColourSource(); analysis = Document == null ? null : ScriptAnalysis.Inspect(rtbSourceCode.Text, Document.Name); tvwSymbols.Nodes.Clear(); lvwIncludes.Items.Clear(); rendering = true; cboScriptSymbol.Items.Clear();
             if (analysis != null)
             {
                 foreach (string kind in new[] { "Function", "Variable", "Structure", "Constant", "Include" }) { var root = tvwSymbols.Nodes.Add(kind + "s"); foreach (var symbol in analysis.Symbols.Where(s => s.Kind == kind)) { root.Nodes.Add(new TreeNode(symbol.Name + " (line " + symbol.Line + ")") { Tag = symbol }); if (kind == "Function") cboScriptSymbol.Items.Add(symbol); } }
@@ -100,6 +100,7 @@ namespace OdysseyDesktop.Forms.EditorMenu
         }
         private void Insert(string text) { if (!Writable) throw new InvalidOperationException("Save an editable copy first."); rtbSourceCode.SelectedText = text; rtbSourceCode.Focus(); RefreshAnalysis(); }
         private void GoToSymbol(ScriptSymbol symbol) { if (symbol == null || Document == null) return; GoToPosition(symbol.Line, symbol.Column, symbol.Name.Length); }
+        public void ShowSourceLocation(int line,int column) { if (line < 1 || column < 1) throw new ArgumentOutOfRangeException("line", "Use one-based source coordinates."); GoToPosition(line,column); }
         private void GoToPosition(int line, int column, int length = 0) { int start = rtbSourceCode.GetFirstCharIndexFromLine(Math.Max(0, line - 1)); if (start < 0) return; start = Math.Min(rtbSourceCode.TextLength, start + Math.Max(0, column - 1)); rtbSourceCode.Select(start, Math.Min(length, rtbSourceCode.TextLength - start)); tabScriptViews.SelectedTab = tpgSourceCode; rtbSourceCode.ScrollToCaret(); rtbSourceCode.Focus(); }
         private void GoToLine() { string text = RequestText("Go to line", "1"); if (text == null) return; int line; if (!Int32.TryParse(text, out line) || line < 1 || line > rtbSourceCode.Lines.Length) throw new ArgumentException("Enter an existing line number."); GoToPosition(line, 1); }
         private string SelectedWord() { if (rtbSourceCode.SelectionLength > 0) return rtbSourceCode.SelectedText; string s = rtbSourceCode.Text; int a = rtbSourceCode.SelectionStart, b = a; while (a > 0 && (Char.IsLetterOrDigit(s[a - 1]) || s[a - 1] == '_')) a--; while (b < s.Length && (Char.IsLetterOrDigit(s[b]) || s[b] == '_')) b++; return s.Substring(a, b - a); }

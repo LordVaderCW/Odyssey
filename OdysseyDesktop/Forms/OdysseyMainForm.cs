@@ -1242,7 +1242,7 @@ namespace OdysseyDesktop
         private void MnuToolsArchiveManager_Click(
             object sender, EventArgs e)
         {
-            OpenToolWindow<
+            OpenEditor<
                 OdysseyArchiveManagerForm>();
         }
 
@@ -1509,7 +1509,7 @@ namespace OdysseyDesktop
                 System.IO.File.Exists(Odyssey.Classes.Global.Application.GameLaunchService.GetExecutablePath(game));
             mnuResourcesRefresh.Enabled = tsbRefresh.Enabled = game != null;
             mnuResourcesExport.Enabled = !_exportBusy && tvwResources.SelectedNode != null && tvwResources.SelectedNode.Tag is BrowserResource;
-            btnTerminalExecute.Enabled = _session != null && !_terminalBusy;
+            btnTerminalExecute.Enabled = _session != null && !_terminalBusy && _session.CurrentPreferences.EnableDeveloperTerminal;
         }
 
         #endregion
@@ -1547,6 +1547,7 @@ namespace OdysseyDesktop
                 return;
             }
 
+            if (_session != null && _session.CurrentPreferences.ConfirmExit && MessageBox.Show(this,"Close Odyssey Desktop? Unsaved documents will still request a save.","Exit",MessageBoxButtons.YesNo,MessageBoxIcon.Question) != DialogResult.Yes) { e.Cancel = true; return; }
             _closingApplication = true;
 
             try

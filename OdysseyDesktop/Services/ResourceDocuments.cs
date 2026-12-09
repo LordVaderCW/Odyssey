@@ -12,7 +12,7 @@ using Odyssey.Classes.Systems.ModuleSystem;
 
 namespace OdysseyDesktop.Services
 {
-    public enum ResourceDocumentKind { Unsupported, Table, Gff, TalkTable, Dialogue, Script, Module, Area, Walkmesh, Model, Texture, Creature, Item, Placeable, Door, Merchant, Journal }
+    public enum ResourceDocumentKind { Unsupported, Table, Gff, TalkTable, Dialogue, Script, Module, Area, Walkmesh, Model, Texture, Creature, Item, Placeable, Door, Merchant, Journal, Archive }
     public sealed class ResourceOpenRequest
     {
         public BrowserResource Resource { get; private set; }
@@ -26,6 +26,7 @@ namespace OdysseyDesktop.Services
         public static ResourceDocumentKind KindFor(string name)
         {
             string extension = Path.GetExtension(name).ToLowerInvariant();
+            if (new[] { ".erf", ".sav", ".hak", ".key", ".bif" }.Contains(extension)) return ResourceDocumentKind.Archive;
             if (extension == ".jrl") return ResourceDocumentKind.Journal;
             if (extension == ".utm") return ResourceDocumentKind.Merchant;
             if (extension == ".utd") return ResourceDocumentKind.Door;
@@ -48,7 +49,7 @@ namespace OdysseyDesktop.Services
         { var kind = KindFor(name); return new[] { ResourceDocumentKind.Gff,ResourceDocumentKind.Dialogue,ResourceDocumentKind.Area,ResourceDocumentKind.Creature,ResourceDocumentKind.Item,ResourceDocumentKind.Placeable,ResourceDocumentKind.Door,ResourceDocumentKind.Merchant,ResourceDocumentKind.Journal }.Contains(kind); }
         public static string Preview(BrowserResource resource, DesktopSession session, int gameIndex)
         {
-            bool prefixOnly = resource.Entry == null && ResourceDocuments.KindFor(resource.Name) == ResourceDocumentKind.Unsupported && new FileInfo(resource.Location).Length > 1048576;
+            bool prefixOnly = resource.Entry == null && (ResourceDocuments.KindFor(resource.Name) == ResourceDocumentKind.Unsupported || ResourceDocuments.KindFor(resource.Name) == ResourceDocumentKind.Archive) && new FileInfo(resource.Location).Length > 1048576;
             byte[] data;
             if (KindFor(resource.Name) == ResourceDocumentKind.Script && resource.Entry == null && new FileInfo(resource.Location).Length > 16 * 1024 * 1024) throw new InvalidDataException("This script exceeds the 16 MiB preview limit.");
             if (prefixOnly) { using (var stream = File.OpenRead(resource.Location)) using (var reader = new BinaryReader(stream)) data = reader.ReadBytes(1024); }
