@@ -66,6 +66,32 @@ Regression checks: Main 50, Options 55, Area 125, Module 105, Script 83 per arch
 installed K2 explorer check passes seven assertions and indexes 69,330 resources.
 Screenshots and logs are under Build/Diagnostics/DesktopIntegration/explorer-*.
 
+### Main-form follow-up: live resize performance
+
+The shared desktop resize coordinator suspends root layout throughout native
+size/move sessions and resumes it on release. Contents keep their existing bounds
+while the window edge moves; growing and shrinking apply the final dock/anchor
+positions when dragging ends. Ordinary programmatic sizing is unchanged. It balances
+layout suspension when a window is hidden, minimized, recreated or disposed.
+Door/placeable preview resizing
+reuses the cached bitmap and schedules one final SDK render after sizing settles.
+
+The 20,000-node main-form benchmark used 200 size changes with 8 ms input pacing:
+CPU time decreased from 3,781 ms to 156 ms and layout events from 8,604 to 43.
+Final control bounds matched the baseline. This measures an isolated Windows
+Forms workload; it is not an in-game or display-FPS measurement. The resize
+harness passes 32 assertions in both x64 and x86. Existing x64 main, door and
+placeable suites pass 50, 73 and 72 assertions respectively. Evidence and fixtures
+are local under `Build/Diagnostics/ResizePerformance/`.
+
+The layout lifecycle follows Microsoft's documented
+[SuspendLayout/ResumeLayout behavior](https://learn.microsoft.com/en-us/dotnet/api/system.windows.forms.control.suspendlayout?view=netframework-4.8)
+and [ResizeBegin/ResizeEnd events](https://learn.microsoft.com/en-us/dotnet/api/system.windows.forms.form.resizebegin?view=netframework-4.8).
+The two discussions supplied for this investigation recommend the same pairing:
+[Prevent window redraw when resizing](https://stackoverflow.com/questions/2353381/prevent-window-redraw-when-resizing-c-sharp-windows-forms)
+and [UI lagginess with nested controls](https://stackoverflow.com/questions/14345655/ui-lagginess-resizing-my-application-window-takes-maxes-out-the-cpu).
+Layout suspension does not disable Windows painting; exposed content can still paint.
+
 ## 2. OdysseyConfigureGameInstallationForm
 
 Implemented and verified on 8 December 2026: all settings in General, Resource

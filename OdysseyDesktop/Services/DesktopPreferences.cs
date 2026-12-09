@@ -59,6 +59,7 @@ namespace OdysseyDesktop.Services
         public static void ValidateFonts(SdkHostPreferences value) { value.Validate(); foreach (string descriptor in new[] { value.ApplicationFont,value.EditorFont,value.TerminalFont }) using (Font font = ReadFont(descriptor,SystemFonts.MessageBoxFont)) if (font.Size < 5 || font.Size > 72) throw new ArgumentException("Choose font sizes between 5 and 72 points."); }
         public static void Attach(Form form,DesktopSession session)
         {
+            ResizeCoordinator.Attach(form);
             Font original = (Font)form.Font.Clone(), applied = null;
             Action apply = () => { var p = session.CurrentPreferences; var next = ReadFont(p.ApplicationFont,original); form.Font = next; applied?.Dispose(); applied = next; ApplyBackground(form,p.ApplicationTheme); };
             EventHandler changed = (sender,args) => apply(); session.PreferencesChanged += changed; apply();

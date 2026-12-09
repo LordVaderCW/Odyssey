@@ -15,6 +15,13 @@ SDK session and connects the resource browser, search box, selection properties,
 export, game launch preparation, output/error panels, recent projects and embedded
 terminal. Its designer layout and independent editor windows are preserved.
 
+Dragging a window edge suspends layout until the handle is released. Contents
+keep their existing bounds during the drag, then fit the final window size on
+release. The main window and its registered editor/tool windows share this behavior. Door and
+placeable previews reuse their cached image while their preview panel changes
+size, then render the model at the final dimensions. Moving, cancelling a resize,
+minimizing/restoring and closing a window release any pending layout work.
+
 All 37 forms have completed their sequential designer and SDK integration passes,
 including resource editors, project/game configuration, import/extract, archive and
 conversion tools, compilation/validation, terminal, diagnostics, preferences and Help.
@@ -65,10 +72,19 @@ The desktop waits for an active export or terminal command before closing. It
 closes only the terminal process it created. A broken connection after submission
 reports that a command may still be running; it never automatically retries writes.
 
-Verified on 8 December 2026: all 37 forms construct and dispose in separate x64
-and x86 STA test processes. The compiler reports unused tree-node fields in the
-Area, Module and Script editor designer files; these are retained designer
-declarations, rather than evidence that those editors are unconnected.
+All 37 forms construct and dispose in separate x64 and x86 STA test processes.
+The unused Area, Module and Script designer fields were removed; the current
+desktop builds compile without warnings.
+
+Resize verification on 9 December 2026 uses an isolated, off-screen STA harness.
+With 20,000 synthetic resource nodes and 200 paced size changes, process CPU time
+fell from 3,781 ms to 156 ms (about 96%), and layout events fell from 8,604
+to 43. These are controlled test measurements, not a guarantee of display FPS.
+`Tests/ResizeIntegration.cs` checks suspension throughout dragging, final bounds, cancellation,
+growing/shrinking with docked and anchored controls, independent layout suspensions,
+selection preservation, hide/show, minimize/restore, handle recreation, disposal,
+and actual SDK thumbnail reuse and replacement. Evidence is kept locally under
+`Build/Diagnostics/ResizePerformance/`.
 
 `Tests/VerifyForms.cs` is a standalone smoke harness, not part of the application.
 Compile it with the selected architecture and references to `System.Core.dll`,

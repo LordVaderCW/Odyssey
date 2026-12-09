@@ -726,6 +726,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Services\DesktopPreferences.cs" />
+    <Compile Include="Services\ResizeCoordinator.cs" />
     <Compile Include="Forms\OdysseyMainForm.Preferences.cs">
       <SubType>Form</SubType>
     </Compile>

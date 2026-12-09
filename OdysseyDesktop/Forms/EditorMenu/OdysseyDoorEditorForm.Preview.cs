@@ -52,7 +52,7 @@ namespace OdysseyDesktop.Forms.EditorMenu
         {
             lblPreview.Visible = false; pnlPreview.BackColor = Color.FromArgb(25,29,37); typeof(Control).GetProperty("DoubleBuffered",System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(pnlPreview,true,null);
             pnlPreview.Paint += delegate(object sender,PaintEventArgs e) { if (thumbnail != null) e.Graphics.DrawImage(thumbnail,new Rectangle(0,0,pnlPreview.Width,Math.Max(16,pnlPreview.Height-34))); using (var brush = new SolidBrush(Color.Gainsboro)) e.Graphics.DrawString(previewStatus,Font,brush,new RectangleF(6,thumbnail == null ? 10 : pnlPreview.Height-32,pnlPreview.Width-12,thumbnail == null ? pnlPreview.Height-15 : 32)); };
-            pnlPreview.Resize += delegate { RefreshThumbnail(); };
+            OdysseyDesktop.Services.ResizeCoordinator.AttachPreview(pnlPreview, RefreshThumbnail);
             pnlPreview.MouseDown += delegate(object sender,MouseEventArgs e) { if (e.Button == MouseButtons.Left) { previewDrag = e.Location; pnlPreview.Capture = true; } };
             pnlPreview.MouseMove += delegate(object sender,MouseEventArgs e) { if (previewDrag.HasValue) { previewSettings.Yaw += (e.X-previewDrag.Value.X)*.02; previewSettings.Pitch = Math.Max(-1.5,Math.Min(1.5,previewSettings.Pitch+(e.Y-previewDrag.Value.Y)*.02)); previewDrag = e.Location; RefreshThumbnail(); } }; pnlPreview.MouseUp += delegate { previewDrag = null; pnlPreview.Capture = false; };
             Wire(() => { previewSettings.Yaw = .5; previewSettings.Pitch = .3; RefreshThumbnail(); },tsbResetCamera); btnOpenModel.Click += delegate { Run(OpenModelPreview); };
