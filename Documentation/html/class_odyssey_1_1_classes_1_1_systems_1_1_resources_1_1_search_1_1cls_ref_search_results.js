@@ -1,0 +1,25 @@
+var class_odyssey_1_1_classes_1_1_systems_1_1_resources_1_1_search_1_1cls_ref_search_results =
+[
+    [ "clsRefSearchResults", "class_odyssey_1_1_classes_1_1_systems_1_1_resources_1_1_search_1_1cls_ref_search_results.html#a88727bcb6b4edabac8a33b05dca76a52", null ],
+    [ "clsRefSearchResults", "class_odyssey_1_1_classes_1_1_systems_1_1_resources_1_1_search_1_1cls_ref_search_results.html#aca841c07a5a552def8c8593a0008b15b", null ],
+    [ "Add", "class_odyssey_1_1_classes_1_1_systems_1_1_resources_1_1_search_1_1cls_ref_search_results.html#aa41f1e8886f25c57db316667f442e922", null ],
+    [ "AddRange", "class_odyssey_1_1_classes_1_1_systems_1_1_resources_1_1_search_1_1cls_ref_search_results.html#ab9614e6079d380c27d60c099e193cfe0", null ],
+    [ "Clear", "class_odyssey_1_1_classes_1_1_systems_1_1_resources_1_1_search_1_1cls_ref_search_results.html#a5a2284ea7952f719e889e2015d6edfa5", null ],
+    [ "Complete", "class_odyssey_1_1_classes_1_1_systems_1_1_resources_1_1_search_1_1cls_ref_search_results.html#a76672f4dc737edc9a1611c7cdbd31f7a", null ],
+    [ "FindByResourceName", "class_odyssey_1_1_classes_1_1_systems_1_1_resources_1_1_search_1_1cls_ref_search_results.html#a1a60389e01786cd254849af173c74fb4", null ],
+    [ "FindByResourceType", "class_odyssey_1_1_classes_1_1_systems_1_1_resources_1_1_search_1_1cls_ref_search_results.html#a209d800eab8d7f7067e760cbc9078cf6", null ],
+    [ "GetEnumerator", "class_odyssey_1_1_classes_1_1_systems_1_1_resources_1_1_search_1_1cls_ref_search_results.html#a1159b6177b64b828b1d3479f0c44fef9", null ],
+    [ "OpenResult", "class_odyssey_1_1_classes_1_1_systems_1_1_resources_1_1_search_1_1cls_ref_search_results.html#a9f7112699182f05d8773d2aac011c3ca", null ],
+    [ "RemoveAt", "class_odyssey_1_1_classes_1_1_systems_1_1_resources_1_1_search_1_1cls_ref_search_results.html#ac7ade73eeaf329476bbd59ed12498e57", null ],
+    [ "SortByResourceName", "class_odyssey_1_1_classes_1_1_systems_1_1_resources_1_1_search_1_1cls_ref_search_results.html#ad5e9883f626910c95f599d0cbc4c667b", null ],
+    [ "ToArray", "class_odyssey_1_1_classes_1_1_systems_1_1_resources_1_1_search_1_1cls_ref_search_results.html#aa9747a62342e5281973c8c58249c8ece", null ],
+    [ "CompletedAt", "class_odyssey_1_1_classes_1_1_systems_1_1_resources_1_1_search_1_1cls_ref_search_results.html#ab86fffd3e42fabed27fb7aeadf8fa85d", null ],
+    [ "Count", "class_odyssey_1_1_classes_1_1_systems_1_1_resources_1_1_search_1_1cls_ref_search_results.html#a6c752987fa0db2b42179236b853a9084", null ],
+    [ "Criteria", "class_odyssey_1_1_classes_1_1_systems_1_1_resources_1_1_search_1_1cls_ref_search_results.html#a0d9b732301fce35cdf55cdfe113139bf", null ],
+    [ "Elapsed", "class_odyssey_1_1_classes_1_1_systems_1_1_resources_1_1_search_1_1cls_ref_search_results.html#ab1bbe9515c9b2724ffc9f8a1384c0a7a", null ],
+    [ "HasResults", "class_odyssey_1_1_classes_1_1_systems_1_1_resources_1_1_search_1_1cls_ref_search_results.html#a2fc95bb57bc4d1742893ddc915ff8099", null ],
+    [ "IsComplete", "class_odyssey_1_1_classes_1_1_systems_1_1_resources_1_1_search_1_1cls_ref_search_results.html#af1aebd53ae34ccd4b5a0d3a4a4bcbfd1", null ],
+    [ "StartedAt", "class_odyssey_1_1_classes_1_1_systems_1_1_resources_1_1_search_1_1cls_ref_search_results.html#a2d99e4e48125ffae7ce4a6957a68a29b", null ],
+    [ "this[int index]", "class_odyssey_1_1_classes_1_1_systems_1_1_resources_1_1_search_1_1cls_ref_search_results.html#a43fc6b9d05b238f48c1aa04a18af4fcf", null ],
+    [ "WasCancelled", "class_odyssey_1_1_classes_1_1_systems_1_1_resources_1_1_search_1_1cls_ref_search_results.html#a7bf363148d07277025ba82d8cc1087ef", null ]
+];

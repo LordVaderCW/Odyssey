@@ -1,0 +1,10 @@
+var namespace_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_math_functions =
+[
+    [ "ModelGeometryMath", "class_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_math_functions_1_1_model_geometry_math.html", "class_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_math_functions_1_1_model_geometry_math" ],
+    [ "ModelMatrix4x4", "struct_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_math_functions_1_1_model_matrix4x4.html", "struct_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_math_functions_1_1_model_matrix4x4" ],
+    [ "ModelQuaternion", "struct_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_math_functions_1_1_model_quaternion.html", "struct_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_math_functions_1_1_model_quaternion" ],
+    [ "ModelTransform", "struct_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_math_functions_1_1_model_transform.html", "struct_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_math_functions_1_1_model_transform" ],
+    [ "ModelVector2", "struct_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_math_functions_1_1_model_vector2.html", "struct_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_math_functions_1_1_model_vector2" ],
+    [ "ModelVector3", "struct_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_math_functions_1_1_model_vector3.html", "struct_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_math_functions_1_1_model_vector3" ],
+    [ "ModelVector4", "struct_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_math_functions_1_1_model_vector4.html", "struct_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_math_functions_1_1_model_vector4" ]
+];

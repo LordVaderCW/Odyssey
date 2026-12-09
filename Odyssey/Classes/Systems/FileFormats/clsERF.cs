@@ -3,9 +3,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Licensed under the GNU General Public License, version 3 only. See LICENSE.
 // Distributed without any warranty; see LICENSE for the full terms.
-// PROVENANCE INFORMATION MISSING: the historical VB source and retained BioWare
-// credit below do not include an upstream revision or licence record. The new
-// Odyssey notice does not remove that credit or relicense third-party material.
+// Research reference: Fred Tetra's KotOR Tool, as restored by LordVaderCW.
+// ERF format documentation: BioWare Corp. These credits identify their roles;
+// they do not attribute Odyssey's C# implementation to BioWare.
+// See THIRD-PARTY-NOTICES.md and Documentation/guides/legacy-attribution.md.
 // Reference comments describe source-level operations. Missing contract details
 // are identified explicitly; consult Documentation for supported workflows.
 
@@ -20,7 +21,8 @@ namespace Odyssey.Classes.Systems.FileFormats
 {
 
     // ERF (Encapsulated Resource File)
-    // Copyright (C) 2026. LordVaderCW. BioWare, Inc. (RIP)
+    // C# implementation: Copyright (C) 2026 LordVaderCW.
+    // Format: BioWare Corp. Research reference: Fred Tetra's KotOR Tool.
     //
     // Defects in Previous VB Code
     //

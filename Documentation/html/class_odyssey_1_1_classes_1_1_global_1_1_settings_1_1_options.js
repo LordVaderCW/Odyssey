@@ -1,0 +1,26 @@
+var class_odyssey_1_1_classes_1_1_global_1_1_settings_1_1_options =
+[
+    [ "Options", "class_odyssey_1_1_classes_1_1_global_1_1_settings_1_1_options.html#a37c0fb3593693c5327d7a4b7f40edd97", null ],
+    [ "GetInstallation", "class_odyssey_1_1_classes_1_1_global_1_1_settings_1_1_options.html#acc211b736e199d3275075a343587d638", null ],
+    [ "KeyFileLocation", "class_odyssey_1_1_classes_1_1_global_1_1_settings_1_1_options.html#a99cd334a160e9969ec0c2c843ab025ec", null ],
+    [ "KotorLocation", "class_odyssey_1_1_classes_1_1_global_1_1_settings_1_1_options.html#abf19181e579f5d50ef3172edf97c98bb", null ],
+    [ "CurrentDataLocation", "class_odyssey_1_1_classes_1_1_global_1_1_settings_1_1_options.html#aa09784d8045561f8b110c49a04ed18b1", null ],
+    [ "CurrentKeyFileLocation", "class_odyssey_1_1_classes_1_1_global_1_1_settings_1_1_options.html#a75e0cf8f11a733165a9c9ee413bbc642", null ],
+    [ "CurrentKotORLocation", "class_odyssey_1_1_classes_1_1_global_1_1_settings_1_1_options.html#a6d2a8a5a5b7dbff48b865fea3d77038b", null ],
+    [ "CurrentModuleLocation", "class_odyssey_1_1_classes_1_1_global_1_1_settings_1_1_options.html#a35006dcf08f69fab0d9d7bebd0072158", null ],
+    [ "CurrentOverrideLocation", "class_odyssey_1_1_classes_1_1_global_1_1_settings_1_1_options.html#aca622041b19054c7c4fadfc6f602812b", null ],
+    [ "CurrentRimsLocation", "class_odyssey_1_1_classes_1_1_global_1_1_settings_1_1_options.html#ac36e63fdb1645750909fcea7f1b9965e", null ],
+    [ "bAlwaysConvertTPC2TGA", "class_odyssey_1_1_classes_1_1_global_1_1_settings_1_1_options.html#a41a3ec87e0ba67d504ada43ac14f9bfc", null ],
+    [ "bAlwaysUnknownGFFasText", "class_odyssey_1_1_classes_1_1_global_1_1_settings_1_1_options.html#aef2c9716cd28a59dc7885030b3ee473f", null ],
+    [ "bModelExtraction_ConvertSkinToTrimesh", "class_odyssey_1_1_classes_1_1_global_1_1_settings_1_1_options.html#aaa907c552e9d6a01f9196bdc9a4f31c5", null ],
+    [ "bModelExtraction_EachModelInOwnDirectory", "class_odyssey_1_1_classes_1_1_global_1_1_settings_1_1_options.html#a091768b920d012fdd7e7ccd3b96ec072", null ],
+    [ "bModelExtraction_ExtractAnimations", "class_odyssey_1_1_classes_1_1_global_1_1_settings_1_1_options.html#ab7010a10152582e3615739c035079fe5", null ],
+    [ "bUseOverrideFiles", "class_odyssey_1_1_classes_1_1_global_1_1_settings_1_1_options.html#a55d169c0c84263d0df1df3cecd8ee01c", null ],
+    [ "defaultImportLocation", "class_odyssey_1_1_classes_1_1_global_1_1_settings_1_1_options.html#a7b6a067e025e0361fa3032714cd71961", null ],
+    [ "defaultKotORLocation", "class_odyssey_1_1_classes_1_1_global_1_1_settings_1_1_options.html#a84b95f121887a293764c036ad5bad93a", null ],
+    [ "defaultKotORLocation2", "class_odyssey_1_1_classes_1_1_global_1_1_settings_1_1_options.html#a1fc5bd816c7c244e39d505de27102e9d", null ],
+    [ "defaultSaveLocation", "class_odyssey_1_1_classes_1_1_global_1_1_settings_1_1_options.html#aeeb6b5d729ec635741c2202e87f61f6f", null ],
+    [ "GameInstallations", "class_odyssey_1_1_classes_1_1_global_1_1_settings_1_1_options.html#a193b990f42d85c5678e715b861965854", null ],
+    [ "ModelExportLocation", "class_odyssey_1_1_classes_1_1_global_1_1_settings_1_1_options.html#a37b4eeae2306a9b05e4ec7e6934750c9", null ],
+    [ "ModuleExtractPath", "class_odyssey_1_1_classes_1_1_global_1_1_settings_1_1_options.html#a70b84ebbd690db27f0fd7b9cd1904a34", null ]
+];

@@ -42,6 +42,30 @@ K2 installation and source workspace indexed **31,240 resources**. Rhen Var's
 archive remained SHA256
 `88F82F6B54A1905129493A1E3C2F7A1C04CAEB1C0FC43BFCADB1D9724A32B243`.
 
+### Main-form follow-up: explorer hierarchy and designer warnings
+
+Fixed the runtime renderer that flattened source/archive/type labels into top-level
+rows, discarding the designer hierarchy. The explorer now has one Odyssey Resources
+root with Game Installation, BIF Archives, ERF Archives, RIM Archives, Modules,
+Override, Textures, Dialog.tlk, Save Games and SDK Assets. The designer includes SDK
+Assets too. Folder/archive/type/resource nesting preserves SDK entry identity and
+selectable container files. Branch TreeNodes are materialized only when expanded;
+small filtered result sets expand their ancestors automatically.
+
+Discovery now includes the profile's save directory, conventional rims directory and
+lip modules. SDK assets retain K1/K2/type/author/mod folder paths. Same-named archives
+from separate locations remain distinct. Overlapping configured paths do not duplicate
+containers or hide their entries when first visited as loose Override content.
+
+Removed 40 unused TreeNode field declarations from Area, Module and Script designers;
+the actual designer-created local nodes and event wiring remain intact. Complete
+Debug/Release x86/x64 solution rebuilds pass with **zero warnings and zero errors**,
+without NoWarn suppression. New explorer tests: 29 assertions per architecture.
+Regression checks: Main 50, Options 55, Area 125, Module 105, Script 83 per architecture
+(fixture workflows, without the optional installed-game editor checks). A read-only
+installed K2 explorer check passes seven assertions and indexes 69,330 resources.
+Screenshots and logs are under Build/Diagnostics/DesktopIntegration/explorer-*.
+
 ## 2. OdysseyConfigureGameInstallationForm
 
 Implemented and verified on 8 December 2026: all settings in General, Resource

@@ -13,8 +13,13 @@
 /.vs/
 Build.ps1
 Unreal/BuildPlugin.ps1
-# Generated SDK documentation (keep the authored API landing page).
+# Local documentation tooling and intermediate output. Publish Documentation/html/.
 /.tools/
+/Documentation/Doxyfile
+/Documentation/DoxygenLayout.xml
+/Documentation/Reference.dox
+/Documentation/Styles/
+/Documentation/Tools/
 /Documentation/_doxygen/
 /Documentation/_site/
 /Documentation/_reports/
@@ -24,6 +29,10 @@ Unreal/BuildPlugin.ps1
 /Documentation/.cache/
 Build-Documentation.ps1
 Unreal/TestPlugin.ps1
+
+# Local planning notes; retain working copies outside version control.
+/patches required.md
+/sdk feature requests.txt
 
 # Local game content created with the SDK.
 /Game/K1/

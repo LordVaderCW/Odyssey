@@ -1,0 +1,27 @@
+var class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_g_f_f_1_1_gff_document =
+[
+    [ "AcceptContainerSave", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_g_f_f_1_1_gff_document.html#a7770bd115ed380fd77a0a3184cb60b60", null ],
+    [ "Apply", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_g_f_f_1_1_gff_document.html#a481ad1a658270d12fdd7841e51c29532", null ],
+    [ "Create", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_g_f_f_1_1_gff_document.html#ab51f667ff568e8f9c972efdf6b445491", null ],
+    [ "Dispose", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_g_f_f_1_1_gff_document.html#a695548deb7133096eeb9e6152328f894", null ],
+    [ "Export", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_g_f_f_1_1_gff_document.html#a1816f7f14d744d68d66e281c674eb70c", null ],
+    [ "GetBytes", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_g_f_f_1_1_gff_document.html#ad406e8a8473b4afc4b45cbba10f8b7a1", null ],
+    [ "GetSavedModel", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_g_f_f_1_1_gff_document.html#aefbc0bce8a3f528f461763eab25f13f5", null ],
+    [ "Load", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_g_f_f_1_1_gff_document.html#ab10ac343137af4b229c8e567cbd28747", null ],
+    [ "LoadFile", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_g_f_f_1_1_gff_document.html#a9c70c2734374839c46563d132d5cb1f3", null ],
+    [ "Redo", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_g_f_f_1_1_gff_document.html#adcf96f77b1d2df6bcee1cfd799ba01c3", null ],
+    [ "Save", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_g_f_f_1_1_gff_document.html#a0b2638a9d12765f8adc0f2b5bd6a469e", null ],
+    [ "SaveWithBackup", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_g_f_f_1_1_gff_document.html#ab91b8e74add022c0e860ac4cf0b62ebe", null ],
+    [ "SelectGame", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_g_f_f_1_1_gff_document.html#a11ef952dc62ef83ba1eaa0dc20e068f0", null ],
+    [ "SetFileType", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_g_f_f_1_1_gff_document.html#adad7f4c893ec46b65a7c8a9d16933fe2", null ],
+    [ "Undo", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_g_f_f_1_1_gff_document.html#aa1070150137f34a36dad7e1172b600b1", null ],
+    [ "WriteBytes", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_g_f_f_1_1_gff_document.html#a230d36decdcc2ab5a3cd031d5e60ab8b", null ],
+    [ "CanRedo", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_g_f_f_1_1_gff_document.html#a17f2fe865a8a8c23ccdf297789f02332", null ],
+    [ "CanUndo", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_g_f_f_1_1_gff_document.html#adf5cb2683b860e9c5c6024969921bde3", null ],
+    [ "HasChanges", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_g_f_f_1_1_gff_document.html#a9490bafa926eb857aa23dba0f2ceab71", null ],
+    [ "IsReadOnly", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_g_f_f_1_1_gff_document.html#adbc6dee259079a60a19a987b7db67342", null ],
+    [ "Model", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_g_f_f_1_1_gff_document.html#aa5facfe777e35b1e3ee94708c62a7f39", null ],
+    [ "ResourceName", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_g_f_f_1_1_gff_document.html#a426069213e366e73a2afb5656c5f3c08", null ],
+    [ "SourcePath", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_g_f_f_1_1_gff_document.html#a8cf054c7144c5a8174616653dd04e5f0", null ],
+    [ "Changed", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_g_f_f_1_1_gff_document.html#a7bdd1c43f6a72ee40d7af6182fee17b9", null ]
+];

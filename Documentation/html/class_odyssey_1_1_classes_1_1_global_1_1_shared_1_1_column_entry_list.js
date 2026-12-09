@@ -1,0 +1,26 @@
+var class_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_column_entry_list =
+[
+    [ "ColumnEntryList", "class_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_column_entry_list.html#a66ed0bd0d600d54dec7e77680bc27d14", null ],
+    [ "ColumnEntryList", "class_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_column_entry_list.html#a195b39e7af868e54ba10af3f780ddc4a", null ],
+    [ "ColumnEntryList", "class_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_column_entry_list.html#a7107db2c431a9a07bf79b111bb40268d", null ],
+    [ "Add", "class_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_column_entry_list.html#a8eb21f07a772ad05f95769ebc12c3f36", null ],
+    [ "Add", "class_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_column_entry_list.html#ac474d1e21b1ddf1e1e6eef95558bcf4c", null ],
+    [ "Contains", "class_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_column_entry_list.html#a31919c802981786c592f54b4f2c1af24", null ],
+    [ "Copy", "class_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_column_entry_list.html#a632bcbb99ab697523f06b916cd9e8cec", null ],
+    [ "CreateDataTable", "class_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_column_entry_list.html#afde961c1123cd0775459836b1725e40c", null ],
+    [ "CreateDataTable", "class_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_column_entry_list.html#a03c9152507d6eac76593336ae41a440e", null ],
+    [ "FromDataTable", "class_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_column_entry_list.html#aa99365594ac7d29feed08bc009be9717", null ],
+    [ "GetColumn", "class_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_column_entry_list.html#ab842cd16abecbff3a835fc9ed70008db", null ],
+    [ "GetColumnByDisplayName", "class_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_column_entry_list.html#abd4cec274feff791c1dd5ba449eba797", null ],
+    [ "GetDisplayColumnNames", "class_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_column_entry_list.html#a926f3fe582c14312f9276d24a359b906", null ],
+    [ "GetNativeColumnNames", "class_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_column_entry_list.html#af59a31f4acfc0b639001a72a9c5d9ca9", null ],
+    [ "IndexOf", "class_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_column_entry_list.html#acf4b4636ded206db426e49b877a8e705", null ],
+    [ "InsertItem", "class_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_column_entry_list.html#a1236bd347af6372e7ff203864f38149d", null ],
+    [ "LoadColumns", "class_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_column_entry_list.html#a896562e527eb852cb4ad28588b1829e7", null ],
+    [ "Remove", "class_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_column_entry_list.html#abbe8837efacf825299b1dbdfee24b3ea", null ],
+    [ "SetItem", "class_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_column_entry_list.html#ab4f539a5eab80e2e87378338020a3826", null ],
+    [ "ToArray", "class_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_column_entry_list.html#adfc7a3914c9f2101e4cfbec731b9ab50", null ],
+    [ "Validate", "class_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_column_entry_list.html#a7984ac868f3e86978a120959d4979dce", null ],
+    [ "IsEmpty", "class_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_column_entry_list.html#aca857f90f977fb17a5fad489d3675f1d", null ],
+    [ "this[string nativeColumnName]", "class_odyssey_1_1_classes_1_1_global_1_1_shared_1_1_column_entry_list.html#aeac839d8de6d9f56f376043f85bbcf85", null ]
+];

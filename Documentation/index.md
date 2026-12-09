@@ -11,7 +11,7 @@ can use x64 or x86. The bundled FMOD playback backend requires x86.
 
 ## Start developing
 
-@subpage odyssey_guides "Developer guide" — concepts, workflows, integrations and maintenance.
+[Developer guide](guides/index.md) — concepts, workflows, integrations and reference help.
 
 1. [Initialize the SDK and read a game resource](guides/getting-started.md).
 2. [Understand the architecture and choose an API](guides/architecture.md).
@@ -28,7 +28,7 @@ can use x64 or x86. The bundled FMOD playback backend requires x86.
 | Read legacy BFD or XML map databases | [Maps](guides/maps.md) |
 | Work with models, textures, and audio | [Media](guides/media.md) |
 | Add external tools without recompiling Odyssey | [SDK plugins](guides/plugins.md) |
-| Build or extend the documentation | [Documentation maintenance](guides/documentation.md) |
+| Read the offline reference and understand its coverage | [Using the documentation](guides/documentation.md) |
 | Review ownership and dependency information | [Licensing](guides/licensing.md) |
 
 The original source is copyright © 2026 LordVaderCW and licensed under GNU GPL

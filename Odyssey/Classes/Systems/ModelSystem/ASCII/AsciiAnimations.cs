@@ -1,8 +1,10 @@
 // Odyssey SDK: AsciiAnimations.cs
 // Copyright (C) 2026 LordVaderCW (Odyssey contributions only)
-// LICENCE INFORMATION MISSING: the original GhostRigger repository, revision,
-// copyright holder and licence text have not been supplied. Retain the existing
-// attribution below; do not assume the upstream material is covered by Odyssey's licence.
+// GhostRigger adaptation: Copyright (c) 2026 GhostRigger Contributors, MIT License.
+// Upstream: https://github.com/CrispyW0nton/Ghost-Studio
+// Verified historical reference: 6567e088d3d08cc9d291caeda6cd183130710778.
+// The revision originally consulted for this adaptation was not recorded.
+// See THIRD-PARTY-NOTICES.md for the full MIT notice, source mapping and history.
 // LordVaderCW's contributions are offered under GNU GPL version 3 only; see LICENSE.
 // Reference comments describe source-level operations. Missing contract details
 // are identified explicitly; consult Documentation for supported workflows.

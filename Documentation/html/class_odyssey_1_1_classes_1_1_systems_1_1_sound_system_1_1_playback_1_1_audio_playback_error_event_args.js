@@ -1,0 +1,5 @@
+var class_odyssey_1_1_classes_1_1_systems_1_1_sound_system_1_1_playback_1_1_audio_playback_error_event_args =
+[
+    [ "AudioPlaybackErrorEventArgs", "class_odyssey_1_1_classes_1_1_systems_1_1_sound_system_1_1_playback_1_1_audio_playback_error_event_args.html#ad025fc061c85faed29dc02db4cdf1d86", null ],
+    [ "Exception", "class_odyssey_1_1_classes_1_1_systems_1_1_sound_system_1_1_playback_1_1_audio_playback_error_event_args.html#a09e51eea408c118a0581baacef892953", null ]
+];

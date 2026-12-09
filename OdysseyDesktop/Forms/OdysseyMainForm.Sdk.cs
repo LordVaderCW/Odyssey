@@ -88,8 +88,7 @@ namespace OdysseyDesktop
             };
             stlSDK.Text = "SDK: Ready";
             SynchronizeSession();
-            tvwResources.Nodes.Clear();
-            tvwResources.Nodes.Add("Select a game to browse its installation and SDK assets.");
+            RenderResources();
             WriteOutput("SDK session initialised. Game paths are stored in " + _session.SettingsPath + ".", "Odyssey SDK");
             UpdateCommandStates();
         }
@@ -354,32 +353,53 @@ namespace OdysseyDesktop
         private void RenderResources()
         {
             string filter = txtResourceSearch.Text.Trim();
-            var matches = _resources.Where(r => filter.Length == 0 || r.Name.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0 || r.Source.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0).ToArray();
+            var matches = _resources.Where(r => filter.Length == 0 || r.Name.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0 || r.Source.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0 || r.Location.IndexOf(filter,StringComparison.OrdinalIgnoreCase) >= 0 || (r.Category ?? "").IndexOf(filter,StringComparison.OrdinalIgnoreCase) >= 0).ToArray();
+            var hierarchy = ResourceBrowserTree.Build(matches);
             tvwResources.BeginUpdate();
             try
             {
                 tvwResources.Nodes.Clear(); prgResource.SelectedObject = null;
                 cboSelectedObject.Items.Clear(); cboSelectedObject.Items.Add("No resource selected"); cboSelectedObject.SelectedIndex = 0;
-                // Only materialise leaves when a group is opened, even for large stock installations.
-                foreach (var group in matches.GroupBy(r => r.Source + " / " + Path.GetExtension(r.Name).ToLowerInvariant()).OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
-                {
-                    var entries = group.OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ToArray();
-                    var node = new TreeNode(group.Key + " (" + entries.Length + ")") { Tag = entries };
-                    node.Nodes.Add("Expand to view resources"); tvwResources.Nodes.Add(node);
-                }
-                if (matches.Length == 0) tvwResources.Nodes.Add(_resources.Count == 0 ? "No indexed resources. Select a game, configure its installation, then Refresh." : "No resources match this search.");
+                var root = new TreeNode("Odyssey Resources") { Name = "Odyssey Resources" };
+                tvwResources.Nodes.Add(root);
+                // Preserve the designer's categories and defer each branch's UI nodes until it expands.
+                foreach (string category in ResourceBrowserTree.Categories) root.Nodes.Add(new ResourceExplorerNode(hierarchy.Children[category]));
+                var game = SelectedGame;
+                root.Nodes["Game Installation"].ToolTipText = game == null ? "Select a target game, then Refresh." : game.GameName+Environment.NewLine+game.DirectoryPath;
+                root.Nodes["Textures"].ToolTipText = "Loose files in the configured texture directory. Texture-pack ERF containers are under ERF Archives; packed textures remain inside their archive/type branches.";
+                root.Nodes["Game Installation"].Nodes.Add(new TreeNode(game == null ? "Select a target game to browse resources." : game.GameName+(game.IsAvailable ? " — configured" : " — installation unavailable")) { ToolTipText = game == null ? "" : game.DirectoryPath });
+                if (matches.Length == 0 && filter.Length > 0) root.Nodes.Add("No resources match this search.");
+                root.Expand();
+                if (filter.Length > 0 && matches.Length <= 200) ExpandResourceMatches(root);
                 stlResourceCount.Text = "Resources: " + matches.Length + " / " + _resources.Count;
             }
             finally { tvwResources.EndUpdate(); }
             UpdateCommandStates();
         }
 
+        private static void ExpandResourceMatches(TreeNode node)
+        { node.Expand(); foreach (TreeNode child in node.Nodes) ExpandResourceMatches(child); }
+
         private void ResourceBeforeExpand(object sender, TreeViewCancelEventArgs e)
         {
-            var entries = e.Node.Tag as BrowserResource[];
-            if (entries == null) return;
-            e.Node.Tag = null; e.Node.Nodes.Clear();
-            e.Node.Nodes.AddRange(entries.Select(r => new TreeNode(r.Name) { Tag = r, ToolTipText = r.Location }).ToArray());
+            var node = e.Node as ResourceExplorerNode;
+            if (node == null || node.Materialized) return;
+            // Remove only the loading marker, preserving the installation information row.
+            if (node.Nodes.Count > 0 && node.Nodes[0].Name == "pending") node.Nodes.RemoveAt(0);
+            node.Nodes.AddRange(node.Branch.Children.Values.OrderBy(n => n.Resource != null && n.Children.Count == 0 ? 1 : 0).ThenBy(n => n.Name,StringComparer.OrdinalIgnoreCase).Select(n => (TreeNode)new ResourceExplorerNode(n)).ToArray());
+            node.Materialized = true;
+        }
+
+        private sealed class ResourceExplorerNode : TreeNode
+        {
+            internal readonly ResourceBrowserNode Branch;
+            internal bool Materialized;
+            internal ResourceExplorerNode(ResourceBrowserNode branch) : base(branch.Name+(branch.ShowCount ? " ("+branch.Count+")" : ""))
+            {
+                Branch = branch; Name = branch.Name; Tag = branch.Resource;
+                ToolTipText = branch.Location ?? (branch.Count == 0 ? "No indexed resources in this category." : branch.Count+" indexed files and archive entries.");
+                if (branch.Children.Count > 0) Nodes.Add(new TreeNode("Expand to view resources") { Name = "pending" });
+            }
         }
 
         private async void ExportSelectedResource()

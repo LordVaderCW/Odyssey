@@ -1,0 +1,4 @@
+var namespace_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_filtering =
+[
+    [ "clsFilterDesigner", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_filtering_1_1cls_filter_designer.html", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_filtering_1_1cls_filter_designer" ]
+];

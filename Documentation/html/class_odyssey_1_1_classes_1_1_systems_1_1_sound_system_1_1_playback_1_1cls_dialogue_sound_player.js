@@ -1,0 +1,26 @@
+var class_odyssey_1_1_classes_1_1_systems_1_1_sound_system_1_1_playback_1_1cls_dialogue_sound_player =
+[
+    [ "clsDialogueSoundPlayer", "class_odyssey_1_1_classes_1_1_systems_1_1_sound_system_1_1_playback_1_1cls_dialogue_sound_player.html#a677a38720fb2cc013edddc75952be7a2", null ],
+    [ "Dispose", "class_odyssey_1_1_classes_1_1_systems_1_1_sound_system_1_1_playback_1_1cls_dialogue_sound_player.html#a93620d57af6848185518bfa5e6b5005f", null ],
+    [ "PauseDialogueSound", "class_odyssey_1_1_classes_1_1_systems_1_1_sound_system_1_1_playback_1_1cls_dialogue_sound_player.html#a6f086a4c3e0cf9d5f9feadda8dc89950", null ],
+    [ "PlayDialogueSound", "class_odyssey_1_1_classes_1_1_systems_1_1_sound_system_1_1_playback_1_1cls_dialogue_sound_player.html#a440445771b3def82801bc126bde613d3", null ],
+    [ "PlayNodeSound", "class_odyssey_1_1_classes_1_1_systems_1_1_sound_system_1_1_playback_1_1cls_dialogue_sound_player.html#a19abd89b4a88e0370af432d49c5e8503", null ],
+    [ "PlayVoiceOver", "class_odyssey_1_1_classes_1_1_systems_1_1_sound_system_1_1_playback_1_1cls_dialogue_sound_player.html#a0a0b482a1f9e4f3ed8cd091cb5edd260", null ],
+    [ "RestartDialogueSound", "class_odyssey_1_1_classes_1_1_systems_1_1_sound_system_1_1_playback_1_1cls_dialogue_sound_player.html#afd777765fbe175503edfb6b6874784d2", null ],
+    [ "ResumeDialogueSound", "class_odyssey_1_1_classes_1_1_systems_1_1_sound_system_1_1_playback_1_1cls_dialogue_sound_player.html#af0960427df3db9f102fab7d593b5af2b", null ],
+    [ "SeekDialogueSound", "class_odyssey_1_1_classes_1_1_systems_1_1_sound_system_1_1_playback_1_1cls_dialogue_sound_player.html#a2acb2ecce2c47f361cacb513731ecd16", null ],
+    [ "StopDialogueSound", "class_odyssey_1_1_classes_1_1_systems_1_1_sound_system_1_1_playback_1_1cls_dialogue_sound_player.html#a789618e3fda991e8675316b02f1a5e6f", null ],
+    [ "CurrentKind", "class_odyssey_1_1_classes_1_1_systems_1_1_sound_system_1_1_playback_1_1cls_dialogue_sound_player.html#a9379c5f57822a62e61b7c8513321a920", null ],
+    [ "CurrentSoundName", "class_odyssey_1_1_classes_1_1_systems_1_1_sound_system_1_1_playback_1_1cls_dialogue_sound_player.html#a4c26e92eefe30e6b774283af130becc8", null ],
+    [ "Duration", "class_odyssey_1_1_classes_1_1_systems_1_1_sound_system_1_1_playback_1_1cls_dialogue_sound_player.html#a22b7c1fb9f56a792f75b892432300b2d", null ],
+    [ "HasActiveDialogueSound", "class_odyssey_1_1_classes_1_1_systems_1_1_sound_system_1_1_playback_1_1cls_dialogue_sound_player.html#afeaa53a72897ad92edbd3d7b37f71169", null ],
+    [ "IsNodeSoundPlaying", "class_odyssey_1_1_classes_1_1_systems_1_1_sound_system_1_1_playback_1_1cls_dialogue_sound_player.html#ad3a116079369f46137517207b67de09a", null ],
+    [ "IsPaused", "class_odyssey_1_1_classes_1_1_systems_1_1_sound_system_1_1_playback_1_1cls_dialogue_sound_player.html#a56e148093b72cd2582a55a3ac431ce05", null ],
+    [ "IsPlaying", "class_odyssey_1_1_classes_1_1_systems_1_1_sound_system_1_1_playback_1_1cls_dialogue_sound_player.html#a88c066a4144c2e28df47f5c4a5b934a6", null ],
+    [ "IsVoiceOverPlaying", "class_odyssey_1_1_classes_1_1_systems_1_1_sound_system_1_1_playback_1_1cls_dialogue_sound_player.html#a44dba4f7146c92961da8a1ebbdaff94d", null ],
+    [ "KotorVersionIndex", "class_odyssey_1_1_classes_1_1_systems_1_1_sound_system_1_1_playback_1_1cls_dialogue_sound_player.html#a6801d85d188dc50ac37a6534161646be", null ],
+    [ "Player", "class_odyssey_1_1_classes_1_1_systems_1_1_sound_system_1_1_playback_1_1cls_dialogue_sound_player.html#a5eab9035f7b6373d40790cae6917be0c", null ],
+    [ "Position", "class_odyssey_1_1_classes_1_1_systems_1_1_sound_system_1_1_playback_1_1cls_dialogue_sound_player.html#a526dfc87ccf96e4ca2d68053af42c495", null ],
+    [ "Volume", "class_odyssey_1_1_classes_1_1_systems_1_1_sound_system_1_1_playback_1_1cls_dialogue_sound_player.html#a6dcbe46ae308c50c61644185d4fc7ae7", null ],
+    [ "StoppedPlaying", "class_odyssey_1_1_classes_1_1_systems_1_1_sound_system_1_1_playback_1_1cls_dialogue_sound_player.html#ac6eb4ff301ee68602cc5ffa6cd5b3446", null ]
+];

@@ -1,0 +1,28 @@
+var dir_47f32ae726642061407e7e76c819fe1c =
+[
+    [ "Archives", "dir_09487bd508b6a0020f73aa0015499c82.html", "dir_09487bd508b6a0020f73aa0015499c82" ],
+    [ "Creatures", "dir_544044d69db8bafdd2340dfd496696a3.html", "dir_544044d69db8bafdd2340dfd496696a3" ],
+    [ "Dialogue", "dir_0c944860e2dc742e422770bd1aa4f40c.html", "dir_0c944860e2dc742e422770bd1aa4f40c" ],
+    [ "Doors", "dir_f17522fe8ee5e37cd796d98bf9014012.html", "dir_f17522fe8ee5e37cd796d98bf9014012" ],
+    [ "Filtering", "dir_ccfb0063d088f129e1c6636ce394f30a.html", "dir_ccfb0063d088f129e1c6636ce394f30a" ],
+    [ "GFF", "dir_bc11f376e572038544fcd278fcd4b898.html", "dir_bc11f376e572038544fcd278fcd4b898" ],
+    [ "GlobalVariables", "dir_dc674b2941fe423c56faaac9888b3101.html", "dir_dc674b2941fe423c56faaac9888b3101" ],
+    [ "Images", "dir_cce3502631349d2b2351cf586df381eb.html", "dir_cce3502631349d2b2351cf586df381eb" ],
+    [ "Inventory", "dir_1710ef381f7beac4199c54dae687353c.html", "dir_1710ef381f7beac4199c54dae687353c" ],
+    [ "ItemProperties", "dir_4aa8a3c0cae691a2505afb3f2a76aabd.html", "dir_4aa8a3c0cae691a2505afb3f2a76aabd" ],
+    [ "Items", "dir_543f8c7a06c67d22144401763e8f47be.html", "dir_543f8c7a06c67d22144401763e8f47be" ],
+    [ "Journal", "dir_c544988c473e466d4034b0899499cd9d.html", "dir_c544988c473e466d4034b0899499cd9d" ],
+    [ "Localization", "dir_7f31aae5c0a29e527899603d32a84563.html", "dir_7f31aae5c0a29e527899603d32a84563" ],
+    [ "Merchants", "dir_f07bbd74027ae7ba04e3025696d42763.html", "dir_f07bbd74027ae7ba04e3025696d42763" ],
+    [ "Models", "dir_ca73b74a8fc95d15dcfaaefb5df493ef.html", "dir_ca73b74a8fc95d15dcfaaefb5df493ef" ],
+    [ "Modules", "dir_6b092d647c020115728a2c6cdca0a678.html", "dir_6b092d647c020115728a2c6cdca0a678" ],
+    [ "Placeables", "dir_509489c5ca022673dddfbeef112a1579.html", "dir_509489c5ca022673dddfbeef112a1579" ],
+    [ "Selection", "dir_8f6ba01b3d876c85686c817e9c258b13.html", "dir_8f6ba01b3d876c85686c817e9c258b13" ],
+    [ "Sounds", "dir_849b8583afb0e21cf23b2d0ddb917267.html", "dir_849b8583afb0e21cf23b2d0ddb917267" ],
+    [ "Text", "dir_664b7d0150e8984cd769d41cf98c178d.html", "dir_664b7d0150e8984cd769d41cf98c178d" ],
+    [ "Textures", "dir_67cf1a6b845853ebeb7ef6a075a26dfc.html", "dir_67cf1a6b845853ebeb7ef6a075a26dfc" ],
+    [ "Triggers", "dir_f2ae20a7f8d0ab90bfcec14550e087cd.html", "dir_f2ae20a7f8d0ab90bfcec14550e087cd" ],
+    [ "TwoDA", "dir_d189e7e03a0715a9fe84c4fd8960289d.html", "dir_d189e7e03a0715a9fe84c4fd8960289d" ],
+    [ "Walkmesh", "dir_9fecd141c1ff69574d09a6e1dae63e4e.html", "dir_9fecd141c1ff69574d09a6e1dae63e4e" ],
+    [ "Waypoints", "dir_86175de4238784beb6853740af0b162d.html", "dir_86175de4238784beb6853740af0b162d" ]
+];

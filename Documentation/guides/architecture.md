@@ -87,7 +87,7 @@ from this namespace cleanup.
 | `OdysseyDeveloperTerminal/` | Interactive host, MCP server, scripts and regressions |
 | `Unreal/OdysseySDK/` | UE 5.6 runtime/editor plugin source |
 | `Unreal/Managed/Odyssey.ManagedClient/` | Optional .NET 8 pipe client |
-| `Documentation/` | Doxygen configuration, guides and generated reference/site |
+| `Documentation/` | Readable guides and the pre-generated offline reference in `html/` |
 | `Game/K1/`, `Game/K2/` | Local SDK-authored assets grouped by type, author and mod name; excluded from Git |
 
 All managed projects share `Build/<Platform>/<Configuration>` at the solution

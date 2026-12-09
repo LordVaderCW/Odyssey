@@ -2435,12 +2435,6 @@
         private System.Windows.Forms.ToolStripButton tsbCollapseScripts;
 
         private System.Windows.Forms.TreeView tvwScripts;
-        private System.Windows.Forms.TreeNode trnProjectScripts;
-        private System.Windows.Forms.TreeNode trnSourceScripts;
-        private System.Windows.Forms.TreeNode trnCompiledScripts;
-        private System.Windows.Forms.TreeNode trnIncludeScripts;
-        private System.Windows.Forms.TreeNode trnGameScripts;
-        private System.Windows.Forms.TreeNode trnExternalScripts;
 
         private System.Windows.Forms.TabControl tabDocuments;
         private System.Windows.Forms.TabPage tpgScriptDocument;
@@ -2500,11 +2494,6 @@
         private System.Windows.Forms.Button btnCopyConstant;
 
         private System.Windows.Forms.TreeView tvwSymbols;
-        private System.Windows.Forms.TreeNode trnFunctions;
-        private System.Windows.Forms.TreeNode trnVariables;
-        private System.Windows.Forms.TreeNode trnStructures;
-        private System.Windows.Forms.TreeNode trnConstants;
-        private System.Windows.Forms.TreeNode trnIncludes;
 
         private System.Windows.Forms.ToolStrip tlsSymbols;
         private System.Windows.Forms.ToolStripButton tsbRefreshSymbols;

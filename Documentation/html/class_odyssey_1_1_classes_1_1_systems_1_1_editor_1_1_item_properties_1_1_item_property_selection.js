@@ -1,0 +1,28 @@
+var class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_item_properties_1_1_item_property_selection =
+[
+    [ "ItemPropertySelection", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_item_properties_1_1_item_property_selection.html#a5c821a833134034165a96cae9244208d", null ],
+    [ "Clone", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_item_properties_1_1_item_property_selection.html#a54c3fa48bab3ea3800035ac7fb15d1fc", null ],
+    [ "GetInformation", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_item_properties_1_1_item_property_selection.html#a219c877d4304658e159bd5542cffe87c", null ],
+    [ "ToString", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_item_properties_1_1_item_property_selection.html#a0917c9785056bb4704107ed769cb0cec", null ],
+    [ "CostTableID", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_item_properties_1_1_item_property_selection.html#a58acff3b8424ccf4431a0518217a33bd", null ],
+    [ "CostTableName", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_item_properties_1_1_item_property_selection.html#aa3ec59162801e6c9bd279f2c7a27daf1", null ],
+    [ "CostTableValue", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_item_properties_1_1_item_property_selection.html#a52846f541a7646ae4a3c66b97125c92d", null ],
+    [ "CostValueName", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_item_properties_1_1_item_property_selection.html#abac9677b950b56faec9f7374de058cfa", null ],
+    [ "HasCostTable", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_item_properties_1_1_item_property_selection.html#a87c0e6802a3a121b701dbdc588019548", null ],
+    [ "HasParam1", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_item_properties_1_1_item_property_selection.html#abbc01ea5a80478a06b320c989826fe88", null ],
+    [ "HasParam2", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_item_properties_1_1_item_property_selection.html#a0efb9f2fd24f011e124141782e2bb946", null ],
+    [ "HasProperty", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_item_properties_1_1_item_property_selection.html#ac4daf11efa7b079d457042c805e47943", null ],
+    [ "HasUpgrade", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_item_properties_1_1_item_property_selection.html#a2514422916b781ce26bc1735148d38c5", null ],
+    [ "Param1ID", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_item_properties_1_1_item_property_selection.html#ac03620e0fa8f593fe10a3e0ee55af138", null ],
+    [ "Param1Name", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_item_properties_1_1_item_property_selection.html#afd3abfaed7a394f219ba85ff72d3b2ca", null ],
+    [ "Param1Value", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_item_properties_1_1_item_property_selection.html#adc1b9ec599978fa8366d44a4a8508546", null ],
+    [ "Param2ID", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_item_properties_1_1_item_property_selection.html#ac8bffbb6737991e653917fe670198235", null ],
+    [ "Param2Name", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_item_properties_1_1_item_property_selection.html#afef68b1732f1415acf53bce7f3663a62", null ],
+    [ "Param2Value", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_item_properties_1_1_item_property_selection.html#a6dee70cdb7b69f2d365c0542df58c356", null ],
+    [ "PropertyID", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_item_properties_1_1_item_property_selection.html#a3137d9054b3982341494bd35465f33c6", null ],
+    [ "PropertyName", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_item_properties_1_1_item_property_selection.html#af54572375bd85bcdaa56b32810a15d60", null ],
+    [ "SubtypeID", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_item_properties_1_1_item_property_selection.html#a5283ea7ea04307c1e7d02bd3db30abf5", null ],
+    [ "SubtypeName", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_item_properties_1_1_item_property_selection.html#a959f752cb2a45bf3d39c70d0f5c76217", null ],
+    [ "UpgradeID", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_item_properties_1_1_item_property_selection.html#a8fa1ee866c14c0ba1b236fbeaf24aca9", null ],
+    [ "UpgradeName", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_item_properties_1_1_item_property_selection.html#ad6ef59e5ce86853385fcba217f9b8cad", null ]
+];

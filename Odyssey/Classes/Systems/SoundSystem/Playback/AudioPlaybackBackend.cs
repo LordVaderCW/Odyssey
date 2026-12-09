@@ -3,6 +3,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Licensed under the GNU General Public License, version 3 only. See LICENSE.
 // Distributed without any warranty; see LICENSE for the full terms.
+// Backend dependency: FMOD Ex by Firelight Technologies, through the legacy
+// FMODCL.dll wrapper credited to Fred Tetra by the Odyssey maintainer.
+// The wrapper retains its (C) 2003-2005 TALII notice. See THIRD-PARTY-NOTICES.md
+// for binary identities and the distinction between these dependencies and this C# code.
 // Reference comments describe source-level operations. Missing contract details
 // are identified explicitly; consult Documentation for supported workflows.
 

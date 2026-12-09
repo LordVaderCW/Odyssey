@@ -3547,20 +3547,6 @@
         private System.Windows.Forms.ToolStripButton tsbRefreshExplorer;
 
         private System.Windows.Forms.TreeView tvwArea;
-        private System.Windows.Forms.TreeNode trnArea;
-        private System.Windows.Forms.TreeNode trnConfiguration;
-        private System.Windows.Forms.TreeNode trnRooms;
-        private System.Windows.Forms.TreeNode trnCreatures;
-        private System.Windows.Forms.TreeNode trnDoors;
-        private System.Windows.Forms.TreeNode trnPlaceables;
-        private System.Windows.Forms.TreeNode trnTriggers;
-        private System.Windows.Forms.TreeNode trnEncounters;
-        private System.Windows.Forms.TreeNode trnWaypoints;
-        private System.Windows.Forms.TreeNode trnSounds;
-        private System.Windows.Forms.TreeNode trnStores;
-        private System.Windows.Forms.TreeNode trnCameras;
-        private System.Windows.Forms.TreeNode trnPathfinding;
-        private System.Windows.Forms.TreeNode trnWalkmeshes;
 
         private System.Windows.Forms.TabControl tabArea;
         private System.Windows.Forms.TabPage tpgViewport;

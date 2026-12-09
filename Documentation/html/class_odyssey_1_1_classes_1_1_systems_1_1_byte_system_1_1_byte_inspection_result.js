@@ -1,0 +1,26 @@
+var class_odyssey_1_1_classes_1_1_systems_1_1_byte_system_1_1_byte_inspection_result =
+[
+    [ "ByteInspectionResult", "class_odyssey_1_1_classes_1_1_systems_1_1_byte_system_1_1_byte_inspection_result.html#ac822003733daee2559db92efd7df401e", null ],
+    [ "Classify", "class_odyssey_1_1_classes_1_1_systems_1_1_byte_system_1_1_byte_inspection_result.html#a5bcaedeff2d5f3f54475460a3a7006b0", null ],
+    [ "GetBytes", "class_odyssey_1_1_classes_1_1_systems_1_1_byte_system_1_1_byte_inspection_result.html#a3d752b7bec815ced182ac47b2e414922", null ],
+    [ "ToPrintableAscii", "class_odyssey_1_1_classes_1_1_systems_1_1_byte_system_1_1_byte_inspection_result.html#aa8cdac072ee02f038812a03433520a5b", null ],
+    [ "ToString", "class_odyssey_1_1_classes_1_1_systems_1_1_byte_system_1_1_byte_inspection_result.html#a945859565419c8b8975a09b217aeb4c4", null ],
+    [ "Ascii", "class_odyssey_1_1_classes_1_1_systems_1_1_byte_system_1_1_byte_inspection_result.html#ae193343ff93578c2e0699805bbdc7104", null ],
+    [ "AvailableBytes", "class_odyssey_1_1_classes_1_1_systems_1_1_byte_system_1_1_byte_inspection_result.html#ae45b445aa53ed7060bba74dee8b6e2f9", null ],
+    [ "Binary", "class_odyssey_1_1_classes_1_1_systems_1_1_byte_system_1_1_byte_inspection_result.html#ac712cdbe278d789142c523be982bbf72", null ],
+    [ "ByteOrder", "class_odyssey_1_1_classes_1_1_systems_1_1_byte_system_1_1_byte_inspection_result.html#aab1bf3a87c4b4b0f523b45fc2e9ca732", null ],
+    [ "Classification", "class_odyssey_1_1_classes_1_1_systems_1_1_byte_system_1_1_byte_inspection_result.html#a9dff092a615a4eb1d8773c841db11bba", null ],
+    [ "Double", "class_odyssey_1_1_classes_1_1_systems_1_1_byte_system_1_1_byte_inspection_result.html#a37d1bb984d200a2eec4824a8495c5b75", null ],
+    [ "Hex", "class_odyssey_1_1_classes_1_1_systems_1_1_byte_system_1_1_byte_inspection_result.html#a0362c189aabb2a3de25102fe7f966222", null ],
+    [ "Int16", "class_odyssey_1_1_classes_1_1_systems_1_1_byte_system_1_1_byte_inspection_result.html#aefb7593d89c2ccd3b68f3c6ef23aaca4", null ],
+    [ "Int32", "class_odyssey_1_1_classes_1_1_systems_1_1_byte_system_1_1_byte_inspection_result.html#af0cbef90002488b05c76d0f0cb3d2f1d", null ],
+    [ "Int64", "class_odyssey_1_1_classes_1_1_systems_1_1_byte_system_1_1_byte_inspection_result.html#a376092332b1c426003926e95a1dcf511", null ],
+    [ "Int8", "class_odyssey_1_1_classes_1_1_systems_1_1_byte_system_1_1_byte_inspection_result.html#ad1d6ad121a3003325d1178d2b4918b5a", null ],
+    [ "Offset", "class_odyssey_1_1_classes_1_1_systems_1_1_byte_system_1_1_byte_inspection_result.html#acdaf1e92a7100e493fa8e48b2e40b7f9", null ],
+    [ "OffsetHex", "class_odyssey_1_1_classes_1_1_systems_1_1_byte_system_1_1_byte_inspection_result.html#ab45a640f3da262e57176cf528a84e8e7", null ],
+    [ "Single", "class_odyssey_1_1_classes_1_1_systems_1_1_byte_system_1_1_byte_inspection_result.html#a62316cd714cdc3253b27d54662ff0256", null ],
+    [ "UInt16", "class_odyssey_1_1_classes_1_1_systems_1_1_byte_system_1_1_byte_inspection_result.html#ad7012a532e2a2df791a65e38ed502039", null ],
+    [ "UInt32", "class_odyssey_1_1_classes_1_1_systems_1_1_byte_system_1_1_byte_inspection_result.html#a93fc8cca5954934a6e61c2e7ec4d99b7", null ],
+    [ "UInt64", "class_odyssey_1_1_classes_1_1_systems_1_1_byte_system_1_1_byte_inspection_result.html#a2f3a5cb9f09d554a2335fc9263c1bd80", null ],
+    [ "UInt8", "class_odyssey_1_1_classes_1_1_systems_1_1_byte_system_1_1_byte_inspection_result.html#a691e02dea817774055755bd1f988687b", null ]
+];

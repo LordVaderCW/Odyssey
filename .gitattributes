@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Published offline documentation: stable line endings and collapsed generated diffs.
+Documentation/html/** text=auto eol=lf linguist-generated=true

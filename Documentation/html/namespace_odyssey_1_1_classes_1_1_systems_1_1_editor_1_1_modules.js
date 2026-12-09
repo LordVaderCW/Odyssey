@@ -1,0 +1,57 @@
+var namespace_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules =
+[
+    [ "AreaDocument", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_area_document.html", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_area_document" ],
+    [ "AreaInstance", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_area_instance.html", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_area_instance" ],
+    [ "AreaInstances", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_area_instances.html", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_area_instances" ],
+    [ "AreaLayout", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_area_layout.html", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_area_layout" ],
+    [ "AreaLayoutRoom", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_area_layout_room.html", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_area_layout_room" ],
+    [ "AreaPathConnection", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_area_path_connection.html", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_area_path_connection" ],
+    [ "AreaPathGraph", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_area_path_graph.html", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_area_path_graph" ],
+    [ "AreaPathPoint", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_area_path_point.html", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_area_path_point" ],
+    [ "AreaVisibility", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_area_visibility.html", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_area_visibility" ],
+    [ "AreaWalkmesh", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_area_walkmesh.html", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_area_walkmesh" ],
+    [ "clsModuleEditorMissingItemSelector", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1cls_module_editor_missing_item_selector.html", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1cls_module_editor_missing_item_selector" ],
+    [ "clsModuleEditorOptions", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1cls_module_editor_options.html", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1cls_module_editor_options" ],
+    [ "clsModuleItemBaseEditor", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1cls_module_item_base_editor.html", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1cls_module_item_base_editor" ],
+    [ "clsModuleOrientation", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1cls_module_orientation.html", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1cls_module_orientation" ],
+    [ "ModuleBuildArtifact", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_module_build_artifact.html", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_module_build_artifact" ],
+    [ "ModuleBuildOptions", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_module_build_options.html", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_module_build_options" ],
+    [ "ModuleBuildResult", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_module_build_result.html", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_module_build_result" ],
+    [ "ModuleBuildService", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_module_build_service.html", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_module_build_service" ],
+    [ "ModuleDependency", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_module_dependency.html", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_module_dependency" ],
+    [ "ModuleDeploymentPlan", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_module_deployment_plan.html", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_module_deployment_plan" ],
+    [ "ModuleDeploymentService", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_module_deployment_service.html", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_module_deployment_service" ],
+    [ "ModuleDocument", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_module_document.html", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_module_document" ],
+    [ "ModuleEditorProjectOptions", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_module_editor_project_options.html", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_module_editor_project_options" ],
+    [ "ModuleEditorProjectSettings", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_module_editor_project_settings.html", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_module_editor_project_settings" ],
+    [ "ModuleResourceResolver", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_module_resource_resolver.html", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules_1_1_module_resource_resolver" ],
+    [ "AreaObjectKind", "namespace_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules.html#ad0a69495879c2e4c31bac7d2c7ec0f5b", [
+      [ "Creature", "namespace_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules.html#ad0a69495879c2e4c31bac7d2c7ec0f5ba35a88e03e6699907873597f5549e0b7a", null ],
+      [ "Door", "namespace_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules.html#ad0a69495879c2e4c31bac7d2c7ec0f5baf44e14d49cd011d1e873d9fe0c4624f1", null ],
+      [ "Placeable", "namespace_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules.html#ad0a69495879c2e4c31bac7d2c7ec0f5baa50f608ef5645892d28af24caed571f9", null ],
+      [ "Merchant", "namespace_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules.html#ad0a69495879c2e4c31bac7d2c7ec0f5ba896890bfb700eac98300d639ca970f2b", null ],
+      [ "Trigger", "namespace_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules.html#ad0a69495879c2e4c31bac7d2c7ec0f5baf698f67f5666aff10729d8a1cb1c14d2", null ],
+      [ "Waypoint", "namespace_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules.html#ad0a69495879c2e4c31bac7d2c7ec0f5ba21c0c263ee08d68e9824f0dbadeb0cda", null ],
+      [ "Encounter", "namespace_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules.html#ad0a69495879c2e4c31bac7d2c7ec0f5bad1e9f9f891de8f9a655739a01fbf68f0", null ],
+      [ "Sound", "namespace_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules.html#ad0a69495879c2e4c31bac7d2c7ec0f5ba9d07e0e08af7f96cf45be0112b9ccfbe", null ],
+      [ "Camera", "namespace_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules.html#ad0a69495879c2e4c31bac7d2c7ec0f5ba967d35e40f3f95b1f538bd248640bf3b", null ]
+    ] ],
+    [ "ModuleItemSource", "namespace_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules.html#af0348e0acae060fd85106e259a14f666", [
+      [ "None", "namespace_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules.html#af0348e0acae060fd85106e259a14f666a6adf97f83acf6453d4a6a4b1070f3754", null ],
+      [ "UserPalette", "namespace_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules.html#af0348e0acae060fd85106e259a14f666a3676e48cf338be268b261626bd57c813", null ],
+      [ "GlobalTemplates", "namespace_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules.html#af0348e0acae060fd85106e259a14f666a955ff3640856ec12970a96331cd6ac7d", null ],
+      [ "TemplatesBif", "namespace_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules.html#af0348e0acae060fd85106e259a14f666a0bd932dc625955c4327eafcdd536e559", null ]
+    ] ],
+    [ "ModuleItemType", "namespace_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules.html#a695b9a09622114816741ff424b0322fc", [
+      [ "Undefined", "namespace_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules.html#a695b9a09622114816741ff424b0322fcaec0fc0100c4fc1ce4eea230c3dc10360", null ],
+      [ "Camera", "namespace_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules.html#a695b9a09622114816741ff424b0322fca967d35e40f3f95b1f538bd248640bf3b", null ],
+      [ "Creature", "namespace_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules.html#a695b9a09622114816741ff424b0322fca35a88e03e6699907873597f5549e0b7a", null ],
+      [ "Trigger", "namespace_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules.html#a695b9a09622114816741ff424b0322fcaf698f67f5666aff10729d8a1cb1c14d2", null ],
+      [ "Sound", "namespace_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules.html#a695b9a09622114816741ff424b0322fca9d07e0e08af7f96cf45be0112b9ccfbe", null ],
+      [ "Encounter", "namespace_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules.html#a695b9a09622114816741ff424b0322fcad1e9f9f891de8f9a655739a01fbf68f0", null ],
+      [ "Door", "namespace_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules.html#a695b9a09622114816741ff424b0322fcaf44e14d49cd011d1e873d9fe0c4624f1", null ],
+      [ "Placeable", "namespace_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules.html#a695b9a09622114816741ff424b0322fcaa50f608ef5645892d28af24caed571f9", null ],
+      [ "Merchant", "namespace_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules.html#a695b9a09622114816741ff424b0322fca896890bfb700eac98300d639ca970f2b", null ],
+      [ "Waypoint", "namespace_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_modules.html#a695b9a09622114816741ff424b0322fca21c0c263ee08d68e9824f0dbadeb0cda", null ]
+    ] ]
+];

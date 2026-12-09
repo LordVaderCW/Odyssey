@@ -10,22 +10,19 @@ editors under `Odyssey.Classes.Systems.Editor.<Subsystem>`; see the
 [namespace migration table](Documentation/guides/architecture.md#namespace-organization-and-migration)
 when updating consumers of older binaries.
 
-- [Developer documentation](Documentation/index.md)
+- [Offline SDK reference](Documentation/html/index.html)
+- [Developer guides](Documentation/index.md)
 - [Getting started](Documentation/guides/getting-started.md)
 - [Terminal guide](OdysseyDeveloperTerminal/README.md)
 - [Unreal plugin guide](Unreal/OdysseySDK/README.md)
 - [Licence](LICENSE) and [third-party notices](THIRD-PARTY-NOTICES.md)
 
-Generate searchable Doxygen HTML documentation from source:
-
-```powershell
-.\Build-Documentation.ps1
-```
-
-Open `Documentation/_doxygen/html/index.html`, or add `-Open` to the command.
-The build restores a checksum-verified portable Doxygen 1.18.0 when needed.
-See [documentation maintenance](Documentation/guides/documentation.md).
-This pipeline parses C# and native adapter source; it does not build SDK binaries.
+The searchable HTML documentation is pre-generated and included in this repository.
+After cloning or downloading the repository, open `Documentation/html/index.html`
+in a browser. Keep the entire `Documentation/html` directory together: its search,
+navigation, styles and source reference work offline without installing tools,
+building the SDK or starting a web server. Desktop builds also include this directory
+beside the application. See [using the documentation](Documentation/guides/documentation.md).
 
 Copyright © 2026 LordVaderCW. GNU GPL version 3 only; retained third-party notices
 and explicitly recorded provenance gaps apply.

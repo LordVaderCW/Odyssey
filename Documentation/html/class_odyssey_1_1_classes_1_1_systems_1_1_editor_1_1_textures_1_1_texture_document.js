@@ -1,0 +1,25 @@
+var class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_textures_1_1_texture_document =
+[
+    [ "AcceptContainerSave", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_textures_1_1_texture_document.html#aa533cff2d2abc118d1790fb4989b8743", null ],
+    [ "Apply", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_textures_1_1_texture_document.html#ac41d9e8c31b9c4f25cf66caae200ae32", null ],
+    [ "Companions", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_textures_1_1_texture_document.html#ab31b85277ad3c3cf7313eb40d86d5017", null ],
+    [ "Create", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_textures_1_1_texture_document.html#a77eb40a34fade0e53fd55ef92d101c4b", null ],
+    [ "GetTxiBytes", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_textures_1_1_texture_document.html#a8826c50eded0a507cdf36b526bcad099", null ],
+    [ "Load", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_textures_1_1_texture_document.html#ab111721dab93feebc3a0fa50605d28a1", null ],
+    [ "LoadFile", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_textures_1_1_texture_document.html#a5884035e6dde0cda622daefe3fdd3b84", null ],
+    [ "Read", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_textures_1_1_texture_document.html#af5c8876d1cc862cfc1af1ba3853e7e8b", null ],
+    [ "Redo", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_textures_1_1_texture_document.html#a1205ae2aa48f95539e9bf357f2126aff", null ],
+    [ "Save", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_textures_1_1_texture_document.html#a9f452bf07df6e53f1f369b4ffa54d154", null ],
+    [ "SelectGame", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_textures_1_1_texture_document.html#a6daa7dd139572f6de474d1839dc2b3ff", null ],
+    [ "Serialize", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_textures_1_1_texture_document.html#ad3570a0c1efad8673197310e8f7675c3", null ],
+    [ "Undo", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_textures_1_1_texture_document.html#a8c7f50e467c79f0c8edb80419f0e796c", null ],
+    [ "Validate", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_textures_1_1_texture_document.html#a5ae2dd66e3cd5c279b2d55913fe1fdc7", null ],
+    [ "CanRedo", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_textures_1_1_texture_document.html#a2c12bc512571739040a7b55e63d499eb", null ],
+    [ "CanUndo", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_textures_1_1_texture_document.html#ab591fc9c0c9920efed46b960fef00f8b", null ],
+    [ "Format", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_textures_1_1_texture_document.html#aa1f38fb33e672dd03ca04123060c9cde", null ],
+    [ "GameIndex", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_textures_1_1_texture_document.html#a34b6036bcd087544a1bfffb14a7d868b", null ],
+    [ "HasChanges", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_textures_1_1_texture_document.html#a8fd44836a89c30a622eec4fa6e2cd043", null ],
+    [ "IsReadOnly", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_textures_1_1_texture_document.html#a3d578e7074f5a123b6f6c655cf8da21f", null ],
+    [ "Name", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_textures_1_1_texture_document.html#a503d5758b7a12bae8bc87e3b38b2316b", null ],
+    [ "SourcePath", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_textures_1_1_texture_document.html#a2faa10f74e384b617655adcb6f3114aa", null ]
+];

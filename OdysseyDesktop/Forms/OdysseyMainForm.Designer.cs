@@ -38,6 +38,7 @@ namespace OdysseyDesktop
             System.Windows.Forms.TreeNode treeNode7 = new System.Windows.Forms.TreeNode("Textures");
             System.Windows.Forms.TreeNode treeNode8 = new System.Windows.Forms.TreeNode("Dialog.tlk");
             System.Windows.Forms.TreeNode treeNode9 = new System.Windows.Forms.TreeNode("Save Games");
+            System.Windows.Forms.TreeNode treeNode11 = new System.Windows.Forms.TreeNode("SDK Assets");
             System.Windows.Forms.TreeNode treeNode10 = new System.Windows.Forms.TreeNode("Odyssey Resources", new System.Windows.Forms.TreeNode[] {
             treeNode1,
             treeNode2,
@@ -47,7 +48,8 @@ namespace OdysseyDesktop
             treeNode6,
             treeNode7,
             treeNode8,
-            treeNode9});
+            treeNode9,
+            treeNode11});
             this.mnuMain = new System.Windows.Forms.MenuStrip();
             this.mnuFile = new System.Windows.Forms.ToolStripMenuItem();
             this.mnuFileNewProject = new System.Windows.Forms.ToolStripMenuItem();
@@ -1032,6 +1034,8 @@ namespace OdysseyDesktop
             treeNode8.Text = "Dialog.tlk";
             treeNode9.Name = "nodSaveGames";
             treeNode9.Text = "Save Games";
+            treeNode11.Name = "nodSDKAssets";
+            treeNode11.Text = "SDK Assets";
             treeNode10.Name = "nodRoot";
             treeNode10.Text = "Odyssey Resources";
             this.tvwResources.Nodes.AddRange(new System.Windows.Forms.TreeNode[] {

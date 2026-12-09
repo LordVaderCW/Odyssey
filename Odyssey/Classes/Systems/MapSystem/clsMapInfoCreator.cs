@@ -3,6 +3,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Licensed under the GNU General Public License, version 3 only. See LICENSE.
 // Distributed without any warranty; see LICENSE for the full terms.
+// Retained KotOR Tool map assembly/calibration credits: Fred Tetra, T7Nowhere,
+// and Gsccc. The Odyssey notice covers Odyssey contributions, not their map data.
+// See THIRD-PARTY-NOTICES.md and Documentation/guides/legacy-attribution.md.
 // Reference comments describe source-level operations. Missing contract details
 // are identified explicitly; consult Documentation for supported workflows.
 

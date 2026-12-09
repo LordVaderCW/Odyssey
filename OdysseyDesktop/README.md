@@ -465,7 +465,10 @@ local guide root through DocumentationCatalog. Search, navigation, bookmarks,
 clipboard, text/RTF export and print preview use captured content. Six examples
 cover the SDK documentation APIs. Scans/searches are bounded, links cannot escape
 local roots, and XML bookmarks reject stale overwrites. The viewer displays source
-markup; browser links are explicit actions. Desktop builds package the guides.
+markup; browser links are explicit actions. Desktop builds package the guides and
+the pre-generated HTML reference. Open `Documentation/html/index.html` beside the
+application in a browser for the searchable offline API and source reference;
+no documentation generator or web server is needed.
 DocumentationFormIntegration verifies 53 assertions on each architecture, including
 actual bundled files and print pagination rendered to memory without printer jobs.
 
@@ -512,3 +515,19 @@ Final checks passed: solution Debug/Release x86/x64; About 40, GitHub 59, SDK Re
 48 and Main 50 assertions each architecture; existing SDK 322 each; compatibility 4.
 Earlier sections in the integration tracker retain each editor/tool's workflow tests.
 Test source files are locally available in Tests but excluded by the existing .gitignore.
+
+
+### Resource Explorer hierarchy
+
+The main explorer retains the designer's Odyssey Resources root and source categories,
+plus SDK Assets. Expand category, folder/archive, and resource type to reach the actual
+SDK resource. Containers remain selectable for opening/export. Leaves load into the
+tree on expansion; small searches reveal matching paths automatically. Indexing includes
+configured saves, RIM/lip modules and the canonical Game/K1-or-K2 asset tree. Category
+counts include both container files and archive entries; they are not installed-mod counts.
+Textures lists loose files in the configured texture directory; texture-pack ERFs appear
+under ERF Archives, and their packed textures remain within archive/type branches.
+
+The hierarchy follow-up passed 29 focused assertions on each architecture and a read-only
+K2 check indexing 69,330 resources. The 40 obsolete Area/Module/Script designer field
+warnings were removed; all four solution rebuilds are clean without warning suppression.

@@ -1,121 +1,69 @@
-# Build and maintain the documentation
+# Using the pre-generated documentation
 
-## Toolchain
+The repository includes the complete searchable reference in
+`Documentation/html`. Open `Documentation/html/index.html` in a browser after
+cloning or downloading the repository. Desktop builds include the same directory
+beside the application. There is no documentation generation step for users and
+no requirement for Visual Studio, Doxygen, a package download or a web server to
+read the HTML.
 
-The site uses [Doxygen](https://www.doxygen.nl/), pinned to the official portable
-Windows x64 release **1.18.0**. `Documentation/Doxyfile` defines the source inputs,
-HTML/XML output, search, source browser and Unreal macro handling.
-`DoxygenLayout.xml` defines navigation; `Styles/odyssey.css` supplies Odyssey's
-typography and spacing. The site includes a light/dark mode switch.
+Keep the entire `html` directory together when copying or distributing it. Its
+pages, search index, scripts, images and styles are local files; opening just a
+copied `index.html` without those companion files will not provide a working
+reference. External project and attribution links require an internet connection.
 
-From the solution root, with VS2022 installed for the source-comment audit:
+## Finding an API or example
 
-```powershell
-.\Build-Documentation.ps1
-.\Build-Documentation.ps1 -SkipRestore -Open
-```
+- Start with the [developer guide](index.md) for initialization, game selection,
+  resource access and editing workflows.
+- Use the search box to find a type or member by name, such as
+  `clsResourceManager` or `FunctionLibrary`.
+- Browse **API reference**, **Namespaces** or **SDK areas** to explore related
+  operations. **Source browser** shows the source used for this snapshot.
+- The compiled `Odyssey.Examples.FunctionLibrary` reference includes example
+  methods. Review their paths and any file writes before running an example.
+- Use the light/dark switch to change the reference's appearance.
 
-The first run downloads Doxygen into the ignored `.tools/doxygen/1.18.0` directory
-and checks its ZIP against the SHA-256 published on the official download page.
-It does not install globally or change PATH. Later runs use the cached tool;
-`-SkipRestore` prohibits downloading. To use your own installation:
-
-```powershell
-.\Build-Documentation.ps1 -DoxygenPath 'C:\Program Files\doxygen\bin\doxygen.exe' -Open
-```
-
-The generated entry point is `Documentation/_doxygen/html/index.html`. Open it
-directly in a browser, including its local search and navigation. XML reference
-data is under `_doxygen/xml`, and `OdysseySDK.tag` supports cross-project linking.
-No web server, Python, Node.js or .NET tool package is required to generate HTML.
-The optional Roslyn coverage audit uses VS2022's C# script runner.
-
-The build script checks comments and invokes Doxygen directly on source. It does
-**not** compile the SDK or Unreal plugin, restore project dependencies, or run
-examples. Native adapter macros are expanded only for documentation. Doxygen's
-own warnings are saved to `Documentation/_reports/doxygen-warnings.log` and fail
-the documentation build. The public SDK and examples remain unchanged at runtime.
+The readable Markdown guides are also included in `Documentation/guides` for
+repository browsing and the Desktop documentation viewer. The HTML snapshot
+contains the full generated API and source reference. Desktop builds copy the
+published files; they do not regenerate the site.
 
 ## IDE XML documentation
 
-The SDK, terminal and managed client projects emit their companion XML
-documentation when you build them normally. Distribute the XML next to the
-matching assembly to make its reference comments available to IDE consumers.
-Do not pair an old DLL with XML generated from a different source revision.
+SDK binary distributions should retain the companion XML documentation next to
+the matching assembly. Visual Studio uses these comments for API help. The SDK,
+terminal and managed client projects emit this XML during their normal builds;
+reading the HTML reference requires neither the binaries nor a build.
 
-Doxygen reads the same XML-style comments directly from C# source; no prebuilt
-assembly or companion XML file is required for site generation. Keep these
-comments for Visual Studio consumers as well as Doxygen. Generated `_doxygen`
-output and coverage reports are ignored by Git. Edit source comments or guide
-Markdown; do not hand-edit generated reference pages. The previous DocFX
-configuration has been replaced; `_site` and `api/*.yml` are obsolete output from
-that earlier generator and are not used by this pipeline.
+Use documentation from the same release as your SDK. Older binaries can have
+different namespaces or members; see the
+[namespace migration table](architecture.md#namespace-organization-and-migration).
 
 ## Coverage and known gaps
 
-The documentation pass adds XML summaries to active C# type/member declarations,
-including private implementation members and the compiled examples. Callable
-members receive parameter and return tags. Existing documentation is retained
-and core entry points have more detailed usage contracts. File headers identify
-copyright and licence information; unknown third-party provenance is explicit.
+The reference includes the C# SDK, compiled examples, terminal session API,
+optional .NET 8 managed client and native Unreal adapter. Framework and Unreal
+Engine implementation sources and build output are excluded.
 
-Broad reference coverage is not the same as a fully reviewed behavioural
-specification. Source-derived descriptions identify operations and signatures;
-some legacy overloads still explicitly say that return conditions or stream
-ownership are **not yet documented**. Units, boundary values, threading and
-side effects should only be promised after inspection and verification. The
-guides document supported workflows and material distinctions across hosts.
+For this snapshot, the source-comment audit on 9 December 2026 inspected 384 C#
+files and 17,751 declarations. It found 3,011 missing or invalid documentation
+tags and 2,221 explicitly marked contract gaps. This is a published reference to
+the current source, not a claim that every member has complete documentation.
 
-Run the source-only check independently:
+Broad API coverage does not imply a fully reviewed behavioural specification.
+Some legacy overloads explicitly say that return conditions or stream ownership
+are **not yet documented**. These entries identify remaining contract gaps;
+they do not promise unrestricted inputs or an absence of side effects. The
+guides explain supported workflows and important differences between hosts.
 
-```powershell
-.\Documentation\Tools\Test-Documentation.ps1
-```
+The .NET 8 client's positional `OdysseyResult` record is shown through a labelled
+documentation projection because Doxygen 1.18 does not parse that declaration
+directly. Its constructor, positional properties and explicitly declared members
+are included; compiler-generated equality, deconstruction and cloning members
+are not enumerated. This projection does not change the SDK source or behaviour.
 
-It reports coverage and invalid/missing tags in `Documentation/_reports/coverage.txt`
-and lists marked gaps in `contract-gaps.tsv`. It does not execute examples or
-regression tests. Native adapter comments, script comments and top-level terminal
-snippets are outside the C# member count. Doxygen also documents the native Unreal
-adapter, including its Blueprint action and subsystem APIs. External engine and
-framework implementation sources are not bundled into this reference. Test
-runners, copied binaries and generated build directories are excluded as inputs.
-
-Doxygen 1.18 does not recognize the .NET 8 client's positional `OdysseyResult`
-record. A narrowly scoped input filter derives a labelled class-shaped projection
-from its actual signature and comments. The reference includes its constructor,
-positional properties and explicitly declared members; compiler-generated record
-equality, deconstruction and cloning members are not enumerated. The source
-browser labels this projection. No source file or SDK behaviour is changed.
-
-To run Doxygen independently of the optional Roslyn audit, use the solution root
-as the working directory and run `doxygen Documentation/Doxyfile`. You can also
-open `Documentation/Doxyfile` in Doxywizard and set its working directory to the
-solution root. Graphviz is optional; built-in class diagrams do not require it.
-
-## Comment standard for new code
-
-Write the caller's contract, not only a restatement of the member name:
-
-```csharp
-/// <summary>Reads a resource from the selected game's KEY/BIF catalogue.</summary>
-/// <param name="gameIndex">0 for KotOR; 1 for KotOR II.</param>
-/// <param name="resRef">The resource reference without a directory or extension.</param>
-/// <returns>The resource bytes, or null when no matching resource exists.</returns>
-/// <remarks>Does not write game files. Retain the manager to reuse its catalogue cache.</remarks>
-```
-
-For each applicable member, document parameter units/ranges/null handling,
-return meaning and absence behaviour, ownership and disposal, writes/overwrite
-policy, exceptions, cancellation/progress and threading. Use `<paramref>`, valid
-`<see cref>` references and `<example>` where useful. Escape XML special characters.
-Record a missing contract explicitly rather than guessing it.
-
-Use a normal comment for local functions and statement snippets, and `/** ... */`
-Doxygen comments for native adapter functions. Doxygen supports the existing
-`summary`, `param`, `returns`, `remarks` and `exception` tags. When a literal
-backslash appears inside an XML documentation comment, encode it as `&#92;` to
-avoid interpreting it as a Doxygen command. Keep example paths illustrative and clearly
-identify examples that save files or start processes. Preserve third-party headers.
-
-The guide and reference generation were checked independently of the SDK's
-Debug/Release builds, which remain for the project owner to verify.
+Copyright and third-party notices are retained in the reference. See
+[licensing and attribution](licensing.md) for the applicable records and remaining
+provenance gaps. Maintainers refresh the published snapshot when APIs or guides
+change; users receive the generated result in the repository and Desktop build.

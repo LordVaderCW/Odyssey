@@ -1,0 +1,28 @@
+var class_odyssey_1_1_classes_1_1_systems_1_1_file_formats_1_1_e_r_f_key_entry =
+[
+    [ "ERFKeyEntry", "class_odyssey_1_1_classes_1_1_systems_1_1_file_formats_1_1_e_r_f_key_entry.html#a59342abc2dc2dc7797bffea1a75e384f", null ],
+    [ "ERFKeyEntry", "class_odyssey_1_1_classes_1_1_systems_1_1_file_formats_1_1_e_r_f_key_entry.html#a5c203c50f604a84781bddbbfbf01a058", null ],
+    [ "IsWithinArchive", "class_odyssey_1_1_classes_1_1_systems_1_1_file_formats_1_1_e_r_f_key_entry.html#a17d476deacf54282b36cf027a72fb9bd", null ],
+    [ "ToString", "class_odyssey_1_1_classes_1_1_systems_1_1_file_formats_1_1_e_r_f_key_entry.html#a2fc9301637e69ee6b9fd395a421d965c", null ],
+    [ "_Index", "class_odyssey_1_1_classes_1_1_systems_1_1_file_formats_1_1_e_r_f_key_entry.html#a670cd061d9a6b57a15c8bf3c2baf0ccc", null ],
+    [ "_Length", "class_odyssey_1_1_classes_1_1_systems_1_1_file_formats_1_1_e_r_f_key_entry.html#aa20fbf5628e510815ce42b016a8de846", null ],
+    [ "_Offset", "class_odyssey_1_1_classes_1_1_systems_1_1_file_formats_1_1_e_r_f_key_entry.html#ac70b296d6c26687acf404fc278adf20f", null ],
+    [ "_ResourceID", "class_odyssey_1_1_classes_1_1_systems_1_1_file_formats_1_1_e_r_f_key_entry.html#a8b8befaeecaf8663616f8b381c5c48ec", null ],
+    [ "_ResourceName", "class_odyssey_1_1_classes_1_1_systems_1_1_file_formats_1_1_e_r_f_key_entry.html#ae40b9725a02cff6c19f22f398c19eb87", null ],
+    [ "_ResType", "class_odyssey_1_1_classes_1_1_systems_1_1_file_formats_1_1_e_r_f_key_entry.html#adccb73332f5f0aa82121f7f8becda53e", null ],
+    [ "_ResTypeStr", "class_odyssey_1_1_classes_1_1_systems_1_1_file_formats_1_1_e_r_f_key_entry.html#a3851d40be58c7c8df42459621f59b5e0", null ],
+    [ "KeyEntrySize", "class_odyssey_1_1_classes_1_1_systems_1_1_file_formats_1_1_e_r_f_key_entry.html#aae689aa04bf7bdd79cb02f474a82d2a9", null ],
+    [ "ResourceEntrySize", "class_odyssey_1_1_classes_1_1_systems_1_1_file_formats_1_1_e_r_f_key_entry.html#aaf5d47e83f43d8786dad33b21272db82", null ],
+    [ "ResRefSize", "class_odyssey_1_1_classes_1_1_systems_1_1_file_formats_1_1_e_r_f_key_entry.html#a956b6d18f3ff17d31f065677e8ad8a97", null ],
+    [ "DataLength", "class_odyssey_1_1_classes_1_1_systems_1_1_file_formats_1_1_e_r_f_key_entry.html#a746f1d9ad15a42fc3570c0c3795e6076", null ],
+    [ "DataOffset", "class_odyssey_1_1_classes_1_1_systems_1_1_file_formats_1_1_e_r_f_key_entry.html#a0b8364c506c93c8467f972fcc63455a6", null ],
+    [ "EndOffset", "class_odyssey_1_1_classes_1_1_systems_1_1_file_formats_1_1_e_r_f_key_entry.html#ab1e1f70ff8e47c84d05e0fe9fbfd15cf", null ],
+    [ "Extension", "class_odyssey_1_1_classes_1_1_systems_1_1_file_formats_1_1_e_r_f_key_entry.html#a6d051d65fbbb677d4ed24a32949c66d3", null ],
+    [ "Filename", "class_odyssey_1_1_classes_1_1_systems_1_1_file_formats_1_1_e_r_f_key_entry.html#a5f52b75000c72f2db129d2c1ec79d128", null ],
+    [ "Index", "class_odyssey_1_1_classes_1_1_systems_1_1_file_formats_1_1_e_r_f_key_entry.html#af749a77ddbd032c5e2dacb24e7818719", null ],
+    [ "IsEmpty", "class_odyssey_1_1_classes_1_1_systems_1_1_file_formats_1_1_e_r_f_key_entry.html#a6a3064d28d0e8834dbe2a854b0b3d670", null ],
+    [ "IsKnownResourceType", "class_odyssey_1_1_classes_1_1_systems_1_1_file_formats_1_1_e_r_f_key_entry.html#a8fb228d07933b4855a5d7a56c6fc9c3e", null ],
+    [ "ResourceID", "class_odyssey_1_1_classes_1_1_systems_1_1_file_formats_1_1_e_r_f_key_entry.html#aba14f11e48131b7311d4fcaecc9dd9c0", null ],
+    [ "ResourceName", "class_odyssey_1_1_classes_1_1_systems_1_1_file_formats_1_1_e_r_f_key_entry.html#ad0af8af93462e95b5cd7b37febff41d5", null ],
+    [ "ResourceTypeID", "class_odyssey_1_1_classes_1_1_systems_1_1_file_formats_1_1_e_r_f_key_entry.html#a8a6972a291a870aed3f15e7635c126b2", null ]
+];
