@@ -123,6 +123,261 @@ namespace Odyssey.Examples
     /// </summary>
     public static class FunctionLibrary
     {
+        #region Desktop Host Services
+
+        /// <summary>Edits one dialogue localization without changing other languages, unknown fields or graph relationships.</summary>
+        public static void EditDialogueTextCopy(string input, string output, int gameIndex, bool entry, int nodeIndex, int stringRef, int languageId, int gender, string text)
+        {
+            using (var document = Odyssey.Classes.Systems.Editor.GFF.GffDocument.LoadFile(input, gameIndex, false))
+            {
+                document.Apply(g => Odyssey.Classes.Systems.Editor.Dialogue.DialogueGraph.SetText(g, Odyssey.Classes.Systems.Editor.Dialogue.DialogueGraph.Node(g, entry, nodeIndex), stringRef, languageId, gender, text));
+                document.Save(output, false);
+            }
+        }
+
+        /// <summary>Copies a complete reachable branch into a new dialogue, preserving shared/cyclic targets and remapping indices.</summary>
+        public static void CopyDialogueBranch(string input, string output, int gameIndex, int entryIndex)
+        {
+            var source = new clsGFF(System.IO.File.ReadAllBytes(input), gameIndex, false);
+            using (var document = Odyssey.Classes.Systems.Editor.Dialogue.DialogueGraph.Create(System.IO.Path.GetFileName(output), gameIndex))
+            {
+                document.Apply(g => { var root = Odyssey.Classes.Systems.Editor.Dialogue.DialogueGraph.CopyBranch(source, Odyssey.Classes.Systems.Editor.Dialogue.DialogueGraph.Node(source, true, entryIndex), g); Odyssey.Classes.Systems.Editor.Dialogue.DialogueGraph.AddLink(g, null, root, false); });
+                document.Save(output, false);
+            }
+        }
+
+        /// <summary>Traverses explicitly selected dialogue choices without running condition or action scripts.</summary>
+        public static string PreviewDialoguePath(byte[] resource, int gameIndex, params int[] choices)
+        {
+            var preview = new Odyssey.Classes.Systems.Editor.Dialogue.DialoguePreview(new clsGFF(resource, gameIndex, false));
+            var text = new System.Text.StringBuilder(); foreach (int choice in choices) { preview.Choose(choice); text.AppendLine(Odyssey.Classes.Systems.Editor.Dialogue.DialogueGraph.DisplayText(preview.Model, preview.Current, 0, 0, null)); } return text.ToString();
+        }
+
+        /// <summary>Reads audio duration through the Windows decoder without playing or modifying the resource; supports x86 and x64.</summary>
+        public static long ReadAudioDuration(string audioPath)
+        {
+            using (var playback = new Odyssey.Classes.Systems.SoundSystem.Playback.WindowsAudioPlaybackBackend())
+            { playback.Load(Odyssey.Classes.Systems.SoundSystem.Resources.clsSoundResource.FromFile(audioPath)); return playback.DurationMilliseconds; }
+        }
+
+        /// <summary>Resolves a sound using configured game paths and optional mod folders, without playing it.</summary>
+        public static Odyssey.Classes.Systems.SoundSystem.Resources.clsSoundResource ResolveIndexedModSound(OdysseyGameContext game, string modDirectory, string resRef)
+        {
+            var index = Odyssey.Classes.Systems.SoundSystem.Resources.SoundResourceIndex.Load(game, new[] { modDirectory }, System.Threading.CancellationToken.None);
+            foreach (string problem in index.Problems) Console.WriteLine(problem);
+            return index.Resolve(resRef);
+        }
+
+        /// <summary>Changes one TLK entry with transactional undo/redo, saving a separate file without replacing it.</summary>
+        public static void EditTalkTableCopy(string input, string output, int gameIndex, int stringRef, string text)
+        {
+            using (var document = Odyssey.Classes.Systems.Editor.Dialogue.TalkTableDocument.LoadFile(input, gameIndex, false))
+            { document.Apply(editor => editor.SetText(stringRef, text)); document.Undo(); document.Redo(); document.Save(output, false, false); }
+        }
+
+        /// <summary>Exports complete TLK metadata to UTF-8 XML while preserving StringRefs and localized text.</summary>
+        public static void ExportTalkTableXml(string input, string output, int gameIndex)
+        {
+            using (var document = Odyssey.Classes.Systems.Editor.Dialogue.TalkTableDocument.LoadFile(input, gameIndex, true))
+            {
+                var entries = Odyssey.Classes.Systems.Editor.Dialogue.TalkTableInterchange.Capture(document.Editor, null);
+                string xml = Odyssey.Classes.Systems.Editor.Dialogue.TalkTableInterchange.ToXml(entries);
+                ResourceFileWriter.Write(output, System.Text.Encoding.UTF8.GetBytes(xml), false, false);
+            }
+        }
+
+        /// <summary>Updates or explicitly appends imported TLK entries and saves a separate binary table.</summary>
+        public static void ImportTalkTableXmlCopy(string input, string xmlPath, string output, int gameIndex, bool append)
+        {
+            using (var document = Odyssey.Classes.Systems.Editor.Dialogue.TalkTableDocument.LoadFile(input, gameIndex, false))
+            {
+                var entries = Odyssey.Classes.Systems.Editor.Dialogue.TalkTableInterchange.FromXml(System.IO.File.ReadAllText(xmlPath), document.Editor.LanguageID);
+                Odyssey.Classes.Systems.Editor.Dialogue.TalkTableInterchange.Import(document, entries, append);
+                document.Save(output, false, false);
+            }
+        }
+
+        /// <summary>Finds confirmed localized-string references in a GFF resource without interpreting unrelated numeric fields.</summary>
+        public static System.Collections.ObjectModel.ReadOnlyCollection<Odyssey.Classes.Systems.Editor.GFF.GffSearchResult> FindGffTalkTableReferences(byte[] resource, int gameIndex, int stringRef)
+        {
+            return Odyssey.Classes.Systems.Editor.GFF.GffSearch.FindStringReference(new clsGFF(resource, gameIndex, false), stringRef);
+        }
+
+        /// <summary>Saves a GFF edit and creates a unique backup if its destination already exists.</summary>
+        public static string SaveGffWithBackup(Odyssey.Classes.Systems.Editor.GFF.GffDocument document, string destination)
+        {
+            return document.SaveWithBackup(destination, true, true);
+        }
+
+        /// <summary>Saves a table in an explicit representation and backs up an existing destination atomically.</summary>
+        public static string SaveTableWithBackup(TwoDaDocument document, string destination, TwoDaFormat format)
+        {
+            return document.SaveWithBackup(destination, format, true, true);
+        }
+
+        /// <summary>Imports extracted resource bytes into the canonical mod workspace and records their hash.</summary>
+        /// <remarks>Does not overwrite existing assets. The caller explicitly saves the updated manifest after any further imports.</remarks>
+        public static ModFile ImportModResourceBytes(ModWorkspace workspace, ModManifest manifest, byte[] data, string relativePath)
+        {
+            return workspace.ImportBytes(manifest, data, relativePath, "asset");
+        }
+
+        /// <summary>Edits one typed GFF field through a validated SDK transaction and saves a separate copy.</summary>
+        public static void EditGffCopy(string input, string output, int gameIndex, int structure, int field, string value)
+        {
+            using (var document = Odyssey.Classes.Systems.Editor.GFF.GffDocument.LoadFile(input, gameIndex, false))
+            {
+                document.Apply(model => {
+                    var target = model.GetStructureAt(structure).fields[field];
+                    target.value = Odyssey.Classes.Systems.Editor.GFF.GffValues.Parse(target.Type, value);
+                });
+                document.Save(output, false);
+            }
+        }
+
+        /// <summary>Exports every typed field and structure to SDK XML or JSON without changing the binary source.</summary>
+        public static void ExportGffInterchange(string input, string output, int gameIndex)
+        {
+            using (var document = Odyssey.Classes.Systems.Editor.GFF.GffDocument.LoadFile(input, gameIndex, true)) document.Export(output, false);
+        }
+
+        /// <summary>Imports SDK GFF XML/JSON and writes a separate binary resource, retaining explicit types and references.</summary>
+        public static void ImportGffInterchange(string input, string output, int gameIndex)
+        {
+            using (var document = Odyssey.Classes.Systems.Editor.GFF.GffDocument.LoadFile(input, gameIndex, false)) document.Save(output, false);
+        }
+
+        /// <summary>Searches labels, typed values and localized strings, including unreferenced structures.</summary>
+        public static System.Collections.ObjectModel.ReadOnlyCollection<Odyssey.Classes.Systems.Editor.GFF.GffSearchResult> FindGffFields(string input, int gameIndex, string text, bool matchCase)
+        {
+            using (var document = Odyssey.Classes.Systems.Editor.GFF.GffDocument.LoadFile(input, gameIndex, true))
+                return Odyssey.Classes.Systems.Editor.GFF.GffSearch.Find(document.Model, text, matchCase);
+        }
+
+        /// <summary>Duplicates a field and its referenced structures while retaining cycles and shared references inside the copy.</summary>
+        public static void DuplicateGffFieldCopy(string input, string output, int gameIndex, int structure, int field, string newLabel)
+        {
+            using (var document = Odyssey.Classes.Systems.Editor.GFF.GffDocument.LoadFile(input, gameIndex, false))
+            {
+                document.Apply(model => {
+                    var copy = Odyssey.Classes.Systems.Editor.GFF.GffValues.CloneField(model, model, model.GetStructureAt(structure).fields[field]);
+                    model.AddFieldToStructure(model.GetStructureAt(structure), newLabel, copy.Type, copy.value);
+                });
+                document.Save(output, false);
+            }
+        }
+
+        /// <summary>Loads a 2DA and performs a reversible SDK edit, writing a separate file without replacing it.</summary>
+        public static void EditTableCopy(string input, string output, int gameIndex, int row, string column, string value)
+        {
+            using (var document = TwoDaDocument.LoadFile(input, gameIndex, false))
+            {
+                document.Apply(editor => editor.SetCellValue(row, column, value));
+                document.Undo(); document.Redo();
+                document.Save(output, false);
+            }
+        }
+
+        /// <summary>Converts table data through SDK serializers without changing the input resource.</summary>
+        /// <remarks>Text/XML/JSON preserve table DEFAULT metadata; incompatible conversions throw before writing.</remarks>
+        public static void ExportTableCopy(string input, string output, TwoDaFormat format)
+        {
+            using (var document = TwoDaDocument.LoadFile(input, -1, true)) document.Export(output, format, false);
+        }
+
+        /// <summary>Compares table cells by physical row index and column name, without writing either resource.</summary>
+        public static System.Collections.ObjectModel.ReadOnlyCollection<TwoDaCell> CompareTables(string left, string right)
+        {
+            using (var first = TwoDaDocument.LoadFile(left, -1, true))
+            using (var second = TwoDaDocument.LoadFile(right, -1, true)) return first.Compare(second.Editor.Table);
+        }
+
+        /// <summary>Plans a new project in Game/K1-or-K2/type/author/name without writing anything.</summary>
+        /// <remarks>Enumerate ProjectTemplateService.GetTemplates() for IDs. Use the returned file list for a host preview.</remarks>
+        public static ProjectCreationPlan PlanModProject(string gameWorkspace, string templateId, int gameIndex, string author, string name)
+        {
+            return ProjectTemplateService.Plan(new ModWorkspace(gameWorkspace), templateId, gameIndex, author, name, true, true);
+        }
+
+        /// <summary>Creates a previewed project and source scaffold without replacing existing assets, project files or manifests.</summary>
+        /// <remarks>Hosts should apply their installation write-protection rules to plan.Files before calling this method.</remarks>
+        public static clsProjectManager CreateModProject(ProjectCreationPlan plan)
+        {
+            return ProjectTemplateService.Create(plan);
+        }
+
+        /// <summary>Loads a project and validates its optional manifest link without modifying either file.</summary>
+        public static clsProjectManager OpenModProject(string projectFile, bool readOnly = false)
+        {
+            var project = new clsProjectManager(projectFile, readOnly);
+            project.ResolveModWorkspace();
+            return project;
+        }
+
+        /// <summary>Finds installed games in known roots, Steam libraries and registered installation locations.</summary>
+        public static List<GameInstallationProfile> DiscoverGameInstallations(IEnumerable<string> knownDirectories)
+        {
+            return GameInstallationService.Discover(knownDirectories);
+        }
+
+        /// <summary>Registers a default installation with explicit BIF/module paths and persists it through SDK XML settings.</summary>
+        /// <remarks>This writes settingsPath only. It does not copy, install or modify game resources.</remarks>
+        public static GameInstallationProfile RegisterGameInstallation(string settingsPath, int gameIndex, string directory,
+            string dataDirectory, string modulesDirectory)
+        {
+            Options settings = File.Exists(settingsPath) ? UserSettings.LoadSettings(settingsPath) : new Options();
+            var profile = GameInstallationService.Create(gameIndex, directory);
+            profile.DataDirectory = dataDirectory; profile.ModulesDirectory = modulesDirectory; profile.IsDefault = true;
+            GameInstallationService.CheckConfiguration(profile);
+            if (settings.GameInstallations == null) settings.GameInstallations = new List<GameInstallationProfile>();
+            foreach (var other in settings.GameInstallations) if (other.GameVersion == gameIndex) other.IsDefault = false;
+            settings.GameInstallations.Add(profile);
+            if (gameIndex == 0) settings.defaultKotORLocation = profile.DirectoryPath; else settings.defaultKotORLocation2 = profile.DirectoryPath;
+            UserSettings.SaveSettings(settings, settingsPath);
+            return profile;
+        }
+
+        /// <summary>Validates an installation and writes a new TXT, CSV or XML report without changing game files.</summary>
+        public static Odyssey.Classes.Systems.Diagnostics.DiagnosticReport ValidateGameInstallation(GameInstallationProfile profile, string reportPath)
+        {
+            var report = GameInstallationService.Validate(profile, true);
+            GameInstallationService.EnsureWritableOutput(profile, reportPath);
+            GameInstallationService.SaveValidationReport(report, reportPath, false);
+            return report;
+        }
+
+        /// <summary>Creates a backup of a profile's game configuration before a host opens it for editing.</summary>
+        public static string BackupGameConfiguration(GameInstallationProfile profile)
+        {
+            return GameInstallationService.BackupConfiguration(profile);
+        }
+
+        /// <summary>Validates a game launch without starting the game. SDK indices are 0 for K1 and 1 for K2.</summary>
+        /// <remarks>A host can pass the returned settings to Process.Start after an explicit Launch action.</remarks>
+        public static System.Diagnostics.ProcessStartInfo PrepareGameLaunch(Options settings, int gameIndex)
+        {
+            using (var app = new clsMain())
+            {
+                app.Initialize(settings);
+                return GameLaunchService.CreateStartInfo(app.GetGame(gameIndex));
+            }
+        }
+
+        /// <summary>Runs a command in an existing terminal and streams its output. Returns its actual exit code.</summary>
+        /// <remarks>Use a worker in UI hosts. Cancellation disconnects the caller, not the running command.
+        /// On TerminalConnectionException with OutcomeUnknown, check the terminal before retrying a write.
+        /// For example, pass the PID printed by the terminal and the read-only command "version".</remarks>
+        public static int RunLiveTerminalCommand(int processId, string command, TextWriter output, TextWriter errors,
+            System.Threading.CancellationToken cancellation)
+        {
+            if (output == null) throw new ArgumentNullException("output");
+            if (errors == null) throw new ArgumentNullException("errors");
+            return TerminalCommandClient.Execute(processId, command,
+                delegate(string text, bool isError) { (isError ? errors : output).Write(text); }, cancellation);
+        }
+
+        #endregion
+
         #region Example Paths
 
         /// <summary>Stores the kotor directory.</summary>
@@ -64596,6 +64851,544 @@ namespace Odyssey.Examples
         }
 
         #endregion
+
+        /// <summary>Edits an NSS copy with the SDK document, preserving its source encoding and leaving the original unchanged.</summary>
+        public static string EditScriptSourceCopy(string sourcePath, string destinationPath, int gameIndex, string find, string replacement)
+        {
+            var document = Odyssey.Classes.Systems.Editor.Text.ScriptDocument.LoadFile(sourcePath, gameIndex, false);
+            if (String.Equals(Path.GetFullPath(sourcePath), Path.GetFullPath(destinationPath), StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("Choose a separate output file.");
+            document.SetText(document.Editor.Text.Replace(find, replacement)); document.Save(destinationPath, false, false); return destinationPath;
+        }
+
+        /// <summary>Lists source declarations and structural diagnostics; this is not compiler or runtime validation.</summary>
+        public static string InspectScriptSource(string sourcePath)
+        {
+            var document = Odyssey.Classes.Systems.Editor.Text.ScriptDocument.LoadFile(sourcePath, -1, true);
+            var analysis = Odyssey.Classes.Systems.ScriptSystem.ScriptAnalysis.Inspect(document.Editor.Text, document.Name);
+            var lines = new System.Collections.Generic.List<string>();
+            foreach (var symbol in analysis.Symbols) lines.Add(symbol.Kind + " " + symbol.Name + " at " + symbol.Line + ":" + symbol.Column);
+            foreach (var diagnostic in analysis.Diagnostics) lines.Add(diagnostic.ToString());
+            return String.Join(Environment.NewLine, lines.ToArray());
+        }
+
+        /// <summary>Compiles a source snapshot using an explicit XML compiler profile and caller-supplied include resolver. No source files are saved.</summary>
+        /// <remarks>The caller supplies the selected game's nwscript.nss through the resolver. Output and a retained diagnostic workspace are written under buildDirectory.</remarks>
+        public static Odyssey.Classes.Systems.ScriptSystem.ScriptBuildResult CompileScriptSnapshot(string profilePath, string sourcePath, int gameIndex, string buildDirectory, Func<string, Odyssey.Classes.Systems.ScriptSystem.ScriptSource> resolveInclude, System.Threading.CancellationToken cancel)
+        {
+            var profile = Odyssey.Classes.Systems.ScriptSystem.ScriptCompilerProfile.Load(profilePath);
+            var source = new Odyssey.Classes.Systems.ScriptSystem.ScriptSource(Path.GetFileName(sourcePath), File.ReadAllBytes(sourcePath), sourcePath);
+            var dependencies = Odyssey.Classes.Systems.ScriptSystem.ScriptDependencySet.Resolve(source, resolveInclude, true, cancel);
+            return Odyssey.Classes.Systems.ScriptSystem.ScriptBuildService.Compile(profile, dependencies, source.Name, gameIndex, buildDirectory, false, false, false, cancel);
+        }
+
+        /// <summary>Creates an unconfigured, customizable XML compiler profile. Set executable/arguments before compiling.</summary>
+        public static void CreateScriptCompilerProfile(string destinationPath)
+        {
+            if (File.Exists(destinationPath)) throw new IOException("The compiler profile already exists.");
+            new Odyssey.Classes.Systems.ScriptSystem.ScriptCompilerProfile().Save(destinationPath);
+        }
+
+        /// <summary>Changes one module metadata field in a separate output archive, preserving unrelated resources.</summary>
+        public static void EditModuleCopy(string inputPath, string outputPath, int gameIndex, string tag)
+        {
+            if (String.Equals(Path.GetFullPath(inputPath), Path.GetFullPath(outputPath), StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("Choose a separate output archive.");
+            var module = Odyssey.Classes.Systems.Editor.Modules.ModuleDocument.LoadFile(inputPath, gameIndex, false);
+            module.EditInfo(info => Odyssey.Classes.Systems.Editor.Modules.ModuleDocument.SetScalar(info, "Mod_Tag", GFFField.GFF_CExoString, tag));
+            module.Archive.SaveAs(outputPath, Path.GetExtension(outputPath).TrimStart('.').ToUpperInvariant(), false, false);
+        }
+
+        /// <summary>Creates an unsaved module and registers an existing ARE/GIT pair as its first area.</summary>
+        /// <remarks>Room models, layout, visibility and custom resource dependencies must also be supplied before gameplay.</remarks>
+        public static Odyssey.Classes.Systems.Editor.Modules.ModuleDocument CreateModuleFromArea(string moduleName, int gameIndex, string arePath, string gitPath)
+        {
+            var module = Odyssey.Classes.Systems.Editor.Modules.ModuleDocument.Create(moduleName, gameIndex);
+            module.AddArea(Path.GetFileNameWithoutExtension(arePath), File.ReadAllBytes(arePath), File.ReadAllBytes(gitPath)); return module;
+        }
+
+        /// <summary>Builds a separate MOD snapshot with structural validation, XML resource hashes and a readable report.</summary>
+        /// <remarks>The resolver supplies explicit external resources; dynamic script/model dependencies and runtime behaviour need separate review. Source bytes are unchanged.</remarks>
+        public static Odyssey.Classes.Systems.Editor.Modules.ModuleBuildResult BuildModuleSnapshot(Odyssey.Classes.Systems.Editor.Modules.ModuleDocument module, string destination, Func<string, Odyssey.Classes.Systems.Editor.Archives.ArchiveResource> resolver, System.Threading.CancellationToken cancel)
+        {
+            return Odyssey.Classes.Systems.Editor.Modules.ModuleBuildService.Build(module,
+                new Odyssey.Classes.Systems.Editor.Modules.ModuleBuildOptions { OutputPath = destination, IncludeKnownDependencies = true }, resolver, null, cancel);
+        }
+
+        /// <summary>Prepares a reviewable deployment plan without writing to or launching the game.</summary>
+        /// <remarks>After the host obtains its user's approval, call ModuleDeploymentService.Install(plan, game); it verifies hashes and backs up any replaced MOD. Game protection remains enforced.</remarks>
+        public static Odyssey.Classes.Systems.Editor.Modules.ModuleDeploymentPlan PrepareModuleTest(Odyssey.Classes.Systems.Editor.Modules.ModuleBuildResult build, Odyssey.Classes.Global.Application.OdysseyGameContext game)
+        {
+            return Odyssey.Classes.Systems.Editor.Modules.ModuleDeploymentService.Prepare(build, game);
+        }
+
+        /// <summary>Commits an edited GFF to an in-memory archive, then accepts the child document baseline. Saving the containing archive remains a separate operation.</summary>
+        public static void SaveEmbeddedGff(Odyssey.Classes.Systems.Editor.Archives.ArchiveDocument archive, string resourceName, Odyssey.Classes.Systems.Editor.GFF.GffDocument document)
+        {
+            if (document.IsReadOnly) throw new InvalidOperationException("The resource document is read-only.");
+            var resource = archive.Find(resourceName); if (resource == null) throw new FileNotFoundException(resourceName);
+            byte[] bytes = document.GetBytes(); var header = Odyssey.Classes.Systems.Diagnostics.ResourceHeaderInspector.Inspect(resourceName, bytes);
+            if (header.Errors.Count > 0) throw new InvalidDataException(header.Errors[0]);
+            archive.Apply(edit => edit.Put(new Odyssey.Classes.Systems.Editor.Archives.ArchiveResource(resource.ResRef, resource.Type, bytes), true)); document.AcceptContainerSave();
+        }
+
+        /// <summary>Edits an area tag and saves the supplied ARE/GIT/LYT/VIS/PTH package into a separate directory. Source files remain unchanged.</summary>
+        /// <remarks>Shared templates/models are not implicitly copied. Supply those resources explicitly when packaging a mod.</remarks>
+        public static void EditAreaCopy(string arePath, string outputDirectory, int gameIndex, string tag)
+        {
+            if (String.Equals(Path.GetDirectoryName(Path.GetFullPath(arePath)).TrimEnd('\\'), Path.GetFullPath(outputDirectory).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("Choose a separate area output directory.");
+            var area = Odyssey.Classes.Systems.Editor.Modules.AreaDocument.LoadFile(arePath, gameIndex, false);
+            area.EditAre(model => Odyssey.Classes.Systems.Editor.Modules.ModuleDocument.SetScalar(model, "Tag", GFFField.GFF_CExoString, tag));
+            area.SaveFolder(outputDirectory, false, false);
+        }
+
+        /// <summary>Moves one creature in an independent area buffer, then merges only changed resources into the parent archive's undo history.</summary>
+        /// <remarks>The caller saves the parent module separately. Null bearing preserves the exact existing facing values.</remarks>
+        public static void MoveEmbeddedAreaCreature(Odyssey.Classes.Systems.Editor.Archives.ArchiveDocument module, string areaName, int gameIndex, int creatureIndex, float x, float y, float z)
+        {
+            var area = Odyssey.Classes.Systems.Editor.Modules.AreaDocument.Load(areaName, module.Resources, gameIndex, false);
+            area.EditGit(model => Odyssey.Classes.Systems.Editor.Modules.AreaInstances.SetTransform(model, Odyssey.Classes.Systems.Editor.Modules.AreaObjectKind.Creature, creatureIndex, x, y, z, null));
+            area.SaveToArchive(module);
+        }
+
+        /// <summary>Adds room metadata, an LYT placement and VIS references as one undoable transaction; actual room MDL/MDX/WOK assets must be supplied separately.</summary>
+        public static void AddAreaRoom(Odyssey.Classes.Systems.Editor.Modules.AreaDocument area, string modelName, float x, float y, float z)
+        { area.AddRoom(modelName, x, y, z); }
+
+        /// <summary>Adds two navigation points and reciprocal connections as one area history operation.</summary>
+        public static void AddAreaPathSegment(Odyssey.Classes.Systems.Editor.Modules.AreaDocument area, float fromX, float fromY, float toX, float toY)
+        { area.EditPaths(graph => { int first = graph.AddPoint(fromX, fromY), second = graph.AddPoint(toX, toY); graph.Connect(first, second); graph.Connect(second, first); }); }
+
+        /// <summary>Sets one directed VIS relation without changing the reverse relation or unrelated layout text.</summary>
+        public static void SetAreaRoomVisibility(Odyssey.Classes.Systems.Editor.Modules.AreaDocument area, string fromRoom, string toRoom, bool visible)
+        { area.EditVisibility(graph => graph.SetVisible(fromRoom, toRoom, visible)); }
+
+        /// <summary>Queries the nearest walkable height using the selected game's surface material table. WOK vertices are already in stored area coordinates.</summary>
+        public static bool QueryAreaHeight(byte[] wokBytes, byte[] surfaceTableBytes, int gameIndex, float x, float y, float nearZ, out float height)
+        {
+            var materials = Odyssey.Classes.Systems.Editor.Modules.AreaWalkmesh.ReadWalkableMaterials(surfaceTableBytes, gameIndex);
+            var mesh = new Odyssey.Classes.Systems.Editor.Modules.AreaWalkmesh("room.wok", wokBytes, materials); int face; return mesh.TryHeight(x, y, nearZ, out height, out face);
+        }
+
+        /// <summary>Resolves module companion resources before the caller's matching-game lookup, without reading unrelated modules.</summary>
+        public static Odyssey.Classes.Systems.Editor.Archives.ArchiveResource ResolveModuleCompanion(string modulePath, string resourceName, Func<string, Odyssey.Classes.Systems.Editor.Archives.ArchiveResource> gameFallback)
+        { return new Odyssey.Classes.Systems.Editor.Modules.ModuleResourceResolver(modulePath, gameFallback).Resolve(resourceName); }
+
+        /// <summary>Loads a memory WAV/MP3 resource for a duration query without playing it. KOTOR wrapper headers are inspected by the SDK.</summary>
+        public static long InspectMemoryAudioDuration(byte[] resourceBytes)
+        { using (var audio = new Odyssey.Classes.Systems.SoundSystem.Playback.WindowsAudioPlaybackBackend()) { audio.LoadBytes(resourceBytes); return audio.DurationMilliseconds; } }
+
+        /// <summary>Moves a separate binary walkmesh copy. Original navigation/transition arrays are retained and normals, planes and AABB bounds follow the moved vertices.</summary>
+        public static void MoveWalkmeshCopy(string inputPath, string outputPath, int gameIndex, float x, float y, float z)
+        {
+            if (String.Equals(Path.GetFullPath(inputPath), Path.GetFullPath(outputPath), StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("Choose a separate output file.");
+            var document = Odyssey.Classes.Systems.Editor.Walkmesh.WalkmeshDocument.LoadFile(inputPath, gameIndex, false);
+            document.Apply(model => model.Transform(System.Linq.Enumerable.Range(0, model.Vertices.Count), new clsBWM.vert(), new clsBWM.vert(x, y, z), new clsBWM.vert(), new clsBWM.vert(1, 1, 1)));
+            document.Save(outputPath, false, false);
+        }
+
+        /// <summary>Rebuilds complete binary navigation into a separate copy using the matching game's surface table. Rejects invalid geometry or transitions rather than silently dropping them.</summary>
+        /// <remarks>This is structural editing, not proof of in-game safety. Full rebuilds may reorder faces; clsBWM.ToByteArray is a legacy geometry-only writer.</remarks>
+        public static void RebuildWalkmeshCopy(string inputPath, string outputPath, int gameIndex, byte[] surfaceTable)
+        {
+            if (String.Equals(Path.GetFullPath(inputPath), Path.GetFullPath(outputPath), StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("Choose a separate output file.");
+            var document = Odyssey.Classes.Systems.Editor.Walkmesh.WalkmeshDocument.LoadFile(inputPath, gameIndex, false);
+            document.SetSurfaceTable(surfaceTable); document.Rebuild(); document.Save(outputPath, false, false);
+        }
+
+        /// <summary>Creates an unsaved area triangle with complete navigation. The material ID must exist in the supplied game surface table.</summary>
+        public static Odyssey.Classes.Systems.Editor.Walkmesh.WalkmeshDocument CreateWalkmeshTriangle(int gameIndex, byte[] surfaceTable, int materialId)
+        {
+            var document = Odyssey.Classes.Systems.Editor.Walkmesh.WalkmeshDocument.Create("triangle.wok", gameIndex, true); document.SetSurfaceTable(surfaceTable);
+            document.Apply(model => { model.AddVertex(0, 0, 0); model.AddVertex(1, 0, 0); model.AddVertex(0, 1, 0); model.AddFace(0, 1, 2, materialId); }); return document;
+        }
+
+        /// <summary>Copies selected faces as an SDK XML fragment and appends an independent translated copy in one undoable transaction. Equal positions are not implicitly welded.</summary>
+        public static int[] DuplicateWalkmeshFaces(Odyssey.Classes.Systems.Editor.Walkmesh.WalkmeshDocument document, int[] faces, float x, float y, float z)
+        { string fragment = document.CopyFragment(new int[0], faces); return document.PasteFragment(fragment, new clsBWM.vert(x, y, z)); }
+
+        /// <summary>Repairs normals/planes and AABB independently of navigation. Call Undo once per repair; inspect Validate before saving.</summary>
+        public static Odyssey.Classes.Systems.Diagnostics.DiagnosticReport RepairWalkmeshGeometry(Odyssey.Classes.Systems.Editor.Walkmesh.WalkmeshDocument document)
+        { document.RecalculateNormals(); document.RebuildAabb(); return document.Validate(); }
+
+        /// <summary>Changes one ASCII model node in a separate source file, retaining unsupported controllers, comments and custom properties.</summary>
+        public static void MoveModelNodeCopy(string inputPath, string outputPath, int gameIndex, int nodeIndex, double x, double y, double z)
+        {
+            if (String.Equals(Path.GetFullPath(inputPath), Path.GetFullPath(outputPath), StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("Choose a separate source output.");
+            var document = Odyssey.Classes.Systems.Editor.Models.ModelSourceDocument.LoadFile(inputPath, gameIndex, false);
+            var transform = document.ReadModel().Nodes[nodeIndex].LocalTransform; transform.Position = new Odyssey.Classes.Global.Shared.MathFunctions.ModelVector3(x, y, z);
+            document.Apply(edit => edit.SetNodeTransform(nodeIndex, transform)); document.Save(outputPath, false, false);
+        }
+
+        /// <summary>Duplicates a source subtree under its current parent, remapping node and skin identities. Animation clips remain separate source assets.</summary>
+        public static string[] DuplicateModelNode(Odyssey.Classes.Systems.Editor.Models.ModelSourceDocument document, int nodeIndex)
+        {
+            string xml = document.ReadSource().CopyNodes(new[] { nodeIndex }), parent = document.ReadModel().Nodes[nodeIndex].ParentName; string[] names = null;
+            document.Apply(edit => names = edit.PasteNodes(xml, parent)); return names;
+        }
+
+        /// <summary>Copies selected face geometry into an independent model source fragment with remapped vertices and preserved UV/skin rows.</summary>
+        public static string CopyModelFaces(Odyssey.Classes.Systems.Editor.Models.ModelSourceDocument document, int nodeIndex, int[] faces)
+        { return document.ReadSource().CopyGeometry(nodeIndex, new int[0], faces); }
+
+        /// <summary>Compiles source with an explicitly configured local MDLOps executable. Returns isolated MDL/MDX output and a retained log; no game resource is replaced.</summary>
+        public static Odyssey.Classes.Systems.ModelSystem.ModelConversionResult CompileModelSnapshot(string profilePath, Odyssey.Classes.Systems.Editor.Models.ModelSourceDocument document, string buildDirectory, System.Collections.Generic.IDictionary<string, byte[]> supermodelPairs, System.Threading.CancellationToken cancel)
+        { return Odyssey.Classes.Systems.ModelSystem.ModelConversionService.Convert(Odyssey.Classes.Systems.ModelSystem.ModelConversionProfile.Load(profilePath), document.GetBytes(), null, document.ReadModel().Name, document.GameIndex, buildDirectory, supermodelPairs, cancel); }
+
+        /// <summary>Decompiles a complete binary pair into a separate ASCII file with MDLOps. Review retained conversion evidence before editing or deployment.</summary>
+        public static Odyssey.Classes.Systems.ModelSystem.ModelConversionResult DecompileModelSnapshot(string profilePath, byte[] mdl, byte[] mdx, string resourceName, int gameIndex, string buildDirectory, System.Threading.CancellationToken cancel)
+        { return Odyssey.Classes.Systems.ModelSystem.ModelConversionService.Convert(Odyssey.Classes.Systems.ModelSystem.ModelConversionProfile.Load(profilePath), mdl, mdx, resourceName, gameIndex, buildDirectory, null, cancel); }
+
+        /// <summary>Calculates preview tangents from mesh UVs. Degenerate UV triangles are rejected rather than returning fabricated directions.</summary>
+        public static Odyssey.Classes.Global.Shared.MathFunctions.ModelVector4[] InspectModelTangents(Odyssey.Classes.Systems.Editor.Models.ModelSourceDocument document, int nodeIndex)
+        { return Odyssey.Classes.Systems.Editor.Models.ModelMeshAttributes.Tangents(document.ReadModel().Nodes[nodeIndex].Mesh); }
+
+        /// <summary>Resizes a separate PC texture copy and builds alpha-aware mipmaps. TPC output includes the complete TXI source.</summary>
+        public static void ResizeTextureCopy(string inputPath, string outputPath, int gameIndex, int width, int height)
+        {
+            if (String.Equals(Path.GetFullPath(inputPath), Path.GetFullPath(outputPath), StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("Choose a separate output.");
+            var document = Odyssey.Classes.Systems.Editor.Textures.TextureDocument.LoadFile(inputPath, gameIndex, false);
+            document.Apply(texture => { texture.Resize(width, height, false); texture.Format = "TPC"; texture.Encoding = Odyssey.Classes.Systems.Editor.Textures.TextureEncoding.RGBA; texture.GenerateMipmaps(); });
+            document.Save(outputPath, "TPC", false, false, false);
+        }
+
+        /// <summary>Edits a TXI scalar without dropping comments or unknown directives. Save the document to publish the paired file or embedded footer.</summary>
+        public static void SetTextureEnvironmentMap(Odyssey.Classes.Systems.Editor.Textures.TextureDocument document, string environmentTexture)
+        { document.Apply(texture => texture.Txi = Odyssey.Classes.Systems.Editor.Textures.TextureTxi.Set(texture.Txi, "envmaptexture", environmentTexture)); }
+
+        /// <summary>Exports a single stored cube face/mip as PNG. The complete document remains unchanged.</summary>
+        public static byte[] ExportTextureMip(Odyssey.Classes.Systems.Editor.Textures.TextureDocument document, int face, int mip)
+        { return Odyssey.Classes.Systems.Editor.Textures.TextureCodec.EncodeLevel(document.Read().Faces[face][mip], "PNG", Odyssey.Classes.Systems.Editor.Textures.TextureEncoding.RGBA); }
+
+        /// <summary>Uses a grayscale image as alpha for one base face; existing lower levels are regenerated.</summary>
+        public static void ImportTextureAlpha(Odyssey.Classes.Systems.Editor.Textures.TextureDocument document, byte[] image, string imageName, int face)
+        { var alpha = Odyssey.Classes.Systems.Editor.Textures.TextureCodec.Decode(image, imageName); document.Apply(texture => texture.ImportAlpha(face, alpha.Faces[0][0])); }
+
+        /// <summary>Returns 256-bin red, green, blue and alpha counts from actual decoded pixels.</summary>
+        public static long[][] InspectTextureHistogram(Odyssey.Classes.Systems.Editor.Textures.TextureDocument document, int face, int mip)
+        { return document.Read().Histogram(face, mip); }
+
+        /// <summary>Converts textures into a new directory with basic lossy DXT5 encoding and complete mip chains. Existing files are never replaced.</summary>
+        public static System.Collections.Generic.IList<string> BatchTexturesToTpc(System.Collections.Generic.IEnumerable<string> files, string newOutputDirectory, int gameIndex, System.Threading.CancellationToken cancel)
+        {
+            return Odyssey.Classes.Systems.Editor.Textures.TextureBatchConverter.Convert(files, newOutputDirectory, "TPC", gameIndex,
+                texture => { texture.Format = "TPC"; texture.Encoding = Odyssey.Classes.Systems.Editor.Textures.TextureEncoding.DXT5; texture.GenerateMipmaps(); }, cancel);
+        }
+
+        /// <summary>Loads a game texture through Override, KEY/BIF and configured PC texture packs. Authoring lookup prefers GUI then high/medium/low packs.</summary>
+        public static Odyssey.Classes.Systems.Editor.Textures.TextureDocument InspectGameTexture(Odyssey.Classes.Global.Application.clsMain app, int gameIndex, string resref)
+        {
+            byte[] bytes = app.Resources.GetGameResource(gameIndex, resref, "tpc"); if (bytes == null) throw new FileNotFoundException("No matching TPC resource.");
+            return Odyssey.Classes.Systems.Editor.Textures.TextureDocument.Load(bytes, resref + ".tpc", gameIndex, true, null);
+        }
+
+        /// <summary>Edits one creature's abilities in a separate working file, retaining unknown fields, class records and translations.</summary>
+        public static void EditCreatureCopy(string inputPath, string outputPath, int gameIndex)
+        {
+            if (String.Equals(Path.GetFullPath(inputPath), Path.GetFullPath(outputPath), StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("Choose a separate output file.");
+            using (var document = Odyssey.Classes.Systems.Editor.GFF.GffDocument.LoadFile(inputPath, gameIndex, false)) {
+                Odyssey.Classes.Systems.Editor.Creatures.CreatureEditing.RequireCreature(document.Model);
+                document.Apply(model => { Odyssey.Classes.Systems.Editor.Creatures.CreatureEditing.Set(model, 0, "Str", Odyssey.Classes.Systems.FileFormats.GFFField.GFF_byte, "18"); Odyssey.Classes.Systems.Editor.Creatures.CreatureEditing.SetSkill(model, 2, 12); });
+                document.Save(outputPath, false);
+            }
+        }
+
+        /// <summary>Moves an entire creature class record, including its powers and any custom metadata, in one undoable edit.</summary>
+        public static void MoveCreatureClass(Odyssey.Classes.Systems.Editor.GFF.GffDocument document, int fromIndex, int toIndex)
+        { Odyssey.Classes.Systems.Editor.Creatures.CreatureEditing.RequireCreature(document.Model); document.Apply(model => Odyssey.Classes.Systems.Editor.Creatures.CreatureEditing.Move(model, 0, "ClassList", fromIndex, toIndex)); }
+
+        /// <summary>Adds a class-owned power without rebuilding or dropping other power records and their flags.</summary>
+        public static void AddCreaturePower(Odyssey.Classes.Systems.Editor.GFF.GffDocument document, int classIndex, ushort spellId)
+        { Odyssey.Classes.Systems.Editor.Creatures.CreatureEditing.RequireCreature(document.Model); document.Apply(model => Odyssey.Classes.Systems.Editor.Creatures.CreatureEditing.AddPower(model, classIndex, spellId)); }
+
+        /// <summary>Duplicates a creature inventory record and all its nested custom data independently.</summary>
+        public static void DuplicateCreatureInventoryItem(Odyssey.Classes.Systems.Editor.GFF.GffDocument document, int itemIndex)
+        { Odyssey.Classes.Systems.Editor.Creatures.CreatureEditing.RequireCreature(document.Model); document.Apply(model => Odyssey.Classes.Systems.Editor.Creatures.CreatureEditing.DuplicateItem(model, itemIndex)); }
+
+        /// <summary>Changes one inline name translation while retaining every other language/gender entry. The field's StringRef becomes -1.</summary>
+        public static void SetCreatureNameTranslation(Odyssey.Classes.Systems.Editor.GFF.GffDocument document, int stringId, string text)
+        { Odyssey.Classes.Systems.Editor.Creatures.CreatureEditing.RequireCreature(document.Model); document.Apply(model => Odyssey.Classes.Systems.Editor.Creatures.CreatureEditing.SetInlineText(model, "FirstName", stringId, text)); }
+
+        /// <summary>Resolves creature body/head resources using a caller-provided module/local/game resource resolver. Does not run game scripts.</summary>
+        public static Odyssey.Classes.Systems.Editor.Creatures.CreatureAppearance ResolveCreatureAppearance(Odyssey.Classes.Systems.Editor.GFF.GffDocument document, Func<string, byte[]> resolver)
+        { Odyssey.Classes.Systems.Editor.Creatures.CreatureEditing.RequireCreature(document.Model); using (var references = new Odyssey.Classes.Systems.Editor.Creatures.CreatureReferences(document.Model.GameVersionIndex, resolver)) return references.Appearance(document.Model); }
+
+        /// <summary>Creates a UTC with standard abilities, a level-one class and eight skill records, then equips an existing item reference.</summary>
+        public static Odyssey.Classes.Systems.Editor.GFF.GffDocument CreateCreatureWithEquipment(string name, int gameIndex, string armorResRef)
+        { var document = Odyssey.Classes.Systems.Editor.Creatures.CreatureEditing.Create(name, gameIndex); document.Apply(model => Odyssey.Classes.Systems.Editor.Creatures.CreatureEditing.Equip(model, 2, armorResRef)); return document; }
+
+        /// <summary>Combines structural checks with table-row and equipment-slot checks, preserving missing-context messages. Does not simulate combat.</summary>
+        public static System.Collections.Generic.IList<string> CheckCreatureReferences(Odyssey.Classes.Systems.Editor.GFF.GffDocument document, Func<string, byte[]> resolver)
+        { var issues = new System.Collections.Generic.List<string>(Odyssey.Classes.Systems.Editor.Creatures.CreatureEditing.Validate(document.Model)); using (var references = new Odyssey.Classes.Systems.Editor.Creatures.CreatureReferences(document.Model.GameVersionIndex, resolver)) issues.AddRange(references.ValidateReferences(document.Model)); return issues.AsReadOnly(); }
+
+        /// <summary>Creates a new UTI with a base item ID. Definition IDs should come from the target game's baseitems.2da.</summary>
+        public static Odyssey.Classes.Systems.Editor.GFF.GffDocument CreateItemTemplate(string name, int gameIndex, int baseItemId)
+        { var document = Odyssey.Classes.Systems.Editor.Items.ItemEditing.Create(name, gameIndex); document.Apply(model => Odyssey.Classes.Systems.Editor.Items.ItemEditing.Set(model, "BaseItem", Odyssey.Classes.Systems.FileFormats.GFFField.GFF_int, baseItemId.ToString(System.Globalization.CultureInfo.InvariantCulture))); return document; }
+
+        /// <summary>Changes a stack count in a separate working copy, retaining unknown fields and complete property records.</summary>
+        public static void EditItemCopy(string inputPath, string outputPath, int gameIndex, ushort stackSize)
+        { if (String.Equals(Path.GetFullPath(inputPath), Path.GetFullPath(outputPath), StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("Choose a separate output file."); using (var document = Odyssey.Classes.Systems.Editor.GFF.GffDocument.LoadFile(inputPath, gameIndex, false)) { Odyssey.Classes.Systems.Editor.Items.ItemEditing.RequireItem(document.Model); document.Apply(model => Odyssey.Classes.Systems.Editor.Items.ItemEditing.Set(model, "StackSize", Odyssey.Classes.Systems.FileFormats.GFFField.GFF_word, stackSize.ToString(System.Globalization.CultureInfo.InvariantCulture))); document.Save(outputPath, false); } }
+
+        /// <summary>Updates one property while retaining custom fields and second-parameter values in its existing record.</summary>
+        public static void SetItemPropertyChance(Odyssey.Classes.Systems.Editor.GFF.GffDocument document, int propertyIndex, byte chance)
+        { document.Apply(model => { var property = Odyssey.Classes.Systems.Editor.Items.ItemEditing.ReadProperty(model, propertyIndex); property.ChanceAppear = chance; Odyssey.Classes.Systems.Editor.Items.ItemEditing.UpdateProperty(model, propertyIndex, property); }); }
+
+        /// <summary>Deep-copies a property and any nested custom metadata; moving it preserves the complete record.</summary>
+        public static void DuplicateItemProperty(Odyssey.Classes.Systems.Editor.GFF.GffDocument document, int propertyIndex)
+        { document.Apply(model => Odyssey.Classes.Systems.Editor.Items.ItemEditing.DuplicateProperty(model, propertyIndex)); }
+
+        /// <summary>Transfers a complete property between documents using bounded SDK XML clipboard exchange.</summary>
+        public static void CopyItemProperty(Odyssey.Classes.Systems.Editor.GFF.GffDocument source, int index, Odyssey.Classes.Systems.Editor.GFF.GffDocument destination)
+        { string xml = Odyssey.Classes.Systems.Editor.Items.ItemEditing.CopyPropertyXml(source.Model, index); destination.Apply(model => Odyssey.Classes.Systems.Editor.Items.ItemEditing.PastePropertyXml(model, xml)); }
+
+        /// <summary>Adds a property with dependent cost/parameter table IDs resolved from the target game's definitions.</summary>
+        public static void AddDefinedItemProperty(Odyssey.Classes.Systems.Editor.GFF.GffDocument document, int propertyId, Func<string, byte[]> resolver)
+        { using (var references = new Odyssey.Classes.Systems.Editor.Items.ItemReferences(document.Model.GameVersionIndex, resolver)) document.Apply(model => Odyssey.Classes.Systems.Editor.Items.ItemEditing.AddProperty(model, references.NewProperty(propertyId))); }
+
+        /// <summary>Finds an item's icon and standalone model using existing resources. Equipped armor requires a creature context.</summary>
+        public static Odyssey.Classes.Systems.Editor.Items.ItemAppearance ResolveItemAppearance(Odyssey.Classes.Systems.Editor.GFF.GffDocument document, Func<string, byte[]> resolver)
+        { using (var references = new Odyssey.Classes.Systems.Editor.Items.ItemReferences(document.Model.GameVersionIndex, resolver)) return references.Appearance(document.Model); }
+
+        /// <summary>Checks item values, property definitions and upgrade row references without simulating conditional effects.</summary>
+        public static System.Collections.Generic.IList<string> CheckItemReferences(Odyssey.Classes.Systems.Editor.GFF.GffDocument document, Func<string, byte[]> resolver)
+        { using (var references = new Odyssey.Classes.Systems.Editor.Items.ItemReferences(document.Model.GameVersionIndex, resolver)) return references.Validate(document.Model); }
+
+        /// <summary>Creates a UTP with an inventory reference and explicitly enables inventory interaction.</summary>
+        public static Odyssey.Classes.Systems.Editor.GFF.GffDocument CreatePlaceableContainer(string name, int gameIndex, string itemResRef)
+        { var document = Odyssey.Classes.Systems.Editor.Placeables.PlaceableEditing.Create(name, gameIndex); document.Apply(model => { Odyssey.Classes.Systems.Editor.Placeables.PlaceableEditing.AddItem(model, itemResRef); Odyssey.Classes.Systems.Editor.Placeables.PlaceableEditing.Set(model, "HasInventory", Odyssey.Classes.Systems.FileFormats.GFFField.GFF_byte, "1"); Odyssey.Classes.Systems.Editor.Placeables.PlaceableEditing.Set(model, "Useable", Odyssey.Classes.Systems.FileFormats.GFFField.GFF_byte, "1"); }); return document; }
+
+        /// <summary>Edits a placeable in a separate file, retaining its complete inventory and translations.</summary>
+        public static void EditPlaceableCopy(string inputPath, string outputPath, int gameIndex, string tag)
+        { if (String.Equals(Path.GetFullPath(inputPath), Path.GetFullPath(outputPath), StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("Choose a separate output file."); using (var document = Odyssey.Classes.Systems.Editor.GFF.GffDocument.LoadFile(inputPath, gameIndex, false)) { Odyssey.Classes.Systems.Editor.Placeables.PlaceableEditing.RequirePlaceable(document.Model); document.Apply(model => Odyssey.Classes.Systems.Editor.Placeables.PlaceableEditing.Set(model, "Tag", Odyssey.Classes.Systems.FileFormats.GFFField.GFF_CExoString, tag)); document.Save(outputPath, false); } }
+
+        /// <summary>Duplicates a complete UTP inventory record at a free repository coordinate.</summary>
+        public static void DuplicatePlaceableInventory(Odyssey.Classes.Systems.Editor.GFF.GffDocument document, int itemIndex)
+        { Odyssey.Classes.Systems.Editor.Placeables.PlaceableEditing.RequirePlaceable(document.Model); document.Apply(model => Odyssey.Classes.Systems.Editor.Placeables.PlaceableEditing.DuplicateItem(model, itemIndex)); }
+
+        /// <summary>Assigns an existing compiled script reference to a supported placeable event.</summary>
+        public static void AssignPlaceableScript(Odyssey.Classes.Systems.Editor.GFF.GffDocument document, string field, string scriptResRef)
+        { if (!System.Linq.Enumerable.Contains(Odyssey.Classes.Systems.Editor.Placeables.PlaceableEditing.ScriptFields, field)) throw new ArgumentException("Choose a supported placeable script field."); document.Apply(model => Odyssey.Classes.Systems.Editor.Placeables.PlaceableEditing.Set(model, field, Odyssey.Classes.Systems.FileFormats.GFFField.GFF_CResRef, scriptResRef)); }
+
+        /// <summary>Changes one placeable name translation while preserving all other language/gender entries.</summary>
+        public static void SetPlaceableNameTranslation(Odyssey.Classes.Systems.Editor.GFF.GffDocument document, int stringId, string text)
+        { Odyssey.Classes.Systems.Editor.Placeables.PlaceableEditing.RequirePlaceable(document.Model); document.Apply(model => Odyssey.Classes.Systems.Editor.Creatures.CreatureEditing.SetInlineText(model, "LocName", stringId, text)); }
+
+        /// <summary>Finds a placeable's model name through numeric placeables.2da appearance IDs.</summary>
+        public static string ResolvePlaceableModel(Odyssey.Classes.Systems.Editor.GFF.GffDocument document, Func<string, byte[]> resolver)
+        { using (var references = new Odyssey.Classes.Systems.Editor.Creatures.CreatureReferences(document.Model.GameVersionIndex, resolver)) return references.Cell("placeables", Odyssey.Classes.Systems.Editor.Creatures.CreatureEditing.Number(document.Model, 0, "Appearance"), "modelname"); }
+
+        /// <summary>Renders an owned static thumbnail with SDK depth-tested diffuse geometry. Dispose the returned bitmap.</summary>
+        public static System.Drawing.Bitmap RenderModelThumbnail(Odyssey.Classes.Systems.ModelSystem.Geometry.ModelDocument model, Func<string, Odyssey.Classes.Systems.Editor.Textures.TextureLevel> textureResolver)
+        { return Odyssey.Classes.Systems.ModelSystem.Preview.ModelThumbnailRenderer.Render(model, 256, 256, new Odyssey.Classes.Systems.ModelSystem.Preview.ModelThumbnailSettings(), textureResolver); }
+
+        /// <summary>Renders a bounded wireframe inspection image with axes and model bounds. Dispose the returned bitmap.</summary>
+        public static System.Drawing.Bitmap RenderModelBounds(Odyssey.Classes.Systems.ModelSystem.Geometry.ModelDocument model)
+        { return Odyssey.Classes.Systems.ModelSystem.Preview.ModelThumbnailRenderer.Render(model, 256, 256, new Odyssey.Classes.Systems.ModelSystem.Preview.ModelThumbnailSettings { Wireframe = true, Bounds = true, Axes = true, Grid = false }); }
+
+        /// <summary>Creates a door template with a genericdoors.2da model selection. Area transition fields are separate.</summary>
+        public static Odyssey.Classes.Systems.Editor.GFF.GffDocument CreateDoorTemplate(string name, int gameIndex, byte genericType)
+        { var document = Odyssey.Classes.Systems.Editor.Doors.DoorEditing.Create(name, gameIndex); document.Apply(model => Odyssey.Classes.Systems.Editor.Doors.DoorEditing.Set(model, "GenericType", Odyssey.Classes.Systems.FileFormats.GFFField.GFF_byte, genericType.ToString(System.Globalization.CultureInfo.InvariantCulture))); return document; }
+
+        /// <summary>Changes a door tag in a separate file, preserving translations and unknown fields.</summary>
+        public static void EditDoorCopy(string inputPath, string outputPath, int gameIndex, string tag)
+        { if (String.Equals(Path.GetFullPath(inputPath), Path.GetFullPath(outputPath), StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("Choose a separate output file."); using (var document = Odyssey.Classes.Systems.Editor.GFF.GffDocument.LoadFile(inputPath, gameIndex, false)) { Odyssey.Classes.Systems.Editor.Doors.DoorEditing.RequireDoor(document.Model); document.Apply(model => Odyssey.Classes.Systems.Editor.Doors.DoorEditing.Set(model, "Tag", Odyssey.Classes.Systems.FileFormats.GFFField.GFF_CExoString, tag)); document.Save(outputPath, false); } }
+
+        /// <summary>Assigns an existing compiled script reference to one supported door event.</summary>
+        public static void AssignDoorScript(Odyssey.Classes.Systems.Editor.GFF.GffDocument document, string field, string scriptResRef)
+        { if (!System.Linq.Enumerable.Contains(Odyssey.Classes.Systems.Editor.Doors.DoorEditing.ScriptFields, field)) throw new ArgumentException("Choose a supported door event."); document.Apply(model => Odyssey.Classes.Systems.Editor.Doors.DoorEditing.Set(model, field, Odyssey.Classes.Systems.FileFormats.GFFField.GFF_CResRef, scriptResRef)); }
+
+        /// <summary>Sets a door's key item tag, which is distinct from a UTI resource filename.</summary>
+        public static void SetDoorKeyTag(Odyssey.Classes.Systems.Editor.GFF.GffDocument document, string keyTag)
+        { document.Apply(model => { Odyssey.Classes.Systems.Editor.Doors.DoorEditing.Set(model, "KeyName", Odyssey.Classes.Systems.FileFormats.GFFField.GFF_CExoString, keyTag); Odyssey.Classes.Systems.Editor.Doors.DoorEditing.Set(model, "KeyRequired", Odyssey.Classes.Systems.FileFormats.GFFField.GFF_byte, "1"); }); }
+
+        /// <summary>Changes one door name translation without deleting other language/gender entries.</summary>
+        public static void SetDoorNameTranslation(Odyssey.Classes.Systems.Editor.GFF.GffDocument document, int stringId, string text)
+        { Odyssey.Classes.Systems.Editor.Doors.DoorEditing.RequireDoor(document.Model); document.Apply(model => Odyssey.Classes.Systems.Editor.Creatures.CreatureEditing.SetInlineText(model, "LocName", stringId, text)); }
+
+        /// <summary>Resolves a door model through GenericType in genericdoors.2da, not the legacy Appearance field.</summary>
+        public static string ResolveDoorModel(Odyssey.Classes.Systems.Editor.GFF.GffDocument document, Func<string, byte[]> resolver)
+        { using (var references = new Odyssey.Classes.Systems.Editor.Creatures.CreatureReferences(document.Model.GameVersionIndex, resolver)) return references.Cell("genericdoors", Odyssey.Classes.Systems.Editor.Creatures.CreatureEditing.Number(document.Model, 0, "GenericType"), "modelname"); }
+
+        /// <summary>Finds door placements in a supplied module's GIT resources without modifying the module or template.</summary>
+        public static System.Collections.Generic.IList<Odyssey.Classes.Systems.Editor.Doors.DoorInstanceReference> FindDoorPlacements(Odyssey.Classes.Systems.Editor.Archives.ArchiveDocument module, string templateResRef, int gameIndex)
+        { var resources = System.Linq.Enumerable.Select(System.Linq.Enumerable.Where(module.Resources, resource => resource.Extension == "git"), resource => new System.Collections.Generic.KeyValuePair<string, byte[]>(resource.Name, resource.GetBytes())); return Odyssey.Classes.Systems.Editor.Doors.DoorInstanceLookup.Find(templateResRef, resources, gameIndex); }
+
+        /// <summary>Reviews stored door fields without assuming script-controlled stock combinations are runtime bugs.</summary>
+        public static System.Collections.Generic.IList<string> CheckDoorFields(Odyssey.Classes.Systems.Editor.GFF.GffDocument document)
+        { return Odyssey.Classes.Systems.Editor.Doors.DoorEditing.Validate(document.Model); }
+
+        /// <summary>Creates a merchant with an infinite-stock item and both trade directions enabled.</summary>
+        public static Odyssey.Classes.Systems.Editor.GFF.GffDocument CreateMerchantStock(string name,int gameIndex,string itemResRef)
+        { var document = Odyssey.Classes.Systems.Editor.Merchants.MerchantEditing.Create(name,gameIndex); document.Apply(model => Odyssey.Classes.Systems.Editor.Merchants.MerchantEditing.AddItem(model,itemResRef,true)); return document; }
+
+        /// <summary>Changes a merchant tag in a separate file, retaining its complete stock records.</summary>
+        public static void EditMerchantCopy(string inputPath,string outputPath,int gameIndex,string tag)
+        { if (String.Equals(Path.GetFullPath(inputPath),Path.GetFullPath(outputPath),StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("Choose a separate output file."); using (var document = Odyssey.Classes.Systems.Editor.GFF.GffDocument.LoadFile(inputPath,gameIndex,false)) { Odyssey.Classes.Systems.Editor.Merchants.MerchantEditing.RequireMerchant(document.Model); document.Apply(model => Odyssey.Classes.Systems.Editor.Merchants.MerchantEditing.Set(model,"Tag",Odyssey.Classes.Systems.FileFormats.GFFField.GFF_CExoString,tag)); document.Save(outputPath,false); } }
+
+        /// <summary>Changes the merchant's known trade bits without deleting reserved BuySellFlag bits.</summary>
+        public static void SetMerchantTradeDirections(Odyssey.Classes.Systems.Editor.GFF.GffDocument document,Odyssey.Classes.Systems.Editor.Merchants.MerchantTradeMode mode)
+        { document.Apply(model => Odyssey.Classes.Systems.Editor.Merchants.MerchantEditing.SetTradeMode(model,mode)); }
+
+        /// <summary>Duplicates a complete merchandise record, including Infinite and nested custom data, at a free position.</summary>
+        public static void DuplicateMerchantStock(Odyssey.Classes.Systems.Editor.GFF.GffDocument document,int index)
+        { document.Apply(model => Odyssey.Classes.Systems.Editor.Merchants.MerchantEditing.DuplicateItem(model,index)); }
+
+        /// <summary>Changes one stock reference and its infinite flag without rebuilding the inventory list.</summary>
+        public static void UpdateMerchantStock(Odyssey.Classes.Systems.Editor.GFF.GffDocument document,int index,string itemResRef,bool infinite)
+        { document.Apply(model => Odyssey.Classes.Systems.Editor.Merchants.MerchantEditing.UpdateItem(model,index,itemResRef,infinite)); }
+
+        /// <summary>Updates one name translation while retaining every other language/gender entry.</summary>
+        public static void SetMerchantNameTranslation(Odyssey.Classes.Systems.Editor.GFF.GffDocument document,int stringId,string text)
+        { Odyssey.Classes.Systems.Editor.Merchants.MerchantEditing.RequireMerchant(document.Model); document.Apply(model => Odyssey.Classes.Systems.Editor.Creatures.CreatureEditing.SetInlineText(model,"LocName",stringId,text)); }
+
+        /// <summary>Calculates a percentage-only authoring estimate. This is not a game quote or item-property valuation.</summary>
+        public static Odyssey.Classes.Systems.Editor.Merchants.MerchantPriceEstimate EstimateMerchantPrices(uint baseValue,int markup,int markdown,byte tradeFlags)
+        { return Odyssey.Classes.Systems.Editor.Merchants.MerchantPriceEstimate.Calculate(baseValue,markup,markdown,tradeFlags); }
+
+        /// <summary>Assigns a compiled script reference to the store-open event.</summary>
+        public static void AssignMerchantOpenScript(Odyssey.Classes.Systems.Editor.GFF.GffDocument document,string scriptResRef)
+        { document.Apply(model => Odyssey.Classes.Systems.Editor.Merchants.MerchantEditing.Set(model,"OnOpenStore",Odyssey.Classes.Systems.FileFormats.GFFField.GFF_CResRef,scriptResRef)); }
+
+        /// <summary>Creates a quest definition with an explicit initial state ID. Caller owns the document.</summary>
+        public static Odyssey.Classes.Systems.Editor.GFF.GffDocument CreateJournalQuest(string name,int gameIndex,string tag,string title,uint entryId,string text)
+        { var document = Odyssey.Classes.Systems.Editor.Journal.JournalEditing.Create(name,gameIndex); try { document.Apply(model => { int quest = Odyssey.Classes.Systems.Editor.Journal.JournalEditing.AddQuest(model,tag,title); Odyssey.Classes.Systems.Editor.Journal.JournalEditing.AddEntry(model,quest,entryId,text); }); return document; } catch { document.Dispose(); throw; } }
+
+        /// <summary>Edits a quest tag in a separate journal file. External dialogue/script references need independent review.</summary>
+        public static void EditJournalCopy(string inputPath,string outputPath,int gameIndex,int quest,string tag)
+        { if (String.Equals(Path.GetFullPath(inputPath),Path.GetFullPath(outputPath),StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("Choose a separate output file."); using (var document = Odyssey.Classes.Systems.Editor.GFF.GffDocument.LoadFile(inputPath,gameIndex,false)) { Odyssey.Classes.Systems.Editor.Journal.JournalEditing.RequireJournal(document.Model); document.Apply(model => Odyssey.Classes.Systems.Editor.Journal.JournalEditing.SetQuestTag(model,quest,tag)); document.Save(outputPath,false); } }
+
+        /// <summary>Copies a complete quest, including custom data and translations, under a new unique tag.</summary>
+        public static void DuplicateJournalQuest(Odyssey.Classes.Systems.Editor.GFF.GffDocument document,int quest,string newTag)
+        { document.Apply(model => Odyssey.Classes.Systems.Editor.Journal.JournalEditing.DuplicateQuest(model,quest,newTag)); }
+
+        /// <summary>Copies a complete entry to an explicit unique state ID. Other IDs remain unchanged.</summary>
+        public static void DuplicateJournalEntry(Odyssey.Classes.Systems.Editor.GFF.GffDocument document,int quest,int entry,uint newId)
+        { document.Apply(model => Odyssey.Classes.Systems.Editor.Journal.JournalEditing.DuplicateEntry(model,quest,entry,newId)); }
+
+        /// <summary>Sorts a quest's stored entry memberships without renumbering states or claiming runtime execution order.</summary>
+        public static void SortJournalEntries(Odyssey.Classes.Systems.Editor.GFF.GffDocument document,int quest)
+        { document.Apply(model => Odyssey.Classes.Systems.Editor.Journal.JournalEditing.SortEntries(model,quest)); }
+
+        /// <summary>Changes one entry language/gender translation (StringID = language * 2 + gender), selecting inline text.</summary>
+        public static void SetJournalEntryTranslation(Odyssey.Classes.Systems.Editor.GFF.GffDocument document,int quest,int entry,int stringId,string text)
+        { document.Apply(model => Odyssey.Classes.Systems.Editor.Journal.JournalEditing.SetTranslation(model,Odyssey.Classes.Systems.Editor.Journal.JournalEditing.Entry(model,quest,entry),"Text",stringId,text,true)); }
+
+        /// <summary>Scans supplied source/dialogue resources. Review Problems and CompiledScriptsSkipped before interpreting missing results.</summary>
+        public static Odyssey.Classes.Systems.Editor.Journal.JournalReferenceReport FindJournalReferences(System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string,byte[]>> resources,int gameIndex)
+        { return Odyssey.Classes.Systems.Editor.Journal.JournalReferences.Scan(resources,gameIndex); }
+
+        /// <summary>Reviews journal identities, localized references and XP fractions. Does not establish runtime progression.</summary>
+        public static System.Collections.Generic.IList<Odyssey.Classes.Systems.Editor.Journal.JournalIssue> CheckJournalDefinitions(Odyssey.Classes.Systems.Editor.GFF.GffDocument document)
+        { return Odyssey.Classes.Systems.Editor.Journal.JournalEditing.Validate(document.Model); }
+
+        /// <summary>Searches a resource buffer through its actual SDK decoder; unresolved localized text is reported as a coverage gap.</summary>
+        public static Odyssey.Classes.Systems.Resources.Search.ResourceContentSearchReport SearchResourceBuffer(byte[] bytes,string name,int gameIndex,string text,Func<int,string> resolveStringReference)
+        {
+            var input = new Odyssey.Classes.Systems.Resources.Search.ResourceSearchInput { Name = name,GameIndex = gameIndex,Length = bytes.Length,ReadBytes = () => bytes,ResolveStringReference = resolveStringReference };
+            return Odyssey.Classes.Systems.Resources.Search.ResourceContentSearch.Scan(new[] { input },new Odyssey.Classes.Systems.Resources.Search.ResourceSearchQuery { Text = text },System.Threading.CancellationToken.None);
+        }
+
+        /// <summary>Searches indexed filenames without calling the inputs' byte readers.</summary>
+        public static Odyssey.Classes.Systems.Resources.Search.ResourceContentSearchReport SearchResourceNames(System.Collections.Generic.IEnumerable<Odyssey.Classes.Systems.Resources.Search.ResourceSearchInput> resources,string text,System.Threading.CancellationToken cancellation)
+        { return Odyssey.Classes.Systems.Resources.Search.ResourceContentSearch.Scan(resources,new Odyssey.Classes.Systems.Resources.Search.ResourceSearchQuery { Text = text,Fields = Odyssey.Classes.Systems.Resources.Search.ResourceSearchField.Name },cancellation); }
+
+        /// <summary>Finds confirmed GFF ResRefs and TLK sound references; arbitrary table/script text is not classified as a typed reference.</summary>
+        public static Odyssey.Classes.Systems.Resources.Search.ResourceContentSearchReport SearchTypedResourceReferences(System.Collections.Generic.IEnumerable<Odyssey.Classes.Systems.Resources.Search.ResourceSearchInput> resources,string resRef,System.Threading.CancellationToken cancellation)
+        { return Odyssey.Classes.Systems.Resources.Search.ResourceContentSearch.Scan(resources,new Odyssey.Classes.Systems.Resources.Search.ResourceSearchQuery { Text = resRef,WholeWord = true,Fields = Odyssey.Classes.Systems.Resources.Search.ResourceSearchField.ResourceReference },cancellation); }
+
+        /// <summary>Finds a TLK reference ID without confusing it with unrelated numeric fields.</summary>
+        public static Odyssey.Classes.Systems.Resources.Search.ResourceContentSearchReport SearchLocalizedStringReferences(System.Collections.Generic.IEnumerable<Odyssey.Classes.Systems.Resources.Search.ResourceSearchInput> resources,int stringReference)
+        { if (stringReference < 0) throw new ArgumentOutOfRangeException("stringReference"); return Odyssey.Classes.Systems.Resources.Search.ResourceContentSearch.Scan(resources,new Odyssey.Classes.Systems.Resources.Search.ResourceSearchQuery { Text = "^" + stringReference.ToString(System.Globalization.CultureInfo.InvariantCulture) + "$",RegularExpression = true,Fields = Odyssey.Classes.Systems.Resources.Search.ResourceSearchField.StringReference },System.Threading.CancellationToken.None); }
+
+        /// <summary>Searches only 2DA cell values; row labels and column names have separate selectable categories.</summary>
+        public static Odyssey.Classes.Systems.Resources.Search.ResourceContentSearchReport SearchTableCellValues(byte[] tableBytes,string name,int gameIndex,string text)
+        { var input = new Odyssey.Classes.Systems.Resources.Search.ResourceSearchInput { Name = name,GameIndex = gameIndex,Length = tableBytes.Length,ReadBytes = () => tableBytes }; return Odyssey.Classes.Systems.Resources.Search.ResourceContentSearch.Scan(new[] { input },new Odyssey.Classes.Systems.Resources.Search.ResourceSearchQuery { Text = text,Fields = Odyssey.Classes.Systems.Resources.Search.ResourceSearchField.CellValue },System.Threading.CancellationToken.None); }
+
+        /// <summary>Exports a search report with cancellation, truncation and coverage details; replaces only when explicitly requested.</summary>
+        public static void ExportResourceSearchReport(Odyssey.Classes.Systems.Resources.Search.ResourceContentSearchReport report,string outputPath,bool overwrite)
+        { string text = Odyssey.Classes.Systems.Resources.Search.ResourceContentSearch.Export(report,Path.GetExtension(outputPath).TrimStart('.')); Odyssey.Classes.Systems.Resources.ResourceFileWriter.Write(outputPath,new System.Text.UTF8Encoding(false).GetBytes(text),overwrite,true); }
+
+        /// <summary>Reads at most 64 MiB from a catalog entry, checking BIF metadata before allocating its payload.</summary>
+        public static byte[] ReadBoundedResource(Odyssey.Classes.Systems.Resources.clsResourceManager resources,Odyssey.Classes.Systems.Resources.clsResourceCatalog.Entry entry)
+        { return resources.Read(entry,64*1024*1024); }
+
+        /// <summary>Discovers named module resources without loading their payloads.</summary>
+        public static Odyssey.Classes.Systems.Resources.Search.ResourceDiscoveryReport DiscoverModuleResources(Odyssey.Classes.Global.Application.OdysseyGameContext game,string pattern,System.Threading.CancellationToken cancellation)
+        { return Odyssey.Classes.Systems.Resources.Search.ResourceDiscovery.Search(new Odyssey.Classes.Systems.Resources.Search.ResourceDiscoveryQuery { Games = new[] { game },Name = pattern,Wildcards = true,Sources = Odyssey.Classes.Systems.Resources.Search.ResourceDiscoverySources.Module | Odyssey.Classes.Systems.Resources.Search.ResourceDiscoverySources.Rim },cancellation); }
+
+        /// <summary>Searches a project's loose files and archive members by literal ResRef or filename.</summary>
+        public static Odyssey.Classes.Systems.Resources.Search.ResourceDiscoveryReport DiscoverProjectResources(string directory,int gameIndex,string name,bool exact)
+        { return Odyssey.Classes.Systems.Resources.Search.ResourceDiscovery.Search(new Odyssey.Classes.Systems.Resources.Search.ResourceDiscoveryQuery { ProjectDirectories = new[] { directory },ProjectGameIndex = gameIndex,Name = name,ExactName = exact,Sources = Odyssey.Classes.Systems.Resources.Search.ResourceDiscoverySources.Project },System.Threading.CancellationToken.None); }
+
+        /// <summary>Finds KEY/BIF resource names of one type, preserving every source copy.</summary>
+        public static Odyssey.Classes.Systems.Resources.Search.ResourceDiscoveryReport DiscoverBifResources(Odyssey.Classes.Global.Application.OdysseyGameContext game,string extension,string regex)
+        { return Odyssey.Classes.Systems.Resources.Search.ResourceDiscovery.Search(new Odyssey.Classes.Systems.Resources.Search.ResourceDiscoveryQuery { Games = new[] { game },Extension = extension,Name = regex,RegularExpression = true,Sources = Odyssey.Classes.Systems.Resources.Search.ResourceDiscoverySources.KeyBif },System.Threading.CancellationToken.None); }
+
+        /// <summary>Searches local Workshop files; this does not query Steam subscriptions or download anything.</summary>
+        public static Odyssey.Classes.Systems.Resources.Search.ResourceDiscoveryReport DiscoverLocalWorkshopResources(Odyssey.Classes.Global.Application.OdysseyGameContext game,string[] steamLibraries,string pattern)
+        { return Odyssey.Classes.Systems.Resources.Search.ResourceDiscovery.Search(new Odyssey.Classes.Systems.Resources.Search.ResourceDiscoveryQuery { Games = new[] { game },SteamLibraries = steamLibraries,Name = pattern,Wildcards = true,Sources = Odyssey.Classes.Systems.Resources.Search.ResourceDiscoverySources.Workshop },System.Threading.CancellationToken.None); }
+
+        /// <summary>Exports discovery metadata and coverage; replacement is explicit and backed up.</summary>
+        public static void ExportDiscoveredResources(Odyssey.Classes.Systems.Resources.Search.ResourceDiscoveryReport report,string path,bool overwrite)
+        { Odyssey.Classes.Systems.Resources.ResourceFileWriter.Write(path,new System.Text.UTF8Encoding(false).GetBytes(Odyssey.Classes.Systems.Resources.Search.ResourceDiscovery.Export(report,Path.GetExtension(path))),overwrite,true); }
+
+        /// <summary>Reads one discovered resource with a strict pre-allocation byte limit.</summary>
+        public static byte[] ReadDiscoveredResource(Odyssey.Classes.Systems.Resources.Search.DiscoveredResource resource,Odyssey.Classes.Systems.Resources.clsResourceManager manager,int maximumBytes)
+        { return resource.Read(manager,maximumBytes); }
+
+        /// <summary>Lists import files while retaining source-relative paths; archive files remain single inputs.</summary>
+        public static Odyssey.Classes.Systems.Resources.ResourceImportInput[] ListImportDirectory(string directory,bool recursive,System.Threading.CancellationToken cancellation)
+        { return Odyssey.Classes.Systems.Resources.ResourceImportService.ListDirectory(directory,recursive,cancellation); }
+
+        /// <summary>Prepares a directory import without writing; existing-file behaviour is explicit.</summary>
+        public static Odyssey.Classes.Systems.Resources.ResourceImportPlan PrepareDirectoryImport(System.Collections.Generic.IEnumerable<Odyssey.Classes.Systems.Resources.ResourceImportInput> files,string directory,Odyssey.Classes.Systems.Resources.ResourceImportConflict conflict,bool organiseByType,bool preserveDirectories)
+        { return Odyssey.Classes.Systems.Resources.ResourceImportService.Prepare(files,new Odyssey.Classes.Systems.Resources.ResourceImportOptions { Destination = directory,Conflict = conflict,OrganiseByType = organiseByType,PreserveDirectories = preserveDirectories },System.Threading.CancellationToken.None); }
+
+        /// <summary>Prepares flat resource entries for an archive, retaining unrelated existing entries.</summary>
+        public static Odyssey.Classes.Systems.Resources.ResourceImportPlan PrepareArchiveImport(System.Collections.Generic.IEnumerable<Odyssey.Classes.Systems.Resources.ResourceImportInput> files,string archive,Odyssey.Classes.Systems.Resources.ResourceImportConflict conflict)
+        { return Odyssey.Classes.Systems.Resources.ResourceImportService.Prepare(files,new Odyssey.Classes.Systems.Resources.ResourceImportOptions { Destination = archive,Archive = true,Conflict = conflict },System.Threading.CancellationToken.None); }
+
+        /// <summary>Prepares assets and their SHA-256 manifest entries as one rollback-protected import.</summary>
+        public static Odyssey.Classes.Systems.Resources.ResourceImportPlan PrepareModAssetImport(System.Collections.Generic.IEnumerable<Odyssey.Classes.Systems.Resources.ResourceImportInput> files,Odyssey.Classes.Systems.ModuleSystem.ModWorkspace workspace,string manifestPath)
+        { var manifest = workspace.LoadManifest(manifestPath); return Odyssey.Classes.Systems.Resources.ResourceImportService.Prepare(files,new Odyssey.Classes.Systems.Resources.ResourceImportOptions { Destination = Path.Combine(workspace.GetModDirectory(manifest),"Resources"),Workspace = workspace,ManifestPath = manifestPath },System.Threading.CancellationToken.None); }
+
+        /// <summary>Checks supported signatures/structures and reports unimplemented format checks explicitly.</summary>
+        public static Odyssey.Classes.Systems.Diagnostics.DiagnosticReport ValidateImportResource(string path)
+        { return Odyssey.Classes.Systems.Resources.ResourceImportService.ValidateFile(path); }
+
+        /// <summary>Returns concrete existing output paths so a host can review replacements before applying a plan.</summary>
+        public static string[] ReviewImportReplacements(Odyssey.Classes.Systems.Resources.ResourceImportPlan plan)
+        { return plan.ReplacedFiles; }
+
+        /// <summary>Applies a reviewed plan once; cancellation restores partial outputs when no external edit intervened.</summary>
+        public static string[] ApplyPreparedImport(Odyssey.Classes.Systems.Resources.ResourceImportPlan plan,System.Threading.CancellationToken cancellation)
+        { plan.Apply(cancellation); return plan.Backups; }
+
+        /// <summary>Indexes a KEY, named BIF, archive or resource directory without reading resource payloads.</summary>
+        public static Odyssey.Classes.Systems.Resources.Search.ResourceDiscoveryReport IndexExtractionSource(string path,Odyssey.Classes.Global.Application.OdysseyGameContext game,System.Threading.CancellationToken cancellation)
+        { return Odyssey.Classes.Systems.Resources.ResourceExtractionCatalog.Read(path,game,cancellation); }
+
+        /// <summary>Captures a loose resource's provenance and source metadata for extraction.</summary>
+        public static Odyssey.Classes.Systems.Resources.Search.DiscoveredResource CaptureExtractionFile(string path,Odyssey.Classes.Global.Application.OdysseyGameContext game)
+        { return Odyssey.Classes.Systems.Resources.ResourceExtractionCatalog.CaptureFile(path,game); }
+
+        /// <summary>Lists supported explicit GFF dependencies without inferring dynamic scripts or model/texture chains.</summary>
+        public static string[] ListKnownExtractionReferences(string name,byte[] bytes,int gameIndex)
+        { return Odyssey.Classes.Systems.Resources.ResourceExtractionService.KnownReferences(name,bytes,gameIndex); }
+
+        /// <summary>Prepares exact-byte extraction with optional known dependencies and a unique XML hash inventory.</summary>
+        public static Odyssey.Classes.Systems.Resources.ResourceExtractionPlan PrepareResourceExtraction(System.Collections.Generic.IEnumerable<Odyssey.Classes.Systems.Resources.Search.DiscoveredResource> resources,Odyssey.Classes.Systems.Resources.clsResourceManager manager,string directory,bool includeDependencies,Odyssey.Classes.Systems.Resources.ResourceImportConflict conflict,System.Threading.CancellationToken cancellation)
+        { var resolver = new Odyssey.Classes.Systems.Resources.ResourceExtractionResolver(cancellation); return Odyssey.Classes.Systems.Resources.ResourceExtractionService.Prepare(resources,new Odyssey.Classes.Systems.Resources.ResourceExtractionOptions { Directory = directory,IncludeDependencies = includeDependencies,GenerateManifest = true,Conflict = conflict },manager,resolver.Resolve,cancellation); }
+
+        /// <summary>Prepares type/container-organized outputs without changing embedded resource names or content.</summary>
+        public static Odyssey.Classes.Systems.Resources.ResourceExtractionPlan PrepareOrganizedExtraction(System.Collections.Generic.IEnumerable<Odyssey.Classes.Systems.Resources.Search.DiscoveredResource> resources,Odyssey.Classes.Systems.Resources.clsResourceManager manager,string directory)
+        { return Odyssey.Classes.Systems.Resources.ResourceExtractionService.Prepare(resources,new Odyssey.Classes.Systems.Resources.ResourceExtractionOptions { Directory = directory,OrganiseByType = true,PreserveContainerNames = true,GenerateManifest = true },manager,null,System.Threading.CancellationToken.None); }
+
+        /// <summary>Returns concrete existing outputs for host review before applying an extraction plan.</summary>
+        public static string[] ReviewExtractionReplacements(Odyssey.Classes.Systems.Resources.ResourceExtractionPlan plan)
+        { return plan.ReplacedFiles; }
+
+        /// <summary>Applies a reviewed extraction once, returning its inventory filename. Replaced outputs receive backups.</summary>
+        public static string ApplyPreparedExtraction(Odyssey.Classes.Systems.Resources.ResourceExtractionPlan plan,System.Threading.CancellationToken cancellation)
+        { plan.Apply(cancellation); return plan.ManifestPath; }
 
         // END OF FILE. LORDVADERCW.
 

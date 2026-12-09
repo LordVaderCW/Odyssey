@@ -155,6 +155,8 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
 
                 try
                 {
+                    if (source.ExtendedProperties.ContainsKey(cls2DATextSerializer.DefaultProperty))
+                        result.ExtendedProperties[cls2DATextSerializer.DefaultProperty] = Convert.ToString(source.ExtendedProperties[cls2DATextSerializer.DefaultProperty]);
                     foreach (DataRow sourceRow in source.Rows)
                     {
                         if (sourceRow.RowState ==
@@ -267,6 +269,8 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
             using (DataSet dataSet =
                 new DataSet(DataSetName))
             {
+                if (!includeSchema && !String.IsNullOrEmpty(Convert.ToString(table.ExtendedProperties[cls2DATextSerializer.DefaultProperty])))
+                    throw new InvalidDataException("XML without a schema cannot retain the table DEFAULT. Include the schema or clear the default explicitly.");
                 DataTable copy = table.Copy();
 
                 dataSet.Tables.Add(copy);

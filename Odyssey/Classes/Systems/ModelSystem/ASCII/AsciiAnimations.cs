@@ -359,14 +359,27 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
             return sources;
         }
 
-        /// <summary>Reads source.</summary>
-        /// <param name="source">The source value.</param>
-        /// <param name="names">The names value.</param>
-        /// <param name="warnings">The warnings value.</param>
-        /// <returns>The value of <c>clips</c>.</returns>
-        /// <exception cref="InvalidDataException">An explicit check fails: Invalid animation block.; Negative animation duration.; Unterminated animation block..</exception>
+        /// <summary>Reads local animation channels from an in-memory ASCII model. Unsupported channels remain warnings; source-preserving editors must retain their original text.</summary>
+        public static List<ModelAnimationClip> Parse(string text, ModelDocument document)
+        {
+            if (text == null || document == null) throw new ArgumentNullException("text");
+            if (text.Length > AsciiModel.MaximumFileSize) throw new InvalidDataException("ASCII model exceeds the source size limit.");
+            List<ModelAnimationClip> clips;
+            using (var reader = new StringReader(text)) clips = ReadSource(reader, BuildNodeLookup(document), document.Warnings);
+            foreach (var clip in clips) clip.SourceModel = document.Name;
+            return clips;
+        }
+
         private static List<ModelAnimationClip> ReadSource(
             AnimationSource source,
+            Dictionary<string, int> names,
+            List<string> warnings)
+        {
+            using (var reader = new StreamReader(source.FilePath)) return ReadSource(reader, names, warnings);
+        }
+
+        private static List<ModelAnimationClip> ReadSource(
+            TextReader reader,
             Dictionary<string, int> names,
             List<string> warnings)
         {
@@ -377,8 +390,6 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
 
             string nodeName = null;
 
-            using (StreamReader reader =
-                new StreamReader(source.FilePath))
             {
                 string line;
 
@@ -502,6 +513,8 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
 
                     if (matched && track.KeyframeCount > 0)
                         clip.AddTrack(track);
+                    else if (!matched)
+                        warnings.Add(clip.Name + ": animation target '" + nodeName + "' is absent from the preview hierarchy; its source is retained.");
                 }
             }
 
@@ -522,7 +535,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
         /// <returns>The resulting <c>ModelAnimationTrack</c> value. Detailed return conditions are not yet documented for this overload.</returns>
         /// <exception cref="InvalidDataException">An explicit check fails: Unterminated animation controller or key limit reached..</exception>
         private static ModelAnimationTrack ReadTrack(
-            StreamReader reader,
+            TextReader reader,
             string[] words,
             bool keyed,
             int nodeIndex,

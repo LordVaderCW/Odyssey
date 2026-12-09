@@ -15,6 +15,7 @@ namespace OdysseyDesktop.Forms.EditorMenu
         public Odyssey2DAEditorForm()
         {
             InitializeComponent();
+            InitializeSdkForm();
         }
     }
 }

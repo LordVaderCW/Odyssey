@@ -1,4 +1,4 @@
-﻿
+
 namespace OdysseyDesktop.Forms.ResourceMenu
 {
     partial class OdysseySearchResourcesForm
@@ -425,7 +425,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
             //
             this.spcSearchWorkspace.Panel2.Controls.Add(this.lblSearchResults);
             this.spcSearchWorkspace.Panel2.Controls.Add(this.spcSearchResults);
-            this.spcSearchWorkspace.Size = new System.Drawing.Size(976, 296);
+            this.spcSearchWorkspace.Size = new System.Drawing.Size(976, 456);
             this.spcSearchWorkspace.SplitterWidth = 6;
             this.spcSearchWorkspace.SplitterDistance = 212;
             this.spcSearchWorkspace.Panel1MinSize = 190;
@@ -467,7 +467,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
                 "Lip Sync Resources"});
             this.clbResourceSources.Location = new System.Drawing.Point(0, 20);
             this.clbResourceSources.Name = "clbResourceSources";
-            this.clbResourceSources.Size = new System.Drawing.Size(212, 245);
+            this.clbResourceSources.Size = new System.Drawing.Size(212, 405);
             this.clbResourceSources.TabIndex = 1;
             //
             // btnSelectAllSources
@@ -475,7 +475,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
             this.btnSelectAllSources.Anchor = ((System.Windows.Forms.AnchorStyles)(
                 System.Windows.Forms.AnchorStyles.Bottom |
                 System.Windows.Forms.AnchorStyles.Left));
-            this.btnSelectAllSources.Location = new System.Drawing.Point(0, 271);
+            this.btnSelectAllSources.Location = new System.Drawing.Point(0, 431);
             this.btnSelectAllSources.Name = "btnSelectAllSources";
             this.btnSelectAllSources.Size = new System.Drawing.Size(90, 25);
             this.btnSelectAllSources.TabIndex = 2;
@@ -487,7 +487,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
             this.btnClearSources.Anchor = ((System.Windows.Forms.AnchorStyles)(
                 System.Windows.Forms.AnchorStyles.Bottom |
                 System.Windows.Forms.AnchorStyles.Left));
-            this.btnClearSources.Location = new System.Drawing.Point(96, 271);
+            this.btnClearSources.Location = new System.Drawing.Point(96, 431);
             this.btnClearSources.Name = "btnClearSources";
             this.btnClearSources.Size = new System.Drawing.Size(90, 25);
             this.btnClearSources.TabIndex = 3;
@@ -525,11 +525,11 @@ namespace OdysseyDesktop.Forms.ResourceMenu
             // spcSearchResults.Panel2
             //
             this.spcSearchResults.Panel2.Controls.Add(this.pnlResourceDetails);
-            this.spcSearchResults.Size = new System.Drawing.Size(758, 276);
+            this.spcSearchResults.Size = new System.Drawing.Size(758, 436);
             this.spcSearchResults.SplitterWidth = 6;
-            this.spcSearchResults.SplitterDistance = 188;
+            this.spcSearchResults.SplitterDistance = 238;
             this.spcSearchResults.Panel1MinSize = 50;
-            this.spcSearchResults.Panel2MinSize = 40;
+            this.spcSearchResults.Panel2MinSize = 120;
             this.spcSearchResults.TabIndex = 1;
             //
             // lvwSearchResults
@@ -599,7 +599,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
             this.pnlResourceDetails.Dock = System.Windows.Forms.DockStyle.Fill;
             this.pnlResourceDetails.Location = new System.Drawing.Point(0, 0);
             this.pnlResourceDetails.Name = "pnlResourceDetails";
-            this.pnlResourceDetails.Size = new System.Drawing.Size(758, 82);
+            this.pnlResourceDetails.Size = new System.Drawing.Size(758, 192);
             this.pnlResourceDetails.TabIndex = 0;
             //
             // lblResourceDetails
@@ -632,7 +632,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
             this.rtbResourceDetails.ReadOnly = true;
             this.rtbResourceDetails.ScrollBars =
                 System.Windows.Forms.RichTextBoxScrollBars.Both;
-            this.rtbResourceDetails.Size = new System.Drawing.Size(756, 58);
+            this.rtbResourceDetails.Size = new System.Drawing.Size(756, 168);
             this.rtbResourceDetails.TabIndex = 1;
             this.rtbResourceDetails.Text =
                 "Select a resource to view its details.";
@@ -646,7 +646,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
                 System.Windows.Forms.AnchorStyles.Right));
             this.lblSeparator.BorderStyle =
                 System.Windows.Forms.BorderStyle.Fixed3D;
-            this.lblSeparator.Location = new System.Drawing.Point(12, 554);
+            this.lblSeparator.Location = new System.Drawing.Point(12, 714);
             this.lblSeparator.Name = "lblSeparator";
             this.lblSeparator.Size = new System.Drawing.Size(976, 2);
             this.lblSeparator.TabIndex = 3;
@@ -658,7 +658,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
                 System.Windows.Forms.AnchorStyles.Left));
             this.lblSearchStatus.AutoEllipsis = true;
             this.lblSearchStatus.ForeColor = System.Drawing.SystemColors.GrayText;
-            this.lblSearchStatus.Location = new System.Drawing.Point(12, 565);
+            this.lblSearchStatus.Location = new System.Drawing.Point(12, 725);
             this.lblSearchStatus.Name = "lblSearchStatus";
             this.lblSearchStatus.Size = new System.Drawing.Size(290, 15);
             this.lblSearchStatus.TabIndex = 4;
@@ -671,7 +671,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
                 System.Windows.Forms.AnchorStyles.Right));
             this.lblResourceCount.AutoSize = true;
             this.lblResourceCount.ForeColor = System.Drawing.SystemColors.GrayText;
-            this.lblResourceCount.Location = new System.Drawing.Point(432, 565);
+            this.lblResourceCount.Location = new System.Drawing.Point(820, 725);
             this.lblResourceCount.Name = "lblResourceCount";
             this.lblResourceCount.TabIndex = 5;
             this.lblResourceCount.Text =
@@ -682,7 +682,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
             this.prgSearch.Anchor = ((System.Windows.Forms.AnchorStyles)(
                 System.Windows.Forms.AnchorStyles.Bottom |
                 System.Windows.Forms.AnchorStyles.Left));
-            this.prgSearch.Location = new System.Drawing.Point(12, 588);
+            this.prgSearch.Location = new System.Drawing.Point(12, 748);
             this.prgSearch.Name = "prgSearch";
             this.prgSearch.Size = new System.Drawing.Size(290, 13);
             this.prgSearch.Style =
@@ -694,7 +694,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
             this.btnOpenResource.Anchor = ((System.Windows.Forms.AnchorStyles)(
                 System.Windows.Forms.AnchorStyles.Bottom |
                 System.Windows.Forms.AnchorStyles.Right));
-            this.btnOpenResource.Location = new System.Drawing.Point(432, 582);
+            this.btnOpenResource.Location = new System.Drawing.Point(432, 742);
             this.btnOpenResource.Name = "btnOpenResource";
             this.btnOpenResource.Size = new System.Drawing.Size(136, 28);
             this.btnOpenResource.TabIndex = 7;
@@ -706,7 +706,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
             this.btnExtractSelected.Anchor = ((System.Windows.Forms.AnchorStyles)(
                 System.Windows.Forms.AnchorStyles.Bottom |
                 System.Windows.Forms.AnchorStyles.Right));
-            this.btnExtractSelected.Location = new System.Drawing.Point(572, 582);
+            this.btnExtractSelected.Location = new System.Drawing.Point(572, 742);
             this.btnExtractSelected.Name = "btnExtractSelected";
             this.btnExtractSelected.Size = new System.Drawing.Size(136, 28);
             this.btnExtractSelected.TabIndex = 8;
@@ -718,7 +718,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
             this.btnExportResults.Anchor = ((System.Windows.Forms.AnchorStyles)(
                 System.Windows.Forms.AnchorStyles.Bottom |
                 System.Windows.Forms.AnchorStyles.Right));
-            this.btnExportResults.Location = new System.Drawing.Point(712, 582);
+            this.btnExportResults.Location = new System.Drawing.Point(712, 742);
             this.btnExportResults.Name = "btnExportResults";
             this.btnExportResults.Size = new System.Drawing.Size(136, 28);
             this.btnExportResults.TabIndex = 9;
@@ -731,7 +731,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
                 System.Windows.Forms.AnchorStyles.Bottom |
                 System.Windows.Forms.AnchorStyles.Right));
             this.btnClose.DialogResult = System.Windows.Forms.DialogResult.Cancel;
-            this.btnClose.Location = new System.Drawing.Point(852, 582);
+            this.btnClose.Location = new System.Drawing.Point(852, 742);
             this.btnClose.Name = "btnClose";
             this.btnClose.Size = new System.Drawing.Size(136, 28);
             this.btnClose.TabIndex = 10;
@@ -932,7 +932,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.CancelButton = this.btnClose;
-            this.ClientSize = new System.Drawing.Size(1000, 620);
+            this.ClientSize = new System.Drawing.Size(1000, 780);
             this.Controls.Add(this.btnClose);
             this.Controls.Add(this.btnExportResults);
             this.Controls.Add(this.btnExtractSelected);
@@ -948,7 +948,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
                 System.Windows.Forms.FormBorderStyle.Sizable;
             this.MaximizeBox = true;
             this.MinimizeBox = false;
-            this.MinimumSize = new System.Drawing.Size(900, 540);
+            this.MinimumSize = new System.Drawing.Size(900, 700);
             this.Name = "OdysseySearchResourcesForm";
             this.ShowInTaskbar = false;
             this.StartPosition =

@@ -87,7 +87,7 @@ namespace Odyssey.Classes.Systems.Resources
             Catalog.ClearCache();
         }
 
-        /// <summary>Reads an Override resource when enabled, then falls back to the game's KEY/BIF catalogue.</summary>
+        /// <summary>Reads enabled Override, then KEY/BIF. Textures also fall back to GUI and high/medium/low PC texture packs in the configured texture directory.</summary>
         /// <param name="version">SDK game index: 0 for KotOR, 1 for KotOR II.</param>
         /// <param name="resRef">The resource reference (ResRef), without a directory or file extension.</param>
         /// <param name="type">The type value.</param>
@@ -129,10 +129,24 @@ namespace Odyssey.Classes.Systems.Resources
                 }
             }
 
-            return GetBIFFResourceData(
+            byte[] indexed = GetBIFFResourceData(
                 version,
                 resRef,
                 id);
+            if (indexed != null) return indexed;
+            string extension = clsResourceTypeRegistry.GetRsrcTypeForID(id);
+            if (extension == "tpc" || extension == "tga" || extension == "txi")
+            {
+                // Authoring lookup prefers the highest available PC pack; it does not change the game's texture-quality setting.
+                foreach (string pack in new[] { "swpc_tex_gui.erf", "swpc_tex_tpa.erf", "swpc_tex_tpb.erf", "swpc_tex_tpc.erf" })
+                {
+                    string archive = Path.Combine(game.TextureDirectory, pack); if (!File.Exists(archive)) continue;
+                    var entry = Catalog.FindArchive(archive, resRef, id); if (entry == null) continue;
+                    if (entry.Length > 134217728) throw new InvalidDataException("Texture resource exceeds 128 MiB: " + resRef);
+                    return Read(entry);
+                }
+            }
+            return null;
         }
 
         /// <summary>Finds a resource in the selected game's KEY catalogue and reads its BIF payload.</summary>
@@ -181,7 +195,12 @@ namespace Odyssey.Classes.Systems.Resources
         /// <exception cref="ArgumentNullException">An explicit check fails: entry.</exception>
         /// <remarks>Validates the range against the archive length. Null entries, out-of-range data and premature end-of-file are rejected. The reader is closed before returning.</remarks>
         public byte[] Read(clsResourceCatalog.Entry entry)
+        { return Read(entry,Int32.MaxValue); }
+
+        /// <summary>Reads one resource with a byte limit checked after resolving BIF metadata and before allocating its payload.</summary>
+        public byte[] Read(clsResourceCatalog.Entry entry,int maximumBytes)
         {
+            if (maximumBytes < 1) throw new ArgumentOutOfRangeException("maximumBytes");
             if (entry == null)
             {
                 throw new ArgumentNullException("entry");
@@ -191,6 +210,7 @@ namespace Odyssey.Classes.Systems.Resources
             {
                 entry = Catalog.FindBiff(entry.ArchivePath, entry.ResourceID);
             }
+            if (entry.Length > maximumBytes) throw new InvalidDataException(entry.FileName + " exceeds the " + maximumBytes + " byte resource limit.");
 
             using (BinaryReader reader =
                 new BinaryReader(

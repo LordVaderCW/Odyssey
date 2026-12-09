@@ -1,4 +1,4 @@
-﻿
+
 namespace OdysseyDesktop.Forms.ResourceMenu
 {
     partial class OdysseyImportResourceForm
@@ -366,7 +366,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
             // spcImportWorkspace.Panel2
             //
             this.spcImportWorkspace.Panel2.Controls.Add(this.grpImportOptions);
-            this.spcImportWorkspace.Size = new System.Drawing.Size(976, 238);
+            this.spcImportWorkspace.Size = new System.Drawing.Size(976, 338);
             this.spcImportWorkspace.SplitterWidth = 6;
             this.spcImportWorkspace.SplitterDistance = 696;
             this.spcImportWorkspace.Panel1MinSize = 350;
@@ -394,7 +394,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
             this.lvwImportQueue.MultiSelect = true;
             this.lvwImportQueue.Name = "lvwImportQueue";
             this.lvwImportQueue.ShowItemToolTips = true;
-            this.lvwImportQueue.Size = new System.Drawing.Size(696, 238);
+            this.lvwImportQueue.Size = new System.Drawing.Size(696, 338);
             this.lvwImportQueue.TabIndex = 0;
             this.lvwImportQueue.UseCompatibleStateImageBehavior = false;
             this.lvwImportQueue.View = System.Windows.Forms.View.Details;
@@ -444,7 +444,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
             this.grpImportOptions.Dock = System.Windows.Forms.DockStyle.Fill;
             this.grpImportOptions.Location = new System.Drawing.Point(0, 0);
             this.grpImportOptions.Name = "grpImportOptions";
-            this.grpImportOptions.Size = new System.Drawing.Size(274, 238);
+            this.grpImportOptions.Size = new System.Drawing.Size(274, 338);
             this.grpImportOptions.TabIndex = 0;
             this.grpImportOptions.TabStop = false;
             this.grpImportOptions.Text = "Import Options";
@@ -557,7 +557,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
             this.lblImportLog.AutoSize = true;
             this.lblImportLog.Font = new System.Drawing.Font(
                 "Microsoft Sans Serif", 8.25F, System.Drawing.FontStyle.Bold);
-            this.lblImportLog.Location = new System.Drawing.Point(12, 502);
+            this.lblImportLog.Location = new System.Drawing.Point(12, 602);
             this.lblImportLog.Name = "lblImportLog";
             this.lblImportLog.TabIndex = 5;
             this.lblImportLog.Text = "Import Log";
@@ -573,12 +573,12 @@ namespace OdysseyDesktop.Forms.ResourceMenu
                 System.Windows.Forms.BorderStyle.FixedSingle;
             this.rtbImportLog.DetectUrls = false;
             this.rtbImportLog.Font = new System.Drawing.Font("Consolas", 9F);
-            this.rtbImportLog.Location = new System.Drawing.Point(12, 520);
+            this.rtbImportLog.Location = new System.Drawing.Point(12, 620);
             this.rtbImportLog.Name = "rtbImportLog";
             this.rtbImportLog.ReadOnly = true;
             this.rtbImportLog.ScrollBars =
                 System.Windows.Forms.RichTextBoxScrollBars.Both;
-            this.rtbImportLog.Size = new System.Drawing.Size(976, 44);
+            this.rtbImportLog.Size = new System.Drawing.Size(976, 104);
             this.rtbImportLog.TabIndex = 6;
             this.rtbImportLog.Text = "Odyssey Resource Importer - Ready.";
             this.rtbImportLog.WordWrap = false;
@@ -591,7 +591,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
                 System.Windows.Forms.AnchorStyles.Right));
             this.lblSeparator.BorderStyle =
                 System.Windows.Forms.BorderStyle.Fixed3D;
-            this.lblSeparator.Location = new System.Drawing.Point(12, 574);
+            this.lblSeparator.Location = new System.Drawing.Point(12, 734);
             this.lblSeparator.Name = "lblSeparator";
             this.lblSeparator.Size = new System.Drawing.Size(976, 2);
             this.lblSeparator.TabIndex = 7;
@@ -604,7 +604,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
                 System.Windows.Forms.AnchorStyles.Right));
             this.lblImportStatus.AutoEllipsis = true;
             this.lblImportStatus.ForeColor = System.Drawing.SystemColors.GrayText;
-            this.lblImportStatus.Location = new System.Drawing.Point(12, 582);
+            this.lblImportStatus.Location = new System.Drawing.Point(12, 742);
             this.lblImportStatus.Name = "lblImportStatus";
             this.lblImportStatus.Size = new System.Drawing.Size(580, 15);
             this.lblImportStatus.TabIndex = 8;
@@ -616,7 +616,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
             this.prgImport.Anchor = ((System.Windows.Forms.AnchorStyles)(
                 System.Windows.Forms.AnchorStyles.Bottom |
                 System.Windows.Forms.AnchorStyles.Left));
-            this.prgImport.Location = new System.Drawing.Point(12, 601);
+            this.prgImport.Location = new System.Drawing.Point(12, 761);
             this.prgImport.Name = "prgImport";
             this.prgImport.Size = new System.Drawing.Size(320, 13);
             this.prgImport.Style =
@@ -628,7 +628,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
             this.btnImportResources.Anchor = ((System.Windows.Forms.AnchorStyles)(
                 System.Windows.Forms.AnchorStyles.Bottom |
                 System.Windows.Forms.AnchorStyles.Right));
-            this.btnImportResources.Location = new System.Drawing.Point(602, 582);
+            this.btnImportResources.Location = new System.Drawing.Point(602, 742);
             this.btnImportResources.Name = "btnImportResources";
             this.btnImportResources.Size = new System.Drawing.Size(126, 28);
             this.btnImportResources.TabIndex = 10;
@@ -641,7 +641,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
                 System.Windows.Forms.AnchorStyles.Bottom |
                 System.Windows.Forms.AnchorStyles.Right));
             this.btnStopImport.Enabled = false;
-            this.btnStopImport.Location = new System.Drawing.Point(734, 582);
+            this.btnStopImport.Location = new System.Drawing.Point(734, 742);
             this.btnStopImport.Name = "btnStopImport";
             this.btnStopImport.Size = new System.Drawing.Size(126, 28);
             this.btnStopImport.TabIndex = 11;
@@ -655,7 +655,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
                 System.Windows.Forms.AnchorStyles.Right));
             this.btnClose.DialogResult =
                 System.Windows.Forms.DialogResult.Cancel;
-            this.btnClose.Location = new System.Drawing.Point(866, 582);
+            this.btnClose.Location = new System.Drawing.Point(866, 742);
             this.btnClose.Name = "btnClose";
             this.btnClose.Size = new System.Drawing.Size(122, 28);
             this.btnClose.TabIndex = 12;
@@ -864,7 +864,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.CancelButton = this.btnClose;
-            this.ClientSize = new System.Drawing.Size(1000, 620);
+            this.ClientSize = new System.Drawing.Size(1000, 780);
             this.Controls.Add(this.btnClose);
             this.Controls.Add(this.btnStopImport);
             this.Controls.Add(this.btnImportResources);
@@ -882,7 +882,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
                 System.Windows.Forms.FormBorderStyle.Sizable;
             this.MaximizeBox = true;
             this.MinimizeBox = false;
-            this.MinimumSize = new System.Drawing.Size(850, 659);
+            this.MinimumSize = new System.Drawing.Size(950, 720);
             this.Name = "OdysseyImportResourceForm";
             this.ShowInTaskbar = false;
             this.StartPosition =

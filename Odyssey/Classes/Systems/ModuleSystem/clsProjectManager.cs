@@ -101,6 +101,15 @@ namespace Odyssey.Classes.Systems.ModuleSystem
 
         #region Properties
 
+        /// <summary>True when this manager was opened read-only. Save As to a different file creates a writable copy.</summary>
+        public bool IsReadOnly { get; private set; }
+
+        /// <summary>Loads a project with an optional guard against saving over its source file.</summary>
+        public clsProjectManager(string projectFilePath, bool readOnly) : this(projectFilePath)
+        {
+            IsReadOnly = readOnly;
+        }
+
         /// <summary>
         /// Gets or sets the currently managed project.
         /// </summary>
@@ -431,6 +440,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// </summary>
         public void SaveProject()
         {
+            if (IsReadOnly) throw new InvalidOperationException("This project is open read-only. Use Save As to create a separate copy.");
             EnsureProjectFilePath();
 
             SaveProject(
@@ -448,6 +458,8 @@ namespace Odyssey.Classes.Systems.ModuleSystem
             string projectFilePath,
             clsProject project)
         {
+            if (IsReadOnly && String.Equals(NormalizeProjectPath(projectFilePath), m_ProjectFilePath, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("This project is open read-only. Choose a different destination.");
             WriteProjectFile(
                 projectFilePath,
                 project);
@@ -462,12 +474,35 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         {
             string normalizedPath =
                 NormalizeProjectPath(projectFilePath);
-
-            WriteProjectFile(
-                normalizedPath,
-                m_Project);
-
+            if (IsReadOnly && String.Equals(normalizedPath, m_ProjectFilePath, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("This project is open read-only. Choose a different destination.");
+            clsProject snapshot = m_Project.Clone();
+            if (!String.IsNullOrWhiteSpace(snapshot.ModManifestPath) && !Path.IsPathRooted(snapshot.ModManifestPath) &&
+                !String.Equals(Path.GetDirectoryName(normalizedPath), ProjectDirectory, StringComparison.OrdinalIgnoreCase))
+            {
+                if (!HasProjectFilePath) throw new InvalidOperationException("Save the original project before relocating a relative mod manifest link.");
+                snapshot.ModManifestPath = Path.GetFullPath(Path.Combine(ProjectDirectory, snapshot.ModManifestPath));
+            }
+            WriteProjectFile(normalizedPath, snapshot);
+            m_Project.ModManifestPath = snapshot.ModManifestPath;
             m_ProjectFilePath = normalizedPath;
+            IsReadOnly = false;
+        }
+
+        /// <summary>Resolves and validates this project's linked Game workspace. Returns null for legacy projects without a manifest link.</summary>
+        public ModWorkspace ResolveModWorkspace()
+        {
+            if (String.IsNullOrWhiteSpace(m_Project.ModManifestPath)) return null;
+            EnsureProjectFilePath();
+            string manifestPath = Path.GetFullPath(Path.Combine(ProjectDirectory, m_Project.ModManifestPath));
+            var directory = new DirectoryInfo(Path.GetDirectoryName(manifestPath));
+            for (int level = 0; level < 4 && directory != null; level++) directory = directory.Parent;
+            if (directory == null) throw new InvalidDataException("The project manifest must be inside Game/game/type/author/name.");
+            var workspace = new ModWorkspace(directory.FullName);
+            var manifest = workspace.LoadManifest(manifestPath);
+            if (m_Project.KotorVersionIndex != (manifest.Game == "K1" ? 0 : 1))
+                throw new InvalidDataException("The project and its mod manifest target different games.");
+            return workspace;
         }
 
         /// <summary>
@@ -508,6 +543,12 @@ namespace Odyssey.Classes.Systems.ModuleSystem
             string projectFilePath,
             clsProject project)
         {
+            WriteProjectFile(projectFilePath, project, true);
+        }
+
+        /// <summary>Writes a project atomically; overwrite=false also refuses destinations created during the write.</summary>
+        public static void WriteProjectFile(string projectFilePath, clsProject project, bool overwrite)
+        {
             if (project == null)
             {
                 throw new ArgumentNullException("project");
@@ -515,6 +556,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
 
             string filePath =
                 NormalizeProjectPath(projectFilePath);
+            if (!overwrite && File.Exists(filePath)) throw new IOException("A project file already exists: " + filePath);
 
             List<string> validationErrors =
                 project.Validate();
@@ -557,7 +599,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
                         stream.Flush(true);
                     }
 
-                    if (File.Exists(filePath))
+                    if (overwrite && File.Exists(filePath))
                     {
                         File.Replace(
                             temporaryPath,

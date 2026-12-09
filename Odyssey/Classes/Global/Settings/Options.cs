@@ -8,6 +8,7 @@
 
 using System;
 using System.IO;
+using System.Collections.Generic;
 
 namespace Odyssey.Classes.Global.Settings
 {
@@ -38,6 +39,7 @@ namespace Odyssey.Classes.Global.Settings
         /// <summary>Initializes a new instance of <c>Options</c>.</summary>
         public Options()
         {
+            this.GameInstallations = new List<GameInstallationProfile>();
             this.ModuleExtractPath = string.Empty;
             this.bModelExtraction_EachModelInOwnDirectory = true;
         }
@@ -45,6 +47,23 @@ namespace Odyssey.Classes.Global.Settings
         #endregion
 
         #region Properties
+
+        /// <summary>Optional named installation profiles. Legacy root settings remain supported.</summary>
+        public List<GameInstallationProfile> GameInstallations { get; set; }
+
+        /// <summary>Finds the profile matching the selected legacy root, preferring the default for that game.</summary>
+        public GameInstallationProfile GetInstallation(int gameIndex)
+        {
+            string directory = KotorLocation(gameIndex);
+            if (String.IsNullOrWhiteSpace(directory) || GameInstallations == null) return null;
+            string root = Path.GetFullPath(directory).TrimEnd('\\', '/');
+            GameInstallationProfile found = null;
+            foreach (GameInstallationProfile profile in GameInstallations)
+                if (profile != null && profile.GameVersion == gameIndex && !String.IsNullOrWhiteSpace(profile.DirectoryPath) &&
+                    String.Equals(root, Path.GetFullPath(profile.DirectoryPath).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase))
+                { found = profile; if (profile.IsDefault) break; }
+            return found;
+        }
 
         /// <summary>Gets or sets the b model extraction extract animations.</summary>
         public bool bModelExtraction_ExtractAnimations { get; set; }
@@ -116,7 +135,8 @@ namespace Odyssey.Classes.Global.Settings
                 return null;
             }
 
-            return Path.Combine(location, "chitin.key");
+            var profile = GetInstallation(index);
+            return profile == null ? Path.Combine(location, "chitin.key") : profile.Resolve(profile.KeyFile, "chitin.key");
         }
 
         #endregion

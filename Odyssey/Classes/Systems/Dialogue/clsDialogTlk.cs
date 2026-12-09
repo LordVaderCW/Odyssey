@@ -57,6 +57,8 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         /// <summary>Stores the text encoding.</summary>
         private Encoding m_TextEncoding;
+        private bool m_UseLanguageEncoding = true;
+        private int m_LanguageID;
 
         /// <summary>Stores the talk entry list.</summary>
         private readonly List<DialogTlkStrDataElement>
@@ -69,8 +71,12 @@ namespace Odyssey.Classes.Systems.Dialogue
 
         #region Properties
 
-        /// <summary>Gets or sets the language id.</summary>
-        public int LanguageID { get; set; }
+        /// <summary>Gets or sets the language ID and its KotOR text encoding, unless TextEncoding was explicitly overridden.</summary>
+        public int LanguageID
+        {
+            get { return m_LanguageID; }
+            set { m_LanguageID = value; if (m_UseLanguageEncoding) m_TextEncoding = TalkTableEncoding.ForLanguage(value); }
+        }
 
         /// <summary>Gets whether the memory resident condition holds. Detailed conditions are not yet documented.</summary>
         public bool IsMemoryResident { get; private set; }
@@ -122,6 +128,7 @@ namespace Odyssey.Classes.Systems.Dialogue
                 }
 
                 this.m_TextEncoding = value;
+                this.m_UseLanguageEncoding = false;
             }
         }
 

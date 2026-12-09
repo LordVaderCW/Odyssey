@@ -2137,6 +2137,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
                 table.Columns.Add(
                     "SoundLength",
                     typeof(float));
+                table.Columns.Add("SoundLengthBits", typeof(string));
 
                 table.Columns.Add(
                     "VolumeVariance",
@@ -2207,6 +2208,7 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
                             row["SoundLength"] =
                                 entry.SoundLength;
+                            row["SoundLengthBits"] = BitConverter.ToUInt32(BitConverter.GetBytes(entry.SoundLength), 0).ToString("X8", CultureInfo.InvariantCulture);
 
                             row["VolumeVariance"] =
                                 Convert.ToInt64(
@@ -3253,6 +3255,17 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
         #region Binary Saving
 
+        /// <summary>Serializes current entries in memory, retaining language, flags and audio metadata without accepting changes or writing a file.</summary>
+        public byte[] ToByteArray()
+        {
+            EnsureNotBusy(); EnsureLoaded(); EnsureNoPendingChanges();
+            using (var table = new clsDialogTlk { LanguageID = LanguageID, TextEncoding = Encoding.GetEncoding(TextEncoding.CodePage, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback) })
+            {
+                foreach (var entry in _entries) table.AddTalkEntry(CloneEntry(entry));
+                return table.BuildTalkTable();
+            }
+        }
+
         /// <summary>Saves the current object.</summary>
         /// <exception cref="InvalidOperationException">An explicit check fails: A destination file path is required..</exception>
         public void Save()
@@ -3491,11 +3504,8 @@ namespace Odyssey.Classes.Systems.Editor.Dialogue
 
                     dataSet.Tables.Add(table);
 
-                    dataSet.WriteXml(
-                        temporaryPath,
-                        includeSchema
-                            ? XmlWriteMode.WriteSchema
-                            : XmlWriteMode.IgnoreSchema);
+                    using (var writer = System.Xml.XmlWriter.Create(temporaryPath, new System.Xml.XmlWriterSettings { Encoding = new UTF8Encoding(false), Indent = true, NewLineHandling = System.Xml.NewLineHandling.Entitize }))
+                        dataSet.WriteXml(writer, includeSchema ? XmlWriteMode.WriteSchema : XmlWriteMode.IgnoreSchema);
                 }
 
                 CommitOutputFile(

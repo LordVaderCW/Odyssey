@@ -30,7 +30,7 @@ namespace OdysseyDeveloperTerminal
     public sealed class DemoSession : IDisposable
     {
         /// <summary>Stores the settings.</summary>
-        private readonly Options settings = new Options { bUseOverrideFiles = true };
+        private Options settings = new Options { bUseOverrideFiles = true };
         /// <summary>Stores the audio gate.</summary>
         private readonly object audioGate = new object();
         /// <summary>Stores the audio.</summary>
@@ -86,11 +86,28 @@ namespace OdysseyDeveloperTerminal
             GameIndex = index;
         }
 
+        /// <summary>Loads explicit SDK settings into this session, including custom installation resource paths.</summary>
+        public void LoadGameSettings(int index, string path)
+        {
+            var options = UserSettings.LoadSettings(path);
+            var replacement = new clsMain();
+            try { replacement.Initialize(options, App.Context.Mods); replacement.GetGame(index).EnsureAvailable(); }
+            catch { replacement.Dispose(); throw; }
+            App.Dispose(); App = replacement; settings = options; GameIndex = index;
+        }
+
+        private void CheckOutputPath(string path)
+        {
+            if (settings.GameInstallations == null) return;
+            foreach (var profile in settings.GameInstallations) GameInstallationService.EnsureWritableOutput(profile, path);
+        }
+
         /// <summary>Writes a new output file, refusing to overwrite any existing file.</summary>
         /// <param name="path">The file-system path used by this operation.</param>
         /// <param name="data">The data bytes.</param>
         public void SaveBytes(string path, byte[] data)
         {
+            CheckOutputPath(path);
             using (FileStream stream = new FileStream(Path.GetFullPath(path),
                 FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 stream.Write(data, 0, data.Length);
@@ -113,6 +130,7 @@ namespace OdysseyDeveloperTerminal
         /// <exception cref="IOException">An explicit validation or operation check in this member fails.</exception>
         internal void SaveGenerated(string path, Action<string> generate)
         {
+            CheckOutputPath(path);
             string destination = Path.GetFullPath(path);
             if (File.Exists(destination)) throw new IOException("Output already exists: " + destination);
             string temporary = Path.Combine(Path.GetDirectoryName(destination),

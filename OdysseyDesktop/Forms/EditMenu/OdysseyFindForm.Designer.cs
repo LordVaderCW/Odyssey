@@ -1,4 +1,4 @@
-﻿
+
 namespace OdysseyDesktop.Forms.EditMenu
 {
     partial class OdysseyFindForm
@@ -198,7 +198,7 @@ namespace OdysseyDesktop.Forms.EditMenu
             this.cboResourceType.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
             this.cboResourceType.FormattingEnabled = true;
             this.cboResourceType.Items.AddRange(new object[] {
-            "All Supported Resources",
+            "All Resource Types",
             "2DA Tables (*.2da)",
             "Generic File Format (*.gff)",
             "Dialogues (*.dlg)",
@@ -453,11 +453,11 @@ namespace OdysseyDesktop.Forms.EditMenu
             // spcSearchResults.Panel2
             //
             this.spcSearchResults.Panel2.Controls.Add(this.pnlMatchPreview);
-            this.spcSearchResults.Size = new System.Drawing.Size(876, 184);
-            this.spcSearchResults.SplitterDistance = 118;
+            this.spcSearchResults.Size = new System.Drawing.Size(876, 364);
+            this.spcSearchResults.SplitterDistance = 184;
             this.spcSearchResults.SplitterWidth = 6;
             this.spcSearchResults.Panel1MinSize = 25;
-            this.spcSearchResults.Panel2MinSize = 25;
+            this.spcSearchResults.Panel2MinSize = 120;
             this.spcSearchResults.TabIndex = 15;
             //
             // lvwSearchResults
@@ -553,7 +553,7 @@ namespace OdysseyDesktop.Forms.EditMenu
             // btnClearResults
             //
             this.btnClearResults.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
-            this.btnClearResults.Location = new System.Drawing.Point(12, 503);
+            this.btnClearResults.Location = new System.Drawing.Point(12, 683);
             this.btnClearResults.Name = "btnClearResults";
             this.btnClearResults.Size = new System.Drawing.Size(112, 26);
             this.btnClearResults.TabIndex = 16;
@@ -564,7 +564,7 @@ namespace OdysseyDesktop.Forms.EditMenu
             // btnExportResults
             //
             this.btnExportResults.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
-            this.btnExportResults.Location = new System.Drawing.Point(130, 503);
+            this.btnExportResults.Location = new System.Drawing.Point(130, 683);
             this.btnExportResults.Name = "btnExportResults";
             this.btnExportResults.Size = new System.Drawing.Size(112, 26);
             this.btnExportResults.TabIndex = 17;
@@ -577,7 +577,7 @@ namespace OdysseyDesktop.Forms.EditMenu
             this.lblMatchCount.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
             this.lblMatchCount.AutoSize = true;
             this.lblMatchCount.ForeColor = System.Drawing.SystemColors.GrayText;
-            this.lblMatchCount.Location = new System.Drawing.Point(258, 510);
+            this.lblMatchCount.Location = new System.Drawing.Point(258, 690);
             this.lblMatchCount.Name = "lblMatchCount";
             this.lblMatchCount.Size = new System.Drawing.Size(60, 13);
             this.lblMatchCount.TabIndex = 18;
@@ -587,7 +587,7 @@ namespace OdysseyDesktop.Forms.EditMenu
             //
             this.prgSearchProgress.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)
                         | System.Windows.Forms.AnchorStyles.Right)));
-            this.prgSearchProgress.Location = new System.Drawing.Point(395, 510);
+            this.prgSearchProgress.Location = new System.Drawing.Point(395, 690);
             this.prgSearchProgress.Name = "prgSearchProgress";
             this.prgSearchProgress.Size = new System.Drawing.Size(265, 13);
             this.prgSearchProgress.Style = System.Windows.Forms.ProgressBarStyle.Continuous;
@@ -596,19 +596,19 @@ namespace OdysseyDesktop.Forms.EditMenu
             // btnOpenResult
             //
             this.btnOpenResult.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
-            this.btnOpenResult.Location = new System.Drawing.Point(676, 503);
+            this.btnOpenResult.Location = new System.Drawing.Point(676, 683);
             this.btnOpenResult.Name = "btnOpenResult";
             this.btnOpenResult.Size = new System.Drawing.Size(103, 26);
             this.btnOpenResult.TabIndex = 20;
             this.btnOpenResult.Text = "Open Result";
             this.btnOpenResult.UseVisualStyleBackColor = true;
-            this.ttpFind.SetToolTip(this.btnOpenResult, "Open the selected resource and navigate to the matching location.");
+            this.ttpFind.SetToolTip(this.btnOpenResult, "Open the resource; its matching field, row or line address is shown in the preview.");
             //
             // btnClose
             //
             this.btnClose.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
             this.btnClose.DialogResult = System.Windows.Forms.DialogResult.Cancel;
-            this.btnClose.Location = new System.Drawing.Point(785, 503);
+            this.btnClose.Location = new System.Drawing.Point(785, 683);
             this.btnClose.Name = "btnClose";
             this.btnClose.Size = new System.Drawing.Size(103, 26);
             this.btnClose.TabIndex = 21;
@@ -726,7 +726,7 @@ namespace OdysseyDesktop.Forms.EditMenu
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.CancelButton = this.btnClose;
-            this.ClientSize = new System.Drawing.Size(900, 540);
+            this.ClientSize = new System.Drawing.Size(900, 720);
             this.Controls.Add(this.btnClose);
             this.Controls.Add(this.btnOpenResult);
             this.Controls.Add(this.prgSearchProgress);
@@ -752,7 +752,7 @@ namespace OdysseyDesktop.Forms.EditMenu
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.Sizable;
             this.MaximizeBox = true;
             this.MinimizeBox = false;
-            this.MinimumSize = new System.Drawing.Size(860, 520);
+            this.MinimumSize = new System.Drawing.Size(860, 680);
             this.Name = "OdysseyFindForm";
             this.ShowInTaskbar = false;
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterParent;

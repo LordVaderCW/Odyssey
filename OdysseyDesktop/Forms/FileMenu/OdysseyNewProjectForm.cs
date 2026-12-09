@@ -15,6 +15,7 @@ namespace OdysseyDesktop.Forms.FileMenu
         public OdysseyNewProjectForm()
         {
             InitializeComponent();
+            InitializeSdkForm();
         }
     }
 }

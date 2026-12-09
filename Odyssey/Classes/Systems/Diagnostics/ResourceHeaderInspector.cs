@@ -23,7 +23,7 @@ namespace Odyssey.Classes.Systems.Diagnostics
             string expected = null;
             switch (ext)
             {
-                case "utc": case "uti": case "utd": case "utp": case "utm": case "uts": case "utt": case "utw":
+                case "utc": case "uti": case "utd": case "utp": case "utm": case "uts": case "utt": case "utw": case "ute":
                 case "are": case "git": case "ifo": case "dlg": case "jrl": case "fac": case "gff": case "gui":
                     expected = ext.ToUpperInvariant().PadRight(4) + "V3.2"; break;
                 case "wok": case "pwk": case "dwk": expected = "BWM V1.0"; break;

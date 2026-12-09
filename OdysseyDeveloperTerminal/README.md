@@ -182,6 +182,13 @@ resource extract appearance 2da "C:\Exports\appearance.2da"
 2da save "C:\Exports\appearance-edited.2da"
 ```
 
+`game profile <1|2> <settings.xml>` loads an explicit SDK `Options` file into the
+current terminal session. Installation profiles preserve custom KEY/BIF, module,
+Override and talk-table locations. The desktop uses this command with a temporary
+settings snapshot. The source settings file and global UserSettings are not changed.
+Built-in save/export commands honour protected profile paths as well as refusing
+existing destinations; direct SDK scripts retain their normal filesystem access.
+
 Export parent directories must already exist. Every built-in export refuses to
 overwrite an existing file, including the source file. Loaded documents and
 edits stay in memory until an explicit save/export. Game configuration is local

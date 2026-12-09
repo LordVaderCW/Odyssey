@@ -387,16 +387,14 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
         {
             ThrowIfDisposed();
 
-            DataTable table =
-                cls2DABinarySerializer.Deserialize(
-                    data,
-                    fileName);
+            bool text = data != null && data.Length >= 8 && System.Text.Encoding.ASCII.GetString(data, 0, 8) == "2DA V2.0";
+            DataTable table = text ? cls2DATextSerializer.Deserialize(data, fileName) : cls2DABinarySerializer.Deserialize(data, fileName);
 
             ReplaceTable(
                 table,
                 fileName,
                 String.Empty,
-                "binary");
+                text ? "text" : "binary");
         }
 
         /// <summary>Loads the current object.</summary>
@@ -434,7 +432,8 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
             switch (extension)
             {
                 case ".2da":
-                    LoadBinaryFile(path);
+                    Load(File.ReadAllBytes(path), Path.GetFileName(path));
+                    _filePath = Path.GetFullPath(path);
                     break;
 
                 case ".xml":
@@ -1712,7 +1711,10 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
         /// <returns>The value of <c>View.ToTable()</c>.</returns>
         public DataTable GetSortedTableCopy()
         {
-            return View.ToTable();
+            DataTable result = View.ToTable();
+            if (Table.ExtendedProperties.ContainsKey(cls2DATextSerializer.DefaultProperty))
+                result.ExtendedProperties[cls2DATextSerializer.DefaultProperty] = Table.ExtendedProperties[cls2DATextSerializer.DefaultProperty];
+            return result;
         }
 
         #endregion
@@ -2154,7 +2156,7 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
                 .ToLowerInvariant())
             {
                 case ".2da":
-                    Write2daV2bFile(path);
+                    if (_fileType == "text") WriteTextFile(path); else Write2daV2bFile(path);
                     break;
 
                 case ".xml":
@@ -2175,6 +2177,14 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
 
         #region Resource Validation
 
+        /// <summary>Writes a 2DA V2.0 text table atomically, preserving its optional DEFAULT value.</summary>
+        public void WriteTextFile(string path)
+        {
+            EnsureTable(); string full = Path.GetFullPath(path);
+            cls2DABinarySerializer.WriteFileAtomic(full, cls2DATextSerializer.Serialize(_table));
+            SetSavedResource(full, "text");
+        }
+
         /// <summary>Validates the current object.</summary>
         public void Validate()
         {
@@ -2185,7 +2195,7 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
 
             // Serialization also validates offsets,
             // encoding and the string-data size limit.
-            cls2DABinarySerializer.Serialize(_table);
+            if (_fileType == "text") cls2DATextSerializer.Serialize(_table); else cls2DABinarySerializer.Serialize(_table);
         }
 
         /// <summary>Attempts to validate.</summary>
@@ -2424,6 +2434,7 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
         {
             if (first == null || second == null)
                 return first == second;
+            if (Convert.ToString(first.ExtendedProperties[cls2DATextSerializer.DefaultProperty]) != Convert.ToString(second.ExtendedProperties[cls2DATextSerializer.DefaultProperty])) return false;
 
             if (first.Columns.Count !=
                 second.Columns.Count)

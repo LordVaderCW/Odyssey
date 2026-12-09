@@ -1,4 +1,4 @@
-﻿
+
 namespace OdysseyDesktop.Forms.ResourceMenu
 {
     partial class OdysseyExtractResourceForm
@@ -333,7 +333,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
             // spcExtractionWorkspace.Panel2
             //
             this.spcExtractionWorkspace.Panel2.Controls.Add(this.tabExtractionWorkspace);
-            this.spcExtractionWorkspace.Size = new System.Drawing.Size(976, 258);
+            this.spcExtractionWorkspace.Size = new System.Drawing.Size(976, 398);
             this.spcExtractionWorkspace.SplitterWidth = 6;
             this.spcExtractionWorkspace.SplitterDistance = 230;
             this.spcExtractionWorkspace.Panel1MinSize = 180;
@@ -406,7 +406,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
             this.tvwResourceContainers.Location = new System.Drawing.Point(0, 49);
             this.tvwResourceContainers.Name = "tvwResourceContainers";
             this.tvwResourceContainers.ShowNodeToolTips = true;
-            this.tvwResourceContainers.Size = new System.Drawing.Size(230, 209);
+            this.tvwResourceContainers.Size = new System.Drawing.Size(230, 349);
             this.tvwResourceContainers.TabIndex = 2;
             //
             // tabExtractionWorkspace
@@ -419,7 +419,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
             this.tabExtractionWorkspace.Location = new System.Drawing.Point(0, 0);
             this.tabExtractionWorkspace.Name = "tabExtractionWorkspace";
             this.tabExtractionWorkspace.SelectedIndex = 0;
-            this.tabExtractionWorkspace.Size = new System.Drawing.Size(740, 258);
+            this.tabExtractionWorkspace.Size = new System.Drawing.Size(740, 398);
             this.tabExtractionWorkspace.TabIndex = 0;
             //
             // tpgAvailableResources
@@ -431,7 +431,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
             this.tpgAvailableResources.Name = "tpgAvailableResources";
             this.tpgAvailableResources.Padding =
                 new System.Windows.Forms.Padding(3);
-            this.tpgAvailableResources.Size = new System.Drawing.Size(732, 232);
+            this.tpgAvailableResources.Size = new System.Drawing.Size(732, 372);
             this.tpgAvailableResources.TabIndex = 0;
             this.tpgAvailableResources.Text = "Available Resources";
             this.tpgAvailableResources.UseVisualStyleBackColor = true;
@@ -571,7 +571,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
             this.lvwAvailableResources.MultiSelect = true;
             this.lvwAvailableResources.Name = "lvwAvailableResources";
             this.lvwAvailableResources.ShowItemToolTips = true;
-            this.lvwAvailableResources.Size = new System.Drawing.Size(726, 171);
+            this.lvwAvailableResources.Size = new System.Drawing.Size(726, 311);
             this.lvwAvailableResources.TabIndex = 2;
             this.lvwAvailableResources.UseCompatibleStateImageBehavior = false;
             this.lvwAvailableResources.View =
@@ -617,7 +617,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
             this.tpgExtractionQueue.Name = "tpgExtractionQueue";
             this.tpgExtractionQueue.Padding =
                 new System.Windows.Forms.Padding(3);
-            this.tpgExtractionQueue.Size = new System.Drawing.Size(732, 232);
+            this.tpgExtractionQueue.Size = new System.Drawing.Size(732, 372);
             this.tpgExtractionQueue.TabIndex = 1;
             this.tpgExtractionQueue.Text = "Extraction Queue";
             this.tpgExtractionQueue.UseVisualStyleBackColor = true;
@@ -687,7 +687,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
             this.lvwExtractionQueue.MultiSelect = true;
             this.lvwExtractionQueue.Name = "lvwExtractionQueue";
             this.lvwExtractionQueue.ShowItemToolTips = true;
-            this.lvwExtractionQueue.Size = new System.Drawing.Size(726, 201);
+            this.lvwExtractionQueue.Size = new System.Drawing.Size(726, 341);
             this.lvwExtractionQueue.TabIndex = 1;
             this.lvwExtractionQueue.UseCompatibleStateImageBehavior = false;
             this.lvwExtractionQueue.View =
@@ -733,7 +733,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
             this.tpgExtractionLog.Name = "tpgExtractionLog";
             this.tpgExtractionLog.Padding =
                 new System.Windows.Forms.Padding(3);
-            this.tpgExtractionLog.Size = new System.Drawing.Size(732, 232);
+            this.tpgExtractionLog.Size = new System.Drawing.Size(732, 372);
             this.tpgExtractionLog.TabIndex = 2;
             this.tpgExtractionLog.Text = "Extraction Log";
             this.tpgExtractionLog.UseVisualStyleBackColor = true;
@@ -783,7 +783,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
             this.rtbExtractionLog.ReadOnly = true;
             this.rtbExtractionLog.ScrollBars =
                 System.Windows.Forms.RichTextBoxScrollBars.Both;
-            this.rtbExtractionLog.Size = new System.Drawing.Size(726, 201);
+            this.rtbExtractionLog.Size = new System.Drawing.Size(726, 341);
             this.rtbExtractionLog.TabIndex = 1;
             this.rtbExtractionLog.Text =
                 "Odyssey Resource Extractor - Ready.";
@@ -805,7 +805,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
             this.grpExtractionDestination.Controls.Add(this.lblConflictResolution);
             this.grpExtractionDestination.Controls.Add(this.cboConflictResolution);
             this.grpExtractionDestination.Controls.Add(this.chkOpenOutputDirectory);
-            this.grpExtractionDestination.Location = new System.Drawing.Point(12, 476);
+            this.grpExtractionDestination.Location = new System.Drawing.Point(12, 616);
             this.grpExtractionDestination.Name = "grpExtractionDestination";
             this.grpExtractionDestination.Size = new System.Drawing.Size(976, 96);
             this.grpExtractionDestination.TabIndex = 3;
@@ -932,7 +932,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
                 System.Windows.Forms.AnchorStyles.Right));
             this.lblSeparator.BorderStyle =
                 System.Windows.Forms.BorderStyle.Fixed3D;
-            this.lblSeparator.Location = new System.Drawing.Point(12, 580);
+            this.lblSeparator.Location = new System.Drawing.Point(12, 720);
             this.lblSeparator.Name = "lblSeparator";
             this.lblSeparator.Size = new System.Drawing.Size(976, 2);
             this.lblSeparator.TabIndex = 4;
@@ -946,7 +946,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
             this.lblExtractionStatus.AutoEllipsis = true;
             this.lblExtractionStatus.ForeColor =
                 System.Drawing.SystemColors.GrayText;
-            this.lblExtractionStatus.Location = new System.Drawing.Point(12, 588);
+            this.lblExtractionStatus.Location = new System.Drawing.Point(12, 728);
             this.lblExtractionStatus.Name = "lblExtractionStatus";
             this.lblExtractionStatus.Size = new System.Drawing.Size(430, 15);
             this.lblExtractionStatus.TabIndex = 5;
@@ -958,7 +958,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
             this.prgExtraction.Anchor = ((System.Windows.Forms.AnchorStyles)(
                 System.Windows.Forms.AnchorStyles.Bottom |
                 System.Windows.Forms.AnchorStyles.Left));
-            this.prgExtraction.Location = new System.Drawing.Point(12, 605);
+            this.prgExtraction.Location = new System.Drawing.Point(12, 745);
             this.prgExtraction.Name = "prgExtraction";
             this.prgExtraction.Size = new System.Drawing.Size(320, 10);
             this.prgExtraction.Style =
@@ -970,7 +970,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
             this.btnViewLog.Anchor = ((System.Windows.Forms.AnchorStyles)(
                 System.Windows.Forms.AnchorStyles.Bottom |
                 System.Windows.Forms.AnchorStyles.Right));
-            this.btnViewLog.Location = new System.Drawing.Point(460, 588);
+            this.btnViewLog.Location = new System.Drawing.Point(460, 728);
             this.btnViewLog.Name = "btnViewLog";
             this.btnViewLog.Size = new System.Drawing.Size(126, 26);
             this.btnViewLog.TabIndex = 7;
@@ -983,7 +983,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
                 System.Windows.Forms.AnchorStyles.Bottom |
                 System.Windows.Forms.AnchorStyles.Right));
             this.btnExtractResources.Enabled = false;
-            this.btnExtractResources.Location = new System.Drawing.Point(594, 588);
+            this.btnExtractResources.Location = new System.Drawing.Point(594, 728);
             this.btnExtractResources.Name = "btnExtractResources";
             this.btnExtractResources.Size = new System.Drawing.Size(126, 26);
             this.btnExtractResources.TabIndex = 8;
@@ -996,7 +996,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
                 System.Windows.Forms.AnchorStyles.Bottom |
                 System.Windows.Forms.AnchorStyles.Right));
             this.btnStopExtraction.Enabled = false;
-            this.btnStopExtraction.Location = new System.Drawing.Point(728, 588);
+            this.btnStopExtraction.Location = new System.Drawing.Point(728, 728);
             this.btnStopExtraction.Name = "btnStopExtraction";
             this.btnStopExtraction.Size = new System.Drawing.Size(126, 26);
             this.btnStopExtraction.TabIndex = 9;
@@ -1010,7 +1010,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
                 System.Windows.Forms.AnchorStyles.Right));
             this.btnClose.DialogResult =
                 System.Windows.Forms.DialogResult.Cancel;
-            this.btnClose.Location = new System.Drawing.Point(862, 588);
+            this.btnClose.Location = new System.Drawing.Point(862, 728);
             this.btnClose.Name = "btnClose";
             this.btnClose.Size = new System.Drawing.Size(126, 26);
             this.btnClose.TabIndex = 10;
@@ -1341,7 +1341,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.CancelButton = this.btnClose;
-            this.ClientSize = new System.Drawing.Size(1000, 620);
+            this.ClientSize = new System.Drawing.Size(1000, 760);
             this.Controls.Add(this.btnClose);
             this.Controls.Add(this.btnStopExtraction);
             this.Controls.Add(this.btnExtractResources);
@@ -1357,7 +1357,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
                 System.Windows.Forms.FormBorderStyle.Sizable;
             this.MaximizeBox = true;
             this.MinimizeBox = false;
-            this.MinimumSize = new System.Drawing.Size(900, 580);
+            this.MinimumSize = new System.Drawing.Size(950, 700);
             this.Name = "OdysseyExtractResourceForm";
             this.ShowInTaskbar = false;
             this.StartPosition =

@@ -113,6 +113,15 @@ namespace Odyssey.Classes.Systems.ModuleSystem
         /// </summary>
         public string Name { get; set; }
 
+        /// <summary>Gets or sets the project author. Optional for legacy project files.</summary>
+        public string Author { get; set; }
+
+        /// <summary>Gets or sets the SDK template identifier used to create the project.</summary>
+        public string TemplateId { get; set; }
+
+        /// <summary>Gets or sets the associated mod.xml path, relative to the project file unless absolute.</summary>
+        public string ModManifestPath { get; set; }
+
         /// <summary>
         /// Gets or sets the debug deployment path.
         /// </summary>
@@ -1004,6 +1013,9 @@ namespace Odyssey.Classes.Systems.ModuleSystem
             clsProject result = new clsProject();
 
             result.Name = Name;
+            result.Author = Author;
+            result.TemplateId = TemplateId;
+            result.ModManifestPath = ModManifestPath;
             result.DebugFilePath = DebugFilePath;
             result.ReleaseFilePath = ReleaseFilePath;
             result.KotorVersionIndex = KotorVersionIndex;

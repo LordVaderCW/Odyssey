@@ -15,6 +15,7 @@ namespace OdysseyDesktop.Forms.FileMenu
         public OdysseySaveAsDialogue()
         {
             InitializeComponent();
+            InitializeSdkForm();
         }
     }
 }

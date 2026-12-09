@@ -39,11 +39,11 @@ namespace Odyssey.Classes.Global.Application
 
             Kotor1 = new OdysseyGameContext(
                 0,
-                settings.KotorLocation(0));
+                settings.KotorLocation(0), settings.GetInstallation(0));
 
             Kotor2 = new OdysseyGameContext(
                 1,
-                settings.KotorLocation(1));
+                settings.KotorLocation(1), settings.GetInstallation(1));
         }
 
         /// <summary>Gets the workspace for SDK-developed assets, separate from installed-game resources.</summary>

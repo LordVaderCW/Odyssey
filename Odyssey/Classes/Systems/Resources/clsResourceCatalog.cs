@@ -139,7 +139,7 @@ namespace Odyssey.Classes.Systems.Resources
         {
             if (game == null)
                 throw new ArgumentNullException("game");
-            return GetCatalog("KEY", game.KeyPath,
+            return GetCatalog("KEY:" + game.DirectoryPath + "|" + game.DataDirectory, game.KeyPath,
                 delegate { return ReadKeyCore(game); });
         }
 
@@ -493,7 +493,7 @@ namespace Odyssey.Classes.Systems.Resources
                             "BIF path escapes game directory.");
                     }
 
-                    paths[i] = full;
+                    paths[i] = game.ResolveBifPath(name);
                 }
 
                 List<Entry> entries = new List<Entry>();

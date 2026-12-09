@@ -1,4 +1,4 @@
-﻿namespace OdysseyDesktop.Forms.EditorMenu
+namespace OdysseyDesktop.Forms.EditorMenu
 {
     partial class OdysseyMerchantEditorForm
     {
@@ -463,7 +463,7 @@
             this.txtTag.Size = new System.Drawing.Size(322, 20);
 
             this.lblResRef.Name = "lblResRef";
-            this.lblResRef.Text = "Template ResRef:";
+            this.lblResRef.Text = "Resource ResRef:";
             this.lblResRef.AutoSize = true;
             this.lblResRef.Location = new System.Drawing.Point(12, 107);
 

@@ -1,4 +1,4 @@
-﻿using Odyssey;
+using Odyssey;
 using OdysseyDesktop.Forms.EditMenu;
 using OdysseyDesktop.Forms.EditorMenu;
 using OdysseyDesktop.Forms.FileMenu;
@@ -10,6 +10,7 @@ using OdysseyDesktop.Forms.ToolsMenu;
 using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
+using OdysseyDesktop.Services;
 
 namespace OdysseyDesktop
 {
@@ -34,7 +35,9 @@ namespace OdysseyDesktop
 
         #region Constructor
 
-        public OdysseyMainForm()
+        public OdysseyMainForm() : this(null) { }
+
+        public OdysseyMainForm(DesktopSession session)
         {
             InitializeComponent();
 
@@ -43,6 +46,7 @@ namespace OdysseyDesktop
             InitializeStartPageEvents();
             InitializeApplicationEvents();
             InitializeApplication();
+            InitializeSdk(session);
         }
 
         #endregion
@@ -366,6 +370,7 @@ namespace OdysseyDesktop
         {
             using (T dialogue = new T())
             {
+                BindChild(dialogue);
                 dialogue.StartPosition =
                     FormStartPosition.CenterParent;
 
@@ -466,6 +471,7 @@ namespace OdysseyDesktop
 
             try
             {
+                BindChild(window);
                 window.StartPosition =
                     FormStartPosition.CenterParent;
 
@@ -577,10 +583,14 @@ namespace OdysseyDesktop
         /// </summary>
         private void OpenEditor<T>()
             where T : Form, new()
+        { OpenEditorDocument<T>(null); }
+
+        private bool OpenEditorDocument<T>(Func<T, bool> load)
+            where T : Form, new()
         {
             if (_closingApplication)
             {
-                return;
+                return false;
             }
 
             Type editorType = typeof(T);
@@ -593,11 +603,12 @@ namespace OdysseyDesktop
                 if (!existingEditor.IsDisposed &&
                     !existingEditor.Disposing)
                 {
+                    if (load != null && !load((T)existingEditor)) return false;
                     ActivateWindow(existingEditor);
 
                     SetActiveEditor(existingEditor);
 
-                    return;
+                    return true;
                 }
 
                 RemoveEditorWindow(existingEditor);
@@ -607,6 +618,8 @@ namespace OdysseyDesktop
 
             try
             {
+                BindChild(editor);
+                if (load != null && !load(editor)) { RemoveEditorWindow(editor); editor.Dispose(); return false; }
                 // Editors remain independent top-level
                 // Windows Forms.
 
@@ -660,6 +673,7 @@ namespace OdysseyDesktop
 
                 throw;
             }
+            return true;
         }
 
         /// <summary>
@@ -731,6 +745,8 @@ namespace OdysseyDesktop
             }
 
             Type editorType = editor.GetType();
+            var document = editor as IDesktopDocument;
+            if (document != null) document.CommandsChanged -= DocumentCommandsChanged;
 
             Form registeredEditor;
 
@@ -919,25 +935,25 @@ namespace OdysseyDesktop
         private void MnuFileSave_Click(
             object sender, EventArgs e)
         {
-            ReportPendingOperation("Save");
+            ExecuteDocument(DocumentCommand.Save);
         }
 
         private void MnuFileSaveAs_Click(
             object sender, EventArgs e)
         {
-            OpenDialogue<OdysseySaveAsDialogue>();
+            ExecuteDocument(DocumentCommand.SaveAs);
         }
 
         private void MnuFileSaveAll_Click(
             object sender, EventArgs e)
         {
-            ReportPendingOperation("Save All");
+            SaveAllDocuments();
         }
 
         private void MnuFileCloseProject_Click(
             object sender, EventArgs e)
         {
-            ReportPendingOperation("Close Project");
+            if (_session != null && CloseAllEditorWindows()) _session.SetProject(null);
         }
 
         private void MnuFileExit_Click(
@@ -953,37 +969,37 @@ namespace OdysseyDesktop
         private void MnuEditUndo_Click(
             object sender, EventArgs e)
         {
-            ReportPendingOperation("Undo");
+            ExecuteDocument(DocumentCommand.Undo);
         }
 
         private void MnuEditRedo_Click(
             object sender, EventArgs e)
         {
-            ReportPendingOperation("Redo");
+            ExecuteDocument(DocumentCommand.Redo);
         }
 
         private void MnuEditCut_Click(
             object sender, EventArgs e)
         {
-            ReportPendingOperation("Cut");
+            ExecuteDocument(DocumentCommand.Cut);
         }
 
         private void MnuEditCopy_Click(
             object sender, EventArgs e)
         {
-            ReportPendingOperation("Copy");
+            ExecuteDocument(DocumentCommand.Copy);
         }
 
         private void MnuEditPaste_Click(
             object sender, EventArgs e)
         {
-            ReportPendingOperation("Paste");
+            ExecuteDocument(DocumentCommand.Paste);
         }
 
         private void MnuEditDelete_Click(
             object sender, EventArgs e)
         {
-            ReportPendingOperation("Delete");
+            ExecuteDocument(DocumentCommand.Delete);
         }
 
         private void MnuEditFind_Click(
@@ -1073,50 +1089,13 @@ namespace OdysseyDesktop
         private void MnuGameLaunch_Click(
             object sender, EventArgs e)
         {
-            ReportPendingOperation("Launch Game");
+            LaunchSelectedGame();
         }
 
         private void TscGame_SelectedIndexChanged(
             object sender, EventArgs e)
         {
-            int selectedIndex =
-                this.tscGame.SelectedIndex;
-
-            this.mnuGameKotor.Checked =
-                selectedIndex == 1;
-
-            this.mnuGameKotor2.Checked =
-                selectedIndex == 2;
-
-            switch (selectedIndex)
-            {
-                case 1:
-
-                    this.stlGame.Text = "Game: KOTOR";
-
-                    WriteOutput(
-                        "Target game selected: KOTOR");
-
-                    break;
-
-                case 2:
-
-                    this.stlGame.Text = "Game: KOTOR II";
-
-                    WriteOutput(
-                        "Target game selected: KOTOR II");
-
-                    break;
-
-                default:
-
-                    this.stlGame.Text =
-                        "Game: Not configured";
-
-                    break;
-            }
-
-            UpdateCommandStates();
+            if (_session != null && !_syncingGame) _session.SelectGame(tscGame.SelectedIndex - 1);
         }
 
         #endregion
@@ -1126,8 +1105,7 @@ namespace OdysseyDesktop
         private void MnuResourcesRefresh_Click(
             object sender, EventArgs e)
         {
-            ReportPendingOperation(
-                "Refresh Resources");
+            _ = RefreshResourcesAsync();
         }
 
         private void MnuResourcesSearch_Click(
@@ -1147,8 +1125,7 @@ namespace OdysseyDesktop
         private void MnuResourcesExport_Click(
             object sender, EventArgs e)
         {
-            ReportPendingOperation(
-                "Export Resource");
+            ExportSelectedResource();
         }
 
         private void MnuResourcesExtract_Click(
@@ -1433,6 +1410,7 @@ namespace OdysseyDesktop
         private void TsbClearOutput_Click(
             object sender, EventArgs e)
         {
+            _output.Clear();
             this.rtbOutput.Clear();
         }
 
@@ -1510,58 +1488,28 @@ namespace OdysseyDesktop
 
         private void UpdateCommandStates()
         {
-            if (this.IsDisposed ||
-                this.Disposing ||
-                _closingApplication)
-            {
-                return;
-            }
-
-            bool hasActiveEditor =
-                GetActiveEditor() != null;
-
-            bool hasEditors =
-                GetOpenEditorCount() > 0;
-
-            this.mnuWindowCloseDocument.Enabled =
-                hasActiveEditor;
-
-            this.mnuWindowCloseAllDocuments.Enabled =
-                hasEditors;
-
-            // Project and document commands remain
-            // disabled until SDK integration.
-
-            this.mnuFileSave.Enabled = false;
-            this.mnuFileSaveAll.Enabled = false;
-            this.mnuFileCloseProject.Enabled = false;
-
-            this.tsbSave.Enabled = false;
-            this.tsbSaveAll.Enabled = false;
-
-            // Global editor command routing remains
-            // disabled until a common editor interface
-            // has been implemented.
-
-            this.mnuEditUndo.Enabled = false;
-            this.mnuEditRedo.Enabled = false;
-            this.mnuEditCut.Enabled = false;
-            this.mnuEditCopy.Enabled = false;
-            this.mnuEditPaste.Enabled = false;
-            this.mnuEditDelete.Enabled = false;
-
-            // Game installation and launch services.
-
-            this.mnuGameLaunch.Enabled = false;
-            this.tsbLaunchGame.Enabled = false;
-
-            // Resource management services.
-
-            this.mnuResourcesExport.Enabled = false;
-
-            // Developer Terminal service.
-
-            this.btnTerminalExecute.Enabled = false;
+            if (IsDisposed || Disposing || _closingApplication) return;
+            bool hasEditor = GetActiveEditor() != null;
+            mnuWindowCloseDocument.Enabled = hasEditor;
+            mnuWindowCloseAllDocuments.Enabled = GetOpenEditorCount() > 0;
+            mnuFileSave.Enabled = tsbSave.Enabled = CanExecuteDocument(DocumentCommand.Save);
+            mnuFileSaveAs.Enabled = CanExecuteDocument(DocumentCommand.SaveAs);
+            bool hasProject = _session != null && _session.Project != null;
+            mnuFileCloseProject.Enabled = hasProject;
+            mnuFileSaveAll.Enabled = tsbSaveAll.Enabled = (hasProject && !_session.Project.IsReadOnly) || System.Linq.Enumerable.Any(
+                System.Linq.Enumerable.OfType<IDesktopDocument>(_editorWindows.Values), d => d.CanExecute(DocumentCommand.Save));
+            mnuEditUndo.Enabled = CanExecuteDocument(DocumentCommand.Undo);
+            mnuEditRedo.Enabled = CanExecuteDocument(DocumentCommand.Redo);
+            mnuEditCut.Enabled = CanExecuteDocument(DocumentCommand.Cut);
+            mnuEditCopy.Enabled = CanExecuteDocument(DocumentCommand.Copy);
+            mnuEditPaste.Enabled = CanExecuteDocument(DocumentCommand.Paste);
+            mnuEditDelete.Enabled = CanExecuteDocument(DocumentCommand.Delete);
+            var game = SelectedGame;
+            mnuGameLaunch.Enabled = tsbLaunchGame.Enabled = game != null && game.IsAvailable &&
+                System.IO.File.Exists(Odyssey.Classes.Global.Application.GameLaunchService.GetExecutablePath(game));
+            mnuResourcesRefresh.Enabled = tsbRefresh.Enabled = game != null;
+            mnuResourcesExport.Enabled = !_exportBusy && tvwResources.SelectedNode != null && tvwResources.SelectedNode.Tag is BrowserResource;
+            btnTerminalExecute.Enabled = _session != null && !_terminalBusy;
         }
 
         #endregion
@@ -1570,51 +1518,7 @@ namespace OdysseyDesktop
 
         private void WriteOutput(string message)
         {
-            if (this.IsDisposed ||
-                this.Disposing ||
-                this.rtbOutput.IsDisposed)
-            {
-                return;
-            }
-
-            if (this.rtbOutput.InvokeRequired)
-            {
-                if (!this.rtbOutput.IsHandleCreated)
-                {
-                    return;
-                }
-
-                this.rtbOutput.BeginInvoke(
-                    new Action<string>(WriteOutput),
-                    message);
-
-                return;
-            }
-
-            string output = string.Format(
-                "[{0:HH:mm:ss}] {1}{2}",
-                DateTime.Now,
-                message,
-                Environment.NewLine);
-
-            this.rtbOutput.AppendText(output);
-
-            this.rtbOutput.SelectionStart =
-                this.rtbOutput.TextLength;
-
-            this.rtbOutput.ScrollToCaret();
-        }
-
-        private void ReportPendingOperation(
-            string operation)
-        {
-            string message = string.Format(
-                "{0}: SDK integration pending.",
-                operation);
-
-            this.stlStatus.Text = message;
-
-            WriteOutput(message);
+            WriteOutput(message, "Application");
         }
 
         #endregion
@@ -1633,6 +1537,13 @@ namespace OdysseyDesktop
             {
                 e.Cancel = true;
 
+                return;
+            }
+
+            if (_terminalBusy || _exportBusy)
+            {
+                e.Cancel = true;
+                stlStatus.Text = "Wait for the active terminal command or export to finish before closing.";
                 return;
             }
 

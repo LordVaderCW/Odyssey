@@ -49,7 +49,7 @@ namespace OdysseyDeveloperTerminal
         /// <summary>Stores the help.</summary>
         private static readonly string[][] Help = {
             new[] { "help", "help [topic]", "Command reference. Quote paths with spaces; backslashes stay literal." },
-            new[] { "game", "game set <1|2> <directory> | use <1|2> | info", "Configure session-only installations and select the active game." },
+            new[] { "game", "game set <1|2> <directory> | profile <1|2> <settings.xml> | use <1|2> | info", "Configure session-only installations, load explicit SDK profiles and select the active game." },
             new[] { "resource", "resource list [filter] [limit] | extract <resref> <type> <output>", "Browse the active game's KEY or extract a resource (including override priority)." },
             new[] { "archive", "archive list <file> [filter] [limit] | extract <file> <resref> <type> <output>", "Browse/extract RIM, ERF, MOD, SAV and HAK archives." },
             new[] { "types", "types [filter]", "List SDK resource extensions and numeric IDs." },
@@ -243,6 +243,7 @@ namespace OdysseyDeveloperTerminal
             switch (Action(a))
             {
                 case "set": Count(a, 4, 4, "game set <1|2> <directory>"); Session.SetGameDirectory(GameNumber(a[2]), a[3]); break;
+                case "profile": Count(a, 4, 4, "game profile <1|2> <settings.xml>"); Session.LoadGameSettings(GameNumber(a[2]), a[3]); break;
                 case "use": Count(a, 3, 3, "game use <1|2>"); Session.GameIndex = GameNumber(a[2]); break;
                 case "info": Count(a, 2, 2, "game info"); break;
                 default: Unknown("game"); break;

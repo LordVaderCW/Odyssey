@@ -1,4 +1,4 @@
-﻿namespace OdysseyDesktop.Forms.EditorMenu
+namespace OdysseyDesktop.Forms.EditorMenu
 {
     partial class OdysseyPlaceableEditorForm
     {
@@ -2569,7 +2569,7 @@
             this.grpAppearanceConfiguration.ResumeLayout(false);
             this.grpAppearanceConfiguration.PerformLayout();
 
-            this.grpAppearanceDetails.ResumeLayout(false);
+            this.grpAppearanceDetails.ResumeLayout(true);
 
             this.grpPreviewOptions.ResumeLayout(false);
             this.grpPreviewOptions.PerformLayout();
@@ -2577,7 +2577,7 @@
             this.grpConversation.ResumeLayout(false);
             this.grpConversation.PerformLayout();
 
-            this.grpInteraction.ResumeLayout(false);
+            this.grpInteraction.ResumeLayout(true);
 
             this.tlsInventory.ResumeLayout(false);
             this.tlsInventory.PerformLayout();
@@ -2606,7 +2606,7 @@
 
             this.grpHitPoints.ResumeLayout(false);
             this.grpHitPoints.PerformLayout();
-            this.grpCombatInformation.ResumeLayout(false);
+            this.grpCombatInformation.ResumeLayout(true);
 
             ((System.ComponentModel.ISupportInitialize)(this.nudHitPoints)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.nudCurrentHitPoints)).EndInit();

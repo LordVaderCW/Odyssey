@@ -80,7 +80,7 @@ namespace Odyssey.Classes.Systems.FileFormats
 
         /// <summary>Stores the text encoding.</summary>
         private static readonly Encoding TextEncoding =
-            Encoding.GetEncoding(1252);
+            Encoding.GetEncoding(1252, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback);
 
         #endregion
 
@@ -900,7 +900,7 @@ namespace Odyssey.Classes.Systems.FileFormats
                         "Invalid localized substring length.");
                 }
 
-                sub.value = TextEncoding.GetString(
+                sub.value = TalkTableEncoding.ForLanguage(sub.StringID < 0 ? -1 : sub.StringID / 2).GetString(
                     ReadExactBytes(sub.StringLength));
 
                 loc.subStringArr[i] = sub;
@@ -2432,7 +2432,7 @@ namespace Odyssey.Classes.Systems.FileFormats
                 foreach (GFFExoLocSubString sub in loc.subStringArr)
                 {
                     sub.StringLength =
-                        TextEncoding.GetByteCount(
+                        TalkTableEncoding.ForLanguage(sub.StringID < 0 ? -1 : sub.StringID / 2).GetByteCount(
                             sub.value ?? string.Empty);
 
                     size = checked(
@@ -2960,7 +2960,7 @@ namespace Odyssey.Classes.Systems.FileFormats
                             in loc.subStringArr)
                         {
                             byte[] encoded =
-                                TextEncoding.GetBytes(
+                                TalkTableEncoding.ForLanguage(sub.StringID < 0 ? -1 : sub.StringID / 2).GetBytes(
                                     sub.value ?? string.Empty);
 
                             writer.Write(sub.StringID);
@@ -3085,8 +3085,10 @@ namespace Odyssey.Classes.Systems.FileFormats
 
                     if (field.Type == GFFField.GFF_Struct)
                     {
-                        GetStructureAt(
-                            Convert.ToInt32(field.value));
+                        int target = Convert.ToInt32(field.value);
+                        if (target < 0 || target >= StructureCount)
+                            throw new InvalidDataException("Structure " + i + ", field '" + field.label + "' references structure " + target + "; valid structure indices are 0 through " + (StructureCount - 1) + ".");
+                        GetStructureAt(target);
                     }
                     else if (field.Type == GFFField.GFF_List)
                     {
@@ -3103,8 +3105,10 @@ namespace Odyssey.Classes.Systems.FileFormats
                         foreach (object index
                             in list.structIndices)
                         {
-                            GetStructureAt(
-                                Convert.ToInt32(index));
+                            int target = Convert.ToInt32(index);
+                            if (target < 0 || target >= StructureCount)
+                                throw new InvalidDataException("Structure " + i + ", list '" + field.label + "' references structure " + target + "; valid structure indices are 0 through " + (StructureCount - 1) + ".");
+                            GetStructureAt(target);
                         }
                     }
                 }

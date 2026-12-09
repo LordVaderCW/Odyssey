@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="Current" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
   <PropertyGroup>
@@ -91,6 +91,10 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Classes\Global\Application\clsMain.cs" />
+    <Compile Include="Classes\Global\Application\GameLaunchService.cs" />
+    <Compile Include="Classes\Global\Application\GameInstallationService.cs" />
+    <Compile Include="Classes\Global\Settings\GameInstallationProfile.cs" />
+    <Compile Include="Classes\Global\Application\TerminalCommandClient.cs" />
     <Compile Include="Classes\Global\Application\OdysseyContext.cs" />
     <Compile Include="Classes\Global\Application\OdysseyGameContext.cs" />
     <Compile Include="Classes\Global\Application\OdysseyInitializationResult.cs" />
@@ -137,15 +141,24 @@
     <Compile Include="Classes\Systems\ByteSystem\Storage\MemoryByteDataSource.cs" />
     <Compile Include="Classes\Systems\ByteSystem\Storage\StreamByteDataSource.cs" />
     <Compile Include="Classes\Systems\Dialogue\clsDialogTlk.cs" />
+    <Compile Include="Classes\Systems\Dialogue\TalkTableEncoding.cs" />
     <Compile Include="Classes\Systems\Editor\Archives\clsERFManager.cs" />
     <Compile Include="Classes\Systems\Editor\Creatures\clsUTCEditor.cs" />
     <Compile Include="Classes\Systems\Editor\Creatures\CreatureAbility.cs" />
     <Compile Include="Classes\Systems\Editor\Creatures\CreatureInventoryEditor.cs" />
+    <Compile Include="Classes\Systems\Editor\Creatures\CreatureEditing.cs" />
+    <Compile Include="Classes\Systems\Editor\Items\ItemEditing.cs" />
+    <Compile Include="Classes\Systems\Editor\Items\ItemReferences.cs" />
+    <Compile Include="Classes\Systems\Editor\Creatures\CreatureReferences.cs" />
     <Compile Include="Classes\Systems\Editor\Creatures\CreatureScriptEvent.cs" />
     <Compile Include="Classes\Systems\Editor\Creatures\CreatureSkill.cs" />
     <Compile Include="Classes\Systems\Editor\Creatures\CreatureSpellEntry.cs" />
     <Compile Include="Classes\Systems\Editor\Creatures\CreatureTableOption.cs" />
     <Compile Include="Classes\Systems\Editor\Dialogue\clsDialogTlkEditor.cs" />
+    <Compile Include="Classes\Systems\Editor\Dialogue\TalkTableDocument.cs" />
+    <Compile Include="Classes\Systems\Editor\Dialogue\DialogueGraph.cs" />
+    <Compile Include="Classes\Systems\Editor\Dialogue\DialoguePreview.cs" />
+    <Compile Include="Classes\Systems\Editor\Dialogue\TalkTableInterchange.cs" />
     <Compile Include="Classes\Systems\Editor\Dialogue\clsDialogueAnimationEditor.cs" />
     <Compile Include="Classes\Systems\Editor\Dialogue\clsDialogueEditor.cs" />
     <Compile Include="Classes\Systems\Editor\Dialogue\clsDialogueSerializer.cs" />
@@ -156,6 +169,7 @@
     <Compile Include="Classes\Systems\Editor\Dialogue\DialogueRootSettings.cs" />
     <Compile Include="Classes\Systems\Editor\Dialogue\DialogueStuntEntry.cs" />
     <Compile Include="Classes\Systems\Editor\Doors\clsUTDEditor.cs" />
+    <Compile Include="Classes\Systems\Editor\Doors\DoorEditing.cs" />
     <Compile Include="Classes\Systems\Editor\Doors\DoorOpenState.cs" />
     <Compile Include="Classes\Systems\Editor\Doors\DoorScriptEvent.cs" />
     <Compile Include="Classes\Systems\Editor\Filtering\clsFilterDesigner.cs" />
@@ -174,6 +188,9 @@
     <Compile Include="Classes\Systems\Editor\Items\UTIItemProperty.cs" />
     <Compile Include="Classes\Systems\Editor\Localization\clsLocalizedStringLanguage.cs" />
     <Compile Include="Classes\Systems\Editor\Merchants\clsUTMEditor.cs" />
+    <Compile Include="Classes\Systems\Editor\Journal\JournalEditing.cs" />
+    <Compile Include="Classes\Systems\Editor\Journal\JournalReferences.cs" />
+    <Compile Include="Classes\Systems\Editor\Merchants\MerchantEditing.cs" />
     <Compile Include="Classes\Systems\Editor\Merchants\MerchantTradeMode.cs" />
     <Compile Include="Classes\Systems\Editor\Modules\clsModuleEditorMissingItemSelector.cs" />
     <Compile Include="Classes\Systems\Editor\Modules\clsModuleEditorOptions.cs" />
@@ -184,6 +201,7 @@
     <Compile Include="Classes\Systems\Editor\Modules\ModuleItemSource.cs" />
     <Compile Include="Classes\Systems\Editor\Modules\ModuleItemType.cs" />
     <Compile Include="Classes\Systems\Editor\Placeables\clsUTPEditor.cs" />
+    <Compile Include="Classes\Systems\Editor\Placeables\PlaceableEditing.cs" />
     <Compile Include="Classes\Systems\Editor\Placeables\PlaceableAppearanceEntry.cs" />
     <Compile Include="Classes\Systems\Editor\Placeables\PlaceableScriptEvent.cs" />
     <Compile Include="Classes\Systems\Editor\Selection\clsInstanceOrRefPrompt.cs" />
@@ -211,6 +229,14 @@
     <Compile Include="Classes\Systems\Editor\TwoDA\cls2DABinarySerializer.cs" />
     <Compile Include="Classes\Systems\Editor\TwoDA\cls2DACsvSerializer.cs" />
     <Compile Include="Classes\Systems\Editor\TwoDA\cls2DAEditor.cs" />
+    <Compile Include="Classes\Systems\Editor\TwoDA\cls2DATextSerializer.cs" />
+    <Compile Include="Classes\Systems\Editor\TwoDA\TwoDaDocument.cs" />
+    <Compile Include="Classes\Systems\Editor\TwoDA\TwoDaInterchange.cs" />
+    <Compile Include="Classes\Systems\Editor\GFF\GffValues.cs" />
+    <Compile Include="Classes\Systems\Editor\GFF\GffInterchange.cs" />
+    <Compile Include="Classes\Systems\Editor\GFF\GffDocument.cs" />
+    <Compile Include="Classes\Systems\Editor\GFF\GffEditing.cs" />
+    <Compile Include="Classes\Systems\Editor\GFF\GffSearch.cs" />
     <Compile Include="Classes\Systems\Editor\TwoDA\cls2DAXMLSerializer.cs" />
     <Compile Include="Classes\Systems\Editor\Walkmesh\clsBWMEditor.cs" />
     <Compile Include="Classes\Systems\Editor\Waypoints\clsUTWEditor.cs" />
@@ -286,9 +312,11 @@
     <Compile Include="Classes\Systems\ModelSystem\Preview\ModelPreviewAxis.cs" />
     <Compile Include="Classes\Systems\ModelSystem\Preview\ModelPreviewController.cs" />
     <Compile Include="Classes\Systems\ModelSystem\Preview\ModelPreviewDisplaySettings.cs" />
+    <Compile Include="Classes\Systems\ModelSystem\Preview\ModelThumbnailRenderer.cs" />
     <Compile Include="Classes\Systems\ModelSystem\Preview\ModelPreviewState.cs" />
     <Compile Include="Classes\Systems\ModuleSystem\clsProject.cs" />
     <Compile Include="Classes\Systems\ModuleSystem\clsProjectManager.cs" />
+    <Compile Include="Classes\Systems\ModuleSystem\ProjectTemplateService.cs" />
     <Compile Include="Classes\Systems\ModuleSystem\ModFile.cs" />
     <Compile Include="Classes\Systems\ModuleSystem\ModManifest.cs" />
     <Compile Include="Classes\Systems\ModuleSystem\ModWorkspace.cs" />
@@ -305,18 +333,27 @@
     <Compile Include="Classes\Systems\FileFormats\clsRIM.cs" />
     <Compile Include="Classes\Systems\Resources\clsPackageTypeSelector.cs" />
     <Compile Include="Classes\Systems\Resources\clsResourceCatalog.cs" />
+    <Compile Include="Classes\Systems\Resources\ResourceFileWriter.cs" />
+    <Compile Include="Classes\Systems\Resources\ResourcePackageWriter.cs" />
     <Compile Include="Classes\Systems\Resources\clsResourceExtractor.cs" />
     <Compile Include="Classes\Systems\Resources\clsResourceManager.cs" />
     <Compile Include="Classes\Systems\Resources\clsResourceTypeRegistry.cs" />
     <Compile Include="Classes\Systems\Resources\clsResourceTypeSelector.cs" />
     <Compile Include="Classes\Systems\Resources\RIMKeyEntry.cs" />
     <Compile Include="Classes\Systems\Resources\Search\clsRefSearchCriteria.cs" />
+    <Compile Include="Classes\Systems\Resources\Search\ResourceContentSearch.cs" />
+    <Compile Include="Classes\Systems\Resources\Search\ResourceDiscovery.cs" />
+    <Compile Include="Classes\Systems\Resources\ResourceImportService.cs" />
+    <Compile Include="Classes\Systems\Resources\ResourceExtractionCatalog.cs" />
+    <Compile Include="Classes\Systems\Resources\ResourceExtractionService.cs" />
     <Compile Include="Classes\Systems\Resources\Search\clsRefSearchResults.cs" />
     <Compile Include="Classes\Systems\Resources\Search\ReferenceSearchResult.cs" />
     <Compile Include="Classes\Systems\Resources\Search\ReferenceSearchScope.cs" />
     <Compile Include="Classes\Systems\ScriptSystem\clsNCS.cs" />
     <Compile Include="Classes\Systems\ScriptSystem\clsNCSDecompileResult.cs" />
     <Compile Include="Classes\Systems\SoundSystem\Playback\AudioPlaybackBackend.cs" />
+    <Compile Include="Classes\Systems\SoundSystem\Playback\WindowsAudioPlaybackBackend.cs" />
+    <Compile Include="Classes\Systems\SoundSystem\Resources\SoundResourceIndex.cs" />
     <Compile Include="Classes\Systems\SoundSystem\Playback\clsAnimationSoundPlayer.cs" />
     <Compile Include="Classes\Systems\SoundSystem\Playback\clsDialogueSoundPlayer.cs" />
     <Compile Include="Classes\Systems\SoundSystem\Playback\IAudioPlaybackBackend.cs" />
@@ -356,6 +393,39 @@
   </ItemGroup>
   <ItemGroup>
     <WCFMetadata Include="Service References\" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Classes\Systems\Editor\Text\ScriptDocument.cs" />
+    <Compile Include="Classes\Systems\ScriptSystem\ScriptAnalysis.cs" />
+    <Compile Include="Classes\Systems\ScriptSystem\ScriptBuildService.cs" />
+    <Compile Include="Classes\Systems\Editor\Archives\ArchiveDocument.cs" />
+    <Compile Include="Classes\Systems\Editor\Archives\ArchiveDocument.Changes.cs" />
+    <Compile Include="Classes\Systems\Editor\Modules\ModuleDocument.cs" />
+    <Compile Include="Classes\Systems\Editor\Modules\AreaLayout.cs" />
+    <Compile Include="Classes\Systems\Editor\Modules\AreaVisibility.cs" />
+    <Compile Include="Classes\Systems\Editor\Modules\AreaPathGraph.cs" />
+    <Compile Include="Classes\Systems\Editor\Modules\AreaDocument.cs" />
+    <Compile Include="Classes\Systems\Editor\Modules\AreaDocument.Rooms.cs" />
+    <Compile Include="Classes\Systems\Editor\Modules\AreaInstances.cs" />
+    <Compile Include="Classes\Systems\Editor\Modules\AreaWalkmesh.cs" />
+    <Compile Include="Classes\Systems\Editor\Modules\ModuleResourceResolver.cs" />
+    <Compile Include="Classes\Systems\Editor\Walkmesh\WalkmeshGeometry.cs" />
+    <Compile Include="Classes\Systems\Editor\Walkmesh\WalkmeshBinary.cs" />
+    <Compile Include="Classes\Systems\Editor\Walkmesh\WalkmeshDocument.cs" />
+    <Compile Include="Classes\Systems\Editor\Walkmesh\WalkmeshDocument.Exchange.cs" />
+    <Compile Include="Classes\Systems\Editor\Textures\TextureData.cs" />
+    <Compile Include="Classes\Systems\Editor\Textures\TextureTxi.cs" />
+    <Compile Include="Classes\Systems\Editor\Textures\TextureBatchConverter.cs" />
+    <Compile Include="Classes\Systems\Editor\Textures\TextureCodec.cs" />
+    <Compile Include="Classes\Systems\Editor\Textures\TextureDxtEncoder.cs" />
+    <Compile Include="Classes\Systems\Editor\Textures\TextureDocument.cs" />
+    <Compile Include="Classes\Systems\Editor\Models\ModelSourceDocument.cs" />
+    <Compile Include="Classes\Systems\Editor\Models\ModelSourceEdit.cs" />
+    <Compile Include="Classes\Systems\Editor\Models\ModelSourceEdit.Hierarchy.cs" />
+    <Compile Include="Classes\Systems\Editor\Models\ModelSourceEdit.Geometry.cs" />
+    <Compile Include="Classes\Systems\ModelSystem\ModelConversionService.cs" />
+    <Compile Include="Classes\Systems\Editor\Modules\ModuleBuildService.cs" />
+    <Compile Include="Classes\Systems\Editor\Modules\ModuleDeploymentService.cs" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <!-- To modify your build process, add your task inside one of the targets below and uncomment it. 

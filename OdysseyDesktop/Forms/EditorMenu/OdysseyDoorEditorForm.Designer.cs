@@ -1,4 +1,4 @@
-﻿namespace OdysseyDesktop.Forms.EditorMenu
+namespace OdysseyDesktop.Forms.EditorMenu
 {
     partial class OdysseyDoorEditorForm
     {

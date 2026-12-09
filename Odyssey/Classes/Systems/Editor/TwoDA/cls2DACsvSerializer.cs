@@ -111,6 +111,8 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
             bool includeHeader = true)
         {
             cls2DABinarySerializer.ValidateTable(table);
+            if (!String.IsNullOrEmpty(Convert.ToString(table.ExtendedProperties[cls2DATextSerializer.DefaultProperty])))
+                throw new InvalidDataException("CSV cannot store a table DEFAULT. Clear it explicitly or use text/XML/JSON.");
 
             StringBuilder builder =
                 new StringBuilder();
@@ -281,7 +283,12 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
         /// <exception cref="FormatException">An explicit check fails: Unexpected content after a quoted CSV field.; Unexpected quotation mark in CSV data.; An unterminated quoted CSV field was encountered..</exception>
         public static List<string[]> DeserializeRecords(
             string csv)
+        { return DeserializeRecords(csv, ','); }
+
+        /// <summary>Parses quoted records separated by comma or tab, preserving embedded delimiters and newlines.</summary>
+        public static List<string[]> DeserializeRecords(string csv, char delimiter)
         {
+            if (delimiter != ',' && delimiter != '\t') throw new ArgumentException("Use comma or tab as the delimiter.", "delimiter");
             if (csv == null)
                 throw new ArgumentNullException("csv");
 
@@ -329,7 +336,7 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
                 }
 
                 if (closedQuote &&
-                    character != ',' &&
+                    character != delimiter &&
                     character != '\r' &&
                     character != '\n')
                 {
@@ -346,7 +353,7 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
                     inQuotes = true;
                     recordStarted = true;
                 }
-                else if (character == ',')
+                else if (character == delimiter)
                 {
                     fields.Add(field.ToString());
 

@@ -23,7 +23,6 @@
     <DefineConstants>DEBUG;TRACE</DefineConstants>
     <ErrorReport>prompt</ErrorReport>
     <WarningLevel>4</WarningLevel>
-    <OutputPath>..\Build\AnyCPU\Debug\</OutputPath>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|x86' ">
     <PlatformTarget>x86</PlatformTarget>
@@ -114,6 +113,7 @@
     <None Include="Tests\test_mcp.py" />
     <None Include="Tests\test_command_connection.py" />
     <None Include="Tests\test_terminal_theme.py" />
+    <None Include="Tests\test_terminal_history.py" />
     <None Include="Tests\test_sdk_compatibility.py" />
     <None Include="Tests\test_game_build.py" />
     <None Include="Tests\test_installed_games.py" />

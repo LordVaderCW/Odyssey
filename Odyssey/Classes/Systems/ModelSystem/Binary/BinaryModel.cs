@@ -55,6 +55,10 @@ namespace Odyssey.Classes.Systems.ModelSystem.Binary
         /// <returns>A validated model suitable for static glTF export. Unsupported features are recorded as warnings.</returns>
         /// <exception cref="InvalidDataException">A required range, node graph or geometry value is malformed.</exception>
         public static ModelDocument Read(byte[] model, byte[] vertices, bool isKotOR2)
+        { var result = ReadForInspection(model, vertices, isKotOR2); if (result.FaceCount == 0) throw new InvalidDataException("The model contains no supported visible triangles."); return result; }
+
+        /// <summary>Reads the supported static hierarchy for inspection, including models with no supported visible triangles. Unsupported binary payloads are not editable through this projection.</summary>
+        public static ModelDocument ReadForInspection(byte[] model, byte[] vertices, bool isKotOR2)
         {
             var reader = new BinaryModel(model, vertices, isKotOR2);
             reader.document.Name = reader.Text(8, 32);
@@ -67,7 +71,6 @@ namespace Odyssey.Classes.Systems.ModelSystem.Binary
             reader.document.Warnings.Add("Static rest-pose import: animations, skin deformation, inherited supermodel motion, lights, particles and TXI material effects are not imported.");
             reader.document.ResolveHierarchy();
             reader.document.Validate();
-            if (reader.document.FaceCount == 0) throw new InvalidDataException("The model contains no supported visible triangles.");
             return reader.document;
         }
 

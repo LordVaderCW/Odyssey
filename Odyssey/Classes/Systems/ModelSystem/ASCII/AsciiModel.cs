@@ -61,14 +61,31 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
         {
             ValidateFile(file);
 
-            ModelDocument document = new ModelDocument();
-
-            document.SourcePath = Path.GetFullPath(file);
-            document.Name = Path.GetFileNameWithoutExtension(file);
-
-            ModelNode node = null;
-
+            ModelDocument document;
             using (StreamReader reader = new StreamReader(file))
+                document = ReadGeometry(reader, Path.GetFileNameWithoutExtension(file));
+            document.SourcePath = Path.GetFullPath(file);
+            if (loadAnimations) document.Animations.AddRange(AsciiAnimations.Read(file, document, supermodelResolver));
+            document.Validate();
+            return document;
+        }
+
+        /// <summary>Parses an ASCII source buffer without filesystem staging. Local animation channels are loaded; inherited supermodels are not resolved.</summary>
+        public static ModelDocument Parse(string text, bool loadAnimations = true)
+        {
+            if (text == null) throw new ArgumentNullException("text");
+            if (text.Length > MaximumFileSize) throw new InvalidDataException("ASCII model exceeds the source size limit.");
+            ModelDocument document;
+            using (var reader = new StringReader(text)) document = ReadGeometry(reader, "model");
+            if (loadAnimations) document.Animations.AddRange(AsciiAnimations.Parse(text, document));
+            if (document.HasSupermodel) document.Warnings.Add("Inherited supermodel animations are not loaded in this source-buffer preview.");
+            document.Validate(); return document;
+        }
+
+        private static ModelDocument ReadGeometry(TextReader reader, string defaultName)
+        {
+            ModelDocument document = new ModelDocument { Name = defaultName };
+            ModelNode node = null;
             {
                 string line;
 
@@ -129,17 +146,6 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
             {
                 throw new InvalidDataException(
                     "Incomplete or empty ASCII model.");
-            }
-
-            document.Validate();
-
-            if (loadAnimations)
-            {
-                document.Animations.AddRange(
-                    AsciiAnimations.Read(
-                        file,
-                        document,
-                        supermodelResolver));
             }
 
             document.Validate();
@@ -210,7 +216,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
             ModelNode node,
             string key,
             string[] words,
-            StreamReader reader)
+            TextReader reader)
         {
             ModelTransform transform = node.LocalTransform;
 
@@ -287,6 +293,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
                         EnsureMesh(node).Bitmap = words[1];
                         return;
 
+                    case "bitmap2":
                     case "lightmap":
                         Require(words, 2);
                         EnsureMesh(node).Lightmap = words[1];
@@ -343,7 +350,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
         /// <param name="count">The count value.</param>
         private static void ReadVertices(
             ModelMesh mesh,
-            StreamReader reader,
+            TextReader reader,
             int count)
         {
             for (int i = 0; i < count; i++)
@@ -364,7 +371,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
         private static void ReadTextureVertices(
             ModelDocument document,
             ModelNode node,
-            StreamReader reader,
+            TextReader reader,
             int count)
         {
             ModelMesh mesh = EnsureMesh(node);
@@ -422,7 +429,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
         /// <param name="count">The count value.</param>
         private static void ReadFaces(
             ModelMesh mesh,
-            StreamReader reader,
+            TextReader reader,
             int count)
         {
             for (int i = 0; i < count; i++)
@@ -451,7 +458,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
         /// <exception cref="InvalidDataException">An explicit check fails: Invalid skin weight row.; Negative skin weight.; Vertex has no positive skin weights..</exception>
         private static void ReadWeights(
             ModelMesh mesh,
-            StreamReader reader,
+            TextReader reader,
             int count)
         {
             for (int i = 0; i < count; i++)
@@ -539,7 +546,7 @@ namespace Odyssey.Classes.Systems.ModelSystem.ASCII
         /// <param name="reader">The reader value.</param>
         /// <returns>The value of <c>words</c>.</returns>
         /// <exception cref="InvalidDataException">An explicit check fails: Unexpected end of ASCII model..</exception>
-        internal static string[] ReadRow(StreamReader reader)
+        internal static string[] ReadRow(TextReader reader)
         {
             string line;
 

@@ -1456,7 +1456,7 @@ namespace OdysseyDesktop
             this.rtbTerminal.ReadOnly = true;
             this.rtbTerminal.Size = new System.Drawing.Size(1266, 113);
             this.rtbTerminal.TabIndex = 0;
-            this.rtbTerminal.Text = "Odyssey SDK Developer Terminal\nTerminal service not initialised.";
+            this.rtbTerminal.Text = "Odyssey SDK Developer Terminal\nEnter help to start a persistent terminal session. Up/Down recalls commands.\n";
             this.rtbTerminal.WordWrap = false;
             // 
             // pnlTerminalInput
@@ -1478,6 +1478,7 @@ namespace OdysseyDesktop
             this.txtTerminalCommand.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(230)))), ((int)(((byte)(230)))), ((int)(((byte)(230)))));
             this.txtTerminalCommand.Location = new System.Drawing.Point(4, 4);
             this.txtTerminalCommand.Name = "txtTerminalCommand";
+            this.txtTerminalCommand.MaxLength = 32768;
             this.txtTerminalCommand.Size = new System.Drawing.Size(1166, 22);
             this.txtTerminalCommand.TabIndex = 0;
             // 

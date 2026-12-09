@@ -15,6 +15,7 @@ namespace OdysseyDesktop.Forms.ResourceMenu
         public OdysseyImportResourceForm()
         {
             InitializeComponent();
+            InitializeSdkForm();
         }
     }
 }

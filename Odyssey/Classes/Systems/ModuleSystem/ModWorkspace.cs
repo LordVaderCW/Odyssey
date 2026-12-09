@@ -125,6 +125,18 @@ namespace Odyssey.Classes.Systems.ModuleSystem
             return RegisterFile(manifest, relativePath, role);
         }
 
+        /// <summary>Imports resource bytes from an archive or editor without overwriting an existing asset.</summary>
+        /// <remarks>Updates the manifest in memory. Call SaveManifest explicitly to persist the inventory.</remarks>
+        public ModFile ImportBytes(ModManifest manifest, byte[] data, string relativePath, string role)
+        {
+            if (data == null) throw new ArgumentNullException("data");
+            ValidateManifest(manifest);
+            string destination = GetAssetPath(manifest, relativePath);
+            Odyssey.Classes.Systems.Resources.ResourceFileWriter.Write(destination, data, false, false);
+            try { return RegisterFile(manifest, relativePath, role); }
+            catch { File.Delete(destination); throw; }
+        }
+
         /// <summary>Saves validated metadata atomically to the mod's mod.xml file.</summary>
         /// <param name="manifest">Metadata to serialize; file hashes can be verified separately with VerifyFiles.</param>
         /// <param name="overwrite">True explicitly permits replacing an existing manifest; assets are never overwritten.</param>

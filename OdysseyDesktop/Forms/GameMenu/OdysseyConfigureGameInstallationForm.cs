@@ -15,6 +15,7 @@ namespace OdysseyDesktop.Forms.GameMenu
         public OdysseyConfigureGameInstallationForm()
         {
             InitializeComponent();
+            InitializeSdkForm();
         }
     }
 }

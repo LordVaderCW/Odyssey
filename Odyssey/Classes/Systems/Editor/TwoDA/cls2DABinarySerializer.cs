@@ -269,6 +269,8 @@ namespace Odyssey.Classes.Systems.Editor.TwoDA
         public static byte[] Serialize(DataTable table)
         {
             ValidateTable(table);
+            if (!String.IsNullOrEmpty(Convert.ToString(table.ExtendedProperties[cls2DATextSerializer.DefaultProperty])))
+                throw new InvalidDataException("Binary 2DA cannot store a table DEFAULT. Clear it explicitly or use text/XML/JSON.");
 
             Dictionary<string, ushort> stringOffsets =
                 new Dictionary<string, ushort>(

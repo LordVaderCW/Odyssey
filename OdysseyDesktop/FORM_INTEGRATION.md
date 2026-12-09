@@ -1,0 +1,768 @@
+# Form integration tracker
+
+Work through one form and its designer at a time. A successful build or constructor
+test is not evidence that a form can load, edit or save a resource.
+
+## 1. OdysseyMainForm
+
+Main-window SDK integration implemented on 8 December 2026. The host shares a
+`DesktopSession` with forms implementing `IDesktopSessionForm`, including the
+configuration form. Editor operations are enabled only
+for `IDesktopDocument` implementations that explicitly support each command.
+
+| Main-form surface | Implementation and limits |
+| --- | --- |
+| SDK/game status and game selector | Real `clsMain` context, SDK indices K1=0/K2=1; changing games replaces the resource view and cancels obsolete refreshes. |
+| Refresh, resource search and tree | SDK KEY/BIF and archive catalogs, Override files and SDK asset workspace; partial failures identify the file; resource groups expand on demand. Search matches names and source paths. |
+| Properties | Read-only resource name, source, location and byte size; KEY-only sizes are explicitly marked as not read. |
+| Export | SDK resource reads, destination dialog and atomic replacement; cannot replace the source file/archive. Original game and mod files are not edited by browsing. |
+| Launch Game | Enabled only for an available game with its expected executable. New SDK `GameLaunchService` prepares executable and working directory. Tests validate preparation without starting a game. |
+| Save, Save As and Edit commands | Routed to the active `IDesktopDocument`; unsupported actions are disabled. Tested with a contract fixture; real editor save/edit operations await their form passes. |
+| Save All and Close Project | SDK project save plus supported document saves; cancellation stops Save All. Closing editors honours their cancellation before clearing the project. |
+| Recent Projects | Ten persisted paths; double-click/Enter loads with `clsProjectManager`, preserves the current project if loading fails, and selects the project's target game. |
+| Output and Error List | Source-filtered, bounded output history; clearing survives filter changes. Errors report the operation and exception message. |
+| Embedded terminal | Persistent desktop-owned terminal using new SDK `TerminalCommandClient`; stdout/stderr, actual exit codes, Up/Down history, draft/caret restoration and duplicate-submit prevention. Terminal state is separate from desktop documents. |
+| Menus, toolbar, start links, window/view controls | Existing navigation/layout retained. Commands opening another form remain dependent on that form's pending implementation. |
+| Shutdown | Child close cancellation preserves the main window/session. Active terminal/export operations block closing; owned resources are disposed after successful closure. Borrowed sessions are not disposed by the form. |
+
+The two new SDK services have callable examples in `Odyssey/Examples/FunctionLibrary.cs`.
+Integration evidence is kept under ignored `Build/Diagnostics/DesktopIntegration/`.
+The test harness runs a normal Windows Forms message loop with illegal cross-thread
+checks enabled. Native RichTextBox content is checked as text; DrawToBitmap does
+not render that native control's contents reliably.
+
+Verified on x64 and x86: **50 main-form/service integration assertions per
+architecture**, plus **321 existing SDK regression assertions per architecture**
+and **four SDK source/compatibility checks**. A read-only check of the configured
+K2 installation and source workspace indexed **31,240 resources**. Rhen Var's
+archive remained SHA256
+`88F82F6B54A1905129493A1E3C2F7A1C04CAEB1C0FC43BFCADB1D9724A32B243`.
+
+## 2. OdysseyConfigureGameInstallationForm
+
+Implemented and verified on 8 December 2026: all settings in General, Resource
+Paths and Launch Options bind to independent draft SDK profiles. Apply/OK persist
+and refresh the SDK; Cancel/window close discard unapplied changes. Multiple
+registrations and a default per game are supported without deleting installations.
+
+All browse buttons, Add/Remove/Set Default, auto-detection, context menu actions,
+resource-path restoration, selected/all validation, details/clear/export controls,
+launch and configuration-file actions are connected. Reports support the designer's
+TXT, CSV and XML formats. Validation reports exactly which required file or optional
+directory is missing and keeps runtime/crash safety outside its conclusions.
+
+SDK additions: `GameInstallationProfile`, `GameInstallationService`, profile-aware
+`OdysseyGameContext` and KEY catalog cache isolation for custom data roots. Legacy
+root-only settings remain supported. Main-window startup validation and launch
+monitoring use the stored preferences. Desktop exports and terminal built-in saves
+honour protected installation/resource paths. The terminal's new `game profile`
+command imports explicit SDK settings; desktop transfers a temporary snapshot and
+removes it after import. It does not change global terminal settings on disk.
+
+**46 installation assertions on each architecture** pass, including binary fixtures,
+custom paths, cancellation, XML round-trip, CSV escaping/XML reports, backups,
+auto-detection, startup preferences, cross-installation protection and a harmless
+process used to test minimise/restore. All four tabs were rendered and reviewed.
+The main form's 50 assertions and existing SDK's 321 assertions also pass on each
+architecture after these SDK changes. Debug and Release builds succeed for x64/x86.
+
+## 3. OdysseyNewProjectForm
+
+Implemented and verified on 8 December 2026. Category filtering and all eight
+template choices come from the SDK. The form previews the destination and files,
+requires author/game/name, and creates `.odproj` project XML under
+`Game/K1-or-K2/type/author/name`. The two folder checkboxes control whether an
+existing mod folder is required and whether template resource folders are made.
+Existing assets and mod.xml remain unchanged when attaching a new project.
+
+The SDK now provides `ProjectTemplateService.Plan/Create`, project author/template
+metadata, no-overwrite project writing and manifest-link resolution. Save As retains
+the original mod workspace link. FunctionLibrary includes PlanModProject,
+CreateModProject and OpenModProject. Templates create source workspaces; they do
+not claim to generate playable module resources.
+
+**63 project assertions per architecture** pass, including all templates, a real
+build of the generated SDK extension, cancellation, traversal/collision rejection,
+rollback, existing-mod preservation, custom workspace activation, Save As links and
+installation write protection. The form layout was rendered and reviewed.
+
+## 4. OdysseyOpenProjectForm
+
+Implemented and verified on 8 December 2026. Browse, recent-file search, metadata
+preview, open, read-only open, copy path, open location, remove/clear history and
+all corresponding context-menu actions are connected. Invalid projects and
+manifest links fail before changing the active project. Cancelled editor closure
+leaves the current project and history intact. Recent entries carry their actual
+open time; legacy path-only history remains readable without invented timestamps.
+
+SDK project managers now enforce read-only saving. Save As to a distinct path
+creates a writable project copy while retaining its mod link. Desktop output guards
+also protect the linked read-only mod directory. Save All skips read-only project
+files. Opening can opt out of recent history, including the main-window list.
+
+**79 combined project assertions per architecture** pass (63 New Project plus 16
+Open Project/history checks). Main-window integration still passes all 50 checks
+per architecture. Both project-dialog layouts were rendered and reviewed.
+
+## 5. Odyssey2DAEditorForm
+
+Implemented and verified on 8 December 2026. The existing designer's menus,
+toolbars, context menus, virtual grid, cell editor, properties, diagnostics, search,
+comparison, history and layout controls now use the SDK. Row/column edits, paste,
+revert, sort, default values, read-only mode, save/export and cancellation are
+connected. Validation results are invalidated when the document changes.
+
+SDK additions: `TwoDaDocument` provides transactional edits, rollback, 100-step
+undo/redo, search, comparison and atomic save/export. `cls2DATextSerializer` adds
+BioWare 2DA V2.0 text support; `TwoDaInterchange` provides quoted TSV and versioned
+JSON. Existing binary, CSV and XML serializers remain in use. Text DEFAULT values
+survive XML reload and sorting; incompatible conversions fail before writing.
+FunctionLibrary examples: EditTableCopy, ExportTableCopy and CompareTables.
+
+**56 SDK/UI assertions per architecture** pass, plus six read-only stock K2 table
+round-trips per architecture: appearance, spells, feat, skills, baseitems and classes.
+No installed resource was written. Existing SDK selftest still passes 321 assertions
+on both architectures, and all four compatibility checks pass. Layout rendered and
+reviewed. Format validation does not claim to validate game-specific row references.
+
+## 6. OdysseyGFFEditorForm
+
+Implemented and verified on 8 December 2026. All designer menus, toolbars and
+context actions are connected: structure/list/field editing, scalar and localized
+values, binary fields, graph copy/paste, search/replace, comparison, validation,
+undo/redo, file operations, properties and layout controls. Selection commits valid
+drafts and preserves invalid input for correction. Read-only files require a copy.
+
+SDK additions: GffDocument, GffValues, GffEditing, GffInterchange and GffSearch.
+Transactions validate before publishing; unchanged copies preserve original bytes.
+XML/JSON retain all 18 field types, 64-bit integers, floating-point bits, newlines,
+localized strings, orphan structures, aliases and cycles. Invalid references name
+the affected field. Unrepresentable text is rejected rather than replaced silently.
+FunctionLibrary includes edit, import/export, search and graph-copy examples.
+
+**65 SDK/UI assertions plus six stock K2 GFF round-trips per architecture** pass
+(x64 and x86): UTC, UTI, UTP, UTD, UTM and DLG. Existing selftest passes 321 checks
+per architecture; compatibility checks pass. Layout rendered and reviewed.
+Validation covers binary structure, not individual game resource schemas or combat.
+
+## 7. OdysseyOpenResourceForm
+
+Implemented and verified on 8 December 2026. Cancellable indexing, source/type/name
+filters, a virtual resource list, real metadata, external files, previews, extraction,
+working-copy import, context actions and editor handoff are connected. 2DA and GFF
+resources open in their tested editors; other types remain available for preview
+and extraction until their own editor pass. The main resource tree also opens these
+documents on double-click. Unsaved-document cancellation preserves the current editor.
+
+SDK ModWorkspace.ImportBytes imports archive/editor bytes without replacement and
+registers their hash; FunctionLibrary.ImportModResourceBytes demonstrates it. Working
+copies go beneath the linked mod's Resources folder, retaining the canonical Game
+hierarchy even after project Save As. Legacy projects use their own Resources folder.
+Copy failures and existing assets are reported; linked manifest failures roll back the
+new copy. Protected installed loose files open read-only and cannot be overwritten.
+
+**27 Open Resource assertions per architecture** pass, including archive reads,
+previews, filtering, rapid game switches, cancellation, manifest inventory, no-overwrite
+copying, game/protection checks and real editor handoffs. Main-form checks remain 50
+per architecture. Layout reviewed; overlapping
+status labels found in rendering were corrected.
+
+## 8. OdysseySaveAsDialogue
+
+Implemented and verified on 8 December 2026. Destination browsing, folder creation,
+context actions, document information, available formats, overwrite confirmation,
+backup, project inventory registration and continuing with the saved copy are wired.
+Both 2DA and GFF editors use this dialog. Invalid format conversions and destinations
+fail before writing. Keeping the original document open preserves its dirty state.
+
+SDK ResourceFileWriter performs atomic replacement with unique optional backups;
+TwoDaDocument/GffDocument.SaveWithBackup update their baseline only after success.
+FunctionLibrary.SaveTableWithBackup and SaveGffWithBackup demonstrate these APIs.
+Asset registration uses the linked mod.xml inventory and requires a destination
+inside that mod. A saved resource is reported accurately if subsequent inventory
+registration fails; that partial success is not represented as a failed file save.
+
+**30 Save As assertions per architecture** pass, including actual backup bytes,
+cancelled replacement, no-overwrite writes, failed conversions, project registration,
+read-only copying, protected paths, navigation and both editor command handoffs.
+The inventory failure case is tested with a deliberately locked fixture manifest.
+Layout rendered and reviewed; existing SDK regressions and compatibility pass.
+
+## 9. Talk Table Editor — implemented and verified
+
+All designer commands now reach SDK entry editing, append/duplicate/clear, undo/redo,
+filters, find/replace, language conversion, validation, import/export and Save As.
+Existing StringRefs are never renumbered. Invalid drafts remain editable; cancellation
+retains the current table. Virtual rows handle the complete stock K2 table and undo
+of imported rows. Read-only installed tables require a separate writable copy.
+
+TalkTableDocument provides transactions, bounded history, exact unchanged copies and
+atomic saves/backups. TalkTableInterchange preserves StringRefs, unknown flag bits,
+variance, duration bits and multiline text in XML/CSV. Plain UTF-8 text can append one
+entry per line; TXT export is a human-readable report, not a round-trip format.
+Language-ID encoding now supports Polish, Korean, Chinese and Japanese correctly;
+explicit caller encoding still takes precedence. Legacy XML export retains newlines.
+
+WindowsAudioPlaybackBackend supports WAV/MP3 inspection and preview on x86 and x64.
+SoundResourceIndex respects profile paths and local mod audio precedence, including
+KEY/BIF sounds. The form connects resolve, play, pause/resume, seek, stop and duration.
+External audio selection stores only the ResRef; packaging audio remains explicit.
+Reference search finds GFF CExoLocString candidates with provenance and cancellation;
+it does not infer references from script code or numeric 2DA cells.
+
+FunctionLibrary includes EditTalkTableCopy, ExportTalkTableXml, ImportTalkTableXmlCopy,
+FindGffTalkTableReferences, ReadAudioDuration and ResolveIndexedModSound.
+Tests/TalkTableFormIntegration.cs passes **87 SDK/UI assertions per architecture**
+plus seven read-only K2 checks, including all **136,329 entries**, full-size form
+navigation and archived audio decoding. Muted synthetic audio tests exercise playback.
+The 321 SDK regressions and four compatibility checks pass. Four inspector layouts
+were rendered/reviewed; clipped Audio controls were corrected.
+
+## 10. Dialogue Editor — implemented and verified
+
+Connected the hierarchy, node/link operations, clipboard branches, undo/redo, text,
+language/gender variants, TLK resolution, K2 action/condition parameters, animations,
+audio, camera fields, property grids, search, validation and Save As. NPC entries,
+player replies and incoming edge conditions retain their distinct storage locations.
+All nodes remain visible, including unused nodes; links navigate to their canonical
+targets. Copying a branch preserves shared/cyclic targets and remaps new indices.
+Deleting a link retains its target. Deleting/reordering a node remaps incoming links.
+
+SDK DialogueGraph adds operations over the complete GFF resource, preserving unknown
+fields and localizations. DialoguePreview traverses an independent snapshot one
+chosen link at a time; it does not evaluate conditions or execute scripts. Camera
+fields are editable; a 3D preview requires a scene/camera context and is explicitly
+identified as unavailable here. K2-only controls are disabled in the K1 context;
+changing context does not strip existing fields. GFF localized text now encodes by
+language/gender StringID, verified for Polish and East Asian text in both genders.
+
+Examples: EditDialogueTextCopy, CopyDialogueBranch and PreviewDialoguePath.
+Tests/DialogueFormIntegration.cs passes **81 assertions per architecture**, including
+12 checks on six installed K2 dialogue resources. An in-memory stock edit changes
+exactly one field and leaves original bytes untouched. Nine inspector layouts were
+rendered/reviewed; camera clipping and deferred stale tree selections were corrected.
+Existing GFF and SDK regressions pass; full in-game dialogue execution is not claimed.
+
+## 11. Script Editor — implemented and verified
+
+Connected source/bytecode tabs, independent documents, Save/Save All/Save As,
+undo/redo, text editing, find/replace, line/symbol navigation, commenting, indentation,
+function/constant reference, includes/dependencies, resource browsing, properties,
+compiler settings, compile/cancel, diagnostics, build history and output filtering.
+NSS/NCS resources route here from the desktop browser. Archive sources open read-only;
+Save As enables an editable copy. Compiled resources remain read-only disassembly.
+Explorer Rename is labelled Save Renamed Copy; Remove closes a tab or hides a browser
+entry without deleting assets. Compile All targets open sources with entry points.
+
+SDK ScriptDocument preserves encoding/BOM and unchanged bytes; the form maps RichEdit
+edits back to original line endings. ScriptAnalysis provides lexical navigation and
+structural checks, not compiler type checking. ScriptDependencySet snapshots includes
+and game definitions, detects missing/cyclic dependencies, and rejects path traversal.
+ScriptBuildService runs an explicitly configured local compiler in a unique workspace,
+captures diagnostics, supports timeout/cancellation and warnings-as-errors, validates
+produced NCS, and preserves previous output after failure. Stale bytecode is labelled.
+Compiler settings load from script-compiler.xml beside the desktop settings file.
+Default outputs are under Build/Scripts/K1 or K2/configuration; include/debug artifacts
+are retained in each build workspace. The compiler executable is supplied by the user.
+
+Tests/ScriptFormIntegration.cs passes **87 assertions per architecture**, including
+installed K2 function/constant reference data, all supported document operations,
+include resolution and a real controlled process for compiler transport/failure/
+cancellation. The process fixture is not an NSS language compiler; no real third-party
+compiler or in-game script execution is claimed. Three editor layouts were reviewed.
+Existing 321 SDK, four compatibility, Main/OpenResource/SaveAs regressions pass.
+Examples: EditScriptSourceCopy, InspectScriptSource, CompileScriptSnapshot and
+CreateScriptCompilerProfile.
+
+## 12. Module Editor
+
+The module form now uses SDK `ArchiveDocument`, `ModuleDocument`,
+`ModuleBuildService` and `ModuleDeploymentService`. General metadata, localized
+names/descriptions, time, entry area/waypoint/position/direction, events, area
+creation/import/removal/rename, resource import/replace/rename/extract, validation,
+dependencies, build results and guarded cleanup are connected. MOD/RIM resources
+open directly from the main resource browser. Extracted folders open as snapshots.
+
+Archive transactions preserve unknown resource types and unrelated payloads, plus
+same-format header/localized-description data. Failed edits and Save As conversions
+leave the buffer intact. Undo after saving can restore exact original archive bytes.
+Edits only write changed metadata controls, so rounded coordinate displays do not
+rewrite untouched floats. Read-only modules require an editable Save As copy.
+
+The connected 2DA/GFF/TLK/Dialogue/Script child editors can Save into the module
+buffer; saving the parent archive remains explicit. A failed callback retains the
+child's dirty state. Save As continues editing a separate external file. Other
+resource types have read-only inspection until their dedicated forms are connected.
+
+Build packages a separate MOD/RIM/new directory, optionally compiling NSS with the
+Script Editor's XML compiler profile and including explicit GFF dependencies.
+It writes resource-hash XML manifests, readable reports and replacement backups.
+Cancellation stops preparation; publication finishes its output set or reports
+exact partial results. Clean checks all recorded paths and hashes before deletion.
+Test Module prepares a reviewed MOD deployment, respects game protection, backs up
+replacements, verifies that source/destination did not change, then launches the
+configured game. The user loads a save and enters the displayed warp command.
+
+Limits are visible: empty areas contain metadata, not room geometry; the entry
+preview plots waypoints, not walkmesh/3D; known dependency checks do not infer
+dynamic script resources or model/texture chains. Structural success does not prove
+runtime safety. Tests deploy only into a fixture installation and do not run K2.
+
+`Tests/ModuleFormIntegration.cs` passes **111 assertions on x86 and x64**, including
+stock K2 archive preservation, transactional failure/undo/save, form commands,
+build/deployment guards and saves from all five embedded editor types. The stock
+installation is unchanged. Six tab layouts were reviewed; the designer's collapsed
+entry controls were corrected. Examples: `EditModuleCopy`, `CreateModuleFromArea`,
+`BuildModuleSnapshot`, `PrepareModuleTest` and `SaveEmbeddedGff`.
+
+## 13. Area Editor — implemented
+
+The Area Editor now opens ARE/GIT/LYT/VIS/PTH packages and embedded module areas,
+with a shared resource-buffer undo history. Save merges changed embedded resources
+into the parent module; standalone Save publishes a folder package with backups,
+external-change checks and rollback on a failed write. Read-only inputs require a
+separate Save As. Source game archives stay unchanged.
+
+Connected metadata/translations/TLK, actual ARE flags, lighting, environment
+properties, game audio tables/preview, events, all nine GIT placement categories,
+instance/template editors, transforms, copy/paste, rooms, directed VIS relations,
+PTH points/connections, WOK import, dependency/validation panels and the viewport.
+The incorrect designer label "Disable map" now edits the real StealthXPEnabled
+field. Merchant references use ResRef. Camera moves preserve their quaternion;
+unknown and untouched fields retain their original values.
+
+The viewport draws actual WOK triangles, markers and navigation edges in XY, with
+selection, click-to-move/rotate, pan/zoom and grid/rotation/walkmesh snapping. It
+does not render 3D models. Surface eligibility comes from the game's surfacemat.2da.
+Room LYT movement does not rebuild baked model/WOK geometry; the UI explains this
+before applying it. Trigger/encounter polygons and camera quaternions can be edited
+through the full nested instance editor. Structural checks do not prove gameplay
+stability. Matching module companion archives are resolved without searching other
+modules; standalone assets resolve beside the ARE.
+
+SDK additions: AreaDocument, AreaLayout, AreaVisibility, AreaPathGraph,
+AreaInstances, AreaWalkmesh, ModuleResourceResolver, ResourcePackageWriter and
+WindowsAudioPlaybackBackend.LoadBytes. FunctionLibrary includes area-copy editing,
+embedded creature movement, room/path/visibility edits, height queries, companion
+resolution and memory-audio duration examples.
+
+Verification: **132 SDK/form assertions on each of x86 and x64**; all seven main
+tab layouts reviewed. Tests include stock K2 rooms/placements/WOK data without
+changing installed files, exact field preservation, package rollback, sibling
+resolution, read-only/cancel/history, embedded saving and memory audio loading.
+Desktop Debug/Release builds pass on both architectures (existing unused designer
+field warning 0169 suppressed). SDK regression suites pass 321 assertions each;
+four compatibility checks and x64 Module/Main/TLK regressions pass.
+
+## 14. Walkmesh Editor — implemented and verified
+
+The designer now edits WOK/PWK/DWK/BWM through SDK WalkmeshDocument transactions:
+binary open/save/Save As, embedded saves, undo/redo, vertex/edge/face/object
+selection, XML clipboard fragments, creation/deletion/welding/splitting/flipping,
+material assignment and coordinate transforms. Property editing includes header
+position/hooks and boundary room transitions. Geometry-focused keyboard shortcuts
+leave text editors' normal shortcuts intact.
+
+The viewport displays actual triangles in seven projections with selection,
+pan/zoom/orbit, move/rotate/scale, materials/walkability/normals, boundaries,
+transitions and AABB. Lists are virtual; the hierarchy is bounded. Invalid bounds
+are omitted from the preview and remain available to diagnostics. Surface data
+comes from the selected game's surfacemat.2da; changing games clears stale definitions.
+
+SDK editing retains untouched bytes exactly. Coordinate edits preserve navigation
+arrays while updating normals, planes and AABB bounds. Topology changes rebuild
+complete adjacency, boundary loops, perimeters and transitions; invalid topology
+or transitions fail without changing the document. Normals and AABB also have
+separate repair commands. Save guards external changes and type/extension
+mismatches, with replacement backups. FunctionLibrary includes five new workflows.
+
+Confirmed limitation: the existing clsBWM.ToByteArray writer emits geometry-only
+navigation counts. This form uses WalkmeshDocument instead. ASCII exchange also
+cannot preserve all binary metadata and explicitly warns before import/export.
+Full rebuilds may reorder faces. Structural tests do not establish in-game safety
+or explain the Rhen Var combat crash.
+
+Evidence: 103 SDK/form assertions on each architecture, stock K2 byte preservation,
+invalid-bound preview, keyboard and viewport operations, all projection/render
+paths, reviewed property layouts, Debug/Release x86/x64 builds, 321 SDK assertions
+per architecture, four compatibility checks and Area/Module/Main/Save As regressions.
+
+## 15. Model Editor — implemented and verified
+
+Connected source-preserving SDK transactions, hierarchy and geometry selection,
+node/vertex/face properties, transforms, subtree/geometry clipboard, materials,
+TXI references, skin weights, animation source and playback, diagnostics and saves.
+The software viewport draws actual meshes, UV textures and weighted skin poses.
+Unknown source properties, controllers and events remain intact; the preview only
+evaluates supported transforms and skins, not game effects, audio or TXI shaders.
+
+Native binary loading is protected inspection of the complete MDL/MDX pair.
+Decompile uses an explicitly configured MDLOps executable to create separate source;
+Compile produces an isolated pair and log. It never serializes the partial native
+preview back over a binary model. XML settings, timeouts, cancellation, output
+validation and bounded dependency staging are connected. Animation root validation
+prevents a confirmed MDLOps zero-exit malformed-output case. Loose-file/New actions
+clear stale archive texture resolution. FunctionLibrary includes six SDK workflows.
+
+Evidence: **93 model assertions each on x86/x64**, genuine MDLOps 1.0.2 conversions,
+read-only stock K2 room/skin resources, source preservation, failure/cancel paths,
+texture pixels, bone deformation and reviewed layouts. Debug/Release builds pass
+both architectures (existing designer warning 0169 suppressed); SDK regressions
+pass 321 assertions each, four compatibility checks pass, and x64 Main, Module,
+Area, Save As and Walkmesh regressions pass. Game runtime safety remains untested.
+
+## 16. Texture Editor — implemented and verified
+
+Connected texture open/new/save/Save As, undo, image clipboard/replacement,
+resize/crop/rotation/reflection, channel views, alpha operations, mip generation,
+replacement/export, cube-face inspection/replacement, pixel probing, pan/zoom,
+histograms, TXI source/properties, validation and batch conversion. Model Editor's
+texture action now opens this form. Browser lookup includes configured texture
+packs; authoring resolution prefers GUI/high/medium/low packs after Override/KEY.
+
+SDK additions: TextureDocument, TextureData/TextureLevel, TextureCodec,
+TextureDxtEncoder, TextureTxi and TextureBatchConverter. Seven FunctionLibrary
+examples cover editing, alpha, mip export, metadata, histograms, batch conversion
+and game lookup. TPC/DDS support complete PC mip chains and six stored cube faces.
+TGA/PNG/BMP/JPEG exchange is explicit; single-image output cannot silently drop
+other faces/mips. Unchanged input stays byte-exact, including compressed levels.
+TXI-only edits do not recompress JPEG. RGB beneath alpha zero and fractional alpha
+are retained in lossless formats. Pixel edits can discard format-specific extras.
+
+Save guards external changes, read-only sources and installation paths, backing up
+texture/TXI replacements together. Shared Save As confirms and registers both files.
+Module and Area child saves merge the complete pair in one parent undo transaction.
+Conversion can require a separate copy; export cannot overwrite the open document
+behind its baseline. Batch conversion uses a new directory and leaves inputs intact.
+
+Limits are explicit: basic DXT encoding is lossy, cube preview uses stored orientation,
+TXI shaders are not executed, and animated cycle TPC, Xbox-swizzled and unsupported
+DDS layouts are rejected. These tests do not establish engine runtime safety.
+
+Evidence: **123 assertions each on x86/x64**, stock K2 CM_Baremetal (six faces/seven
+mips) and LEH_wall01 (nine mips), exact preservation, alpha/colour orientation,
+paired rollback/registration, actual Module/Area/Model handoffs, custom texture-pack
+paths and guards, reviewed layouts; Debug/Release builds on both architectures
+(existing designer warning 0169 suppressed), 321 SDK assertions each, four compatibility
+checks and x64 Main/Module/Area/Save As/Open Resource/Model regressions pass.
+
+## 17. Creature Editor — implemented and verified
+
+The designer's General, Attributes, Combat, Classes, Skills, Feats, Powers,
+Appearance, Inventory, Equipment, Scripts, Advanced and Comments tabs now edit an
+SDK GffDocument. Pending controls commit before Save; invalid values keep the draft
+and existing document. New/open/import/export, backups, external-source checks,
+Save As, read-only handling, undo/redo, close cancellation, localized strings and
+related resource editors are connected. UTC resources route here from Main,
+Module and Area; embedded Save updates the owner buffer with one parent Undo.
+
+New SDK CreatureEditing operates on complete GFF records instead of using the
+legacy clsUTCEditor's list reconstruction. Class moves retain their own powers;
+feat/power edits retain custom fields and flags; inventory duplication deep-copies
+nested records and selects a free repository coordinate. Unknown fields and
+translations survive edits. Min1HP is labelled "Minimum 1 HP"; it is distinct from
+Plot and NoPermDeath. Inventory shows individual reference records, not a fabricated
+quantity field. Skills show rank plus base ability, excluding feats, gear and effects.
+
+CreatureReferences resolves numeric 2DA rows, TLK names/descriptions, equipment slot
+masks, body/head models and armor/alignment texture overrides. Missing tables and
+rows produce actionable review messages. Slot masks accept decimal and stock hexadecimal forms. Eight FunctionLibrary examples cover
+safe copies, classes, powers, inventory, translations, appearance, creation and
+reference checks. GffDocument saves also reject externally changed sources, and
+copy-only Save As cannot overwrite its own open source behind the save baseline.
+
+The miniature preview draws real static body/head triangles and the resolved portrait;
+drag to rotate. Its context menu opens body/head models in the connected Model Editor.
+It does not simulate combat, animation, equipped weapon/mask attachments, disguise
+properties, textures or game effects. Reference validation is limited to explicit
+UTC dependencies and table entries; dynamic script dependencies need game testing.
+Related game/module resources open read-only and can be saved as working copies.
+
+Evidence: **97 assertions each on x86/x64**, six untouched stock K2 creatures,
+3C-FD and Kreia geometry, unknown-field/translation preservation, invalid input,
+save/backups/external edits, real Main/Module/Area handoffs and parent undo. All
+thirteen tab layouts reviewed; Debug/Release builds on both architectures, 321 SDK
+assertions each, four compatibility checks and x64 GFF/Main/Save As/Open Resource/
+Module/Area regressions pass. Game archives remain unchanged. The browser regression
+now uses a generic .gff fixture; UTC routing has its own dedicated test.
+
+## 18. Item Editor — implemented and verified
+
+All eight designer tabs now use SDK GffDocument transactions. Identity, full DWORD
+costs, stack/charges, flags, variations, localized names/descriptions, comments and
+advanced fields retain their original data types and unrelated fields. Pending
+fields and property drafts commit atomically before save or selection changes;
+invalid values remain visible. Save As, backups, external-source checks, read-only
+copies, import/export, undo/redo and close cancellation share the desktop workflow.
+UTI resources route here from Main, Module and Area, with one parent undo per save.
+
+New ItemEditing preserves complete property records through edit, move, duplicate,
+remove and XML clipboard exchange. Nested custom fields and optional second
+parameters survive. ItemReferences resolves numeric 2DA row labels, TLK names,
+dependent cost/parameter tables, upgrade conditions and existing icon/model resources.
+Cost-table ID zero is treated as no value table, avoiding false warnings on stock
+items. Eight FunctionLibrary examples cover creation, working copies, properties,
+clipboard transfer, definition lookup, appearance and validation.
+
+Statistics show stored item values and baseitems cells. They do not claim to compute
+combat bonuses, merchant prices or active upgrade effects. UpgradeType is per
+property, not an invented item-root field; the upgrade tab filters those records.
+Model/icon previews use actual SDK resources; related assets open in connected
+read-only editors. The miniature model preview is static wireframe. Equipped armor
+appearance requires a creature context; shader/animation/runtime effects require
+in-game testing. The legacy clsUTIEditor list-rebuilding writer is unchanged and is
+not used by this form.
+
+Evidence: **97 assertions each on x86/x64**, four untouched stock K2 items,
+real saber geometry/icon, all eight tab layouts, preservation/invalid-input tests,
+real Main/Module/Area routes and parent undo. Debug/Release builds on both
+architectures, 321 SDK assertions each, four compatibility checks, and x64
+Creature/Main/Module/Area/Save As/Open Resource regressions pass. No installed game
+or mod resource was edited.
+
+## 19. Placeable Editor — implemented and verified
+
+All eleven tabs and toolbar/context commands now use SDK GFF transactions. UTP
+identity, appearance, interaction, inventory, locks, traps, durability, scripts,
+localized descriptions, comments and advanced fields are connected. Full DWORD
+appearance IDs, signed HP/lock modifiers and original field types are retained.
+KeyName is a key item tag; sound appearance is read from placeables.2da instead of
+creating a fictitious UTP field. K2's OnFailToOpen and lock-difficulty fields are
+available. Pending fields and inventory drafts commit before Save; invalid drafts,
+cancelled saves and failed loads retain the current work.
+
+PlaceableEditing preserves complete inventory records and nested custom fields
+through update, duplication, reorder and removal, using free repository coordinates.
+HasInventory is changed explicitly. New event scripts save NSS through shared Save
+As before assigning the reference and opening the Script Editor; cancellation leaves
+the event unchanged. Source must still be compiled and included with the module.
+Main, Module and Area route UTP to this editor; embedded saves have one parent undo.
+
+New ModelThumbnailRenderer provides bounded static orthographic rendering with a
+depth buffer, diffuse textures with alpha cutoff, wireframe, grid, axes and bounds.
+The form uses all five preview toggles and orbit/reset controls. It does not simulate
+animation states, skinning, shaders, lights or transparency blending. Eight new
+FunctionLibrary examples cover placeables and thumbnail rendering. Related resource
+buttons open the connected Item, Dialogue, Script, Model and table editors.
+
+Designer review fixed Appearance/Interaction/Combat property grids whose suspended
+layout left them at their default size. Read-only inventory fields remain protected
+while the record's property grid can be inspected. Legacy clsUTPEditor inventory
+reconstruction is unchanged; the desktop uses PlaceableEditing/GffDocument.
+
+Evidence: **101 assertions each on x86/x64**, six unchanged stock K2 placeables,
+real textured broken-droid preview, all eleven tab layouts, depth/alpha/wireframe
+renderer checks, full record preservation and real Main/Module/Area handoffs. All
+four Desktop builds, 321 SDK assertions each, four compatibility checks and affected
+Item/Main/Module/Area/Save As/Open Resource regressions pass. No game/mod asset changed.
+
+## 20. Door Editor — implemented and verified
+
+All ten designer tabs and UTD routes now use SDK transactions: identity, model
+selection, locks, traps, combat fields, fourteen event scripts, transitions,
+localized description, advanced fields and comments. GenericType resolves the model
+through genericdoors.2da; the full DWORD legacy Appearance field is retained
+independently. KeyName is an item tag. K2 lock modifiers retain signed values.
+New scripts save NSS before event assignment; cancellation leaves the event intact.
+
+DoorEditing preserves original field types and unknown nested data. DoorInstanceLookup
+performs bounded read-only searches of supplied GIT resources. Transition links stay
+in GIT placements. Open Area selects the matching placement in the connected Area
+Editor; nested saves merge into Module/Area buffers with independent parent undo.
+Local-file and read-only paths are supported. Other modules and script-created
+placements are outside the supplied lookup context. Eight FunctionLibrary examples
+cover creation, copy editing, scripts, keys, translations, models, lookup and validation.
+
+Static textured preview uses ModelThumbnailRenderer with orbit/reset and context-menu
+toggles. Actual model and DWK resources open in their connected editors. Stock
+script-controlled locked doors can have unusual key/HP values; validation describes
+these as review points, not demonstrated runtime faults. Fixed a clipped assignment
+button label and a designer spelling error.
+
+Evidence: **106 assertions each on x86/x64**, six unchanged stock K2 doors, actual
+592-triangle engine-room door preview, all ten tab layouts, nested transition saves,
+read-only/cancel handling, backups and unknown-field preservation. All four Desktop
+builds, 321 SDK assertions each, four compatibility checks and affected Placeable/
+Main/Module/Area/Save As/Open Resource regressions pass. No game/mod asset changed.
+
+## 21. Merchant Editor — implemented and verified
+
+All seven designer tabs and UTM routes now use SDK transactions: identity and
+translations, explicit trade directions, signed pricing fields, complete inventory
+records, selected-item properties, OnOpenStore, advanced fields and comments.
+ResRef is the actual UTM identity field. Unknown data, absent optional flags and
+reserved BuySellFlag bits survive edits. Stock record duplication deep-copies nested
+data and uses free coordinates while retaining the original coordinate-label casing.
+
+MerchantEditing supplies preserving list operations; MerchantPriceEstimate provides
+bounded decimal arithmetic for the full DWORD input range. The calculator explicitly
+shows a percentage-only authoring estimate, not a game quote. Stock lists show stored
+UTI Cost, resolved names and decoded icons. Related Item and Script editors are wired;
+Module and Area saves have one parent undo. Eight FunctionLibrary examples cover the
+new APIs. Legacy clsUTMEditor inventory reconstruction remains available and unchanged.
+
+Evidence: **103 assertions each on x86/x64**, six unchanged stock K2 merchants,
+including an empty store, preservation of absent Infinite flags, all seven tab layouts,
+actual stock item/icon resolution, script handoff, read-only/cancel safeguards and
+Module/Area/Main routes. All four Desktop builds, 321 SDK assertions each, four
+compatibility checks and affected Door/Item/Main/Module/Area/Save As/Open Resource
+regressions pass. No installed game/mod asset changed. Dynamic stock generation and
+actual merchant prices require game testing.
+
+## 22. Journal Editor — implemented and verified
+
+All six tabs, property inspectors, menus and context commands now edit JRL quest
+and entry definitions through SDK transactions. Stable unsigned entry IDs, raw XP
+fractions, translated names/text, custom nested fields and untouched bytes survive
+edits. Sorting changes membership order without renumbering states. Invalid drafts
+block navigation and game changes; failed loads retain the current document.
+Save-game JNL records are identified as a different schema and directed to GFF.
+
+JournalEditing adds complete record copies, typed XML clipboard operations,
+translation editing and definition checks. JournalReferences finds explicit DLG
+quest updates and literal NSS calls within bounded supplied resources; malformed
+resources and dynamic expressions are reported, and NCS files are counted as skipped.
+The UI scans the current container or journal directory. Missing results are not proof
+that a quest is unused. Progression shows stored definitions, not an execution graph.
+
+Main/Module/Area JRL routes, parent-buffer saves with undo, read-only related editors,
+TLK/planetary/plot lookups, language/gender previews, search and reports are connected.
+Eight FunctionLibrary examples cover the added SDK workflows.
+
+Evidence: **100 assertions each on x86/x64**, all six tab layouts reviewed, real K2
+117-quest/728-entry global.jrl resolution and exact Undo, four Desktop builds,
+321 SDK assertions each, four compatibility checks and affected Merchant/Dialogue/
+Main/Module/Area/Save As/Open Resource regressions. Installed game files remain unchanged.
+Runtime quest logic and XP awards still require in-game testing.
+
+## 23. Find — implemented and verified
+
+Every designer command and option now uses the shared SDK search service: current
+buffer, all open documents, selected text, project, project plus game, game, selected
+container/directory and all available resources. Drafts are validated into snapshots
+without disk saves. Project resources retain their own K1/K2 target independently
+of the browser game. Name-only searches do not read resource payloads.
+
+ResourceContentSearch decodes GFF scalars/labels/typed references/inline and resolved
+text, 2DA columns/rows/cells, TLK entries and supported source text. Match case,
+whole words, bounded regex, progress, cancellation, partial coverage and result limits
+are explicit. Binary models, textures, audio and NCS are searchable by name/metadata;
+their bytes are not guessed to be text. The desktop enumerates archive members and
+configured game audio/lip/movie directories, skips links and deduplicates disk roots.
+
+Next/Previous, reverse/wrap navigation, previews, query history, copy/remove/clear,
+read-only opening and CSV/XML/text reports are connected. Open Result opens or
+activates the resource; the exact field/row/line remains in the result preview.
+Stale captured documents are rejected before opening an editable result. Seven
+FunctionLibrary examples demonstrate the new search/report/bounded-read APIs.
+The designer now gives the preview a usable height and keeps bottom commands visible.
+
+Regression testing found and fixed the Talk Table reference filter excluding
+dedicated GFF editors. ResourceDocuments.IsGff now keeps those categories consistent;
+the regression includes UTC/UTI/UTP/UTD/UTM/JRL/DLG/ARE/GFF candidates.
+
+Evidence: **97 assertions each on x86/x64**, actual K2 KEY/BIF name and bounded payload
+reads, all completed editor snapshot adapters, all four Desktop builds, 321 SDK checks
+each, four compatibility checks and Journal/Script/Main/Module/Area/2DA/Talk Table/
+Save As/Open Resource regressions. Talk Table's expanded regression passes on both
+architectures. Game assets remain unchanged; compiled-script semantics are not searched.
+
+## 24. Search Resources — implemented and verified (2026-12-09)
+
+ResourceDiscovery searches filenames/ResRefs using literal, exact, wildcard or
+bounded-regex matching. All twelve source choices are connected, including
+configured paths, archive members, project files, saves and local Steam Workshop
+content. Searching reads indexes and metadata; payload reads have explicit limits.
+Physical duplicates are removed. Optional same-name suppression follows discovery
+order per game and is not presented as runtime load precedence.
+
+Open/read-only, extraction, single-resource project copy with manifest registration,
+location, clipboard, properties and XML/CSV/text reports are connected. Conflicting
+flat extraction names fail before writing; installed game outputs remain protected.
+Changed source metadata is rejected before captured archive offsets are reused.
+Async cancellation, context changes, coverage messages and history are handled.
+The designer provides a readable details pane and usable Stop control. Six SDK
+FunctionLibrary examples demonstrate discovery, Workshop, exports and bounded reads.
+
+Evidence: **94 assertions each on x86/x64**, actual K2 KEY/BIF journal discovery and
+bounded reads, four Desktop builds, 321 SDK checks each, four compatibility checks,
+and Find (97), Main (50), Open Resource (27) regressions. Workshop/source-category
+tests use isolated fixtures; no installed game assets were modified. Results from
+another registered installation must activate that installation before opening in
+editors that need its tables; extraction remains available.
+
+## 25. Import Resources — implemented and verified (2026-12-09)
+
+ResourceImportService prepares a complete byte-preserving import before writing:
+directory-relative inputs, extension organization, flat archive entries, supported
+header/GFF checks, explicit validation coverage, unsupported-file handling and all
+four conflict policies. The form implements Ask by reviewing concrete replacements
+before applying a prepared Replace plan. Source/destination changes invalidate plans.
+
+Application is single-use, bounded and cancellable. Atomic individual writes have
+batch rollback, optional unique backups and external-edit checks during restoration.
+Linked project assets and mod.xml hashes are included in the same operation. Archive
+imports retain unrelated and unknown resources; incoming entries are one transaction.
+Seven FunctionLibrary examples cover listing, validation, planning, review and apply.
+
+Queue controls, drag/drop, file/directory browsing, destinations, properties, clipboard,
+validation, log and Stop are wired. Game destinations honor existing installation
+protection and require backups; Modules accepts archive containers. Project game
+and read-only state are enforced. The designer provides a larger queue and log.
+
+Evidence: **83 assertions each on x86/x64**, four Desktop builds, 321 SDK checks each,
+four compatibility checks and the 94-check Search Resources regression. Tests cover
+real SDK archive/GFF formats, manifest hashes, all conflicts, replacement refusal,
+source/destination races, cancellation rollback and preserving external edits.
+Installed assets were not changed. Validation is limited to the reported checks;
+renaming files does not rewrite embedded names/references. Empty directories and
+unique backups can remain after rollback; a batch is not a filesystem transaction.
+
+## 26. Extract Resources — implemented and verified (2026-12-09)
+
+ResourceExtractionCatalog indexes KEY/named BIF, ERF-family/RIM archives and loose
+directories without payload decoding. Registered installations expose configured
+source roots; current projects use the canonical mod directory. A BIF requires its
+owning KEY for names. Catalog limits/cancellation are reported rather than hidden.
+
+ResourceExtractionService prepares exact-byte output with container/type folders,
+all conflict policies, mandatory replacement backups and a unique XML inventory
+of source provenance, output hashes and dependency coverage. It reuses the tested
+import transaction for stale-source checks and cancellation/failure rollback.
+Known dependency closure follows explicit GFF scripts, conversations, items and
+GIT placements, preferring the source container/directory, then matching-game
+Override and KEY/BIF. Dynamic resources and model/texture chains are not inferred;
+unresolved references and skipped coverage remain visible in the log/inventory.
+
+The form connects lazy container browsing, filtering, checks, queue commands,
+validation, read-only opening, properties, clipboard, reports, replacement review,
+output opening and cancellation. Properties reveal the log tab. Collapse All now
+retains a usable selection; right-click actions select the intended container.
+Seven FunctionLibrary examples demonstrate indexing, references, plans and apply.
+
+Evidence: **84 assertions each x86/x64**, actual K2 KEY/BIF reads, four Desktop
+builds, 321 SDK checks each, four compatibility checks, and Import 83/Search 94/
+Main 50/Module 111 regressions. Tests verify dependency cycles, exact bytes, XML
+hashes, conflicts, stale sources, rollback and configured/project browsing. No
+installed game assets were modified. Directory indexes are bounded; a specific
+archive source can be selected when a broad directory index reaches its limit.
+
+## Remaining forms
+
+Each row needs its own designer/event audit, SDK binding, validation/error handling,
+save/cancel behaviour where applicable, examples for any new SDK API, and workflow
+tests before it is marked implemented. Archive Manager is next.
+
+| Form | Status |
+| --- | --- |
+| OdysseyArchiveManagerForm | Pending |
+| OdysseyResourceConverterForm | Pending |
+| OdysseyScriptCompilerForm | Pending |
+| OdysseyResourceValidatorForm | Pending |
+| OdysseyDeveloperTerminalForm | Pending; distinct from the integrated main-form terminal panel |
+| OdysseySDKDiagnosticsForm | Pending |
+| OdysseyToolsOptionsForm | Pending |
+| OdysseyDocumentationForm | Pending |
+| OdysseySDKReferenceForm | Pending |
+| OdysseyGithubRepositoryForm | Pending |
+| OdysseyAboutOdysseyDesktopForm | Pending |
