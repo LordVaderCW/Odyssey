@@ -7,10 +7,13 @@
 /OdysseyDeveloperTerminal/bin/
 /OdysseyDeveloperTerminal/obj/
 *.dll
-*.dll
 *.exe
 *.pdb
-/.vs/
+# These are required SDK dependencies, not generated build output.
+!/Odyssey/FMODCL.dll
+!/Odyssey/fmodex.dll
+# Visual Studio caches at the solution root and inside individual projects.
+.vs/
 Build.ps1
 Unreal/BuildPlugin.ps1
 # Local documentation tooling and intermediate output. Publish Documentation/html/.
