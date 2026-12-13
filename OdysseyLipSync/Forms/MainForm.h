@@ -1,5 +1,6 @@
 #pragma once
 #include "../Application/DocumentSession.h"
+#include "../Controls/ProductionWorkflowControl.h"
 #include "../Controls/TimelineControl.h"
 #include "ScreenplayForm.h"
 #include "../Controls/AnimationGraphControl.h"
@@ -14,6 +15,14 @@ namespace OdysseyLipSync { namespace Forms {
     {
     public:
         MainForm();
+        /// <summary>Opens the guided production workspace from its saved manifest.</summary>
+        void OpenProduction(String^ path);
+        /// <summary>Shows a prepared production and loads its selected clip through the normal asynchronous UI action.</summary>
+        void PresentProduction(String^ path);
+        /// <summary>Checks a real production in the guided UI without launching Unreal.</summary>
+        void VerifyProduction(String^ path,String^ evidenceDirectory);
+        /// <summary>Tests the full guided background pipeline against explicitly supplied inputs.</summary>
+        void VerifyProductionSources(String^ directory,String^ script,String^ audio);
         ~MainForm();
         /// <summary>Queues visible import, extraction, recognition and recording preview after the form opens.</summary>
         void PresentRecording(String^ screenplayPath, String^ audioPath, String^ outputDirectory);
@@ -29,6 +38,13 @@ namespace OdysseyLipSync { namespace Forms {
         Odyssey::Classes::Systems::Dialogue::Alignment::DialogueAudioMatchReport^ VerifyMatching(String^ projectPath, String^ audioPath);
     private:
         Application::DocumentSession^ session_;
+        OdysseyLipSync::Controls::ProductionWorkflowControl^ production_;
+        void ShowProduction(bool visible);
+        void AdvancedRequested(Object^ sender, EventArgs^ e);
+        void ProductionPreview(Object^ sender, EventArgs^ e);
+        void BeginProductionPreview(Object^ sender, EventArgs^ e);
+        bool pendingProductionPlay_;
+        DateTime productionPreviewStarted_;
         MenuStrip^ menu_;
         ToolStrip^ toolbar_;
         StatusStrip^ status_;

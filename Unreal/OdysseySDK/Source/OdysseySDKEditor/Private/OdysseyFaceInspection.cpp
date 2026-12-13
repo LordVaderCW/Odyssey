@@ -1,5 +1,6 @@
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 #include "OdysseyFaceInspection.h"
+#include "OdysseyFaceInspectionComponent.h"
 #include "OdysseyFaceRegionMaterial.h"
 #include "Animation/DebugSkelMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -62,11 +63,13 @@ FOdysseyFaceInspection::FOdysseyFaceInspection(USkeletalMeshComponent* Source)
     SolidMaterial->GetEditorOnlyData()->Roughness.Constant=.8f;
     SolidMaterial->bUsedWithSkeletalMesh=true;SolidMaterial->PostEditChange();
     SolidInstance.Reset(UMaterialInstanceDynamic::Create(SolidMaterial.Get(),GetTransientPackage()));
-    Face=NewObject<UDebugSkelMeshComponent>();Face->SetSkeletalMesh(Source->GetSkeletalMeshAsset());
+    Face=NewObject<UOdysseyFaceInspectionComponent>();Face->SetSkeletalMesh(Source->GetSkeletalMeshAsset());
     Face->SetDisablePostProcessBlueprint(true);Face->SetForcedLOD(1);
     Face->bIgnoreLeaderPoseComponentLOD=true; // The leader remains at LOD 0 and supplies all bones.
     Face->SetLeaderPoseComponent(Source,false,false);
     Scene.AddComponent(Face,FTransform::Identity);
+    Source->RecalcRequiredBones(Source->GetPredictedLODLevel());
+    Source->TickAnimation(0,false);Source->RefreshBoneTransforms();
     RegionFillMaterial.Reset(CreateOdysseyFaceRegionMaterial(false));RegionWireMaterial.Reset(CreateOdysseyFaceRegionMaterial(true));
     RegionFill.Reset(UMaterialInstanceDynamic::Create(RegionFillMaterial.Get(),GetTransientPackage()));
     RegionWire.Reset(UMaterialInstanceDynamic::Create(RegionWireMaterial.Get(),GetTransientPackage()));
@@ -125,6 +128,7 @@ void FOdysseyFaceInspection::Synchronize(USkeletalMeshComponent* Source)
     // The leader supplies bone transforms; copy corrective morph values without a second RigLogic solve.
     for(USkeletalMeshComponent* Component:{static_cast<USkeletalMeshComponent*>(Face),WireOverlay})
     {
+        Component->SetWorldTransform(Source->GetComponentTransform());
         Component->ActiveMorphTargets=Source->ActiveMorphTargets;Component->MorphTargetWeights=Source->MorphTargetWeights;
         Component->UpdateBounds();Component->UpdateFollowerComponent();
     }

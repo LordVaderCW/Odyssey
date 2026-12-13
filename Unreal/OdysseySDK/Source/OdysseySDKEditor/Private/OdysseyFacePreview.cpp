@@ -1,5 +1,9 @@
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 #include "OdysseyFacePreview.h"
+#include "OdysseyFaceAppearance.h"
+#include "SOdysseyFaceAppearance.h"
+#include "Widgets/Input/SComboBox.h"
+#include "Widgets/Layout/SSeparator.h"
 #include "OdysseyFaceAnimInstance.h"
 #include "OdysseyFaceFrame.h"
 #include "OdysseyFaceSceneSettings.h"
@@ -27,6 +31,8 @@
 #include "Serialization/JsonSerializer.h"
 #include "UObject/StrongObjectPtr.h"
 #include "Framework/Application/SlateApplication.h"
+#include "Rendering/SlateRenderer.h"
+#include "Containers/Ticker.h"
 #include "Widgets/SWindow.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SSplitter.h"
@@ -45,36 +51,36 @@ namespace
     public:
         FPreviewScene Scene{FPreviewScene::ConstructionValues().SetCreatePhysicsScene(false)};
         TStrongObjectPtr<USkeletalMesh> Mesh;
+        TSharedPtr<FOdysseyFaceAppearance> Appearance;
+        FVector DimensionPivot=FVector::ZeroVector;
+        bool Rigged=false;
         USkeletalMeshComponent* Face = nullptr;
         FString Status, AssetPath;
         TSet<FName> SupportedControls;
         FOdysseyFaceCamera SpeechCamera;
-        explicit FFaceScene(const FString& Path) : AssetPath(Path)
+        explicit FFaceScene(TSharedRef<FOdysseyFaceAppearance> InAppearance) : Appearance(InAppearance), AssetPath(InAppearance->HeadPath)
         {
-            auto* Source = LoadObject<USkeletalMesh>(nullptr, *Path);
-            if (!Source) { Status = TEXT("Cannot load skeletal mesh: ") + Path; return; }
-            Mesh.Reset(DuplicateObject<USkeletalMesh>(Source, GetTransientPackage()));
-            auto* DNA = Cast<UDNAAsset>(Mesh->GetAssetUserDataOfClass(UDNAAsset::StaticClass()));
-            if (!DNA && Path == TEXT("/MetaHumanCharacter/Face/SKM_Face.SKM_Face"))
+            if(!Appearance->Head.IsValid() && !Appearance->Load()) { Status=Appearance->Status; return; }
+            Mesh.Reset(Appearance->Head.Get()); Rigged=Appearance->HasRig();
+            if(Rigged)
             {
-                DNA = GetDNAAssetFromFile(FPaths::EnginePluginsDir()/TEXT("MetaHuman/MetaHumanCharacter/Content/Face/IdentityTemplate/SKM_Face.dna"), Mesh.Get());
-                if (DNA) Mesh->AddAssetUserData(DNA);
+                auto* DNA=Cast<UDNAAsset>(Mesh->GetAssetUserDataOfClass(UDNAAsset::StaticClass()));
+                const auto Reader=DNA->GetBehaviorReader();
+                for(uint16 I=0;I<Reader->GetRawControlCount();++I) SupportedControls.Add(FName(*Reader->GetRawControlName(I).Replace(TEXT("."),TEXT("_"))));
             }
-            if (!DNA || !DNA->GetBehaviorReader().IsValid()) { Status = TEXT("The selected head has no usable embedded MetaHuman DNA. Export a rigged face mesh first."); return; }
-            const auto Reader = DNA->GetBehaviorReader();
-            for (uint16 I=0; I<Reader->GetRawControlCount(); ++I)
-                SupportedControls.Add(FName(*Reader->GetRawControlName(I).Replace(TEXT("."), TEXT("_"))));
             Face = NewObject<USkeletalMeshComponent>(); Face->SetSkeletalMesh(Mesh.Get());
             Face->SetDisablePostProcessBlueprint(true); // Our native graph evaluates RigLogic once.
             Scene.AddComponent(Face, FTransform::Identity);
-            Face->SetAnimInstanceClass(UOdysseyFaceAnimInstance::StaticClass());
+            if(Rigged) Face->SetAnimInstanceClass(UOdysseyFaceAnimInstance::StaticClass());
             Face->SetUpdateAnimationInEditor(true); Face->SetForcedLOD(1);
             Face->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
             Apply({});
-            SpeechCamera.Initialize(Face);
-            Status=TEXT("Ready: native RigLogic, LOD 0. Waiting for desktop curves.");
+            Face->RefreshBoneTransforms(); Face->UpdateBounds(); DimensionPivot=Face->Bounds.Origin;
+            Appearance->ApplyDimensions(Face,DimensionPivot);
+            if(!Appearance->HairPath.IsEmpty()) Appearance->SetHair(Scene,Face,Appearance->HairPath);
+            SpeechCamera.Initialize(Face); Status=Appearance->Status;
         }
-        ~FFaceScene() { if (Face) Scene.RemoveComponent(Face); }
+        ~FFaceScene() { Appearance->DetachHair(&Scene); if (Face) Scene.RemoveComponent(Face); }
         void Apply(const TMap<FName,float>& Curves)
         {
             if (!Face) return;
@@ -137,7 +143,7 @@ namespace
         { Model=InModel; Wire=InWire;RenderScene=InScene;InspectionOwner=InInspection; SEditorViewport::Construct(SEditorViewport::FArguments()); }
         void SpeechCloseUp()
         {
-            if(Model->SpeechCamera.FaceHeight<=0){ResetCamera(35);return;}
+            if(Model->SpeechCamera.FaceHeight<=0){ResetCamera(-55);return;}
             const auto Size=Camera->Viewport?Camera->Viewport->GetSizeXY():FIntPoint(1,1);
             const double Aspect=Size.Y>0?static_cast<double>(Size.X)/Size.Y:1.0;
             const FVector Target=Model->SpeechCamera.Target;
@@ -182,6 +188,8 @@ namespace
         TSharedPtr<FOdysseyFacePoseLibrary> PoseLibrary;
         TSharedPtr<SOdysseyFacePoseBrowser> PoseBrowser;
         TMap<FName,float> SpeechControls;
+        FString AppliedHair;
+        bool ReloadQueued=false;
         void ApplyPose()
         {
             if(!Model.IsValid()||!Model->Face||!PoseLibrary.IsValid())return;
@@ -194,6 +202,7 @@ namespace
         bool LinkCameras=false,InitialCameraFit=false;
         FOdysseyFaceSceneSettings Settings;
         FString SceneSettingsPath() const {return FPaths::ProjectSavedDir()/TEXT("Config/OdysseyFacePreview.json");}
+        FString AppearanceSettingsPath() const {return FPaths::ProjectSavedDir()/TEXT("Config/OdysseyFaceAppearance.json");}
         FString InspectionSettingsPath() const {return FPaths::ProjectSavedDir()/TEXT("Config/OdysseyFaceInspection.json");}
         void ApplyInspection()
         {
@@ -262,7 +271,8 @@ namespace
             IFileManager::Get().MakeDirectory(*FPaths::GetPath(Target),true);
             const FString InspectionTarget=InspectionSettingsPath(),InspectionTemp=InspectionTarget+TEXT(".tmp");
             const bool Saved=FFileHelper::SaveStringToFile(Settings.ToJson(),*Temporary) && IFileManager::Get().Move(*Target,*Temporary,true,true)
-                && FFileHelper::SaveStringToFile(Inspector->Settings.ToJson(),*InspectionTemp) && IFileManager::Get().Move(*InspectionTarget,*InspectionTemp,true,true);
+                && FFileHelper::SaveStringToFile(Inspector->Settings.ToJson(),*InspectionTemp) && IFileManager::Get().Move(*InspectionTarget,*InspectionTemp,true,true)
+                && FFileHelper::SaveStringToFile(Model->Appearance->ToJson(),*AppearanceSettingsPath());
             SceneStatus=Saved?TEXT("Scene setup saved"):TEXT("Could not save scene setup");return FReply::Handled();
         }
         TSharedRef<SWidget> Number(const TCHAR* Label,float FOdysseyFaceSceneSettings::*Member,float Min,float Max,const TCHAR* Hint)
@@ -289,10 +299,59 @@ namespace
                     +SHorizontalBox::Slot()[SNew(SButton).Text(FText::FromString(TEXT("Reset scene"))).OnClicked_Lambda([this]{Settings=FOdysseyFaceSceneSettings();ApplyScene();RestoreCameraPreset();return FReply::Handled();})]
                     +SHorizontalBox::Slot()[SNew(SButton).Text(FText::FromString(TEXT("Save setup"))).OnClicked_Lambda([this]{return SaveScene();})]];
         }
+        void ReloadAppearance(TSharedRef<FOdysseyFaceAppearance> Appearance)
+        {
+            if(ReloadQueued)return;
+            const TWeakPtr<SWindow> Window=FSlateApplication::Get().FindWidgetWindow(AsShared());
+            const TSharedRef<SDualFacePreview> Previous=SharedThis(this);
+            const FString Stream=FrameFile;
+            ReloadQueued=true;
+            // Do not destroy viewport textures during the Slate tick that submitted them.
+            // Retain the old view through a subsequent frame and flush its render commands.
+            FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Window,Previous,Stream,Appearance](float)
+            {
+                if(FSlateApplication::IsInitialized()) if(auto Owner=Window.Pin())
+                {
+                    FSlateApplication::Get().DismissAllMenus();
+                    FSlateApplication::Get().GetRenderer()->FlushCommands();
+                    Owner->SetContent(SNew(SDualFacePreview,Stream,Appearance->HeadPath,Appearance));
+                    FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Previous](float)
+                    {
+                        if(FSlateApplication::IsInitialized())FSlateApplication::Get().GetRenderer()->FlushCommands();
+                        return false;
+                    }),.25f);
+                }
+                return false;
+            }));
+        }
+        void ChangeHead(const FString& Path)
+        {
+            if(Path==Model->Appearance->HeadPath)return;
+            auto Appearance=MakeShared<FOdysseyFaceAppearance>(Path);
+            Appearance->Dimensions=Model->Appearance->Dimensions; Appearance->HairPath=Model->Appearance->HairPath;
+            if(!Appearance->Load()){Model->Appearance->Status=Appearance->Status;return;}
+            ReloadAppearance(Appearance);
+        }
+        void ApplyAppearance()
+        {
+            if(!Model->Face)return;
+            auto Appearance=Model->Appearance;
+            Appearance->ApplyDimensions(Model->Face,Model->DimensionPivot);
+            if(AppliedHair!=Appearance->HairPath && Appearance->SetHair(Model->Scene,Model->Face,Appearance->HairPath))AppliedHair=Appearance->HairPath;
+            Model->Face->MarkRenderStateDirty();Model->SpeechCamera.Initialize(Model->Face);
+            Inspector->Synchronize(Model->Face);Shaded->Invalidate();Wire->Invalidate();
+        }
+        TSharedRef<SWidget> AppearanceControls()
+        {
+            return SNew(SOdysseyFaceAppearance,Model->Appearance.ToSharedRef(),TFunction<void(const FString&)>([this](const FString& Path){ChangeHead(Path);}),FSimpleDelegate::CreateSP(this,&SDualFacePreview::ApplyAppearance));
+        }
         TSharedRef<SWidget> Sidebar()
         {
             return SNew(SSplitter).Orientation(Orient_Vertical)
                 +SSplitter::Slot().Value(.4f).MinSize(80)[SNew(SScrollBox)
+                    +SScrollBox::Slot()[SNew(SExpandableArea).InitiallyCollapsed(false)
+                        .HeaderContent()[SNew(STextBlock).Text(FText::FromString(TEXT("HEAD / HAIR / SKIN")))]
+                        .BodyContent()[AppearanceControls()]]
                     +SScrollBox::Slot()[SNew(SExpandableArea).InitiallyCollapsed(false)
                         .HeaderContent()[SNew(STextBlock).Text(FText::FromString(TEXT("SCENE / LIGHTING")))]
                         .BodyContent()[SceneControls()]]
@@ -303,9 +362,16 @@ namespace
                             +SVerticalBox::Slot().AutoHeight()[SAssignNew(InspectionControls,SOdysseyFaceInspection,Inspector.ToSharedRef(),FSimpleDelegate::CreateSP(this,&SDualFacePreview::ApplyInspection))]]]]
                 +SSplitter::Slot().Value(.6f).MinSize(250)[SAssignNew(PoseBrowser,SOdysseyFacePoseBrowser,PoseLibrary.ToSharedRef(),TFunction<double()>([this]{return Position;}),FSimpleDelegate::CreateSP(this,&SDualFacePreview::ApplyPose))];
         }
-        void Construct(const FArguments&, const FString& InFrameFile, const FString& MeshPath)
+        void Construct(const FArguments&, const FString& InFrameFile, const FString& MeshPath,TSharedPtr<FOdysseyFaceAppearance> Appearance=nullptr)
         {
-            FrameFile=InFrameFile; Model=MakeShared<FFaceScene>(MeshPath); Status=Model->Status;
+            if(!Appearance.IsValid())
+            {
+                Appearance=MakeShared<FOdysseyFaceAppearance>(MeshPath);
+                FString SavedAppearance;
+                if(MeshPath==TEXT("/MetaHumanCharacter/Face/SKM_Face.SKM_Face") && IFileManager::Get().FileSize(*AppearanceSettingsPath())<=16384 && FFileHelper::LoadFileToString(SavedAppearance,*AppearanceSettingsPath()))Appearance->ApplyJson(SavedAppearance);
+            }
+            FrameFile=InFrameFile; Model=MakeShared<FFaceScene>(Appearance.ToSharedRef()); Status=Model->Status;
+            AppliedHair=Appearance->HairPath;
             Inspector=MakeShared<FOdysseyFaceInspection>(Model->Face);
             PoseLibrary=MakeShared<FOdysseyFacePoseLibrary>(Model->SupportedControls);
             FString SavedInspection;FOdysseyFaceInspectionSettings InspectionSettings;
@@ -313,7 +379,7 @@ namespace
             FString SavedSettings;
             if(IFileManager::Get().FileSize(*SceneSettingsPath())<=4096 && FFileHelper::LoadFileToString(SavedSettings,*SceneSettingsPath()))Settings.ApplyJson(SavedSettings);
             ChildSlot[SNew(SVerticalBox)
-                +SVerticalBox::Slot().AutoHeight().Padding(8)[SNew(STextBlock).Text(FText::FromString(TEXT("MetaHuman head • native RigLogic deformation • shaded head / mesh inspection")))]
+                +SVerticalBox::Slot().AutoHeight().Padding(8)[SNew(STextBlock).Text(FText::FromString(Model->Rigged?TEXT("MetaHuman head • native RigLogic deformation • shaded head / mesh inspection"):TEXT("MetaHuman appearance preview • facial rig required for speech")))]
                 +SVerticalBox::Slot().FillHeight(1)[SNew(SSplitter)
                     +SSplitter::Slot().Value(.22f).MinSize(300)[Sidebar()]
                     +SSplitter::Slot().Value(.4f)[SNew(SVerticalBox)
@@ -337,6 +403,10 @@ namespace
         virtual void Tick(const FGeometry& Geometry,double Now,float Delta) override
         {
             SCompoundWidget::Tick(Geometry,Now,Delta);++PreviewTicks;
+            if(ReloadQueued)return;
+            Model->Appearance->Tick(Delta);
+            if(!Model->Rigged && Model->Appearance->HasRig() && !Model->Appearance->Rigging())
+            { if(Model->Appearance->RefreshHead())ReloadAppearance(Model->Appearance.ToSharedRef());return; }
             if(!InitialCameraFit && Shaded->Camera->Viewport && Shaded->Camera->Viewport->GetSizeXY().Y>0)
             {InitialCameraFit=true;RestoreCameraPreset();}
             if(LinkCameras && Shaded->Camera.IsValid() && Wire->Camera.IsValid())
@@ -360,6 +430,20 @@ namespace
                 if(IFileManager::Get().FileSize(*InspectionCommand)<=4096 && FFileHelper::LoadFileToString(Patch,*InspectionCommand) && Next.ApplyJson(Patch) && Inspector->Apply(Next)){SceneStatus.Empty();ApplyInspection();}
                 else SceneStatus=TEXT("Rejected invalid inspection settings");
                 IFileManager::Get().Delete(*InspectionCommand);
+            }
+            const FString AppearanceCommand=FrameFile+TEXT(".appearance.json");
+            if(IFileManager::Get().FileExists(*AppearanceCommand))
+            {
+                FString Patch;FOdysseyFaceAppearance Candidate(Model->Appearance->HeadPath);Candidate.HairPath=Model->Appearance->HairPath;Candidate.SkinPath=Model->Appearance->SkinPath;Candidate.Dimensions=Model->Appearance->Dimensions;
+                const bool Valid=IFileManager::Get().FileSize(*AppearanceCommand)<=16384 && FFileHelper::LoadFileToString(Patch,*AppearanceCommand) && Candidate.ApplyJson(Patch);
+                IFileManager::Get().Delete(*AppearanceCommand);
+                if(Valid)
+                {
+                    if(Candidate.HeadPath!=Model->Appearance->HeadPath){ChangeHead(Candidate.HeadPath);return;}
+                    if(Candidate.SkinPath!=Model->Appearance->SkinPath)Model->Appearance->SetSkin(Candidate.SkinPath);
+                    Model->Appearance->Dimensions=Candidate.Dimensions;Model->Appearance->HairPath=Candidate.HairPath;ApplyAppearance();
+                }
+                else Model->Appearance->Status=TEXT("Invalid appearance settings; preview unchanged.");
             }
             const FString SceneCommand=FrameFile+TEXT(".scene.json");
             if(IFileManager::Get().FileExists(*SceneCommand))
@@ -460,7 +544,7 @@ namespace
                 LastStatus=Now;
                 auto Reply=MakeShared<FJsonObject>(); Reply->SetStringField(TEXT("Status"),Status);Reply->SetNumberField(TEXT("Sequence"),LastSequence);Reply->SetNumberField(TEXT("Seconds"),Position);
                 Reply->SetBoolField(TEXT("UnrealHasFocus"),FApp::HasFocus());Reply->SetNumberField(TEXT("PreviewTicks"),static_cast<double>(PreviewTicks));
-                Reply->SetStringField(TEXT("Mesh"),Model->AssetPath); Reply->SetNumberField(TEXT("Bones"),Model->Face ? Model->Face->GetNumBones() : 0);
+                Reply->SetStringField(TEXT("Mesh"),Model->AssetPath); Reply->SetBoolField(TEXT("Rigged"),Model->Rigged); Reply->SetBoolField(TEXT("HairReady"),Model->Appearance->HairReady()); Reply->SetBoolField(TEXT("ReadyForPlayback"),Model->Rigged && (Model->Appearance->HairPath.IsEmpty() || Model->Appearance->HairReady())); Reply->SetStringField(TEXT("Appearance"),Model->Appearance->ToJson()); Reply->SetStringField(TEXT("AppearanceStatus"),Model->Appearance->Status); Reply->SetNumberField(TEXT("Bones"),Model->Face ? Model->Face->GetNumBones() : 0);
                 Reply->SetStringField(TEXT("SceneSettings"),Settings.ToJson());
                 Reply->SetStringField(TEXT("InspectionSettings"),Inspector->Settings.ToJson());
                 Reply->SetStringField(TEXT("Pose"),PoseLibrary->Status);Reply->SetStringField(TEXT("PoseName"),PoseLibrary->ActiveName);Reply->SetNumberField(TEXT("PoseTime"),PoseLibrary->PoseTime);

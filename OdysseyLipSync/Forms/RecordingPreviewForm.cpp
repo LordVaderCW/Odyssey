@@ -49,7 +49,7 @@ namespace OdysseyLipSync { namespace Forms {
         array<Control^>^ views = gcnew array<Control^>{gcnew OdysseyLipSync::Controls::TimelineControl(session_,"Waveform",true),
             gcnew OdysseyLipSync::Controls::TimelineControl(session_,"Phonemes",false), gcnew OdysseyLipSync::Controls::TimelineControl(session_,"Visemes",false),
             gcnew OdysseyLipSync::Controls::AnimationGraphControl(session_)};
-        array<String^>^ titles = gcnew array<String^>{"Audio waveform","Estimated phonemes","Visemes","Facial curves"};
+        array<String^>^ titles = gcnew array<String^>{"Audio waveform","Phonemes","Visemes","Facial curves"};
         for (int i=0;i<views->Length;++i) { auto page=gcnew TabPage(titles[i]); views[i]->Dock=DockStyle::Fill; page->Controls->Add(views[i]); tabs->TabPages->Add(page); }
         body->Panel2->Controls->Add(tabs);
         caption_=gcnew Label(); caption_->Dock=DockStyle::Bottom; caption_->Height=70; caption_->Padding=System::Windows::Forms::Padding(10);
@@ -77,7 +77,7 @@ namespace OdysseyLipSync { namespace Forms {
             grid_->DataSource=report==nullptr ? nullptr : gcnew BindingList<DialogueAudioMatch^>(report->Matches);
         }
         summary_->Text=report==nullptr ? "Current project performance | shared playback and animation\r\nNo matching report for this audio. A verified matches.json beside the project is loaded with its recording."
-            : String::Format("{0} | {1} candidate dialogue paragraphs | {2:P1} recognised-word coverage\r\nAcoustic word timings; phoneme subdivisions may be estimated. Schematic MetaHuman bone-map preview. Speaker names come from the screenplay.",report->RecordingName,report->Matches->Count,report->RecordingCoverage);
+            : String::Format("{0} | {1} candidate dialogue paragraphs | {2:P1} recognised-word coverage\r\n{3} Schematic MetaHuman bone-map preview. Speaker names come from the screenplay.",report->RecordingName,report->Matches->Count,report->RecordingCoverage,session_->SelectedLine!=nullptr && session_->SelectedLine->Phonemes!=nullptr && !session_->SelectedLine->Phonemes->Estimated ? "Acoustically aligned phonemes." : "Estimated or unavailable phoneme timing; review before production.");
     }
     RecordingPreviewForm::~RecordingPreviewForm()
     {
@@ -103,10 +103,10 @@ namespace OdysseyLipSync { namespace Forms {
         token.ThrowIfCancellationRequested(); Directory::CreateDirectory(Path::Combine(directory_,"Audio"));
         File::Copy(sourceAudio_,Path::Combine(directory_,line->AudioPath),false);
         DialogueProjectSerializer::WriteAtomic(Path::Combine(directory_,"matches.json"),report_->ToJson());
-        DialogueProjectSerializer::WriteAtomic(Path::Combine(directory_,"recording.ophn"),PerformanceResourceSerializer::WritePhonemes(line->Phonemes));
-        DialogueProjectSerializer::WriteAtomic(Path::Combine(directory_,"recording.olip"),PerformanceResourceSerializer::WriteAnimation(line->Animation));
-        DialogueProjectSerializer::WriteAtomic(Path::Combine(directory_,"english.ovis"),PerformanceResourceSerializer::WriteVisemes(Odyssey::Classes::Systems::Dialogue::Visemes::VisemeProfile::CreateEnglish()));
-        DialogueProjectSerializer::Save(project,Path::Combine(directory_,"recording.odlg")); e->Result=project;
+        DialogueProjectSerializer::WriteAtomic(Path::Combine(directory_,"phonemes.json"),PerformanceResourceSerializer::WritePhonemes(line->Phonemes));
+        DialogueProjectSerializer::WriteAtomic(Path::Combine(directory_,"recording-animation.json"),PerformanceResourceSerializer::WriteAnimation(line->Animation));
+        DialogueProjectSerializer::WriteAtomic(Path::Combine(directory_,"visemes.json"),PerformanceResourceSerializer::WriteVisemes(Odyssey::Classes::Systems::Dialogue::Visemes::VisemeProfile::CreateEnglish()));
+        DialogueProjectSerializer::Save(project,Path::Combine(directory_,"recording.json")); e->Result=project;
     }
     void RecordingPreviewForm::Generated(Object^,RunWorkerCompletedEventArgs^ e)
     {
@@ -114,7 +114,7 @@ namespace OdysseyLipSync { namespace Forms {
         if(closePending_) { Close(); return; }
         if(e->Error!=nullptr) { state_->Text=e->Error->Message; SaveStatus("failed: "+e->Error->Message); return; }
         auto audio=session_->Audio;
-        session_->Open(Path::Combine(directory_,"recording.odlg")); session_->SelectLine(0); session_->SetAudio(audio);
+        session_->Open(Path::Combine(directory_,"recording.json")); session_->SelectLine(0); session_->SetAudio(audio);
         ready_=true; state_->Text=String::Format("Saved {0} phones + {1} curves | 30 FPS",session_->SelectedLine->Phonemes->Items->Count,session_->Animation->Curves->Count);
         try { session_->PlayPause(); timer_->Start(); Activate(); SaveStatus("playing"); }
         catch(Exception^ error) { state_->Text=error->Message; SaveStatus("failed: "+error->Message); }
@@ -142,9 +142,9 @@ namespace OdysseyLipSync { namespace Forms {
                 if(String::IsNullOrEmpty(session_->FilePath)) throw gcnew InvalidOperationException("Save the project from the main window first.");
                 session_->Save(session_->FilePath); state_->Text="Saved shared project and manual curve corrections."; return;
             }
-            DialogueProjectSerializer::WriteAtomic(Path::Combine(directory_,"recording.ophn"),PerformanceResourceSerializer::WritePhonemes(session_->SelectedLine->Phonemes));
-            DialogueProjectSerializer::WriteAtomic(Path::Combine(directory_,"recording.olip"),PerformanceResourceSerializer::WriteAnimation(session_->Animation));
-            session_->Save(Path::Combine(directory_,"recording.odlg")); state_->Text="Saved performance and manual curve corrections.";
+            DialogueProjectSerializer::WriteAtomic(Path::Combine(directory_,"phonemes.json"),PerformanceResourceSerializer::WritePhonemes(session_->SelectedLine->Phonemes));
+            DialogueProjectSerializer::WriteAtomic(Path::Combine(directory_,"recording-animation.json"),PerformanceResourceSerializer::WriteAnimation(session_->Animation));
+            session_->Save(Path::Combine(directory_,"recording.json")); state_->Text="Saved performance and manual curve corrections.";
         }
         catch(Exception^ error) { MessageBox::Show(this,error->Message,"Save failed"); }
     }

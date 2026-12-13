@@ -1,0 +1,24 @@
+// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
+#pragma once
+using namespace System;
+using namespace System::Windows::Forms;
+namespace OdysseyLipSync { namespace Controls {
+    /// <summary>Read-only screenplay typography over the original tagged or plain source.</summary>
+    public ref class ScreenplayReadingControl sealed : public RichTextBox
+    {
+    public:
+        ScreenplayReadingControl();
+        /// <summary>Formats paragraph roles without modifying source text or persistent identifiers.</summary>
+        void LoadScreenplay(String^ source);
+        /// <summary>Associates saved dialogue identities with rendered speech paragraphs in source order.</summary>
+        void BindDialogue(System::Collections::Generic::IList<Odyssey::Classes::Systems::Dialogue::Script::DialogueLine^>^ lines);
+        /// <summary>Highlights and reveals a dialogue paragraph without taking keyboard focus.</summary>
+        bool HighlightDialogue(String^ id);
+    private:
+        String^ source_;
+        System::Collections::Generic::List<Tuple<String^,String^,int,int>^>^ speech_;
+        System::Collections::Generic::Dictionary<String^,Tuple<int,int>^>^ dialogue_;
+        Tuple<int,int>^ highlight_;
+        static String^ Escape(String^ text);
+    };
+}}

@@ -21,7 +21,7 @@ namespace OdysseyLipSync { namespace Application {
     }
     String^ DocumentSession::Diagnostic::get()
     {
-        return String::Format("SDK: {0}\r\nProcess: {1}-bit\r\nCLR: {2}\r\nProject: {3}\r\nDialogue lines: {4}\r\nAudio: {5}\r\n\r\nAcoustic word matching: optional local faster-whisper worker.\r\nPhoneme recognition / forced alignment: not implemented.\r\nUnreal target discovered during audit: 5.6.1.\r\nMetaHuman rendering is not implemented in this host.",
+        return String::Format("SDK: {0}\r\nProcess: {1}-bit\r\nCLR: {2}\r\nProject: {3}\r\nDialogue lines: {4}\r\nAudio: {5}\r\n\r\nAcoustic word matching: optional local faster-whisper worker.\r\nAcoustic word and phoneme alignment: optional local MFA backend in the production workflow.\r\nUnreal target discovered during audit: 5.6.1.\r\nMetaHuman rendering: external native Unreal RigLogic preview.",
             DialogueProject::typeid->Assembly->FullName, IntPtr::Size * 8, Environment::Version, path_, project_->Lines->Count,
             audio_ == nullptr ? "none" : String::Format("{0} Hz, {1} channels, {2:F3} s", audio_->SampleRate, audio_->Channels, audio_->Duration));
     }
@@ -39,6 +39,11 @@ namespace OdysseyLipSync { namespace Application {
     void DocumentSession::Save(String^ path)
     {
         String^ destination = Path::GetFullPath(path);
+        if(String::Equals(Path::GetExtension(destination),".odlg",StringComparison::OrdinalIgnoreCase))
+        {
+            destination=Path::ChangeExtension(destination,".json");
+            if(File::Exists(destination)) throw gcnew IOException("A JSON version already exists. Open that project, or use Save As with a different JSON filename.");
+        }
         if (path_->Length != 0 && !String::Equals(Path::GetDirectoryName(path_), Path::GetDirectoryName(destination), StringComparison::OrdinalIgnoreCase))
         {
             for each (DialogueLine^ line in project_->Lines)

@@ -149,6 +149,9 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="Application\DocumentSession.h" />
+    <ClInclude Include="Application\ProductionWorkflow.h" />
+    <ClInclude Include="Controls\ProductionWorkflowControl.h" />
+    <ClInclude Include="Controls\ScreenplayReadingControl.h" />
     <ClInclude Include="Audio\NativeMp3Decoder.h" />
     <ClInclude Include="Interoperability\AudioImporter.h" />
     <ClInclude Include="Controls\TimelineControl.h" />
@@ -175,6 +178,9 @@
     <ClCompile Include="Forms\PhonemeEditorForm.cpp" />
     <ClCompile Include="OdysseyLipSync.cpp" />
     <ClCompile Include="Application\DocumentSession.cpp" />
+    <ClCompile Include="Application\ProductionWorkflow.cpp" />
+    <ClCompile Include="Controls\ProductionWorkflowControl.cpp" />
+    <ClCompile Include="Controls\ScreenplayReadingControl.cpp" />
     <ClCompile Include="Audio\NativeMp3Decoder.cpp">
       <CompileAsManaged>false</CompileAsManaged>
       <ExceptionHandling>Sync</ExceptionHandling>
@@ -225,6 +231,10 @@
     <None Include="Tests\DialogueRegressionTests.cs" />
     <None Include="Tests\Run-Tests.ps1" />
     <None Include="Providers\recognize_words.py" />
+    <None Include="Providers\align_phonemes.py" />
+    <None Include="Providers\Setup-AlignmentProvider.ps1" />
+    <None Include="Providers\alignment-win64.lock.txt" />
+    <None Include="Documentation\PRODUCTION_WORKFLOW.md" />
     <None Include="Providers\Setup-SpeechProvider.ps1" />
     <None Include="Providers\requirements.lock.txt" />
     <None Include="Providers\DEPENDENCIES.md" />
@@ -240,6 +250,7 @@
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Target Name="CopyLipSyncConfiguration" AfterTargets="Build">
     <Copy SourceFiles="$(MSBuildProjectDirectory)\App.config" DestinationFiles="$(TargetPath).config" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\Providers\align_phonemes.py" DestinationFolder="$(OutDir)Providers" SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(MSBuildProjectDirectory)\Providers\recognize_words.py" DestinationFolder="$(OutDir)Providers" SkipUnchangedFiles="true" />
   </Target>
   <ImportGroup Label="ExtensionTargets">

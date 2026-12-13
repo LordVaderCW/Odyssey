@@ -42,7 +42,16 @@ namespace OdysseyLipSync { namespace Unreal {
             auto json=gcnew JavaScriptSerializer();json->MaxJsonLength=65536;json->RecursionLimit=8;
             auto value=dynamic_cast<Dictionary<String^,Object^>^>(json->DeserializeObject(File::ReadAllText(reply)));
             Object^ state;
-            if(value!=nullptr && value->TryGetValue("Status",state)) e->Result=safe_cast<String^>(state);
+            if(value!=nullptr && value->TryGetValue("Status",state))
+            {
+                e->Result=safe_cast<String^>(state);
+                Object^ ready;
+                if(value->TryGetValue("ReadyForPlayback",ready) && ready!=nullptr && ready->GetType()==Boolean::typeid && !safe_cast<bool>(ready))
+                {
+                    Object^ appearance;
+                    e->Result=value->TryGetValue("AppearanceStatus",appearance)?"MetaHuman: "+safe_cast<String^>(appearance):"Preparing MetaHuman appearance.";
+                }
+            }
         }
     }
     void FacePreviewBridge::Written(Object^,RunWorkerCompletedEventArgs^ e)

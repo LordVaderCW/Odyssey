@@ -54,14 +54,25 @@ int main(array<String^>^ arguments)
             }
             finally { Console::SetOut(originalOutput); Console::SetError(originalError); delete report; }
         }
+        if(arguments->Length==4 && arguments[0]=="--prepare-production")
+        {
+            auto model=OdysseyLipSync::Application::ProductionWorkflow::Create(arguments[1]);
+            auto token=System::Threading::CancellationToken::None;
+            model->ImportScript(arguments[2],token); model->AddAudio(gcnew array<String^>{arguments[3]},token);
+            model->Generate(model->Manifest->Clips[0],token,gcnew Action<String^>(model,&OdysseyLipSync::Application::ProductionWorkflow::Log)); return 0;
+        }
         auto window = gcnew OdysseyLipSync::Forms::MainForm();
         try
         {
-            if (arguments->Length == 4 && arguments[0] == "--verify-matching") System::IO::File::WriteAllText(arguments[1], window->VerifyMatching(arguments[2], arguments[3])->ToJson());
+            if(arguments->Length==4 && arguments[0]=="--verify-production-sources") window->VerifyProductionSources(arguments[1],arguments[2],arguments[3]);
+            else if(arguments->Length==3 && arguments[0]=="--verify-production") window->VerifyProduction(arguments[2],arguments[1]);
+            else if (arguments->Length == 4 && arguments[0] == "--verify-matching") System::IO::File::WriteAllText(arguments[1], window->VerifyMatching(arguments[2], arguments[3])->ToJson());
             else if (arguments->Length > 0 && arguments[0] == "--verify-layout") window->VerifyLayout(arguments->Length > 1 ? System::IO::Path::GetDirectoryName(arguments[1]) : AppDomain::CurrentDomain->BaseDirectory);
             else
             {
-                if (arguments->Length == 4 && arguments[0] == "--present-recording") window->PresentRecording(arguments[1],arguments[2],arguments[3]);
+                if(arguments->Length==2 && arguments[0]=="--present-production") window->PresentProduction(arguments[1]);
+                else if(arguments->Length==2 && arguments[0]=="--open-production") window->OpenProduction(arguments[1]);
+                else if (arguments->Length == 4 && arguments[0] == "--present-recording") window->PresentRecording(arguments[1],arguments[2],arguments[3]);
                 else if(arguments->Length==2 && arguments[0]=="--preview-expressions") window->PresentExpressions(arguments[1]);
                 else if(arguments->Length==2 && arguments[0]=="--open-editors") window->PresentEditors(arguments[1]);
                 else if(arguments->Length==2 && arguments[0]=="--preview-metahuman") window->PresentMetaHuman(arguments[1]);
@@ -75,6 +86,8 @@ int main(array<String^>^ arguments)
     catch (Exception^ error)
     {
         if (arguments->Length > 1 && (arguments[0] == "--verify-layout" || arguments[0] == "--verify-matching" || arguments[0] == "--run-regressions" || arguments[0] == "--inspect-screenplay" || arguments[0] == "--match-transcript")) System::IO::File::WriteAllText(arguments[1], error->ToString());
+        else if(arguments->Length>1 && (arguments[0]=="--verify-production" || arguments[0]=="--verify-production-sources")) System::IO::File::WriteAllText(System::IO::Path::Combine(arguments[1],"failure.txt"),error->ToString());
+        else if(arguments->Length>1 && arguments[0]=="--prepare-production") System::IO::File::WriteAllText(System::IO::Path::Combine(arguments[1],"failure.txt"),error->ToString());
         else MessageBox::Show(error->ToString(), "OdysseyLipSync startup failure");
         return 1;
     }

@@ -23,6 +23,33 @@ namespace Odyssey.Classes.Systems.Dialogue.Characters
     /// <summary>Upper-face semantic map verified against UE 5.6.1 MetaHuman source and face-template joint names. No character-specific transforms are assumed.</summary>
     public static class MetaHumanFaceMap
     {
+        /// <summary>Bakes calibrated MetaHuman FDS controls at the source frame rate, retaining double-precision seconds and compressing constant spans.</summary>
+        /// <param name="source">Validated abstract or manually authored facial animation.</param>
+        /// <param name="calibration">Optional character-specific rig mapping.</param>
+        /// <param name="cancellation">Cancellation checked on every frame.</param>
+        /// <returns>An independent ofac resource containing the exact controls used by the native preview.</returns>
+        public static FacialAnimation BakePreview(FacialAnimation source, FacialRigProfile calibration, System.Threading.CancellationToken cancellation)
+        {
+            if (source == null) throw new ArgumentNullException("source"); source.Validate();
+            if (calibration != null) calibration.Validate();
+            var result = new FacialAnimation { Format = "ofac", DialogueId = source.DialogueId, Duration = source.Duration, FramesPerSecond = source.FramesPerSecond };
+            var channels = new Dictionary<string, FacialCurve>(StringComparer.Ordinal);
+            int frames = (int)Math.Ceiling(source.Duration * source.FramesPerSecond);
+            if (frames > 2000000) throw new ArgumentException("Animation exceeds the baking frame limit.");
+            for (int frame = 0; frame <= frames; ++frame)
+            {
+                cancellation.ThrowIfCancellationRequested(); double time = Math.Min(source.Duration, (double)frame / source.FramesPerSecond);
+                foreach (var value in EvaluatePreview(source, time, null, calibration))
+                {
+                    FacialCurve curve;
+                    if (!channels.TryGetValue(value.Key, out curve)) { curve = new FacialCurve { Channel = value.Key, RigBaked = true }; channels.Add(value.Key, curve); result.Curves.Add(curve); }
+                    int count = curve.Keys.Count;
+                    if (count >= 2 && curve.Keys[count-1].Value == value.Value && curve.Keys[count-2].Value == value.Value) curve.Keys.RemoveAt(count-1);
+                    curve.Keys.Add(new FacialKey { Time = time, Value = value.Value, Interpolation = FacialInterpolation.Linear });
+                }
+            }
+            result.Validate(); return result;
+        }
         /// <summary>Control stems, each with an independent character-left and character-right component.</summary>
         public static string[] ControlStems { get { return new[] { "browRaiseIn", "browRaiseOuter", "browDown", "browLateral", "eyeBlink", "eyeWiden", "eyeSquintInner", "eyeCheekRaise", "eyeRelax", "eyeLookUp", "eyeLookDown", "eyeLookLeft", "eyeLookRight" }; } }
         /// <summary>Builds editable initial FDS mappings for the six articulation channels and upper face. Speech scales are artistic defaults, not character calibration.</summary>
@@ -53,8 +80,23 @@ namespace Odyssey.Classes.Systems.Dialogue.Characters
                 foreach (var value in calibration.Evaluate(animation, seconds))
                     if (value.Key.StartsWith("CTRL_expressions_", StringComparison.Ordinal)) result[value.Key] = value.Value;
             // Explicit FDS curves have precedence over the approximate abstract speech mapping.
-            if (animation != null) foreach (var curve in animation.Curves)
-                if (curve.Channel.StartsWith("CTRL_expressions_", StringComparison.Ordinal)) result[curve.Channel] = Math.Max(0, Math.Min(1, curve.Evaluate(seconds)));
+            if (animation != null)
+            {
+                var bindings = CreatePreviewProfile().Bindings;
+                foreach (var curve in animation.Curves)
+                {
+                    if (!curve.Channel.StartsWith("CTRL_expressions_", StringComparison.Ordinal)) continue;
+                    bool authoredSource = false;
+                    foreach (var binding in bindings) if (binding.Target == curve.Channel)
+                    {
+                        var source = SourceCurve(animation, binding.Source);
+                        if (source != null && source.Manual) authoredSource = true;
+                    }
+                    // Subsequent abstract/upper-face edits supersede an automatic bake;
+                    // an explicitly edited FDS curve remains the artist's final override.
+                    if (curve.Manual || !curve.RigBaked || !authoredSource) result[curve.Channel] = Math.Max(0, Math.Min(1, curve.Evaluate(seconds)));
+                }
+            }
             if (audition != null) foreach (var value in Evaluate(null, seconds, audition)) result[value.Key] = value.Value;
             foreach (var value in result)
                 if (Double.IsNaN(value.Value) || Double.IsInfinity(value.Value) || value.Value < 0 || value.Value > 1) throw new ArgumentException("Preview controls must be finite and within [0,1].");

@@ -56,7 +56,15 @@ namespace OdysseyLipSync { namespace Interoperability {
     PcmAudio^ AudioImporter::Load(String^ path)
     {
         String^ extension = Path::GetExtension(path);
-        if (String::Equals(extension, ".wav", StringComparison::OrdinalIgnoreCase)) return WaveDecoder::Load(path);
+        if (String::Equals(extension, ".wav", StringComparison::OrdinalIgnoreCase))
+        {
+            if((gcnew FileInfo(path))->Length>256000000) throw gcnew FormatException("Audio source exceeds 256 MB.");
+            auto bytes=File::ReadAllBytes(path);
+            auto info=Odyssey::Classes::Systems::SoundSystem::Resources::clsSoundFormatInspector::InspectSound(bytes); info->Validate();
+            auto payload=gcnew MemoryStream(bytes,info->DataOffset,info->DataSize,false);
+            try { if(info->IsMPEG) { auto decoder=gcnew Mp3Decoder(); return decoder->Decode(payload); } return (gcnew WaveDecoder())->Decode(payload); }
+            finally { delete payload; }
+        }
         if (String::Equals(extension, ".mp3", StringComparison::OrdinalIgnoreCase)) return Mp3Decoder::Load(path);
         throw gcnew NotSupportedException("Supported audio imports are WAV and MP3.");
     }

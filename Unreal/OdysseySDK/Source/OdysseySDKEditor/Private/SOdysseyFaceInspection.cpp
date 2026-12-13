@@ -50,25 +50,28 @@ void SOdysseyFaceInspection::Construct(const FArguments&,TSharedRef<FOdysseyFace
             +SHorizontalBox::Slot().FillWidth(1).Padding(2)[SNew(SComboBox<TSharedPtr<FString>>).OptionsSource(&Modes).OnGenerateWidget_Lambda(Item)
                 .OnSelectionChanged_Lambda([this](TSharedPtr<FString> Mode,ESelectInfo::Type){if(Mode){auto Value=Inspector->Settings;Value.Mode=*Mode;Apply(Value);}})
                 [SNew(STextBlock).Text_Lambda([this]{return FText::FromString(Inspector->Settings.Mode);})]]
-            +SHorizontalBox::Slot().AutoWidth().Padding(2)[ColorButton(TEXT("Wire colour"),true)]
-            +SHorizontalBox::Slot().AutoWidth().Padding(2)[ColorButton(TEXT("Mesh colour"),false)]
+        ]
+        +SVerticalBox::Slot().AutoHeight().Padding(4)[SNew(SHorizontalBox)
+            +SHorizontalBox::Slot().FillWidth(1).Padding(2)[ColorButton(TEXT("Wire colour"),true)]
+            +SHorizontalBox::Slot().FillWidth(1).Padding(2)[ColorButton(TEXT("Mesh colour"),false)]
 ]
         +SVerticalBox::Slot().AutoHeight().Padding(6,2)[SNew(SHorizontalBox)
-            +SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0,0,8,0)[SNew(STextBlock).Text(FText::FromString(TEXT("Mesh detail")))]
             +SHorizontalBox::Slot().FillWidth(1)[SNew(SComboBox<TSharedPtr<int32>>).OptionsSource(&DetailLevels)
                 .ToolTipText(FText::FromString(TEXT("Higher LOD numbers display fewer triangles in the right viewport only. The shaded head and exported animation stay unchanged.")))
                 .OnGenerateWidget_Lambda([this](TSharedPtr<int32> LOD)->TSharedRef<SWidget>{return SNew(STextBlock).Text(FText::FromString(Inspector->DetailLabel(*LOD)));})
                 .OnSelectionChanged_Lambda([this](TSharedPtr<int32> LOD,ESelectInfo::Type){if(LOD){auto Value=Inspector->Settings;Value.LOD=*LOD;Apply(Value);}})
-                [SNew(STextBlock).Text_Lambda([this]{return FText::FromString(Inspector->DetailLabel(Inspector->Settings.LOD));})]]]
+                [SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]{return FText::FromString(TEXT("Mesh detail: ")+Inspector->DetailLabel(Inspector->Settings.LOD));})]]]
         +SVerticalBox::Slot().AutoHeight().Padding(4,0)[SNew(SHorizontalBox)
-            +SHorizontalBox::Slot().FillWidth(.35f).Padding(2)[SNew(SSearchBox).HintText(FText::FromString(TEXT("Filter bones…"))).OnTextChanged(this,&SOdysseyFaceInspection::FilterBones)]
-            +SHorizontalBox::Slot().FillWidth(.65f).Padding(2)[SAssignNew(BoneList,SComboBox<TSharedPtr<FString>>).OptionsSource(&Bones).MaxListHeight(300).OnGenerateWidget_Lambda(Item)
+            +SHorizontalBox::Slot().FillWidth(1).Padding(2)[SNew(SSearchBox).HintText(FText::FromString(TEXT("Filter bones…"))).OnTextChanged(this,&SOdysseyFaceInspection::FilterBones)]
+        ]
+        +SVerticalBox::Slot().AutoHeight().Padding(6,2)[SNew(SHorizontalBox)
+            +SHorizontalBox::Slot().FillWidth(1)[SAssignNew(BoneList,SComboBox<TSharedPtr<FString>>).OptionsSource(&Bones).MaxListHeight(300).OnGenerateWidget_Lambda(Item)
                 .OnSelectionChanged_Lambda([this](TSharedPtr<FString> Bone,ESelectInfo::Type){if(Bone){auto Value=Inspector->Settings;Value.Bone=*Bone;Value.Mode=TEXT("Bone weights");Apply(Value);}})
                 [SNew(STextBlock).Text_Lambda([this]{return FText::FromString(Inspector->Settings.Bone);})]]]
-        +SVerticalBox::Slot().AutoHeight().Padding(6,2)[SNew(STextBlock).Text_Lambda([this]{return FText::FromString(Inspector->Description());})]
+        +SVerticalBox::Slot().AutoHeight().Padding(6,2)[SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]{return FText::FromString(Inspector->Description());})]
         +SVerticalBox::Slot().AutoHeight().Padding(6,2)[SNew(STextBlock).AutoWrapText(true)
             .Text(FText::FromString(TEXT("Eyes white | eyelids red | brows cyan | nose violet | lips pink | cheeks teal | hover yellow")))
             .Visibility_Lambda([this]{return Inspector->Settings.Mode==TEXT("Anatomy wire")?EVisibility::Visible:EVisibility::Collapsed;})]
-        +SVerticalBox::Slot().AutoHeight().Padding(6,2)[SNew(STextBlock).Text(FText::FromString(TEXT("Direct skin weights, 0-1. Purple = no influence. Colours apply to solid / wire modes.")))
+        +SVerticalBox::Slot().AutoHeight().Padding(6,2)[SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Direct skin weights, 0-1. Purple = no influence. Colours apply to solid / wire modes.")))
             .Visibility_Lambda([this]{return Inspector->Settings.Mode==TEXT("Bone weights")?EVisibility::Visible:EVisibility::Collapsed;})]];
 }

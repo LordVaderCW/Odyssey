@@ -98,6 +98,7 @@
     <Compile Include="Classes\Systems\Dialogue\Script\FormattedScreenplayImporter.cs" />
     <Compile Include="Classes\Systems\Dialogue\Alignment\DialogueAudioMatcher.cs" />
     <Compile Include="Classes\Systems\Dialogue\Providers\ExternalWordRecognitionProvider.cs" />
+    <Compile Include="Classes\Systems\Dialogue\Providers\ExternalForcedAlignmentProvider.cs" />
     <Compile Include="Classes\Systems\Dialogue\Providers\WordTimedPhonemeEstimator.cs" />
     <Compile Include="Classes\Systems\Dialogue\Serialization\DialogueProjectSerializer.cs" />
     <Compile Include="Classes\Systems\Dialogue\Audio\PcmAudio.cs" />
@@ -105,6 +106,8 @@
     <Compile Include="Classes\Systems\Dialogue\Providers\PhoneticProviders.cs" />
     <Compile Include="Classes\Systems\Dialogue\Animation\FacialAnimation.cs" />
     <Compile Include="Classes\Systems\Dialogue\Serialization\PerformanceResourceSerializer.cs" />
+    <Compile Include="Classes\Systems\Dialogue\Serialization\LegacyLipReader.cs" />
+    <Compile Include="Classes\Systems\Dialogue\Export\UnrealCurveTableExporter.cs" />
     <Compile Include="Classes\Systems\Dialogue\Visemes\VisemeProfile.cs" />
     <Compile Include="Classes\Systems\Dialogue\Characters\FacialRigProfile.cs" />
     <Compile Include="Classes\Systems\Dialogue\Characters\MetaHumanFaceMap.cs" />

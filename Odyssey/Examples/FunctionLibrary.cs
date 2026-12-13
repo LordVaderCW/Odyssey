@@ -65723,5 +65723,26 @@ namespace Odyssey.Examples
             return Odyssey.Classes.Systems.Dialogue.Characters.MetaHumanFaceMap.EvaluatePreview(animation, seconds, null, null);
         }
 
+        /// <summary>Acoustically realigns a recognized transcript using an installed local provider and precomputes MetaHuman FDS curves.</summary>
+        public static Odyssey.Classes.Systems.Dialogue.Animation.FacialAnimation AlignAndBakeMetaHuman(
+            Odyssey.Classes.Systems.Dialogue.Audio.PcmAudio audio,
+            Odyssey.Classes.Systems.Dialogue.Alignment.WordRecognitionResult transcript,
+            Odyssey.Classes.Systems.Dialogue.Providers.ExternalForcedAlignmentProvider provider,
+            System.Threading.CancellationToken cancellation)
+        {
+            var aligned = provider.AlignWords(audio, transcript, cancellation);
+            // Surface aligned.ReviewWords to the artist; unusual names may need pronunciation corrections.
+            var animation = Odyssey.Classes.Systems.Dialogue.Animation.FacialAnimationGenerator.Generate(aligned.Phonemes, 30, 1, null);
+            return Odyssey.Classes.Systems.Dialogue.Characters.MetaHumanFaceMap.BakePreview(animation, null, cancellation);
+        }
+
+        /// <summary>Retargets existing KotOR timed mouth poses and exports standard Unreal CurveTable CSV.</summary>
+        public static string ExportLegacyLipForUnreal(string lipPath, System.Threading.CancellationToken cancellation)
+        {
+            var poses = Odyssey.Classes.Systems.Dialogue.Serialization.LegacyLipReader.Load(lipPath);
+            var controls = Odyssey.Classes.Systems.Dialogue.Characters.MetaHumanFaceMap.BakePreview(poses, null, cancellation);
+            return Odyssey.Classes.Systems.Dialogue.Export.UnrealCurveTableExporter.Write(controls, cancellation);
+        }
+
     }
 }

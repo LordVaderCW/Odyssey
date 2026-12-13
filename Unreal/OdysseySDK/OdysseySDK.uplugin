@@ -13,10 +13,12 @@
   "Plugins": [
     { "Name": "InterchangeEditor", "Enabled": true, "TargetAllowList": ["Editor"] },
     { "Name": "ControlRig", "Enabled": true, "TargetAllowList": ["Editor"] },
+    { "Name": "MetaHumanCharacter", "Enabled": true, "TargetAllowList": ["Editor"] },
+    { "Name": "HairStrands", "Enabled": true, "TargetAllowList": ["Editor"] },
     { "Name": "RigLogic", "Enabled": true, "TargetAllowList": ["Editor"] }
   ],
   "Modules": [
     { "Name": "OdysseySDK", "Type": "Runtime", "LoadingPhase": "Default", "PlatformAllowList": ["Win64"] },
-    { "Name": "OdysseySDKEditor", "Type": "Editor", "LoadingPhase": "PostEngineInit", "PlatformAllowList": ["Win64"] }
+    { "Name": "OdysseySDKEditor", "Type": "Editor", "LoadingPhase": "Default", "PlatformAllowList": ["Win64"] }
   ]
 }

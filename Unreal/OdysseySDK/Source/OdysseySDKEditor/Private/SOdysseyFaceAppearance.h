@@ -1,0 +1,15 @@
+// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
+#pragma once
+#include "Widgets/SCompoundWidget.h"
+class FOdysseyFaceAppearance;
+/** Appearance controls for native preset assets and non-destructive preview proportions. */
+class SOdysseyFaceAppearance : public SCompoundWidget
+{
+public:
+    SLATE_BEGIN_ARGS(SOdysseyFaceAppearance) {} SLATE_END_ARGS()
+    void Construct(const FArguments&,TSharedRef<FOdysseyFaceAppearance> Model,TFunction<void(const FString&)> ChangeHead,FSimpleDelegate Changed);
+private:
+    TSharedPtr<FOdysseyFaceAppearance> Appearance;
+    TArray<TSharedPtr<FString>> Faces,Hairs,Skins;
+    TSharedRef<SWidget> Choice(const FString& Label,TArray<TSharedPtr<FString>>& Options,TFunction<FString()> Current,TFunction<void(const FString&)> Select);
+};

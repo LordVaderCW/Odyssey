@@ -11,6 +11,8 @@ namespace OdysseyLipSync { namespace Forms {
         ~MetaHumanPreviewForm();
         /// <summary>Uses the same launch handler as the visible button.</summary>
         void LaunchPreview();
+        /// <summary>Latest native acknowledgement; the desktop can wait before starting synchronized audio.</summary>
+        property String^ PreviewStatus { String^ get() { return bridge_->Status; } }
     private:
         Application::DocumentSession^ session_;
         Unreal::FacePreviewBridge^ bridge_;

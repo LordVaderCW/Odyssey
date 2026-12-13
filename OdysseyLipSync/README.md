@@ -31,7 +31,20 @@ Launch `OdysseyLipSync.exe`. The shared solution output also contains older
 `*FormIntegration.exe` programs from `OdysseyDesktop/Tests`; those are test harnesses,
 not separately launched parts of LipSync. `Odyssey.dll` is the referenced SDK.
 
-## Working workflow
+## Guided recording workflow
+
+The original full editor remains the default interface. **Guided workflow** on
+the toolbar opens **screenplay → audio clips → automatic script
+matching → acoustic word/phoneme alignment → saved MetaHuman curves → preview
+with sound**. Install the optional local speech and alignment providers, then add
+your DOCX and WAV/MP3 recordings. Full instructions and the distinction between
+recognized words and acoustically aligned phonemes are in
+[Production workflow](Documentation/PRODUCTION_WORKFLOW.md).
+
+## Advanced authoring workflow
+
+The application opens with the full menu-driven editor below. From the guided
+workflow, choose **Full editor** to return without replacing the shared session.
 
 1. Enter or import a text/Fountain or Word `.docx` screenplay. The supported grammar is documented
    in [resource specifications](Documentation/RESOURCE_FORMATS.md).
@@ -288,3 +301,13 @@ deformed wireframe, driven by the same audio playhead and expression controls.
 See [native preview setup and limits](Documentation/METAHUMAN_PREVIEW.md).
 The initial speech mappings require calibration; the recording's estimated
 phonemes remain estimated.
+
+
+### Standard formats and legacy recordings
+
+The rebuilt guided view keeps the main editor's recording list, tabbed workspace,
+preview and shared transport. New files use JSON; Unreal export uses CurveTable CSV
+and PCM WAV. The native plugin's Tools > Import facial animation CSV creates actual
+AnimationSequence, CurveTable and SoundWave assets for the selected facial skeleton.
+Original KotOR LIP V1.0 recordings can bypass recognition using their timed mouth
+poses. See [workflow and import instructions](Documentation/PRODUCTION_WORKFLOW.md).

@@ -69,5 +69,15 @@
     <None Include="Documentation\DEVELOPMENT_LOG.md"><Filter>Documentation</Filter></None>
     <None Include="Tests\DialogueRegressionTests.cs"><Filter>Tests</Filter></None>
     <None Include="Tests\Run-Tests.ps1"><Filter>Tests</Filter></None>
+    <ClInclude Include="Application\ProductionWorkflow.h"><Filter>Application</Filter></ClInclude>
+    <ClCompile Include="Application\ProductionWorkflow.cpp"><Filter>Application</Filter></ClCompile>
+    <ClInclude Include="Controls\ProductionWorkflowControl.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\ScreenplayReadingControl.h"><Filter>Controls</Filter></ClInclude>
+    <ClCompile Include="Controls\ProductionWorkflowControl.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Controls\ScreenplayReadingControl.cpp"><Filter>Controls</Filter></ClCompile>
+    <None Include="Providers\align_phonemes.py"><Filter>Providers</Filter></None>
+    <None Include="Providers\Setup-AlignmentProvider.ps1"><Filter>Providers</Filter></None>
+    <None Include="Providers\alignment-win64.lock.txt"><Filter>Providers</Filter></None>
+    <None Include="Documentation\PRODUCTION_WORKFLOW.md"><Filter>Documentation</Filter></None>
   </ItemGroup>
 </Project>

@@ -26,11 +26,139 @@ internal static class DialogueRegressionTests
     {
         try
         {
-            Audio(); Script(); Phonetics(); Animation(); RigsAndExpressions(); Serialization(args[0]);
-            WordImport(args[0]); Mp3Import(args[0], args[1]); WordMatching(); WordTimedEstimates(); UpperFace(); ExternalProvider(args[0], args[1]);
+            ReadableScreenplay(); LegacyLipAndUnrealCsv(args[0], args[1]); Audio(); Script(); Phonetics(); Animation(); RigsAndExpressions(); Serialization(args[0]);
+            AcousticAlignmentAndWorkflow(args[0]); WordImport(args[0]); Mp3Import(args[0], args[1]); WordMatching(); WordTimedEstimates(); UpperFace(); ExternalProvider(args[0], args[1]);
             Console.WriteLine("PASS: " + assertions + " assertions"); return 0;
         }
         catch (Exception error) { Console.Error.WriteLine(error); return 1; }
+    }
+    private static void ReadableScreenplay()
+    {
+        string source="[section] STAR WARS\n[note] Production notes {draft} \\ revised\n## SCENE 003 – THOSE WHO REMAIN\n[id=11111111-2222-3333-4444-555555555555]\n[speaker] MEETRA\n[delivery] quietly\n[speech] I was wrong. [pause]\n[stage] She looks away.\n[unassigned] Unassigned words\n[branch-choice] LIGHT SIDE";
+        using(var reader=new OdysseyLipSync.Controls.ScreenplayReadingControl())
+        {
+            reader.LoadScreenplay(source);
+            string text=reader.Text;
+            Check(text.Contains("STAR WARS\nProduction notes {draft} \\ revised\n"),"reader preserves real paragraph breaks and literal RTF characters");
+            Check(text.Contains("MEETRA\nquietly\nI was wrong. [pause]\nShe looks away."),"reader separates character, delivery, speech and stagewriting");
+            Check(!text.Contains("[speaker]") && !text.Contains("[note]") && !text.Contains("11111111"),"reader hides internal structure and IDs");
+            Check(text.Contains("SCENE 003 – THOSE WHO REMAIN") && text.Contains("Unassigned words") && text.Contains("LIGHT SIDE"),"reader retains Unicode, annotations and branches");
+            reader.Select(text.IndexOf("MEETRA"),6); Check(reader.SelectionFont.Bold,"character cue is visually distinct");
+            reader.Select(text.IndexOf("She looks away."),15); Check(reader.SelectionFont.Italic,"stagewriting is visually distinct");
+            Check(reader.ReadOnly && reader.WordWrap,"reading view cannot mutate source and wraps narrow windows");
+            var lines=ScreenplayParser.Parse(source,null); reader.BindDialogue(lines);
+            Check(reader.HighlightDialogue(lines[0].Id) && reader.SelectedText=="I was wrong. [pause]","follow selects spoken paragraph without stagewriting");
+            Check(!reader.HighlightDialogue("missing") && reader.SelectionLength==0,"missing or silent interval clears highlight");
+            string repeats="[speaker] ATTON\n[speech] Yes.\n[speaker] MEETRA\n[speech] Yes.\n[speaker] ATTON\n[speech] Yes.";
+            reader.LoadScreenplay(repeats); lines=ScreenplayParser.Parse(repeats,null); reader.BindDialogue(lines);
+            reader.HighlightDialogue(lines[0].Id); int first=reader.SelectionStart;
+            reader.HighlightDialogue(lines[2].Id); Check(reader.SelectionStart>first,"duplicate dialogue follows persistent identity and source occurrence");
+            reader.HighlightDialogue(lines[0].Id); Check(reader.SelectionStart==first,"backward scrubbing restores earlier dialogue");
+            reader.LoadScreenplay("EXT. SHIP\r\n\r\nMEETRA\r\nHello there.\r\n");
+            Check(reader.Text.Contains("MEETRA\nHello there."),"conventional screenplay remains readable");
+        }
+    }
+    private static void LegacyLipAndUnrealCsv(string directory,string fixtures)
+    {
+        string root=Path.Combine(directory,"legacy-"+Guid.NewGuid().ToString("N")); Directory.CreateDirectory(root);
+        string lip=Path.Combine(root,"old.lip");
+        using(var writer=new BinaryWriter(File.Create(lip))) { writer.Write(Encoding.ASCII.GetBytes("LIP V1.0")); writer.Write(.25f); writer.Write(3u); writer.Write(0f);writer.Write((byte)0);writer.Write(.125f);writer.Write((byte)11);writer.Write(.25f);writer.Write((byte)3); }
+        var animation=LegacyLipReader.Load(lip); Near(animation.Evaluate("lipClose",.125),1,1e-9,"LIP MPB closure"); Near(animation.Evaluate("jawOpen",.25),.85,1e-9,"LIP open pose");
+        Near(animation.Curves[0].Keys[1].Time,.125,0,"original LIP timestamp retained");Check(animation.Curves[0].Manual,"legacy curves protected");
+        byte[] valid=File.ReadAllBytes(lip);byte[] bad=(byte[])valid.Clone();bad[20]=16;File.WriteAllBytes(lip,bad);Reject(delegate{LegacyLipReader.Load(lip);},"invalid legacy shape");
+        File.WriteAllBytes(lip,new byte[16]);Reject(delegate{LegacyLipReader.Load(lip);},"bad legacy header"); File.WriteAllBytes(lip,valid);
+        var baked=MetaHumanFaceMap.BakePreview(animation,null,CancellationToken.None);
+        var culture=Thread.CurrentThread.CurrentCulture; string csv;
+        try { Thread.CurrentThread.CurrentCulture=new System.Globalization.CultureInfo("fr-FR"); csv=Odyssey.Classes.Systems.Dialogue.Export.UnrealCurveTableExporter.Write(baked,CancellationToken.None); }
+        finally { Thread.CurrentThread.CurrentCulture=culture; }
+        Check(csv.StartsWith("Name,0,0.033333"),"standard CurveTable seconds and invariant culture"); Check(csv.Contains("CTRL_expressions_jawOpen,"),"FDS names exported");
+        string[] rows=csv.Trim().Split('\n');Check(rows.Length==41,"forty control rows plus header");foreach(string row in rows)Check(row.Trim().Split(',').Length==rows[0].Trim().Split(',').Length,"rectangular curve CSV");
+        File.WriteAllText(Path.Combine(root,"curves.csv"),csv);
+        string oldProject=Path.Combine(root,"legacy-project.odlg"); DialogueProjectSerializer.Save(new DialogueProject(),oldProject);
+        using(var session=new OdysseyLipSync.Application.DocumentSession()) { session.Open(oldProject); session.Save(oldProject); Check(session.FilePath.EndsWith(".json") && File.Exists(oldProject),"saving a legacy editor project uses JSON and retains the old original"); }
+
+        byte[] mp3=File.ReadAllBytes(Path.Combine(fixtures,"mono-cbr.mp3"));
+        string wrapped=Path.Combine(root,"wrapped.wav");
+        using(var writer=new BinaryWriter(File.Create(wrapped)))
+        {
+            writer.Write(Encoding.ASCII.GetBytes("RIFF"));writer.Write((uint)(36+mp3.Length));writer.Write(Encoding.ASCII.GetBytes("WAVEfmt "));writer.Write(16u);
+            writer.Write((ushort)1);writer.Write((ushort)1);writer.Write(22050u);writer.Write(44100u);writer.Write((ushort)2);writer.Write((ushort)16);
+            writer.Write(Encoding.ASCII.GetBytes("data"));writer.Write(0u);writer.Write(mp3);
+        }
+        var decoded=OdysseyLipSync.Interoperability.AudioImporter.Load(wrapped);
+        Near(decoded.Duration,OdysseyLipSync.Interoperability.Mp3Decoder.Load(Path.Combine(fixtures,"mono-cbr.mp3")).Duration,1e-9,"existing SDK unwraps old WAV-labelled MPEG audio");
+        string production=Path.Combine(root,"workspace");var model=OdysseyLipSync.Application.ProductionWorkflow.Create(production);
+        string audio=Path.Combine(root,"old.wav");File.WriteAllBytes(audio,new PcmAudio(8000,1,new float[2000]).ToWave()); model.AddAudio(new[]{audio},CancellationToken.None);
+        var clip=model.Manifest.Clips[0];Check(File.Exists(model.ClipPath(clip,"source.lip")),"same-stem legacy LIP auto association");
+        model.Generate(clip,CancellationToken.None,delegate(string status){});var project=DialogueProjectSerializer.Load(model.ClipPath(clip,"recording.json"));
+        Check(project.Lines[0].Phonemes==null && project.Lines[0].Animation.Curves.Count==46,"legacy bypasses recognition without fabricated phones");
+        Check(File.Exists(model.ClipPath(clip,"curves.csv")) && File.Exists(model.ClipPath(clip,"unreal-audio.wav")),"standard Unreal exports created");
+        Check(Directory.GetFiles(production,"*.olwf",SearchOption.AllDirectories).Length==0 && Directory.GetFiles(production,"*.odlg",SearchOption.AllDirectories).Length==0,"no proprietary extensions emitted");
+        File.Move(Path.Combine(production,"production.json"),Path.Combine(production,"production.olwf"));File.Move(model.ClipPath(clip,"recording.json"),model.ClipPath(clip,"recording.odlg"));
+        model=OdysseyLipSync.Application.ProductionWorkflow.Open(Path.Combine(production,"production.olwf"));Check(File.Exists(model.ClipPath(clip,"recording.json")) && File.Exists(model.ClipPath(clip,"recording.odlg")),"old workspaces migrate without deleting sources");
+    }
+    private static void AcousticAlignmentAndWorkflow(string directory)
+    {
+        var phones=new PhonemeResource { Provider="Acoustic fixture", Estimated=false };
+        phones.Items.Add(new TimedPhoneme { Symbol="AA", Word="ah", Start=0, End=.25 });
+        string json="{\"Format\":\"odyssey.alignment\",\"Version\":1,\"ReviewWords\":[\"ah\"],\"Words\":{\"Format\":\"odyssey.words\",\"Version\":1,\"Provider\":\"Acoustic fixture\",\"Language\":\"en\",\"Duration\":0.25,\"Words\":[{\"Text\":\"ah\",\"Start\":0,\"End\":0.25,\"Confidence\":0}]},\"Phonemes\":"+PerformanceResourceSerializer.WritePhonemes(phones)+"}";
+        var aligned=ForcedAlignmentResult.FromJson(json); Check(!aligned.Phonemes.Estimated && aligned.ReviewWords.Count==1,"typed acoustic alignment and review provenance");
+        Reject(delegate { ForcedAlignmentResult.FromJson("{}"); },"missing acoustic alignment envelope");
+        Reject(delegate { ForcedAlignmentResult.FromJson(json.Replace("\"Version\":1","\"Version\":2")); },"unsupported alignment version");
+        aligned.Phonemes.Estimated=true; Reject(aligned.Validate,"estimated phones rejected by acoustic pipeline"); aligned.Phonemes.Estimated=false;
+        aligned.Phonemes.Items[0].Symbol="BOGUS"; Reject(aligned.Validate,"unknown aligned phoneme rejected"); aligned.Phonemes.Items[0].Symbol="AA";
+        aligned.Phonemes.Items[0].End=.5; Reject(aligned.Validate,"phones beyond recording rejected"); aligned.Phonemes.Items[0].End=.25;
+        foreach(int fps in new[]{24,25,30,48,50,60,120})
+        {
+            var source=FacialAnimationGenerator.Generate(phones,fps,1,null);
+            var baked=MetaHumanFaceMap.BakePreview(source,null,CancellationToken.None);
+            Check(baked.Curves.Count==40 && baked.Format=="ofac","complete MetaHuman bake "+fps);
+            for(int frame=0;frame<=Math.Ceiling(source.Duration*fps);++frame)
+            {
+                double time=Math.Min(source.Duration,(double)frame/fps);
+                foreach(var value in MetaHumanFaceMap.EvaluatePreview(source,time,null,null)) Near(baked.Evaluate(value.Key,time),value.Value,1e-12,"baked/live sample parity");
+            }
+            Check(baked.Curves.Find(delegate(FacialCurve c){return c.Channel=="CTRL_expressions_eyeBlinkL";}).Keys.Count<=2,"constant rig curves compressed");
+        }
+        var abstractAnimation=FacialAnimationGenerator.Generate(phones,30,1,null);
+        var raw=MetaHumanFaceMap.BakePreview(abstractAnimation,null,CancellationToken.None);
+        abstractAnimation.Curves.AddRange(raw.Curves);
+        var jaw=abstractAnimation.Curves.Find(delegate(FacialCurve c){return c.Channel=="jawOpen";}); jaw.Manual=true;foreach(var key in jaw.Keys)key.Value=.123;
+        Near(MetaHumanFaceMap.EvaluatePreview(abstractAnimation,.1,null,null)["CTRL_expressions_jawOpen"],.123,1e-12,"manual abstract correction supersedes automatic rig bake");
+        var rawJaw=raw.Curves.Find(delegate(FacialCurve c){return c.Channel=="CTRL_expressions_jawOpen";});rawJaw.Manual=true;foreach(var key in rawJaw.Keys)key.Value=.456;
+        Near(MetaHumanFaceMap.EvaluatePreview(abstractAnimation,.1,null,null)["CTRL_expressions_jawOpen"],.456,1e-12,"manual FDS override remains authoritative");
+        Check(PerformanceResourceSerializer.ReadAnimation(PerformanceResourceSerializer.WriteAnimation(raw)).Curves[0].RigBaked,"optional bake provenance roundtrip");
+        using(var cancelled=new CancellationTokenSource()) { cancelled.Cancel(); bool caught=false;try{MetaHumanFaceMap.BakePreview(abstractAnimation,null,cancelled.Token);}catch(OperationCanceledException){caught=true;}Check(caught,"bake cancellation"); }
+        string installed=Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"../../Tools/LipSyncAlignment"));
+        if(File.Exists(Path.Combine(installed,"python.exe")))
+        {
+            var provider=new ExternalForcedAlignmentProvider(installed,Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Providers/align_phonemes.py"),Path.Combine(installed,"models"));
+            using(var cancellation=new CancellationTokenSource())
+            using(var timer=new Timer(delegate(object state){cancellation.Cancel();},null,500,Timeout.Infinite))
+            {
+                bool caught=false;var clock=System.Diagnostics.Stopwatch.StartNew();
+                try{provider.Align(new PcmAudio(8000,1,new float[2000]),"ah","en",cancellation.Token);}catch(OperationCanceledException){caught=true;}
+                Check(caught && clock.Elapsed.TotalSeconds<10,"external acoustic process-tree cancellation");
+            }
+        }
+        string root=Path.Combine(directory,"production-"+Guid.NewGuid().ToString("N"));
+        var model=OdysseyLipSync.Application.ProductionWorkflow.Create(root);
+        string script=Path.Combine(root,"source.txt"), audio=Path.Combine(root,"source.wav"); File.WriteAllText(script,"ALEX: Ah."); File.WriteAllBytes(audio,new PcmAudio(8000,1,new float[2000]).ToWave());
+        model.ImportScript(script,CancellationToken.None); string originalId=DialogueProjectSerializer.Load(Path.Combine(root,"screenplay.json")).Lines[0].Id;
+        model.AddAudio(new[]{audio,audio},CancellationToken.None);
+        Check(model.Manifest.Clips.Count==2 && model.Manifest.Clips[0].Id!=model.Manifest.Clips[1].Id,"duplicate audio names get independent takes");
+        model=OdysseyLipSync.Application.ProductionWorkflow.Open(Path.Combine(root,"production.json"));Check(model.Manifest.Clips.Count==2,"queue persistence");
+        var clip=model.Manifest.Clips[0]; Reject(delegate{model.ClipPath(clip,"../outside");},"workflow resource traversal");Reject(delegate{model.ClipPath(clip,"..");},"workflow parent path");
+        model.SaveTranscript(clip,ForcedAlignmentResult.FromJson(json).Words);Check(model.Stage(clip).StartsWith("Script matched"),"saved transcript resumes matching stage");
+        File.WriteAllText(model.ClipPath(clip,"alignment.json"),json);
+        model.Generate(clip,CancellationToken.None,delegate(string status){});
+        var project=DialogueProjectSerializer.Load(model.ClipPath(clip,"recording.json"));Check(!project.Lines[0].Phonemes.Estimated,"workflow does not substitute estimated phones");
+        Check(project.Lines[0].Animation.Curves.Count==46 && File.Exists(model.ClipPath(clip,"animation.json")),"workflow creates editor channels and precomputed MetaHuman resource");
+        string saved=File.ReadAllText(model.ClipPath(clip,"recording.json"));model.Generate(clip,CancellationToken.None,delegate(string status){});Check(File.ReadAllText(model.ClipPath(clip,"recording.json"))==saved,"completed/manual results never silently regenerated");
+        Reject(delegate{model.SaveTranscript(clip,aligned.Words);},"completed alignment protects transcript from stale edits");
+        Check(DialogueProjectSerializer.Load(Path.Combine(root,"screenplay.json")).Lines[0].Id==originalId,"source screenplay identifiers preserved");
+        model.Manifest.Clips[0].AudioFile="../outside.wav";Reject(model.Save,"manifest rejects unsafe audio paths");
+        string bad=Path.Combine(root,"bad.olwf");File.WriteAllText(bad,"{}");Reject(delegate{OdysseyLipSync.Application.ProductionWorkflow.Open(bad);},"missing production envelope");
     }
     private static void UpperFace()
     {
@@ -298,7 +426,7 @@ internal static class DialogueRegressionTests
         using (var session = new OdysseyLipSync.Application.DocumentSession())
         {
             session.SetScreenplay("ALEX: Hello there."); session.ExtractDialogue(); session.SelectLine(0);
-            string project = Path.Combine(directory, "mp3-project.odlg"); session.Save(project);
+            string project = Path.Combine(directory, "mp3-project.json"); session.Save(project);
             session.AssociateAudio(unicode); session.SetAudio(mono); session.Save(project);
             session.Open(project);
             Check(session.Project.Lines[0].AudioPath == Path.GetFileName(unicode), "MP3 relative association roundtrip");

@@ -255,7 +255,7 @@ use the browser's model; they do not execute arbitrary Unreal commands.
 
 ## Independent inspection camera and speech close-up
 
-Speech close-up frames both cameras at a 35-degree three-quarter angle, around
+Speech close-up frames both cameras at a 55-degree three-quarter angle, around
 neutral eye/chin landmarks. It is the default startup preset and can be recalled
 from the bottom bar. The right pane has its own Speech, front, 3/4, Profile and
 Fit mesh buttons. Camera framing is sampled once from the neutral rig so jaw
@@ -283,3 +283,95 @@ Speech, RightSpeech, RightFront, RightThreeQuarter, RightProfile, RightFit, Link
 or Unlink. Commands use the same handlers as the visible buttons and are
 bounded to 1 KiB. Status includes LinkedCameras, both camera transforms and
 InspectionTriangles. Camera/LOD commands never write dialogue resources.
+
+
+## Expression transport and composition
+
+The bottom expression transport controls the selected installed loop independently
+of incoming speech: play/pause, restart, stop, normalized scrub slider and exact
+seconds. Scrubbing pauses the expression while dragging and resumes it afterward
+if it was playing. Stop holds the first pose; Clear pose audition removes the
+layer. Static poses have no transport duration. Loop toggles repeat playback;
+non-looping clips pause at their final pose. Follow speech is optional and off
+by default. Switching clocks preserves the current pose time. Incoming speech
+continues to update while the expression is paused or scrubbed.
+
+The expression layer mode and Weight (the sidebar Intensity control) compose
+matching normalized DNA controls with the incoming desktop curves:
+
+- Blend: base * (1 - weight) + expression * weight.
+- Add: base + expression * weight, clamped to 0-1.
+- Multiply: base * (1 - weight + expression * weight).
+
+Only controls present in the expression clip are composed. Missing incoming
+controls start at zero; multiplying a zero channel leaves it zero. Add uses
+normalized expression values, not a signed offset from a reference pose.
+Protect speech remains enabled by default in every mode, restricting expression
+overrides to eyes, brows and ears. Disable it explicitly for full-face layering.
+This is live preview composition; it does not bake or overwrite dialogue curves.
+
+Scene / Lighting and Right Camera / Mesh are collapsible sections in the left
+sidebar's upper scrollable region. Drag the horizontal divider to allocate room
+between those controls and the three pose trees. No controls cover the viewports.
+
+The pose command endpoint also accepts play, pause, restart, stop, seek with
+Seconds, follow/loop with Enabled, blend with Mode (Blend/Add/Multiply), and
+weight with Value (0-1). Status reports expression time, duration, playing state,
+clock mode, composition mode and weight.
+
+
+Reduced LODs request their complete required-bone union from the shared pose
+leader. Some MetaHuman grouping bones are unused at LOD 0 but weighted at
+coarser LODs; omitting them produces long spikes toward the origin. The native
+inspection component requests those bones through Unreal's follower API.
+Automation checks deformed vertex bounds for every installed LOD.
+
+
+## Head, hair, skin and preview dimensions
+
+The left sidebar's HEAD / HAIR / SKIN section uses native UE 5.6.1 MetaHuman
+assets. Face preset lists the installed rigged template and discovered MetaHuman
+Character presets. Use selected face asset accepts a MetaHuman Character or face
+skeletal mesh selected in Unreal's Content Browser. The standard presets require
+MetaHuman Creator core data to be installed.
+
+Hair lists native groom binding assets in the installed MetaHuman hair collection.
+The preview duplicates and rebuilds the binding for the current face without
+modifying the installed asset. First use may take time to build groom data and
+compile shaders. The native MetaHuman assembly RBF step fits a private copy of
+the groom, cards and hair meshes from the legacy reference head to the current
+face. Its binding then uses the fitted rest geometry without a second source-head
+transfer. The isolated preview world is updated
+using Unreal's editor-preview tick. Hair is displayed on the shaded side; the topology inspector
+continues to show the face mesh and its bone weights. Skin appearance from preset
+applies the selected character's native skin settings and generated materials.
+These operations use temporary editor assets and retain the source assets.
+
+Width, Depth and Height adjust overall preview proportions between 75% and 125%.
+Scaling is centred on the head bounds, includes the attached hair, and is shared by
+the shaded head and topology inspector. Reset proportions restores 100%. This is
+not anatomical vertex sculpting, a changed DNA rig, or an exported custom head.
+Save setup persists native asset paths and dimensions in the dedicated host's
+Saved/Config/OdysseyFaceAppearance.json. It does not modify dialogue animation.
+
+The installed Ada, Aoi and Bruce character presets were checked: they contain
+editable face geometry but no facial DNA. These presets are therefore explicitly
+labelled appearance-only until rigged. The template remains speech-capable.
+Generate facial rig (Epic service) invokes UE's native AutoRigFace workflow and
+requires Epic authentication/service access. It is a user-triggered network
+operation and was not exercised during local validation. The temporary generated
+rig is session-only; use the native MetaHuman Character editor to rig and save a
+persistent character, then select that saved character for subsequent previews.
+No production-ready rig is inferred from appearance alone.
+
+The local command interface also accepts `<frame>.appearance.json` with Version 1,
+native Head/Hair/Skin object paths and Width/Depth/Height scale numbers. It rejects
+invalid object paths, unsupported versions, nonnumeric/out-of-range dimensions and
+files larger than 16 KiB. Status reports the selected native assets, Rigged,
+HairReady, ReadyForPlayback and AppearanceStatus. The interface never triggers cloud rigging.
+
+Guided automatic audio playback waits for ReadyForPlayback: a genuine facial rig
+and, when selected, a prepared groom. Initial native asset preparation can take
+several minutes; the connection wait allows five minutes. Manual transport remains
+available. Face switching retains old viewport resources until Slate has finished
+rendering them, then releases the retired preview scenes.

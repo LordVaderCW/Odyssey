@@ -83,9 +83,9 @@ namespace OdysseyLipSync { namespace Forms {
         auto exported=gcnew FacialAnimation(); exported->Format="ofac"; exported->DialogueId=session_->Animation->DialogueId; exported->Duration=session_->Animation->Duration; exported->FramesPerSecond=session_->Animation->FramesPerSecond;
         for each(auto binding in profile->Bindings) for each(auto source in session_->Animation->Curves) if(source->Channel==binding->Source)
         { auto curve=gcnew FacialCurve(); curve->Channel=binding->Target; curve->Keys=source->Keys; curve->Manual=source->Manual; curve->Locked=source->Locked; exported->Curves->Add(curve); }
-        DialogueProjectSerializer::WriteAtomic(Path::Combine(directory,"metahuman-upper-face.orig"),PerformanceResourceSerializer::WriteRig(profile));
-        DialogueProjectSerializer::WriteAtomic(Path::Combine(directory,"metahuman-upper-face.ofac"),PerformanceResourceSerializer::WriteAnimation(exported));
-        DialogueProjectSerializer::WriteAtomic(Path::Combine(directory,"recording.olip"),PerformanceResourceSerializer::WriteAnimation(session_->Animation));
+        DialogueProjectSerializer::WriteAtomic(Path::Combine(directory,"metahuman-upper-face-rig.json"),PerformanceResourceSerializer::WriteRig(profile));
+        DialogueProjectSerializer::WriteAtomic(Path::Combine(directory,"metahuman-upper-face.json"),PerformanceResourceSerializer::WriteAnimation(exported));
+        DialogueProjectSerializer::WriteAtomic(Path::Combine(directory,"recording-animation.json"),PerformanceResourceSerializer::WriteAnimation(session_->Animation));
         session_->Save(session_->FilePath); state_->Text="Saved project, combined animation, MetaHuman upper-face curves and bone map.";
     }
     void UpperFaceEditorForm::ButtonClick(Object^ sender,EventArgs^)

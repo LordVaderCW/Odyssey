@@ -1,0 +1,53 @@
+// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
+#pragma once
+#include "DocumentSession.h"
+using System::Threading::CancellationToken;
+using namespace Odyssey::Classes::Systems::Dialogue::Alignment;
+namespace OdysseyLipSync { namespace Application {
+    /// <summary>One recording in an app-owned production workspace. Paths are derived from its GUID.</summary>
+    public ref class ProductionClip sealed
+    {
+    public:
+        ProductionClip();
+        property String^ Id;
+        property String^ Name;
+        property String^ AudioFile;
+    };
+    /// <summary>Versioned application queue; reusable dialogue, alignment and animation stay in the SDK.</summary>
+    public ref class ProductionManifest sealed
+    {
+    public:
+        ProductionManifest();
+        property String^ Format;
+        property int Version;
+        property String^ ScriptName;
+        property List<ProductionClip^>^ Clips;
+    };
+    /// <summary>UI-independent orchestration of imported scripts, queued recordings and durable processing stages.</summary>
+    public ref class ProductionWorkflow sealed
+    {
+    public:
+        static ProductionWorkflow^ Create(String^ directory);
+        static ProductionWorkflow^ Open(String^ manifestPath);
+        property String^ DirectoryPath;
+        property ProductionManifest^ Manifest;
+        void Save();
+        void ImportScript(String^ source, CancellationToken cancellation);
+        void AddAudio(array<String^>^ sources, CancellationToken cancellation);
+        String^ ClipPath(ProductionClip^ clip, String^ file);
+        String^ Stage(ProductionClip^ clip);
+        DialogueAudioMatchReport^ Match(ProductionClip^ clip, CancellationToken cancellation);
+        void Generate(ProductionClip^ clip, CancellationToken cancellation, Action<String^>^ progress);
+        /// <summary>Associates validated original KotOR LIP timed mouth poses with a recording.</summary>
+        void ImportLegacyLip(ProductionClip^ clip, String^ source);
+        /// <summary>Exports standard Unreal CurveTable CSV and PCM WAV from saved editor data.</summary>
+        void Export(ProductionClip^ clip, CancellationToken cancellation);
+        void SaveTranscript(ProductionClip^ clip, WordRecognitionResult^ words);
+        void Log(String^ message);
+    private:
+        static String^ Setting(String^ variable, String^ fallback);
+        static String^ Hash(String^ path);
+        void Validate();
+        void GenerateLegacy(ProductionClip^ clip, CancellationToken cancellation);
+    };
+}}

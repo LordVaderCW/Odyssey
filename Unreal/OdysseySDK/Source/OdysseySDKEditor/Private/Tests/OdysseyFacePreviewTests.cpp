@@ -102,6 +102,8 @@ bool FOdysseyFaceRigTest::RunTest(const FString&)
     FOdysseyFaceCamera SpeechCamera;
     TestFalse(TEXT("Missing face has safe framing fallback"),SpeechCamera.Initialize(nullptr));
     TestTrue(TEXT("Installed template supplies speech landmarks"),SpeechCamera.Initialize(Face));
+    TestTrue(TEXT("Speech height is facial, not a root grouping bone"),SpeechCamera.FaceHeight>5&&SpeechCamera.FaceHeight<20);
+    TestTrue(TEXT("Speech angle shows nose toward viewer left"),SpeechCamera.Location(45,1).X>SpeechCamera.Target.X);
     TestTrue(TEXT("Speech framing finite"),!SpeechCamera.Location(45,1).ContainsNaN());
     TestTrue(TEXT("Wide viewport increases distance to retain jaw"),(SpeechCamera.Location(45,2)-SpeechCamera.Target).Size()>(SpeechCamera.Location(45,1)-SpeechCamera.Target).Size());
     AddInfo(FString::Printf(TEXT("Speech target: %s; eye-chin height: %.3f"),*SpeechCamera.Target.ToString(),SpeechCamera.FaceHeight));
@@ -154,11 +156,17 @@ bool FOdysseyFaceRigTest::RunTest(const FString&)
     TestTrue(TEXT("Leaving weight mode restores independent solid material"),Inspector.Apply(Display));
     TestFalse(TEXT("Weight overlay disabled in solid mode"),Inspector.Face->bDrawBoneInfluences);
     TestTrue(TEXT("Colour change leaves shaded material unchanged"),OriginalMaterial==Face->GetMaterial(0));
+    FBox3f FullDetailBounds(ForceInit);for(const auto& Point:Inspector.Regions.Positions)FullDetailBounds+=Point;
+    const FBox3f AllowedBounds=FullDetailBounds.ExpandBy(2.f);
     Display.Mode=TEXT("Anatomy wire");uint32 PreviousTriangles=MAX_uint32;
     for(int32 LOD=0;LOD<Inspector.LODCount();++LOD)
     {
         Display.LOD=LOD;
         TestTrue(TEXT("Available inspection LOD accepted"),Inspector.Apply(Display));
+        Inspector.Synchronize(Face);Inspector.Regions.UpdatePose(Inspector.Face);
+        bool Inside=true;
+        for(const auto& Point:Inspector.Regions.Positions)if(Point.ContainsNaN()||!AllowedBounds.IsInsideOrOn(Point)){Inside=false;break;}
+        TestTrue(FString::Printf(TEXT("LOD %d deformation remains inside facial bounds (no origin spikes)"),LOD),Inside);
         const uint32 Triangles=Inspector.TriangleCount(LOD);
         TestTrue(TEXT("Each detail level reduces visible triangles"),Triangles>0&&Triangles<PreviousTriangles);
         TestEqual(TEXT("Triangle count agrees with pick geometry"),Triangles,static_cast<uint32>(Inspector.Regions.Indices.Num()/3));
@@ -207,6 +215,26 @@ bool FOdysseyBackgroundPreviewTest::RunTest(const FString&)
     }
     TestTrue(TEXT("Last preview restores previous editor preference"),Settings->bThrottleCPUWhenNotForeground);
     Settings->bThrottleCPUWhenNotForeground=Original;
+    return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyFaceBlendTest, "Odyssey.LipSync.ExpressionComposition", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FOdysseyFaceBlendTest::RunTest(const FString&)
+{
+    for(auto Mode:{EOdysseyFaceBlendMode::Blend,EOdysseyFaceBlendMode::Add,EOdysseyFaceBlendMode::Multiply})
+        TestEqual(TEXT("Zero weight preserves speech"),FOdysseyFacePoseLibrary::Compose(.4f,.8f,0,Mode),.4f);
+    TestTrue(TEXT("Weighted blend"),FMath::IsNearlyEqual(FOdysseyFacePoseLibrary::Compose(.4f,.8f,.5f,EOdysseyFaceBlendMode::Blend),.6f));
+    TestTrue(TEXT("Weighted add"),FMath::IsNearlyEqual(FOdysseyFacePoseLibrary::Compose(.4f,.8f,.5f,EOdysseyFaceBlendMode::Add),.8f));
+    TestTrue(TEXT("Weighted multiply"),FMath::IsNearlyEqual(FOdysseyFacePoseLibrary::Compose(.4f,.8f,.5f,EOdysseyFaceBlendMode::Multiply),.36f,1.e-6f));
+    TestEqual(TEXT("Add clamps DNA range"),FOdysseyFacePoseLibrary::Compose(.9f,.8f,1,EOdysseyFaceBlendMode::Add),1.f);
+    const FName Brow(TEXT("CTRL_expressions_browDownL")),Jaw(TEXT("CTRL_expressions_jawOpen"));
+    FOdysseyFacePoseLibrary Model(TSet<FName>{Brow,Jaw});Model.Active=true;Model.Intensity=.5f;
+    Model.Curves.FindOrAdd(Brow).AddKey(0,.8f);Model.Curves.FindOrAdd(Jaw).AddKey(0,.8f);
+    for(auto Mode:{EOdysseyFaceBlendMode::Blend,EOdysseyFaceBlendMode::Add,EOdysseyFaceBlendMode::Multiply})
+    {
+        Model.BlendMode=Mode;TMap<FName,float> Speech{{Brow,.4f},{Jaw,.7f}};Model.Blend(Speech,0);
+        TestEqual(TEXT("All modes protect incoming jaw"),Speech.FindRef(Jaw),.7f);
+        TestTrue(TEXT("Selected composition reaches brows"),FMath::IsNearlyEqual(Speech.FindRef(Brow),FOdysseyFacePoseLibrary::Compose(.4f,.8f,.5f,Mode)));
+    }
     return true;
 }
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyFaceTransportTest, "Odyssey.LipSync.ExpressionTransport", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

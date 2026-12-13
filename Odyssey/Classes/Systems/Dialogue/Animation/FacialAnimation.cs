@@ -46,6 +46,8 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
         public bool Visible { get; set; }
         /// <summary>Editor edit lock.</summary>
         public bool Locked { get; set; }
+        /// <summary>True for an automatically baked rig-control copy; later manual source edits supersede it unless this curve is also edited.</summary>
+        public bool RigBaked { get; set; }
         /// <summary>Evaluates with clamped endpoints and clamped Hermite overshoot.</summary>
         public double Evaluate(double time)
         {
@@ -148,7 +150,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
         private static double Smooth(double value) { value = FacialCurve.Clamp(value); return value * value * (3 - 2 * value); }
         private static FacialCurve Copy(FacialCurve source)
         {
-            var result = new FacialCurve { Channel = source.Channel, Locked = source.Locked, Manual = source.Manual, Visible = source.Visible };
+            var result = new FacialCurve { Channel = source.Channel, Locked = source.Locked, Manual = source.Manual, Visible = source.Visible, RigBaked = source.RigBaked };
             foreach (var key in source.Keys) result.Keys.Add(new FacialKey { Time = key.Time, Value = key.Value, Interpolation = key.Interpolation, InTangent = key.InTangent, OutTangent = key.OutTangent }); return result;
         }
     }

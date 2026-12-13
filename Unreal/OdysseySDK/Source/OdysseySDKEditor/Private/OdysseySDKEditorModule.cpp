@@ -9,6 +9,7 @@
 #include "ToolMenus.h"
 #include "Widgets/Docking/SDockTab.h"
 #include "OdysseyFacePreview.h"
+#include "OdysseyFacialAnimationImport.h"
 #include "Containers/Ticker.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -42,6 +43,7 @@ public:
     /** Unregisters editor menus and the tab spawner during module shutdown. */
     virtual void ShutdownModule() override
     {
+        if(IsRunningCommandlet()) return;
         FTSTicker::GetCoreTicker().RemoveTicker(PreviewStartup);
         if(PreviewWindow.IsValid() && FSlateApplication::IsInitialized()) PreviewWindow->RequestDestroyWindow();
         PreviewWindow.Reset();
@@ -59,6 +61,8 @@ private:
     {
         FToolMenuOwnerScoped Owner(this);
         UToolMenu* Menu = UToolMenus::Get()->ExtendMenu(TEXT("LevelEditor.MainMenu.Tools"));
+        Menu->FindOrAddSection(TEXT("Odyssey")).AddMenuEntry(TEXT("ImportOdysseyFacialAnimation"),
+            FText::FromString(TEXT("Import facial animation CSV")),FText::FromString(TEXT("Create native animation, curves and audio for the selected face mesh.")),FSlateIcon(),FUIAction(FExecuteAction::CreateStatic(&OdysseyFacialAnimationImport::ShowDialog)));
         Menu->FindOrAddSection(TEXT("Odyssey")).AddMenuEntry(TEXT("OpenOdysseySDK"),
             FText::FromString(TEXT("Odyssey SDK")), FText::FromString(TEXT("Open Odyssey game-data tools.")), FSlateIcon(),
             FUIAction(FExecuteAction::CreateLambda([] { FGlobalTabmanager::Get()->TryInvokeTab(FTabId(TEXT("OdysseySDK"))); })));

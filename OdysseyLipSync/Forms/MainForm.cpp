@@ -42,10 +42,51 @@ namespace OdysseyLipSync { namespace Forms {
         worker_->ProgressChanged += gcnew ProgressChangedEventHandler(this, &MainForm::ProcessingProgress);
         session_->Changed += gcnew EventHandler(this, &MainForm::RefreshDocument); session_->PositionChanged += gcnew EventHandler(this, &MainForm::RefreshPosition);
         FormClosing += gcnew FormClosingEventHandler(this, &MainForm::Closing); ResetLayout(); RefreshDocument(this, EventArgs::Empty);
+        production_=gcnew OdysseyLipSync::Controls::ProductionWorkflowControl(session_);
+        production_->AdvancedRequested+=gcnew EventHandler(this,&MainForm::AdvancedRequested);
+        production_->PreviewRequested+=gcnew EventHandler(this,&MainForm::ProductionPreview);
+        production_->BeforePreview=gcnew Func<bool>(this,&MainForm::ConfirmSave);
+        Controls->Add(production_); Controls->SetChildIndex(production_,0); ShowProduction(false);
         Log("C++/CLI host connected directly to Odyssey.dll. Acoustic word matching uses the optional local speech worker.");
+    }
+    void MainForm::ShowProduction(bool visible) { if(visible) production_->FollowSession(); production_->Visible=visible; outer_->Visible=!visible; menu_->Visible=true; toolbar_->Visible=!visible; }
+    void MainForm::OpenProduction(String^ path) { production_->OpenProduction(path); ShowProduction(true); }
+    void MainForm::PresentProduction(String^ path) { OpenProduction(path); Shown+=gcnew EventHandler(this,&MainForm::BeginProductionPreview); }
+    void MainForm::BeginProductionPreview(Object^,EventArgs^) { production_->PreviewSelected(); }
+    void MainForm::VerifyProductionSources(String^ directory,String^ script,String^ audio)
+    {
+        verificationMode_=true; ShowProduction(true); ShowInTaskbar=false; StartPosition=FormStartPosition::Manual; Location=Point(-30000,-30000); Show();
+        production_->VerifyFromSources(directory,script,audio);
+    }
+    void MainForm::VerifyProduction(String^ path,String^ evidenceDirectory)
+    {
+        verificationMode_=true; OpenProduction(path); ShowInTaskbar=false; StartPosition=FormStartPosition::Manual; Location=Point(-30000,-30000); Show();
+        production_->PreviewSelected(); auto clock=System::Diagnostics::Stopwatch::StartNew();
+        while(production_->IsBusy && clock->Elapsed.TotalSeconds<40) { System::Windows::Forms::Application::DoEvents(); System::Threading::Thread::Sleep(10); }
+        System::Windows::Forms::Application::DoEvents();
+        if(production_->IsBusy || session_->Audio==nullptr || session_->Animation==nullptr || session_->SelectedLine->Phonemes->Estimated) throw gcnew InvalidOperationException("Guided acoustic preview did not load.");
+        session_->Seek(20.5); session_->PlayPause(); System::Threading::Thread::Sleep(100); session_->Tick(); session_->PlayPause();
+        if(session_->Position<=20.5) throw gcnew InvalidOperationException("Audio playback clock did not advance.");
+        Directory::CreateDirectory(evidenceDirectory); production_->Verify(evidenceDirectory);
+        File::WriteAllText(Path::Combine(evidenceDirectory,"production-verified.txt"),String::Format("PASS: guided preview loaded {0} acoustic phoneme intervals and {1} curves; MP3 playback clock advanced to {2:F3}s.",session_->SelectedLine->Phonemes->Items->Count,session_->Animation->Curves->Count,session_->Position));
+        session_->Stop();
+    }
+    void MainForm::AdvancedRequested(Object^,EventArgs^) { ShowProduction(false); }
+    void MainForm::ProductionPreview(Object^,EventArgs^)
+    {
+        if(session_->FilePath->Length>0)
+        {
+            String^ reportPath=Path::Combine(Path::GetDirectoryName(session_->FilePath),"matches.json");
+            if(File::Exists(reportPath)) { lastMatch_=Odyssey::Classes::Systems::Dialogue::Alignment::DialogueAudioMatchReport::FromJson(PerformanceResourceSerializer::ReadFile(reportPath)); lastMatchAudio_=session_->Audio; lastMatchProject_=session_->FilePath; }
+        }
+        if(verificationMode_) return;
+        if(metaHumanWindow_==nullptr || metaHumanWindow_->IsDisposed) { metaHumanWindow_=gcnew MetaHumanPreviewForm(session_); AddOwnedForm(metaHumanWindow_); }
+        try { metaHumanWindow_->LaunchPreview(); pendingProductionPlay_=true; productionPreviewStarted_=DateTime::UtcNow; }
+        catch(Exception^) { metaHumanWindow_->Show(this); throw; }
     }
     void MainForm::PresentRecording(String^ screenplayPath, String^ audioPath, String^ outputDirectory)
     {
+        ShowProduction(false);
         presentationScript_ = Path::GetFullPath(screenplayPath); presentationAudio_ = Path::GetFullPath(audioPath);
         presentationDirectory_ = Path::GetFullPath(outputDirectory);
         if (!File::Exists(presentationScript_) || !File::Exists(presentationAudio_)) throw gcnew FileNotFoundException("The screenplay and recording must exist.");
@@ -67,6 +108,7 @@ namespace OdysseyLipSync { namespace Forms {
     }
     void MainForm::PresentExpressions(String^ projectPath)
     {
+        ShowProduction(false);
         expressionProject_=Path::GetFullPath(projectPath);
         Shown+=gcnew EventHandler(this,&MainForm::BeginPresentation);
     }
@@ -101,7 +143,7 @@ namespace OdysseyLipSync { namespace Forms {
         Item(file, "Import screenplay…", "importScript", Keys::None, true); Item(file, "Export dialogue CSV…", "exportCsv", Keys::None, true); Item(file, "Exit", "exit", Keys::Alt | Keys::F4, true);
         auto edit = Menu("&Edit"); Item(edit, "Undo project edit", "undo", Keys::Control | Keys::Alt | Keys::Z, true); Item(edit, "Redo project edit", "redo", Keys::Control | Keys::Alt | Keys::Y, true);
         Item(edit, "Find dialogue", "find", Keys::Control | Keys::F, true);
-        auto view = Menu("&View"); Item(view, "Project explorers", "explorers", Keys::None, true); Item(view, "Properties inspector", "properties", Keys::F4, true); Item(view, "Output / errors", "output", Keys::None, true); Item(view, "Diagnostics", "diagnostics", Keys::None, true);
+        auto view = Menu("&View"); Item(view, "Guided production workflow", "production", Keys::None, true); Item(view, "Project explorers", "explorers", Keys::None, true); Item(view, "Properties inspector", "properties", Keys::F4, true); Item(view, "Output / errors", "output", Keys::None, true); Item(view, "Diagnostics", "diagnostics", Keys::None, true);
         auto project = Menu("&Project"); Item(project, "Project properties", "projectProperties", Keys::None, true); Item(project, "Validate project", "validate", Keys::F7, true);
         auto script = Menu("&Screenplay"); Item(script, "Extract dialogue", "extract", Keys::Control | Keys::E, true); Item(script, "Write identity tags into screenplay", "tag", Keys::None, true);
         Item(script, "Add dialogue line", "addLine", Keys::Control | Keys::L, true); Item(script, "Delete selected dialogue", "deleteLine", Keys::None, true); Item(script, "Open independent screenplay editor", "scriptWindow", Keys::None, true);
@@ -109,9 +151,9 @@ namespace OdysseyLipSync { namespace Forms {
         Item(audio, "Load selected recording", "loadRecording", Keys::None, true); Item(audio, "Audio editor window", "audioWindow", Keys::None, true); Item(audio, "Play / pause", "play", Keys::F5, true); Item(audio, "Stop", "stop", Keys::Shift | Keys::F5, true);
         Item(audio, "Analyse clip", "analyse", Keys::None, true); Item(audio, "Cancel loading", "cancel", Keys::Control | Keys::Shift | Keys::C, true);
         Item(audio, "Match recording to screenplay…", "matchAudio", Keys::None, true);
-        auto phonetics = Menu("&Phonetics"); Item(phonetics, "Import timed phonemes…", "importPhonemes", Keys::None, true); Item(phonetics, "Export timed phonemes…", "exportPhonemes", Keys::None, true);
+        auto phonetics = Menu("&Phonetics"); Item(phonetics, "Import legacy KotOR LIP…", "importLegacyLip", Keys::None, true); Item(phonetics, "Import timed phonemes…", "importPhonemes", Keys::None, true); Item(phonetics, "Export timed phonemes…", "exportPhonemes", Keys::None, true);
         Item(phonetics, "Edit phoneme timings…", "editPhonemes", Keys::None, true);
-        Item(phonetics, "Phoneme recognition (not implemented)", "recognize", Keys::None, false); Item(phonetics, "Forced alignment (not implemented)", "align", Keys::None, false);
+        Item(phonetics, "Phoneme recognition (not implemented)", "recognize", Keys::None, false); Item(phonetics, "Acoustic alignment workflow…", "production", Keys::None, true);
         auto animation = Menu("A&nimation"); Item(animation, "Previous frame", "previous", Keys::None, true); Item(animation, "Next frame", "next", Keys::None, true); Item(animation, "Return to start", "start", Keys::None, true);
         Item(animation, "Estimate selected dialogue animation", "generate", Keys::Control | Keys::G, true);
         Item(animation, "Estimate all dialogue animations", "generateAll", Keys::None, true);
@@ -121,7 +163,7 @@ namespace OdysseyLipSync { namespace Forms {
         Item(animation, "MetaHuman eyes and eyebrows…", "upperFace", Keys::Control | Keys::Shift | Keys::E, true);
         auto characters = Menu("&Characters"); Item(characters, "Character explorer", "characters", Keys::None, true); Item(characters, "Import rig profile…", "importRig", Keys::None, true);
         Item(characters, "Export rig profile…", "exportRig", Keys::None, true); Item(characters, "Test rig at playhead", "testRig", Keys::None, true);
-        auto unreal = Menu("&Unreal Engine"); Item(unreal, "Integration diagnostics", "diagnostics", Keys::None, true); Item(unreal, "Animation asset export (not implemented)", "unrealExport", Keys::None, false);
+        auto unreal = Menu("&Unreal Engine"); Item(unreal, "Integration diagnostics", "diagnostics", Keys::None, true); Item(unreal, "Export MetaHuman curves + WAV…", "unrealExport", Keys::None, true);
         Item(unreal,"MetaHuman shaded / topology preview…","metaHumanPreview",Keys::Control | Keys::Shift | Keys::M,true);
         auto tools = Menu("&Tools"); Item(tools, "Project validation", "validate", Keys::None, true); Item(tools, "Application diagnostics", "diagnostics", Keys::None, true);
         auto window = Menu("&Window"); Item(window, "Reset layout", "resetLayout", Keys::None, true); Item(window, "Close editor windows", "closeWindows", Keys::None, true);
@@ -129,7 +171,7 @@ namespace OdysseyLipSync { namespace Forms {
         Item(window, "MetaHuman eyes and eyebrows", "upperFace", Keys::None, true);
         Item(window,"MetaHuman head preview","metaHumanPreview",Keys::None,true);
         auto help = Menu("&Help"); Item(help, "Workflow help", "help", Keys::F1, true); Item(help, "About OdysseyLipSync", "about", Keys::None, true);
-        Button("New", "new"); Button("Open", "open"); Button("Save", "save"); toolbar_->Items->Add(gcnew ToolStripSeparator());
+        Button("New", "new"); Button("Open", "open"); Button("Save", "save"); Button("Guided workflow", "production"); toolbar_->Items->Add(gcnew ToolStripSeparator());
         Button("Extract dialogue", "extract"); Button("Open audio", "openAudio"); Button("Play / Pause", "play"); Button("Stop", "stop"); Button("− Frame", "previous"); Button("+ Frame", "next");
         toolbar_->Items->Add(gcnew ToolStripSeparator());
         Button("Recording performance", "recordingPerformance"); Button("Eyes && eyebrows", "upperFace");
@@ -175,13 +217,15 @@ namespace OdysseyLipSync { namespace Forms {
     }
     void MainForm::Execute(String^ command)
     {
+        if(production_!=nullptr && production_->IsBusy) { if(command=="cancel") { production_->Cancel(); return; } if(command!="diagnostics") throw gcnew InvalidOperationException("Wait for workspace processing or cancel it before changing the editor."); }
         if (worker_->IsBusy && command != "cancel" && command != "diagnostics") throw gcnew InvalidOperationException("Wait for audio loading or cancel it before starting another command.");
+        if (command == "production") { if(ConfirmSave()) ShowProduction(true); return; }
         if (command == "new") { if (ConfirmSave()) { if (screenplayWindow_ != nullptr && !screenplayWindow_->IsDisposed) { screenplayWindow_->Close(); if (!screenplayWindow_->IsDisposed) return; } session_->NewProject(); } }
         else if (command == "open")
         {
             if (!ConfirmSave()) return;
             OpenFileDialog^ dialog = gcnew OpenFileDialog();
-            try { dialog->Filter = "Odyssey dialogue project|*.odlg"; if (dialog->ShowDialog(this) == System::Windows::Forms::DialogResult::OK) { if (screenplayWindow_ != nullptr && !screenplayWindow_->IsDisposed) { screenplayWindow_->Close(); if (!screenplayWindow_->IsDisposed) return; } session_->Open(dialog->FileName); } }
+            try { dialog->Filter = "Dialogue project JSON|*.json|Earlier dialogue projects|*.odlg"; if (dialog->ShowDialog(this) == System::Windows::Forms::DialogResult::OK) { if (screenplayWindow_ != nullptr && !screenplayWindow_->IsDisposed) { screenplayWindow_->Close(); if (!screenplayWindow_->IsDisposed) return; } session_->Open(dialog->FileName); } }
             finally { delete dialog; }
         }
         else if (command == "save" || command == "saveAs") Save(command == "saveAs");
@@ -263,7 +307,7 @@ namespace OdysseyLipSync { namespace Forms {
             ApplyScreenplay(); FileDialog^ dialog = command == "importRig" ? safe_cast<FileDialog^>(gcnew OpenFileDialog()) : gcnew SaveFileDialog();
             try
             {
-                dialog->Filter = "Odyssey facial rig|*.orig"; if (dialog->ShowDialog(this) != System::Windows::Forms::DialogResult::OK) return;
+                dialog->Filter = "Rig profile JSON|*.json|Earlier rig profiles|*.orig"; if (dialog->ShowDialog(this) != System::Windows::Forms::DialogResult::OK) return;
                 if (command == "importRig") { auto rig = PerformanceResourceSerializer::ReadRig(PerformanceResourceSerializer::ReadFile(dialog->FileName)); String^ before = session_->Snapshot(); session_->Project->Rig = rig; session_->CommitProperties(before); }
                 else DialogueProjectSerializer::WriteAtomic(dialog->FileName,PerformanceResourceSerializer::WriteRig(session_->Project->Rig));
             }
@@ -275,13 +319,36 @@ namespace OdysseyLipSync { namespace Forms {
             auto values = session_->Project->Rig->Evaluate(session_->Animation,session_->Position);
             for each (auto item in values) Log(String::Format("{0} = {1:F4}",item.Key,item.Value));
         }
+        else if(command=="importLegacyLip")
+        {
+            if(session_->SelectedLine==nullptr) throw gcnew InvalidOperationException("Select a dialogue line first.");
+            auto dialog=gcnew OpenFileDialog(); dialog->Filter="KotOR lip-sync|*.lip";
+            try { if(dialog->ShowDialog(this)!=System::Windows::Forms::DialogResult::OK) return;
+                auto animation=LegacyLipReader::Load(dialog->FileName);
+                if(session_->Audio!=nullptr && Math::Abs(session_->Audio->Duration-animation->Duration)>.5) throw gcnew FormatException("LIP and audio durations differ; load the matching audio first.");
+                String^ before=session_->Snapshot(); animation->DialogueId=session_->SelectedLine->Id; session_->SelectedLine->Animation=animation;
+                session_->SelectedLine->Phonemes=nullptr; session_->SelectedLine->Direction="Legacy LIP timed visemes; no recognized phonemes.";
+                session_->CommitProperties(before); Log("Imported original LIP timestamps and retargeted mouth poses.");
+            } finally { delete dialog; }
+        }
+        else if(command=="unrealExport")
+        {
+            if(session_->Animation==nullptr || session_->Audio==nullptr) throw gcnew InvalidOperationException("Load animation and its audio first.");
+            auto dialog=gcnew SaveFileDialog(); dialog->Filter="Unreal CurveTable CSV|*.csv"; dialog->FileName="curves.csv";
+            try { if(dialog->ShowDialog(this)!=System::Windows::Forms::DialogResult::OK) return;
+                auto baked=Odyssey::Classes::Systems::Dialogue::Characters::MetaHumanFaceMap::BakePreview(session_->Animation,session_->Project->Rig,System::Threading::CancellationToken::None);
+                DialogueProjectSerializer::WriteAtomic(dialog->FileName,Odyssey::Classes::Systems::Dialogue::Export::UnrealCurveTableExporter::Write(baked,System::Threading::CancellationToken::None));
+                File::WriteAllBytes(Path::ChangeExtension(dialog->FileName,".wav"),session_->Audio->ToWave());
+                Log("Exported Unreal CurveTable CSV and PCM WAV. In Unreal, select the face mesh and choose Tools > Import facial animation CSV.");
+            } finally { delete dialog; }
+        }
         else if (command == "importPhonemes")
         {
             ApplyScreenplay(); if (session_->SelectedLine == nullptr) throw gcnew InvalidOperationException("Select a dialogue resource first.");
             auto dialog = gcnew OpenFileDialog();
             try
             {
-                dialog->Filter = "Odyssey timed phonemes|*.ophn;*.json"; if (dialog->ShowDialog(this) != System::Windows::Forms::DialogResult::OK) return;
+                dialog->Filter = "Timed phonemes JSON|*.json|Earlier phoneme resources|*.ophn"; if (dialog->ShowDialog(this) != System::Windows::Forms::DialogResult::OK) return;
                 auto phonemes = PerformanceResourceSerializer::ReadPhonemes(PerformanceResourceSerializer::ReadFile(dialog->FileName));
                 if (phonemes->DialogueId->Length != 0 && phonemes->DialogueId != session_->SelectedLine->Id) throw gcnew InvalidOperationException("Phoneme resource belongs to another dialogue identifier.");
                 String^ before = session_->Snapshot(); phonemes->DialogueId = session_->SelectedLine->Id; session_->SelectedLine->Phonemes = phonemes;
@@ -294,7 +361,7 @@ namespace OdysseyLipSync { namespace Forms {
             ApplyScreenplay(); if (session_->SelectedLine == nullptr) throw gcnew InvalidOperationException("Select a dialogue resource first.");
             String^ text = command == "exportPhonemes" ? PerformanceResourceSerializer::WritePhonemes(session_->SelectedLine->Phonemes) : PerformanceResourceSerializer::WriteAnimation(session_->Animation);
             auto dialog = gcnew SaveFileDialog();
-            try { dialog->Filter = command == "exportPhonemes" ? "Odyssey phonemes|*.ophn" : "Odyssey lip-sync animation|*.olip"; if (dialog->ShowDialog(this) == System::Windows::Forms::DialogResult::OK) { DialogueProjectSerializer::WriteAtomic(dialog->FileName, text); Log("Exported " + dialog->FileName); } }
+            try { dialog->Filter = command == "exportPhonemes" ? "Phonemes JSON|*.json" : "Animation JSON|*.json"; if (dialog->ShowDialog(this) == System::Windows::Forms::DialogResult::OK) { DialogueProjectSerializer::WriteAtomic(dialog->FileName, text); Log("Exported " + dialog->FileName); } }
             finally { delete dialog; }
         }
         else if (command == "cancel") { if (worker_->IsBusy) { worker_->CancelAsync(); if (speechCancellation_ != nullptr) speechCancellation_->Cancel(); statusText_->Text = "Cancelling — result will be discarded."; } }
@@ -313,7 +380,7 @@ namespace OdysseyLipSync { namespace Forms {
         else if (command == "characters") { outer_->Panel1Collapsed = false; explorers_->SelectedIndex = 2; }
         else if (command == "resetLayout") ResetLayout();
         else if (command == "closeWindows") { for each (Form^ form in OwnedForms) form->Close(); }
-        else if (command == "help") MessageBox::Show(this, "Import a Word .docx, text or Fountain screenplay, then choose Screenplay > Extract dialogue.\r\nUse CHARACTER: spoken text, or uppercase character blocks.\r\nUse INT./EXT. scenes, # chapters and (performance directions).\r\nAdopt identity tags before rewriting lines.\r\nSave the project before associating recordings from its folder.\r\nF5 plays; Shift+F5 stops. Ctrl+wheel zooms the waveform; wheel scrolls.\r\nCtrl+G estimates English phonemes and six articulation channels. These are previs estimates.\r\nAudio > Match recording to screenplay uses the optional local speech worker. Review word matches in its independent window.\r\nImport .ophn timings for phoneme-level animation.\r\nThe graph supports key insertion, dragging, deletion and interpolation (I). Manual channels survive regeneration.\r\n\r\nPhoneme recognition, forced alignment, calibrated rigs and Unreal animation export remain unimplemented.", "OdysseyLipSync workflow");
+        else if (command == "help") MessageBox::Show(this, "Import a Word .docx, text or Fountain screenplay, then choose Screenplay > Extract dialogue.\r\nUse CHARACTER: spoken text, or uppercase character blocks.\r\nUse INT./EXT. scenes, # chapters and (performance directions).\r\nAdopt identity tags before rewriting lines.\r\nSave the project before associating recordings from its folder.\r\nF5 plays; Shift+F5 stops. Ctrl+wheel zooms the waveform; wheel scrolls.\r\nCtrl+G estimates English phonemes and six articulation channels. These are previs estimates.\r\nAudio > Match recording to screenplay uses the optional local speech worker. Review word matches in its independent window.\r\nImport .ophn timings for phoneme-level animation.\r\nThe graph supports key insertion, dragging, deletion and interpolation (I). Manual channels survive regeneration.\r\n\r\nUse View > Guided production workflow for automatic script matching, local acoustic word/phoneme alignment, saved MetaHuman curves and synchronized native preview. Character calibration and final animation review remain artistic tasks.", "OdysseyLipSync workflow");
         else if (command == "about") MessageBox::Show(this, "OdysseyLipSync\r\nC++/CLI • Odyssey SDK • .NET Framework 4.8\r\nDevelopment build — screenplay and audio workspace\r\nCopyright © 2026 LordVaderCW. GPL-3.0-only.", "About OdysseyLipSync");
     }
     void MainForm::ApplyScreenplay() { session_->SetScreenplay(screenplay_->Text); }
@@ -356,10 +423,10 @@ namespace OdysseyLipSync { namespace Forms {
     bool MainForm::Save(bool saveAs)
     {
         ApplyScreenplay(); String^ path = session_->FilePath;
-        if (saveAs || path->Length == 0)
+        if (saveAs || path->Length == 0 || String::Equals(Path::GetExtension(path),".odlg",StringComparison::OrdinalIgnoreCase))
         {
             SaveFileDialog^ dialog = gcnew SaveFileDialog();
-            try { dialog->Filter = "Odyssey dialogue project|*.odlg"; dialog->FileName = path->Length == 0 ? "Dialogue.odlg" : path; if (dialog->ShowDialog(this) != System::Windows::Forms::DialogResult::OK) return false; path = dialog->FileName; }
+            try { dialog->Filter = "Dialogue project JSON|*.json"; dialog->FileName = path->Length == 0 ? "Dialogue.json" : Path::ChangeExtension(path,".json"); if (dialog->ShowDialog(this) != System::Windows::Forms::DialogResult::OK) return false; path = dialog->FileName; }
             finally { delete dialog; }
         }
         session_->Save(path); Log("Saved " + path); return true;
@@ -411,10 +478,22 @@ namespace OdysseyLipSync { namespace Forms {
     {
         try { session_->CommitProperties(propertySnapshot_); } catch (Exception^ error) { Report(error); }
     }
-    void MainForm::Tick(Object^, EventArgs^) { try { session_->Tick(); } catch (Exception^ error) { timer_->Stop(); Report(error); } }
+    void MainForm::Tick(Object^, EventArgs^)
+    {
+        try
+        {
+            session_->Tick();
+            if(pendingProductionPlay_ && metaHumanWindow_!=nullptr && !metaHumanWindow_->IsDisposed)
+            {
+                if(metaHumanWindow_->PreviewStatus->StartsWith("Connected",StringComparison::Ordinal)) { pendingProductionPlay_=false; if(!session_->IsPlaying) session_->PlayPause(); }
+                else if((DateTime::UtcNow-productionPreviewStarted_).TotalSeconds>300) { pendingProductionPlay_=false; statusText_->Text="Preview connection timed out. Open Full editor > MetaHuman preview to inspect settings."; }
+            }
+        }
+        catch(Exception^ error) { timer_->Stop(); Report(error); }
+    }
     void MainForm::Closing(Object^, FormClosingEventArgs^ e)
     {
-        try { if (worker_->IsBusy) { worker_->CancelAsync(); if (speechCancellation_ != nullptr) speechCancellation_->Cancel(); e->Cancel = true; statusText_->Text = "Cancelling loading. Close again once it finishes."; } else e->Cancel = !ConfirmSave(); }
+        try { if(production_->IsBusy) { production_->Cancel(); e->Cancel=true; statusText_->Text="Cancelling production processing. Close again when finished."; return; } if (worker_->IsBusy) { worker_->CancelAsync(); if (speechCancellation_ != nullptr) speechCancellation_->Cancel(); e->Cancel = true; statusText_->Text = "Cancelling loading. Close again once it finishes."; } else { production_->SavePendingEdits(); e->Cancel = !ConfirmSave(); } }
         catch (Exception^ error) { e->Cancel = true; Report(error); }
     }
     void MainForm::StartAudioLoad(String^ path, bool associate)
@@ -551,7 +630,7 @@ namespace OdysseyLipSync { namespace Forms {
                 if (presentationDirectory_ != nullptr)
                 {
                     Execute("extract"); session_->Project->Name = Path::GetFileNameWithoutExtension(presentationScript_);
-                    session_->Save(Path::Combine(presentationDirectory_, "manuscript.odlg"));
+                    session_->Save(Path::Combine(presentationDirectory_, "manuscript.json"));
                     Log(String::Format("Identified {0} dialogue paragraphs. Starting acoustic recognition of {1}.",session_->Project->Lines->Count,Path::GetFileName(presentationAudio_)));
                     File::WriteAllText(Path::Combine(presentationDirectory_, "workflow.log"),output_->Text);
                     StartAudioMatch(presentationAudio_);
@@ -589,6 +668,7 @@ namespace OdysseyLipSync { namespace Forms {
     void MainForm::Report(Exception^ error) { errors_->Items->Add(error->Message); reports_->SelectedIndex = 1; Log(error->ToString()); if (!verificationMode_) MessageBox::Show(this, error->Message, "OdysseyLipSync", MessageBoxButtons::OK, MessageBoxIcon::Error); }
     Odyssey::Classes::Systems::Dialogue::Alignment::DialogueAudioMatchReport^ MainForm::VerifyMatching(String^ projectPath, String^ audioPath)
     {
+        ShowProduction(false);
         verificationMode_ = true; ShowInTaskbar = false; StartPosition = FormStartPosition::Manual; Location = Point(-30000,-30000);
         Show(); System::Windows::Forms::Application::DoEvents();
         session_->Open(projectPath); String^ original = session_->Snapshot();
@@ -607,12 +687,15 @@ namespace OdysseyLipSync { namespace Forms {
     }
     void MainForm::VerifyLayout(String^ evidenceDirectory)
     {
+        ShowProduction(false);
         verificationMode_ = true;
         ShowInTaskbar = false; StartPosition = FormStartPosition::Manual; Location = Point(-30000,-30000);
         Show(); System::Windows::Forms::Application::DoEvents(); PerformLayout();
+        ShowProduction(true); PerformLayout(); production_->Verify(evidenceDirectory); ShowProduction(false);
         for each (Drawing::Size size in gcnew array<Drawing::Size>{ Drawing::Size(1280,720), Drawing::Size(1920,1080), Drawing::Size(1024,640), Drawing::Size(1280,720) })
         {
             Size = size; PerformLayout(); ResetLayout();
+            ShowProduction(true); PerformLayout(); production_->Verify(evidenceDirectory); ShowProduction(false);
             if (workspace_->Width < 300 || workspace_->Height < 200 || properties_->Width < 150) throw gcnew InvalidOperationException("Invalid workspace layout bounds.");
         }
         if (menu_->Items->Count != 13 || workspace_->TabPages->Count != 4) throw gcnew InvalidOperationException("Missing application surfaces.");
@@ -656,7 +739,7 @@ namespace OdysseyLipSync { namespace Forms {
             if(projected->Count!=22 || projected["FACIAL_L_Eye"].X<=0 || projected["FACIAL_R_Eye"].X>=0 ||
                 projected["FACIAL_L_EyelidUpperA"].Y!=projected["FACIAL_L_EyelidLowerA"].Y || projected["FACIAL_R_EyelidUpperA"].Y>=projected["FACIAL_R_EyelidLowerA"].Y)
                 throw gcnew InvalidOperationException("MetaHuman landmark orientation/blink projection failed.");
-            session_->Save(Path::Combine(evidenceDirectory,"upper-face-test.odlg"));
+            session_->Save(Path::Combine(evidenceDirectory,"upper-face-test.json"));
             upper->ShowInTaskbar=false; upper->StartPosition=FormStartPosition::Manual; upper->Location=Point(-30000,-30000); upper->Show(this);
             upper->ExecuteCommand("preset Sad");
             if(session_->UpperFacePreview==nullptr || session_->UpperFacePreview["browRaiseInL"]<=0) throw gcnew InvalidOperationException("Upper-face audition failed.");
@@ -664,7 +747,7 @@ namespace OdysseyLipSync { namespace Forms {
             if(session_->UpperFacePreview!=nullptr || session_->Animation->Evaluate("browRaiseInL",.4)<=0) throw gcnew InvalidOperationException("Upper-face authoring failed.");
             upper->ExecuteCommand("capture");
             for each(Drawing::Size testSize in gcnew array<Drawing::Size>{Drawing::Size(1000,700),Drawing::Size(1920,1080),Drawing::Size(1280,800)}) { upper->Size=testSize; upper->PerformLayout(); }
-            auto exported=PerformanceResourceSerializer::ReadAnimation(File::ReadAllText(Path::Combine(evidenceDirectory,"metahuman-upper-face.ofac")));
+            auto exported=PerformanceResourceSerializer::ReadAnimation(File::ReadAllText(Path::Combine(evidenceDirectory,"metahuman-upper-face.json")));
             if(exported->Curves->Count!=26 || exported->Evaluate("CTRL_expressions_browRaiseInL",.4)<=0) throw gcnew InvalidOperationException("MetaHuman export failed.");
         }
         finally { delete upper; }
@@ -720,7 +803,7 @@ namespace OdysseyLipSync { namespace Forms {
         if(!recordingWindow_->IsDisposed || !upperFaceWindow_->IsDisposed) throw gcnew InvalidOperationException("Close editor windows failed.");
         session_->NewProject(); Execute("recordingPerformance"); Execute("upperFace");
         System::Windows::Forms::Application::DoEvents(); Execute("closeWindows");
-        session_->Open(Path::Combine(evidenceDirectory,"upper-face-test.odlg")); session_->SelectLine(0);
+        session_->Open(Path::Combine(evidenceDirectory,"upper-face-test.json")); session_->SelectLine(0);
         // Reopen saved candidates through the same asynchronous audio path used by the editor buttons.
         auto words=gcnew Odyssey::Classes::Systems::Dialogue::Alignment::WordRecognitionResult();
         words->Provider="UI regression fixture"; words->Language="en"; words->Duration=1;

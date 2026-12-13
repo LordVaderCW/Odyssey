@@ -28,7 +28,7 @@ void SOdysseyFacePoseBrowser::Select(FEntry Entry,ESelectInfo::Type)
 TSharedRef<SWidget> SOdysseyFacePoseBrowser::Tree(const TCHAR* Label,TArray<FEntry>* Roots,const TCHAR* EmptyHint)
 {
     TSharedPtr<STreeView<FEntry>> View;
-    auto Widget=SNew(SVerticalBox)
+    auto Widget=SNew(SVerticalBox).Clipping(EWidgetClipping::ClipToBounds)
         +SVerticalBox::Slot().AutoHeight().Padding(6,4)[SNew(STextBlock).Text(FText::FromString(Label))]
         +SVerticalBox::Slot().AutoHeight().Padding(6,0)[SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(EmptyHint))
             .Visibility_Lambda([Roots]{return Roots->IsEmpty()?EVisibility::Visible:EVisibility::Collapsed;})]
@@ -49,8 +49,8 @@ void SOdysseyFacePoseBrowser::Construct(const FArguments&,TSharedRef<FOdysseyFac
             +SHorizontalBox::Slot().AutoWidth()[SNew(SButton).Text(FText::FromString(TEXT("Refresh"))).OnClicked_Lambda([this]{Refresh();return FReply::Handled();})]]
         +SVerticalBox::Slot().FillHeight(1)[SNew(SSplitter).Orientation(Orient_Vertical)
             +SSplitter::Slot().Value(.45f)[Tree(TEXT("METAHUMAN - STANDARD"),&Model->Standard,TEXT("No installed facial assets indexed yet. Refresh after asset discovery."))]
-            +SSplitter::Slot().Value(.25f)[Tree(TEXT("INSTALLED PACKS"),&Model->Packs,TEXT("No pose packs mounted in this preview project. Enable the pack's content plugin or install its assets into this host."))]
-            +SSplitter::Slot().Value(.3f)[Tree(TEXT("CUSTOM SPEECH EXPRESSIONS"),&Model->Custom,TEXT("Save the current facial pose below to start your library."))]]
+            +SSplitter::Slot().Value(.25f)[Tree(TEXT("INSTALLED PACKS"),&Model->Packs,TEXT("No pose packs mounted in this preview project."))]
+            +SSplitter::Slot().Value(.3f)[Tree(TEXT("CUSTOM SPEECH EXPRESSIONS"),&Model->Custom,TEXT("Save a custom pose below."))]]
         +SVerticalBox::Slot().AutoHeight().Padding(4)[SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]{return FText::FromString(Model->Status);})]
         +SVerticalBox::Slot().AutoHeight()[SNew(SHorizontalBox)
             +SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[SNew(STextBlock).Text(FText::FromString(TEXT("Intensity")))]
