@@ -1,0 +1,114 @@
+#pragma once
+#include "../Application/DocumentSession.h"
+#include "../Controls/TimelineControl.h"
+#include "ScreenplayForm.h"
+#include "../Controls/AnimationGraphControl.h"
+#include "../Controls/FacialPreviewControl.h"
+#include "RecordingPreviewForm.h"
+#include "MetaHumanPreviewForm.h"
+using namespace System::ComponentModel;
+using namespace System::Windows::Forms;
+namespace OdysseyLipSync { namespace Forms {
+    /// <summary>Application composition root. Data and playback belong to DocumentSession.</summary>
+    public ref class MainForm sealed : public Form
+    {
+    public:
+        MainForm();
+        ~MainForm();
+        /// <summary>Queues visible import, extraction, recognition and recording preview after the form opens.</summary>
+        void PresentRecording(String^ screenplayPath, String^ audioPath, String^ outputDirectory);
+        /// <summary>Opens an existing performance and its associated audio in the eye/brow editor.</summary>
+        void PresentExpressions(String^ projectPath);
+        /// <summary>Opens a saved performance in the main workspace with both independent editors.</summary>
+        void PresentEditors(String^ projectPath);
+        /// <summary>Opens a saved performance and launches the native dual head preview.</summary>
+        void PresentMetaHuman(String^ projectPath);
+        /// <summary>Runs off-screen layout/interoperability checks without opening user documents.</summary>
+        void VerifyLayout(String^ evidenceDirectory);
+        /// <summary>Exercises the real background recognition and match-review window on explicitly supplied fixtures.</summary>
+        Odyssey::Classes::Systems::Dialogue::Alignment::DialogueAudioMatchReport^ VerifyMatching(String^ projectPath, String^ audioPath);
+    private:
+        Application::DocumentSession^ session_;
+        MenuStrip^ menu_;
+        ToolStrip^ toolbar_;
+        StatusStrip^ status_;
+        ToolStripStatusLabel^ statusText_;
+        ToolStripProgressBar^ progress_;
+        SplitContainer^ outer_;
+        SplitContainer^ bottom_;
+        SplitContainer^ inspectorSplit_;
+        TabControl^ workspace_;
+        TabControl^ reports_;
+        TabControl^ explorers_;
+        TreeView^ projectTree_;
+        TreeView^ sceneTree_;
+        TreeView^ characterTree_;
+        ListView^ dialogueList_;
+        TextBox^ filter_;
+        RichTextBox^ screenplay_;
+        PropertyGrid^ properties_;
+        TextBox^ output_;
+        ListView^ errors_;
+        TextBox^ diagnostics_;
+        OdysseyLipSync::Controls::FacialPreviewControl^ preview_;
+        OdysseyLipSync::Controls::TimelineControl^ waveform_;
+        Timer^ timer_;
+        BackgroundWorker^ worker_;
+        System::Threading::CancellationTokenSource^ speechCancellation_;
+        ScreenplayForm^ screenplayWindow_;
+        RecordingPreviewForm^ recordingWindow_;
+        UpperFaceEditorForm^ upperFaceWindow_;
+        MetaHumanPreviewForm^ metaHumanWindow_;
+        bool launchMetaHuman_;
+        Odyssey::Classes::Systems::Dialogue::Audio::PcmAudio^ lastMatchAudio_;
+        String^ lastMatchProject_;
+        String^ loadingReportPath_;
+        String^ pendingEditor_;
+        bool presentBothEditors_;
+        String^ propertySnapshot_;
+        String^ loadingPath_;
+        String^ loadingLineId_;
+        bool refreshing_;
+        bool associateLoading_;
+        bool verificationMode_;
+        Odyssey::Classes::Systems::Dialogue::Alignment::DialogueAudioMatchReport^ lastMatch_;
+        String^ job_;
+        String^ generationSnapshot_;
+        int generationIndex_;
+        String^ presentationScript_;
+        String^ presentationAudio_;
+        String^ presentationDirectory_;
+        String^ expressionProject_;
+        void BeginPresentation(Object^ sender, EventArgs^ e);
+        void BuildMenus();
+        void BuildWorkspace();
+        ToolStripMenuItem^ Menu(String^ text);
+        void Item(ToolStripMenuItem^ parent, String^ text, String^ command, Keys shortcut, bool enabled);
+        void Button(String^ text, String^ command);
+        void Command(Object^ sender, EventArgs^ e);
+        void Execute(String^ command);
+        void OpenEditor(String^ command);
+        void RequestUpperFace(Object^ sender, EventArgs^ e);
+        void RefreshDocument(Object^ sender, EventArgs^ e);
+        void RefreshPosition(Object^ sender, EventArgs^ e);
+        void SelectionChanged(Object^ sender, EventArgs^ e);
+        void FilterChanged(Object^ sender, EventArgs^ e);
+        void PropertiesChanged(Object^ sender, PropertyValueChangedEventArgs^ e);
+        void Tick(Object^ sender, EventArgs^ e);
+        void Closing(Object^ sender, FormClosingEventArgs^ e);
+        void LoadAudio(Object^ sender, DoWorkEventArgs^ e);
+        void AudioLoaded(Object^ sender, RunWorkerCompletedEventArgs^ e);
+        void ProcessingProgress(Object^ sender, ProgressChangedEventArgs^ e);
+        void StartAudioLoad(String^ path, bool associate);
+        void StartScreenplayImport(String^ path);
+        void StartAudioMatch(String^ path);
+        void ResetLayout();
+        bool ConfirmSave();
+        bool Save(bool saveAs);
+        void ApplyScreenplay();
+        void ScreenplayLeave(Object^ sender, EventArgs^ e);
+        void Log(String^ message);
+        void Report(Exception^ error);
+        void ShowTimeline(String^ title, bool waveform);
+    };
+}}

@@ -1,0 +1,23 @@
+// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
+#include "OdysseyFaceFrame.h"
+#include "Serialization/JsonSerializer.h"
+bool FOdysseyFaceFrame::Parse(const FString& Json,FOdysseyFaceFrame& Out)
+{
+    if(Json.Len()>65536)return false;
+    TSharedPtr<FJsonObject> Root;
+    if(!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json),Root) || !Root.IsValid())return false;
+    FOdysseyFaceFrame Frame;FString Format;double Version=0;FGuid Id;
+    const TSharedPtr<FJsonObject>* Values=nullptr;
+    if(!Root->TryGetStringField(TEXT("Format"),Format) || Format!=TEXT("odyssey.face-frame") || !Root->TryGetNumberField(TEXT("Version"),Version) || Version!=1 ||
+        !Root->TryGetStringField(TEXT("Session"),Frame.Session) || !FGuid::ParseExact(Frame.Session,EGuidFormats::Digits,Id) ||
+        !Root->TryGetNumberField(TEXT("Sequence"),Frame.Sequence) || !FMath::IsFinite(Frame.Sequence) || Frame.Sequence<0 || Frame.Sequence>9007199254740991.0 || Frame.Sequence!=FMath::FloorToDouble(Frame.Sequence) ||
+        !Root->TryGetNumberField(TEXT("Seconds"),Frame.Seconds) || !FMath::IsFinite(Frame.Seconds) || Frame.Seconds<0 || Frame.Seconds>86400 ||
+        !Root->TryGetBoolField(TEXT("Active"),Frame.Active) || !Root->TryGetObjectField(TEXT("Curves"),Values) || (*Values)->Values.Num()>512)return false;
+    for(const auto& Pair:(*Values)->Values)
+    {
+        double Value=0;
+        if(Pair.Key.Len()>128 || !Pair.Key.StartsWith(TEXT("CTRL_expressions_")) || !Pair.Value->TryGetNumber(Value) || !FMath::IsFinite(Value) || Value<0 || Value>1)return false;
+        Frame.Curves.Add(FName(*Pair.Key),static_cast<float>(Value));
+    }
+    Out=MoveTemp(Frame);return true;
+}

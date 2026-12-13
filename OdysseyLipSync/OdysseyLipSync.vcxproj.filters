@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Application" />
+    <Filter Include="Audio" />
+    <Filter Include="Interoperability" />
+    <Filter Include="Providers" />
+    <Filter Include="Forms" />
+    <Filter Include="Controls" />
+    <Filter Include="Rendering" />
+    <Filter Include="Documentation" />
+    <Filter Include="Tests" />
+    <Filter Include="Source Files" />
+    <Filter Include="Header Files" />
+    <Filter Include="Resource Files" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Application\DocumentSession.h"><Filter>Application</Filter></ClInclude>
+    <ClInclude Include="Audio\NativeMp3Decoder.h"><Filter>Audio</Filter></ClInclude>
+    <ClInclude Include="Interoperability\AudioImporter.h"><Filter>Interoperability</Filter></ClInclude>
+    <ClCompile Include="Audio\NativeMp3Decoder.cpp"><Filter>Audio</Filter></ClCompile>
+    <ClCompile Include="Interoperability\AudioImporter.cpp"><Filter>Interoperability</Filter></ClCompile>
+    <ClInclude Include="Controls\TimelineControl.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Forms\MainForm.h"><Filter>Forms</Filter></ClInclude>
+    <ClInclude Include="Forms\AudioMatchForm.h"><Filter>Forms</Filter></ClInclude>
+    <ClCompile Include="Forms\AudioMatchForm.cpp"><Filter>Forms</Filter></ClCompile>
+    <ClInclude Include="Forms\RecordingPreviewForm.h"><Filter>Forms</Filter></ClInclude>
+    <ClCompile Include="Forms\RecordingPreviewForm.cpp"><Filter>Forms</Filter></ClCompile>
+    <ClInclude Include="Forms\UpperFaceEditorForm.h"><Filter>Forms</Filter></ClInclude>
+    <ClInclude Include="Forms\MetaHumanPreviewForm.h"><Filter>Forms</Filter></ClInclude>
+    <ClCompile Include="Forms\MetaHumanPreviewForm.cpp"><Filter>Forms</Filter></ClCompile>
+    <ClInclude Include="Unreal\FacePreviewBridge.h"><Filter>Interoperability</Filter></ClInclude>
+    <ClCompile Include="Unreal\FacePreviewBridge.cpp"><Filter>Interoperability</Filter></ClCompile>
+    <ClCompile Include="Forms\UpperFaceEditorForm.cpp"><Filter>Forms</Filter></ClCompile>
+    <ClInclude Include="Rendering\MetaHumanSchematicPose.h"><Filter>Rendering</Filter></ClInclude>
+    <ClCompile Include="Rendering\MetaHumanSchematicPose.cpp"><Filter>Rendering</Filter></ClCompile>
+    <None Include="Providers\recognize_words.py"><Filter>Providers</Filter></None>
+    <None Include="Providers\Setup-SpeechProvider.ps1"><Filter>Providers</Filter></None>
+    <None Include="Providers\requirements.lock.txt"><Filter>Providers</Filter></None>
+    <None Include="Providers\DEPENDENCIES.md"><Filter>Providers</Filter></None>
+    <None Include="Tests\Fixtures\README.md"><Filter>Tests</Filter></None>
+    <None Include="Tests\Fixtures\mono-cbr.mp3"><Filter>Tests</Filter></None>
+    <None Include="Tests\Fixtures\stereo-vbr.mp3"><Filter>Tests</Filter></None>
+    <ClInclude Include="Forms\ScreenplayForm.h"><Filter>Forms</Filter></ClInclude>
+    <ClInclude Include="Forms\DiagnosticsForm.h"><Filter>Forms</Filter></ClInclude>
+    <ClInclude Include="Controls\AnimationGraphControl.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\FacialPreviewControl.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Forms\PhonemeEditorForm.h"><Filter>Forms</Filter></ClInclude>
+    <ClInclude Include="framework.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="OdysseyLipSync.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="Resource.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="targetver.h"><Filter>Header Files</Filter></ClInclude>
+    <ClCompile Include="Controls\AnimationGraphControl.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Controls\FacialPreviewControl.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Forms\PhonemeEditorForm.cpp"><Filter>Forms</Filter></ClCompile>
+    <ClCompile Include="OdysseyLipSync.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="Application\DocumentSession.cpp"><Filter>Application</Filter></ClCompile>
+    <ClCompile Include="Controls\TimelineControl.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Forms\MainForm.cpp"><Filter>Forms</Filter></ClCompile>
+    <ClCompile Include="Forms\ScreenplayForm.cpp"><Filter>Forms</Filter></ClCompile>
+    <ResourceCompile Include="OdysseyLipSync.rc"><Filter>Resource Files</Filter></ResourceCompile>
+    <Image Include="OdysseyLipSync.ico"><Filter>Resource Files</Filter></Image>
+    <Image Include="small.ico"><Filter>Resource Files</Filter></Image>
+    <None Include="App.config"><Filter>Documentation</Filter></None>
+    <None Include="README.md"><Filter>Documentation</Filter></None>
+    <None Include="Documentation\RESOURCE_FORMATS.md"><Filter>Documentation</Filter></None>
+    <None Include="Documentation\METAHUMAN_UPPER_FACE.md"><Filter>Documentation</Filter></None>
+    <None Include="Tests\Verify-MetaHumanMap.ps1"><Filter>Tests</Filter></None>
+    <None Include="Documentation\DEVELOPMENT_LOG.md"><Filter>Documentation</Filter></None>
+    <None Include="Tests\DialogueRegressionTests.cs"><Filter>Tests</Filter></None>
+    <None Include="Tests\Run-Tests.ps1"><Filter>Tests</Filter></None>
+  </ItemGroup>
+</Project>

@@ -1,0 +1,91 @@
+// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using System.Web.Script.Serialization;
+using Odyssey.Classes.Systems.Dialogue.Script;
+
+namespace Odyssey.Classes.Systems.Dialogue.Serialization
+{
+    /// <summary>Bounded, typed JSON project IO. No runtime type resolver or object deserialization is used.</summary>
+    public static class DialogueProjectSerializer
+    {
+        private const int MaximumLength = 16000000;
+        /// <summary>Validates and encodes a project as version-one JSON.</summary>
+        public static string Serialize(DialogueProject project) { Validate(project); return Codec().Serialize(project); }
+        /// <summary>Decodes a bounded project, rejecting unsupported schemas and invalid references.</summary>
+        public static DialogueProject Deserialize(string json)
+        {
+            if (json == null || json.Length > MaximumLength) throw new FormatException("Invalid project size.");
+            var codec = Codec();
+            // Constructors have defaults; require a real envelope instead of accepting an empty object.
+            var envelope = codec.DeserializeObject(json) as Dictionary<string, object>;
+            if (envelope == null || !envelope.ContainsKey("Format") || !envelope.ContainsKey("Version") || !envelope.ContainsKey("Id") || !envelope.ContainsKey("Lines"))
+                throw new FormatException("Missing project envelope.");
+            var lineObjects = envelope["Lines"] as object[];
+            if (lineObjects == null) throw new FormatException("Dialogue lines must be an array.");
+            foreach (object item in lineObjects)
+            {
+                var fields = item as Dictionary<string,object>;
+                if (fields == null || !fields.ContainsKey("Id")) throw new FormatException("Dialogue identifier is required.");
+            }
+            var project = codec.Deserialize<DialogueProject>(json); Validate(project); return project;
+        }
+        /// <summary>Loads a bounded UTF-8 JSON resource.</summary>
+        public static DialogueProject Load(string path)
+        {
+            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                if (stream.Length > MaximumLength) throw new FormatException("Project exceeds 16 MB.");
+                using (var reader = new StreamReader(stream, new UTF8Encoding(false, true), true)) return Deserialize(reader.ReadToEnd());
+            }
+        }
+        /// <summary>Atomically saves a validated resource, retaining the previous file as .bak.</summary>
+        public static void Save(DialogueProject project, string path) { WriteAtomic(path, Serialize(project)); }
+        /// <summary>Writes UTF-8 using a same-directory temporary file and atomic replacement.</summary>
+        public static void WriteAtomic(string path, string text)
+        {
+            path = Path.GetFullPath(path); string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                using (var writer = new StreamWriter(stream, new UTF8Encoding(false))) { writer.Write(text); writer.Flush(); stream.Flush(true); }
+                if (File.Exists(path)) File.Replace(temporary, path, path + ".bak"); else File.Move(temporary, path);
+            }
+            finally { if (File.Exists(temporary)) File.Delete(temporary); }
+        }
+        /// <summary>Checks identities, references, relative paths, numerical ranges and schema version.</summary>
+        public static void Validate(DialogueProject project)
+        {
+            Guid id;
+            if (project == null || project.Format != "odlg" || project.Version != 1) throw new FormatException("Unsupported dialogue project format/version.");
+            if (!Guid.TryParseExact(project.Id, "D", out id) || project.Name == null || project.Screenplay == null || project.Lines == null || project.Lines.Count > 100000)
+                throw new FormatException("Invalid project metadata or line count.");
+            if (Array.IndexOf(new[] { 24, 25, 30, 48, 50, 60, 120 }, project.FramesPerSecond) < 0) throw new FormatException("Unsupported frame rate.");
+            if(project.Rig!=null)project.Rig.Validate();
+            if(!Finite(project.WordsPerMinute) || project.WordsPerMinute<40 || project.WordsPerMinute>400)throw new FormatException("Speaking rate must be between 40 and 400 words per minute.");
+            var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var line in project.Lines)
+            {
+                if (line == null || !Guid.TryParseExact(line.Id, "D", out id) || !ids.Add(line.Id)) throw new FormatException("Invalid or duplicate dialogue identifier.");
+                if (line.Text == null || line.Character == null || line.Chapter == null || line.Scene == null || line.Language == null || line.Emotion == null || line.Direction == null || line.StageDirections == null || line.BranchContext == null || line.Takes == null || line.Branches == null)
+                    throw new FormatException("Null dialogue field.");
+                if (!Enum.IsDefined(typeof(DialogueStatus), line.Status) || !Finite(line.Intensity) || line.Intensity < 0 || line.Intensity > 1 || !Finite(line.PauseSeconds) || line.PauseSeconds < 0 || line.PauseSeconds > 3600)
+                    throw new FormatException("Invalid dialogue status, intensity or pause.");
+                ValidatePath(line.AudioPath); foreach (var take in line.Takes) ValidatePath(take);
+                if (line.Phonemes != null) { line.Phonemes.Validate(); if (line.Phonemes.DialogueId != line.Id) throw new FormatException("Phoneme owner does not match dialogue."); }
+                if (line.Animation != null) { line.Animation.Validate(); if (line.Animation.DialogueId != line.Id) throw new FormatException("Animation owner does not match dialogue."); }
+            }
+            foreach (var line in project.Lines) foreach (var next in line.Branches) if (next == null || !ids.Contains(next)) throw new FormatException("Dangling dialogue branch.");
+        }
+        /// <summary>Rejects rooted or parent-traversing resource paths.</summary>
+        public static void ValidatePath(string path)
+        {
+            if (path == null || Path.IsPathRooted(path) || path.IndexOf(':') >= 0 || path.IndexOfAny(Path.GetInvalidPathChars()) >= 0) throw new FormatException("Resource paths must be relative.");
+            foreach (var part in path.Replace('\\', '/').Split('/')) if (part == "..") throw new FormatException("Resource paths may not escape the project.");
+        }
+        private static bool Finite(double value) { return !Double.IsNaN(value) && !Double.IsInfinity(value); }
+        private static JavaScriptSerializer Codec() { return new JavaScriptSerializer { MaxJsonLength = MaximumLength, RecursionLimit = 64 }; }
+    }
+}

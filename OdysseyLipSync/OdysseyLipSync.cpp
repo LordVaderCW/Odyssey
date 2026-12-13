@@ -1,0 +1,81 @@
+#include "Forms/MainForm.h"
+// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
+using namespace System;
+using namespace System::Windows::Forms;
+
+/// <summary>STA entry point for the C++/CLI desktop host.</summary>
+[STAThreadAttribute]
+int main(array<String^>^ arguments)
+{
+    Application::EnableVisualStyles();
+    Application::SetCompatibleTextRenderingDefault(false);
+    Type^ sdkType = Odyssey::Classes::Systems::SoundSystem::Playback::WindowsAudioPlaybackBackend::typeid;
+    if (arguments->Length > 0 && arguments[0] == "--interop-test")
+    {
+        auto backend = gcnew Odyssey::Classes::Systems::SoundSystem::Playback::WindowsAudioPlaybackBackend();
+        backend->Initialize();
+        bool initialized = backend->IsInitialized;
+        delete backend;
+        return initialized && sdkType->Assembly->GetName()->Name == "Odyssey" ? 0 : 1;
+    }
+    try
+    {
+        if (arguments->Length == 4 && arguments[0] == "--match-transcript")
+        {
+            auto project = Odyssey::Classes::Systems::Dialogue::Serialization::DialogueProjectSerializer::Load(arguments[2]);
+            auto words = Odyssey::Classes::Systems::Dialogue::Alignment::WordRecognitionResult::FromJson(System::IO::File::ReadAllText(arguments[3]));
+            auto report = Odyssey::Classes::Systems::Dialogue::Alignment::DialogueAudioMatcher::Match(project->Lines, words, System::Threading::CancellationToken::None);
+            System::IO::File::WriteAllText(arguments[1], report->ToJson()); return 0;
+        }
+        if (arguments->Length == 3 && arguments[0] == "--inspect-screenplay")
+        {
+            auto project = gcnew Odyssey::Classes::Systems::Dialogue::Script::DialogueProject();
+            project->Name = System::IO::Path::GetFileNameWithoutExtension(arguments[2]);
+            project->Screenplay = Odyssey::Classes::Systems::Dialogue::Script::ScreenplayDocumentImporter::Load(arguments[2]);
+            project->Lines = Odyssey::Classes::Systems::Dialogue::Script::ScreenplayParser::Parse(project->Screenplay, nullptr);
+            Odyssey::Classes::Systems::Dialogue::Serialization::DialogueProjectSerializer::Save(project, arguments[1]);
+            return 0;
+        }
+        // Mixed-mode EXEs cannot be loaded by a separate managed executable. Run the
+        // separately compiled regression harness in this host only on explicit request.
+        if (arguments->Length == 3 && arguments[0] == "--run-regressions")
+        {
+            auto report = gcnew System::IO::StringWriter();
+            System::IO::TextWriter^ originalOutput = Console::Out;
+            System::IO::TextWriter^ originalError = Console::Error;
+            try
+            {
+                Console::SetOut(report); Console::SetError(report);
+                auto assembly = System::Reflection::Assembly::LoadFrom(System::IO::Path::Combine(System::IO::Path::GetDirectoryName(arguments[1]), "OdysseyLipSync.RegressionTests.exe"));
+                auto inputs = gcnew array<String^>{System::IO::Path::GetDirectoryName(arguments[1]), arguments[2]};
+                int result = safe_cast<int>(assembly->EntryPoint->Invoke(nullptr, gcnew array<Object^>{inputs}));
+                System::IO::File::WriteAllText(arguments[1], report->ToString());
+                return result;
+            }
+            finally { Console::SetOut(originalOutput); Console::SetError(originalError); delete report; }
+        }
+        auto window = gcnew OdysseyLipSync::Forms::MainForm();
+        try
+        {
+            if (arguments->Length == 4 && arguments[0] == "--verify-matching") System::IO::File::WriteAllText(arguments[1], window->VerifyMatching(arguments[2], arguments[3])->ToJson());
+            else if (arguments->Length > 0 && arguments[0] == "--verify-layout") window->VerifyLayout(arguments->Length > 1 ? System::IO::Path::GetDirectoryName(arguments[1]) : AppDomain::CurrentDomain->BaseDirectory);
+            else
+            {
+                if (arguments->Length == 4 && arguments[0] == "--present-recording") window->PresentRecording(arguments[1],arguments[2],arguments[3]);
+                else if(arguments->Length==2 && arguments[0]=="--preview-expressions") window->PresentExpressions(arguments[1]);
+                else if(arguments->Length==2 && arguments[0]=="--open-editors") window->PresentEditors(arguments[1]);
+                else if(arguments->Length==2 && arguments[0]=="--preview-metahuman") window->PresentMetaHuman(arguments[1]);
+                else if (arguments->Length > 0) throw gcnew ArgumentException("Unknown command or argument count.");
+                Application::Run(window);
+            }
+        }
+        finally { delete window; }
+        return 0;
+    }
+    catch (Exception^ error)
+    {
+        if (arguments->Length > 1 && (arguments[0] == "--verify-layout" || arguments[0] == "--verify-matching" || arguments[0] == "--run-regressions" || arguments[0] == "--inspect-screenplay" || arguments[0] == "--match-transcript")) System::IO::File::WriteAllText(arguments[1], error->ToString());
+        else MessageBox::Show(error->ToString(), "OdysseyLipSync startup failure");
+        return 1;
+    }
+}

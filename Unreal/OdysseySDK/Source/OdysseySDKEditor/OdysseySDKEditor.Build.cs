@@ -18,7 +18,7 @@ public class OdysseySDKEditor : ModuleRules
         PrivateDependencyModuleNames.AddRange(new[] {
             "Core", "CoreUObject", "Engine", "OdysseySDK", "Slate", "SlateCore",
             "UnrealEd", "ToolMenus", "AssetTools", "Settings", "Projects", "DesktopPlatform",
-            "ContentBrowser", "ContentBrowserData", "Json", "InputCore", "AssetRegistry", "InterchangeCore", "InterchangeEngine", "InterchangePipelines"
+            "ContentBrowser", "ContentBrowserData", "Json", "InputCore", "AssetRegistry", "InterchangeCore", "InterchangeEngine", "InterchangePipelines", "RigLogicModule"
         });
     }
 }

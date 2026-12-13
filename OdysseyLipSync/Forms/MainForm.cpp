@@ -1,0 +1,765 @@
+#include "MainForm.h"
+#include "DiagnosticsForm.h"
+#include "PhonemeEditorForm.h"
+#include "../Interoperability/AudioImporter.h"
+#include "AudioMatchForm.h"
+#include "RecordingPreviewForm.h"
+#include "UpperFaceEditorForm.h"
+#include "../Rendering/MetaHumanSchematicPose.h"
+using namespace System::IO;
+using namespace System::Drawing;
+using namespace Odyssey::Classes::Systems::Dialogue::Script;
+using namespace Odyssey::Classes::Systems::Dialogue::Serialization;
+using namespace Odyssey::Classes::Systems::Dialogue::Audio;
+using namespace Odyssey::Classes::Systems::Dialogue::Providers;
+using namespace Odyssey::Classes::Systems::Dialogue::Animation;
+namespace OdysseyLipSync { namespace Forms {
+    namespace {
+        TabPage^ Page(TabControl^ tabs, String^ title, Control^ content)
+        {
+            TabPage^ page = gcnew TabPage(title); page->Padding = Padding(3); content->Dock = DockStyle::Fill;
+            page->Controls->Add(content); tabs->TabPages->Add(page); return page;
+        }
+        SplitContainer^ Split(Orientation orientation, int width, int height, int distance)
+        {
+            auto split = gcnew SplitContainer(); split->Size = Drawing::Size(width, height); split->Orientation = orientation;
+            split->SplitterDistance = distance; split->Dock = DockStyle::Fill; split->SplitterWidth = 5; return split;
+        }
+        TextBox^ ReportBox() { auto box = gcnew TextBox(); box->Multiline = true; box->ReadOnly = true; box->ScrollBars = ScrollBars::Both; box->WordWrap = false; return box; }
+    }
+    MainForm::MainForm()
+    {
+        session_ = gcnew Application::DocumentSession();
+        Text = "OdysseyLipSync"; Name = "OdysseyLipSyncMainForm"; Size = Drawing::Size(1280, 720); MinimumSize = Drawing::Size(1024, 640);
+        StartPosition = FormStartPosition::CenterScreen; AutoScaleMode = System::Windows::Forms::AutoScaleMode::Dpi;
+        SuspendLayout(); BuildWorkspace(); BuildMenus();
+        status_ = gcnew StatusStrip(); statusText_ = gcnew ToolStripStatusLabel("Ready"); statusText_->Spring = true; statusText_->TextAlign = ContentAlignment::MiddleLeft;
+        progress_ = gcnew ToolStripProgressBar(); progress_->Visible = false; status_->Items->Add(statusText_); status_->Items->Add(progress_);
+        Controls->Add(status_); Controls->Add(toolbar_); Controls->Add(menu_); MainMenuStrip = menu_; ResumeLayout(true);
+        timer_ = gcnew Timer(); timer_->Interval = 16; timer_->Tick += gcnew EventHandler(this, &MainForm::Tick); timer_->Start();
+        worker_ = gcnew BackgroundWorker(); worker_->WorkerSupportsCancellation = true; worker_->WorkerReportsProgress = true;
+        worker_->DoWork += gcnew DoWorkEventHandler(this, &MainForm::LoadAudio); worker_->RunWorkerCompleted += gcnew RunWorkerCompletedEventHandler(this, &MainForm::AudioLoaded);
+        worker_->ProgressChanged += gcnew ProgressChangedEventHandler(this, &MainForm::ProcessingProgress);
+        session_->Changed += gcnew EventHandler(this, &MainForm::RefreshDocument); session_->PositionChanged += gcnew EventHandler(this, &MainForm::RefreshPosition);
+        FormClosing += gcnew FormClosingEventHandler(this, &MainForm::Closing); ResetLayout(); RefreshDocument(this, EventArgs::Empty);
+        Log("C++/CLI host connected directly to Odyssey.dll. Acoustic word matching uses the optional local speech worker.");
+    }
+    void MainForm::PresentRecording(String^ screenplayPath, String^ audioPath, String^ outputDirectory)
+    {
+        presentationScript_ = Path::GetFullPath(screenplayPath); presentationAudio_ = Path::GetFullPath(audioPath);
+        presentationDirectory_ = Path::GetFullPath(outputDirectory);
+        if (!File::Exists(presentationScript_) || !File::Exists(presentationAudio_)) throw gcnew FileNotFoundException("The screenplay and recording must exist.");
+        if (Directory::Exists(presentationDirectory_) && Directory::GetFileSystemEntries(presentationDirectory_)->Length != 0)
+            throw gcnew IOException("Use an empty output directory for a new recording presentation.");
+        Directory::CreateDirectory(presentationDirectory_);
+        Shown += gcnew EventHandler(this, &MainForm::BeginPresentation);
+    }
+    void MainForm::BeginPresentation(Object^, EventArgs^)
+    {
+        if (expressionProject_ != nullptr)
+        {
+            session_->Open(expressionProject_); if(session_->Project->Lines->Count==0) throw gcnew InvalidOperationException("The project has no dialogue.");
+            session_->SelectLine(0); if(session_->SelectedLine->AudioPath->Length==0) { expressionProject_=nullptr; if(presentBothEditors_) Execute("recordingPerformance"); Execute("upperFace"); if(launchMetaHuman_) {Execute("metaHumanPreview");metaHumanWindow_->LaunchPreview();} return; }
+            StartAudioLoad(Path::Combine(Path::GetDirectoryName(expressionProject_),session_->SelectedLine->AudioPath),false); return;
+        }
+        Log("Command workflow: import manuscript, extract dialogue, recognise recording, match screenplay, generate estimated articulation, play preview.");
+        StartScreenplayImport(presentationScript_);
+    }
+    void MainForm::PresentExpressions(String^ projectPath)
+    {
+        expressionProject_=Path::GetFullPath(projectPath);
+        Shown+=gcnew EventHandler(this,&MainForm::BeginPresentation);
+    }
+    void MainForm::PresentEditors(String^ projectPath) { presentBothEditors_=true; PresentExpressions(projectPath); }
+    void MainForm::PresentMetaHuman(String^ projectPath) { launchMetaHuman_=true; PresentExpressions(projectPath); }
+    MainForm::~MainForm()
+    {
+        delete timer_; delete worker_; delete speechCancellation_;
+        // Dispose views while their shared session is still alive.
+        for each (Form^ owned in OwnedForms) delete owned;
+        while (Controls->Count > 0) delete Controls[0];
+        session_->Changed -= gcnew EventHandler(this, &MainForm::RefreshDocument);
+        session_->PositionChanged -= gcnew EventHandler(this, &MainForm::RefreshPosition); delete session_;
+    }
+    ToolStripMenuItem^ MainForm::Menu(String^ text) { auto item = gcnew ToolStripMenuItem(text); menu_->Items->Add(item); return item; }
+    void MainForm::Item(ToolStripMenuItem^ parent, String^ text, String^ command, Keys shortcut, bool enabled)
+    {
+        auto item = gcnew ToolStripMenuItem(text); item->Tag = command; item->ShortcutKeys = shortcut; item->Enabled = enabled;
+        item->Click += gcnew EventHandler(this, &MainForm::Command); parent->DropDownItems->Add(item);
+        if (!enabled) item->ToolTipText = "Not implemented in this development stage.";
+    }
+    void MainForm::Button(String^ text, String^ command)
+    {
+        auto button = gcnew ToolStripButton(text); button->Tag = command; button->DisplayStyle = ToolStripItemDisplayStyle::Text;
+        button->Click += gcnew EventHandler(this, &MainForm::Command); toolbar_->Items->Add(button);
+    }
+    void MainForm::BuildMenus()
+    {
+        menu_ = gcnew MenuStrip(); toolbar_ = gcnew ToolStrip(); toolbar_->GripStyle = ToolStripGripStyle::Hidden;
+        auto file = Menu("&File"); Item(file, "&New project", "new", Keys::Control | Keys::N, true); Item(file, "&Open project…", "open", Keys::Control | Keys::O, true);
+        Item(file, "&Save", "save", Keys::Control | Keys::S, true); Item(file, "Save &as…", "saveAs", Keys::Control | Keys::Shift | Keys::S, true);
+        Item(file, "Import screenplay…", "importScript", Keys::None, true); Item(file, "Export dialogue CSV…", "exportCsv", Keys::None, true); Item(file, "Exit", "exit", Keys::Alt | Keys::F4, true);
+        auto edit = Menu("&Edit"); Item(edit, "Undo project edit", "undo", Keys::Control | Keys::Alt | Keys::Z, true); Item(edit, "Redo project edit", "redo", Keys::Control | Keys::Alt | Keys::Y, true);
+        Item(edit, "Find dialogue", "find", Keys::Control | Keys::F, true);
+        auto view = Menu("&View"); Item(view, "Project explorers", "explorers", Keys::None, true); Item(view, "Properties inspector", "properties", Keys::F4, true); Item(view, "Output / errors", "output", Keys::None, true); Item(view, "Diagnostics", "diagnostics", Keys::None, true);
+        auto project = Menu("&Project"); Item(project, "Project properties", "projectProperties", Keys::None, true); Item(project, "Validate project", "validate", Keys::F7, true);
+        auto script = Menu("&Screenplay"); Item(script, "Extract dialogue", "extract", Keys::Control | Keys::E, true); Item(script, "Write identity tags into screenplay", "tag", Keys::None, true);
+        Item(script, "Add dialogue line", "addLine", Keys::Control | Keys::L, true); Item(script, "Delete selected dialogue", "deleteLine", Keys::None, true); Item(script, "Open independent screenplay editor", "scriptWindow", Keys::None, true);
+        auto audio = Menu("&Audio"); Item(audio, "Open audio…", "openAudio", Keys::Control | Keys::Shift | Keys::O, true); Item(audio, "Associate audio with selected dialogue…", "associateAudio", Keys::None, true);
+        Item(audio, "Load selected recording", "loadRecording", Keys::None, true); Item(audio, "Audio editor window", "audioWindow", Keys::None, true); Item(audio, "Play / pause", "play", Keys::F5, true); Item(audio, "Stop", "stop", Keys::Shift | Keys::F5, true);
+        Item(audio, "Analyse clip", "analyse", Keys::None, true); Item(audio, "Cancel loading", "cancel", Keys::Control | Keys::Shift | Keys::C, true);
+        Item(audio, "Match recording to screenplay…", "matchAudio", Keys::None, true);
+        auto phonetics = Menu("&Phonetics"); Item(phonetics, "Import timed phonemes…", "importPhonemes", Keys::None, true); Item(phonetics, "Export timed phonemes…", "exportPhonemes", Keys::None, true);
+        Item(phonetics, "Edit phoneme timings…", "editPhonemes", Keys::None, true);
+        Item(phonetics, "Phoneme recognition (not implemented)", "recognize", Keys::None, false); Item(phonetics, "Forced alignment (not implemented)", "align", Keys::None, false);
+        auto animation = Menu("A&nimation"); Item(animation, "Previous frame", "previous", Keys::None, true); Item(animation, "Next frame", "next", Keys::None, true); Item(animation, "Return to start", "start", Keys::None, true);
+        Item(animation, "Estimate selected dialogue animation", "generate", Keys::Control | Keys::G, true);
+        Item(animation, "Estimate all dialogue animations", "generateAll", Keys::None, true);
+        Item(animation, "Generate from imported phonemes", "generateAligned", Keys::None, true);
+        Item(animation, "Export animation…", "exportAnimation", Keys::None, true);
+        Item(animation, "Blend dialogue expression", "expression", Keys::None, true);
+        Item(animation, "MetaHuman eyes and eyebrows…", "upperFace", Keys::Control | Keys::Shift | Keys::E, true);
+        auto characters = Menu("&Characters"); Item(characters, "Character explorer", "characters", Keys::None, true); Item(characters, "Import rig profile…", "importRig", Keys::None, true);
+        Item(characters, "Export rig profile…", "exportRig", Keys::None, true); Item(characters, "Test rig at playhead", "testRig", Keys::None, true);
+        auto unreal = Menu("&Unreal Engine"); Item(unreal, "Integration diagnostics", "diagnostics", Keys::None, true); Item(unreal, "Animation asset export (not implemented)", "unrealExport", Keys::None, false);
+        Item(unreal,"MetaHuman shaded / topology preview…","metaHumanPreview",Keys::Control | Keys::Shift | Keys::M,true);
+        auto tools = Menu("&Tools"); Item(tools, "Project validation", "validate", Keys::None, true); Item(tools, "Application diagnostics", "diagnostics", Keys::None, true);
+        auto window = Menu("&Window"); Item(window, "Reset layout", "resetLayout", Keys::None, true); Item(window, "Close editor windows", "closeWindows", Keys::None, true);
+        Item(window, "Recording performance", "recordingPerformance", Keys::Control | Keys::Shift | Keys::R, true);
+        Item(window, "MetaHuman eyes and eyebrows", "upperFace", Keys::None, true);
+        Item(window,"MetaHuman head preview","metaHumanPreview",Keys::None,true);
+        auto help = Menu("&Help"); Item(help, "Workflow help", "help", Keys::F1, true); Item(help, "About OdysseyLipSync", "about", Keys::None, true);
+        Button("New", "new"); Button("Open", "open"); Button("Save", "save"); toolbar_->Items->Add(gcnew ToolStripSeparator());
+        Button("Extract dialogue", "extract"); Button("Open audio", "openAudio"); Button("Play / Pause", "play"); Button("Stop", "stop"); Button("− Frame", "previous"); Button("+ Frame", "next");
+        toolbar_->Items->Add(gcnew ToolStripSeparator());
+        Button("Recording performance", "recordingPerformance"); Button("Eyes && eyebrows", "upperFace");
+        Button("MetaHuman head", "metaHumanPreview");
+    }
+    void MainForm::BuildWorkspace()
+    {
+        outer_ = Split(Orientation::Vertical, 1264, 610, 240); outer_->Panel1MinSize = 180; outer_->Panel2MinSize = 650;
+        outer_->FixedPanel = FixedPanel::Panel1; Controls->Add(outer_);
+        explorers_ = gcnew TabControl(); explorers_->Multiline = true; explorers_->Dock = DockStyle::Fill;
+        projectTree_ = gcnew TreeView(); sceneTree_ = gcnew TreeView(); characterTree_ = gcnew TreeView();
+        Page(explorers_, "Project", projectTree_); Page(explorers_, "Screenplay", sceneTree_); Page(explorers_, "Characters", characterTree_);
+        dialogueList_ = gcnew ListView(); dialogueList_->View = View::Details; dialogueList_->FullRowSelect = true; dialogueList_->MultiSelect = false; dialogueList_->HideSelection = false;
+        dialogueList_->Columns->Add("Character", 85); dialogueList_->Columns->Add("Dialogue", 220); dialogueList_->Columns->Add("Status", 80);
+        dialogueList_->SelectedIndexChanged += gcnew EventHandler(this, &MainForm::SelectionChanged);
+        Page(explorers_, "Dialogue", dialogueList_); outer_->Panel1->Controls->Add(explorers_);
+        filter_ = gcnew TextBox(); filter_->Dock = DockStyle::Top; filter_->AccessibleName = "Filter dialogue"; filter_->TextChanged += gcnew EventHandler(this, &MainForm::FilterChanged);
+        outer_->Panel1->Controls->Add(filter_);
+        bottom_ = Split(Orientation::Horizontal, 1000, 610, 450); bottom_->Panel1MinSize = 260; bottom_->Panel2MinSize = 90; outer_->Panel2->Controls->Add(bottom_);
+        inspectorSplit_ = Split(Orientation::Vertical, 1000, 450, 740); inspectorSplit_->Panel1MinSize = 380; inspectorSplit_->Panel2MinSize = 200; inspectorSplit_->FixedPanel = FixedPanel::Panel2;
+        bottom_->Panel1->Controls->Add(inspectorSplit_);
+        workspace_ = gcnew TabControl(); workspace_->Dock = DockStyle::Fill; inspectorSplit_->Panel1->Controls->Add(workspace_);
+        screenplay_ = gcnew RichTextBox(); screenplay_->AcceptsTab = true; screenplay_->DetectUrls = false; screenplay_->WordWrap = false;
+        screenplay_->Leave += gcnew EventHandler(this, &MainForm::ScreenplayLeave);
+        Page(workspace_, "Screenplay", screenplay_);
+        waveform_ = gcnew OdysseyLipSync::Controls::TimelineControl(session_, "Waveform — Ctrl+wheel zoom; wheel scroll; Shift+drag select", true); Page(workspace_, "Audio", waveform_);
+        auto timeline = gcnew TableLayoutPanel(); timeline->RowCount = 2; timeline->ColumnCount = 1;
+        timeline->RowStyles->Add(gcnew RowStyle(SizeType::Percent, 50)); timeline->RowStyles->Add(gcnew RowStyle(SizeType::Percent, 50));
+        timeline->Controls->Add(gcnew OdysseyLipSync::Controls::TimelineControl(session_, "Phonemes", false), 0, 0); timeline->Controls->Add(gcnew OdysseyLipSync::Controls::TimelineControl(session_, "Visemes", false), 0, 1);
+        Page(workspace_, "Phonemes / visemes", timeline); Page(workspace_, "Animation graph", gcnew OdysseyLipSync::Controls::AnimationGraphControl(session_));
+        auto right = Split(Orientation::Horizontal, 240, 450, 150); right->Panel1MinSize = 90; right->Panel2MinSize = 120; inspectorSplit_->Panel2->Controls->Add(right);
+        preview_ = gcnew OdysseyLipSync::Controls::FacialPreviewControl(session_);
+        right->Panel1->Controls->Add(preview_); properties_ = gcnew PropertyGrid(); properties_->Dock = DockStyle::Fill; right->Panel2->Controls->Add(properties_);
+        properties_->PropertyValueChanged += gcnew PropertyValueChangedEventHandler(this, &MainForm::PropertiesChanged);
+        reports_ = gcnew TabControl(); reports_->Dock = DockStyle::Fill; bottom_->Panel2->Controls->Add(reports_);
+        output_ = ReportBox(); Page(reports_, "Output", output_); errors_ = gcnew ListView(); errors_->View = View::Details; errors_->Columns->Add("Error", 800); Page(reports_, "Error list", errors_);
+        diagnostics_ = ReportBox(); Page(reports_, "Diagnostics", diagnostics_);
+    }
+    void MainForm::Command(Object^ sender, EventArgs^)
+    {
+        try { Execute(safe_cast<String^>(safe_cast<ToolStripItem^>(sender)->Tag)); }
+        catch (Exception^ error) { Report(error); }
+    }
+    void MainForm::Execute(String^ command)
+    {
+        if (worker_->IsBusy && command != "cancel" && command != "diagnostics") throw gcnew InvalidOperationException("Wait for audio loading or cancel it before starting another command.");
+        if (command == "new") { if (ConfirmSave()) { if (screenplayWindow_ != nullptr && !screenplayWindow_->IsDisposed) { screenplayWindow_->Close(); if (!screenplayWindow_->IsDisposed) return; } session_->NewProject(); } }
+        else if (command == "open")
+        {
+            if (!ConfirmSave()) return;
+            OpenFileDialog^ dialog = gcnew OpenFileDialog();
+            try { dialog->Filter = "Odyssey dialogue project|*.odlg"; if (dialog->ShowDialog(this) == System::Windows::Forms::DialogResult::OK) { if (screenplayWindow_ != nullptr && !screenplayWindow_->IsDisposed) { screenplayWindow_->Close(); if (!screenplayWindow_->IsDisposed) return; } session_->Open(dialog->FileName); } }
+            finally { delete dialog; }
+        }
+        else if (command == "save" || command == "saveAs") Save(command == "saveAs");
+        else if (command == "exit") Close();
+        else if (command == "importScript")
+        {
+            OpenFileDialog^ dialog = gcnew OpenFileDialog();
+            try { dialog->Filter = "Supported screenplays|*.docx;*.txt;*.fountain|Word document (*.docx)|*.docx|Text / Fountain|*.txt;*.fountain"; if (dialog->ShowDialog(this) == System::Windows::Forms::DialogResult::OK) { ApplyScreenplay(); StartScreenplayImport(dialog->FileName); } }
+            finally { delete dialog; }
+        }
+        else if (command == "extract") { ApplyScreenplay(); session_->ExtractDialogue(); explorers_->SelectedIndex = 3; Log(String::Format("Extracted {0} dialogue lines. Adopt identity tags before revising spoken text.", session_->Project->Lines->Count)); }
+        else if (command == "tag") { ApplyScreenplay(); session_->AdoptTaggedText(); workspace_->SelectedIndex = 0; }
+        else if (command == "addLine") { ApplyScreenplay(); session_->AddLine(); }
+        else if (command == "deleteLine") { ApplyScreenplay(); session_->DeleteSelectedLine(); }
+        else if (command == "undo") { ApplyScreenplay(); session_->Undo(); }
+        else if (command == "redo") session_->Redo();
+        else if (command == "find") { filter_->Focus(); filter_->SelectAll(); }
+        else if (command == "projectProperties") { ApplyScreenplay(); properties_->SelectedObject = session_->Project; propertySnapshot_ = session_->Snapshot(); }
+        else if (command == "validate") { ApplyScreenplay(); DialogueProjectSerializer::Validate(session_->Project); Log("Project schema, identities, branch references and relative paths are valid."); }
+        else if (command == "exportCsv")
+        {
+            ApplyScreenplay(); SaveFileDialog^ dialog = gcnew SaveFileDialog();
+            try
+            {
+                dialog->Filter = "CSV|*.csv"; if (dialog->ShowDialog(this) != System::Windows::Forms::DialogResult::OK) return;
+                auto text = gcnew System::Text::StringBuilder("Id,Chapter,Scene,Character,Text,Status,Audio\r\n");
+                for each (DialogueLine^ line in session_->Project->Lines)
+                {
+                    array<String^>^ cells = gcnew array<String^>{ line->Id, line->Chapter, line->Scene, line->Character, line->Text, line->Status.ToString(), line->AudioPath };
+                    for (int i = 0; i < cells->Length; ++i) { if (i > 0) text->Append(','); String^ value = cells[i]; if (value->Length > 0 && (gcnew String("=+-@"))->IndexOf(value[0]) >= 0) value = "'" + value; text->Append('"')->Append(value->Replace("\"", "\"\""))->Append('"'); }
+                    text->Append("\r\n");
+                }
+                DialogueProjectSerializer::WriteAtomic(dialog->FileName, text->ToString()); Log("Dialogue CSV exported.");
+            }
+            finally { delete dialog; }
+        }
+        else if (command == "matchAudio")
+        {
+            ApplyScreenplay();
+            if (session_->Project->Lines->Count == 0) throw gcnew InvalidOperationException("Extract screenplay dialogue before matching a recording.");
+            auto dialog = gcnew OpenFileDialog();
+            try { dialog->Filter = "Speech recording|*.mp3;*.wav"; if (dialog->ShowDialog(this) == System::Windows::Forms::DialogResult::OK) StartAudioMatch(dialog->FileName); }
+            finally { delete dialog; }
+        }
+        else if (command == "openAudio" || command == "associateAudio")
+        {
+            ApplyScreenplay(); OpenFileDialog^ dialog = gcnew OpenFileDialog();
+            try { dialog->Filter = "Supported recordings|*.wav;*.mp3|MP3 audio|*.mp3|PCM / IEEE float WAV|*.wav"; if (dialog->ShowDialog(this) == System::Windows::Forms::DialogResult::OK) StartAudioLoad(dialog->FileName, command == "associateAudio"); }
+            finally { delete dialog; }
+        }
+        else if (command == "loadRecording")
+        {
+            if (session_->SelectedLine == nullptr || String::IsNullOrEmpty(session_->SelectedLine->AudioPath) || session_->FilePath->Length == 0) throw gcnew InvalidOperationException("Select a saved dialogue with an associated recording.");
+            StartAudioLoad(Path::Combine(Path::GetDirectoryName(session_->FilePath), session_->SelectedLine->AudioPath), false);
+        }
+        else if (command == "analyse")
+        {
+            if (session_->Audio == nullptr) throw gcnew InvalidOperationException("Open a WAV or MP3 recording first.");
+            auto clip = session_->Audio; Log(String::Format("Duration {0:F3} s; {1} Hz; {2} channels; peak {3:F4}; RMS {4:F4}.", clip->Duration, clip->SampleRate, clip->Channels, clip->Peak(0, clip->FrameCount), clip->Rms(0, clip->FrameCount)));
+        }
+        else if (command == "generate" || command == "generateAll" || command == "generateAligned")
+        {
+            ApplyScreenplay();
+            if (session_->Project->Lines->Count == 0 || (command != "generateAll" && session_->SelectedLine == nullptr)) throw gcnew InvalidOperationException("Extract dialogue and select a line first.");
+            if (command == "generateAligned" && session_->SelectedLine->Phonemes == nullptr) throw gcnew InvalidOperationException("Import a timed phoneme resource first.");
+            session_->Stop(); job_ = command; generationSnapshot_ = session_->Snapshot(); generationIndex_ = session_->SelectedIndex;
+            progress_->Visible = true; progress_->Style = ProgressBarStyle::Continuous; progress_->Value = 0; statusText_->Text = "Generating animation…"; worker_->RunWorkerAsync();
+        }
+        else if (command == "editPhonemes") { auto form = gcnew PhonemeEditorForm(session_); form->Show(this); }
+        else if (command == "upperFace" || command == "recordingPerformance" || command == "metaHumanPreview") OpenEditor(command);
+        else if (command == "expression")
+        {
+            ApplyScreenplay(); if (session_->Animation == nullptr) throw gcnew InvalidOperationException("Generate animation for the selected dialogue first.");
+            job_ = command; generationSnapshot_ = session_->Snapshot(); generationIndex_ = session_->SelectedIndex;
+            progress_->Visible = true; progress_->Style = ProgressBarStyle::Marquee; worker_->RunWorkerAsync();
+        }
+        else if (command == "importRig" || command == "exportRig")
+        {
+            ApplyScreenplay(); FileDialog^ dialog = command == "importRig" ? safe_cast<FileDialog^>(gcnew OpenFileDialog()) : gcnew SaveFileDialog();
+            try
+            {
+                dialog->Filter = "Odyssey facial rig|*.orig"; if (dialog->ShowDialog(this) != System::Windows::Forms::DialogResult::OK) return;
+                if (command == "importRig") { auto rig = PerformanceResourceSerializer::ReadRig(PerformanceResourceSerializer::ReadFile(dialog->FileName)); String^ before = session_->Snapshot(); session_->Project->Rig = rig; session_->CommitProperties(before); }
+                else DialogueProjectSerializer::WriteAtomic(dialog->FileName,PerformanceResourceSerializer::WriteRig(session_->Project->Rig));
+            }
+            finally { delete dialog; }
+        }
+        else if (command == "testRig")
+        {
+            if (session_->Project->Rig == nullptr || session_->Animation == nullptr) throw gcnew InvalidOperationException("Import a rig profile and generate animation first.");
+            auto values = session_->Project->Rig->Evaluate(session_->Animation,session_->Position);
+            for each (auto item in values) Log(String::Format("{0} = {1:F4}",item.Key,item.Value));
+        }
+        else if (command == "importPhonemes")
+        {
+            ApplyScreenplay(); if (session_->SelectedLine == nullptr) throw gcnew InvalidOperationException("Select a dialogue resource first.");
+            auto dialog = gcnew OpenFileDialog();
+            try
+            {
+                dialog->Filter = "Odyssey timed phonemes|*.ophn;*.json"; if (dialog->ShowDialog(this) != System::Windows::Forms::DialogResult::OK) return;
+                auto phonemes = PerformanceResourceSerializer::ReadPhonemes(PerformanceResourceSerializer::ReadFile(dialog->FileName));
+                if (phonemes->DialogueId->Length != 0 && phonemes->DialogueId != session_->SelectedLine->Id) throw gcnew InvalidOperationException("Phoneme resource belongs to another dialogue identifier.");
+                String^ before = session_->Snapshot(); phonemes->DialogueId = session_->SelectedLine->Id; session_->SelectedLine->Phonemes = phonemes;
+                session_->CommitProperties(before); workspace_->SelectedIndex = 2; Log("Imported timed phonemes from " + phonemes->Provider + ". Production status remains an explicit review decision.");
+            }
+            finally { delete dialog; }
+        }
+        else if (command == "exportPhonemes" || command == "exportAnimation")
+        {
+            ApplyScreenplay(); if (session_->SelectedLine == nullptr) throw gcnew InvalidOperationException("Select a dialogue resource first.");
+            String^ text = command == "exportPhonemes" ? PerformanceResourceSerializer::WritePhonemes(session_->SelectedLine->Phonemes) : PerformanceResourceSerializer::WriteAnimation(session_->Animation);
+            auto dialog = gcnew SaveFileDialog();
+            try { dialog->Filter = command == "exportPhonemes" ? "Odyssey phonemes|*.ophn" : "Odyssey lip-sync animation|*.olip"; if (dialog->ShowDialog(this) == System::Windows::Forms::DialogResult::OK) { DialogueProjectSerializer::WriteAtomic(dialog->FileName, text); Log("Exported " + dialog->FileName); } }
+            finally { delete dialog; }
+        }
+        else if (command == "cancel") { if (worker_->IsBusy) { worker_->CancelAsync(); if (speechCancellation_ != nullptr) speechCancellation_->Cancel(); statusText_->Text = "Cancelling — result will be discarded."; } }
+        else if (command == "play") session_->PlayPause(); else if (command == "stop") session_->Stop();
+        else if (command == "previous" || command == "next") session_->Seek(session_->Position + (command == "previous" ? -1.0 : 1.0) / session_->Project->FramesPerSecond);
+        else if (command == "start") session_->Seek(0);
+        else if (command == "scriptWindow")
+        {
+            ApplyScreenplay(); if (screenplayWindow_ == nullptr || screenplayWindow_->IsDisposed) { screenplayWindow_ = gcnew ScreenplayForm(session_); screenplayWindow_->Show(this); } else screenplayWindow_->Activate();
+        }
+        else if (command == "audioWindow") ShowTimeline("Audio waveform", true);
+        else if (command == "diagnostics") { auto form = gcnew DiagnosticsForm(session_); form->Show(this); }
+        else if (command == "explorers") outer_->Panel1Collapsed = !outer_->Panel1Collapsed;
+        else if (command == "properties") inspectorSplit_->Panel2Collapsed = !inspectorSplit_->Panel2Collapsed;
+        else if (command == "output") bottom_->Panel2Collapsed = !bottom_->Panel2Collapsed;
+        else if (command == "characters") { outer_->Panel1Collapsed = false; explorers_->SelectedIndex = 2; }
+        else if (command == "resetLayout") ResetLayout();
+        else if (command == "closeWindows") { for each (Form^ form in OwnedForms) form->Close(); }
+        else if (command == "help") MessageBox::Show(this, "Import a Word .docx, text or Fountain screenplay, then choose Screenplay > Extract dialogue.\r\nUse CHARACTER: spoken text, or uppercase character blocks.\r\nUse INT./EXT. scenes, # chapters and (performance directions).\r\nAdopt identity tags before rewriting lines.\r\nSave the project before associating recordings from its folder.\r\nF5 plays; Shift+F5 stops. Ctrl+wheel zooms the waveform; wheel scrolls.\r\nCtrl+G estimates English phonemes and six articulation channels. These are previs estimates.\r\nAudio > Match recording to screenplay uses the optional local speech worker. Review word matches in its independent window.\r\nImport .ophn timings for phoneme-level animation.\r\nThe graph supports key insertion, dragging, deletion and interpolation (I). Manual channels survive regeneration.\r\n\r\nPhoneme recognition, forced alignment, calibrated rigs and Unreal animation export remain unimplemented.", "OdysseyLipSync workflow");
+        else if (command == "about") MessageBox::Show(this, "OdysseyLipSync\r\nC++/CLI • Odyssey SDK • .NET Framework 4.8\r\nDevelopment build — screenplay and audio workspace\r\nCopyright © 2026 LordVaderCW. GPL-3.0-only.", "About OdysseyLipSync");
+    }
+    void MainForm::ApplyScreenplay() { session_->SetScreenplay(screenplay_->Text); }
+    void MainForm::ScreenplayLeave(Object^, EventArgs^) { if (!refreshing_) { try { ApplyScreenplay(); } catch (Exception^ error) { Report(error); } } }
+    void MainForm::RequestUpperFace(Object^, EventArgs^) { try { Execute("upperFace"); } catch(Exception^ error) { Report(error); } }
+    void MainForm::OpenEditor(String^ command)
+    {
+        if(session_->SelectedLine==nullptr && session_->Project->Lines->Count>0) session_->SelectLine(0);
+        if(session_->Audio==nullptr && session_->SelectedLine!=nullptr && session_->SelectedLine->AudioPath->Length>0 && session_->FilePath->Length>0)
+        {
+            StartAudioLoad(Path::Combine(Path::GetDirectoryName(session_->FilePath),session_->SelectedLine->AudioPath),false);
+            pendingEditor_=command; return;
+        }
+        Form^ window;
+        if(command=="recordingPerformance")
+        {
+            if(recordingWindow_==nullptr || recordingWindow_->IsDisposed)
+            {
+                recordingWindow_=gcnew RecordingPreviewForm(session_);
+                recordingWindow_->UpperFaceRequested+=gcnew EventHandler(this,&MainForm::RequestUpperFace);
+            }
+            recordingWindow_->SetReport(session_->Audio!=nullptr && session_->Audio==lastMatchAudio_ && session_->FilePath==lastMatchProject_ ? lastMatch_ : nullptr);
+            window=recordingWindow_;
+        }
+        else if(command=="metaHumanPreview")
+        {
+            if(metaHumanWindow_==nullptr || metaHumanWindow_->IsDisposed) metaHumanWindow_=gcnew MetaHumanPreviewForm(session_);
+            window=metaHumanWindow_;
+        }
+        else
+        {
+            if(upperFaceWindow_==nullptr || upperFaceWindow_->IsDisposed) upperFaceWindow_=gcnew UpperFaceEditorForm(session_);
+            window=upperFaceWindow_;
+        }
+        if(verificationMode_) { window->ShowInTaskbar=false; window->StartPosition=FormStartPosition::Manual; window->Location=Point(-30000,-30000); }
+        if(!window->Visible) window->Show(this);
+        if(window->WindowState==FormWindowState::Minimized) window->WindowState=FormWindowState::Normal;
+        window->BringToFront(); window->Activate();
+    }
+    bool MainForm::Save(bool saveAs)
+    {
+        ApplyScreenplay(); String^ path = session_->FilePath;
+        if (saveAs || path->Length == 0)
+        {
+            SaveFileDialog^ dialog = gcnew SaveFileDialog();
+            try { dialog->Filter = "Odyssey dialogue project|*.odlg"; dialog->FileName = path->Length == 0 ? "Dialogue.odlg" : path; if (dialog->ShowDialog(this) != System::Windows::Forms::DialogResult::OK) return false; path = dialog->FileName; }
+            finally { delete dialog; }
+        }
+        session_->Save(path); Log("Saved " + path); return true;
+    }
+    bool MainForm::ConfirmSave()
+    {
+        ApplyScreenplay(); if (!session_->IsDirty) return true;
+        auto result = MessageBox::Show(this, "Save changes to this project?", "OdysseyLipSync", MessageBoxButtons::YesNoCancel, MessageBoxIcon::Question);
+        return result == System::Windows::Forms::DialogResult::No || (result == System::Windows::Forms::DialogResult::Yes && Save(false));
+    }
+    void MainForm::RefreshDocument(Object^, EventArgs^)
+    {
+        if (refreshing_) return; refreshing_ = true;
+        try
+        {
+            if (screenplay_->Text != session_->Project->Screenplay) screenplay_->Text = session_->Project->Screenplay;
+            Text = session_->Project->Name + (session_->IsDirty ? " *" : "") + " — OdysseyLipSync";
+            propertySnapshot_ = session_->Snapshot(); properties_->SelectedObject = session_->SelectedLine == nullptr ? safe_cast<Object^>(session_->Project) : session_->SelectedLine;
+            projectTree_->BeginUpdate(); sceneTree_->BeginUpdate(); characterTree_->BeginUpdate(); dialogueList_->BeginUpdate();
+            try
+            {
+                projectTree_->Nodes->Clear(); auto root = projectTree_->Nodes->Add(session_->Project->Name); root->Nodes->Add(String::Format("{0} dialogue resources", session_->Project->Lines->Count)); root->Nodes->Add("Frame rate: " + session_->Project->FramesPerSecond); root->Expand();
+                sceneTree_->Nodes->Clear(); characterTree_->Nodes->Clear(); dialogueList_->Items->Clear();
+                auto scenes = gcnew System::Collections::Generic::Dictionary<String^, TreeNode^>(); auto characters = gcnew System::Collections::Generic::HashSet<String^>();
+                for (int i = 0; i < session_->Project->Lines->Count; ++i)
+                {
+                    auto line = session_->Project->Lines[i]; String^ group = line->Chapter + " / " + line->Scene;
+                    if (!scenes->ContainsKey(group)) scenes->Add(group, sceneTree_->Nodes->Add(group)); scenes[group]->Nodes->Add(line->Character + ": " + line->Text);
+                    if (characters->Add(line->Character)) characterTree_->Nodes->Add(line->Character);
+                    String^ match = line->Character + " " + line->Text + " " + line->Status.ToString(); if (match->IndexOf(filter_->Text, StringComparison::OrdinalIgnoreCase) < 0) continue;
+                    auto item = gcnew ListViewItem(line->Character); item->SubItems->Add(line->Text); item->SubItems->Add(line->Status.ToString()); item->Tag = i; dialogueList_->Items->Add(item); item->Selected = i == session_->SelectedIndex;
+                }
+            }
+            finally { projectTree_->EndUpdate(); sceneTree_->EndUpdate(); characterTree_->EndUpdate(); dialogueList_->EndUpdate(); }
+            diagnostics_->Text = session_->Diagnostic;
+            if(recordingWindow_!=nullptr && !recordingWindow_->IsDisposed)
+                recordingWindow_->SetReport(session_->Audio!=nullptr && session_->Audio==lastMatchAudio_ && session_->FilePath==lastMatchProject_ ? lastMatch_ : nullptr);
+        }
+        finally { refreshing_ = false; }
+    }
+    void MainForm::RefreshPosition(Object^, EventArgs^) { if (statusText_ != nullptr && !worker_->IsBusy) statusText_->Text = String::Format("{0}   {1:F3} / {2:F3} s   |   {3} FPS", session_->IsPlaying ? "Playing" : "Ready", session_->Position, session_->Duration, session_->Project->FramesPerSecond); }
+    void MainForm::SelectionChanged(Object^, EventArgs^)
+    {
+        if (refreshing_ || dialogueList_->SelectedItems->Count == 0 || worker_->IsBusy) return;
+        try { int index = safe_cast<int>(dialogueList_->SelectedItems[0]->Tag); ApplyScreenplay(); session_->SelectLine(index); } catch (Exception^ error) { Report(error); }
+    }
+    void MainForm::FilterChanged(Object^, EventArgs^) { if (session_ != nullptr && properties_ != nullptr) { ApplyScreenplay(); RefreshDocument(this, EventArgs::Empty); } }
+    void MainForm::PropertiesChanged(Object^, PropertyValueChangedEventArgs^)
+    {
+        try { session_->CommitProperties(propertySnapshot_); } catch (Exception^ error) { Report(error); }
+    }
+    void MainForm::Tick(Object^, EventArgs^) { try { session_->Tick(); } catch (Exception^ error) { timer_->Stop(); Report(error); } }
+    void MainForm::Closing(Object^, FormClosingEventArgs^ e)
+    {
+        try { if (worker_->IsBusy) { worker_->CancelAsync(); if (speechCancellation_ != nullptr) speechCancellation_->Cancel(); e->Cancel = true; statusText_->Text = "Cancelling loading. Close again once it finishes."; } else e->Cancel = !ConfirmSave(); }
+        catch (Exception^ error) { e->Cancel = true; Report(error); }
+    }
+    void MainForm::StartAudioLoad(String^ path, bool associate)
+    {
+        if (associate && (session_->FilePath->Length == 0 || session_->SelectedLine == nullptr)) throw gcnew InvalidOperationException("Save the project and select a dialogue line first.");
+        session_->Stop(); job_ = "audio"; generationSnapshot_ = session_->Snapshot(); loadingPath_ = path; associateLoading_ = associate; loadingLineId_ = session_->SelectedLine == nullptr ? "" : session_->SelectedLine->Id;
+        loadingReportPath_=session_->FilePath->Length==0 ? nullptr : Path::Combine(Path::GetDirectoryName(session_->FilePath),"matches.json");
+        progress_->Visible = true; progress_->Style = ProgressBarStyle::Marquee; statusText_->Text = "Decoding " + Path::GetFileName(path); worker_->RunWorkerAsync(path);
+    }
+    void MainForm::StartScreenplayImport(String^ path)
+    {
+        job_ = "script"; generationSnapshot_ = session_->Snapshot(); loadingPath_ = path;
+        progress_->Visible = true; progress_->Style = ProgressBarStyle::Marquee;
+        statusText_->Text = "Importing " + Path::GetFileName(path); worker_->RunWorkerAsync(path);
+    }
+    void MainForm::StartAudioMatch(String^ path)
+    {
+        session_->Stop(); job_ = "match"; generationSnapshot_ = session_->Snapshot(); loadingPath_ = path;
+        delete speechCancellation_; speechCancellation_ = gcnew System::Threading::CancellationTokenSource();
+        progress_->Visible = true; progress_->Style = ProgressBarStyle::Marquee;
+        statusText_->Text = "Recognising speech and matching screenplay…"; worker_->RunWorkerAsync(path);
+    }
+    void MainForm::LoadAudio(Object^, DoWorkEventArgs^ e)
+    {
+        if (worker_->CancellationPending) { e->Cancel = true; return; }
+        if (job_ == "audio")
+        {
+            auto audio=OdysseyLipSync::Interoperability::AudioImporter::Load(safe_cast<String^>(e->Argument));
+            Odyssey::Classes::Systems::Dialogue::Alignment::DialogueAudioMatchReport^ report=nullptr;
+            String^ warning=nullptr;
+            if(loadingReportPath_!=nullptr && File::Exists(loadingReportPath_))
+            {
+                try
+                {
+                    if((gcnew FileInfo(loadingReportPath_))->Length>32000000) throw gcnew FormatException("Match report exceeds 32 MB.");
+                    report=Odyssey::Classes::Systems::Dialogue::Alignment::DialogueAudioMatchReport::FromJson(File::ReadAllText(loadingReportPath_));
+                    auto hash=System::Security::Cryptography::SHA256::Create(); auto stream=File::OpenRead(loadingPath_);
+                    String^ digest;
+                    try { digest=BitConverter::ToString(hash->ComputeHash(stream))->Replace("-",""); }
+                    finally { delete stream; delete hash; }
+                    if(!String::Equals(digest,report->RecordingSha256,StringComparison::OrdinalIgnoreCase) || Math::Abs(report->Recognition->Duration-audio->Duration)>.25)
+                        throw gcnew FormatException("Saved matches belong to another recording or have no verified audio hash.");
+                }
+                catch(Exception^ error) { report=nullptr; warning="Matching report skipped: "+error->Message; }
+            }
+            e->Result=gcnew array<Object^>{audio,report,warning};
+        }
+        else if (job_ == "script") e->Result = ScreenplayDocumentImporter::Load(safe_cast<String^>(e->Argument));
+        else if (job_ == "match")
+        {
+            try
+            {
+                String^ root = Path::GetFullPath(Path::Combine(AppDomain::CurrentDomain->BaseDirectory, "../../Tools/LipSyncSpeech"));
+                String^ python = Environment::GetEnvironmentVariable("ODYSSEY_SPEECH_PYTHON");
+                String^ script = Environment::GetEnvironmentVariable("ODYSSEY_SPEECH_WORKER");
+                String^ model = Environment::GetEnvironmentVariable("ODYSSEY_SPEECH_MODEL");
+                auto provider = gcnew ExternalWordRecognitionProvider(String::IsNullOrEmpty(python) ? Path::Combine(root, "Scripts/python.exe") : python,
+                    String::IsNullOrEmpty(script) ? Path::Combine(AppDomain::CurrentDomain->BaseDirectory, "Providers/recognize_words.py") : script,
+                    String::IsNullOrEmpty(model) ? Path::Combine(root, "models/small.en") : model);
+                auto token = speechCancellation_->Token;
+                auto audio = OdysseyLipSync::Interoperability::AudioImporter::Load(loadingPath_);
+                auto recognition = provider->Recognize(loadingPath_, "en", token);
+                auto project = DialogueProjectSerializer::Deserialize(generationSnapshot_);
+                auto report = Odyssey::Classes::Systems::Dialogue::Alignment::DialogueAudioMatcher::Match(project->Lines, recognition, token);
+                report->RecordingName = Path::GetFileName(loadingPath_);
+                auto hash = System::Security::Cryptography::SHA256::Create(); auto stream = File::OpenRead(loadingPath_);
+                try { report->RecordingSha256 = BitConverter::ToString(hash->ComputeHash(stream))->Replace("-", "")->ToLowerInvariant(); }
+                finally { delete stream; delete hash; }
+                e->Result = gcnew array<Object^>{report, audio};
+            }
+            catch (OperationCanceledException^) { e->Cancel = true; return; }
+        }
+        else
+        {
+            auto project = DialogueProjectSerializer::Deserialize(generationSnapshot_);
+            auto generator = gcnew ScriptPhonemeGenerator(nullptr, gcnew EnglishGraphemeProvider());
+            int first = job_ == "generateAll" ? 0 : generationIndex_, end = job_ == "generateAll" ? project->Lines->Count : first + 1;
+            for (int i = first; i < end; ++i)
+            {
+                if (worker_->CancellationPending) { e->Cancel = true; return; }
+                auto line = project->Lines[i];
+                if (job_ == "expression")
+                {
+                    auto layer = gcnew Odyssey::Classes::Systems::Dialogue::Expressions::ExpressionLayer();
+                    layer->Emotion = safe_cast<Odyssey::Classes::Systems::Dialogue::Expressions::FacialEmotion>(Enum::Parse(Odyssey::Classes::Systems::Dialogue::Expressions::FacialEmotion::typeid,line->Emotion,true));
+                    layer->Intensity = line->Intensity; layer->End = line->Animation->Duration;
+                    auto layers = gcnew System::Collections::Generic::List<Odyssey::Classes::Systems::Dialogue::Expressions::ExpressionLayer^>(); layers->Add(layer);
+                    Odyssey::Classes::Systems::Dialogue::Expressions::ExpressionComposer::Apply(line->Animation,layers); continue;
+                }
+                if (job_ != "generateAligned")
+                {
+                    if (line->Phonemes != nullptr) for each (auto phone in line->Phonemes->Items) if (phone->Manual) throw gcnew InvalidOperationException("Manual phoneme corrections exist. Generate from existing phonemes to preserve them.");
+                    line->Phonemes = generator->Generate(line->Text, line->Language, project->WordsPerMinute, line->PauseSeconds, System::Threading::CancellationToken::None); line->Phonemes->DialogueId = line->Id;
+                }
+                line->Animation = FacialAnimationGenerator::Generate(line->Phonemes, project->FramesPerSecond, 1, line->Animation);
+                line->Status = DialogueStatus::Animated; worker_->ReportProgress((i-first+1)*100/(end-first));
+            }
+            e->Result = DialogueProjectSerializer::Serialize(project);
+        }
+        if (worker_->CancellationPending) e->Cancel = true;
+    }
+    void MainForm::ProcessingProgress(Object^, ProgressChangedEventArgs^ e) { progress_->Value = e->ProgressPercentage; statusText_->Text = String::Format("Generating animation: {0}%", e->ProgressPercentage); }
+    void MainForm::AudioLoaded(Object^, RunWorkerCompletedEventArgs^ e)
+    {
+        progress_->Visible = false;
+        try
+        {
+            if (e->Cancelled) { Log("Processing cancelled; result discarded."); return; } if (e->Error != nullptr) throw e->Error;
+            if (session_->Snapshot() != generationSnapshot_) throw gcnew InvalidOperationException("Project changed during processing. Result discarded to preserve edits.");
+            if (job_ == "match")
+            {
+                auto result = safe_cast<array<Object^>^>(e->Result);
+                auto report = safe_cast<Odyssey::Classes::Systems::Dialogue::Alignment::DialogueAudioMatchReport^>(result[0]);
+                lastMatch_ = report; lastMatchAudio_=safe_cast<PcmAudio^>(result[1]); lastMatchProject_=session_->FilePath;
+                  session_->SetAudio(safe_cast<PcmAudio^>(result[1])); waveform_->ResetView(); workspace_->SelectedIndex = 1;
+                  if (presentationDirectory_ != nullptr)
+                  {
+                      File::WriteAllText(Path::Combine(presentationDirectory_, "workflow.log"), output_->Text + String::Format("Matched {0} lines; coverage {1:P1}. Generating recording performance.\r\n",report->Matches->Count,report->RecordingCoverage));
+                      auto presentation = gcnew RecordingPreviewForm(report, session_->Audio, presentationAudio_, presentationDirectory_);
+                      presentation->Show(this); return;
+                  }
+                  auto review = gcnew AudioMatchForm(session_, report);
+                if (verificationMode_) { review->ShowInTaskbar = false; review->StartPosition = FormStartPosition::Manual; review->Location = Point(-30000,-30000); }
+                review->Show(this);
+                Log(String::Format("Matched {0} candidate dialogue paragraphs; {1:P1} recognised-word coverage. Review and audition before using timings.", report->Matches->Count, report->RecordingCoverage)); return;
+            }
+            if (job_ == "script")
+            {
+                if (screenplay_->Text->Replace("\r", "") != session_->Project->Screenplay->Replace("\r", "")) throw gcnew InvalidOperationException("Screenplay was edited during import. Result discarded to preserve edits.");
+                session_->SetScreenplay(safe_cast<String^>(e->Result)); workspace_->SelectedIndex = 0;
+                int unassigned = System::Text::RegularExpressions::Regex::Matches(session_->Project->Screenplay, "(?m)^\\[unassigned\\]")->Count;
+                if (unassigned > 0) Log(String::Format("Review required: {0} quoted paragraphs have no identified speaker and were marked [unassigned].", unassigned));
+                Log("Imported screenplay text from " + loadingPath_ + ". Review the text, then Extract dialogue.");
+                if (presentationDirectory_ != nullptr)
+                {
+                    Execute("extract"); session_->Project->Name = Path::GetFileNameWithoutExtension(presentationScript_);
+                    session_->Save(Path::Combine(presentationDirectory_, "manuscript.odlg"));
+                    Log(String::Format("Identified {0} dialogue paragraphs. Starting acoustic recognition of {1}.",session_->Project->Lines->Count,Path::GetFileName(presentationAudio_)));
+                    File::WriteAllText(Path::Combine(presentationDirectory_, "workflow.log"),output_->Text);
+                    StartAudioMatch(presentationAudio_);
+                }
+                return;
+            }
+            if (job_ != "audio") { session_->ApplySnapshot(safe_cast<String^>(e->Result)); workspace_->SelectedIndex = 3; Log("Generated animation; manual/locked channels preserved. Script estimates require pronunciation and artistic review."); return; }
+            if ((session_->SelectedLine==nullptr ? "" : session_->SelectedLine->Id)!=loadingLineId_) throw gcnew InvalidOperationException("Dialogue selection changed while loading.");
+            if (associateLoading_) session_->AssociateAudio(loadingPath_);
+            auto loaded=safe_cast<array<Object^>^>(e->Result);
+            lastMatch_=safe_cast<Odyssey::Classes::Systems::Dialogue::Alignment::DialogueAudioMatchReport^>(loaded[1]);
+            lastMatchAudio_=safe_cast<PcmAudio^>(loaded[0]); lastMatchProject_=session_->FilePath;
+            session_->SetAudio(lastMatchAudio_); waveform_->ResetView(); workspace_->SelectedIndex = 1; Log("Decoded " + loadingPath_);
+            if(loaded[2]!=nullptr) Log(safe_cast<String^>(loaded[2]));
+            if(lastMatch_!=nullptr) Log(String::Format("Restored {0} candidate dialogue matches; recording SHA-256 verified.",lastMatch_->Matches->Count));
+            if(expressionProject_!=nullptr) { expressionProject_=nullptr; if(presentBothEditors_) Execute("recordingPerformance"); Execute("upperFace"); if(launchMetaHuman_) { Execute("metaHumanPreview"); metaHumanWindow_->LaunchPreview(); } }
+            if(pendingEditor_!=nullptr) { String^ command=pendingEditor_; pendingEditor_=nullptr; Execute(command); }
+        }
+        catch (Exception^ error) { Report(error); }
+        finally { pendingEditor_=nullptr; RefreshPosition(this, EventArgs::Empty); }
+    }
+    void MainForm::ShowTimeline(String^ title, bool waveform)
+    {
+        auto form = gcnew Form(); form->Text = title + " — OdysseyLipSync"; form->Size = Drawing::Size(900, 320); form->MinimumSize = Drawing::Size(400, 200);
+        form->Controls->Add(gcnew OdysseyLipSync::Controls::TimelineControl(session_, title, waveform)); form->Show(this);
+    }
+    void MainForm::ResetLayout()
+    {
+        outer_->Panel1Collapsed = false; inspectorSplit_->Panel2Collapsed = false; bottom_->Panel2Collapsed = false;
+        outer_->SplitterDistance = Math::Max(180, Math::Min(240, outer_->Width - 655));
+        inspectorSplit_->SplitterDistance = Math::Max(380, inspectorSplit_->Width - 255);
+        bottom_->SplitterDistance = Math::Max(260, bottom_->Height - 150);
+    }
+    void MainForm::Log(String^ message) { output_->AppendText(DateTime::Now.ToString("HH:mm:ss") + "  " + message + "\r\n"); }
+    void MainForm::Report(Exception^ error) { errors_->Items->Add(error->Message); reports_->SelectedIndex = 1; Log(error->ToString()); if (!verificationMode_) MessageBox::Show(this, error->Message, "OdysseyLipSync", MessageBoxButtons::OK, MessageBoxIcon::Error); }
+    Odyssey::Classes::Systems::Dialogue::Alignment::DialogueAudioMatchReport^ MainForm::VerifyMatching(String^ projectPath, String^ audioPath)
+    {
+        verificationMode_ = true; ShowInTaskbar = false; StartPosition = FormStartPosition::Manual; Location = Point(-30000,-30000);
+        Show(); System::Windows::Forms::Application::DoEvents();
+        session_->Open(projectPath); String^ original = session_->Snapshot();
+        System::Threading::SynchronizationContext::SetSynchronizationContext(gcnew WindowsFormsSynchronizationContext());
+        StartAudioMatch(audioPath); auto timeout = System::Diagnostics::Stopwatch::StartNew();
+        while ((worker_->IsBusy || lastMatch_ == nullptr) && errors_->Items->Count == 0 && timeout->Elapsed.TotalMinutes < 8)
+        { System::Windows::Forms::Application::DoEvents(); System::Threading::Thread::Sleep(20); }
+        if (worker_->IsBusy) { speechCancellation_->Cancel(); while (worker_->IsBusy) { System::Windows::Forms::Application::DoEvents(); System::Threading::Thread::Sleep(20); } }
+        System::Windows::Forms::Application::DoEvents();
+        if (lastMatch_ == nullptr || lastMatch_->Matches->Count == 0 || OwnedForms->Length == 0 || session_->Snapshot() != original)
+            throw gcnew InvalidOperationException("Recording matching workflow failed: " + output_->Text);
+        Form^ review = OwnedForms[0]; auto bitmap = gcnew Bitmap(review->Width, review->Height);
+        try { review->DrawToBitmap(bitmap, Rectangle(0,0,bitmap->Width,bitmap->Height)); bitmap->Save(Path::Combine(Path::GetDirectoryName(projectPath), "audio-match-review.png")); }
+        finally { delete bitmap; }
+        return lastMatch_;
+    }
+    void MainForm::VerifyLayout(String^ evidenceDirectory)
+    {
+        verificationMode_ = true;
+        ShowInTaskbar = false; StartPosition = FormStartPosition::Manual; Location = Point(-30000,-30000);
+        Show(); System::Windows::Forms::Application::DoEvents(); PerformLayout();
+        for each (Drawing::Size size in gcnew array<Drawing::Size>{ Drawing::Size(1280,720), Drawing::Size(1920,1080), Drawing::Size(1024,640), Drawing::Size(1280,720) })
+        {
+            Size = size; PerformLayout(); ResetLayout();
+            if (workspace_->Width < 300 || workspace_->Height < 200 || properties_->Width < 150) throw gcnew InvalidOperationException("Invalid workspace layout bounds.");
+        }
+        if (menu_->Items->Count != 13 || workspace_->TabPages->Count != 4) throw gcnew InvalidOperationException("Missing application surfaces.");
+        session_->Project->Screenplay = "INT. STUDIO - DAY\r\n\r\nALEX: Hello there.\r\n"; session_->ExtractDialogue();
+        if (session_->Project->Lines->Count != 1) throw gcnew InvalidOperationException("SDK screenplay interop failed.");
+        auto clip = gcnew PcmAudio(8000, 1, gcnew array<float>(8000)); session_->SetAudio(clip); session_->Seek(0.5);
+        Bitmap^ bitmap = gcnew Bitmap(800, 200); try { waveform_->DrawToBitmap(bitmap, Rectangle(0,0,800,200)); } finally { delete bitmap; }
+        System::Threading::SynchronizationContext::SetSynchronizationContext(gcnew WindowsFormsSynchronizationContext()); Execute("generate"); auto timeout = System::Diagnostics::Stopwatch::StartNew();
+        while ((worker_->IsBusy || session_->Animation == nullptr) && timeout->Elapsed.TotalSeconds < 10) { System::Windows::Forms::Application::DoEvents(); System::Threading::Thread::Sleep(5); }
+        System::Windows::Forms::Application::DoEvents();
+        if (worker_->IsBusy || session_->Animation == nullptr || session_->Animation->Curves->Count != 6) throw gcnew InvalidOperationException(String::Format("Background generation workflow failed. busy={0}, selection={1}, animation={2}. Output: {3}", worker_->IsBusy,session_->SelectedIndex,session_->Animation==nullptr ? -1 : session_->Animation->Curves->Count,output_->Text));
+        String^ identifier = session_->SelectedLine->Id; String^ before = session_->Snapshot();
+        session_->SelectedLine->Text = "Revised dialogue"; session_->CommitProperties(before); session_->Undo();
+        if (session_->SelectedLine->Text != "Hello there." || session_->SelectedLine->Id != identifier) throw gcnew InvalidOperationException("Document edit history failed.");
+        session_->Redo(); session_->Undo(); session_->Seek(0.3); workspace_->SelectedIndex = 3;
+        auto graph = safe_cast<OdysseyLipSync::Controls::AnimationGraphControl^>(workspace_->TabPages[3]->Controls[0]);
+        auto target = session_->Animation->Curves[0]->Keys[3]; auto priorInterpolation = target->Interpolation;
+        int x = static_cast<int>(Math::Round(target->Time / session_->Duration * graph->Width));
+        int y = static_cast<int>(Math::Round(graph->Height-25-target->Value*Math::Max(1,graph->Height-65)));
+        auto flags = System::Reflection::BindingFlags::Instance | System::Reflection::BindingFlags::NonPublic;
+        auto mouse = gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,x,y,0);
+        graph->GetType()->GetMethod("OnMouseDown",flags)->Invoke(graph,gcnew array<Object^>{mouse});
+        graph->GetType()->GetMethod("OnMouseUp",flags)->Invoke(graph,gcnew array<Object^>{mouse});
+        graph->GetType()->GetMethod("OnKeyDown",flags)->Invoke(graph,gcnew array<Object^>{gcnew KeyEventArgs(Keys::I)});
+        if (!session_->Animation->Curves[0]->Manual || session_->Animation->Curves[0]->Keys[3]->Interpolation == priorInterpolation) throw gcnew InvalidOperationException("Graph key selection/interpolation failed.");
+        int keys = session_->Animation->Curves[0]->Keys->Count;
+        graph->GetType()->GetMethod("OnKeyDown",flags)->Invoke(graph,gcnew array<Object^>{gcnew KeyEventArgs(Keys::Delete)});
+        if (session_->Animation->Curves[0]->Keys->Count != keys-1) throw gcnew InvalidOperationException("Graph key deletion failed.");
+        graph->GetType()->GetMethod("OnMouseDoubleClick",flags)->Invoke(graph,gcnew array<Object^>{mouse});
+        if (session_->Animation->Curves[0]->Keys->Count != keys) throw gcnew InvalidOperationException("Graph key insertion failed.");
+        session_->Undo(); session_->Undo(); session_->Undo();
+        auto manualEditor = gcnew PhonemeEditorForm(session_); delete manualEditor;
+        auto scriptEditor = gcnew ScreenplayForm(session_); delete scriptEditor;
+        auto diagnostics = gcnew DiagnosticsForm(session_); delete diagnostics;
+        auto upper=gcnew UpperFaceEditorForm(session_);
+        try
+        {
+            auto pose=Odyssey::Classes::Systems::Dialogue::Expressions::UpperFaceAuthoring::Neutral();
+            pose["eyeBlinkL"]=1;
+            auto projected=OdysseyLipSync::Rendering::MetaHumanSchematicPose::Sample(Odyssey::Classes::Systems::Dialogue::Characters::MetaHumanFaceMap::Evaluate(nullptr,0,pose));
+            if(projected->Count!=22 || projected["FACIAL_L_Eye"].X<=0 || projected["FACIAL_R_Eye"].X>=0 ||
+                projected["FACIAL_L_EyelidUpperA"].Y!=projected["FACIAL_L_EyelidLowerA"].Y || projected["FACIAL_R_EyelidUpperA"].Y>=projected["FACIAL_R_EyelidLowerA"].Y)
+                throw gcnew InvalidOperationException("MetaHuman landmark orientation/blink projection failed.");
+            session_->Save(Path::Combine(evidenceDirectory,"upper-face-test.odlg"));
+            upper->ShowInTaskbar=false; upper->StartPosition=FormStartPosition::Manual; upper->Location=Point(-30000,-30000); upper->Show(this);
+            upper->ExecuteCommand("preset Sad");
+            if(session_->UpperFacePreview==nullptr || session_->UpperFacePreview["browRaiseInL"]<=0) throw gcnew InvalidOperationException("Upper-face audition failed.");
+            upper->ExecuteCommand("range 0 0.8"); upper->ExecuteCommand("apply"); upper->ExecuteCommand("save");
+            if(session_->UpperFacePreview!=nullptr || session_->Animation->Evaluate("browRaiseInL",.4)<=0) throw gcnew InvalidOperationException("Upper-face authoring failed.");
+            upper->ExecuteCommand("capture");
+            for each(Drawing::Size testSize in gcnew array<Drawing::Size>{Drawing::Size(1000,700),Drawing::Size(1920,1080),Drawing::Size(1280,800)}) { upper->Size=testSize; upper->PerformLayout(); }
+            auto exported=PerformanceResourceSerializer::ReadAnimation(File::ReadAllText(Path::Combine(evidenceDirectory,"metahuman-upper-face.ofac")));
+            if(exported->Curves->Count!=26 || exported->Evaluate("CTRL_expressions_browRaiseInL",.4)<=0) throw gcnew InvalidOperationException("MetaHuman export failed.");
+        }
+        finally { delete upper; }
+        // Exercise the real asynchronous frame writer without requiring Unreal for desktop tests.
+        auto bridge=gcnew Unreal::FacePreviewBridge();
+        try
+        {
+            session_->Seek(.3);
+            File::WriteAllText(bridge->FramePath+".status.json","{\"Status\":\"Regression acknowledgement\"}");
+            System::Threading::SynchronizationContext::SetSynchronizationContext(gcnew WindowsFormsSynchronizationContext());
+            bridge->Send(session_); timeout->Restart();
+            while(bridge->Status!="Regression acknowledgement" && timeout->Elapsed.TotalSeconds<5)
+            { System::Windows::Forms::Application::DoEvents(); System::Threading::Thread::Sleep(5); }
+            auto serializer=gcnew System::Web::Script::Serialization::JavaScriptSerializer();
+            auto frame=serializer->Deserialize<System::Collections::Generic::Dictionary<String^,Object^>^>(File::ReadAllText(bridge->FramePath));
+            auto curves=safe_cast<System::Collections::Generic::Dictionary<String^,Object^>^>(frame["Curves"]);
+            if(bridge->Status!="Regression acknowledgement" || safe_cast<String^>(frame["Format"])!="odyssey.face-frame" || Convert::ToDouble(frame["Seconds"])!=.3 || curves->Count!=40)
+                throw gcnew InvalidOperationException("Asynchronous MetaHuman curve transport failed.");
+            File::Copy(bridge->FramePath,Path::Combine(evidenceDirectory,"metahuman-frame.json"),true);
+        }
+        finally { delete bridge; }
+        Execute("metaHumanPreview"); auto firstMetaHuman=metaHumanWindow_;
+        if(firstMetaHuman==nullptr || !firstMetaHuman->Visible) throw gcnew InvalidOperationException("MetaHuman preview entry point failed.");
+        Execute("metaHumanPreview");
+        if(metaHumanWindow_!=firstMetaHuman) throw gcnew InvalidOperationException("MetaHuman preview was duplicated.");
+        firstMetaHuman->Close(); Execute("metaHumanPreview");
+        if(metaHumanWindow_==firstMetaHuman) throw gcnew InvalidOperationException("MetaHuman preview could not reopen.");
+        metaHumanWindow_->Close();
+        // Exercise the actual toolbar/menu handlers, shared state and modeless lifetime.
+        session_->SetAudio(clip); session_->Seek(.3);
+        String^ editorSnapshot=session_->Snapshot();
+        for each(ToolStripItem^ item in toolbar_->Items)
+            if(safe_cast<String^>(item->Tag)=="recordingPerformance" || safe_cast<String^>(item->Tag)=="upperFace") item->PerformClick();
+        if(recordingWindow_==nullptr || upperFaceWindow_==nullptr || !recordingWindow_->Visible || !upperFaceWindow_->Visible)
+            throw gcnew InvalidOperationException("Editor toolbar entry points failed.");
+        auto firstRecording=recordingWindow_; auto firstUpper=upperFaceWindow_;
+        recordingWindow_->WindowState=FormWindowState::Minimized;
+        for each(ToolStripMenuItem^ category in menu_->Items) if(category->Text=="&Window")
+            for each(ToolStripItem^ item in category->DropDownItems)
+                if(safe_cast<String^>(item->Tag)=="recordingPerformance" || safe_cast<String^>(item->Tag)=="upperFace") item->PerformClick();
+        if(recordingWindow_!=firstRecording || upperFaceWindow_!=firstUpper || recordingWindow_->WindowState!=FormWindowState::Normal)
+            throw gcnew InvalidOperationException("Editor reuse/restore failed.");
+        upperFaceWindow_->ExecuteCommand("preset Sad");
+        if(session_->UpperFacePreview==nullptr) throw gcnew InvalidOperationException("Main/editor session is not shared.");
+        recordingWindow_->GetType()->GetMethod("EditUpperFace",flags)->Invoke(recordingWindow_,gcnew array<Object^>{nullptr,EventArgs::Empty});
+        if(upperFaceWindow_!=firstUpper) throw gcnew InvalidOperationException("Recording window duplicated the expression editor.");
+        recordingWindow_->Close(); upperFaceWindow_->Close();
+        if(session_->Snapshot()!=editorSnapshot || session_->Audio!=clip || session_->Position!=.3 || session_->UpperFacePreview!=nullptr)
+            throw gcnew InvalidOperationException("Closing editor windows changed the shared project or transport.");
+        Execute("recordingPerformance"); Execute("upperFace");
+        if(recordingWindow_==firstRecording || upperFaceWindow_==firstUpper) throw gcnew InvalidOperationException("Editor reopening failed.");
+        Execute("closeWindows");
+        if(!recordingWindow_->IsDisposed || !upperFaceWindow_->IsDisposed) throw gcnew InvalidOperationException("Close editor windows failed.");
+        session_->NewProject(); Execute("recordingPerformance"); Execute("upperFace");
+        System::Windows::Forms::Application::DoEvents(); Execute("closeWindows");
+        session_->Open(Path::Combine(evidenceDirectory,"upper-face-test.odlg")); session_->SelectLine(0);
+        // Reopen saved candidates through the same asynchronous audio path used by the editor buttons.
+        auto words=gcnew Odyssey::Classes::Systems::Dialogue::Alignment::WordRecognitionResult();
+        words->Provider="UI regression fixture"; words->Language="en"; words->Duration=1;
+        auto word=gcnew Odyssey::Classes::Systems::Dialogue::Alignment::RecognizedWord(); word->Text="Hello"; word->Start=.1; word->End=.3; word->Confidence=.9; words->Words->Add(word);
+        word=gcnew Odyssey::Classes::Systems::Dialogue::Alignment::RecognizedWord(); word->Text="there"; word->Start=.4; word->End=.6; word->Confidence=.9; words->Words->Add(word);
+        auto matches=Odyssey::Classes::Systems::Dialogue::Alignment::DialogueAudioMatcher::Match(session_->Project->Lines,words,System::Threading::CancellationToken::None);
+        auto bytes=clip->ToWave(); auto hash=System::Security::Cryptography::SHA256::Create();
+        try { matches->RecordingSha256=BitConverter::ToString(hash->ComputeHash(bytes))->Replace("-",""); } finally { delete hash; }
+        matches->RecordingName="editor-recording.wav";
+        File::WriteAllBytes(Path::Combine(evidenceDirectory,matches->RecordingName),bytes);
+        session_->SelectedLine->AudioPath=matches->RecordingName; session_->Save(session_->FilePath);
+        String^ beforeFocus=session_->Snapshot();
+        screenplay_->Text=session_->Project->Screenplay->Replace("\r\n","\n")->Replace("\n","\r\n");
+        ScreenplayLeave(this,EventArgs::Empty);
+        if(session_->Snapshot()!=beforeFocus || session_->IsDirty) throw gcnew InvalidOperationException("RichEdit newline conversion changed the project.");
+        String^ reportPath=Path::Combine(evidenceDirectory,"matches.json"); String^ validReport=matches->ToJson(); File::WriteAllText(reportPath,validReport);
+        System::Threading::SynchronizationContext::SetSynchronizationContext(gcnew WindowsFormsSynchronizationContext());
+        session_->SetAudio(nullptr); Execute("recordingPerformance"); timeout->Restart();
+        ScreenplayLeave(this,EventArgs::Empty); // Focus can leave the screenplay while audio loads.
+        while((worker_->IsBusy || pendingEditor_!=nullptr) && timeout->Elapsed.TotalSeconds<10) { System::Windows::Forms::Application::DoEvents(); System::Threading::Thread::Sleep(5); }
+        System::Windows::Forms::Application::DoEvents();
+        if(lastMatch_==nullptr || lastMatch_->Matches->Count!=1 || recordingWindow_->IsDisposed || !recordingWindow_->Visible)
+            throw gcnew InvalidOperationException(String::Format("Saved report/editor automatic audio loading failed. busy={0}, audio={1}, report={2}, disposed={3}, visible={4}, pending={5}, job={6}, path={7}. {8}",worker_->IsBusy,session_->Audio!=nullptr,lastMatch_==nullptr ? -1 : lastMatch_->Matches->Count,recordingWindow_->IsDisposed,recordingWindow_->Visible,pendingEditor_,job_,session_->FilePath,output_->Text));
+        auto matchGrid=safe_cast<DataGridView^>(recordingWindow_->GetType()->GetField("grid_",flags)->GetValue(recordingWindow_));
+        if(matchGrid->Rows->Count!=1) throw gcnew InvalidOperationException("Restored candidates are not visible.");
+        for each(String^ invalid in gcnew array<String^>{validReport->Replace(matches->RecordingSha256,gcnew String('0',64)),"{}"})
+        {
+            System::Threading::SynchronizationContext::SetSynchronizationContext(gcnew WindowsFormsSynchronizationContext());
+            File::WriteAllText(reportPath,invalid); auto priorAudio=session_->Audio; Execute("loadRecording"); timeout->Restart();
+            while((worker_->IsBusy || session_->Audio==priorAudio) && timeout->Elapsed.TotalSeconds<10) { System::Windows::Forms::Application::DoEvents(); System::Threading::Thread::Sleep(5); }
+            System::Windows::Forms::Application::DoEvents();
+            if(worker_->IsBusy || session_->Audio==priorAudio || lastMatch_!=nullptr || matchGrid->Rows->Count!=0)
+                throw gcnew InvalidOperationException("Malformed/mismatched report was not isolated from successful audio loading.");
+        }
+        File::WriteAllText(reportPath,validReport); Execute("closeWindows");
+        File::WriteAllText(Path::Combine(evidenceDirectory,"editor-access-tests.txt"),"PASS: toolbar and Window menu dispatch; reuse; restore; shared audition; nested editor access; close/reopen; empty project; unchanged animation/audio/playhead.");
+        File::AppendAllText(Path::Combine(evidenceDirectory,"editor-access-tests.txt"),"\r\nPASS: asynchronous associated audio load; verified saved candidates visible; wrong audio hash and malformed report discarded without losing audio.");
+        bitmap = gcnew Bitmap(Width, Height);
+        try { DrawToBitmap(bitmap, Rectangle(0,0,Width,Height)); bitmap->Save(Path::Combine(evidenceDirectory, "OdysseyLipSync-workspace.png")); }
+        finally { delete bitmap; }
+    }
+}}

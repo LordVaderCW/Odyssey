@@ -1,0 +1,428 @@
+// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
+// Standalone console regression harness, never part of the Windows Forms application.
+using System;
+using System.IO;
+using System.IO.Packaging;
+using System.Text;
+using System.Threading;
+using Odyssey.Classes.Systems.Dialogue.Script;
+using Odyssey.Classes.Systems.Dialogue.Audio;
+using Odyssey.Classes.Systems.Dialogue.Phonetics;
+using Odyssey.Classes.Systems.Dialogue.Providers;
+using Odyssey.Classes.Systems.Dialogue.Visemes;
+using Odyssey.Classes.Systems.Dialogue.Animation;
+using Odyssey.Classes.Systems.Dialogue.Serialization;
+using Odyssey.Classes.Systems.Dialogue.Characters;
+using Odyssey.Classes.Systems.Dialogue.Expressions;
+using Odyssey.Classes.Systems.Dialogue.Alignment;
+
+internal static class DialogueRegressionTests
+{
+    private static int assertions;
+    private static void Check(bool condition, string name) { ++assertions; if (!condition) throw new Exception(name); }
+    private static void Near(double actual, double expected, double tolerance, string name) { Check(Math.Abs(actual-expected) <= tolerance, name + ": " + actual); }
+    private static void Reject(Action action, string name) { bool rejected = false; try { action(); } catch (Exception ex) { if (ex is FormatException || ex is ArgumentException || ex is NotSupportedException || ex is InvalidOperationException || ex is EndOfStreamException) rejected = true; else throw; } Check(rejected, name); }
+    public static int Main(string[] args)
+    {
+        try
+        {
+            Audio(); Script(); Phonetics(); Animation(); RigsAndExpressions(); Serialization(args[0]);
+            WordImport(args[0]); Mp3Import(args[0], args[1]); WordMatching(); WordTimedEstimates(); UpperFace(); ExternalProvider(args[0], args[1]);
+            Console.WriteLine("PASS: " + assertions + " assertions"); return 0;
+        }
+        catch (Exception error) { Console.Error.WriteLine(error); return 1; }
+    }
+    private static void UpperFace()
+    {
+        var profile=MetaHumanFaceMap.CreateProfile(); profile.Validate();
+        Check(profile.Bindings.Count==26 && profile.Bones.Count==22,"MetaHuman eye/brow map counts");
+        Check(profile.Bones.Exists(delegate(FacialBoneReference b){return b.Name=="FACIAL_L_ForeheadIn";}),"MetaHuman forehead joint identity");
+        Check(profile.Bindings.Exists(delegate(FacialRigBinding b){return b.Target=="CTRL_expressions_eyeBlinkR";}),"MetaHuman FDS control identity");
+        Check(PerformanceResourceSerializer.ReadRig(PerformanceResourceSerializer.WriteRig(profile)).Bones.Count==22,"bone map serialization");
+        var oldRig=PerformanceResourceSerializer.ReadRig("{\"Format\":\"orig\",\"Version\":1,\"Name\":\"Old\",\"TargetSystem\":\"Custom\",\"Bindings\":[]}"); Check(oldRig.Bones.Count==0,"legacy profile without optional bones");
+        profile.Bones[0].Controls.Add("missing");Reject(profile.Validate,"dangling bone control rejected");
+        var animation=new FacialAnimation{Duration=10};var jaw=new FacialCurve{Channel="jawOpen",Manual=true};jaw.Keys.Add(new FacialKey{Time=0,Value=.7});animation.Curves.Add(jaw);
+        var previewRig=MetaHumanFaceMap.CreatePreviewProfile();previewRig.Validate();
+        Check(previewRig.Bindings.Count==40,"MetaHuman speech and upper-face preview profile");
+        var preview=MetaHumanFaceMap.EvaluatePreview(animation,0,null,null);Near(preview["CTRL_expressions_jawOpen"],.7,1e-9,"speech enters real FDS jaw input");
+        var close=new FacialCurve{Channel="lipClose"};close.Keys.Add(new FacialKey{Time=0,Value=.8});animation.Curves.Add(close);
+        preview=MetaHumanFaceMap.EvaluatePreview(animation,0,null,null);
+        Near(preview["CTRL_expressions_mouthLipsTogetherUL"],.8,1e-9,"lip closure maps to upper left");
+        Near(preview["CTRL_expressions_mouthLipsTogetherDR"],.8,1e-9,"lip closure maps to lower right");
+        var calibration=new FacialRigProfile();calibration.Bindings.Add(new FacialRigBinding{Source="jawOpen",Target="CTRL_expressions_jawOpen",Scale=.5});
+        Near(MetaHumanFaceMap.EvaluatePreview(animation,0,null,calibration)["CTRL_expressions_jawOpen"],.35,1e-9,"character preview calibration");
+        calibration.Bindings.Add(new FacialRigBinding{Source="jawOpen",Target="CustomMorph"});
+        Check(!MetaHumanFaceMap.EvaluatePreview(animation,0,null,calibration).ContainsKey("CustomMorph"),"non-FDS calibration excluded from MetaHuman stream");
+        var rawJaw=new FacialCurve{Channel="CTRL_expressions_jawOpen"};rawJaw.Keys.Add(new FacialKey{Time=0,Value=.2});animation.Curves.Add(rawJaw);
+        Near(MetaHumanFaceMap.EvaluatePreview(animation,0,null,calibration)["CTRL_expressions_jawOpen"],.2,1e-9,"authored FDS overrides estimated mapping");
+        animation.Curves.Remove(rawJaw);animation.Curves.Remove(close);
+        var pose=UpperFaceAuthoring.Preset(FacialEmotion.Sad,.8); UpperFaceAuthoring.Apply(animation,pose,2,5,.25);
+        Check(Object.ReferenceEquals(animation.Curves[0],jaw),"expression authoring leaves speech object untouched");
+        Near(animation.Evaluate("browRaiseInL",3),.64,1e-9,"sad inner brow raised");Near(animation.Evaluate("browRaiseOuterL",3),0,0,"sad outer brow independent");
+        Near(animation.Evaluate("browRaiseInL",1),0,0,"neutral before expression");Near(animation.Evaluate("browRaiseInL",7),0,0,"neutral after expression");
+        var locked=animation.Curves.Find(delegate(FacialCurve c){return c.Channel=="browRaiseInL";});locked.Locked=true;
+        UpperFaceAuthoring.Apply(animation,UpperFaceAuthoring.Preset(FacialEmotion.Angry,1),2,5,.25);Near(animation.Evaluate("browRaiseInL",3),.64,1e-9,"locked upper-face channel preserved");
+        foreach(FacialEmotion emotion in Enum.GetValues(typeof(FacialEmotion))) { var p=UpperFaceAuthoring.Preset(emotion,.7);Check(p.Count==26,"complete upper-face preset "+emotion);foreach(double value in p.Values)Check(value>=0&&value<=1,"bounded expression control"); }
+        var unilateral=UpperFaceAuthoring.Neutral();unilateral["eyeBlinkL"]=1;var values=MetaHumanFaceMap.Evaluate(null,0,unilateral);
+        Near(values["CTRL_expressions_eyeBlinkL"],1,0,"left eye independent");Near(values["CTRL_expressions_eyeBlinkR"],0,0,"right eye independent");
+        foreach(FacialInterpolation interpolation in Enum.GetValues(typeof(FacialInterpolation)))
+        {
+            var c=new FacialCurve{Channel="browRaiseInR",Manual=true};c.Keys.Add(new FacialKey{Time=0,Value=.2,Interpolation=interpolation,OutTangent=.08});c.Keys.Add(new FacialKey{Time=10,Value=.8,InTangent=-.02});
+            var a=new FacialAnimation{Duration=10};a.Curves.Add(c);double before=c.Evaluate(1),after=c.Evaluate(8);
+            UpperFaceAuthoring.Apply(a,new System.Collections.Generic.Dictionary<string,double>{{"browRaiseInR",.9}},3,6,.5);
+            Near(a.Evaluate("browRaiseInR",1),before,1e-9,"outside range start preserved "+interpolation);Near(a.Evaluate("browRaiseInR",8),after,1e-9,"outside range end preserved "+interpolation);
+            Near(c.Evaluate(1),before,1e-9,"source curve retained "+interpolation);
+        }
+        Reject(delegate{UpperFaceAuthoring.Apply(animation,pose,5,2,.2);},"inverted expression interval");
+        Reject(delegate{UpperFaceAuthoring.Apply(animation,new System.Collections.Generic.Dictionary<string,double>{{"jawOpen",1}},0,1,.2);},"upper face cannot overwrite speech");
+        Reject(delegate{UpperFaceAuthoring.Preset(FacialEmotion.Happy,Double.NaN);},"nonfinite expression intensity");
+        var legacy=new FacialAnimation{Duration=10};var legacyBrow=new FacialCurve{Channel="browUpLeft"};legacyBrow.Keys.Add(new FacialKey{Time=0,Value=.6});legacy.Curves.Add(legacyBrow);
+        UpperFaceAuthoring.Apply(legacy,UpperFaceAuthoring.Preset(FacialEmotion.Neutral,1),2,5,.25);
+        Near(MetaHumanFaceMap.Evaluate(legacy,1,null)["CTRL_expressions_browRaiseInL"],.6,1e-9,"legacy expression remains visible outside new range");
+        var extrapolated=new FacialAnimation{Duration=10};var endCurve=new FacialCurve{Channel="eyeBlinkL"};endCurve.Keys.Add(new FacialKey{Time=0,Value=.3,Interpolation=FacialInterpolation.Cubic,OutTangent=2});extrapolated.Curves.Add(endCurve);
+        UpperFaceAuthoring.Apply(extrapolated,new System.Collections.Generic.Dictionary<string,double>{{"eyeBlinkL",1}},5,7,.2);Near(extrapolated.Evaluate("eyeBlinkL",3),.3,1e-9,"clamped endpoint extrapolation retained");
+        var overshot=new FacialAnimation{Duration=10};var overshoot=new FacialCurve{Channel="eyeBlinkL"};overshoot.Keys.Add(new FacialKey{Time=0,Value=0,Interpolation=FacialInterpolation.Cubic,OutTangent=5});overshoot.Keys.Add(new FacialKey{Time=10,Value=0});overshot.Curves.Add(overshoot);
+        Reject(delegate{UpperFaceAuthoring.Apply(overshot,new System.Collections.Generic.Dictionary<string,double>{{"eyeBlinkL",1}},3,6,.2);},"clipped cubic boundary rejected instead of changing outside animation");Check(Object.ReferenceEquals(overshot.Curves[0],overshoot),"rejected upper-face edit is atomic");
+    }
+    private static void WordTimedEstimates()
+    {
+        var words = new WordRecognitionResult { Provider = "test acoustic words", Language = "en", Duration = 4 };
+        words.Words.Add(new RecognizedWord { Text = "Hello,", Start = 0.5, End = 1, Confidence = 0.9 });
+        words.Words.Add(new RecognizedWord { Text = "there.", Start = 2, End = 3, Confidence = 0.8 });
+        var generator = new WordTimedPhonemeEstimator(null, new EnglishGraphemeProvider());
+        var phones = generator.Generate(words, CancellationToken.None);
+        Check(phones.Estimated && phones.Provider.Contains("not phoneme forced alignment"), "word estimate provenance");
+        Near(phones.Items[0].End, 0.5, 1e-10, "initial word gap retained");
+        Near(phones.Items[phones.Items.Count-1].End, 4, 1e-10, "recording tail retained");
+        bool gap = false;
+        foreach(var phone in phones.Items)
+        {
+            Check(phone.Confidence == 0, "no invented acoustic phone confidence");
+            if(phone.Symbol == "SIL" && phone.Start == 1 && phone.End == 2) gap = true;
+            if(phone.Symbol != "SIL") Check((phone.Start >= .5 && phone.End <= 1) || (phone.Start >= 2 && phone.End <= 3), "phones stay inside acoustic word intervals");
+        }
+        Check(gap, "inter-word silence retained");
+        var animation = FacialAnimationGenerator.Generate(phones, 30, 1, null);
+        Near(animation.Evaluate("jawOpen",1.5),0,1e-10,"neutral between words");
+        bool movement=false; for(double t=.5;t<1;t+=.03) movement |= animation.Evaluate("jawOpen",t)>.01;
+        Check(movement,"word estimates drive articulation");
+        words.Words.Add(new RecognizedWord { Text = "overlap", Start = 2.5, End = 3.5, Confidence = .5 });
+        words.Words.Add(new RecognizedWord { Text = "zero", Start = 3.6, End = 3.6, Confidence = .5 });
+        generator.Generate(words,CancellationToken.None).Validate(); Check(true,"overlap and zero duration handled");
+        var cancel = new CancellationTokenSource(); cancel.Cancel(); bool cancelled=false;
+        try { generator.Generate(words,cancel.Token); } catch(OperationCanceledException) { cancelled=true; }
+        Check(cancelled,"word estimate cancellation"); cancel.Dispose();
+        words.Words[0].End=Double.NaN; Reject(delegate { generator.Generate(words,CancellationToken.None); },"malformed estimate input rejected");
+    }
+    private static void WordImport(string directory)
+    {
+        string path = Path.Combine(directory, "word-valid.docx");
+        string id = "ab30fd33-122c-443b-bbeb-5d94dfb60a88";
+        string body = "<w:p><w:r><w:t># Opening</w:t></w:r></w:p>" +
+            "<w:p><w:pPr><w:pStyle w:val='SceneHeading'/></w:pPr><w:r><w:t>THE STUDIO</w:t></w:r></w:p>" +
+            "<w:p><w:r><w:t>[id=" + id + "]</w:t></w:r></w:p>" +
+            "<w:p><w:pPr><w:pStyle w:val='Character'/></w:pPr><w:r><w:t>Alex</w:t></w:r></w:p>" +
+            "<w:p><w:pPr><w:pStyle w:val='Parenthetical'/></w:pPr><w:r><w:t>quietly</w:t></w:r></w:p>" +
+            "<w:p><w:r><w:t xml:space='preserve'>Hello </w:t></w:r><w:r><w:t>there.</w:t></w:r>" +
+            "<w:del><w:r><w:delText>deleted</w:delText><w:t>hidden</w:t></w:r></w:del>" +
+            "<w:ins><w:r><w:t xml:space='preserve'> Café!</w:t></w:r></w:ins>" +
+            "<w:r><w:instrText>UNSAFE FIELD</w:instrText></w:r></w:p>" +
+            "<w:p><w:pPr><w:pStyle w:val='Action'/></w:pPr><w:r><w:t>He leaves.</w:t></w:r></w:p>" +
+            "<w:tbl><w:tr><w:tc><w:p><w:r><w:t>JAMIE: Goodbye.</w:t><w:br/><w:t>See you soon.</w:t><w:tab/><w:t>Okay?</w:t></w:r></w:p></w:tc></w:tr></w:tbl>";
+        WordPackage(path, body, false, false, false);
+        string text = ScreenplayDocumentImporter.Load(path);
+        Check(text.Contains("Hello there. Café!"), "Word Unicode and split runs");
+        Check(!text.Contains("deleted") && !text.Contains("hidden") && !text.Contains("UNSAFE FIELD"), "Word revision and field handling");
+        Check(text.Contains("\nSee you soon.\tOkay?"), "Word line breaks and tabs");
+        var lines = ScreenplayParser.Parse(text, null);
+        Check(lines.Count == 2, "Word styled dialogue and action boundaries");
+        Check(lines[0].Id == id && lines[0].Character == "ALEX", "Word persistent ID and character style");
+        Check(lines[0].Scene == "THE STUDIO" && lines[0].Chapter == "Opening", "Word scene and chapter");
+        Check(lines[0].Direction == "quietly", "Word parenthetical style");
+        Check(lines[1].Text == "Goodbye. See you soon.\tOkay?", "Word table reading order");
+        // Re-import after editing speech retains the explicit identity and associated MP3.
+        lines[0].AudioPath = "Audio/take.mp3";
+        var revised = ScreenplayParser.Parse(text.Replace("Hello there.", "Morning!"), lines);
+        Check(revised[0].Id == id && revised[0].AudioPath == "Audio/take.mp3", "Word revision preserves audio and identity");
+        string strict = Path.Combine(directory, "strict.docx");
+        WordPackage(strict, "<w:p><w:r><w:t>ALEX: Strict document.</w:t></w:r></w:p>", true, false, false);
+        Check(ScreenplayDocumentImporter.Load(strict).Contains("Strict document."), "Strict Word namespace");
+        string malformed = Path.Combine(directory, "bad.docx");
+        File.WriteAllText(malformed, "not a package");
+        Reject(delegate { ScreenplayDocumentImporter.Load(malformed); }, "malformed Word package");
+        WordPackage(malformed, "<w:p>", false, false, false);
+        Reject(delegate { ScreenplayDocumentImporter.Load(malformed); }, "malformed Word XML");
+        WordPackage(malformed, body, false, true, false);
+        Reject(delegate { ScreenplayDocumentImporter.Load(malformed); }, "Word external main relationship rejected");
+        WordPackage(malformed, body, false, false, true);
+        Reject(delegate { ScreenplayDocumentImporter.Load(malformed); }, "Word DTD rejected");
+        Reject(delegate { ScreenplayDocumentImporter.Load(Path.Combine(directory, "legacy.doc")); }, "legacy Word guidance");
+        string plain = Path.Combine(directory, "plain.fountain"); File.WriteAllText(plain, "ALEX: Unicode café.", Encoding.Unicode);
+        Check(ScreenplayDocumentImporter.Load(plain) == "ALEX: Unicode café.", "text import detects Unicode BOM");
+        File.WriteAllText(plain, new string('x', 4000001));
+        Reject(delegate { ScreenplayDocumentImporter.Load(plain); }, "oversize text rejected");
+        File.Delete(plain);
+        string formatted = Path.Combine(directory, "formatted.docx");
+        string rich = "<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>SCENE 003 — THE ARRIVAL</w:t></w:r></w:p>" +
+            "<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>ALEX (V.O.)</w:t></w:r></w:p>" +
+            "<w:p><w:r><w:t>\"Hello there.\"</w:t></w:r></w:p><w:p/>" +
+            "<w:p><w:r><w:rPr><w:i/></w:rPr><w:t>The camera moves.</w:t></w:r></w:p><w:p/>" +
+            "<w:p><w:r><w:t>“Stay [quietly] beside me.”</w:t></w:r></w:p>" +
+            "<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>JAMIE</w:t></w:r></w:p>" +
+            "<w:p><w:r><w:t>\"I will.\"</w:t></w:r></w:p>" +
+            "<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>ALEX (V.O.)</w:t></w:r></w:p>" +
+            "<w:p><w:r><w:t>\"Good.</w:t></w:r></w:p><w:p><w:r><w:t>We should go.\"</w:t></w:r></w:p>" +
+            "<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>[LIGHT SIDE]</w:t></w:r></w:p>" +
+            "<w:p><w:r><w:t>\"Help them.\"</w:t></w:r></w:p>" +
+            "<w:tbl><w:tr><w:tc><w:p><w:r><w:rPr><w:b/></w:rPr><w:t>DARK SIDE</w:t></w:r></w:p>" +
+            "<w:p><w:r><w:t>\"This is a design-table example.\"</w:t></w:r></w:p></w:tc></w:tr></w:tbl>";
+        WordPackage(formatted, rich, false, false, false);
+        var richLines = ScreenplayParser.Parse(ScreenplayDocumentImporter.Load(formatted), null);
+        Check(richLines.Count == 5, "formatted cues and reference table exclusion");
+        Check(richLines[0].Character == "ALEX" && richLines[0].Direction == "V.O.", "delivery qualifier separated from speaker");
+        Check(richLines[1].Character == "ALEX" && richLines[1].Text == "Stay beside me.", "speaker persists through blank lines and stagewriting");
+        Check(richLines[1].StageDirections == "The camera moves." && richLines[1].Direction.Contains("quietly"), "stagewriting and inline delivery excluded from speech");
+        Check(richLines[3].Text == "Good. We should go.", "quoted speech spanning paragraphs");
+        Check(richLines[4].BranchContext == "LIGHT SIDE" && richLines[4].Character == "ALEX", "bracketed choices retain current speaker");
+        var roundtrip = ScreenplayParser.Parse(ScreenplayParser.ToTaggedText(richLines), richLines);
+        Check(roundtrip[1].StageDirections == richLines[1].StageDirections && roundtrip[4].BranchContext == "LIGHT SIDE", "formatted roles survive canonical tags");
+        Check(roundtrip[0].Id == richLines[0].Id && roundtrip[4].Id == richLines[4].Id, "formatted IDs survive revisions");
+        richLines[0].BranchContext="LIGHT SIDE";richLines[1].BranchContext="LIGHT SIDE";richLines[1].Scene="A different scene";
+        roundtrip=ScreenplayParser.Parse(ScreenplayParser.ToTaggedText(richLines),richLines);
+        Check(roundtrip[1].BranchContext=="LIGHT SIDE","branch context retained across scene boundaries");
+    }
+
+    private static void WordMatching()
+    {
+        var script = ScreenplayParser.Parse("## Earlier\nALEX: Something unrelated.\n\n## Arrival\nALEX: Please open the door.\n\nJAMIE: No, we must stay here.\n\nALEX: Thank you for coming.\n\n## Later\nJAMIE: Goodbye.", null);
+        var words = new WordRecognitionResult { Provider="test acoustic fixture", Language="en", Duration=10 };
+        string[] spoken = "Please open the door thank you for coming".Split(' ');
+        for(int i=0;i<spoken.Length;++i) words.Words.Add(new RecognizedWord {Text=spoken[i], Start=i*0.4,End=i*0.4+0.3,Confidence=0.95});
+        var report = DialogueAudioMatcher.Match(script,words,CancellationToken.None);
+        Check(report.Matches.Count == 2 && report.RecordingCoverage == 1, "recording locates script excerpt and skips unused branch");
+        Check(report.Matches[0].DialogueId == script[1].Id && report.Matches[1].DialogueId == script[3].Id, "word matches retain persistent IDs");
+        Near(report.Matches[1].Start,1.6,0.000001,"recording-relative matched start");
+        Check(report.Matches[0].Coverage == 1 && !report.Matches[0].NeedsReview,"complete multiword match metrics");
+        var partial = new WordRecognitionResult {Provider="test acoustic fixture",Language="en",Duration=4};
+        partial.Words.Add(new RecognizedWord {Text="door",Start=1,End=1.3,Confidence=0.4});
+        var incomplete=DialogueAudioMatcher.Match(script,partial,CancellationToken.None);
+        Check(incomplete.Matches[0].NeedsReview && incomplete.Matches[0].Coverage < 1,"short incomplete matches flagged");
+        partial.Words[0].Start=Double.NaN; Reject(delegate {partial.Validate();},"nonfinite recognized timing");
+        partial.Words[0].Start=1;partial.Words[0].Confidence=2;Reject(delegate {partial.Validate();},"invalid recognition confidence");
+        Reject(delegate {WordRecognitionResult.FromJson("{}");},"missing acoustic envelope");
+        bool cancelled=false;try {DialogueAudioMatcher.Match(script,words,new CancellationToken(true));} catch(OperationCanceledException){cancelled=true;}
+        Check(cancelled,"word alignment cancellation");
+        string serialized=report.ToJson();Check(serialized.Contains("odyssey.audio-match") && serialized.Contains(script[1].Id),"versioned matching report");
+        Check(DialogueAudioMatchReport.FromJson(serialized).Matches[1].DialogueId==script[3].Id,"saved match report retains IDs");
+        Reject(delegate {DialogueAudioMatchReport.FromJson("{}");},"missing match envelope");
+        report.Version=2; Reject(delegate {DialogueAudioMatchReport.FromJson(report.ToJson());},"unsupported match version"); report.Version=1;
+        report.Matches[0].End=99; Reject(delegate {DialogueAudioMatchReport.FromJson(report.ToJson());},"match beyond recording"); report.Matches[0].End=1.5;
+        report.Matches[0].DialogueId="bad"; Reject(delegate {DialogueAudioMatchReport.FromJson(report.ToJson());},"invalid matched identity"); report.Matches[0].DialogueId=script[1].Id;
+        report.RecordingSha256="bad"; Reject(delegate {DialogueAudioMatchReport.FromJson(report.ToJson());},"invalid recording digest");
+    }
+
+    private static void ExternalProvider(string directory, string fixtures)
+    {
+        string python=Path.GetFullPath(Path.Combine(fixtures,"../../../Build/Tools/LipSyncSpeech/Scripts/python.exe"));
+        if(!File.Exists(python)){Console.WriteLine("SKIP: external process protocol tests (optional speech runtime not installed)");return;}
+        string worker=Path.Combine(directory,"protocol-fixture.py");
+        string audio=Path.Combine(fixtures,"mono-cbr.mp3");
+        File.WriteAllText(worker,"import json,sys\nfrom pathlib import Path\noutput=Path(sys.argv[sys.argv.index('--output')+1])\noutput.write_text(json.dumps({'Format':'odyssey.words','Version':1,'Provider':'protocol fixture','Language':'en','Duration':1,'Words':[{'Text':'hello','Start':0.1,'End':0.5,'Confidence':0.8}]}),encoding='utf8')\n");
+        var provider=new ExternalWordRecognitionProvider(python,worker,directory);
+        var result=provider.Recognize(audio,"en",CancellationToken.None);
+        Check(result.Words.Count==1 && result.Provider=="protocol fixture","external process typed protocol");
+        File.WriteAllText(worker,"import sys\nprint('controlled failure',file=sys.stderr)\nsys.exit(7)\n");
+        bool rejected=false;try{provider.Recognize(audio,"en",CancellationToken.None);}catch(InvalidOperationException error){rejected=error.Message.Contains("controlled failure");}
+        Check(rejected,"external process error propagation");
+        File.WriteAllText(worker,"import time,os\nfrom pathlib import Path\nPath(__file__).with_suffix('.pid').write_text(str(os.getpid()))\ntime.sleep(60)\n");
+        using(var cancel=new CancellationTokenSource())
+        using(var timer=new Timer(delegate(object state){cancel.Cancel();},null,1000,Timeout.Infinite))
+        {
+            bool cancelled=false;try{provider.Recognize(audio,"en",cancel.Token);}catch(OperationCanceledException){cancelled=true;}
+            Check(cancelled,"external process cancellation");
+        }
+        string pidFile=Path.ChangeExtension(worker,".pid");
+        if(File.Exists(pidFile))
+        {
+            int pid=Int32.Parse(File.ReadAllText(pidFile));bool running=false;
+            try{using(var process=System.Diagnostics.Process.GetProcessById(pid)){running=!process.HasExited;}}catch(ArgumentException){}
+            Check(!running,"cancelled child process terminated");File.Delete(pidFile);
+        }
+        File.Delete(worker);
+    }
+
+    private static void WordPackage(string path, string body, bool strict, bool external, bool dtd)
+    {
+        using (Package package = Package.Open(path, FileMode.Create, FileAccess.ReadWrite))
+        {
+            string relationship = strict ? "http://purl.oclc.org/ooxml/officeDocument/relationships/officeDocument" : "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument";
+            package.CreateRelationship(new Uri(external ? "https://example.invalid/document.xml" : "word/document.xml", external ? UriKind.Absolute : UriKind.Relative), external ? TargetMode.External : TargetMode.Internal, relationship);
+            var part = package.CreatePart(new Uri("/word/document.xml", UriKind.Relative), "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml", CompressionOption.Normal);
+            using (var writer = new StreamWriter(part.GetStream(FileMode.Create, FileAccess.Write), Encoding.UTF8))
+            {
+                if (dtd) writer.Write("<!DOCTYPE document [<!ENTITY attack SYSTEM 'file:///does-not-exist'>]>");
+                writer.Write("<w:document xmlns:w='" + (strict ? "http://purl.oclc.org/ooxml/wordprocessingml/main" : "http://schemas.openxmlformats.org/wordprocessingml/2006/main") + "'><w:body>" + body + "</w:body></w:document>");
+            }
+        }
+    }
+
+    private static void Mp3Import(string directory, string fixtures)
+    {
+        string monoPath = Path.Combine(fixtures, "mono-cbr.mp3");
+        var mono = OdysseyLipSync.Interoperability.AudioImporter.Load(monoPath);
+        Check(mono.Channels == 1 && mono.SampleRate == 44100, "native MP3 mono dimensions");
+        Near(mono.Duration, 0.6, 0.08, "MP3 duration including codec padding");
+        Near(mono.Rms(3000, 20000), 0.125 / Math.Sqrt(2) * 0.95, 0.008, "MP3 decoded signal amplitude");
+        Check(mono.Waveform(100).Length == 100 && mono.Peak(3000,20000) > 0.10, "MP3 waveform and peaks");
+        var stereo = OdysseyLipSync.Interoperability.AudioImporter.Load(Path.Combine(fixtures, "stereo-vbr.mp3"));
+        Check(stereo.Channels == 2 && stereo.SampleRate == 48000, "native MP3 stereo VBR dimensions");
+        Near(stereo.Duration, 0.6, 0.08, "VBR duration");
+        double left = 0, right = 0;
+        for (int i = 3000; i < 20000; ++i) { left += stereo.Sample(i,0)*stereo.Sample(i,0); right += stereo.Sample(i,1)*stereo.Sample(i,1); }
+        Near(Math.Sqrt(left/right), 2, 0.12, "MP3 channels remain independent");
+        var decoder = new OdysseyLipSync.Interoperability.Mp3Decoder();
+        using (var stream = File.OpenRead(monoPath))
+        {
+            IAudioDecoder contract = decoder;
+            var decoded = contract.Decode(stream);
+            Check(stream.CanRead && decoded.FrameCount == mono.FrameCount, "SDK decoder contract and caller stream ownership");
+        }
+        string bad = Path.Combine(directory, "bad.mp3"); File.WriteAllText(bad, "not MPEG audio");
+        Reject(delegate { OdysseyLipSync.Interoperability.AudioImporter.Load(bad); }, "malformed MP3");
+        File.WriteAllBytes(bad, new byte[0]);
+        Reject(delegate { OdysseyLipSync.Interoperability.AudioImporter.Load(bad); }, "empty MP3");
+        File.WriteAllBytes(bad, mono.ToWave());
+        Reject(delegate { OdysseyLipSync.Interoperability.AudioImporter.Load(bad); }, "renamed WAV is not MP3");
+        string unicode = Path.Combine(directory, "recording-café.MP3"); File.Copy(monoPath, unicode, true);
+        Check(OdysseyLipSync.Interoperability.AudioImporter.Load(unicode).FrameCount == mono.FrameCount, "Unicode path and uppercase MP3 extension");
+        using (var session = new OdysseyLipSync.Application.DocumentSession())
+        {
+            session.SetScreenplay("ALEX: Hello there."); session.ExtractDialogue(); session.SelectLine(0);
+            string project = Path.Combine(directory, "mp3-project.odlg"); session.Save(project);
+            session.AssociateAudio(unicode); session.SetAudio(mono); session.Save(project);
+            session.Open(project);
+            Check(session.Project.Lines[0].AudioPath == Path.GetFileName(unicode), "MP3 relative association roundtrip");
+            session.SetAudio(OdysseyLipSync.Interoperability.AudioImporter.Load(Path.Combine(directory, session.Project.Lines[0].AudioPath)));
+            session.Seek(0.3); Near(session.Position, 0.3, 0.0001, "MP3 synchronized transport position");
+        }
+        using (var stream = new MemoryStream(mono.ToWave()))
+            Near(new WaveDecoder().Decode(stream).Duration, mono.Duration, 0, "MP3 PCM playback conversion");
+        File.Delete(bad); File.Delete(unicode);
+    }
+
+    private static void Audio()
+    {
+        var samples = new float[16000]; for (int i=0;i<8000;++i) { samples[i*2] = (float)(0.5*Math.Sin(i*2*Math.PI*440/8000)); samples[i*2+1] = 0.25f; }
+        var clip = new PcmAudio(8000,2,samples); samples[0]=0.9f;
+        Near(clip.Sample(0,0),0,0,"owned samples"); Near(clip.Duration,1,0,"duration"); Near(clip.Peak(0,8000),0.5,0.001,"peak");
+        Near(clip.Rms(0,8000),Math.Sqrt((0.125+0.0625)/2),0.001,"multichannel RMS");
+        using (var stream = new MemoryStream(clip.ToWave())) { var decoded = new WaveDecoder().Decode(stream); Check(stream.CanRead,"decoder leaves stream open"); Check(decoded.Channels==2 && decoded.FrameCount==8000,"WAV dimensions"); Near(decoded.Sample(123,1),0.25,0.00004,"PCM16 roundtrip"); }
+        Near(clip.Normalize(0.9).Peak(0,8000),0.9,0.00001,"normalize"); Near(clip.Trim(0.25,0.75).Duration,0.5,0,"trim");
+        var resampled = clip.Resample(16000); Check(resampled.FrameCount==16000,"resample frame count"); Near(resampled.Rms(100,15900),clip.Rms(100,7900),0.01,"resample amplitude");
+        var high = new float[4800]; for(int i=0;i<high.Length;++i) high[i]=(float)Math.Sin(i*2*Math.PI*18000/48000);
+        var down = new PcmAudio(48000,1,high).Resample(8000); Check(down.Rms(30,down.FrameCount-30)<0.04,"downsampling anti-alias rejection");
+        var silence = new PcmAudio(8000,1,new float[8000]); var intervals = silence.DetectSilence(0.01,0.2); Check(intervals.Count==1,"silence count"); Near(intervals[0][1],1,0,"trailing silence");
+        Near(silence.Normalize(1).Peak(0,8000),0,0,"silent normalization"); Check(clip.Waveform(100).Length==100,"waveform buckets");
+        Reject(delegate { new PcmAudio(8000,1,new[] { Single.NaN }); },"NaN PCM"); Reject(delegate { clip.Trim(0.8,0.2); },"reversed trim");
+        Reject(delegate { new WaveDecoder().Decode(new MemoryStream(new byte[13])); },"bad WAV magic");
+        var truncated = clip.ToWave(); Array.Resize(ref truncated,truncated.Length-1); Reject(delegate { new WaveDecoder().Decode(new MemoryStream(truncated)); },"truncated WAV");
+        foreach(int bits in new[]{8,16,24,32})
+        {
+            using(var stream=new MemoryStream(Wave(bits,1))) { var decoded=new WaveDecoder().Decode(stream); Near(decoded.Sample(0,0),-1,0.0000001,"PCM"+bits+" negative full scale"); }
+        }
+        using(var stream=new MemoryStream(Wave(32,3))) Near(new WaveDecoder().Decode(stream).Sample(0,0),0.5,0,"float32 WAV");
+        var badAlign=Wave(16,1);badAlign[32]=7;Reject(delegate {new WaveDecoder().Decode(new MemoryStream(badAlign));},"invalid block alignment");
+    }
+    private static byte[] Wave(int bits,int format)
+    {
+        using(var stream=new MemoryStream())
+        {
+            var w=new BinaryWriter(stream); int bytes=bits/8;w.Write(Encoding.ASCII.GetBytes("RIFF"));w.Write(36+bytes+(bytes%2));w.Write(Encoding.ASCII.GetBytes("WAVEfmt "));w.Write(16);w.Write((short)format);w.Write((short)1);w.Write(8000);w.Write(8000*bytes);w.Write((short)bytes);w.Write((short)bits);w.Write(Encoding.ASCII.GetBytes("data"));w.Write(bytes);
+            if(format==3)w.Write(0.5f);else if(bits==8)w.Write((byte)0);else if(bits==16)w.Write(Int16.MinValue);else if(bits==24)w.Write(new byte[]{0,0,128});else w.Write(Int32.MinValue);
+            if(bytes%2!=0)w.Write((byte)0);w.Flush();return stream.ToArray();
+        }
+    }
+    private static void Script()
+    {
+        string source="# Opening\nINT. ROOM - DAY\n\nALEX\n(whispering)\nHello there.\n\nJAMIE: Hello there.\n";
+        var lines=ScreenplayParser.Parse(source,null);Check(lines.Count==2,"screenplay line count");Check(lines[0].Direction=="whispering","directions excluded");
+        lines[0].AudioPath="Audio/hello.wav"; lines[0].Takes.Add("Audio/hello-2.wav");
+        var revision=ScreenplayParser.Parse(ScreenplayParser.ToTaggedText(lines).Replace("Hello there.","Good morning."),lines);
+        Check(revision[0].Id==lines[0].Id && revision[1].Id==lines[1].Id,"persistent IDs across rewritten text");Check(revision[0].AudioPath==lines[0].AudioPath,"audio association preserved");
+        Check(!Object.ReferenceEquals(revision[0].Takes,lines[0].Takes),"takes copied");
+        var reordered=ScreenplayParser.Parse("JAMIE: Hello there.\n\nALEX: Hello there.",null); Check(reordered[0].Id!=reordered[1].Id,"separate identical dialogue IDs");
+        string duplicate="[id="+lines[0].Id+"] ALEX: First\n\n[id="+lines[0].Id+"] ALEX: Second";
+        Reject(delegate { ScreenplayParser.Parse(duplicate,lines); },"duplicate IDs rejected");
+        var exact=ScreenplayParser.Parse(source,lines);Check(exact[0].Id==lines[0].Id,"untagged exact match retains ID");
+        string explicitNew=Guid.NewGuid().ToString("D");var tagged=ScreenplayParser.Parse("# Opening\nINT. ROOM - DAY\n[id="+explicitNew+"] ALEX: Hello there.",lines);Check(tagged[0].Id==explicitNew,"explicit new ID not overwritten by text match");
+        var multiline=ScreenplayParser.Parse("ALEX\nA sentence\non two lines.\n",null);Check(multiline[0].Text=="A sentence on two lines.","multiline dialogue");
+        Reject(delegate{ScreenplayParser.Parse("[id=bad] ALEX: hello",null);},"malformed identity tag");
+    }
+    private static void Phonetics()
+    {
+        var dictionary=new PronunciationDictionary();dictionary.Load(new StringReader("HELLO HH AH0 L OW1\nHELLO(2) HH EH0 L OW1"));
+        Check(dictionary.Pronounce("hello","en-GB").Count==2,"alternative pronunciation");Check(dictionary.Pronounce("hello","fr").Count==0,"language boundary");
+        var generator=new ScriptPhonemeGenerator(dictionary,new EnglishGraphemeProvider());var resource=generator.Generate("Hello, ship!","en",150,0.4,CancellationToken.None);
+        Check(resource.Estimated && resource.Items[0].Confidence==0,"estimated provenance");Check(resource.Items[0].Symbol=="HH","dictionary lookup");
+        Check(resource.Items.Exists(delegate(TimedPhoneme p){return p.Symbol=="SH";}),"grapheme digraph");Check(resource.Items[resource.Items.Count-1].Symbol=="SIL","trailing pause");
+        var unknown=generator.Generate("bonjour","fr",150,0,CancellationToken.None);Check(unknown.Items[0].Symbol=="UNK","unsupported language remains unknown");
+        var cancellation=new CancellationTokenSource();cancellation.Cancel();bool cancelled=false;try{generator.Generate("hello","en",150,0,cancellation.Token);}catch(OperationCanceledException){cancelled=true;}Check(cancelled,"script cancellation");cancellation.Dispose();
+        var round=PerformanceResourceSerializer.ReadPhonemes(PerformanceResourceSerializer.WritePhonemes(resource));Check(round.Items.Count==resource.Items.Count,"phonetic roundtrip");
+        round.Items[0].Confidence=Double.NaN;Reject(round.Validate,"NaN confidence");resource.Items[1].Start=0;Reject(resource.Validate,"overlapping alignment");
+        var profile=VisemeProfile.CreateEnglish();profile.Validate();Check(profile.Resolve("P")=="Closed" && profile.Resolve("UW")=="Round","viseme mapping");Check(profile.Resolve("NOTAPHONE")=="Neutral","unknown viseme neutral");
+        var profileRound=PerformanceResourceSerializer.ReadVisemes(PerformanceResourceSerializer.WriteVisemes(profile));Near(profileRound.Weight("P","lipClose"),1,0,"viseme roundtrip");
+    }
+    private static void Animation()
+    {
+        var curve=new FacialCurve { Channel="test" };curve.Keys.Add(new FacialKey {Time=0,Value=0,Interpolation=FacialInterpolation.Linear});curve.Keys.Add(new FacialKey {Time=1,Value=1});
+        Near(curve.Evaluate(0.25),0.25,1e-10,"linear");curve.Keys[0].Interpolation=FacialInterpolation.Constant;Near(curve.Evaluate(0.5),0,0,"constant");
+        curve.Keys[0].Interpolation=FacialInterpolation.SmoothStep;Near(curve.Evaluate(0.25),0.15625,1e-10,"smoothstep");curve.Keys[0].Interpolation=FacialInterpolation.Cubic;Near(curve.Evaluate(0.25),0.15625,1e-10,"Hermite");Near(curve.Evaluate(-1),0,0,"left endpoint");Near(curve.Evaluate(2),1,0,"right endpoint");
+        var phones=new PhonemeResource();phones.Items.Add(new TimedPhoneme {Symbol="AA",Start=0.1,End=0.4});phones.Items.Add(new TimedPhoneme {Symbol="P",Start=0.4,End=0.6});
+        foreach(int fps in new[]{24,25,30,48,50,60,120})
+        {
+            var animation=FacialAnimationGenerator.Generate(phones,fps,1,null);animation.Validate();Check(animation.Curves.Count==6,"generated channels "+fps);
+            Check(animation.Evaluate("jawOpen",0.25)>0.5,"open vowel");Check(animation.Evaluate("lipClose",0.5)>0.95,"bilabial closure");Check(animation.Evaluate("jawOpen",0.5)<0.01,"closure constrains jaw");
+            Near(animation.Evaluate("jawOpen",animation.Duration),0,0.00001,"neutral tail");
+        }
+        var first=FacialAnimationGenerator.Generate(phones,30,1,null);first.Curves[0].Manual=true;first.Curves[0].Keys[0].Value=0.123;
+        var regenerated=FacialAnimationGenerator.Generate(phones,30,0.2,first);Near(regenerated.Curves[0].Keys[0].Value,0.123,0,"manual curve retained");Check(!Object.ReferenceEquals(first.Curves[0],regenerated.Curves[0]),"manual data ownership");
+        var copy=PerformanceResourceSerializer.ReadAnimation(PerformanceResourceSerializer.WriteAnimation(regenerated));Check(copy.Curves[0].Manual,"manual flag roundtrip");
+        copy.Curves[0].Keys[1].Time=copy.Curves[0].Keys[0].Time;Reject(copy.Validate,"duplicate key times");Reject(delegate{FacialAnimationGenerator.Generate(phones,29,1,null);},"unsupported fps");
+        var unknown=new PhonemeResource();unknown.Items.Add(new TimedPhoneme{Symbol="BOGUS",Start=0,End=0.5});Near(FacialAnimationGenerator.Generate(unknown,30,1,null).Evaluate("jawOpen",0.25),0,0,"unknown articulation neutral");
+        first.Curves[0].Keys[0].Time=-0.01;Reject(first.Validate,"negative key time");
+    }
+    private static void RigsAndExpressions()
+    {
+        var phones=new PhonemeResource();phones.Items.Add(new TimedPhoneme{Symbol="AA",Start=0,End=1});var animation=FacialAnimationGenerator.Generate(phones,30,1,null);
+        var rig=new FacialRigProfile{Name="Test morph rig",TargetSystem="MorphTargets"};
+        rig.Bindings.Add(new FacialRigBinding{Source="jawOpen",Target="Jaw",Scale=2,Maximum=0.75});rig.Bindings.Add(new FacialRigBinding{Source="jawOpen",Target="JawInverse",Invert=true,Scale=2,Offset=-1,Minimum=-1,Maximum=1});
+        var targets=rig.Evaluate(animation,0.5);Near(targets["Jaw"],0.75,0,"rig constraint");Near(targets["JawInverse"],-0.7,0.0001,"rig inversion/calibration");
+        Check(PerformanceResourceSerializer.ReadRig(PerformanceResourceSerializer.WriteRig(rig)).Bindings.Count==2,"rig roundtrip");
+        rig.Bindings.Add(new FacialRigBinding{Source="lipClose",Target="Jaw"});Reject(rig.Validate,"duplicate rig target");rig.Bindings.RemoveAt(2);
+        rig.Bindings[0].Scale=Double.PositiveInfinity;Reject(rig.Validate,"nonfinite calibration");
+        double jaw=animation.Evaluate("jawOpen",0.5);
+        foreach(FacialEmotion emotion in Enum.GetValues(typeof(FacialEmotion)))
+        {
+            ExpressionComposer.Apply(animation,new[]{new ExpressionLayer{Emotion=emotion,Intensity=0.8,Start=0,End=animation.Duration}});animation.Validate();Near(animation.Evaluate("jawOpen",0.5),jaw,0,"expression protects speech: "+emotion);
+        }
+        ExpressionComposer.Apply(animation,new[]{new ExpressionLayer{Emotion=FacialEmotion.Happy,Intensity=0.8,Start=0,End=animation.Duration},new ExpressionLayer{Emotion=FacialEmotion.Happy,Intensity=0.8,Start=0,End=animation.Duration}});
+        Near(animation.Evaluate("cheekRaise",0.5),1,0,"expression layer saturation");Near(animation.Evaluate("cheekRaise",0),0,0,"expression transition onset");Near(animation.Evaluate("cheekRaise",animation.Duration),0,0,"expression neutral tail");
+        var cheek=animation.Curves.Find(delegate(FacialCurve c){return c.Channel=="cheekRaise";});cheek.Manual=true;cheek.Keys[0].Value=0.123;
+        ExpressionComposer.Apply(animation,new ExpressionLayer[0]);Near(animation.Evaluate("cheekRaise",0),0.123,0,"manual expression preserved");
+        animation.Format="ofac";Check(PerformanceResourceSerializer.ReadAnimation(PerformanceResourceSerializer.WriteAnimation(animation)).Format=="ofac","facial layer resource roundtrip");
+        Reject(delegate{ExpressionComposer.Apply(animation,new[]{new ExpressionLayer{Intensity=Double.NaN}});},"invalid expression envelope");
+        Reject(delegate{PerformanceResourceSerializer.ReadRig("{}");},"missing rig envelope");Reject(delegate{PerformanceResourceSerializer.ReadVisemes("{}");},"missing viseme envelope");
+    }
+    private static void Serialization(string directory)
+    {
+        Directory.CreateDirectory(directory);var project=new DialogueProject();project.Lines=ScreenplayParser.Parse("ALEX: Hello.",null);project.Screenplay=ScreenplayParser.ToTaggedText(project.Lines);
+        string file=Path.Combine(directory,"regression.odlg");DialogueProjectSerializer.Save(project,file);project.Name="Revised";DialogueProjectSerializer.Save(project,file);
+        Check(File.Exists(file+".bak"),"atomic backup");Check(DialogueProjectSerializer.Load(file).Name=="Revised","project roundtrip");Check(DialogueProjectSerializer.Load(file+".bak").Name=="Untitled","backup retains previous document");
+        Reject(delegate{DialogueProjectSerializer.Deserialize("{}");},"empty envelope");project.Version=2;Reject(delegate{DialogueProjectSerializer.Serialize(project);},"future version");project.Version=1;
+        project.Lines[0].AudioPath="../outside.wav";Reject(delegate{DialogueProjectSerializer.Serialize(project);},"path traversal");project.Lines[0].AudioPath="C:/outside.wav";Reject(delegate{DialogueProjectSerializer.Serialize(project);},"absolute path");project.Lines[0].AudioPath="";
+        project.Lines[0].Branches.Add(Guid.NewGuid().ToString());Reject(delegate{DialogueProjectSerializer.Serialize(project);},"dangling branch");project.Lines[0].Branches.Clear();
+        project.Lines.Add(project.Lines[0]);Reject(delegate{DialogueProjectSerializer.Serialize(project);},"duplicate dialogue identity");
+        Reject(delegate{PerformanceResourceSerializer.ReadAnimation("{}");},"empty animation envelope");
+        Reject(delegate{DialogueProjectSerializer.Deserialize("{\"Format\":\"odlg\",\"Version\":1,\"Id\":\""+Guid.NewGuid()+"\",\"Lines\":[{}]}");},"missing nested identity");
+    }
+}

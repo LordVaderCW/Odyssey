@@ -75,6 +75,7 @@
     <Reference Include="System.Web.Extensions" />
     <Reference Include="System.Data" />
     <Reference Include="System.Xml" />
+    <Reference Include="WindowsBase" />
     <Reference Include="System.Xml.Linq" />
   </ItemGroup>
   <ItemGroup>
@@ -91,6 +92,24 @@
     </Content>
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Classes\Systems\Dialogue\Script\DialogueProject.cs" />
+    <Compile Include="Classes\Systems\Dialogue\Script\ScreenplayParser.cs" />
+    <Compile Include="Classes\Systems\Dialogue\Script\ScreenplayDocumentImporter.cs" />
+    <Compile Include="Classes\Systems\Dialogue\Script\FormattedScreenplayImporter.cs" />
+    <Compile Include="Classes\Systems\Dialogue\Alignment\DialogueAudioMatcher.cs" />
+    <Compile Include="Classes\Systems\Dialogue\Providers\ExternalWordRecognitionProvider.cs" />
+    <Compile Include="Classes\Systems\Dialogue\Providers\WordTimedPhonemeEstimator.cs" />
+    <Compile Include="Classes\Systems\Dialogue\Serialization\DialogueProjectSerializer.cs" />
+    <Compile Include="Classes\Systems\Dialogue\Audio\PcmAudio.cs" />
+    <Compile Include="Classes\Systems\Dialogue\Phonetics\PhonemeResource.cs" />
+    <Compile Include="Classes\Systems\Dialogue\Providers\PhoneticProviders.cs" />
+    <Compile Include="Classes\Systems\Dialogue\Animation\FacialAnimation.cs" />
+    <Compile Include="Classes\Systems\Dialogue\Serialization\PerformanceResourceSerializer.cs" />
+    <Compile Include="Classes\Systems\Dialogue\Visemes\VisemeProfile.cs" />
+    <Compile Include="Classes\Systems\Dialogue\Characters\FacialRigProfile.cs" />
+    <Compile Include="Classes\Systems\Dialogue\Characters\MetaHumanFaceMap.cs" />
+    <Compile Include="Classes\Systems\Dialogue\Expressions\UpperFaceAuthoring.cs" />
+    <Compile Include="Classes\Systems\Dialogue\Expressions\ExpressionLayer.cs" />
     <Compile Include="Classes\Global\Application\clsMain.cs" />
     <Compile Include="Classes\Global\Application\GameLaunchService.cs" />
     <Compile Include="Classes\Global\Application\GameInstallationService.cs" />

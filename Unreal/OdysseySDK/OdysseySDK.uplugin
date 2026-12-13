@@ -11,7 +11,8 @@
   "IsBetaVersion": true,
   "SupportedTargetPlatforms": ["Win64"],
   "Plugins": [
-    { "Name": "InterchangeEditor", "Enabled": true, "TargetAllowList": ["Editor"] }
+    { "Name": "InterchangeEditor", "Enabled": true, "TargetAllowList": ["Editor"] },
+    { "Name": "RigLogic", "Enabled": true, "TargetAllowList": ["Editor"] }
   ],
   "Modules": [
     { "Name": "OdysseySDK", "Type": "Runtime", "LoadingPhase": "Default", "PlatformAllowList": ["Win64"] },

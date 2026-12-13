@@ -1,0 +1,290 @@
+# OdysseyLipSync
+
+C++/CLI Windows Forms screenplay and facial-animation authoring application in
+the original OdysseyLipSync project. This is an implemented development increment,
+**not the completed production application described in the requirements**.
+
+## Build and run
+
+Open `../Odyssey.sln` in Visual Studio 2022 with Desktop development with C++,
+C++/CLI support for v143, .NET desktop development and the .NET 4.8 targeting pack.
+Select Debug/Release and x64/x86. The existing project GUID and v143 toolset remain
+unchanged; solution x86 and Any CPU map to the C++ project's Win32 configuration.
+There is no additional C# Forms project or Forms library.
+
+The executable is `../Build/x64/Debug/OdysseyLipSync.exe` for Debug x64, alongside
+the directly referenced SDK assembly. Release and x86 have corresponding paths.
+The host targets the SDK's **existing .NET Framework 4.8**; no existing framework
+has been upgraded or downgraded. New dialogue SDK sources are separately compiled
+against .NET 4.0 reference assemblies by the test script with `/langversion:4`.
+
+```powershell
+./OdysseyLipSync/Tests/Run-Tests.ps1 -Configuration Debug -Platform x64
+```
+
+Run that command from the solution directory. The harness also builds the host,
+checks direct C++/CLI interoperability, runs an off-screen Forms workflow and checks
+the new SDK sources against .NET 4.0 APIs. The separate console test harness and evidence are written below
+`Build/Diagnostics/LipSync/<platform>/<configuration>`.
+
+Launch `OdysseyLipSync.exe`. The shared solution output also contains older
+`*FormIntegration.exe` programs from `OdysseyDesktop/Tests`; those are test harnesses,
+not separately launched parts of LipSync. `Odyssey.dll` is the referenced SDK.
+
+## Working workflow
+
+1. Enter or import a text/Fountain or Word `.docx` screenplay. The supported grammar is documented
+   in [resource specifications](Documentation/RESOURCE_FORMATS.md).
+2. Choose **Screenplay > Extract dialogue**, then **Write identity tags into
+   screenplay**. Keep these GUID tags when revising or reordering dialogue.
+   Untagged exact-text matching retains IDs where unambiguous; arbitrary rewrites
+   of untagged dialogue cannot reliably preserve identity.
+3. Select a line in the Dialogue explorer. Edit speaker, scene, chapter, language,
+   directions, emotion, intensity, pauses, takes, branches and production status in
+   Properties. Project properties expose FPS and estimated words per minute.
+4. Save `.odlg` before associating WAV or MP3 files stored within its directory. Open audio
+   also works without a screenplay for waveform inspection/playback. Use **Load
+   selected recording** after selecting a line with saved audio.
+5. **Estimate selected/all dialogue animations** runs background script estimation.
+   The default English grapheme fallback is approximate, with zero acoustic
+   confidence. It is not a pronunciation lexicon, speech recognizer or aligner.
+   The SDK can load a user-supplied CMU-style dictionary; a dictionary picker is
+   not yet connected in the application.
+6. Alternatively import `.ophn` timings and choose **Generate from imported
+   phonemes**. Independent audio-only resource generation is demonstrated in
+   `FunctionLibrary.GenerateImportedPerformance`. Importing timings does not
+   imply that this application performed acoustic recognition or alignment.
+7. Correct timings in the independent phoneme editor. Corrections validate before
+   committing. Regenerating from existing phonemes preserves those edits; script
+   estimation refuses to replace manually corrected phonemes.
+8. Edit animation keys in the graph. Double-click adds a frame-snapped key; drag
+   moves it; Delete removes it; I cycles constant/linear/SmoothStep/cubic modes.
+   PgUp/PgDn selects channels, V toggles visibility, L toggles locking.
+   Ctrl+wheel zooms time, Shift+wheel zooms values, wheel scrolls time. Click an
+   empty graph position to scrub. Edited channels are marked manual and survive
+   regeneration in their entirety. Ctrl+Alt+Z/Y undo/redo committed document edits.
+9. **Blend dialogue expression** uses the selected emotion/intensity to add a
+   separate upper-face layer. Defaults are stylized authoring aids, not calibrated
+   MetaHuman performances. Jaw, lip and tongue curves remain unchanged.
+10. Import a `.orig` calibration and test mapped values at the playhead in Output.
+    Export `.ophn`, `.olip`, `.orig`, or dialogue CSV. Projects themselves are JSON.
+
+F5 plays/pauses; Shift+F5 stops. The waveform, phoneme/viseme timeline, graph and
+schematic face share double-precision playback seconds. Decoded WAV/MP3 playback uses the
+existing SDK `WindowsAudioPlaybackBackend`, including its owned temporary copy.
+The schematic face visualizes jaw opening, closure, rounding and stretching. It is
+**not a model renderer or MetaHuman preview**.
+
+The starting window is 1280×720, with a 1024×640 minimum. All 13 requested menu
+categories are present. Features without implementations are disabled and labelled.
+Screenplay, waveform, phoneme timing and diagnostics can open in independent windows.
+
+## Architecture and ownership
+
+* `Application/DocumentSession`: one project, selection, bounded snapshot history,
+  playback ownership and shared timeline; no Forms dependency.
+* `Forms`: composition, file dialogues, command dispatch, property inspection and
+  independent editor windows. Processing uses `BackgroundWorker` snapshots and
+  marshalled completion/progress callbacks. Concurrent edits cause results to be
+  rejected instead of replacing newer changes.
+* `Controls`: reusable C++/CLI/GDI+ waveform/timing, graph and schematic face views.
+  Views unsubscribe from session events before the session is disposed. Drawing
+  pens/brushes and explicitly created fonts are disposed.
+* `Odyssey/Classes/Systems/Dialogue`: engine/UI-independent screenplay, PCM,
+  phonetic, pronunciation/provider contracts, viseme, animation, expression, rig
+  and JSON code. Existing game DLG/TLK editors and SDK playback remain intact.
+
+`Audio/NativeMp3Decoder.cpp` is compiled as native C++ and uses Windows Media
+Foundation with RAII for COM, media lifetime and locked buffers. The C++/CLI
+`Interoperability/Mp3Decoder` implements the SDK's `IAudioDecoder`; it returns owned
+PCM to the existing waveform, analysis and playback systems. The SDK has no
+dependency on the application. Native Debug builds use the matching debug CRT.
+
+## Word screenplay import
+
+Word `.docx` is read directly through .NET `WindowsBase` packaging and bounded XML;
+Microsoft Word, Open XML SDK and Office automation are not required. Legacy `.doc`,
+encrypted Word documents and `.docm` are unsupported; save them as `.docx` first.
+Paragraphs, split runs, Unicode, tabs, line breaks and visible tracked insertions
+are retained. Deleted text, field instructions, drawings, headers and footers are
+excluded. External main-document relationships and DTDs are rejected.
+
+Documents with repeated bold character cues followed by quoted speech use a
+format-aware import profile, validated against the supplied master manuscript:
+
+* Character cues are separate from speech; voiceover, memory and commlink suffixes
+  become delivery directions. Invisible formatting characters are removed from cues.
+* Blank lines and italic stagewriting preserve the current speaker. Inline square
+  bracket directions such as `[mutters]` are excluded from spoken words.
+* Act/chapter, scene/location and branch headings remain structural metadata.
+  Branch names are context, not automatically connected dialogue graph edges.
+* Design notes and comparison tables remain readable source notes, rather than
+  being voiced or creating characters called LIGHT SIDE or DARK SIDE.
+* Paragraphs of quoted speech become independently addressable dialogue lines;
+  an open quotation spanning adjacent paragraphs is joined. No automatic split
+  into individual sentences is performed. Explicit identity tags survive import.
+
+Role tags remain visible in the editable screenplay so extraction is reproducible.
+Review unconventional formatting: the profile uses direct run bold/italic flags,
+not arbitrary style inheritance. Unassigned quoted paragraphs are marked visibly.
+Ordinary Word documents retain plain paragraph import with familiar screenplay
+style IDs. Image-only/scanned documents require OCR, which is not implemented.
+
+## Acoustic recording-to-screenplay matching
+
+Install the optional **local** worker separately from the .NET application:
+
+```powershell
+./OdysseyLipSync/Providers/Setup-SpeechProvider.ps1
+```
+
+This creates `Build/Tools/LipSyncSpeech` using Python 3.9+ (tested with 3.13 x64),
+faster-whisper 1.2.1 and PyAV 16.0.1, then downloads the approximately 484 MB
+small.en model at a pinned revision. CPU int8 inference needs no CUDA installation.
+The setup script downloads dependencies/model weights; recognition subsequently
+uses local files with Hugging Face networking disabled. No recording or manuscript
+is uploaded. PyAV is pinned because version 19 removed an API used by this worker.
+
+Import the screenplay, Extract dialogue, then choose **Audio > Match recording to
+screenplay**. Recognition supplies acoustic word times; the SDK matches these to
+ordered dialogue while allowing skipped branches and textual revisions. The
+independent review window shows persistent dialogue IDs in the exported JSON,
+speaker/scene/branch context, observed word spans, script coverage and model
+confidence. Seek and audition candidates before accepting their timing. Export
+retains the complete recognized transcript and the recording's SHA-256.
+
+This is **word recognition and text matching**, not phoneme-level forced alignment,
+speaker diarization or verified production alignment. Short/partial/low-confidence
+matches are flagged. Names come from the screenplay. Duplicate or reordered takes,
+music, short generic phrases and recognition errors can produce ambiguous matches.
+The current order-preserving matcher has a 64-million-cell bound; longer projects
+may require a smaller script or recording. The report does not overwrite animation,
+invent phoneme timings, associate clips automatically or advance production status.
+
+Alternate installations can set `ODYSSEY_SPEECH_PYTHON`, `ODYSSEY_SPEECH_WORKER`
+and `ODYSSEY_SPEECH_MODEL` to existing local paths. The provider checks output bounds,
+times out after 30 minutes and terminates its owned process on cancellation.
+
+Provider references: [faster-whisper](https://github.com/SYSTRAN/faster-whisper)
+and [small.en model](https://huggingface.co/Systran/faster-whisper-small.en).
+
+## Important current limits
+
+* Optional English acoustic word recognition is implemented as described above.
+  Phoneme recognition and acoustic forced alignment remain unimplemented.
+* WAV supports RIFF PCM8/16/24/32 and IEEE float32 only. Extensible WAV, RF64,
+  compressed WAV and FLAC/OGG decoding are not implemented. MP3 import uses Windows
+  Media Foundation (Media Feature Pack may be needed on Windows N). It accepts mono
+  and stereo Layer III, CBR/VBR, with 256 MB source and 64-million decoded-sample
+  limits. Codec delay/padding is retained; times use the decoded recording clock.
+  Normalize/resample/trim/silence tools exist in the SDK; only waveform,
+  playback and peak/RMS analysis are exposed in the current host.
+* Six speech channels use a basic configurable viseme profile and overlapping
+  anticipatory envelopes. There is no full anatomical solver, diphthong splitting,
+  lip upper/lower decomposition or validated production coarticulation model.
+* Graph editing is single-key; box/multiple selection, tangent handles and timeline
+  markers are outstanding. Cubic tangents exist in the model/interchange. Visemes
+  are derived from phonemes, not separately editable intervals yet.
+* Batch estimation is transactional across all lines. Cancellation is checked
+  between lines (WAV cancellation discards the completed decode). Durable queues,
+  scene/chapter scope, retry/recovery, batch alignment and batch export are pending.
+* Character definitions are currently speaker names derived from dialogue, not a
+  full character database. Profile authoring UI, multiple rig management and
+  calibrated MetaHuman mappings are pending. No actual model renderer exists.
+* Unreal 5.6.1 and MetaHuman Animator are installed, but no Unreal code is modified
+  in this increment. AnimationSequence/Control Rig/Sequencer/Blueprint import and
+  external preview remain pending; they are not claimed unavailable or tested.
+* Layout resets work; persistent layout/preferences, autosave and project recovery
+  remain pending. Save As with audio references stays within the same directory;
+  relocate the complete project directory to retain relative paths.
+* Decoder tests use synthetic PCM/MP3 fixtures. The supplied Scene 3 recording and
+  master manuscript were additionally used to exercise real acoustic matching.
+  Word matching is not validation of phoneme accuracy or MetaHuman animation quality.
+
+See [development log](Documentation/DEVELOPMENT_LOG.md) for audit findings,
+validation evidence and remaining implementation stages.
+
+### Visible recording presentation
+
+Run the existing C++/CLI executable with:
+
+```powershell
+& ./Build/x64/Debug/OdysseyLipSync.exe --present-recording 'C:/path/master.docx' 'C:/path/recording.mp3' 'P:/path/new-empty-output-folder'
+```
+
+This opens the real application, imports and extracts the document, runs the
+configured local acoustic word recognizer in the background, matches dialogue,
+and opens a recording-performance window. The window lists script candidates,
+highlights the playing line, and shares one audio playback clock between its
+waveform, estimated phonemes, visemes, facial curves and schematic face. Playback
+starts automatically and loops until paused or Loop recording is unchecked.
+Double-click a candidate to audition it. Save corrections persists graph edits.
+
+WordTimedPhonemeEstimator divides each recognised word's acoustic interval into
+approximate pronunciation phones. It retains silent gaps, clips overlapping word
+intervals and skips zero-length intervals. It sets Estimated=true and zero phone
+confidence. These are previsualization estimates, not phoneme forced alignment.
+The current English grapheme fallback needs pronunciation review. Character names
+come from the matched screenplay; the recognizer does not perform diarization.
+
+The output folder must initially be empty. It contains manuscript.odlg (all
+extracted original lines and IDs), matches.json (candidate associations and
+original acoustic words), recording.odlg (one explicitly aggregate recording
+performance), recording.ophn, recording.olip, english.ovis, a local Audio copy,
+workflow.log, preview-status.txt and preview.png. The aggregate performance has
+its own ID; it does not replace original dialogue resources or mark those lines
+aligned. Source DOCX and MP3 files are not modified.
+
+The preview supports a small command interface without mouse automation. Write
+one command to transport.command in that output folder: play, pause, restart,
+seek <invariant-seconds>, or capture. The UI consumes the file approximately
+every two seconds. preview-status.txt reports playback position and jaw value;
+capture writes the actual form's GDI+ rendering to preview.png. To avoid a partial
+command read, write a temporary file then rename it to transport.command.
+
+### MetaHuman eyes and eyebrows
+
+The schematic now draws eyelids, pupils and independent eyebrows using a
+UE 5.6.1-verified semantic joint/control map. Open Animation > MetaHuman eyes and
+eyebrows, or the recording window's Eyes / eyebrows button. See
+[MetaHuman upper-face authoring](Documentation/METAHUMAN_UPPER_FACE.md) for the
+mapping, preset/range editor, command interface, exports and DNA/RigLogic limits.
+
+### Reopening performance and expression windows
+
+The main toolbar has **Recording performance** and **Eyes & eyebrows** buttons.
+Both are also in the **Window** menu. Shortcuts are **Ctrl+Shift+R** for recording
+performance and **Ctrl+Shift+E** for eyes/eyebrows (also under Animation).
+Clicking again restores and focuses the existing window. Closing and reopening
+either view preserves the main document, authored curves, audio and playhead.
+Both views share the main session, including the recording view's Eyes / eyebrows
+button. Window > Close editor windows closes these views without closing the project.
+
+Select a dialogue, then open either editor. If its associated audio has not been
+loaded, the main window decodes it in the background before opening the editor.
+With no selection, the first dialogue is selected. Empty projects can also open
+the views; add/select a dialogue and load audio in the main window to use them.
+These buttons never generate or overwrite animation. Save corrections in the
+recording view saves the shared project; use the expression editor's Save + export
+for its existing animation and rig exports.
+
+A companion **matches.json** beside the project restores the recording's candidate
+script lines on audio load. Its bounded/versioned schema, timings, SHA-256 and
+duration are verified. Missing reports leave a usable current-dialogue preview;
+invalid or unrelated reports are skipped with an Output message. Recognition is
+not rerun when reopening these editors. Match reports exported from the matching
+review window can be placed beside the project with this name.
+
+`OdysseyLipSync.exe --open-editors "path/to/recording.odlg"` opens a saved project
+and both windows through the same editor handlers, with playback initially paused.
+The older `--present-recording` command retains its separate new-output generation
+workflow; it is not used by the toolbar buttons.
+
+### Actual MetaHuman head and topology
+
+**MetaHuman head** (Ctrl+Shift+M) opens the native Unreal preview launcher.
+Its dual view displays the installed UE 5.6 head as shaded geometry and a
+deformed wireframe, driven by the same audio playhead and expression controls.
+See [native preview setup and limits](Documentation/METAHUMAN_PREVIEW.md).
+The initial speech mappings require calibration; the recording's estimated
+phonemes remain estimated.

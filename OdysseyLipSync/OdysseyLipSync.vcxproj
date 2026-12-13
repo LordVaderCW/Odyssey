@@ -1,0 +1,247 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|Win32">
+      <Configuration>Debug</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|Win32">
+      <Configuration>Release</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <Keyword>ManagedCProj</Keyword>
+    <ProjectGuid>{30f7efdc-765d-4f4f-9c18-eabb4637ae45}</ProjectGuid>
+    <RootNamespace>OdysseyLipSync</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+    <CLRSupport>true</CLRSupport>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <WholeProgramOptimization>false</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+    <CLRSupport>true</CLRSupport>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+    <CLRSupport>true</CLRSupport>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <WholeProgramOptimization>false</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+    <CLRSupport>true</CLRSupport>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="Shared">
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <SDLCheck>true</SDLCheck>
+      <PreprocessorDefinitions>WIN32;_DEBUG;_WINDOWS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <ExceptionHandling>Async</ExceptionHandling>
+      <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <EntryPointSymbol>main</EntryPointSymbol>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <SDLCheck>true</SDLCheck>
+      <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <ExceptionHandling>Async</ExceptionHandling>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <EntryPointSymbol>main</EntryPointSymbol>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <SDLCheck>true</SDLCheck>
+      <PreprocessorDefinitions>_DEBUG;_WINDOWS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <ExceptionHandling>Async</ExceptionHandling>
+      <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <EntryPointSymbol>main</EntryPointSymbol>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <SDLCheck>true</SDLCheck>
+      <PreprocessorDefinitions>NDEBUG;_WINDOWS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ConformanceMode>true</ConformanceMode>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <ExceptionHandling>Async</ExceptionHandling>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <EntryPointSymbol>main</EntryPointSymbol>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClInclude Include="Application\DocumentSession.h" />
+    <ClInclude Include="Audio\NativeMp3Decoder.h" />
+    <ClInclude Include="Interoperability\AudioImporter.h" />
+    <ClInclude Include="Controls\TimelineControl.h" />
+    <ClInclude Include="Forms\MainForm.h" />
+    <ClInclude Include="Forms\AudioMatchForm.h" />
+    <ClInclude Include="Forms\RecordingPreviewForm.h" />
+    <ClInclude Include="Forms\UpperFaceEditorForm.h" />
+    <ClInclude Include="Forms\MetaHumanPreviewForm.h" />
+    <ClInclude Include="Unreal\FacePreviewBridge.h" />
+    <ClInclude Include="Rendering\MetaHumanSchematicPose.h" />
+    <ClInclude Include="Forms\ScreenplayForm.h" />
+    <ClInclude Include="Forms\DiagnosticsForm.h" />
+    <ClInclude Include="Controls\AnimationGraphControl.h" />
+    <ClInclude Include="Controls\FacialPreviewControl.h" />
+    <ClInclude Include="Forms\PhonemeEditorForm.h" />
+    <ClInclude Include="framework.h" />
+    <ClInclude Include="OdysseyLipSync.h" />
+    <ClInclude Include="Resource.h" />
+    <ClInclude Include="targetver.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Controls\AnimationGraphControl.cpp" />
+    <ClCompile Include="Controls\FacialPreviewControl.cpp" />
+    <ClCompile Include="Forms\PhonemeEditorForm.cpp" />
+    <ClCompile Include="OdysseyLipSync.cpp" />
+    <ClCompile Include="Application\DocumentSession.cpp" />
+    <ClCompile Include="Audio\NativeMp3Decoder.cpp">
+      <CompileAsManaged>false</CompileAsManaged>
+      <ExceptionHandling>Sync</ExceptionHandling>
+    </ClCompile>
+    <ClCompile Include="Interoperability\AudioImporter.cpp" />
+    <ClCompile Include="Controls\TimelineControl.cpp" />
+    <ClCompile Include="Forms\MainForm.cpp" />
+    <ClCompile Include="Forms\AudioMatchForm.cpp" />
+    <ClCompile Include="Forms\RecordingPreviewForm.cpp" />
+    <ClCompile Include="Forms\UpperFaceEditorForm.cpp" />
+    <ClCompile Include="Forms\MetaHumanPreviewForm.cpp" />
+    <ClCompile Include="Unreal\FacePreviewBridge.cpp" />
+    <ClCompile Include="Rendering\MetaHumanSchematicPose.cpp" />
+    <ClCompile Include="Forms\ScreenplayForm.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="OdysseyLipSync.rc" />
+  </ItemGroup>
+  <ItemGroup>
+    <Image Include="OdysseyLipSync.ico" />
+    <Image Include="small.ico" />
+  </ItemGroup>
+  <PropertyGroup>
+    <OdysseyManagedPlatform Condition="'$(Platform)' == 'Win32'">x86</OdysseyManagedPlatform>
+    <OdysseyManagedPlatform Condition="'$(Platform)' == 'x64'">x64</OdysseyManagedPlatform>
+    <OutDir>$(MSBuildProjectDirectory)\..\Build\$(OdysseyManagedPlatform)\$(Configuration)\</OutDir>
+    <IntDir>$(MSBuildProjectDirectory)\..\Build\obj\OdysseyLipSync\$(Platform)\$(Configuration)\</IntDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Xml" />
+    <Reference Include="System.Web.Extensions" />
+    <ProjectReference Include="..\Odyssey\Odyssey.csproj">
+      <Project>{DAF1D7FD-B102-47C1-8BC7-5715B43CBFC9}</Project>
+      <ReferenceOutputAssembly>true</ReferenceOutputAssembly>
+      <SetPlatform>Platform=$(OdysseyManagedPlatform)</SetPlatform>
+      <Private>true</Private>
+    </ProjectReference>
+    <None Include="App.config" />
+    <None Include="README.md" />
+    <None Include="Documentation\RESOURCE_FORMATS.md" />
+    <None Include="Documentation\METAHUMAN_UPPER_FACE.md" />
+    <None Include="Tests\Verify-MetaHumanMap.ps1" />
+    <None Include="Documentation\DEVELOPMENT_LOG.md" />
+    <None Include="Tests\DialogueRegressionTests.cs" />
+    <None Include="Tests\Run-Tests.ps1" />
+    <None Include="Providers\recognize_words.py" />
+    <None Include="Providers\Setup-SpeechProvider.ps1" />
+    <None Include="Providers\requirements.lock.txt" />
+    <None Include="Providers\DEPENDENCIES.md" />
+    <None Include="Tests\Fixtures\README.md" />
+    <None Include="Tests\Fixtures\mono-cbr.mp3" />
+    <None Include="Tests\Fixtures\stereo-vbr.mp3" />
+  </ItemGroup>
+  <ItemDefinitionGroup>
+    <Link>
+      <AdditionalDependencies>mfplat.lib;mfreadwrite.lib;mfuuid.lib;ole32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <Target Name="CopyLipSyncConfiguration" AfterTargets="Build">
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\App.config" DestinationFiles="$(TargetPath).config" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\Providers\recognize_words.py" DestinationFolder="$(OutDir)Providers" SkipUnchangedFiles="true" />
+  </Target>
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+</Project>

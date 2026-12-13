@@ -1,0 +1,32 @@
+#pragma once
+#include "../Application/DocumentSession.h"
+using namespace System::Drawing;
+using namespace System::Windows::Forms;
+namespace OdysseyLipSync { namespace Controls {
+    /// <summary>GDI+ waveform/timeline viewport sharing the session's playback clock.</summary>
+    public ref class TimelineControl : public Control
+    {
+    public:
+        TimelineControl(Application::DocumentSession^ session, String^ label, bool waveform);
+        ~TimelineControl();
+        property double SelectionStart;
+        property double SelectionEnd;
+        void ResetView();
+    protected:
+        virtual void OnPaint(PaintEventArgs^ e) override;
+        virtual void OnMouseDown(MouseEventArgs^ e) override;
+        virtual void OnMouseMove(MouseEventArgs^ e) override;
+        virtual void OnMouseWheel(MouseEventArgs^ e) override;
+        virtual void OnKeyDown(KeyEventArgs^ e) override;
+    private:
+        Application::DocumentSession^ session_;
+        bool waveform_;
+        double zoom_, offset_;
+        array<float>^ peaks_;
+        Odyssey::Classes::Systems::Dialogue::Audio::PcmAudio^ cachedAudio_;
+        Odyssey::Classes::Systems::Dialogue::Visemes::VisemeProfile^ profile_;
+        void RefreshData(Object^ sender, EventArgs^ e);
+        void RefreshPosition(Object^ sender, EventArgs^ e);
+        double TimeAt(int x);
+    };
+}}

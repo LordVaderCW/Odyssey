@@ -1,0 +1,506 @@
+# OdysseyLipSync development log
+
+## 12–13 December 2026 — repository audit and first working increment
+
+### Baseline audit
+
+* Working tree initially contained an untracked `OdysseyLipSync/` directory with a
+  Visual Studio Win32 template, existing GUID
+  `{30F7EFDC-765D-4F4F-9C18-EABB4637AE45}`, v143, Debug/Release Win32/x64. The project
+  was absent from `Odyssey.sln`. Existing icons/resource headers were preserved.
+* SDK `Odyssey.csproj` already targeted .NET Framework **4.8** with LangVersion 4.
+  Desktop and Developer Terminal also targeted 4.8. No target framework upgrade or
+  downgrade was made. Shared Build output conventions were retained.
+* Read solution configurations, Directory.Build props/targets, SDK architecture and
+  media documentation, Desktop integration notes, Terminal project/readme and
+  Unreal plugin manifest/build rules. Existing SDK audio resources, MCI playback,
+  DLG/TLK classes, typed editor history and MathFunctions types were inspected.
+* Existing game dialogue and model mathematics do not provide a screenplay or
+  phonetic/facial engine. They were not replaced. The existing
+  `WindowsAudioPlaybackBackend` was reused instead of adding another playback stack.
+* Existing examples are in `Odyssey/Examples/FunctionLibrary.cs` (banner: Function
+  Examples). No `FunctionExamples.cs` exists. Five compiled usage examples were
+  appended to FunctionLibrary without replacing existing examples.
+* Visual Studio Community 2022 17.14.14 is installed at `F:/Unreal VS`, with v143
+  toolsets 14.38 and 14.44 and C++/CLI libraries. .NET 4.0 and 4.8 reference packs
+  are installed. Initial SDK Debug x64 baseline build passed.
+* Unreal installation: `E:/Epic Unreal Engine/UE_5.6`, Build.version 5.6.1,
+  changelist 44394996. Plugin target is 5.6.0. Runtime/editor modules already exist.
+  ControlRig and MetaHuman Animator plugin sources are present. Actual engine
+  `IAnimationDataController.h` exposes SetNumberOfFrames, SetFrameRate, AddCurve
+  and SetCurveKeys; old SetPlayLength is deprecated. No new Unreal API calls were
+  introduced or represented as validated integration.
+
+### Implemented and built
+
+1. Registered the original C++ project in all solution configurations. Enabled
+   `/clr`, retained v143, matched the existing 4.8 SDK, direct project reference,
+   Windows subsystem/STA entry point, UTF-8 sources and isolated intermediates.
+   Build copies App.config alongside the executable.
+2. Established SDK instantiation/disposal through C++/CLI, then separated the
+   DocumentSession, main composition form, independent editors and GDI+ controls.
+3. Built the 1280×720 Forms workspace, split sizing/minima, all 13 menu categories,
+   explorers, properties, output/errors/diagnostics, toolbar/status/transport and
+   independent screenplay/waveform/phoneme/diagnostics windows.
+4. Implemented project save/open, atomic backups, bounded safe JSON, stable GUIDs,
+   screenplay parsing/tagging, searching, directions/emotion metadata, language,
+   takes, branching/status, dialogue CSV and bounded document undo/redo.
+5. Implemented PCM WAV8/16/24/32/float32, interleaved data ownership, duration,
+   peak/RMS, waveform buckets, normalization, trim, windowed-sinc resampling and
+   RMS silence detection. Reused SDK Windows audio playback in both architectures.
+6. Implemented pronunciation dictionaries with alternatives, explicit approximate
+   English grapheme fallback, estimated timings, ARPABET/IPA metadata, SIL/UNK,
+   confidence validation, provider contracts and .ophn import/manual correction.
+7. Added .ovis mapping, six-channel anticipatory articulation, closure constraints,
+   interpolation and all requested FPS values. Added editable single-key graph,
+   whole-channel manual preservation, visibility/locking and viewport zoom/scroll.
+8. Added separate multi-layer upper-face expression composition for all 17 named
+   emotions, normalized transitions and preservation of manual expression curves.
+   Vocal directions remain separate. No emotional state is inferred from audio.
+9. Added calibrated one-to-many rig mapping with scale/invert/offset/clamp,
+   import/export/test-at-playhead, and an explicitly schematic GDI+ face preview.
+10. Added background WAV decoding and selected/all-line generation using snapshots,
+    progress and cancellation; concurrent edits reject obsolete results.
+11. Added typed version-one .odlg/.ophn/.ovis/.olip/.ofac/.orig serializers,
+    resource specifications, five SDK examples and regression harnesses.
+
+### Files changed
+
+* `Odyssey.sln`: registration/configuration mapping only.
+* `Odyssey/Odyssey.csproj`: explicit inclusion of new dialogue sources only.
+* `Odyssey/Examples/FunctionLibrary.cs`: appended screenplay/audio/animation examples.
+* New SDK files under `Classes/Systems/Dialogue/Script`, `Audio`, `Phonetics`,
+  `Providers`, `Visemes`, `Animation`, `Expressions`, `Characters`, `Serialization`.
+* Existing `OdysseyLipSync.vcxproj`, filters and entry point; new App.config,
+  Application, Forms, Controls, Tests, README and Documentation files.
+* No C# Forms code, .Designer.cs, additional app project, third-party package or
+  unrelated Desktop/Terminal/Unreal source modification was introduced.
+
+### Validation and corrections
+
+* SDK regression harness currently contains **140 passing assertions**, covering
+  all supported WAV widths, PCM ownership, clipping bounds, truncated/malformed
+  WAVs, antialias rejection, silence tails, screenplay IDs/revisions, dictionaries,
+  cancellation, unknown language, timed phoneme import, interpolation, supported
+  FPS, neutral tails, closure, manual regeneration protection, all emotion enums,
+  layered expression bounds, rig inversion/clamps, serialization and malformed data.
+* C++/CLI off-screen test creates a real Forms message pump context, checks sizes
+  1280×720, 1920×1080, 1024×640 and back, runs background generation, checks edit
+  undo/redo and persistent IDs, draws controls, and constructs/disposes independent
+  editors. It renders `OdysseyLipSync-workspace.png` beside each tested binary.
+* Direct SDK interop test initializes/disposes the existing playback backend.
+  This does not claim audible device playback or A/V latency validation.
+* New SDK sources compile separately using C# 4 and actual .NET 4.0 reference
+  assemblies. The complete existing SDK/application continue targeting 4.8.
+* Earlier 107-assertion build passed Debug/Release x64/x86 and full Debug x64
+  solution compilation. Final expanded matrix results are recorded below after
+  the final runs; only those results apply to the final source state.
+* Corrected initial C++ enum/name qualification issues, an invalid Escape menu
+  shortcut, source encoding, nested missing-ID acceptance, negative key times,
+  explicit-ID text matching, manual graph selection retention, file config copying
+  and the off-screen test's missing synchronization context during development.
+* No actor recordings were provided or generated as validation evidence. Synthetic
+  PCM and authored phonetic fixtures test numerical behavior, not production
+  speech-recognition accuracy or MetaHuman animation quality.
+
+### Remaining stages and dependencies
+
+This increment is incomplete against the full production brief. The remaining work
+is not merely external dependencies:
+
+* Concrete acoustic recognizer and forced-aligner adapters, model/version/licence
+  selection, language profiles, separate timed words, IPA conversion, accurate
+  pronunciation coverage and acoustic quality evaluation. No backend is configured.
+* Expanded viseme/face channel model, diphthongs, anatomical/calibrated constraints,
+  editable viseme intervals, advanced coarticulation, emphasis/delivery controls.
+* Multiple-key graph selection, tangent handles, markers, selective time-range
+  regeneration, shared viewport management and durable editor preferences.
+* Rich character definitions, profile authoring/calibration UI, multiple rig
+  assignments and actual renderer/external Unreal preview. No verified MetaHuman
+  control-name mappings are supplied.
+* Native Unreal dialogue/curve/rig imports, AnimationSequence assets, reusable
+  Animation Blueprint/Control Rig/Sequencer tracks, audio tracks, runtime playback,
+  batch import/asset validation and optional MetaHuman Animator backend. Engine
+  availability is confirmed; implementation and engine compilation are outstanding.
+* Durable production queue, scene/chapter selection, per-item errors/retry/recovery,
+  batch association/alignment/export and responsive cancellation within a single
+  long decode/generation operation. Current cancellation occurs at job boundaries.
+* SDK audio processing exposed as editor commands, additional decoder providers,
+  autosave/recovery, persistent layout/configuration, application packaging,
+  accessibility/high-DPI/manual interaction testing and recorded-speech validation.
+
+No production-ready MetaHuman asset claim is made by this log or application.
+
+### Final verification — 13 December 2026
+
+| Configuration | Build | New SDK assertions | C++/CLI interop | Forms workflow | .NET 4.0 API compile |
+| --- | --- | --- | --- | --- | --- |
+| Debug x64 | Passed | 140 passed | Passed | Passed | Passed |
+| Debug x86 / Win32 | Passed | 140 passed | Passed | Passed | Passed |
+| Release x64 | Passed | 140 passed | Passed | Passed | Passed |
+| Release x86 / Win32 | Passed | 140 passed | Passed | Passed | Passed |
+
+The final Forms workflow also invokes actual graph mouse/key handlers to verify
+selection retention, interpolation changes, key deletion/insertion and undo.
+Rendered output was inspected at 1280×720, including status bar, independent pane
+bounds, curve rendering and the schematic preview. DPI/accessibility and acoustic
+sync quality still require dedicated manual testing.
+
+Full `Odyssey.sln` Debug x64 build passed with SDK, Terminal, Desktop, optional
+managed client/tests and OdysseyLipSync. Existing Developer Terminal selftest
+passed **322 assertions** after the SDK additions. The test log is
+`Build/Diagnostics/LipSync/terminal-selftest.log`. No Unreal build was performed
+because no Unreal source was changed. `git diff --check` passed.
+
+### MP3, Word manuscript and recording matching — 13 December 2026
+
+This follow-up supersedes the initial-stage statements above about WAV-only import,
+absence of an acoustic backend, native processing, and lack of a supplied recording.
+It does not complete phoneme forced alignment or the remaining Unreal/animation stages.
+
+Implemented:
+
+* Native Windows Media Foundation MP3-to-PCM decoding in the existing C++ project,
+  with mono/stereo CBR/VBR, decoded sample limits, COM/media/buffer RAII, stream
+  contract integration and actionable format errors. Existing WAV decoding remains.
+* Background MP3/WAV import, existing playback/waveform/analysis integration, and
+  persistent MP3 recording associations. Native Debug CRT now matches `_DEBUG`;
+  the previous release CRT combination failed when the first native STL code linked.
+* SDK `.docx` import through framework WindowsBase packaging and safe bounded XML.
+  No Microsoft Word installation, Office automation or new SDK package dependency.
+  Legacy `.doc` requires conversion to `.docx`. Source documents are read-only.
+* Formatting-aware import developed against the supplied KOTOR III master script:
+  bold character cues, quoted speech, italic stagewriting, continuity across blank
+  and action paragraphs, voiceover/memory/commlink delivery, structural headings,
+  branch context, Unicode cue cleanup and inline bracket directions. Comparison
+  table contents are retained as source notes. This avoids false DARK SIDE speakers.
+* Additive `StageDirections` and `BranchContext` fields with backwards-compatible
+  empty defaults, explicit screenplay role tags, canonical identity preservation,
+  revision matching including branch context, and corresponding validation.
+* Optional local faster-whisper worker in an isolated Python environment. The SDK
+  has a replaceable `IWordRecognitionProvider` and bounded/cancellable external
+  protocol adapter; it has no Python or modern .NET assembly reference.
+* Acoustic word-to-manuscript matching with ordered dynamic programming, omitted
+  script branches, candidate spans, persistent dialogue IDs, separate coverage and
+  acoustic confidence, short/partial-match flags and a complete JSON review report.
+* Independent C++/CLI match review window, shared waveform seeking/playback,
+  background execution and cancellation, recording SHA-256 provenance and export.
+  Reports do not overwrite animations, fabricate phonemes or set Aligned status.
+* LipSync's console test harness now builds under Diagnostics. The earlier
+  `*FormIntegration.exe` files in the shared output were traced to existing
+  `OdysseyDesktop/Tests` sources; they are not components of OdysseyLipSync.
+
+Files added: SDK `Script/ScreenplayDocumentImporter.cs`,
+`Script/FormattedScreenplayImporter.cs`, `Alignment/DialogueAudioMatcher.cs`,
+`Providers/ExternalWordRecognitionProvider.cs`; application `Audio/NativeMp3Decoder.*`,
+`Interoperability/AudioImporter.*`, `Forms/AudioMatchForm.*`; provider worker/setup,
+dependency lock and notices; synthetic mono-CBR/stereo-VBR fixtures and regeneration
+instructions. Modified: SDK project, DialogueProject, ScreenplayParser, project
+serializer and appended FunctionLibrary examples; C++ project/filter, entry point,
+MainForm, DocumentSession diagnostics, waveform wording, test harness/script, README
+and resource specification. No Unreal code or unrelated desktop project was changed.
+
+Dependencies: Windows Media Foundation; framework WindowsBase; optional Python
+3.13 x64 tested with faster-whisper 1.2.1, PyAV 16.0.1 and locked transitive packages.
+PyAV 19 was incompatible with the decoder API used by faster-whisper 1.2.1, so the
+working environment is pinned. small.en model revision is
+`d1d751a5f8271d482d14ca55d9e2deeebbae577f`. Runtime uses local model files and disables
+Hugging Face network access; installation downloads weights only, never audio.
+
+Validation:
+
+| Configuration | Build and 195 assertions | Forms + C++/CLI | C# 4 / .NET 4.0 API compile |
+| --- | --- | --- | --- |
+| Debug x64 | Passed | Passed | Passed |
+| Debug x86 / Win32 | Passed | Passed | Passed |
+| Release x64 | Passed | Passed | Passed |
+| Release x86 / Win32 | Passed | Passed | Passed |
+
+During validation, the user-owned x86 Debug application locked its original SDK DLL, so that
+configuration was built and exercised in `Build/Validation/LipSync/x86/Debug` using
+the test script's OutputDirectory override. The live application was not stopped.
+After that application was closed, the normal x86 Debug output was also rebuilt and passed all 195 assertions. No user-owned process was terminated.
+
+Tests now cover MP3 signal amplitude/channel preservation/duration/padding,
+Unicode paths, caller stream ownership, invalid/empty/renamed inputs and project
+associations; Word run/paragraph structure, styles, Unicode, revisions, tables,
+DTD/external relationships, malformed/oversized input and ID preservation; formatted
+manuscript roles, inline direction exclusion and branch context; acoustic matching,
+invalid timings/confidence, partial candidates and cancellation; external protocol
+success/failure and actual child-process termination. These fixtures test behaviour,
+not acoustic model accuracy. No new C# Forms project was created.
+
+Real-input check: the supplied master document imported as **2,230 dialogue
+paragraphs**, with no unassigned quoted paragraphs under the implemented profile.
+That count is an extraction result, not a claim that every paragraph was manually
+proofread. The supplied `LipSyncTest-Scene3.mp3` produced 567 recognized word tokens;
+563 matched (**99.3%**) across **61 candidate paragraphs**, all in Scene 003.
+The complete background Forms workflow was exercised with native MP3 decoding,
+real local recognition, matching, review-window creation and an unchanged project
+snapshot. Its rendered review window was inspected. Evidence is under
+`Build/Diagnostics/LipSync/scene3-ui-matches.json` and `audio-match-review.png`.
+The input document and recording were not modified or added to source control.
+
+Document XML and direct run formatting were inspected across representative parts
+of the manuscript. Page rendering could not run because the bundled environment
+has no LibreOffice executable; no original Word page-layout verification is claimed.
+
+Remaining limitations: recognition word times are model estimates, not verified
+phoneme alignment; generic/short phrases and revisions require audition. No speaker
+diarization, automatic clip slicing/association, or phoneme generation from these
+matches is claimed. The importer does not implement arbitrary Word style inheritance,
+OCR or legacy `.doc`. Full MetaHuman production quality remains unvalidated.
+
+Final compatibility check: the existing Developer Terminal selftest also passed
+322 assertions after these additions (Build/Diagnostics/LipSync/terminal-selftest-after-imports.log).
+
+## 2026-12-13 — Visible manuscript / recording performance workflow
+
+User requested a visible, command-driven run with the supplied master DOCX and
+Scene 3 MP3, without computer-use automation. Added --present-recording to the
+existing C++/CLI entry point. MainForm queues the existing background document
+import and acoustic matcher from Shown; no mouse or external UI automation is
+used. An existing x86 Debug session with unsaved changes was left untouched.
+
+Added RecordingPreviewForm.{h,cpp}, an independent recording-performance window
+with candidate grid, playback-following character caption, waveform, phoneme /
+viseme timelines, editable facial curves and the existing schematic face. It
+uses its own DocumentSession and playback clock, background generation, a local
+transport.command interface (play/pause/restart/seek/capture), status output and
+form-rendered capture. The final source adds Save corrections and a dirty-close
+prompt to protect manual graph edits. Its aggregate performance has a separate
+ID and does not overwrite the original manuscript dialogue resources.
+
+Added public SDK Providers/WordTimedPhonemeEstimator.cs. It subdivides acoustic
+word intervals using the existing pronunciation provider contract, retains gaps,
+clips overlap, skips empty intervals, observes cancellation and validates inputs.
+It explicitly records Estimated=true with zero phoneme confidence. This uses
+word recognition, not acoustic phoneme recognition or forced alignment. The
+initial application path uses the approximate English grapheme fallback. The
+existing 2D schematic renderer is not a MetaHuman renderer.
+
+Updated MainForm.{h,cpp}, OdysseyLipSync.cpp (including restricting startup error
+report writes so a new command cannot overwrite its input document), C++ project
+and filters, Odyssey.csproj, existing FunctionLibrary.cs examples, regression
+harness, test script and README. No framework or project-toolchain upgrade and
+no additional dependency was introduced.
+
+Validation: x64 Debug visible-workflow build passed 225 SDK/native assertions,
+interop, layout and C# 4 / actual .NET Framework 4.0 compilation checks. Final
+source x64 Release passed the same checks; an initially unqualified DialogResult
+enum collision in the new close handler was corrected and rebuilt successfully.
+The supplied inputs were run through the actual visible x64 Debug application,
+including fresh local recognition, not a cached transcript or off-screen-only
+fixture. Real run output: Build/Presentations/Scene3-20261213-130831.
+
+Observed results: 2230 manuscript dialogue paragraphs, 61 candidate matches,
+563/567 recognised words matched (99.2945%), seven candidates needing review,
+2516 estimated phoneme/silence intervals, six animation curves with 40290 keys
+at 30 FPS, duration 223.7804375 seconds including the generator's neutral tail.
+The output contains manuscript.odlg, matches.json with acoustic provenance,
+recording.odlg, recording.ophn, recording.olip, english.ovis, a relative Audio copy,
+workflow.log, validation.json, preview-status.txt and actual form captures.
+The source MP3 SHA-256 matches both the copied audio and recognition report;
+all candidate IDs resolve to the imported manuscript. No source DOCX/audio was
+modified or committed. Pause, seek 14.8, capture and restart were exercised by
+transport commands. The paused preview showed HK-47's matching text and jaw
+0.2745; resumed playback advanced with changing jaw values and live captions.
+The user-owned original application was not closed. The visible recording run
+uses the initial x64 Debug build; the later save-correction improvements are in
+the final Release builds. Generated artifacts are local Build outputs.
+
+Final x86 Release also passed 225 assertions, interoperability/layout checks and the .NET 4.0 compatibility compile. git diff --check passed (line-ending notices only).
+
+## 2026-12-13 — MetaHuman eye and eyebrow expression authoring
+
+Requested scope: introduce emotive eyes and eyebrows and establish the MetaHuman
+face bone map early. Audited the existing rig profile, expression composer,
+preview, recording session and native Unreal runtime/editor modules. Target
+remains UE 5.6.1 (44394996); an additional installed UE 5.8 was discovered but is
+not claimed as validated. No unrelated Unreal plugin changes were needed for
+this semantic authoring increment.
+
+Verified 22 exact joint names against the installed MetaHumanCharacter
+IdentityTemplate/SKM_Face.dna and 26 CTRL_expressions control names against
+MetaHumanSDKEditor/Private/Verification/VerifyMetaHumanCharacter.cpp. Also read
+GuiToRawControlsUtils.cpp and Epic's rig-operation and eyeBlinkL documentation.
+The local audit report records source paths and template SHA-256. Added a
+repeatable Verify-MetaHumanMap.ps1 check; it rejects an unreviewed engine version.
+No Epic DNA/geometry/source was copied into the repository.
+
+SDK: added Characters/MetaHumanFaceMap.cs (verified semantic profile, legacy
+aliases, joint references) and Expressions/UpperFaceAuthoring.cs (17 editable
+upper-face presets and bounded range authoring). FacialRigProfile now supports
+optional version-one Bones metadata with validation; old profiles missing it
+retain empty lists. Authored envelopes preserve speech and locked channels,
+retain existing motion outside the selected range, convert boundary segments
+to equivalent Hermite interpolation, and reject boundaries on clamped cubic
+overshoot rather than corrupt surrounding motion. Changes commit only after
+candidate validation. New channels are Manual so speech regeneration preserves
+them. Appended usage examples to the existing FunctionLibrary.cs.
+
+C++/CLI: added Rendering/MetaHumanSchematicPose.{h,cpp} and replaced the static eye
+ellipses in FacialPreviewControl with clipped pupils, moving upper/lower eyelids,
+independent inner/middle/outer brow landmarks, joint markers and name tooltips.
+Character L is viewer-right. The 2D coordinates are explicitly schematic;
+metadata names and expression contracts are verified, but no character-specific
+bind transforms, direct joint weights, hierarchy or RigLogic solve are claimed.
+A real MetaHuman deformation preview still needs the character DNA / RigLogic.
+
+Added independent Forms/UpperFaceEditorForm.{h,cpp}: presets, intensity, L/R
+numeric controls, time range and transition, pose audition, range application,
+bilateral blink, undo/redo, relative audio playback, waveform, range looping,
+bone-map inspector, save/export and command-driven operation. MainForm exposes
+Animation > MetaHuman eyes and eyebrows (Ctrl+Shift+E); RecordingPreviewForm has
+Eyes / eyebrows. DocumentSession owns transient audition values separately from
+saved curves. Recording form disposes owned editors before its session.
+--preview-expressions opens a saved performance with its associated audio. No
+C# Forms project or designer was introduced. The .NET/C++ toolchains are unchanged.
+
+Save/export writes the combined project and lip-sync resource, a .orig bone map,
+and .ofac upper-face curves using exact MetaHuman FDS target names. These remain
+engine-independent JSON resources, not imported Unreal animation assets.
+
+Actual on-screen run: Build/Presentations/Scene3-Expressions-20261213-132511,
+using a copy of the earlier Scene3 project/audio. The older recording window was
+paused by its application command, not closed or modified. The new editor was
+launched visibly and operated through expression.command, without computer use.
+Authored illustrative Confused / Angry / Surprised / Sad intervals over the first
+32 seconds and three blinks. These are explicitly artist-selected examples, not
+inferred screenplay emotions; expression-demo-notes.json records this. Verified
+all six original speech curves are unchanged; the copy has 32 curves including
+26 upper-face channels. Saved .orig has 22 bone references and 26 bindings. The
+live status showed time advancing with nonzero brow and blink controls, and the
+actual form screenshot was inspected. The editor remains open playing the range.
+
+Compilation/testing: fixed a C# delegate-variable scope collision, C++ Form
+Padding name shadowing and one managed-handle declaration during implementation.
+x64 Release then passed 713 assertions plus real editor command/layout/export
+checks and C# 4 / actual .NET 4.0 reference compilation. x86 Release subsequently
+passed 714 assertions including legacy alias preservation. Final extra boundary
+and projection checks are built/tested in an isolated x64 Release output under
+Build/Diagnostics/LipSync/UpperFaceFinal/x64 to avoid overwriting the live binary.
+UI checks include independent unilateral blink projection, character-relative
+orientation and resize layouts. Public SDK APIs are documented. Project files,
+filters, tests, README, resource specification and METAHUMAN_UPPER_FACE.md were
+updated. No additional external dependency or framework upgrade was introduced.
+
+Final isolated x64 Release result: PASS 717 assertions, interoperability/layout/export checks and C# 4 / .NET 4.0 compatibility compile. git diff --check passed with line-ending notices only. Final live observation: editor remains open and responsive; playback is paused at 3.523 seconds. Playback was not restarted after this observed pause.
+
+## 2026-12-13 — Main-window access to performance and expression editors
+
+Added visible Recording performance and Eyes & eyebrows toolbar buttons, both
+Window menu entries, Ctrl+Shift+R and the existing Ctrl+Shift+E shortcut. Repeated
+activation restores/focuses one instance of each editor; closed editors reopen.
+The recording view's expression button uses the same main-owned expression
+editor. Both normal editor windows share DocumentSession, playback, manual curves
+and undo history. Closing a view does not stop/dispose the shared session or
+regenerate resources. Associated audio loads asynchronously before opening an
+editor; an empty document can also open both views with guidance.
+
+RecordingPreviewForm now has a separate shared-session viewing constructor. The
+old explicit --present-recording workflow retains its private generation session;
+normal toolbar/menu opening never runs that generator. Shared Save corrections
+saves the current .odlg, while existing expression Save + export retains its
+export behavior. Added --open-editors for opening a saved project with both
+windows, using the same main command handlers and paused transport.
+
+Added bounded typed DialogueAudioMatchReport.FromJson with envelope/version,
+timing, identity/count/confidence and optional digest validation. The main audio
+worker can restore companion matches.json after verifying the recording SHA-256
+and decoded duration. Malformed/wrong-audio reports are logged and skipped while
+audio remains available. Candidate rows are cleared when their audio/project
+context changes. No speech recognition or animation regeneration runs on reopen.
+
+Files: Forms/MainForm.h/.cpp, Forms/RecordingPreviewForm.h/.cpp,
+OdysseyLipSync.cpp, SDK Alignment/DialogueAudioMatcher.cs, existing
+Examples/FunctionLibrary.cs (appended example), Tests/DialogueRegressionTests.cs,
+README.md, RESOURCE_FORMATS.md and this log. No toolchain/dependency/project
+upgrade, additional Forms project or Unreal-specific change.
+
+Validation: x64 Release and x86 Release built and passed 723 SDK/native assertions,
+interop, actual toolbar/menu UI dispatch, editor reuse/minimize restoration,
+close/reopen/empty-document handling, shared audition, and unchanged animation,
+audio and playhead on closing views. Added background audio/verified-report UI
+checks, including rejecting a different digest and malformed report without
+losing audio. The new offscreen async test initially needed its WinForms
+SynchronizationContext restored after DoEvents; corrected the harness, then all
+checks passed. Both platforms passed C# 4 / actual .NET 4.0 reference compilation.
+Inspected the generated 1280x720 workspace image: both toolbar labels are visible.
+git diff --check passed with pre-existing line-ending conversion notices.
+
+For the live Scene 3 session, copied the existing 61-candidate report into the
+expression project's folder only after verifying its MP3 SHA-256. Opened the x64
+Release application with --open-editors and the existing recording.odlg. Kept
+original authored animation/project and source DOCX/MP3 unchanged. Evidence:
+Build/Diagnostics/LipSync/editor-access-scene3.json and current-editor-access.json;
+per-platform editor-access-tests.txt, sdk-tests.log and compatibility reports.
+
+## 13 December 2026 — native MetaHuman shaded/topology preview
+
+User selected the installed template head. Audited UE 5.6.1 headers, installed
+MetaHumanCharacter face assets/DNA, RigLogic and the existing OdysseySDK plugin.
+No assembled MetaHuman was found in the two discovered project Content folders.
+The dedicated preview host uses /MetaHumanCharacter/Face/SKM_Face.SKM_Face and
+its matching installed DNA. Neither user Unreal project nor engine assets were
+modified. The SDK retains engine-independent data and .NET 4.0-compatible APIs;
+the C++/CLI application retains its existing desktop toolchain.
+
+Implemented MetaHumanFaceMap.CreatePreviewProfile/EvaluatePreview (40 FDS
+bindings, optional calibration, authored-control precedence, transient upper-face
+audition). Added native UOdysseyFaceAnimInstance/proxy with a curve source feeding
+FAnimNode_RigLogic. A transient duplicate of the selected head supplies a single
+skeletal-mesh component shared by shaded and wireframe SEditorViewport panels.
+LOD 0, linked/resettable cameras, connection diagnostics and command-driven
+native window capture are included. No Animation Blueprint is generated per clip.
+
+Added the C++/CLI MetaHumanPreviewForm and FacePreviewBridge, main toolbar/menu
+commands and --preview-metahuman. The existing shared DocumentSession provides
+speech/expression values and the audio playhead. A single asynchronous worker
+writes atomic local frames without queuing stale poses. Typed native validation
+bounds the envelope, sequence, time and controls; invalid frames preserve the
+prior pose. The native viewer reports supported/unsupported control counts and
+holds its pose after stream timeout. Closing a launcher does not kill Unreal.
+See METAHUMAN_PREVIEW.md for setup, protocol, ownership and current limitations.
+
+Changed files: SDK Characters/MetaHumanFaceMap.cs; appended existing
+Examples/FunctionLibrary.cs; app Application/DocumentSession.cpp,
+Forms/MainForm.h/.cpp, Forms/MetaHumanPreviewForm.h/.cpp,
+Forms/RecordingPreviewForm.cpp, Unreal/FacePreviewBridge.h/.cpp,
+OdysseyLipSync.cpp, vcxproj/filters, Tests/DialogueRegressionTests.cs; native
+OdysseySDK.uplugin, OdysseySDKEditor.Build.cs, OdysseySDKEditorModule.cpp,
+OdysseyFaceAnimInstance.h/.cpp, OdysseyFaceFrame.h/.cpp,
+OdysseyFacePreview.h/.cpp, Tests/OdysseyFacePreviewTests.cpp;
+Unreal/BuildFacePreview.ps1; README and new preview documentation.
+
+Build history: direct installed-editor builds attempted unnecessary engine plugin
+recompilation; those owned builds were stopped. UAT BuildPlugin with a minimal
+packaging host built successfully (editor, runtime Development and Shipping).
+Corrected staging directory handling and retained the packaging host for
+incremental builds. Replaced a deprecated image compression call with the UE 5.6
+PNG API; the final editor incremental build succeeded. The existing global UBT
+BuildConfiguration.xml emits an IntermediatePath warning; it was not modified.
+
+Validation: x64 and x86 Release passed 730 SDK/native assertions, C++/CLI interop,
+layout/editor dispatch and reopen checks, actual async frame serialization and
+acknowledgement, and C# 4 / actual .NET 4.0 reference compilation. Unreal tests
+Odyssey.LipSync.FrameProtocol and Odyssey.LipSync.MetaHumanDeformation passed
+against the installed template: 870 DNA joints, 263 raw controls, 122 joint groups;
+jaw control 0.8 changes the real jaw transform, and clearing controls restores
+neutral. Reports: Build/Diagnostics/LipSync/MetaHumanRigFinalReport and
+metahuman-rig-final.log; platform-specific desktop reports in the same directory.
+
+Live validation exposed a pre-existing newline bug: RichEdit normalized CRLF to
+LF on display, and focus loss recorded this as a document edit during asynchronous
+audio loading. DocumentSession now ignores line-ending-only changes while
+preserving the original saved text. Added regression coverage for focus changes
+during loading; reran both desktop platforms successfully. Also corrected a
+C++/CLI StringBuilder.Append(' ') overload that produced decimal 32 between words
+in newly generated aggregate recording text. Existing saved text/curves were not
+rewritten by this fix. The Scene 3 project's SHA-256 remains
+26DDFFB38B0DE1210463F20DD69BFFD3D874F233D79411784F482581C8F4C16D.
+
+Speech mapping scales are initial artistic defaults. Existing recording phoneme
+subdivisions remain estimates; this preview adds actual DNA deformation, not
+acoustic phoneme alignment or production-calibrated animation. The installed
+template is not an assembled production character with groom and finished skin.

@@ -65645,5 +65645,83 @@ namespace Odyssey.Examples
         public static System.Collections.ObjectModel.ReadOnlyCollection<Odyssey.Classes.Systems.Diagnostics.SdkAttributionSection> ReadRecordedAttributions(Odyssey.Classes.Systems.Diagnostics.SdkHostInformation information)
         { return information.Attributions; }
 
+        /// <summary>Extracts a screenplay and adds persistent identity tags before subsequent revisions.</summary>
+        public static Odyssey.Classes.Systems.Dialogue.Script.DialogueProject CreateScreenplayProject(string name, string screenplay)
+        {
+            var project = new Odyssey.Classes.Systems.Dialogue.Script.DialogueProject { Name = name };
+            project.Lines = Odyssey.Classes.Systems.Dialogue.Script.ScreenplayParser.Parse(screenplay, null);
+            project.Screenplay = Odyssey.Classes.Systems.Dialogue.Script.ScreenplayParser.ToTaggedText(project.Lines);
+            return project;
+        }
+
+        /// <summary>Generates an explicitly estimated English previs animation while protecting manually edited curves.</summary>
+        public static void EstimateDialoguePerformance(Odyssey.Classes.Systems.Dialogue.Script.DialogueLine line, int framesPerSecond, double wordsPerMinute)
+        {
+            if (line == null) throw new System.ArgumentNullException("line");
+            if (line.Phonemes != null && line.Phonemes.Items.Exists(delegate(Odyssey.Classes.Systems.Dialogue.Phonetics.TimedPhoneme item) { return item.Manual; }))
+                throw new System.InvalidOperationException("Manual phonemes exist; generate animation from the existing sequence instead.");
+            var generator = new Odyssey.Classes.Systems.Dialogue.Providers.ScriptPhonemeGenerator(null, new Odyssey.Classes.Systems.Dialogue.Providers.EnglishGraphemeProvider());
+            var phones = generator.Generate(line.Text, line.Language, wordsPerMinute, line.PauseSeconds, System.Threading.CancellationToken.None);
+            phones.DialogueId = line.Id;
+            var animation = Odyssey.Classes.Systems.Dialogue.Animation.FacialAnimationGenerator.Generate(phones, framesPerSecond, 1, line.Animation);
+            line.Phonemes = phones; line.Animation = animation;
+            line.Status = Odyssey.Classes.Systems.Dialogue.Script.DialogueStatus.Animated;
+        }
+
+        /// <summary>Reads PCM WAV and produces normalized, antialiased 48 kHz audio without modifying the input file.</summary>
+        public static Odyssey.Classes.Systems.Dialogue.Audio.PcmAudio PrepareDialogueRecording(string wavePath)
+        { return Odyssey.Classes.Systems.Dialogue.Audio.WaveDecoder.Load(wavePath).Normalize(0.95).Resample(48000); }
+
+        /// <summary>Validates imported acoustic timings and generates abstract facial animation without a screenplay.</summary>
+        public static Odyssey.Classes.Systems.Dialogue.Animation.FacialAnimation GenerateImportedPerformance(string phonemeJson, int framesPerSecond)
+        {
+            var phones = Odyssey.Classes.Systems.Dialogue.Serialization.PerformanceResourceSerializer.ReadPhonemes(phonemeJson);
+            return Odyssey.Classes.Systems.Dialogue.Animation.FacialAnimationGenerator.Generate(phones, framesPerSecond, 1, null);
+        }
+
+        /// <summary>Samples a reusable rig profile into character-specific control values.</summary>
+        public static System.Collections.Generic.Dictionary<string, double> SampleCharacterFace(Odyssey.Classes.Systems.Dialogue.Animation.FacialAnimation animation, Odyssey.Classes.Systems.Dialogue.Characters.FacialRigProfile rig, double seconds)
+        { return rig.Evaluate(animation, seconds); }
+
+        /// <summary>Imports a .docx, .txt or .fountain screenplay without requiring Microsoft Word.</summary>
+        public static Odyssey.Classes.Systems.Dialogue.Script.DialogueProject ImportScreenplayDocument(string path)
+        {
+            string screenplay = Odyssey.Classes.Systems.Dialogue.Script.ScreenplayDocumentImporter.Load(path);
+            return CreateScreenplayProject(System.IO.Path.GetFileNameWithoutExtension(path), screenplay);
+        }
+
+        /// <summary>Matches acoustic words to authored dialogue for review without marking it aligned or generating estimated phonemes.</summary>
+        public static Odyssey.Classes.Systems.Dialogue.Alignment.DialogueAudioMatchReport MatchRecordingWords(Odyssey.Classes.Systems.Dialogue.Script.DialogueProject project, string acousticWordJson, System.Threading.CancellationToken cancellation)
+        {
+            var words = Odyssey.Classes.Systems.Dialogue.Alignment.WordRecognitionResult.FromJson(acousticWordJson);
+            return Odyssey.Classes.Systems.Dialogue.Alignment.DialogueAudioMatcher.Match(project.Lines, words, cancellation);
+        }
+
+        /// <summary>Estimates phonemes within recognised word boundaries for a labelled articulation preview, without claiming phoneme forced alignment.</summary>
+        public static Odyssey.Classes.Systems.Dialogue.Phonetics.PhonemeResource EstimateWordTimedArticulation(Odyssey.Classes.Systems.Dialogue.Alignment.WordRecognitionResult words, System.Threading.CancellationToken cancellation)
+        {
+            var estimator = new Odyssey.Classes.Systems.Dialogue.Providers.WordTimedPhonemeEstimator(null, new Odyssey.Classes.Systems.Dialogue.Providers.EnglishGraphemeProvider());
+            return estimator.Generate(words, cancellation);
+        }
+
+        /// <summary>Authors independent MetaHuman-compatible eye/brow curves over a selected interval without changing speech or locked channels.</summary>
+        public static Odyssey.Classes.Systems.Dialogue.Characters.FacialRigProfile AuthorUpperFace(Odyssey.Classes.Systems.Dialogue.Animation.FacialAnimation animation, Odyssey.Classes.Systems.Dialogue.Expressions.FacialEmotion emotion, double start, double end)
+        {
+            var pose = Odyssey.Classes.Systems.Dialogue.Expressions.UpperFaceAuthoring.Preset(emotion, 0.8);
+            Odyssey.Classes.Systems.Dialogue.Expressions.UpperFaceAuthoring.Apply(animation, pose, start, end, 0.25);
+            return Odyssey.Classes.Systems.Dialogue.Characters.MetaHumanFaceMap.CreateProfile();
+        }
+
+        /// <summary>Reopens a versioned match report for review; the host must additionally verify its recording hash before attaching audio.</summary>
+        public static Odyssey.Classes.Systems.Dialogue.Alignment.DialogueAudioMatchReport ReadRecordingMatches(string json)
+        { return Odyssey.Classes.Systems.Dialogue.Alignment.DialogueAudioMatchReport.FromJson(json); }
+
+        /// <summary>Samples speech and upper-face controls for a host that evaluates MetaHuman DNA using RigLogic.</summary>
+        public static System.Collections.Generic.Dictionary<string, double> SampleMetaHumanPreview(Odyssey.Classes.Systems.Dialogue.Animation.FacialAnimation animation, double seconds)
+        {
+            // Default speech scales are starting values; calibrate them for the intended performance.
+            return Odyssey.Classes.Systems.Dialogue.Characters.MetaHumanFaceMap.EvaluatePreview(animation, seconds, null, null);
+        }
+
     }
 }

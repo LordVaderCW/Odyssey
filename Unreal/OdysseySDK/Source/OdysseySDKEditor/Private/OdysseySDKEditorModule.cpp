@@ -8,6 +8,12 @@
 #include "SOdysseyPanel.h"
 #include "ToolMenus.h"
 #include "Widgets/Docking/SDockTab.h"
+#include "OdysseyFacePreview.h"
+#include "Containers/Ticker.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "Widgets/SWindow.h"
+#include "Framework/Application/SlateApplication.h"
 
 class FOdysseySDKEditorModule : public IModuleInterface
 {
@@ -20,10 +26,25 @@ public:
             return SNew(SDockTab).TabRole(ETabRole::NomadTab)[ SNew(SOdysseyPanel) ];
         })).SetDisplayName(FText::FromString(TEXT("Odyssey SDK"))).SetMenuType(ETabSpawnerMenuType::Hidden);
         UToolMenus::RegisterStartupCallback(FSimpleMulticastDelegate::FDelegate::CreateRaw(this, &FOdysseySDKEditorModule::RegisterMenu));
+        FString FrameFile;
+        if(FParse::Value(FCommandLine::Get(),TEXT("OdysseyFaceFrame="),FrameFile))
+        {
+            FString MeshPath=TEXT("/MetaHumanCharacter/Face/SKM_Face.SKM_Face");
+            FParse::Value(FCommandLine::Get(),TEXT("OdysseyFaceMesh="),MeshPath);
+            PreviewStartup=FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([this,FrameFile,MeshPath](float){
+                PreviewWindow=OpenOdysseyFacePreview(FrameFile,MeshPath);
+                // Release viewport clients while Slate is still alive, not during late module unload.
+                PreviewWindow->SetOnWindowClosed(FOnWindowClosed::CreateLambda([this](const TSharedRef<SWindow>&){ PreviewWindow.Reset(); }));
+                return false;
+            }),1.f);
+        }
     }
     /** Unregisters editor menus and the tab spawner during module shutdown. */
     virtual void ShutdownModule() override
     {
+        FTSTicker::GetCoreTicker().RemoveTicker(PreviewStartup);
+        if(PreviewWindow.IsValid() && FSlateApplication::IsInitialized()) PreviewWindow->RequestDestroyWindow();
+        PreviewWindow.Reset();
         UToolMenus::UnRegisterStartupCallback(this);
         UToolMenus::UnregisterOwner(this);
         FGlobalTabmanager::Get()->UnregisterNomadTabSpawner(TEXT("OdysseySDK"));
@@ -31,6 +52,8 @@ public:
     /** Disables dynamic module reload; restart the editor after rebuilding the plugin. */
     virtual bool SupportsDynamicReloading() override { return false; }
 private:
+    FTSTicker::FDelegateHandle PreviewStartup;
+    TSharedPtr<SWindow> PreviewWindow;
     /** Adds the Odyssey SDK entry to the editor Tools menu. */
     void RegisterMenu()
     {
