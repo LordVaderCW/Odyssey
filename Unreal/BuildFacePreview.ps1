@@ -30,8 +30,24 @@ $stagedPlugin=Join-Path $hostDirectory 'Plugins/OdysseySDK'
 New-Item -ItemType Directory -Path $stagedPlugin -Force | Out-Null
 & robocopy $package $stagedPlugin /E /XD HostProject Intermediate /NFL /NDL /NJH /NJS /NP | Out-Null
 if($LASTEXITCODE -ge 8){throw 'Could not stage the preview plugin.'}
-@{
-    FileVersion=3;EngineAssociation='5.6';
-    Plugins=@(@{Name='OdysseySDK';Enabled=$true},@{Name='MetaHumanCharacter';Enabled=$true});
-} | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $hostDirectory 'OdysseyFacePreview.uproject') -Encoding utf8
+$hostProjectPath=Join-Path $hostDirectory 'OdysseyFacePreview.uproject'
+$hostProject=if(Test-Path -LiteralPath $hostProjectPath){Get-Content -LiteralPath $hostProjectPath -Raw | ConvertFrom-Json}else{[pscustomobject]@{FileVersion=3;EngineAssociation='5.6';Plugins=@()}}
+if(!$hostProject.PSObject.Properties['Plugins']){$hostProject | Add-Member -NotePropertyName Plugins -NotePropertyValue @()}
+foreach($requiredPlugin in @('OdysseySDK','MetaHumanCharacter')){
+    $foundPlugin=@($hostProject.Plugins | Where-Object {$_.Name -eq $requiredPlugin})
+    if($foundPlugin.Count){$foundPlugin[0].Enabled=$true}else{$hostProject.Plugins=@($hostProject.Plugins)+[pscustomobject]@{Name=$requiredPlugin;Enabled=$true}}
+}
+$hostProject | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $hostProjectPath -Encoding utf8
+# Apply the Basic map only to the dedicated preview host; retain unrelated settings.
+$configDirectory=Join-Path $hostDirectory 'Config'
+New-Item -ItemType Directory -Path $configDirectory -Force | Out-Null
+$engineConfig=Join-Path $configDirectory 'DefaultEngine.ini'
+$configText=if(Test-Path -LiteralPath $engineConfig){[IO.File]::ReadAllText($engineConfig)}else{''}
+$mapSection='[/Script/EngineSettings.GameMapsSettings]'
+$mapSettings="EditorStartupMap=/Engine/Maps/Templates/Template_Default`r`nGameDefaultMap=/Engine/Maps/Templates/Template_Default"
+if($configText.Contains($mapSection)){
+    $configText=[regex]::Replace($configText,'(?m)^(EditorStartupMap|GameDefaultMap)=.*\r?\n?','')
+    $configText=$configText.Replace($mapSection,"$mapSection`r`n$mapSettings")
+}else{$configText+="`r`n$mapSection`r`n$mapSettings`r`n"}
+[IO.File]::WriteAllText($engineConfig,$configText)
 Write-Output "Prepared native preview host: $hostDirectory/OdysseyFacePreview.uproject"

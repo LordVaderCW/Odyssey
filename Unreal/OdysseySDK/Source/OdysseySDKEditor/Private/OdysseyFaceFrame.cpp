@@ -16,7 +16,7 @@ bool FOdysseyFaceFrame::Parse(const FString& Json,FOdysseyFaceFrame& Out)
     for(const auto& Pair:(*Values)->Values)
     {
         double Value=0;
-        if(Pair.Key.Len()>128 || !Pair.Key.StartsWith(TEXT("CTRL_expressions_")) || !Pair.Value->TryGetNumber(Value) || !FMath::IsFinite(Value) || Value<0 || Value>1)return false;
+        if(Pair.Key.Len()>128 || !Pair.Key.StartsWith(TEXT("CTRL_expressions_")) || Pair.Value->Type!=EJson::Number || !Pair.Value->TryGetNumber(Value) || !FMath::IsFinite(Value) || Value<0 || Value>1)return false;
         Frame.Curves.Add(FName(*Pair.Key),static_cast<float>(Value));
     }
     Out=MoveTemp(Frame);return true;

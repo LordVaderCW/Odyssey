@@ -6,12 +6,60 @@ preview** open the same reusable launcher. Select **Open dual preview** to open
 an external Unreal window containing a shaded head and its deformed wireframe.
 The recording and eyes/eyebrows windows remain available from the main window.
 
-Both Unreal viewports share one skeletal-mesh component evaluated by native
-RigLogic at LOD 0. They therefore display the same pose. Cameras start linked;
+The shaded head evaluates native RigLogic at LOD 0. An independent inspection
+component follows its evaluated bone transforms and copies its corrective morph
+weights. It has a separate preview scene and materials, so changing the right
+view does not recolour the shaded head or require a second facial solve. Cameras start linked;
 navigate in the shaded viewport using Unreal's standard viewport controls, or
-turn camera linking off to inspect different angles. Reset cameras restores
-the initial framing. Playback and scrubbing use OdysseyLipSync's shared audio
+turn camera linking off to inspect different angles. Front, 3/4 and Profile
+buttons restore useful inspection angles. Playback and scrubbing use OdysseyLipSync's shared audio
 clock; upper-face auditions also reach the head without saving them.
+
+The two rows above the viewports provide **Exposure EV**, **Key light**,
+**Ambient light**, **Background**, **Light yaw**, **Light elevation**, and
+**Field of view**. Drag or type numeric values. Higher exposure EV darkens the
+shaded image. Exposure is fixed, so playback does not trigger automatic brightness
+changes. Light direction is in degrees and affects the shaded view; the wireframe
+uses a shared background setting for contrast. The default lens is 45 degrees.
+**Reset scene** restores lighting, background, lens and front view.
+**Save setup** stores these viewer settings in the preview host's
+`Saved/Config/OdysseyFacePreview.json`; the next launch restores them.
+These controls do not change the recording, DNA or facial animation curves.
+
+## Right-hand mesh inspection
+
+The controls above the right viewport provide **Wireframe**, **Solid**,
+**Solid + wire**, and **Bone weights** modes. **Wire colour** and **Mesh colour**
+open Unreal colour pickers with independent colours. **LOD** selects one of the
+head's available mesh detail levels. These are display customisations; they do
+not sculpt vertices, change mesh connectivity, or paint/write skin weights.
+
+Type part of a bone name in **Filter bones**, then select it from the adjacent
+list. Selecting a bone enters weight-map mode. All bones in the actual skeletal
+mesh are selectable, including helpers with no direct skin influence. The status
+reports the influenced vertex count and maximum weight at the selected LOD.
+Weights are normalized direct skin influences, not parent/child influence sums
+or RigLogic control sensitivity. Lower LODs may omit a bone's vertex influences.
+The heatmap uses Unreal's native bone-weight material and CPU skinning overlay;
+it remains attached to the animated, deformed mesh.
+
+Save setup also writes `Saved/Config/OdysseyFaceInspection.json`, restoring the
+mode, selected bone, LOD and linear RGB colours at the next launch. Invalid
+bone/LOD settings are ignored without modifying the character. The `.inspection.json`
+command sidecar accepts bounded, atomic patches through the same application path
+as the UI, for example:
+
+```json
+{"Mode":"Bone weights","Bone":"FACIAL_C_Jaw","LOD":0}
+```
+
+```json
+{"Mode":"Solid + wire","WireColor":[0.1,0.65,1],"MeshColor":[0.35,0.4,0.45]}
+```
+
+The acknowledgement includes `InspectionSettings` and `Inspection` statistics.
+The desktop preview launcher and its original recording project remain the source
+of playback and animation; display settings do not overwrite authored curves.
 
 ## Preparing the installed template
 
@@ -95,7 +143,13 @@ An atomic `<frame>.status.json` acknowledgement reports the accepted sequence,
 position, mesh, bone count and jaw location. The desktop flags stale replies.
 For command-driven visual verification, create an empty `<frame>.capture` file;
 the native window captures itself to `<frame>.png`. No computer-use automation
-is required. Local frames are transient IPC, not a replacement for `.ofac`
+is required. A bounded `<frame>.scene.json` patch exercises the same scene
+application path as the numeric controls, for example
+`{"Exposure":4,"KeyLight":2,"Background":0.01,"ViewAngle":35}`.
+Unknown fields, non-numeric values and out-of-range values are rejected atomically.
+The acknowledgement includes the resulting `SceneSettings` JSON. These patches
+are transient unless saved through Save setup.
+Local frames are transient IPC, not a replacement for `.ofac`
 or `.olip` resources. Old session folders may be removed when their previews
 are closed.
 
@@ -106,9 +160,126 @@ the real asynchronous frame writer, launcher reuse/reopening, existing editing
 flows, C++/CLI interop and compilation against C# 4 / .NET Framework 4.0 APIs.
 The application itself retains the existing .NET Framework 4.8 toolchain.
 
-Unreal automation tests `Odyssey.LipSync.FrameProtocol` and
-`Odyssey.LipSync.MetaHumanDeformation` exercise malformed frames and the installed
-head's actual RigLogic jaw transform, including return to neutral. Run in the
+Unreal automation tests `Odyssey.LipSync.FrameProtocol`,
+`Odyssey.LipSync.SceneSettings`, `Odyssey.LipSync.InspectionSettings`, and
+`Odyssey.LipSync.MetaHumanDeformation`
+exercise malformed frames, scene settings and the installed
+head's actual RigLogic jaw transform, including return to neutral, inspection pose/morph synchronization,
+material isolation, real skin-weight buffers and invalid bone/LOD rejection. Run in the
 prepared host with `-ExecCmds="Automation RunTests Odyssey.LipSync"`
 and `-TestExit="Automation Test Queue Empty"`. See DEVELOPMENT_LOG.md for
 the executed builds, visual checks and remaining limitations.
+
+## Anatomical wire colours and hover
+
+The right viewport's **Anatomy wire** mode draws the actual deformed triangles
+with a fixed anatomical palette: white eyes, red eyelids, cyan brows/forehead,
+violet nose, pink upper lip, purple lower lip, teal cheeks, mauve ears, pale blue
+teeth, and blue-grey skin/neck. Yellow is reserved for the hovered region in this
+mode. The existing uniform Wireframe, Solid, Solid + wire and direct Bone weights
+modes remain available; uniform colour pickers apply to those modes.
+
+These are semantic display groups inferred from summed named skin influences on
+the selected LOD, not artist-authored segmentation, material slots, or changes to
+the character's topology. Region boundaries blend across bordering triangles.
+A dark opaque region surface occludes rear-facing wire edges. Component vertex
+colour overrides and transient materials leave the source mesh/DNA unchanged.
+The two views share the same evaluated bones and corrective morph weights.
+
+Hover casts a ray against the nearest triangle of the current skinned mesh,
+including active morph deltas, and highlights its region. Picking updates while
+the pointer remains still during animation; leaving the viewport clears it.
+Per-region IDs are compared in the vertex shader before interpolation, avoiding
+false yellow bands from interpolated IDs. Changing hover updates only a material
+parameter, not the vertex colour buffer.
+
+For repeatable command-driven checks, `<frame>.hover.json` accepts normalized
+viewport coordinates `{"X":0.5,"Y":0.4}` or `{"Leave":true}`. It invokes the same
+ray-picking path as mouse hover. The acknowledgement includes `HoverRegion`.
+
+## Background playback
+
+While a preview window is open, a scoped native policy disables UE 5.6's
+background CPU/realtime viewport throttling. A Slate active timer keeps frame
+polling awake without mouse activity. Closing the last preview restores the
+previous editor setting; no editor preference file is written. The desktop audio
+clock remains authoritative and does not depend on which application has focus.
+`UnrealHasFocus` and `PreviewTicks` in the acknowledgement support verification.
+A minimized window is not drawn by the operating system; its animation clock is
+still driven by the current desktop stream when displayed again.
+
+## Pose sidebar and Basic startup map
+
+Three independently scrollable, resizable trees expose installed MetaHuman
+facial idle loops, expression loops and facial poses; other mounted animation /
+pose packs; and custom speech-expression snapshots. Search commits on Enter;
+Refresh re-reads the asset registry and custom directory. Asset tooltips show
+full source paths. Named poses within PoseAsset resources expand on selection.
+Assets remain read-only. The browser never creates fictitious installed presets.
+
+Selecting a compatible asset auditions its actual DNA expression curves on both
+heads. Intensity blends those curves over the desktop frame. Protect speech is
+on by default and restricts overrides to eyes, brows and ears. Disable it only
+for a full-face audition. Follow speech playback time synchronizes loops with
+the desktop timeline; uncheck it to run an idle independently. Clear pose
+audition immediately restores desktop curves. Saving captures the current
+composite facial controls, with the same speech-protection filter, into the
+Custom speech expressions tree. It does not author or overwrite dialogue curves.
+
+Supported sources are AnimSequence float curves, named PoseAsset curve values,
+and ControlRigPoseAsset scalar controls whose names match the loaded DNA's raw
+expression controls. GUI-transform-only Control Rig poses and bone-only clips
+need conversion; the browser reports this instead of applying guessed controls.
+Installed packs must be mounted in the dedicated Unreal preview project (content
+plugin or project assets); unrelated Unreal projects are not searched or changed.
+No additional pack was supplied for live validation.
+
+Custom files reside in the user's local OdysseyLipSync/Poses directory. Each
+GUID-named `.opose.json` file contains Format=`odyssey.face-pose`, Version=1,
+Name (1-128 characters), and Controls (at most 512 finite 0-1 raw expression
+values). Files are bounded to 64 KiB, validated before use and written through
+an atomic temporary-file replacement. Invalid files are excluded from discovery;
+a failed selection retains the previous audition. This version stores a pose
+snapshot, not an animated clip. Desktop expression editing remains the authoring
+path for timed dialogue curves.
+
+`Unreal/BuildFacePreview.ps1` configures only the dedicated host's startup/game
+map to `/Engine/Maps/Templates/Template_Default`, the installed UE 5.6 Basic map.
+The preview scenes remain independent of the editor map.
+
+For command-driven verification, `<frame>.pose.json` supports `Action=refresh`,
+`Action=select` with an exact discovered Path, `Action=clear`, and `Action=save`
+with Name. The acknowledgement reports Pose, PoseName and PoseTime. These commands
+use the browser's model; they do not execute arbitrary Unreal commands.
+
+
+## Independent inspection camera and speech close-up
+
+Speech close-up frames both cameras at a 35-degree three-quarter angle, around
+neutral eye/chin landmarks. It is the default startup preset and can be recalled
+from the bottom bar. The right pane has its own Speech, front, 3/4, Profile and
+Fit mesh buttons. Camera framing is sampled once from the neutral rig so jaw
+motion cannot move the camera. Unknown rigs without these landmarks fall back
+to full-mesh framing. Save setup stores CameraPreset (Speech or Full head);
+older settings without this field use Speech.
+
+The cameras start unlinked. In the right viewport use Alt + left drag to orbit,
+Alt + middle drag to pan, and the wheel to zoom. Mouse camera input in the right
+viewport automatically unlinks it, including after linked mode was enabled.
+Linked mode follows the shaded camera's position, rotation and orbit pivot.
+The speech preset positions cameras; it does not lock navigation or modify any
+facial animation mapping.
+
+Mesh detail lists the installed mesh's actual LODs with triangle counts and
+percentage of full detail. Higher LOD numbers reduce geometry in the right
+inspection pane only; the shaded head remains LOD 0. This selects existing
+imported topology, not destructive mesh editing or random line omission.
+Anatomy colours, picking and skin weights use the selected LOD. Transparency
+shells excluded from Anatomy wire are also excluded from its triangle count.
+Use Save setup to retain the selected detail level.
+
+For command-driven checks, `<frame>.camera.json` accepts an Action string:
+Speech, RightSpeech, RightFront, RightThreeQuarter, RightProfile, RightFit, Link,
+or Unlink. Commands use the same handlers as the visible buttons and are
+bounded to 1 KiB. Status includes LinkedCameras, both camera transforms and
+InspectionTriangles. Camera/LOD commands never write dialogue resources.

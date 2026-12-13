@@ -12,6 +12,7 @@
   "SupportedTargetPlatforms": ["Win64"],
   "Plugins": [
     { "Name": "InterchangeEditor", "Enabled": true, "TargetAllowList": ["Editor"] },
+    { "Name": "ControlRig", "Enabled": true, "TargetAllowList": ["Editor"] },
     { "Name": "RigLogic", "Enabled": true, "TargetAllowList": ["Editor"] }
   ],
   "Modules": [

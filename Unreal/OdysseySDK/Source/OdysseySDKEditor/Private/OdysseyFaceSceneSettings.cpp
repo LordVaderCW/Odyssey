@@ -22,11 +22,17 @@ bool FOdysseyFaceSceneSettings::ApplyJson(const FString& Json)
     auto Next=*this;
     for(const auto& Pair:Root->Values)
     {
+        if(Pair.Key==TEXT("CameraPreset"))
+        {
+            FString Value;
+            if(!Pair.Value->TryGetString(Value)||(Value!=TEXT("Speech")&&Value!=TEXT("Full head")))return false;
+            Next.CameraPreset=Value;continue;
+        }
         bool Found=false;
         for(const auto& Field:Fields)if(Pair.Key==Field.Name)
         {
             double Value;
-            if(!Pair.Value->TryGetNumber(Value)||!FMath::IsFinite(Value)||Value<Field.Min||Value>Field.Max)return false;
+            if(Pair.Value->Type!=EJson::Number||!Pair.Value->TryGetNumber(Value)||!FMath::IsFinite(Value)||Value<Field.Min||Value>Field.Max)return false;
             Next.*Field.Member=static_cast<float>(Value);Found=true;break;
         }
         if(!Found)return false;
@@ -36,6 +42,7 @@ bool FOdysseyFaceSceneSettings::ApplyJson(const FString& Json)
 FString FOdysseyFaceSceneSettings::ToJson() const
 {
     auto Root=MakeShared<FJsonObject>();
+    Root->SetStringField(TEXT("CameraPreset"),CameraPreset);
     for(const auto& Field:Fields)Root->SetNumberField(Field.Name,this->*Field.Member);
     FString Json;FJsonSerializer::Serialize(Root,TJsonWriterFactory<>::Create(&Json));return Json;
 }

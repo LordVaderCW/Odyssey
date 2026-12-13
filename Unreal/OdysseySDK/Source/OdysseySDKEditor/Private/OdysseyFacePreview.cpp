@@ -3,9 +3,18 @@
 #include "OdysseyFaceAnimInstance.h"
 #include "OdysseyFaceFrame.h"
 #include "OdysseyFaceSceneSettings.h"
+#include "OdysseyFaceCamera.h"
+#include "OdysseyFaceInspection.h"
+#include "OdysseyFacePlaybackPolicy.h"
+#include "OdysseyFacePoseLibrary.h"
+#include "SOdysseyFacePoseBrowser.h"
+#include "SOdysseyFacePoseTransport.h"
+#include "Misc/App.h"
+#include "SOdysseyFaceInspection.h"
 #include "ImageUtils.h"
 #include "SEditorViewport.h"
 #include "EditorViewportClient.h"
+#include "InputKeyEventArgs.h"
 #include "PreviewScene.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -25,10 +34,12 @@
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SSpinBox.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SScrollBox.h"
+#include "Widgets/Layout/SExpandableArea.h"
 
 namespace
 {
-    /** Both viewports reference this single evaluated mesh, so their topology cannot drift. */
+    /** Evaluates the head once; the inspection component follows this pose. */
     class FFaceScene
     {
     public:
@@ -37,6 +48,7 @@ namespace
         USkeletalMeshComponent* Face = nullptr;
         FString Status, AssetPath;
         TSet<FName> SupportedControls;
+        FOdysseyFaceCamera SpeechCamera;
         explicit FFaceScene(const FString& Path) : AssetPath(Path)
         {
             auto* Source = LoadObject<USkeletalMesh>(nullptr, *Path);
@@ -59,6 +71,7 @@ namespace
             Face->SetUpdateAnimationInEditor(true); Face->SetForcedLOD(1);
             Face->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
             Apply({});
+            SpeechCamera.Initialize(Face);
             Status=TEXT("Ready: native RigLogic, LOD 0. Waiting for desktop curves.");
         }
         ~FFaceScene() { if (Face) Scene.RemoveComponent(Face); }
@@ -77,6 +90,34 @@ namespace
     {
     public:
         float Background=.02f;
+        TWeakPtr<FOdysseyFaceInspection> Inspector;
+        FIntPoint Pointer=FIntPoint::ZeroValue;
+        bool PointerInside=false;
+        double LastPick=0;
+        FSimpleDelegate CameraInteraction;
+        virtual bool InputKey(const FInputKeyEventArgs& Args) override
+        {
+            if(Args.Event==IE_Pressed&&(Args.Key==EKeys::LeftMouseButton||Args.Key==EKeys::MiddleMouseButton||Args.Key==EKeys::RightMouseButton||Args.Key==EKeys::MouseScrollUp||Args.Key==EKeys::MouseScrollDown))CameraInteraction.ExecuteIfBound();
+            return FEditorViewportClient::InputKey(Args);
+        }
+        void PickAt(int32 X,int32 Y)
+        {
+            auto Model=Inspector.Pin();if(!Model||!Viewport)return;
+            FSceneViewFamilyContext Family(FSceneViewFamily::ConstructionValues(Viewport,GetScene(),EngineShowFlags).SetRealtimeUpdate(true));
+            FSceneView* View=CalcSceneView(&Family);
+            const FViewportCursorLocation Cursor(View,this,X,Y);
+            Model->Pick(Cursor.GetOrigin(),Cursor.GetDirection());Invalidate();
+        }
+        virtual void MouseMove(FViewport* InViewport,int32 X,int32 Y) override
+        {FEditorViewportClient::MouseMove(InViewport,X,Y);Pointer=FIntPoint(X,Y);PointerInside=true;}
+        virtual void MouseLeave(FViewport* InViewport) override
+        {PointerInside=false;if(auto Model=Inspector.Pin())Model->SetHover(INDEX_NONE);FEditorViewportClient::MouseLeave(InViewport);}
+        virtual void Tick(float DeltaSeconds) override
+        {
+            FEditorViewportClient::Tick(DeltaSeconds);
+            const double Now=FPlatformTime::Seconds();
+            if(PointerInside&&Now-LastPick>.05){LastPick=Now;PickAt(Pointer.X,Pointer.Y);}
+        }
         FFaceViewportClient(FPreviewScene* Scene,const TSharedRef<SEditorViewport>& Viewport)
             : FEditorViewportClient(nullptr,Scene,Viewport) {}
         virtual FLinearColor GetBackgroundColor() const override
@@ -88,22 +129,37 @@ namespace
     public:
         SLATE_BEGIN_ARGS(SFaceViewport) {} SLATE_END_ARGS()
         TSharedPtr<FFaceScene> Model;
+        TSharedPtr<FOdysseyFaceInspection> InspectionOwner; // Keep the preview scene alive until its viewport client is destroyed.
         TSharedPtr<FFaceViewportClient> Camera;
         bool Wire = false;
-        void Construct(const FArguments&, TSharedRef<FFaceScene> InModel, bool InWire)
-        { Model=InModel; Wire=InWire; SEditorViewport::Construct(SEditorViewport::FArguments()); }
+        FPreviewScene* RenderScene=nullptr;
+        void Construct(const FArguments&, TSharedRef<FFaceScene> InModel, bool InWire,FPreviewScene* InScene,TSharedPtr<FOdysseyFaceInspection> InInspection)
+        { Model=InModel; Wire=InWire;RenderScene=InScene;InspectionOwner=InInspection; SEditorViewport::Construct(SEditorViewport::FArguments()); }
+        void SpeechCloseUp()
+        {
+            if(Model->SpeechCamera.FaceHeight<=0){ResetCamera(35);return;}
+            const auto Size=Camera->Viewport?Camera->Viewport->GetSizeXY():FIntPoint(1,1);
+            const double Aspect=Size.Y>0?static_cast<double>(Size.X)/Size.Y:1.0;
+            const FVector Target=Model->SpeechCamera.Target;
+            const FVector Location=Model->SpeechCamera.Location(Camera->ViewFOV,Aspect);
+            Camera->SetViewLocation(Location);Camera->SetLookAtLocation(Target);
+            Camera->SetViewRotation((Target-Location).Rotation());Invalidate();
+        }
         void ResetCamera(float Angle=0)
         {
             FVector Center=Model->Face ? Model->Face->Bounds.Origin : FVector::ZeroVector;
             const float Radius=Model->Face ? Model->Face->Bounds.SphereRadius : 40.f;
             const FVector Location=Center+FVector(0, FMath::Max(60.f,Radius*2.3f), 0).RotateAngleAxis(Angle,FVector::UpVector);
             Camera->SetViewLocation(Location); Camera->SetLookAtLocation(Center);
-            Camera->SetViewRotation((Center-Location).Rotation()); Invalidate();
+            Camera->SetViewRotation((Center-Location).Rotation());
+            if(Model->Face)Camera->FocusViewportOnBox(Model->Face->Bounds.GetBox(),true);
+            Invalidate();
         }
     protected:
         virtual TSharedRef<FEditorViewportClient> MakeEditorViewportClient() override
         {
-            Camera=MakeShared<FFaceViewportClient>(&Model->Scene,SharedThis(this));
+            Camera=MakeShared<FFaceViewportClient>(RenderScene,SharedThis(this));
+            Camera->Inspector=InspectionOwner;
             Camera->ViewFOV=35.f;Camera->FOVAngle=35.f;
             Camera->SetViewMode(Wire ? VMI_Wireframe : VMI_Lit);
             Camera->EngineShowFlags.SetGrid(false); Camera->EngineShowFlags.SetSelectionOutline(false);
@@ -116,17 +172,43 @@ namespace
     {
     public:
         SLATE_BEGIN_ARGS(SDualFacePreview) {} SLATE_END_ARGS()
+        FOdysseyFacePlaybackPolicy PlaybackPolicy;
+        uint64 PreviewTicks=0;
         TSharedPtr<FFaceScene> Model;
         TSharedPtr<SFaceViewport> Shaded, Wire;
-        FString FrameFile, Session, Status;
+        TSharedPtr<FOdysseyFaceInspection> Inspector;
+        TSharedPtr<SOdysseyFaceInspection> InspectionControls;
+        TSharedPtr<SVerticalBox> RightControls;
+        TSharedPtr<FOdysseyFacePoseLibrary> PoseLibrary;
+        TSharedPtr<SOdysseyFacePoseBrowser> PoseBrowser;
+        TMap<FName,float> SpeechControls;
+        void ApplyPose()
+        {
+            if(!Model.IsValid()||!Model->Face||!PoseLibrary.IsValid())return;
+            auto Controls=SpeechControls;PoseLibrary->Blend(Controls,Position);
+            Model->Apply(Controls);Inspector->Synchronize(Model->Face);
+            if(Shaded.IsValid())Shaded->Invalidate();if(Wire.IsValid())Wire->Invalidate();
+        }
+        FString FrameFile, Session, Status, SceneStatus;
         double LastSequence=-1, LastFrame=0, LastPoll=0, LastStatus=0, Position=0;
-        bool LinkCameras=true;
+        bool LinkCameras=false,InitialCameraFit=false;
         FOdysseyFaceSceneSettings Settings;
         FString SceneSettingsPath() const {return FPaths::ProjectSavedDir()/TEXT("Config/OdysseyFacePreview.json");}
+        FString InspectionSettingsPath() const {return FPaths::ProjectSavedDir()/TEXT("Config/OdysseyFaceInspection.json");}
+        void ApplyInspection()
+        {
+            if(!Wire.IsValid())return;
+            Wire->Camera->SetViewMode(Inspector->Settings.Mode==TEXT("Wireframe")?VMI_Wireframe:(Inspector->Settings.Mode==TEXT("Bone weights")||Inspector->Settings.Mode==TEXT("Anatomy wire"))?VMI_Unlit:VMI_Lit);
+            Wire->Camera->EngineShowFlags.SetMeshEdges(Inspector->Settings.Mode==TEXT("Solid + wire"));
+            Inspector->Synchronize(Model->Face);Wire->Invalidate();
+        }
         void ApplyScene()
         {
+            if(!Shaded.IsValid() || !Wire.IsValid())return;
             Model->Scene.SetLightBrightness(Settings.KeyLight);Model->Scene.SetSkyBrightness(Settings.Ambient);
             Model->Scene.SetLightDirection(FRotator(Settings.LightPitch,Settings.LightYaw,0));
+            Inspector->Scene.SetLightBrightness(Settings.KeyLight);Inspector->Scene.SetSkyBrightness(Settings.Ambient);
+            Inspector->Scene.SetLightDirection(FRotator(Settings.LightPitch,Settings.LightYaw,0));
             for(auto Viewport:{Shaded,Wire})
             {
                 Viewport->Camera->Background=Settings.Background;
@@ -134,75 +216,162 @@ namespace
                 Viewport->Camera->ViewFOV=Settings.FieldOfView;Viewport->Camera->FOVAngle=Settings.FieldOfView;Viewport->Invalidate();
             }
         }
-        void SetAngle(float Angle)
-        {Settings.ViewAngle=Angle;Shaded->ResetCamera(Angle);Wire->ResetCamera(Angle);}
+        void SetAngle(float Angle,bool Both=false)
+        {Settings.CameraPreset=TEXT("Full head");Settings.ViewAngle=Angle;Shaded->ResetCamera(Angle);if(LinkCameras||Both)Wire->ResetCamera(Angle);}
+        void SpeechCloseUp(bool RightOnly=false)
+        {
+            if(RightOnly){UnlinkRight();Wire->SpeechCloseUp();return;}
+            Settings.CameraPreset=TEXT("Speech");
+            Shaded->SpeechCloseUp();Wire->SpeechCloseUp();
+        }
+        void RestoreCameraPreset()
+        {if(Settings.CameraPreset==TEXT("Speech"))SpeechCloseUp();else SetAngle(Settings.ViewAngle,true);}
+        void UnlinkRight(){LinkCameras=false;}
+        void RightAngle(float Angle){UnlinkRight();Wire->ResetCamera(Angle);}
+        void FitRight()
+        {UnlinkRight();if(Model->Face)Wire->Camera->FocusViewportOnBox(Model->Face->Bounds.GetBox(),true);Wire->Invalidate();}
+        bool CameraCommand(const FString& Action)
+        {
+            if(Action==TEXT("Speech"))SpeechCloseUp();
+            else if(Action==TEXT("RightSpeech"))SpeechCloseUp(true);
+            else if(Action==TEXT("RightFront"))RightAngle(0);
+            else if(Action==TEXT("RightThreeQuarter"))RightAngle(35);
+            else if(Action==TEXT("RightProfile"))RightAngle(90);
+            else if(Action==TEXT("RightFit"))FitRight();
+            else if(Action==TEXT("Link"))LinkCameras=true;
+            else if(Action==TEXT("Unlink"))UnlinkRight();
+            else return false;
+            return true;
+        }
+        TSharedRef<SWidget> RightCameraControls()
+        {
+            return SNew(SVerticalBox)
+                +SVerticalBox::Slot().AutoHeight()[SNew(SHorizontalBox)
+                    +SHorizontalBox::Slot().AutoWidth().Padding(4,2)[SNew(SButton).Text(FText::FromString(TEXT("Right: front"))).OnClicked_Lambda([this]{RightAngle(0);return FReply::Handled();})]
+                    +SHorizontalBox::Slot().AutoWidth().Padding(2)[SNew(SButton).Text(FText::FromString(TEXT("3/4"))).OnClicked_Lambda([this]{RightAngle(35);return FReply::Handled();})]
+                    +SHorizontalBox::Slot().AutoWidth().Padding(2)[SNew(SButton).Text(FText::FromString(TEXT("Profile"))).OnClicked_Lambda([this]{RightAngle(90);return FReply::Handled();})]
+                ]
+                +SVerticalBox::Slot().AutoHeight()[SNew(SHorizontalBox)
+                    +SHorizontalBox::Slot().AutoWidth().Padding(4,2)[SNew(SButton).Text(FText::FromString(TEXT("Speech"))).OnClicked_Lambda([this]{SpeechCloseUp(true);return FReply::Handled();})]
+                    +SHorizontalBox::Slot().AutoWidth().Padding(2)[SNew(SButton).Text(FText::FromString(TEXT("Fit mesh"))).OnClicked_Lambda([this]{FitRight();return FReply::Handled();})]]
+                +SVerticalBox::Slot().AutoHeight().Padding(6,2)[SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Alt + left drag: orbit | Alt + middle drag: pan | wheel: zoom. Moving here unlinks cameras.")))];
+        }
+        FReply SaveScene()
+        {
+            const FString Target=SceneSettingsPath(),Temporary=Target+TEXT(".tmp");
+            IFileManager::Get().MakeDirectory(*FPaths::GetPath(Target),true);
+            const FString InspectionTarget=InspectionSettingsPath(),InspectionTemp=InspectionTarget+TEXT(".tmp");
+            const bool Saved=FFileHelper::SaveStringToFile(Settings.ToJson(),*Temporary) && IFileManager::Get().Move(*Target,*Temporary,true,true)
+                && FFileHelper::SaveStringToFile(Inspector->Settings.ToJson(),*InspectionTemp) && IFileManager::Get().Move(*InspectionTarget,*InspectionTemp,true,true);
+            SceneStatus=Saved?TEXT("Scene setup saved"):TEXT("Could not save scene setup");return FReply::Handled();
+        }
         TSharedRef<SWidget> Number(const TCHAR* Label,float FOdysseyFaceSceneSettings::*Member,float Min,float Max,const TCHAR* Hint)
         {
             return SNew(SHorizontalBox)
                 +SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center).Padding(6,0)[SNew(STextBlock).Text(FText::FromString(Label)).ToolTipText(FText::FromString(Hint))]
                 +SHorizontalBox::Slot().AutoWidth().Padding(4)[SNew(SBox).WidthOverride(90)[SNew(SSpinBox<float>)
                     .MinValue(Min).MaxValue(Max).MinSliderValue(Min).MaxSliderValue(Max).Delta(.1f)
+                    .MinFractionalDigits(0).MaxFractionalDigits(2)
                     .Value_Lambda([this,Member]{return Settings.*Member;})
                     .OnValueChanged_Lambda([this,Member](float Value){Settings.*Member=Value;ApplyScene();})]];
         }
         TSharedRef<SWidget> SceneControls()
         {
             return SNew(SVerticalBox)
-                +SVerticalBox::Slot().AutoHeight()[SNew(SHorizontalBox)
-                    +SHorizontalBox::Slot()[Number(TEXT("Exposure EV"),&FOdysseyFaceSceneSettings::Exposure,-6,12,TEXT("Higher EV darkens the shaded view; exposure remains fixed during playback."))]
-                    +SHorizontalBox::Slot()[Number(TEXT("Key light"),&FOdysseyFaceSceneSettings::KeyLight,0,20,TEXT("Directional light brightness."))]
-                    +SHorizontalBox::Slot()[Number(TEXT("Ambient light"),&FOdysseyFaceSceneSettings::Ambient,0,5,TEXT("Ambient skylight brightness."))]
-                    +SHorizontalBox::Slot()[Number(TEXT("Background"),&FOdysseyFaceSceneSettings::Background,0,1,TEXT("Linear background brightness in both viewports."))]]
-                +SVerticalBox::Slot().AutoHeight()[SNew(SHorizontalBox)
-                    +SHorizontalBox::Slot()[Number(TEXT("Light yaw"),&FOdysseyFaceSceneSettings::LightYaw,-180,180,TEXT("Rotate the key light horizontally, in degrees."))]
-                    +SHorizontalBox::Slot()[Number(TEXT("Light elevation"),&FOdysseyFaceSceneSettings::LightPitch,-90,90,TEXT("Key light pitch, in degrees."))]
-                    +SHorizontalBox::Slot()[Number(TEXT("Field of view"),&FOdysseyFaceSceneSettings::FieldOfView,15,90,TEXT("Lens angle for both cameras, in degrees."))]
-                    +SHorizontalBox::Slot().VAlign(VAlign_Center).Padding(6)[SNew(SHorizontalBox)
-                        +SHorizontalBox::Slot()[SNew(SButton).Text(FText::FromString(TEXT("Reset scene"))).OnClicked_Lambda([this]{Settings=FOdysseyFaceSceneSettings();ApplyScene();SetAngle(0);return FReply::Handled();})]
-                        +SHorizontalBox::Slot()[SNew(SButton).Text(FText::FromString(TEXT("Save setup"))).OnClicked_Lambda([this]{IFileManager::Get().MakeDirectory(*FPaths::GetPath(SceneSettingsPath()),true);FFileHelper::SaveStringToFile(Settings.ToJson(),*SceneSettingsPath());return FReply::Handled();})]]];
+                +SVerticalBox::Slot().AutoHeight()[Number(TEXT("Exposure EV"),&FOdysseyFaceSceneSettings::Exposure,-6,12,TEXT("Higher EV darkens the shaded view."))]
+                +SVerticalBox::Slot().AutoHeight()[Number(TEXT("Key light"),&FOdysseyFaceSceneSettings::KeyLight,0,20,TEXT("Directional light brightness."))]
+                +SVerticalBox::Slot().AutoHeight()[Number(TEXT("Ambient light"),&FOdysseyFaceSceneSettings::Ambient,0,5,TEXT("Ambient skylight brightness."))]
+                +SVerticalBox::Slot().AutoHeight()[Number(TEXT("Background"),&FOdysseyFaceSceneSettings::Background,0,1,TEXT("Background brightness in both viewports."))]
+                +SVerticalBox::Slot().AutoHeight()[Number(TEXT("Light yaw"),&FOdysseyFaceSceneSettings::LightYaw,-180,180,TEXT("Horizontal light angle."))]
+                +SVerticalBox::Slot().AutoHeight()[Number(TEXT("Light elevation"),&FOdysseyFaceSceneSettings::LightPitch,-90,90,TEXT("Vertical light angle."))]
+                +SVerticalBox::Slot().AutoHeight()[Number(TEXT("Field of view"),&FOdysseyFaceSceneSettings::FieldOfView,15,90,TEXT("Lens angle for both cameras."))]
+                +SVerticalBox::Slot().AutoHeight().Padding(4)[SNew(SHorizontalBox)
+                    +SHorizontalBox::Slot()[SNew(SButton).Text(FText::FromString(TEXT("Reset scene"))).OnClicked_Lambda([this]{Settings=FOdysseyFaceSceneSettings();ApplyScene();RestoreCameraPreset();return FReply::Handled();})]
+                    +SHorizontalBox::Slot()[SNew(SButton).Text(FText::FromString(TEXT("Save setup"))).OnClicked_Lambda([this]{return SaveScene();})]];
+        }
+        TSharedRef<SWidget> Sidebar()
+        {
+            return SNew(SSplitter).Orientation(Orient_Vertical)
+                +SSplitter::Slot().Value(.4f).MinSize(80)[SNew(SScrollBox)
+                    +SScrollBox::Slot()[SNew(SExpandableArea).InitiallyCollapsed(false)
+                        .HeaderContent()[SNew(STextBlock).Text(FText::FromString(TEXT("SCENE / LIGHTING")))]
+                        .BodyContent()[SceneControls()]]
+                    +SScrollBox::Slot()[SNew(SExpandableArea).InitiallyCollapsed(true)
+                        .HeaderContent()[SNew(STextBlock).Text(FText::FromString(TEXT("RIGHT CAMERA / MESH")))]
+                        .BodyContent()[SAssignNew(RightControls,SVerticalBox)
+                            +SVerticalBox::Slot().AutoHeight()[RightCameraControls()]
+                            +SVerticalBox::Slot().AutoHeight()[SAssignNew(InspectionControls,SOdysseyFaceInspection,Inspector.ToSharedRef(),FSimpleDelegate::CreateSP(this,&SDualFacePreview::ApplyInspection))]]]]
+                +SSplitter::Slot().Value(.6f).MinSize(250)[SAssignNew(PoseBrowser,SOdysseyFacePoseBrowser,PoseLibrary.ToSharedRef(),TFunction<double()>([this]{return Position;}),FSimpleDelegate::CreateSP(this,&SDualFacePreview::ApplyPose))];
         }
         void Construct(const FArguments&, const FString& InFrameFile, const FString& MeshPath)
         {
             FrameFile=InFrameFile; Model=MakeShared<FFaceScene>(MeshPath); Status=Model->Status;
+            Inspector=MakeShared<FOdysseyFaceInspection>(Model->Face);
+            PoseLibrary=MakeShared<FOdysseyFacePoseLibrary>(Model->SupportedControls);
+            FString SavedInspection;FOdysseyFaceInspectionSettings InspectionSettings;
+            if(IFileManager::Get().FileSize(*InspectionSettingsPath())<=4096 && FFileHelper::LoadFileToString(SavedInspection,*InspectionSettingsPath()) && InspectionSettings.ApplyJson(SavedInspection))Inspector->Apply(InspectionSettings);
             FString SavedSettings;
             if(IFileManager::Get().FileSize(*SceneSettingsPath())<=4096 && FFileHelper::LoadFileToString(SavedSettings,*SceneSettingsPath()))Settings.ApplyJson(SavedSettings);
             ChildSlot[SNew(SVerticalBox)
-                +SVerticalBox::Slot().AutoHeight().Padding(8)[SNew(STextBlock).Text(FText::FromString(TEXT("MetaHuman head • native RigLogic deformation • shaded / topology • LOD 0")))]
-                +SVerticalBox::Slot().AutoHeight().Padding(4)[SceneControls()]
+                +SVerticalBox::Slot().AutoHeight().Padding(8)[SNew(STextBlock).Text(FText::FromString(TEXT("MetaHuman head • native RigLogic deformation • shaded head / mesh inspection")))]
                 +SVerticalBox::Slot().FillHeight(1)[SNew(SSplitter)
-                    +SSplitter::Slot()[SNew(SVerticalBox)
+                    +SSplitter::Slot().Value(.22f).MinSize(300)[Sidebar()]
+                    +SSplitter::Slot().Value(.4f)[SNew(SVerticalBox)
                         +SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text(FText::FromString(TEXT("SHADED HEAD")))]
-                        +SVerticalBox::Slot().FillHeight(1)[SAssignNew(Shaded,SFaceViewport,Model.ToSharedRef(),false)]]
-                    +SSplitter::Slot()[SNew(SVerticalBox)
-                        +SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text(FText::FromString(TEXT("DEFORMED TOPOLOGY")))]
-                        +SVerticalBox::Slot().FillHeight(1)[SAssignNew(Wire,SFaceViewport,Model.ToSharedRef(),true)]]]
+                        +SVerticalBox::Slot().FillHeight(1)[SAssignNew(Shaded,SFaceViewport,Model.ToSharedRef(),false,&Model->Scene,TSharedPtr<FOdysseyFaceInspection>())]]
+                    +SSplitter::Slot().Value(.4f)[SNew(SVerticalBox)
+                        +SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text(FText::FromString(TEXT("MESH / BONE WEIGHT INSPECTION")))]
+                        +SVerticalBox::Slot().FillHeight(1)[SAssignNew(Wire,SFaceViewport,Model.ToSharedRef(),true,&Inspector->Scene,Inspector)]]]
+                +SVerticalBox::Slot().AutoHeight()[SNew(SOdysseyFacePoseTransport,PoseLibrary.ToSharedRef(),TFunction<double()>([this]{return Position;}),FSimpleDelegate::CreateSP(this,&SDualFacePreview::ApplyPose))]
                 +SVerticalBox::Slot().AutoHeight().Padding(8)[SNew(SHorizontalBox)
-                    +SHorizontalBox::Slot().AutoWidth()[SNew(SButton).Text(FText::FromString(TEXT("Front"))).OnClicked_Lambda([this]{SetAngle(0);return FReply::Handled();})]
+                    +SHorizontalBox::Slot().AutoWidth().Padding(0,0,8,0)[SNew(SButton).Text(FText::FromString(TEXT("Speech close-up"))).ToolTipText(FText::FromString(TEXT("Frame both viewports for mouth and jaw inspection. Cameras remain independently navigable."))).OnClicked_Lambda([this]{SpeechCloseUp();return FReply::Handled();})]
+                    +SHorizontalBox::Slot().AutoWidth()[SNew(SButton).Text(FText::FromString(TEXT("Shaded: front"))).OnClicked_Lambda([this]{SetAngle(0);return FReply::Handled();})]
                     +SHorizontalBox::Slot().AutoWidth()[SNew(SButton).Text(FText::FromString(TEXT("3/4"))).OnClicked_Lambda([this]{SetAngle(35);return FReply::Handled();})]
                     +SHorizontalBox::Slot().AutoWidth()[SNew(SButton).Text(FText::FromString(TEXT("Profile"))).OnClicked_Lambda([this]{SetAngle(90);return FReply::Handled();})]
                     +SHorizontalBox::Slot().AutoWidth().Padding(8,0)[SNew(SButton).Text_Lambda([this]{return FText::FromString(LinkCameras ? TEXT("Linked cameras: on") : TEXT("Linked cameras: off"));}).OnClicked_Lambda([this]{LinkCameras=!LinkCameras;return FReply::Handled();})]
-                    +SHorizontalBox::Slot().FillWidth(1).Padding(8,0)[SNew(STextBlock).Text_Lambda([this]{return FText::FromString(Status);})]]];
-            ApplyScene();SetAngle(Settings.ViewAngle);
+                    +SHorizontalBox::Slot().FillWidth(1).Padding(8,0)[SNew(STextBlock).Text_Lambda([this]{return FText::FromString(Status+(SceneStatus.IsEmpty()?TEXT(""):TEXT(" | ")+SceneStatus));})]]];
+            Wire->Camera->CameraInteraction=FSimpleDelegate::CreateSP(this,&SDualFacePreview::UnlinkRight);
+            ApplyScene();ApplyInspection();RestoreCameraPreset();
+            RegisterActiveTimer(1.f/60.f,FWidgetActiveTimerDelegate::CreateLambda([](double,float){return EActiveTimerReturnType::Continue;}));
         }
         virtual void Tick(const FGeometry& Geometry,double Now,float Delta) override
         {
-            SCompoundWidget::Tick(Geometry,Now,Delta);
+            SCompoundWidget::Tick(Geometry,Now,Delta);++PreviewTicks;
+            if(!InitialCameraFit && Shaded->Camera->Viewport && Shaded->Camera->Viewport->GetSizeXY().Y>0)
+            {InitialCameraFit=true;RestoreCameraPreset();}
             if(LinkCameras && Shaded->Camera.IsValid() && Wire->Camera.IsValid())
             {
                 Wire->Camera->SetViewLocation(Shaded->Camera->GetViewLocation());
                 Wire->Camera->SetViewRotation(Shaded->Camera->GetViewRotation());
+                Wire->Camera->SetLookAtLocation(Shaded->Camera->GetLookAtLocation());
             }
             if(Now-LastPoll<.02) return; LastPoll=Now;
+            const FString CameraFile=FrameFile+TEXT(".camera.json");
+            if(IFileManager::Get().FileExists(*CameraFile))
+            {
+                FString Json,Action;TSharedPtr<FJsonObject> Root;
+                if(IFileManager::Get().FileSize(*CameraFile)>1024||!FFileHelper::LoadFileToString(Json,*CameraFile)||!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json),Root)||!Root.IsValid()||!Root->TryGetStringField(TEXT("Action"),Action)||!CameraCommand(Action))SceneStatus=TEXT("Rejected camera command");
+                IFileManager::Get().Delete(*CameraFile);
+            }
+            const FString InspectionCommand=FrameFile+TEXT(".inspection.json");
+            if(IFileManager::Get().FileExists(*InspectionCommand))
+            {
+                FString Patch;auto Next=Inspector->Settings;
+                if(IFileManager::Get().FileSize(*InspectionCommand)<=4096 && FFileHelper::LoadFileToString(Patch,*InspectionCommand) && Next.ApplyJson(Patch) && Inspector->Apply(Next)){SceneStatus.Empty();ApplyInspection();}
+                else SceneStatus=TEXT("Rejected invalid inspection settings");
+                IFileManager::Get().Delete(*InspectionCommand);
+            }
             const FString SceneCommand=FrameFile+TEXT(".scene.json");
             if(IFileManager::Get().FileExists(*SceneCommand))
             {
-                FString Patch;const float PriorAngle=Settings.ViewAngle;
+                FString Patch;const float PriorAngle=Settings.ViewAngle;const FString PriorPreset=Settings.CameraPreset;
                 if(IFileManager::Get().FileSize(*SceneCommand)<=4096 && FFileHelper::LoadFileToString(Patch,*SceneCommand) && Settings.ApplyJson(Patch))
-                {ApplyScene();if(Settings.ViewAngle!=PriorAngle)SetAngle(Settings.ViewAngle);}
+                {SceneStatus.Empty();ApplyScene();if(Settings.CameraPreset!=PriorPreset)RestoreCameraPreset();else if(Settings.ViewAngle!=PriorAngle)SetAngle(Settings.ViewAngle);}
+                else SceneStatus=TEXT("Rejected invalid scene settings");
                 IFileManager::Get().Delete(*SceneCommand);
             }
             if(!Model->Face) Status=Model->Status;
-            FString Json;
+            FString Json;bool FrameChanged=false;
             if(Model->Face && IFileManager::Get().FileSize(*FrameFile)<=65536 && FFileHelper::LoadFileToString(Json,*FrameFile))
             {
                 FOdysseyFaceFrame Frame;
@@ -214,19 +383,72 @@ namespace
                         TMap<FName,float> Controls;int32 Unknown=0;
                         for(const auto& Pair:Frame.Curves)
                             if(Model->SupportedControls.Contains(Pair.Key))Controls.Add(Pair);else ++Unknown;
-                        Model->Apply(Controls);Position=Frame.Seconds;LastSequence=Frame.Sequence;LastFrame=Now;
-                        Status=FString::Printf(TEXT("%s | %.3f s | %d controls | %d unsupported"),Frame.Active?TEXT("Connected"):TEXT("Desktop disconnected"),Position,Controls.Num(),Unknown);
+                        SpeechControls=MoveTemp(Controls);Position=Frame.Seconds;FrameChanged=true;LastSequence=Frame.Sequence;LastFrame=Now;
+                        Status=FString::Printf(TEXT("%s | %.3f s | %d controls | %d unsupported"),Frame.Active?TEXT("Connected"):TEXT("Desktop disconnected"),Position,SpeechControls.Num(),Unknown);
                         Shaded->Invalidate();Wire->Invalidate();
                     }
                 }
                 else Status=TEXT("Rejected malformed frame; holding previous pose.");
             }
+            if(FrameChanged||PoseLibrary->Active)ApplyPose();
+            const FString PoseCommand=FrameFile+TEXT(".pose.json");
+            if(IFileManager::Get().FileExists(*PoseCommand))
+            {
+                FString Patch;TSharedPtr<FJsonObject> Root;FString Action,Path,Name;
+                if(IFileManager::Get().FileSize(*PoseCommand)<=4096 && FFileHelper::LoadFileToString(Patch,*PoseCommand)
+                    && FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Patch),Root)&&Root.IsValid()&&Root->TryGetStringField(TEXT("Action"),Action))
+                {
+                    double SeekSeconds=0,Weight=0;bool Flag=false;FString Mode;
+                    if(Action==TEXT("blend")&&Root->TryGetStringField(TEXT("Mode"),Mode))
+                    {
+                        if(Mode==TEXT("Blend"))PoseLibrary->BlendMode=EOdysseyFaceBlendMode::Blend;
+                        else if(Mode==TEXT("Add"))PoseLibrary->BlendMode=EOdysseyFaceBlendMode::Add;
+                        else if(Mode==TEXT("Multiply"))PoseLibrary->BlendMode=EOdysseyFaceBlendMode::Multiply;
+                    }
+                    else if(Action==TEXT("weight")&&Root->TryGetNumberField(TEXT("Value"),Weight)&&FMath::IsFinite(Weight)&&Weight>=0&&Weight<=1)PoseLibrary->Intensity=static_cast<float>(Weight);
+                    else if(Action==TEXT("play"))PoseLibrary->SetPlaying(true,Position);
+                    else if(Action==TEXT("pause"))PoseLibrary->SetPlaying(false,Position);
+                    else if(Action==TEXT("stop")){PoseLibrary->SetPlaying(false,Position);PoseLibrary->Seek(0,Position);}
+                    else if(Action==TEXT("restart")){PoseLibrary->Seek(0,Position);PoseLibrary->SetPlaying(true,Position);}
+                    else if(Action==TEXT("seek")&&Root->TryGetNumberField(TEXT("Seconds"),SeekSeconds))PoseLibrary->Seek(SeekSeconds,Position);
+                    else if(Action==TEXT("follow")&&Root->TryGetBoolField(TEXT("Enabled"),Flag))PoseLibrary->SetFollowSpeech(Flag,Position);
+                    else if(Action==TEXT("loop")&&Root->TryGetBoolField(TEXT("Enabled"),Flag))PoseLibrary->SetLoop(Flag,Position);
+                    else if(Action==TEXT("clear")){PoseLibrary->Clear();ApplyPose();}
+                    else if(Action==TEXT("refresh"))PoseBrowser->Refresh();
+                    else if(Action==TEXT("select")&&Root->TryGetStringField(TEXT("Path"),Path))
+                    {
+                        TFunction<bool(const TArray<TSharedPtr<FOdysseyFacePoseEntry>>&)> Find;
+                        Find=[&](const TArray<TSharedPtr<FOdysseyFacePoseEntry>>& Entries)
+                        {for(auto Entry:Entries){if(Entry->Path==Path){if(PoseLibrary->Select(*Entry,Position))ApplyPose();return true;}if(Find(Entry->Children))return true;}return false;};
+                        if(!Find(PoseLibrary->Standard)&&!Find(PoseLibrary->Packs)&&!Find(PoseLibrary->Custom))PoseLibrary->Status=TEXT("Pose asset is not in the discovered library.");
+                    }
+                    else if(Action==TEXT("save")&&Root->TryGetStringField(TEXT("Name"),Name)){if(PoseLibrary->SaveCurrent(Name,PoseLibrary->LastEvaluated))PoseBrowser->Refresh();}
+                }
+                IFileManager::Get().Delete(*PoseCommand);
+            }
+            const FString HoverCommand=FrameFile+TEXT(".hover.json");
+            if(IFileManager::Get().FileExists(*HoverCommand))
+            {
+                FString Patch;TSharedPtr<FJsonObject> Root;double X=0,Y=0;bool Leave=false;
+                if(IFileManager::Get().FileSize(*HoverCommand)<=1024 && FFileHelper::LoadFileToString(Patch,*HoverCommand)
+                    && FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Patch),Root)&&Root.IsValid())
+                {
+                    if(Root->TryGetBoolField(TEXT("Leave"),Leave)&&Leave){Wire->Camera->PointerInside=false;Inspector->SetHover(INDEX_NONE);}
+                    else if(Root->TryGetNumberField(TEXT("X"),X)&&Root->TryGetNumberField(TEXT("Y"),Y)&&FMath::IsFinite(X)&&FMath::IsFinite(Y)&&X>=0&&X<1&&Y>=0&&Y<1&&Wire->Camera->Viewport)
+                    {
+                        const auto Size=Wire->Camera->Viewport->GetSizeXY();
+                        Wire->Camera->Pointer=FIntPoint(static_cast<int32>(X*Size.X),static_cast<int32>(Y*Size.Y));
+                        Wire->Camera->PointerInside=true;Wire->Camera->PickAt(Wire->Camera->Pointer.X,Wire->Camera->Pointer.Y);
+                    }
+                }
+                IFileManager::Get().Delete(*HoverCommand);
+            }
             if(IFileManager::Get().FileExists(*(FrameFile+TEXT(".capture"))))
             {
                 IFileManager::Get().Delete(*(FrameFile+TEXT(".capture")));
                 auto Window=FSlateApplication::Get().FindWidgetWindow(AsShared());
-                TArray<FColor> Pixels;FIntVector Size;
-                if(Window.IsValid() && FSlateApplication::Get().TakeScreenshot(Window.ToSharedRef(),Pixels,Size))
+                TArray<FColor> Pixels;FIntVector Size(0,0,0);
+                if(Window.IsValid() && FSlateApplication::Get().TakeScreenshot(Window.ToSharedRef(),Pixels,Size) && Size.X>0 && Size.Y>0)
                 {
                     TArray64<uint8> Png;FImageUtils::PNGCompressImageArray(Size.X,Size.Y,Pixels,Png);
                     FFileHelper::SaveArrayToFile(Png,*(FrameFile+TEXT(".png")));
@@ -237,19 +459,30 @@ namespace
             {
                 LastStatus=Now;
                 auto Reply=MakeShared<FJsonObject>(); Reply->SetStringField(TEXT("Status"),Status);Reply->SetNumberField(TEXT("Sequence"),LastSequence);Reply->SetNumberField(TEXT("Seconds"),Position);
+                Reply->SetBoolField(TEXT("UnrealHasFocus"),FApp::HasFocus());Reply->SetNumberField(TEXT("PreviewTicks"),static_cast<double>(PreviewTicks));
                 Reply->SetStringField(TEXT("Mesh"),Model->AssetPath); Reply->SetNumberField(TEXT("Bones"),Model->Face ? Model->Face->GetNumBones() : 0);
                 Reply->SetStringField(TEXT("SceneSettings"),Settings.ToJson());
+                Reply->SetStringField(TEXT("InspectionSettings"),Inspector->Settings.ToJson());
+                Reply->SetStringField(TEXT("Pose"),PoseLibrary->Status);Reply->SetStringField(TEXT("PoseName"),PoseLibrary->ActiveName);Reply->SetNumberField(TEXT("PoseTime"),PoseLibrary->PoseTime);
+                Reply->SetStringField(TEXT("PoseBlendMode"),PoseLibrary->BlendMode==EOdysseyFaceBlendMode::Add?TEXT("Add"):PoseLibrary->BlendMode==EOdysseyFaceBlendMode::Multiply?TEXT("Multiply"):TEXT("Blend"));Reply->SetNumberField(TEXT("PoseWeight"),PoseLibrary->Intensity);
+                Reply->SetNumberField(TEXT("PoseDuration"),PoseLibrary->Duration);Reply->SetBoolField(TEXT("PosePlaying"),PoseLibrary->Playing);Reply->SetBoolField(TEXT("PoseFollowSpeech"),PoseLibrary->FollowSpeech);
+                Reply->SetStringField(TEXT("Inspection"),Inspector->Description());
+                Reply->SetNumberField(TEXT("InspectionTriangles"),Inspector->TriangleCount(Inspector->Settings.LOD));
+                Reply->SetBoolField(TEXT("LinkedCameras"),LinkCameras);
+                Reply->SetStringField(TEXT("ShadedCamera"),Shaded->Camera->GetViewLocation().ToString()+TEXT(" | ")+Shaded->Camera->GetViewRotation().ToString());
+                Reply->SetStringField(TEXT("InspectionCamera"),Wire->Camera->GetViewLocation().ToString()+TEXT(" | ")+Wire->Camera->GetViewRotation().ToString());
+                Reply->SetStringField(TEXT("HoverRegion"),FOdysseyFaceRegions::Name(static_cast<EOdysseyFaceRegion>(Inspector->HoverRegion)));
                 if(Model->Face)Reply->SetStringField(TEXT("Jaw"),Model->Face->GetBoneLocation(TEXT("FACIAL_C_Jaw")).ToString());
                 FString Text;FJsonSerializer::Serialize(Reply,TJsonWriterFactory<>::Create(&Text));
                 const FString Target=FrameFile+TEXT(".status.json"),Temporary=Target+TEXT(".tmp");
-                if(FFileHelper::SaveStringToFile(Text,*Temporary))IFileManager::Get().Move(*Target,*Temporary,true,true);
+                if(FFileHelper::SaveStringToFile(Text,*Temporary))IFileManager::Get().Move(*Target,*Temporary,true,true,false,true);
             }
         }
     };
 }
 TSharedRef<SWindow> OpenOdysseyFacePreview(const FString& FrameFile,const FString& MeshPath)
 {
-    auto Window=SNew(SWindow).Title(FText::FromString(TEXT("OdysseyLipSync — MetaHuman shaded / topology preview"))).ClientSize(FVector2D(1280,720));
+    auto Window=SNew(SWindow).Title(FText::FromString(TEXT("OdysseyLipSync — MetaHuman shaded / topology preview"))).ClientSize(FVector2D(1600,900)).MinWidth(1280).MinHeight(720);
     Window->SetContent(SNew(SDualFacePreview,FrameFile,MeshPath));
     FSlateApplication::Get().AddWindow(Window); return Window;
 }

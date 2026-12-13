@@ -504,3 +504,148 @@ Speech mapping scales are initial artistic defaults. Existing recording phoneme
 subdivisions remain estimates; this preview adds actual DNA deformation, not
 acoustic phoneme alignment or production-calibrated animation. The installed
 template is not an assembled production character with groom and finished skin.
+
+
+## 2026-12-13 — Native scene controls and right-hand mesh inspection
+
+User clarification scoped topology customisation to the right-hand preview,
+including mesh colour and per-bone weight maps. Added a separate Unreal preview
+scene and UDebugSkelMeshComponent that follows the shaded head's evaluated bones
+and copies corrective morph weights. Native RigLogic still evaluates once. No
+source skeletal mesh, DNA, imported recording, or animation curves are modified.
+
+The right-hand controls provide Wireframe, Solid, Solid + wire and Bone weights;
+independent mesh/wire colour pickers; available LOD selection; and a searchable
+list of all 875 bones in the installed template. The heatmap uses Unreal's actual
+CPU skinning/bone-weight overlay. Statistics traverse the skin-weight buffer,
+including section-local bone maps and variable influence counts. Zero-influence
+helper bones are reported explicitly. The native material maps zero to purple;
+positive forehead-joint influence was verified visually. Display colours use a
+transient solid material and dynamic instance, never a saved engine asset.
+
+Inspection settings are validated and atomically applied, then optionally saved
+alongside scene settings with Save setup. Added bounded .inspection.json commands
+for repeatable UI-path validation. Added explicit scene ownership for viewport
+lifetime, independent follower LOD updates, aligned viewport heights, and initial
+camera fitting using the installed editor API. Settings do not sculpt topology
+or paint/persist bone weights; those remain future authoring operations.
+
+Scene controls include fixed exposure, key/ambient brightness, background,
+light yaw/elevation, field of view, front/three-quarter/profile cameras, reset,
+and saved setup. The user's lighting values were preserved. Earlier shutdown
+ownership was corrected so Slate windows are released while Slate is alive;
+clean native shutdown was verified at 14:20 and again after live inspection at
+14:33. Status acknowledgement replacement no longer retries a conflicting read
+on the editor/UI thread. The frame reader also rejects numeric strings.
+
+Files: OdysseyFaceInspection.h/.cpp (settings, skin data and independent scene),
+SOdysseyFaceInspection.h/.cpp (Slate controls), OdysseyFacePreview.cpp (composition,
+scene/camera integration and command path), OdysseyFaceSceneSettings.h/.cpp,
+OdysseyFaceFrame.cpp, OdysseyFacePreviewTests.cpp and OdysseySDKEditor.Build.cs.
+The editor adds only installed Unreal AppFramework/RenderCore/RHI dependencies.
+Updated METAHUMAN_PREVIEW.md with controls, persistence, command schema and limits.
+
+Validation: UE 5.6.1 Win64 Development editor build succeeded. All four Unreal
+automation suites passed: FrameProtocol, SceneSettings, InspectionSettings and
+MetaHumanDeformation. The latter checks real DNA deformation, exact follower jaw
+transforms, copied morph values, material isolation, actual weights, invalid
+bone/LOD rejection and rendered LOD selection across every available head LOD,
+while the shaded head stays at LOD 0. Reports: Build/Diagnostics/LipSync/
+MetaHumanInspectionReport; logs metahuman-inspection-build.log and
+metahuman-inspection-tests.log in that directory's parent. Existing desktop
+x64/x86 730-assertion validation remains applicable; this inspection change is
+native-editor-only and does not change the C++/CLI or SDK binaries.
+
+Live command-driven checks used the user's Scene 3 project and MP3 playback.
+The right mesh accepted green surface / orange wire colours while the shaded
+head retained its template materials. FACIAL_C_Jaw has 322/34657 direct vertices
+(maximum .816), FACIAL_L_ForeheadMid has none at LOD 0, and the actual surface joint
+FACIAL_L_12IPV_ForeheadMid15 has 126 (maximum .576), visibly localized to the
+character-left forehead. Project SHA-256 remains
+26DDFFB38B0DE1210463F20DD69BFFD3D874F233D79411784F482581C8F4C16D.
+
+## 2026-12-13 — Anatomical wire colours, background playback and pose sidebar
+
+Implemented Anatomy wire on the right preview: white eyeballs, red eyelids,
+cyan brows/forehead, violet nose, pink/purple lips, teal cheeks, mauve ears,
+and blue-grey skin/neck. Yellow is reserved for hovered regions. Semantic
+regions are inferred from summed named skin influences, not a new sculpted mesh
+or artist-authored segmentation. Eyelash, eye-shell and eye-edge transparency
+sections are excluded from this anatomical display and picking so they do not
+occlude the actual eyeballs. The source mesh, materials and DNA are unchanged.
+Region vertex colours are component overrides. A dim opaque fill occludes rear
+edges; a depth-tested translucent wire material draws the visible triangles.
+Hover compares encoded region IDs in the vertex shader, then interpolates the
+mask. It changes only material parameters. Frontmost ray-triangle picking uses
+current bone skinning plus corrective morph deltas; stationary pointers are
+retested during playback. Actual skin-weight mode remains separately available.
+
+Found the background playback cause in installed UE 5.6 EditorEngine.cpp:
+bThrottleCPUWhenNotForeground also installs a realtime-off viewport override.
+Added a reference-counted preview-lifetime policy that temporarily disables it,
+registers a no-throttle delegate and restores the original setting on last
+preview close. No user preference file is saved. A Slate active timer prevents
+idle sleeping. The existing desktop audio clock is independent of focus.
+Live acknowledgements with UnrealHasFocus=false advanced from 12.983 to
+21.078 seconds, sequence 1170 to 1343 and preview ticks 2424 to 2880. Evidence:
+Build/Diagnostics/LipSync/background-playback-start.json and -end.json.
+
+Implemented three resizable/scrollable left trees: installed standard MetaHuman
+facial poses/idle/expression clips, mounted pack assets, and user custom poses.
+The initial user deferral was superseded by the instruction to implement the
+sidebar after wireframe/background work. Asset registry discovery is read-only;
+body companion clips are excluded from the installed template catalogue.
+Selecting an asset reads actual expression curves and auditions them through
+native RigLogic on both heads. Intensity, looping, speech-time synchronisation,
+independent idle timing and clear-audition controls are functional. Protect speech
+is on by default: eyes/brows/ears blend while speech mouth/jaw/tongue curves retain
+their desktop values. Full-face audition is explicit. Custom snapshots capture
+current evaluated controls into bounded, versioned, atomic .opose.json files in
+the local OdysseyLipSync/Poses user directory and appear on refresh/reopen.
+They do not silently author or replace dialogue animation.
+
+Supported imported pose data: AnimSequence float curves, named PoseAsset curve
+values and raw scalar ControlRigPoseAsset controls matching the loaded DNA.
+GUI-transform-only Control Rig poses and bone-only clips require conversion and
+report incompatibility; no guessed mapping is applied. No additional pose pack
+was provided for live validation. Pack discovery is limited to mounted content
+in the preview project. Added the installed ControlRig editor dependency for its
+pose-asset type; no external libraries, SDK/project upgrades or C# changes.
+
+The dedicated host now opens the installed Basic map at
+/Engine/Maps/Templates/Template_Default. BuildFacePreview.ps1 configures that
+host only, retains unrelated ini settings and preserves enabled pack plugins.
+The script's -SkipBuild staging path was executed successfully. Native preview
+scenes remain independent of the loaded editor map.
+
+Implementation files: OdysseyFaceRegions.h/.cpp, OdysseyFaceRegionMaterial.h/.cpp,
+OdysseyFacePlaybackPolicy.h/.cpp, OdysseyFacePoseLibrary.h/.cpp,
+SOdysseyFacePoseBrowser.h/.cpp, OdysseyFaceInspection.h/.cpp,
+SOdysseyFaceInspection.cpp, OdysseyFacePreview.cpp, OdysseyFacePreviewTests.cpp,
+OdysseySDKEditor.Build.cs, OdysseySDK.uplugin and Unreal/BuildFacePreview.ps1.
+Updated METAHUMAN_PREVIEW.md with the palette, picking, IPC commands, sidebar,
+custom format, background policy and compatibility limits.
+
+Validation: UE 5.6.1 Win64 Development native build succeeded. Initial build
+errors (shadowed local variable and uninitialised JSON pointer warning) were
+corrected; no errors remain in the final build. Seven Unreal automation suites
+passed before final catalogue refinement; final report is recorded below.
+Tests cover source material isolation, real template weights/regions/deformation,
+ray occlusion/misses, yellow reservation, malformed resources, custom persistence,
+speech protection, actual installed Happy pose curves, and nested background
+policy restoration. Live Happy pose audition read 77 matching expression curves.
+Native screenshot evidence is in Build/Diagnostics/LipSync/metahuman-regions-hover.png
+and metahuman-pose-audition.png. The user's recording.odlg SHA-256 remains
+26DDFFB38B0DE1210463F20DD69BFFD3D874F233D79411784F482581C8F4C16D.
+
+Final validation after catalogue refinement: all seven suites passed with zero
+failures/warnings in Build/Diagnostics/LipSync/MetaHumanPosesReport/index.json.
+Build log: metahuman-poses-build.log; test log: metahuman-poses-tests.log.
+The reopened native window was visually inspected through its own capture command
+(metahuman-pose-sidebar.png); actual Happy/Fear/Sad/Surprise assets loaded and
+native controls drove the head. The engine log confirms Basic Template_Default
+loaded on startup. git diff --check passed (existing line-ending notices only).
+The desktop was subsequently closed while the native window remained open;
+the preview correctly reports the disconnected stream. Standalone idle audition
+is available by unchecking Follow speech playback time. No authoring data was
+saved or overwritten during preview validation.

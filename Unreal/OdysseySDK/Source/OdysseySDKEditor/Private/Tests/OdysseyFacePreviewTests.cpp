@@ -3,6 +3,14 @@
 #include "Misc/AutomationTest.h"
 #include "OdysseyFaceAnimInstance.h"
 #include "OdysseyFaceFrame.h"
+#include "OdysseyFaceSceneSettings.h"
+#include "OdysseyFaceCamera.h"
+#include "OdysseyFaceInspection.h"
+#include "OdysseyFacePlaybackPolicy.h"
+#include "OdysseyFacePoseLibrary.h"
+#include "HAL/FileManager.h"
+#include "Editor/EditorPerformanceSettings.h"
+#include "Animation/DebugSkelMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "PreviewScene.h"
@@ -11,6 +19,41 @@
 #include "DNAUtils.h"
 #include "Misc/Paths.h"
 #include "UObject/StrongObjectPtr.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyFaceInspectionSettingsTest, "Odyssey.LipSync.InspectionSettings", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FOdysseyFaceInspectionSettingsTest::RunTest(const FString&)
+{
+    FOdysseyFaceInspectionSettings Settings;
+    TestTrue(TEXT("Inspection setup round trip"),Settings.ApplyJson(Settings.ToJson()));
+    TestTrue(TEXT("Colour and display patch"),Settings.ApplyJson(TEXT("{\"Mode\":\"Bone weights\",\"WireColor\":[0.25,0.5,1],\"LOD\":1}")));
+    TestEqual(TEXT("Colour applied"),Settings.WireColor.R,.25f);
+    const FString Before=Settings.ToJson();
+    TestFalse(TEXT("Invalid colour rejected"),Settings.ApplyJson(TEXT("{\"Mode\":\"Solid\",\"MeshColor\":[0,2,0]}")));
+    TestEqual(TEXT("Invalid patch does not partially apply"),Settings.ToJson(),Before);
+    TestFalse(TEXT("Fractional LOD rejected"),Settings.ApplyJson(TEXT("{\"LOD\":0.5}")));
+    TestFalse(TEXT("Unknown mode rejected"),Settings.ApplyJson(TEXT("{\"Mode\":\"Sculpt\"}")));
+    TestFalse(TEXT("Unknown field rejected"),Settings.ApplyJson(TEXT("{\"BoneWeight\":1}")));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyFaceSceneSettingsTest, "Odyssey.LipSync.SceneSettings", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FOdysseyFaceSceneSettingsTest::RunTest(const FString&)
+{
+    FOdysseyFaceSceneSettings Settings;
+    TestTrue(TEXT("Scene setup round trip"),Settings.ApplyJson(Settings.ToJson()));
+    TestTrue(TEXT("Brightness and camera patch"),Settings.ApplyJson(TEXT("{\"Exposure\":4,\"KeyLight\":2,\"ViewAngle\":35}")));
+    TestTrue(TEXT("Speech preset loads"),Settings.ApplyJson(TEXT("{\"CameraPreset\":\"Speech\"}")));
+    TestFalse(TEXT("Unknown preset rejected"),Settings.ApplyJson(TEXT("{\"Exposure\":1,\"CameraPreset\":\"Bad\"}")));
+    TestEqual(TEXT("Preset validation preserves other fields"),Settings.Exposure,4.f);
+    TestEqual(TEXT("Exposure applied"),Settings.Exposure,4.f);
+    TestEqual(TEXT("Camera preset applied"),Settings.ViewAngle,35.f);
+    TestFalse(TEXT("Invalid field is rejected"),Settings.ApplyJson(TEXT("{\"Exposure\":2,\"FieldOfView\":0}")));
+    TestEqual(TEXT("Rejected patch is atomic"),Settings.Exposure,4.f);
+    TestFalse(TEXT("Unknown control is rejected"),Settings.ApplyJson(TEXT("{\"jawOpen\":1}")));
+    TestFalse(TEXT("String is not a numeric scene control"),Settings.ApplyJson(TEXT("{\"Exposure\":\"2\"}")));
+    TestFalse(TEXT("Oversized patch"),Settings.ApplyJson(FString::ChrN(4097,TCHAR('x'))));
+    return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyFaceFrameTest, "Odyssey.LipSync.FrameProtocol", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FOdysseyFaceFrameTest::RunTest(const FString&)
@@ -56,15 +99,175 @@ bool FOdysseyFaceRigTest::RunTest(const FString&)
     const int32 Jaw = Face->GetBoneIndex(TEXT("FACIAL_C_Jaw"));
     if (!TestTrue(TEXT("Jaw bone exists"), Jaw != INDEX_NONE)) return false;
     const FTransform Neutral = Face->GetBoneTransform(Jaw);
+    FOdysseyFaceCamera SpeechCamera;
+    TestFalse(TEXT("Missing face has safe framing fallback"),SpeechCamera.Initialize(nullptr));
+    TestTrue(TEXT("Installed template supplies speech landmarks"),SpeechCamera.Initialize(Face));
+    TestTrue(TEXT("Speech framing finite"),!SpeechCamera.Location(45,1).ContainsNaN());
+    TestTrue(TEXT("Wide viewport increases distance to retain jaw"),(SpeechCamera.Location(45,2)-SpeechCamera.Target).Size()>(SpeechCamera.Location(45,1)-SpeechCamera.Target).Size());
+    AddInfo(FString::Printf(TEXT("Speech target: %s; eye-chin height: %.3f"),*SpeechCamera.Target.ToString(),SpeechCamera.FaceHeight));
+    FOdysseyFaceInspection Inspector(Face);
+    if(!TestNotNull(TEXT("Independent inspection component"),Inspector.Face))return false;
+    auto* OriginalMaterial=Face->GetMaterial(0);
+    TestEqual(TEXT("Anatomical labels cover actual mesh"),Inspector.Regions.Labels.Num(),static_cast<int32>(Inspector.Weights.Vertices));
+    for(auto Region:{EOdysseyFaceRegion::LeftEye,EOdysseyFaceRegion::RightEye,EOdysseyFaceRegion::LeftLid,EOdysseyFaceRegion::RightLid,EOdysseyFaceRegion::UpperLip})
+    {
+        int32 Count=0;for(auto Label:Inspector.Regions.Labels)if(Label==Region)++Count;
+        AddInfo(FString::Printf(TEXT("Region %s: %d vertices"),*FOdysseyFaceRegions::Name(Region),Count));
+        TestTrue(TEXT("Installed head has expected anatomical region"),Count>0);
+    }
+    const auto NeutralPositions=Inspector.Regions.Positions;
+    TestTrue(TEXT("Initial inspection follows shaded pose"),Neutral.Equals(Inspector.Face->GetBoneTransform(Jaw),1.e-4));
+    auto Display=Inspector.Settings;Display.Mode=TEXT("Bone weights");
+    TestTrue(TEXT("Bone weight mode applies"),Inspector.Apply(Display));
+    TestTrue(TEXT("Actual skin buffer is readable"),Inspector.Weights.Available);
+    TestTrue(TEXT("Vertex weights are normalized"),Inspector.Weights.Maximum>=0 && Inspector.Weights.Maximum<=1.0001f);
+    TestTrue(TEXT("Inspection leaves shaded material unchanged"),OriginalMaterial==Face->GetMaterial(0));
+    bool FoundWeightedBone=false;
+    for(int32 Bone=0;Bone<Face->GetNumBones()&&!FoundWeightedBone;++Bone)
+    {
+        const auto Stats=FOdysseyFaceInspection::ReadWeights(Face,0,Bone);
+        if(Stats.Influenced>0)
+        {
+            FoundWeightedBone=true;
+            AddInfo(FString::Printf(TEXT("Direct weights: %s, %u/%u vertices, maximum %.3f"),*Face->GetBoneName(Bone).ToString(),Stats.Influenced,Stats.Vertices,Stats.Maximum));
+            TestTrue(TEXT("Influenced count bounded by vertex count"),Stats.Influenced<=Stats.Vertices);
+        }
+    }
+    TestTrue(TEXT("Installed head contains direct bone weights"),FoundWeightedBone);
+    Display.Bone=TEXT("not_a_bone");
+    TestFalse(TEXT("Missing bone rejected"),Inspector.Apply(Display));
+    TestEqual(TEXT("Invalid bone does not change display state"),Inspector.Settings.Bone,FString(TEXT("FACIAL_C_Jaw")));
+    Display=Inspector.Settings;Display.LOD=Inspector.LODCount();
+    TestFalse(TEXT("Missing LOD rejected"),Inspector.Apply(Display));
     auto* Instance = CastChecked<UOdysseyFaceAnimInstance>(Face->GetAnimInstance());
     Instance->Controls.Add(TEXT("CTRL_expressions_jawOpen"), 0.8f);
     Face->TickAnimation(1.f/30.f, false); Face->RefreshBoneTransforms();
     const FTransform Open = Face->GetBoneTransform(Jaw);
+    Inspector.Synchronize(Face);
+    Inspector.Regions.UpdatePose(Inspector.Face);
+    bool Moved=false;for(int32 I=0;I<NeutralPositions.Num();++I)if(!NeutralPositions[I].Equals(Inspector.Regions.Positions[I],.001f)){Moved=true;break;}
+    TestTrue(TEXT("Pick geometry follows RigLogic deformation"),Moved);
+    TestTrue(TEXT("Animated bone-weight view follows exact leader jaw transform"),Open.Equals(Inspector.Face->GetBoneTransform(Jaw),1.e-4));
+    TestEqual(TEXT("Corrective morph count follows leader"),Inspector.Face->MorphTargetWeights.Num(),Face->MorphTargetWeights.Num());
+    TestTrue(TEXT("Corrective morph values follow leader"),Inspector.Face->MorphTargetWeights==Face->MorphTargetWeights);
+    Display=Inspector.Settings;Display.Mode=TEXT("Solid");Display.MeshColor=FLinearColor::Green;
+    TestTrue(TEXT("Leaving weight mode restores independent solid material"),Inspector.Apply(Display));
+    TestFalse(TEXT("Weight overlay disabled in solid mode"),Inspector.Face->bDrawBoneInfluences);
+    TestTrue(TEXT("Colour change leaves shaded material unchanged"),OriginalMaterial==Face->GetMaterial(0));
+    Display.Mode=TEXT("Anatomy wire");uint32 PreviousTriangles=MAX_uint32;
+    for(int32 LOD=0;LOD<Inspector.LODCount();++LOD)
+    {
+        Display.LOD=LOD;
+        TestTrue(TEXT("Available inspection LOD accepted"),Inspector.Apply(Display));
+        const uint32 Triangles=Inspector.TriangleCount(LOD);
+        TestTrue(TEXT("Each detail level reduces visible triangles"),Triangles>0&&Triangles<PreviousTriangles);
+        TestEqual(TEXT("Triangle count agrees with pick geometry"),Triangles,static_cast<uint32>(Inspector.Regions.Indices.Num()/3));
+        PreviousTriangles=Triangles;
+        AddInfo(Inspector.DetailLabel(LOD));
+        TestEqual(TEXT("Rendered inspection LOD matches selection"),Inspector.Face->GetPredictedLODLevel(),LOD);
+        TestEqual(TEXT("Shaded head keeps full-detail LOD"),Face->GetPredictedLODLevel(),0);
+    }
     AddInfo(FString::Printf(TEXT("Jaw neutral: %s; open: %s"), *Neutral.ToString(), *Open.ToString()));
     TestFalse(TEXT("RigLogic deforms jaw from raw voice control"), Neutral.Equals(Open, 1.e-4));
     Instance->Controls.Empty();Face->TickAnimation(1.f/30.f,false);Face->RefreshBoneTransforms();
     TestTrue(TEXT("Clearing controls restores neutral"),Neutral.Equals(Face->GetBoneTransform(Jaw),1.e-4));
     Scene.RemoveComponent(Face);
+    return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyFaceRegionsTest, "Odyssey.LipSync.FaceRegions", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FOdysseyFaceRegionsTest::RunTest(const FString&)
+{
+    TestTrue(TEXT("Lid takes precedence over eye name"),FOdysseyFaceRegions::ClassifyBone(TEXT("FACIAL_L_EyelidUpperA"))==EOdysseyFaceRegion::LeftLid);
+    TestTrue(TEXT("Eye white"),FOdysseyFaceRegions::Color(EOdysseyFaceRegion::RightEye)==FLinearColor::White);
+    TestTrue(TEXT("Eyelid red"),FOdysseyFaceRegions::Color(EOdysseyFaceRegion::LeftLid).R==1.f);
+    for(int32 I=0;I<static_cast<int32>(EOdysseyFaceRegion::Count);++I)
+        TestFalse(TEXT("No anatomical group uses hover yellow"),FOdysseyFaceRegions::Color(static_cast<EOdysseyFaceRegion>(I)).Equals(FLinearColor(1,1,0),.1f));
+    FOdysseyFaceRegions Mesh;
+    Mesh.Positions={FVector3f(-1,-1,0),FVector3f(1,-1,0),FVector3f(0,1,0),FVector3f(-1,-1,1),FVector3f(1,-1,1),FVector3f(0,1,1)};
+    Mesh.Labels={EOdysseyFaceRegion::LeftEye,EOdysseyFaceRegion::LeftEye,EOdysseyFaceRegion::LeftEye,EOdysseyFaceRegion::LeftLid,EOdysseyFaceRegion::LeftLid,EOdysseyFaceRegion::LeftLid};
+    Mesh.Indices={0,1,2,3,4,5};
+    TestEqual(TEXT("Nearest surface wins regardless of triangle order"),Mesh.Pick(FVector(0,0,2),FVector(0,0,-1)),static_cast<int32>(EOdysseyFaceRegion::LeftLid));
+    TestEqual(TEXT("Background clears highlight"),Mesh.Pick(FVector(5,0,2),FVector(0,0,-1)),INDEX_NONE);
+    TestEqual(TEXT("Triangles behind ray ignored"),Mesh.Pick(FVector(0,0,2),FVector(0,0,1)),INDEX_NONE);
+    const auto Colors=Mesh.VertexColors();
+    TestEqual(TEXT("Encoded region ID"),static_cast<int32>(Colors[3].A),static_cast<int32>(EOdysseyFaceRegion::LeftLid)+1);
+    return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyBackgroundPreviewTest, "Odyssey.LipSync.BackgroundPlayback", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FOdysseyBackgroundPreviewTest::RunTest(const FString&)
+{
+    auto* Settings=GetMutableDefault<UEditorPerformanceSettings>();
+    const bool Original=Settings->bThrottleCPUWhenNotForeground;
+    Settings->bThrottleCPUWhenNotForeground=true;
+    {
+        FOdysseyFacePlaybackPolicy First;
+        TestFalse(TEXT("Unfocused preview keeps realtime rendering"),Settings->bThrottleCPUWhenNotForeground);
+        {FOdysseyFacePlaybackPolicy Second;}
+        TestFalse(TEXT("Closing another preview retains background playback"),Settings->bThrottleCPUWhenNotForeground);
+    }
+    TestTrue(TEXT("Last preview restores previous editor preference"),Settings->bThrottleCPUWhenNotForeground);
+    Settings->bThrottleCPUWhenNotForeground=Original;
+    return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyFaceTransportTest, "Odyssey.LipSync.ExpressionTransport", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FOdysseyFaceTransportTest::RunTest(const FString&)
+{
+    FOdysseyFacePoseLibrary Model(TSet<FName>{});Model.Active=true;Model.Duration=10;
+    Model.Seek(2,100,200);Model.SetPlaying(true,100,200);
+    TestEqual(TEXT("Independent expression advances while speech stays still"),Model.EvaluateTime(100,203),5.);
+    Model.SetPlaying(false,100,203);
+    TestEqual(TEXT("Paused expression holds while speech advances"),Model.EvaluateTime(106,209),5.);
+    Model.Seek(7.25,106,209);
+    TestEqual(TEXT("Scrub positions exactly"),Model.EvaluateTime(106,209),7.25);
+    Model.SetPlaying(true,106,209);
+    TestEqual(TEXT("Loop wraps"),Model.EvaluateTime(106,213),1.25);
+    Model.SetFollowSpeech(true,106,213);
+    TestEqual(TEXT("Clock switch preserves pose"),Model.EvaluateTime(106,220),1.25);
+    TestEqual(TEXT("Follow speech advances from preserved pose"),Model.EvaluateTime(108,221),3.25);
+    Model.SetLoop(false,108,221);
+    TestEqual(TEXT("Non-looping animation stops at end"),Model.EvaluateTime(120,222),10.);
+    TestFalse(TEXT("End pauses transport"),Model.Playing);
+    Model.SetPlaying(true,120,222);
+    TestEqual(TEXT("Play from end restarts"),Model.EvaluateTime(120,222),0.);
+    Model.Seek(-5,120,222);TestEqual(TEXT("Negative seek clamps"),Model.PoseTime,0.);
+    Model.Clear();TestFalse(TEXT("Clear stops transport"),Model.Playing);
+    return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyFacePoseLibraryTest, "Odyssey.LipSync.PoseLibrary", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FOdysseyFacePoseLibraryTest::RunTest(const FString&)
+{
+    const FName Brow(TEXT("CTRL_expressions_browDownL")),Jaw(TEXT("CTRL_expressions_jawOpen"));
+    TMap<FName,float> Pose{{Brow,.75f},{Jaw,.8f}},Decoded;
+    FString Name;
+    TestTrue(TEXT("Custom pose round trip"),FOdysseyFacePoseLibrary::ParseCustom(FOdysseyFacePoseLibrary::WriteCustom(TEXT("Determined"),Pose),Name,Decoded));
+    TestEqual(TEXT("Custom pose name"),Name,FString(TEXT("Determined")));
+    TestEqual(TEXT("Custom brow value"),Decoded.FindRef(Brow),.75f);
+    const FString Before=Name;
+    TestFalse(TEXT("Malformed custom controls rejected"),FOdysseyFacePoseLibrary::ParseCustom(TEXT("{\"Format\":\"odyssey.face-pose\",\"Version\":1,\"Name\":\"Bad\",\"Controls\":{\"CTRL_expressions_jawOpen\":2}}"),Name,Decoded));
+    TestEqual(TEXT("Malformed pose preserves previous output"),Name,Before);
+    TestTrue(TEXT("Brows are safe during speech"),FOdysseyFacePoseLibrary::IsSpeechSafe(Brow));
+    TestFalse(TEXT("Jaw protected from expression override"),FOdysseyFacePoseLibrary::IsSpeechSafe(Jaw));
+    FOdysseyFacePoseLibrary Library(TSet<FName>{Brow,Jaw},FPaths::ProjectSavedDir()/TEXT("Automation/OdysseyPoses")/FGuid::NewGuid().ToString(EGuidFormats::Digits));
+    Library.Active=true;Library.Intensity=.5f;Library.Curves.FindOrAdd(Brow).AddKey(0,1);Library.Curves.FindOrAdd(Jaw).AddKey(0,0);
+    TMap<FName,float> Controls{{Brow,0},{Jaw,.7f}};Library.Blend(Controls,0);
+    TestEqual(TEXT("Pose intensity blends upper face"),Controls.FindRef(Brow),.5f);
+    TestEqual(TEXT("Speech jaw retained"),Controls.FindRef(Jaw),.7f);
+    Library.ProtectSpeech=false;Library.Blend(Controls,0);TestEqual(TEXT("Explicit full face audition can blend jaw"),Controls.FindRef(Jaw),.35f);
+    Library.Clear();TestFalse(TEXT("Clear disables audition"),Library.Active);
+    Library.ProtectSpeech=true;
+    TestTrue(TEXT("Custom pose saved atomically"),Library.SaveCurrent(TEXT("Automation brow pose"),Pose));
+    TestEqual(TEXT("Saved custom pose discovered"),Library.Custom.Num(),1);
+    if(Library.Custom.Num()==1)
+    {
+        TestTrue(TEXT("Saved pose loads through library selection"),Library.Select(*Library.Custom[0],0));
+        TestFalse(TEXT("Protected custom pose excludes jaw"),Library.Curves.Contains(Jaw));
+        IFileManager::Get().Delete(*Library.Custom[0]->Path);
+    }
+    IFileManager::Get().DeleteDirectory(*Library.CustomDirectory,false,false);
+    FOdysseyFacePoseEntry Entry;Entry.Label=TEXT("Installed happy pose");Entry.Kind=TEXT("AnimSequence");Entry.Path=TEXT("/MetaHumanCharacter/Optional/Animation/TemplateAnimations/Facial_Poses/Happy/mhc_mh002_fmn_f_gpf_happy_s001.mhc_mh002_fmn_f_gpf_happy_s001");
+    TestTrue(TEXT("Installed MetaHuman pose has matching actual animation curves"),Library.Select(Entry,0));
+    TestTrue(TEXT("Installed animation duration available"),Library.Duration>0);
+    AddInfo(FString::Printf(TEXT("Installed pose: %d supported curves, %.3f seconds"),Library.Curves.Num(),Library.Duration));
     return true;
 }
 #endif

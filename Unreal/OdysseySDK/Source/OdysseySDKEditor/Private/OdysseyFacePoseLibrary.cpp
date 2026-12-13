@@ -1,0 +1,195 @@
+// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
+#include "OdysseyFacePoseLibrary.h"
+#include "AssetRegistry/AssetRegistryModule.h"
+#include "Animation/AnimSequence.h"
+#include "Animation/PoseAsset.h"
+#include "Animation/AnimData/IAnimationDataModel.h"
+#include "Tools/ControlRigPose.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "HAL/FileManager.h"
+#include "Serialization/JsonSerializer.h"
+
+FOdysseyFacePoseLibrary::FOdysseyFacePoseLibrary(const TSet<FName>& InSupported,const FString& Directory):Supported(InSupported)
+{
+    CustomDirectory=Directory.IsEmpty()?FPaths::Combine(FPlatformProcess::UserSettingsDir(),TEXT("OdysseyLipSync/Poses")):Directory;
+}
+bool FOdysseyFacePoseLibrary::IsSpeechSafe(FName Control)
+{
+    const FString Name=Control.ToString();
+    return Name.StartsWith(TEXT("CTRL_expressions_brow"),ESearchCase::IgnoreCase)||Name.StartsWith(TEXT("CTRL_expressions_eye"),ESearchCase::IgnoreCase)||Name.StartsWith(TEXT("CTRL_expressions_ear"),ESearchCase::IgnoreCase);
+}
+void FOdysseyFacePoseLibrary::Refresh(const FString& Filter)
+{
+    Standard.Empty();Packs.Empty();Custom.Empty();
+    auto& Registry=FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
+    FARFilter Query;Query.ClassPaths={UAnimSequence::StaticClass()->GetClassPathName(),UPoseAsset::StaticClass()->GetClassPathName(),UControlRigPoseAsset::StaticClass()->GetClassPathName()};Query.bRecursiveClasses=true;
+    TArray<FAssetData> Assets;Registry.GetAssets(Query,Assets);
+    Assets.Sort([](const FAssetData& A,const FAssetData& B){return A.PackageName.LexicalLess(B.PackageName);});
+    for(const auto& Asset:Assets)
+    {
+        const FString Path=Asset.GetSoftObjectPath().ToString();
+        if(!Filter.IsEmpty()&&!Path.Contains(Filter))continue;
+        const bool BuiltIn=Path.StartsWith(TEXT("/MetaHuman"));
+        if(BuiltIn&&(!Path.Contains(TEXT("TemplateAnimations"))||!Asset.AssetName.ToString().Contains(TEXT("_fmn_f_"))))continue; // Exclude body-only companion clips.
+        if(!BuiltIn&&Path.StartsWith(TEXT("/Engine/")))continue;
+        auto& Roots=BuiltIn?Standard:Packs;
+        FString Folder=Asset.PackagePath.ToString();
+        const FString Subfolder=FPaths::GetCleanFilename(Folder);
+        if(BuiltIn)Folder=Path.Contains(TEXT("Facial_Poses"))?TEXT("Facial poses"):Path.Contains(TEXT("Expression_Loops"))?TEXT("Expression loops"):TEXT("Idle loops");
+        TSharedPtr<FOdysseyFacePoseEntry> Group;
+        for(auto Item:Roots)if(Item->Label==Folder){Group=Item;break;}
+        if(!Group){Group=MakeShared<FOdysseyFacePoseEntry>();Group->Label=Folder;Roots.Add(Group);}
+        auto Entry=MakeShared<FOdysseyFacePoseEntry>();Entry->Label=Asset.AssetName.ToString();Entry->Path=Path;Entry->Kind=Asset.AssetClassPath.GetAssetName().ToString();
+        if(BuiltIn)Entry->Label=Folder==TEXT("Idle loops")?TEXT("Neutral facial idle"):Subfolder+(Folder==TEXT("Facial poses")?TEXT(" pose"):TEXT(" loop"));
+        Group->Children.Add(Entry);
+    }
+    Standard.Sort([](const TSharedPtr<FOdysseyFacePoseEntry>& A,const TSharedPtr<FOdysseyFacePoseEntry>& B)
+    {auto Order=[](const FString& Label){return Label==TEXT("Idle loops")?0:Label==TEXT("Facial poses")?1:2;};return Order(A->Label)<Order(B->Label);});
+    TArray<FString> Files;IFileManager::Get().FindFiles(Files,*(CustomDirectory/TEXT("*.opose.json")),true,false);Files.Sort();
+    for(const auto& File:Files)
+    {
+        const FString Path=CustomDirectory/File;FString Json,Name;TMap<FName,float> Controls;
+        if(IFileManager::Get().FileSize(*Path)>65536||!FFileHelper::LoadFileToString(Json,*Path)||!ParseCustom(Json,Name,Controls))continue;
+        if(!Filter.IsEmpty()&&!Name.Contains(Filter))continue;
+        auto Entry=MakeShared<FOdysseyFacePoseEntry>();Entry->Label=Name;Entry->Path=Path;Entry->Kind=TEXT("Custom");Custom.Add(Entry);
+    }
+}
+bool FOdysseyFacePoseLibrary::Select(const FOdysseyFacePoseEntry& Entry,double Seconds)
+{
+    if(Entry.Path.IsEmpty())return false;
+    if(Entry.Kind==TEXT("PoseAsset")&&Entry.PoseIndex==INDEX_NONE){Status=TEXT("Expand this asset and choose a named pose.");return false;}
+    TMap<FName,FRichCurve> Next;float NextDuration=0;
+    auto Constant=[&](FName Name,float Value){if(Supported.Contains(Name)&&FMath::IsFinite(Value))Next.FindOrAdd(Name).AddKey(0,FMath::Clamp(Value,0.f,1.f));};
+    if(Entry.Kind==TEXT("Custom"))
+    {
+        FString Json,Name;TMap<FName,float> Values;
+        if(IFileManager::Get().FileSize(*Entry.Path)>65536||!FFileHelper::LoadFileToString(Json,*Entry.Path)||!ParseCustom(Json,Name,Values)){Status=TEXT("Malformed custom pose; current audition retained.");return false;}
+        for(const auto& Pair:Values)Constant(Pair.Key,Pair.Value);
+    }
+    else
+    {
+        UObject* Asset=FSoftObjectPath(Entry.Path).TryLoad();
+        if(auto* Sequence=Cast<UAnimSequence>(Asset))
+        {
+            if(const auto* Model=Sequence->GetDataModel())for(const auto& Curve:Model->GetFloatCurves())if(Supported.Contains(Curve.GetName()))Next.Add(Curve.GetName(),Curve.FloatCurve);
+            NextDuration=Sequence->GetPlayLength();
+        }
+        else if(auto* Pose=Cast<UPoseAsset>(Asset))
+        {
+            const auto Names=Pose->GetCurveFNames();const auto Values=Pose->GetCurveValues(FMath::Max(0,Entry.PoseIndex));
+            for(int32 I=0;I<Names.Num()&&I<Values.Num();++I)Constant(Names[I],Values[I]);
+        }
+        else if(auto* RigPose=Cast<UControlRigPoseAsset>(Asset))
+            for(const auto& Control:RigPose->Pose.CopyOfControls)if(Control.ControlType==ERigControlType::Float)Constant(Control.Name,Control.Value.Get<float>());
+    }
+    if(Next.IsEmpty()){Status=TEXT("No matching DNA expression curves. GUI/bone-only assets require rig conversion.");return false;}
+    Curves=MoveTemp(Next);Duration=NextDuration;StartSeconds=Seconds;StartWall=FPlatformTime::Seconds();PoseTime=0;AnchorPoseTime=0;Playing=NextDuration>0;ActiveName=Entry.Label;Active=true;
+    Status=FString::Printf(TEXT("Audition: %s (%d controls)"),*ActiveName,Curves.Num());return true;
+}
+void FOdysseyFacePoseLibrary::Clear(){Active=false;Playing=false;PoseTime=0;Duration=0;AnchorPoseTime=0;Curves.Empty();ActiveName.Empty();Status=TEXT("Playing desktop speech and expression curves.");}
+double FOdysseyFacePoseLibrary::EvaluateTime(double Seconds,double WallSeconds)
+{
+    if(WallSeconds<0)WallSeconds=FPlatformTime::Seconds();
+    double Time=AnchorPoseTime;
+    if(Playing)Time+=FollowSpeech?Seconds-StartSeconds:WallSeconds-StartWall;
+    Time=FMath::Max(0.,Time);
+    if(Playing&&Loop&&Duration>0)Time=FMath::Fmod(Time,Duration);
+    else Time=FMath::Min(Time,Duration);
+    if(Playing&&!Loop&&Time>=Duration){Playing=false;AnchorPoseTime=Duration;}
+    PoseTime=Time;return Time;
+}
+void FOdysseyFacePoseLibrary::Seek(double Time,double Seconds,double WallSeconds)
+{
+    if(!FMath::IsFinite(Time)||!FMath::IsFinite(Seconds))return;
+    if(WallSeconds<0)WallSeconds=FPlatformTime::Seconds();
+    AnchorPoseTime=FMath::Clamp(Time,0.,Duration);PoseTime=AnchorPoseTime;
+    StartSeconds=Seconds;StartWall=WallSeconds;
+}
+void FOdysseyFacePoseLibrary::SetPlaying(bool Value,double Seconds,double WallSeconds)
+{
+    if(WallSeconds<0)WallSeconds=FPlatformTime::Seconds();
+    const double Time=EvaluateTime(Seconds,WallSeconds);
+    Seek(Value&&Time>=Duration?0:Time,Seconds,WallSeconds);
+    Playing=Value&&Active&&Duration>0;
+}
+void FOdysseyFacePoseLibrary::SetFollowSpeech(bool Value,double Seconds,double WallSeconds)
+{
+    if(WallSeconds<0)WallSeconds=FPlatformTime::Seconds();
+    const double Time=EvaluateTime(Seconds,WallSeconds);
+    FollowSpeech=Value;Seek(Time,Seconds,WallSeconds);
+}
+void FOdysseyFacePoseLibrary::SetLoop(bool Value,double Seconds,double WallSeconds)
+{
+    if(WallSeconds<0)WallSeconds=FPlatformTime::Seconds();
+    const double Time=EvaluateTime(Seconds,WallSeconds);
+    Loop=Value;Seek(Time,Seconds,WallSeconds);
+}
+float FOdysseyFacePoseLibrary::Compose(float Base,float Layer,float Weight,EOdysseyFaceBlendMode Mode)
+{
+    if(!FMath::IsFinite(Base))Base=0;
+    Base=FMath::Clamp(Base,0.f,1.f);
+    if(!FMath::IsFinite(Layer)||!FMath::IsFinite(Weight))return Base;
+    Layer=FMath::Clamp(Layer,0.f,1.f);Weight=FMath::Clamp(Weight,0.f,1.f);
+    float Result=Base;
+    switch(Mode)
+    {
+    case EOdysseyFaceBlendMode::Blend:Result=FMath::Lerp(Base,Layer,Weight);break;
+    case EOdysseyFaceBlendMode::Add:Result=Base+Layer*Weight;break;
+    case EOdysseyFaceBlendMode::Multiply:Result=Base*FMath::Lerp(1.f,Layer,Weight);break;
+    }
+    return FMath::Clamp(Result,0.f,1.f);
+}
+void FOdysseyFacePoseLibrary::Blend(TMap<FName,float>& Controls,double Seconds)
+{
+    if(Active)
+    {
+        const float Time=static_cast<float>(EvaluateTime(Seconds));
+        for(const auto& Pair:Curves)
+        {
+            if(ProtectSpeech&&!IsSpeechSafe(Pair.Key))continue;
+            const float Value=Pair.Value.Eval(Time);if(!FMath::IsFinite(Value))continue;
+            Controls.Add(Pair.Key,Compose(Controls.FindRef(Pair.Key),Value,Intensity,BlendMode));
+        }
+    }
+    LastEvaluated=Controls;
+}
+bool FOdysseyFacePoseLibrary::ParseCustom(const FString& Json,FString& Name,TMap<FName,float>& Controls)
+{
+    if(Json.Len()>65536)return false;
+    TSharedPtr<FJsonObject> Root;FString Format,NextName;double Version;const TSharedPtr<FJsonObject>* Values=nullptr;
+    if(!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json),Root)||!Root.IsValid()||!Root->TryGetStringField(TEXT("Format"),Format)||Format!=TEXT("odyssey.face-pose")||!Root->HasTypedField<EJson::Number>(TEXT("Version"))||!Root->TryGetNumberField(TEXT("Version"),Version)||Version!=1||!Root->TryGetStringField(TEXT("Name"),NextName)||NextName.TrimStartAndEnd().IsEmpty()||NextName.Len()>128||!Root->TryGetObjectField(TEXT("Controls"),Values)||!Values||!Values->IsValid()||(*Values)->Values.Num()>512||(*Values)->Values.IsEmpty())return false;
+    TMap<FName,float> Next;
+    for(const auto& Pair:(*Values)->Values)
+    {
+        double Value;
+        if(!Pair.Key.StartsWith(TEXT("CTRL_expressions_"))||Pair.Key.Len()>128||Pair.Value->Type!=EJson::Number||!Pair.Value->TryGetNumber(Value)||!FMath::IsFinite(Value)||Value<0||Value>1)return false;
+        Next.Add(FName(*Pair.Key),static_cast<float>(Value));
+    }
+    Name=NextName;Controls=MoveTemp(Next);return true;
+}
+FString FOdysseyFacePoseLibrary::WriteCustom(const FString& Name,const TMap<FName,float>& Controls)
+{
+    auto Root=MakeShared<FJsonObject>();Root->SetStringField(TEXT("Format"),TEXT("odyssey.face-pose"));Root->SetNumberField(TEXT("Version"),1);Root->SetStringField(TEXT("Name"),Name);
+    auto Values=MakeShared<FJsonObject>();for(const auto& Pair:Controls)Values->SetNumberField(Pair.Key.ToString(),Pair.Value);Root->SetObjectField(TEXT("Controls"),Values);
+    FString Json;FJsonSerializer::Serialize(Root,TJsonWriterFactory<>::Create(&Json));return Json;
+}
+bool FOdysseyFacePoseLibrary::SaveCurrent(const FString& Name,const TMap<FName,float>& Controls)
+{
+    TMap<FName,float> Values;for(const auto& Pair:Controls)if(Supported.Contains(Pair.Key)&&(!ProtectSpeech||IsSpeechSafe(Pair.Key)))Values.Add(Pair);
+    const FString Json=WriteCustom(Name.TrimStartAndEnd(),Values);FString CheckName;TMap<FName,float> Check;
+    if(!ParseCustom(Json,CheckName,Check)){Status=TEXT("Enter a name and preview a valid facial pose before saving.");return false;}
+    IFileManager::Get().MakeDirectory(*CustomDirectory,true);
+    const FString Path=CustomDirectory/(FGuid::NewGuid().ToString(EGuidFormats::Digits)+TEXT(".opose.json"));
+    if(!FFileHelper::SaveStringToFile(Json,*(Path+TEXT(".tmp")))||!IFileManager::Get().Move(*Path,*(Path+TEXT(".tmp")),false,true)){Status=TEXT("Could not save custom pose.");return false;}
+    Status=TEXT("Saved custom pose: ")+CheckName;Refresh();return true;
+}
+
+void FOdysseyFacePoseLibrary::Expand(FOdysseyFacePoseEntry& Entry)
+{
+    if(Entry.Kind!=TEXT("PoseAsset")||Entry.PoseIndex!=INDEX_NONE||!Entry.Children.IsEmpty())return;
+    auto* Asset=Cast<UPoseAsset>(FSoftObjectPath(Entry.Path).TryLoad());if(!Asset)return;
+    const auto& Names=Asset->GetPoseFNames();
+    for(int32 I=0;I<Names.Num();++I)
+    {auto Child=MakeShared<FOdysseyFacePoseEntry>();Child->Label=Names[I].ToString();Child->Path=Entry.Path;Child->Kind=Entry.Kind;Child->PoseIndex=I;Entry.Children.Add(Child);}
+}
