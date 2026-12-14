@@ -129,7 +129,7 @@ internal static class DialogueRegressionTests
         Near(MetaHumanFaceMap.EvaluatePreview(abstractAnimation,.1,null,null)["CTRL_expressions_jawOpen"],.456,1e-12,"manual FDS override remains authoritative");
         Check(PerformanceResourceSerializer.ReadAnimation(PerformanceResourceSerializer.WriteAnimation(raw)).Curves[0].RigBaked,"optional bake provenance roundtrip");
         using(var cancelled=new CancellationTokenSource()) { cancelled.Cancel(); bool caught=false;try{MetaHumanFaceMap.BakePreview(abstractAnimation,null,cancelled.Token);}catch(OperationCanceledException){caught=true;}Check(caught,"bake cancellation"); }
-        string installed=Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"../../Tools/LipSyncAlignment"));
+        string installed=Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"../Tools/LipSyncAlignment"));
         if(File.Exists(Path.Combine(installed,"python.exe")))
         {
             var provider=new ExternalForcedAlignmentProvider(installed,Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Providers/align_phonemes.py"),Path.Combine(installed,"models"));

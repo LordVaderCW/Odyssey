@@ -15,7 +15,7 @@ void SOdysseyFacePoseTransport::Construct(const FArguments&,TSharedRef<FOdysseyF
     ChildSlot[SNew(SVerticalBox)
         +SVerticalBox::Slot().AutoHeight().Padding(8,2)[SNew(STextBlock).Text_Lambda([this]
             {return FText::FromString(!Model->Active?TEXT("Expression playback - select a pose or loop in the sidebar"):
-                FString::Printf(TEXT("Expression: %s | %s | speech %s"),*Model->ActiveName,Model->Duration<=0?TEXT("Static pose"):
+                FString::Printf(TEXT("Face: %s | Head: %s | %s | speech %s"),*Model->ActiveName,*Model->HeadMotion.Name,Model->Duration<=0?TEXT("Static pose"):
                     Model->Playing?TEXT("Playing"):TEXT("Paused"),Model->ProtectSpeech?TEXT("protected"):TEXT("full-face blending")));})]
         +SVerticalBox::Slot().AutoHeight().Padding(8,2)[SNew(SHorizontalBox)
             +SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0,0,8,0)[SNew(STextBlock).Text(FText::FromString(TEXT("Expression layer"))) ]
@@ -31,7 +31,7 @@ void SOdysseyFacePoseTransport::Construct(const FArguments&,TSharedRef<FOdysseyF
                     Model->BlendMode==EOdysseyFaceBlendMode::Multiply?TEXT("Speech x (1 - weight + expression x weight)"):TEXT("Speech x (1 - weight) + expression x weight"));})]]
         +SVerticalBox::Slot().AutoHeight().Padding(8,2)[SNew(SHorizontalBox)
             .IsEnabled_Lambda([this]{return Model->Active&&Model->Duration>0;})
-            +SHorizontalBox::Slot().AutoWidth().Padding(0,0,4,0)[SNew(SButton).Text_Lambda([this]{return FText::FromString(Model->Playing?TEXT("Pause expression"):TEXT("Play expression"));})
+            +SHorizontalBox::Slot().AutoWidth().Padding(0,0,4,0)[SNew(SButton).Text_Lambda([this]{return FText::FromString(Model->Playing?TEXT("Pause layers"):TEXT("Play layers"));})
                 .OnClicked_Lambda([this]{Model->SetPlaying(!Model->Playing,Seconds());OnChanged.ExecuteIfBound();return FReply::Handled();})]
             +SHorizontalBox::Slot().AutoWidth().Padding(0,0,4,0)[SNew(SButton).Text(FText::FromString(TEXT("Restart")))
                 .OnClicked_Lambda([this]{Model->Seek(0,Seconds());Model->SetPlaying(true,Seconds());OnChanged.ExecuteIfBound();return FReply::Handled();})]

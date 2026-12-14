@@ -179,6 +179,22 @@ bool FOdysseyFaceRigTest::RunTest(const FString&)
     TestFalse(TEXT("RigLogic deforms jaw from raw voice control"), Neutral.Equals(Open, 1.e-4));
     Instance->Controls.Empty();Face->TickAnimation(1.f/30.f,false);Face->RefreshBoneTransforms();
     TestTrue(TEXT("Clearing controls restores neutral"),Neutral.Equals(Face->GetBoneTransform(Jaw),1.e-4));
+    FOdysseyHeadMotion HeadMotion;
+    if(TestTrue(TEXT("Head layer loads installed motion"),HeadMotion.Load(TEXT("/MetaHumanCharacter/Optional/Animation/TemplateAnimations/Expression_Loops/SadA/mhc_mh002_fmn_b_facialloop_sad_f_s001.mhc_mh002_fmn_b_facialloop_sad_f_s001"),TEXT("SadA"))))
+    {
+        Instance->Controls.Add(TEXT("CTRL_expressions_jawOpen"),.8f);
+        Face->TickAnimation(1.f/30.f,false);Face->RefreshBoneTransforms();
+        const int32 HeadIndex=Face->GetBoneIndex(TEXT("head"));
+        const FTransform StillHead=Face->GetBoneTransform(HeadIndex);
+        const FTransform SpeakingJaw=Face->GetBoneSpaceTransforms()[Jaw];
+        Instance->HeadMotion=HeadMotion.Evaluate(2);Instance->HeadMotionWeight=1;
+        Face->TickAnimation(1.f/30.f,false);Face->RefreshBoneTransforms();Inspector.Synchronize(Face);
+        TestFalse(TEXT("Skeletal head motion reaches actual rendered head"),Face->GetBoneTransform(HeadIndex).Equals(StillHead,1.e-4));
+        TestTrue(TEXT("Head layer preserves RigLogic jaw articulation"),Face->GetBoneSpaceTransforms()[Jaw].Equals(SpeakingJaw,1.e-4));
+        TestTrue(TEXT("Topology shares shaded head motion"),Face->GetBoneTransform(HeadIndex).Equals(Inspector.Face->GetBoneTransform(HeadIndex),1.e-4));
+        Instance->HeadMotionWeight=0;Face->TickAnimation(1.f/30.f,false);Face->RefreshBoneTransforms();
+        TestTrue(TEXT("Zero head weight restores speech-only head"),Face->GetBoneTransform(HeadIndex).Equals(StillHead,1.e-4));
+    }
     Scene.RemoveComponent(Face);
     return true;
 }

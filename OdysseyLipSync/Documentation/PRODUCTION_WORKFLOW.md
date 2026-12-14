@@ -6,6 +6,13 @@ Output tabs in the centre, a schematic preview on the right, and a shared wavefo
 and transport below. **Full editor** returns to all existing editing tools.
 The actual MetaHuman remains in the native shaded/topology preview window.
 
+Use **File > Open**, **Ctrl+O**, or the guided workspace's **Open** button to
+open a saved project. Open `production.json` in the workspace's root folder to
+restore the recording queue and its generated resources. The loader reads the
+file's format: production manifests open the guided workspace, and dialogue JSON
+or older `.odlg` files open the full editor. Keep the `Clips` folder and
+`screenplay.json` beside the production manifest when copying a workspace.
+
 The Screenplay tab is a read-only, word-wrapped reading view: scene headings and
 character cues are distinct, dialogue is indented, and stage directions are italic.
 Editorial notes and branches remain readable; internal tags and persistent IDs are

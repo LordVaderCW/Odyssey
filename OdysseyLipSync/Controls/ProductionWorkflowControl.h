@@ -13,6 +13,8 @@ namespace OdysseyLipSync { namespace Controls {
         event EventHandler^ AdvancedRequested;
         event EventHandler^ PreviewRequested;
         property Func<bool>^ BeforePreview;
+        /// <summary>Routes the Open action through the host's shared project loader.</summary>
+        property Action<String^>^ ProjectOpenRequested;
         property bool IsBusy { bool get(); }
         void Cancel();
         void OpenProduction(String^ path);

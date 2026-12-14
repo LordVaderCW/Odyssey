@@ -34,6 +34,7 @@
 #include "Rendering/SlateRenderer.h"
 #include "Containers/Ticker.h"
 #include "Widgets/SWindow.h"
+#include "Widgets/Docking/SDockTab.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SSplitter.h"
 #include "Widgets/Text/STextBlock.h"
@@ -81,12 +82,13 @@ namespace
             SpeechCamera.Initialize(Face); Status=Appearance->Status;
         }
         ~FFaceScene() { Appearance->DetachHair(&Scene); if (Face) Scene.RemoveComponent(Face); }
-        void Apply(const TMap<FName,float>& Curves)
+        void Apply(const TMap<FName,float>& Curves,const TMap<FName,FOdysseyHeadMotionDelta>& Motion={},float Weight=0)
         {
             if (!Face) return;
             auto* Instance=Cast<UOdysseyFaceAnimInstance>(Face->GetAnimInstance());
             if (!Instance) return;
             Instance->Controls=Curves;
+            Instance->HeadMotion=Motion;Instance->HeadMotionWeight=Weight;
             Face->TickAnimation(1.f/60.f,false); Face->RefreshBoneTransforms();
             Face->MarkRenderDynamicDataDirty();
         }
@@ -190,11 +192,12 @@ namespace
         TMap<FName,float> SpeechControls;
         FString AppliedHair;
         bool ReloadQueued=false;
+        TWeakPtr<SBox> ContentHost;
         void ApplyPose()
         {
             if(!Model.IsValid()||!Model->Face||!PoseLibrary.IsValid())return;
             auto Controls=SpeechControls;PoseLibrary->Blend(Controls,Position);
-            Model->Apply(Controls);Inspector->Synchronize(Model->Face);
+            Model->Apply(Controls,PoseLibrary->EvaluateHead(),PoseLibrary->HeadEnabled?PoseLibrary->HeadWeight:0);Inspector->Synchronize(Model->Face);
             if(Shaded.IsValid())Shaded->Invalidate();if(Wire.IsValid())Wire->Invalidate();
         }
         FString FrameFile, Session, Status, SceneStatus;
@@ -302,19 +305,19 @@ namespace
         void ReloadAppearance(TSharedRef<FOdysseyFaceAppearance> Appearance)
         {
             if(ReloadQueued)return;
-            const TWeakPtr<SWindow> Window=FSlateApplication::Get().FindWidgetWindow(AsShared());
+            const TWeakPtr<SBox> Host=ContentHost;
             const TSharedRef<SDualFacePreview> Previous=SharedThis(this);
             const FString Stream=FrameFile;
             ReloadQueued=true;
             // Do not destroy viewport textures during the Slate tick that submitted them.
             // Retain the old view through a subsequent frame and flush its render commands.
-            FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Window,Previous,Stream,Appearance](float)
+            FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Host,Previous,Stream,Appearance](float)
             {
-                if(FSlateApplication::IsInitialized()) if(auto Owner=Window.Pin())
+                if(FSlateApplication::IsInitialized()) if(auto Owner=Host.Pin())
                 {
                     FSlateApplication::Get().DismissAllMenus();
                     FSlateApplication::Get().GetRenderer()->FlushCommands();
-                    Owner->SetContent(SNew(SDualFacePreview,Stream,Appearance->HeadPath,Appearance));
+                    Owner->SetContent(SNew(SDualFacePreview,Stream,Appearance->HeadPath,Appearance,Owner));
                     FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Previous](float)
                     {
                         if(FSlateApplication::IsInitialized())FSlateApplication::Get().GetRenderer()->FlushCommands();
@@ -362,15 +365,18 @@ namespace
                             +SVerticalBox::Slot().AutoHeight()[SAssignNew(InspectionControls,SOdysseyFaceInspection,Inspector.ToSharedRef(),FSimpleDelegate::CreateSP(this,&SDualFacePreview::ApplyInspection))]]]]
                 +SSplitter::Slot().Value(.6f).MinSize(250)[SAssignNew(PoseBrowser,SOdysseyFacePoseBrowser,PoseLibrary.ToSharedRef(),TFunction<double()>([this]{return Position;}),FSimpleDelegate::CreateSP(this,&SDualFacePreview::ApplyPose))];
         }
-        void Construct(const FArguments&, const FString& InFrameFile, const FString& MeshPath,TSharedPtr<FOdysseyFaceAppearance> Appearance=nullptr)
+        void Construct(const FArguments&, const FString& InFrameFile, const FString& MeshPath,TSharedPtr<FOdysseyFaceAppearance> Appearance=nullptr,TSharedPtr<SBox> Host=nullptr)
         {
+            ContentHost=Host;
             if(!Appearance.IsValid())
             {
                 Appearance=MakeShared<FOdysseyFaceAppearance>(MeshPath);
                 FString SavedAppearance;
                 if(MeshPath==TEXT("/MetaHumanCharacter/Face/SKM_Face.SKM_Face") && IFileManager::Get().FileSize(*AppearanceSettingsPath())<=16384 && FFileHelper::LoadFileToString(SavedAppearance,*AppearanceSettingsPath()))Appearance->ApplyJson(SavedAppearance);
             }
-            FrameFile=InFrameFile; Model=MakeShared<FFaceScene>(Appearance.ToSharedRef()); Status=Model->Status;
+            FrameFile=InFrameFile.IsEmpty()?FPaths::ProjectSavedDir()/TEXT("OdysseyPreview/frame.json"):InFrameFile;
+            IFileManager::Get().MakeDirectory(*FPaths::GetPath(FrameFile),true);
+            Model=MakeShared<FFaceScene>(Appearance.ToSharedRef()); Status=Model->Status;
             AppliedHair=Appearance->HairPath;
             Inspector=MakeShared<FOdysseyFaceInspection>(Model->Face);
             PoseLibrary=MakeShared<FOdysseyFacePoseLibrary>(Model->SupportedControls);
@@ -490,6 +496,10 @@ namespace
                         else if(Mode==TEXT("Multiply"))PoseLibrary->BlendMode=EOdysseyFaceBlendMode::Multiply;
                     }
                     else if(Action==TEXT("weight")&&Root->TryGetNumberField(TEXT("Value"),Weight)&&FMath::IsFinite(Weight)&&Weight>=0&&Weight<=1)PoseLibrary->Intensity=static_cast<float>(Weight);
+                    else if(Action==TEXT("headWeight")&&Root->TryGetNumberField(TEXT("Value"),Weight)&&FMath::IsFinite(Weight)&&Weight>=0&&Weight<=1){PoseLibrary->HeadWeight=static_cast<float>(Weight);ApplyPose();}
+                    else if(Action==TEXT("headEnabled")&&Root->TryGetBoolField(TEXT("Enabled"),Flag)){PoseLibrary->HeadEnabled=Flag;ApplyPose();}
+                    else if(Action==TEXT("autoHead")&&Root->TryGetBoolField(TEXT("Enabled"),Flag))PoseLibrary->AutoHeadMotion=Flag;
+                    else if(Action==TEXT("clearHead")){PoseLibrary->ClearHead();ApplyPose();}
                     else if(Action==TEXT("play"))PoseLibrary->SetPlaying(true,Position);
                     else if(Action==TEXT("pause"))PoseLibrary->SetPlaying(false,Position);
                     else if(Action==TEXT("stop")){PoseLibrary->SetPlaying(false,Position);PoseLibrary->Seek(0,Position);}
@@ -499,11 +509,11 @@ namespace
                     else if(Action==TEXT("loop")&&Root->TryGetBoolField(TEXT("Enabled"),Flag))PoseLibrary->SetLoop(Flag,Position);
                     else if(Action==TEXT("clear")){PoseLibrary->Clear();ApplyPose();}
                     else if(Action==TEXT("refresh"))PoseBrowser->Refresh();
-                    else if(Action==TEXT("select")&&Root->TryGetStringField(TEXT("Path"),Path))
+                    else if((Action==TEXT("select")||Action==TEXT("selectHead"))&&Root->TryGetStringField(TEXT("Path"),Path))
                     {
                         TFunction<bool(const TArray<TSharedPtr<FOdysseyFacePoseEntry>>&)> Find;
                         Find=[&](const TArray<TSharedPtr<FOdysseyFacePoseEntry>>& Entries)
-                        {for(auto Entry:Entries){if(Entry->Path==Path){if(PoseLibrary->Select(*Entry,Position))ApplyPose();return true;}if(Find(Entry->Children))return true;}return false;};
+                        {for(auto Entry:Entries){if(Entry->Path==Path&&(Action!=TEXT("selectHead")||Entry->Kind==TEXT("HeadMotion"))){if(PoseLibrary->Select(*Entry,Position))ApplyPose();return true;}if(Find(Entry->Children))return true;}return false;};
                         if(!Find(PoseLibrary->Standard)&&!Find(PoseLibrary->Packs)&&!Find(PoseLibrary->Custom))PoseLibrary->Status=TEXT("Pose asset is not in the discovered library.");
                     }
                     else if(Action==TEXT("save")&&Root->TryGetStringField(TEXT("Name"),Name)){if(PoseLibrary->SaveCurrent(Name,PoseLibrary->LastEvaluated))PoseBrowser->Refresh();}
@@ -550,6 +560,14 @@ namespace
                 Reply->SetStringField(TEXT("Pose"),PoseLibrary->Status);Reply->SetStringField(TEXT("PoseName"),PoseLibrary->ActiveName);Reply->SetNumberField(TEXT("PoseTime"),PoseLibrary->PoseTime);
                 Reply->SetStringField(TEXT("PoseBlendMode"),PoseLibrary->BlendMode==EOdysseyFaceBlendMode::Add?TEXT("Add"):PoseLibrary->BlendMode==EOdysseyFaceBlendMode::Multiply?TEXT("Multiply"):TEXT("Blend"));Reply->SetNumberField(TEXT("PoseWeight"),PoseLibrary->Intensity);
                 Reply->SetNumberField(TEXT("PoseDuration"),PoseLibrary->Duration);Reply->SetBoolField(TEXT("PosePlaying"),PoseLibrary->Playing);Reply->SetBoolField(TEXT("PoseFollowSpeech"),PoseLibrary->FollowSpeech);
+                Reply->SetStringField(TEXT("HeadMotion"),PoseLibrary->HeadMotion.Name);Reply->SetStringField(TEXT("HeadMotionPath"),PoseLibrary->HeadMotion.Path);
+                Reply->SetNumberField(TEXT("HeadMotionTracks"),PoseLibrary->HeadMotion.Reference.Num());Reply->SetNumberField(TEXT("HeadMotionWeight"),PoseLibrary->HeadWeight);
+                Reply->SetBoolField(TEXT("HeadMotionEnabled"),PoseLibrary->HeadEnabled);Reply->SetBoolField(TEXT("DockableTab"),ContentHost.IsValid());
+                if(Model->Face)
+                {
+                    const int32 HeadIndex=Model->Face->GetBoneIndex(TEXT("head"));
+                    if(HeadIndex!=INDEX_NONE)Reply->SetStringField(TEXT("HeadRotation"),Model->Face->GetBoneTransform(HeadIndex).Rotator().ToString());
+                }
                 Reply->SetStringField(TEXT("Inspection"),Inspector->Description());
                 Reply->SetNumberField(TEXT("InspectionTriangles"),Inspector->TriangleCount(Inspector->Settings.LOD));
                 Reply->SetBoolField(TEXT("LinkedCameras"),LinkCameras);
@@ -564,9 +582,10 @@ namespace
         }
     };
 }
-TSharedRef<SWindow> OpenOdysseyFacePreview(const FString& FrameFile,const FString& MeshPath)
+TSharedRef<SDockTab> CreateOdysseyFacePreviewTab(const FString& FrameFile,const FString& MeshPath)
 {
-    auto Window=SNew(SWindow).Title(FText::FromString(TEXT("OdysseyLipSync — MetaHuman shaded / topology preview"))).ClientSize(FVector2D(1600,900)).MinWidth(1280).MinHeight(720);
-    Window->SetContent(SNew(SDualFacePreview,FrameFile,MeshPath));
-    FSlateApplication::Get().AddWindow(Window); return Window;
+    auto Host=SNew(SBox);
+    auto Tab=SNew(SDockTab).TabRole(ETabRole::NomadTab).Label(FText::FromString(TEXT("Odyssey MetaHuman Preview")))[Host];
+    Host->SetContent(SNew(SDualFacePreview,FrameFile,MeshPath,nullptr,Host));
+    return Tab;
 }

@@ -4,6 +4,16 @@ C# 4 / .NET Framework 4.8 SDK for KotOR and KotOR II resources, with typed edito
 a compiled example library, demonstration terminal, MCP interface, and UE 5.6
 editor/Blueprint integration. Open `Odyssey.sln` in Visual Studio 2022.
 
+Run `./Build.ps1` to build the desktop applications as x86 Release. The current
+desktop output is `Build/x86/`, including `OdysseyLipSync.exe`,
+`OdysseyDesktop.exe` and `OdysseyDeveloperTerminal.exe`. Debug uses the same
+application directory; compiler state remains separate in `Build/obj/`.
+In Visual Studio, select the solution's **x86** platform. Other platforms remain
+available only when explicitly selected. The external Unreal Engine preview
+continues to run as a separate Win64 process in `Build/Unreal/FacePreviewHost`.
+Saved dialogue workspaces in `Build/Presentations` and processing environments
+in `Build/Tools` are data/dependencies, not alternate desktop builds.
+
 The SDK is UI-independent: it has no Windows Forms dependency. Image operations
 retain `System.Drawing`. SDK namespaces follow their physical folders, with
 editors under `Odyssey.Classes.Systems.Editor.<Subsystem>`; see the

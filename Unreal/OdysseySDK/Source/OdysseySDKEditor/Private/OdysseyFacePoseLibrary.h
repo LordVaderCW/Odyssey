@@ -2,6 +2,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "Curves/RichCurve.h"
+#include "OdysseyHeadMotion.h"
 
 /** Tree node: a mounted asset, a named pose in an asset, or a custom pose file. */
 struct FOdysseyFacePoseEntry
@@ -21,6 +22,10 @@ public:
     TSet<FName> Supported;
     TMap<FName,FRichCurve> Curves;
     TMap<FName,float> LastEvaluated;
+    FOdysseyHeadMotion HeadMotion;
+    float HeadWeight=1;
+    bool HeadEnabled=true,AutoHeadMotion=true;
+    double ExpressionDuration=0;
     FString CustomDirectory,ActiveName,Status;
     float Intensity=1;
     EOdysseyFaceBlendMode BlendMode=EOdysseyFaceBlendMode::Blend;
@@ -32,6 +37,9 @@ public:
     bool Select(const FOdysseyFacePoseEntry& Entry,double Seconds);
     void Expand(FOdysseyFacePoseEntry& Entry);
     void Clear();
+    void ClearHead();
+    bool SelectHead(const FOdysseyFacePoseEntry& Entry,double Seconds);
+    TMap<FName,FOdysseyHeadMotionDelta> EvaluateHead() const;
     /** Transport clock is double-precision seconds; explicit WallSeconds supports deterministic testing. */
     double EvaluateTime(double Seconds,double WallSeconds=-1);
     void SetPlaying(bool Value,double Seconds,double WallSeconds=-1);

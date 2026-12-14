@@ -15,6 +15,8 @@ namespace OdysseyLipSync { namespace Forms {
     {
     public:
         MainForm();
+        /// <summary>Opens a production or dialogue project by its JSON format, preserving pending edits.</summary>
+        void OpenProject(String^ path);
         /// <summary>Opens the guided production workspace from its saved manifest.</summary>
         void OpenProduction(String^ path);
         /// <summary>Shows a prepared production and loads its selected clip through the normal asynchronous UI action.</summary>
@@ -40,6 +42,7 @@ namespace OdysseyLipSync { namespace Forms {
         Application::DocumentSession^ session_;
         OdysseyLipSync::Controls::ProductionWorkflowControl^ production_;
         void ShowProduction(bool visible);
+        void VerifyProjectOpening(String^ evidenceDirectory);
         void AdvancedRequested(Object^ sender, EventArgs^ e);
         void ProductionPreview(Object^ sender, EventArgs^ e);
         void BeginProductionPreview(Object^ sender, EventArgs^ e);

@@ -101,8 +101,8 @@ namespace OdysseyLipSync { namespace Controls {
             }
             if(command=="open")
             {
-                auto dialog=gcnew OpenFileDialog(); dialog->Filter="Workspace JSON|production.json|Earlier workspaces|*.olwf";
-                try { if(dialog->ShowDialog(this)==DialogResult::OK) OpenProduction(dialog->FileName); } finally { delete dialog; } return;
+                auto dialog=gcnew OpenFileDialog(); dialog->Filter="Odyssey projects|*.json;*.odlg;*.olwf|Production workspace|production.json;*.olwf|Dialogue projects|*.json;*.odlg";
+                try { if(dialog->ShowDialog(this)==DialogResult::OK) { if(ProjectOpenRequested!=nullptr) ProjectOpenRequested(dialog->FileName); else OpenProduction(dialog->FileName); } } finally { delete dialog; } return;
             }
             if(command=="script" || command=="audio")
             {

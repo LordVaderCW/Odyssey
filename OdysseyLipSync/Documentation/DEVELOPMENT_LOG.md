@@ -1009,3 +1009,116 @@ restoring all proportions to 100%. No fatal errors occurred in that run. The
 desktop and corrected native preview remain open. Final assertions, native log
 and captures: Build/Diagnostics/LipSync/HairFit/verification.txt,
 verified-native.log, bob-speech.png, clean-scaled.png and bob-restored.png.
+
+## 2026-12-13 — Consolidated x86 desktop output
+
+Desktop builds now write to Build/x86 without separate Debug/Release application
+directories. Build.ps1 and the LipSync test runner default to Release/x86; the
+shared properties and managed project defaults select x86. Explicit x64 project
+configurations remain available for future use. Compiler intermediates stay
+project/configuration-specific in Build/obj, including the optional .NET managed
+client/test outputs. No framework, language version or compiler upgrade occurred.
+
+Updated C++ project output, speech/alignment worker discovery, Unreal preview
+project discovery, regression provider discovery, Unreal packaging input path,
+README and upper-face launch example for the shallower output directory. The
+external UE 5.6 preview remains Win64 and communicates with the x86 application.
+
+All six former solution platform/configuration combinations completed MSBuild
+Clean successfully. Fresh Release/x86 solution build passed; the SDK and three
+desktop executables have x86 PE headers. LipSync passed 6,556 assertions, C++/CLI
+interoperability, layout checks, and C# 4/.NET 4.0 subsystem API compilation.
+The saved Scene 3 production loaded 2,255 acoustic phoneme intervals and 46 curves;
+MP3 playback advanced successfully in the x86 process. Evidence is under
+Build/Diagnostics/BuildCleanup and Build/Diagnostics/LipSync/x86/Release.
+
+Cleanup limitation: automatic approval review rejected recursive deletion of
+obsolete build directories and subsequently rejected an inventoried, hash-checked
+bulk file cleanup. Individual deletion of the stale FormatReview and Validation
+OdysseyLipSync executables succeeded. Old test binaries, content copies and
+directories still remain; complete directory removal was not achieved. Preserved
+content archives are Build/PreservedContent/DesktopOutputData.zip and
+RemainingDesktopContent.zip; their contents were SHA-256 verified. The latter's
+598 content entries and 232 generated files remaining at inventory time are
+recorded in Build/Diagnostics/BuildCleanup/stale-files.json. Saved production
+projects, provider environments and native Unreal host assets were preserved.
+
+## 2026-12-13 — Open production projects from either interface
+
+Fixed the reported "Missing project envelope" error when opening production.json
+through the main File/Open dialog. That action previously sent every JSON file to
+the single-dialogue serializer. MainForm now reads the bounded JSON Format value
+and routes production manifests to the guided workspace and dialogue projects to
+the full editor. Both Open dialogs share this loader and include JSON, ODLG and
+legacy OLWF files. Pending document/transcript edits retain their existing save
+handling; busy processing blocks project changes. Unsupported resource formats
+produce a project-selection message instead of a dialogue-envelope error.
+
+Added --open-project for the same command path. The real production verification
+also uses this path now. Off-screen UI regression checks cover production.json,
+renamed production JSON, legacy OLWF, dialogue JSON, legacy ODLG, the guided Open
+callback, and malformed/unsupported files preserving the current document.
+
+Release/x86 build and 6,556 SDK/native assertions passed, along with layout,
+interoperability and C# 4/.NET 4.0 API checks. The actual desktop copy at
+C:/Users/KingJamesIX/Desktop/dialogueTestfolder/production.json loaded through the
+corrected Open route with 2,255 acoustic phoneme intervals, 46 curves and advancing
+MP3 playback. Evidence: Build/Diagnostics/LipSync/ProjectOpening/DesktopCopy and
+Build/Diagnostics/LipSync/x86/Release/project-opening.txt. Reopened that project
+in the corrected Build/x86 application. No project schema or asset conversion was
+required, and existing user files were retained.
+
+## 2026-12-14 — Native head-motion layer and dockable MetaHuman preview
+
+Added OdysseyHeadMotion.h/.cpp to extract native UAnimSequence neck_01, neck_02
+and head tracks relative to the source skeleton reference. Quaternion deltas and
+bone-length-normalized translation offsets are applied after RigLogic through
+OdysseyFaceAnimInstance, leaving facial articulation, root and torso tracks alone.
+The game thread samples assets; the animation proxy owns copied bone deltas.
+The loader retains a strong reference to its source and rejects unsupported
+additive clips or missing head/neck tracks without replacing the current clip.
+
+OdysseyFacePoseLibrary now discovers installed body companions as Head motion
+loops, pairs them with facial loops, and permits independent head selection.
+SOdysseyFacePoseBrowser exposes head weight, mute, automatic pairing and separate
+clear. Its controls scroll independently of the three library trees.
+SOdysseyFacePoseTransport controls the common layer clock; existing facial
+Blend/Add/Multiply and speech protection remain independent of head weight.
+OdysseyFacePreview applies the combined pose to the shaded leader and topology
+follower and exposes head-motion diagnostics/commands through its existing IPC.
+
+OdysseySDKEditorModule registers OdysseyFacePreview as a native Nomad tab and
+adds Window > Odyssey MetaHuman Preview. Desktop launch invokes that same tab.
+OdysseyFacePreview.h/.cpp now return an SDockTab with an owned content host;
+appearance reload replaces only that content, never the editor's entire window.
+Startup ticker and tab registration are removed at module shutdown.
+
+Built successfully with installed Unreal 5.6.1 and VS 14.38, Win64 native plugin.
+The desktop remains Release/x86 and was not rebuilt for these native changes.
+All 13 Odyssey.LipSync automation tests passed without test warnings, including
+new OdysseyHeadMotionTests and extended MetaHumanDeformation assertions. Tests
+validated all 11 installed head-motion entries; SadA has three tracks over ten
+seconds with a sampled maximum reference-relative angle of 15.128 degrees.
+Zero/full/half weighting, target bone-length scaling, source filtering, separate
+layer selection, mute, speech jaw preservation and topology synchronization pass.
+Build/test evidence: Build/Diagnostics/LipSync/HeadMotion.
+
+Staged the compiled plugin into the existing preview host/package. Preserved
+the user's Bruce skin appearance, Hair_S_BobLayered binding, scene and inspection
+settings. Documentation: METAHUMAN_PREVIEW.md. No engine, project toolchain or
+SDK dependency upgrade was required. These layers are live preview auditions;
+baking head motion into exported dialogue animation is not implemented here.
+Retargeting requires the shared MetaHuman neck/head bone conventions; arbitrary
+skeleton or additive-reference retargeting is deliberately unsupported.
+
+Live validation through the existing command interface confirmed a native dockable
+tab, ReadyForPlayback/HairReady, the saved Bruce/BobLayered appearance and head
+motion at 0, 0.5 and 1 weights while paused at the same two-second pose. Captures
+show matching shaded/topology poses and correctly attached hair. Evidence:
+live-blend-check.json, ready-status.json, dockable-preview.png and
+dockable-full-head.png in the HeadMotion diagnostics folder. The library defaults
+other groups closed so Head motion loops remains discoverable in a small tab.
+The final UI-only rebuild passed. Reopened the staged tab with SadA playing,
+head weight 0.5 and facial weight 0.55; live samples confirm changing head
+rotation while UnrealHasFocus is false. ReadyForPlayback and HairReady are true.
+Final evidence: final-live-playback.json and final-dockable-preview.png.

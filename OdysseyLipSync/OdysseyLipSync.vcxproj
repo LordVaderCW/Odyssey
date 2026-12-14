@@ -206,7 +206,7 @@
   <PropertyGroup>
     <OdysseyManagedPlatform Condition="'$(Platform)' == 'Win32'">x86</OdysseyManagedPlatform>
     <OdysseyManagedPlatform Condition="'$(Platform)' == 'x64'">x64</OdysseyManagedPlatform>
-    <OutDir>$(MSBuildProjectDirectory)\..\Build\$(OdysseyManagedPlatform)\$(Configuration)\</OutDir>
+    <OutDir>$(MSBuildProjectDirectory)\..\Build\$(OdysseyManagedPlatform)\</OutDir>
     <IntDir>$(MSBuildProjectDirectory)\..\Build\obj\OdysseyLipSync\$(Platform)\$(Configuration)\</IntDir>
   </PropertyGroup>
   <ItemGroup>

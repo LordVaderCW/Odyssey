@@ -1,10 +1,16 @@
 <Project>
   <PropertyGroup>
     <Configuration Condition="'$(Configuration)' == ''">Debug</Configuration>
-    <Platform Condition="'$(Platform)' == ''">x64</Platform>
+    <Platform Condition="'$(Platform)' == ''">x86</Platform>
     <OdysseyBuildRoot>$(MSBuildThisFileDirectory)Build\</OdysseyBuildRoot>
     <BaseOutputPath>$(OdysseyBuildRoot)</BaseOutputPath>
-    <OutputPath>$(OdysseyBuildRoot)$(Platform)\$(Configuration)\</OutputPath>
+    <!-- One runnable desktop directory per architecture, shared by Debug and Release. -->
+    <OdysseyOutputPlatform>$(Platform)</OdysseyOutputPlatform>
+    <OdysseyOutputPlatform Condition="'$(Platform)' == 'AnyCPU' or '$(Platform)' == 'Any CPU' or '$(Platform)' == 'Win32'">x86</OdysseyOutputPlatform>
+    <OutputPath>$(OdysseyBuildRoot)$(OdysseyOutputPlatform)\</OutputPath>
+    <!-- Optional .NET clients/tests are not desktop applications. Keep their outputs
+         with their project build state rather than beside the desktop launchers. -->
+    <OutputPath Condition="$(MSBuildProjectName.StartsWith('Odyssey.ManagedClient'))">$(OdysseyBuildRoot)obj\$(MSBuildProjectName)\bin\$(Platform)\$(Configuration)\</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
     <!-- Keep project-specific compiler and NuGet state separate. -->

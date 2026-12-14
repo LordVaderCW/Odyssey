@@ -46,11 +46,28 @@ namespace OdysseyLipSync { namespace Forms {
         production_->AdvancedRequested+=gcnew EventHandler(this,&MainForm::AdvancedRequested);
         production_->PreviewRequested+=gcnew EventHandler(this,&MainForm::ProductionPreview);
         production_->BeforePreview=gcnew Func<bool>(this,&MainForm::ConfirmSave);
+        production_->ProjectOpenRequested=gcnew Action<String^>(this,&MainForm::OpenProject);
         Controls->Add(production_); Controls->SetChildIndex(production_,0); ShowProduction(false);
         Log("C++/CLI host connected directly to Odyssey.dll. Acoustic word matching uses the optional local speech worker.");
     }
     void MainForm::ShowProduction(bool visible) { if(visible) production_->FollowSession(); production_->Visible=visible; outer_->Visible=!visible; menu_->Visible=true; toolbar_->Visible=!visible; }
     void MainForm::OpenProduction(String^ path) { production_->OpenProduction(path); ShowProduction(true); }
+    void MainForm::OpenProject(String^ path)
+    {
+        if(worker_->IsBusy || production_->IsBusy) throw gcnew InvalidOperationException("Wait for processing to finish before opening another project.");
+        path=Path::GetFullPath(path);
+        auto codec=gcnew System::Web::Script::Serialization::JavaScriptSerializer();
+        codec->MaxJsonLength=32000000; codec->RecursionLimit=64;
+        auto envelope=dynamic_cast<System::Collections::Generic::Dictionary<String^,Object^>^>(codec->DeserializeObject(PerformanceResourceSerializer::ReadFile(path)));
+        String^ format=envelope!=nullptr && envelope->ContainsKey("Format")?dynamic_cast<String^>(envelope["Format"]):nullptr;
+        if(format!="odyssey.production" && format!="odlg") throw gcnew FormatException("Choose a production workspace (production.json) or a dialogue project (.json or .odlg). This file is not a supported project.");
+        if(!ConfirmSave()) return;
+        production_->SavePendingEdits();
+        if(screenplayWindow_!=nullptr && !screenplayWindow_->IsDisposed) { screenplayWindow_->Close(); if(!screenplayWindow_->IsDisposed) return; }
+        if(format=="odyssey.production") { OpenProduction(path); session_->Stop(); }
+        else { session_->Open(path); ShowProduction(false); }
+        Log("Opened "+path);
+    }
     void MainForm::PresentProduction(String^ path) { OpenProduction(path); Shown+=gcnew EventHandler(this,&MainForm::BeginProductionPreview); }
     void MainForm::BeginProductionPreview(Object^,EventArgs^) { production_->PreviewSelected(); }
     void MainForm::VerifyProductionSources(String^ directory,String^ script,String^ audio)
@@ -60,7 +77,7 @@ namespace OdysseyLipSync { namespace Forms {
     }
     void MainForm::VerifyProduction(String^ path,String^ evidenceDirectory)
     {
-        verificationMode_=true; OpenProduction(path); ShowInTaskbar=false; StartPosition=FormStartPosition::Manual; Location=Point(-30000,-30000); Show();
+        verificationMode_=true; OpenProject(path); ShowInTaskbar=false; StartPosition=FormStartPosition::Manual; Location=Point(-30000,-30000); Show();
         production_->PreviewSelected(); auto clock=System::Diagnostics::Stopwatch::StartNew();
         while(production_->IsBusy && clock->Elapsed.TotalSeconds<40) { System::Windows::Forms::Application::DoEvents(); System::Threading::Thread::Sleep(10); }
         System::Windows::Forms::Application::DoEvents();
@@ -223,9 +240,8 @@ namespace OdysseyLipSync { namespace Forms {
         if (command == "new") { if (ConfirmSave()) { if (screenplayWindow_ != nullptr && !screenplayWindow_->IsDisposed) { screenplayWindow_->Close(); if (!screenplayWindow_->IsDisposed) return; } session_->NewProject(); } }
         else if (command == "open")
         {
-            if (!ConfirmSave()) return;
             OpenFileDialog^ dialog = gcnew OpenFileDialog();
-            try { dialog->Filter = "Dialogue project JSON|*.json|Earlier dialogue projects|*.odlg"; if (dialog->ShowDialog(this) == System::Windows::Forms::DialogResult::OK) { if (screenplayWindow_ != nullptr && !screenplayWindow_->IsDisposed) { screenplayWindow_->Close(); if (!screenplayWindow_->IsDisposed) return; } session_->Open(dialog->FileName); } }
+            try { dialog->Filter = "Odyssey projects|*.json;*.odlg;*.olwf|Production workspace|production.json;*.olwf|Dialogue projects|*.json;*.odlg"; if (dialog->ShowDialog(this) == System::Windows::Forms::DialogResult::OK) OpenProject(dialog->FileName); }
             finally { delete dialog; }
         }
         else if (command == "save" || command == "saveAs") Save(command == "saveAs");
@@ -546,7 +562,7 @@ namespace OdysseyLipSync { namespace Forms {
         {
             try
             {
-                String^ root = Path::GetFullPath(Path::Combine(AppDomain::CurrentDomain->BaseDirectory, "../../Tools/LipSyncSpeech"));
+                String^ root = Path::GetFullPath(Path::Combine(AppDomain::CurrentDomain->BaseDirectory, "../Tools/LipSyncSpeech"));
                 String^ python = Environment::GetEnvironmentVariable("ODYSSEY_SPEECH_PYTHON");
                 String^ script = Environment::GetEnvironmentVariable("ODYSSEY_SPEECH_WORKER");
                 String^ model = Environment::GetEnvironmentVariable("ODYSSEY_SPEECH_MODEL");
@@ -687,6 +703,7 @@ namespace OdysseyLipSync { namespace Forms {
     }
     void MainForm::VerifyLayout(String^ evidenceDirectory)
     {
+        VerifyProjectOpening(evidenceDirectory);
         ShowProduction(false);
         verificationMode_ = true;
         ShowInTaskbar = false; StartPosition = FormStartPosition::Manual; Location = Point(-30000,-30000);
@@ -844,5 +861,42 @@ namespace OdysseyLipSync { namespace Forms {
         bitmap = gcnew Bitmap(Width, Height);
         try { DrawToBitmap(bitmap, Rectangle(0,0,Width,Height)); bitmap->Save(Path::Combine(evidenceDirectory, "OdysseyLipSync-workspace.png")); }
         finally { delete bitmap; }
+    }
+    void MainForm::VerifyProjectOpening(String^ evidenceDirectory)
+    {
+        Directory::CreateDirectory(evidenceDirectory);
+        String^ directory=Path::Combine(evidenceDirectory,"open-project-"+Guid::NewGuid().ToString("N"));
+        auto model=Application::ProductionWorkflow::Create(directory);
+        model->Manifest->ScriptName="Opening regression"; model->Save();
+        String^ manifest=Path::Combine(directory,"production.json"), ^renamed=Path::Combine(directory,"renamed.json");
+        File::Copy(manifest,renamed); File::Copy(manifest,Path::Combine(directory,"earlier.olwf"));
+        auto dialogue=gcnew DialogueProject(); dialogue->Name="Dialogue opening regression";
+        String^ dialoguePath=Path::Combine(directory,"dialogue.json"), ^legacyPath=Path::Combine(directory,"legacy.odlg");
+        DialogueProjectSerializer::Save(dialogue,dialoguePath); File::Copy(dialoguePath,legacyPath);
+        auto window=gcnew MainForm();
+        try
+        {
+            window->verificationMode_=true; window->ShowInTaskbar=false; window->StartPosition=FormStartPosition::Manual; window->Location=Point(-30000,-30000); window->Show();
+            for each(String^ project in gcnew array<String^>{manifest,renamed,Path::Combine(directory,"earlier.olwf")})
+            {
+                window->OpenProject(project);
+                if(!window->production_->Visible || window->outer_->Visible) throw gcnew InvalidOperationException("Production project did not open in the guided workspace.");
+            }
+            for each(String^ project in gcnew array<String^>{dialoguePath,legacyPath})
+            {
+                // Exercise the guided Open callback as well as the shared menu loader.
+                window->production_->ProjectOpenRequested(project);
+                if(window->production_->Visible || !window->outer_->Visible || window->session_->FilePath!=project || window->session_->Project->Id!=dialogue->Id) throw gcnew InvalidOperationException("Dialogue project did not open in the full editor.");
+            }
+            String^ malformed=Path::Combine(directory,"not-a-project.json");
+            for each(String^ json in gcnew array<String^>{"{}","{\"Format\":\"animation\"}","{\"Format\":\"odlg\"}","{\"Format\":\"odyssey.production\"}"})
+            {
+                File::WriteAllText(malformed,json); bool rejected=false;
+                try { window->OpenProject(malformed); } catch(FormatException^) { rejected=true; }
+                if(!rejected || window->session_->FilePath!=legacyPath || !window->outer_->Visible) throw gcnew InvalidOperationException("Invalid project replaced the current editor.");
+            }
+            File::WriteAllText(Path::Combine(evidenceDirectory,"project-opening.txt"),"PASS: production.json, renamed production JSON, legacy workspace, dialogue JSON and legacy ODLG routed correctly; invalid files preserved the current document.");
+        }
+        finally { delete window; }
     }
 }}

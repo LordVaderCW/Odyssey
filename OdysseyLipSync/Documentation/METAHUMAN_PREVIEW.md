@@ -375,3 +375,42 @@ and, when selected, a prepared groom. Initial native asset preparation can take
 several minutes; the connection wait allows five minutes. Manual transport remains
 available. Face switching retains old viewport resources until Slate has finished
 rendering them, then releases the retired preview scenes.
+
+## Dockable Unreal preview and isolated head motion
+
+Open **Window > Odyssey MetaHuman Preview** in Unreal. The preview is a native
+Nomad tab: drag its tab header into an editor docking area or leave it floating.
+Launching from OdysseyLipSync opens the same registered tab. Appearance changes
+replace only the preview's content, preserving the surrounding editor layout.
+Reopening the tab uses the configured native face, hair, skin and scene setup.
+
+The standard library includes **Head motion loops**, taken from the installed
+MetaHuman idle/expression body companion animation sequences. Selecting a facial
+loop also loads its matching head companion while automatic matching is enabled.
+Selecting a head loop separately retains the facial expression and disables
+automatic replacement, allowing different facial and head performances together.
+Enable **Use matching head motion on next loop selection** to restore pairing.
+
+**Head motion weight** blends from no motion (0) to the sampled head motion (1).
+Its enable checkbox mutes that layer, and **Clear head motion only** retains the
+facial layer. Facial expression weight and Blend/Add/Multiply remain independent.
+The bottom transport scrubs and plays both selected layers; incoming speech
+continues independently unless Follow speech is enabled.
+
+Head motion samples only `neck_01`, `neck_02` and `head` local bone tracks. Source
+reference-relative rotations are blended by quaternion interpolation after
+RigLogic. Translation offsets are adjusted to target reference bone lengths.
+Root, torso and facial bone tracks are excluded. This supports MetaHuman's shared
+bone conventions, not arbitrary skeleton retargeting. Additive source sequences
+are rejected explicitly because they require their authored additive reference.
+The layer follows the same pose in both viewports, including attached groom skinning.
+
+These are non-destructive preview layers referencing existing Unreal animation
+assets. They are not baked into exported dialogue animations by this feature.
+No new animation file extension or source-asset modification is introduced.
+Pack sequences also expose a head/neck entry, with compatible tracks validated
+when selected. Clips without these tracks report an unsupported head-motion source.
+
+The existing pose command endpoint accepts `selectHead` with Path, `headWeight`
+with Value (0-1), `headEnabled`/`autoHead` with Enabled and `clearHead`. Status adds
+the head asset, track count, enabled state, weight and evaluated head rotation.

@@ -1,11 +1,11 @@
-param([ValidateSet('Debug','Release')][string]$Configuration='Debug', [ValidateSet('x64','x86')][string]$Platform='x64', [string]$OutputDirectory='')
+param([ValidateSet('Debug','Release')][string]$Configuration='Release', [ValidateSet('x64','x86')][string]$Platform='x86', [string]$OutputDirectory='')
 $ErrorActionPreference='Stop'
 $repo=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 $locator=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
 $msbuild=& $locator -latest -products '*' -version '[17.0,18.0)' -requires Microsoft.Component.MSBuild -find 'MSBuild/Current/Bin/MSBuild.exe' | Select-Object -First 1
 if(!$msbuild){throw 'Visual Studio 2022 MSBuild is required.'}
 $cppPlatform=if($Platform -eq 'x86'){'Win32'}else{'x64'}
-$output=if($OutputDirectory){[IO.Path]::GetFullPath($OutputDirectory)}else{Join-Path $repo "Build/$Platform/$Configuration"}
+$output=if($OutputDirectory){[IO.Path]::GetFullPath($OutputDirectory)}else{Join-Path $repo "Build/$Platform"}
 $buildOptions=@('/t:Build',"/p:Configuration=$Configuration","/p:Platform=$cppPlatform",'/p:OdysseyCopyGameContent=false','/nologo','/v:minimal')
 if($OutputDirectory){$buildOptions+=@("/p:OutDir=$output/","/p:OutputPath=$output/")}
 & $msbuild (Join-Path $repo 'OdysseyLipSync/OdysseyLipSync.vcxproj') @buildOptions

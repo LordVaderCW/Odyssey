@@ -44,7 +44,7 @@ namespace OdysseyLipSync { namespace Forms {
             try {if(key!=nullptr)root=dynamic_cast<String^>(key->GetValue("InstalledDirectory"));} finally {delete key;delete registry;}
         }
         engine_->Text=String::IsNullOrEmpty(root)?"":Path::Combine(root,"Engine/Binaries/Win64/UnrealEditor.exe");
-        project_->Text=Path::GetFullPath(Path::Combine(AppDomain::CurrentDomain->BaseDirectory,"../../Unreal/FacePreviewHost/OdysseyFacePreview.uproject"));
+        project_->Text=Path::GetFullPath(Path::Combine(AppDomain::CurrentDomain->BaseDirectory,"../Unreal/FacePreviewHost/OdysseyFacePreview.uproject"));
         mesh_->Text="/MetaHumanCharacter/Face/SKM_Face.SKM_Face";
         try
         {

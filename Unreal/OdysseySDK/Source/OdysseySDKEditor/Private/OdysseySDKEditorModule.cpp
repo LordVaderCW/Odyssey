@@ -28,14 +28,18 @@ public:
         })).SetDisplayName(FText::FromString(TEXT("Odyssey SDK"))).SetMenuType(ETabSpawnerMenuType::Hidden);
         UToolMenus::RegisterStartupCallback(FSimpleMulticastDelegate::FDelegate::CreateRaw(this, &FOdysseySDKEditorModule::RegisterMenu));
         FString FrameFile;
-        if(FParse::Value(FCommandLine::Get(),TEXT("OdysseyFaceFrame="),FrameFile))
+        const bool LaunchPreview=FParse::Value(FCommandLine::Get(),TEXT("OdysseyFaceFrame="),FrameFile);
+        FTabManager::RegisterDefaultTabWindowSize(FTabId(TEXT("OdysseyFacePreview")),FVector2D(1600,900));
+        FString MeshPath=TEXT("/MetaHumanCharacter/Face/SKM_Face.SKM_Face");
+        FParse::Value(FCommandLine::Get(),TEXT("OdysseyFaceMesh="),MeshPath);
+        FGlobalTabmanager::Get()->RegisterNomadTabSpawner(TEXT("OdysseyFacePreview"),FOnSpawnTab::CreateLambda([this,FrameFile,MeshPath](const FSpawnTabArgs&)
         {
-            FString MeshPath=TEXT("/MetaHumanCharacter/Face/SKM_Face.SKM_Face");
-            FParse::Value(FCommandLine::Get(),TEXT("OdysseyFaceMesh="),MeshPath);
-            PreviewStartup=FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([this,FrameFile,MeshPath](float){
-                PreviewWindow=OpenOdysseyFacePreview(FrameFile,MeshPath);
-                // Release viewport clients while Slate is still alive, not during late module unload.
-                PreviewWindow->SetOnWindowClosed(FOnWindowClosed::CreateLambda([this](const TSharedRef<SWindow>&){ PreviewWindow.Reset(); }));
+            auto Tab=CreateOdysseyFacePreviewTab(FrameFile,MeshPath);PreviewTab=Tab;return Tab;
+        })).SetDisplayName(FText::FromString(TEXT("Odyssey MetaHuman Preview"))).SetTooltipText(FText::FromString(TEXT("Dockable shaded head, topology, expression and head-motion preview.")));
+        if(LaunchPreview)
+        {
+            PreviewStartup=FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([](float){
+                FGlobalTabmanager::Get()->TryInvokeTab(FTabId(TEXT("OdysseyFacePreview")));
                 return false;
             }),1.f);
         }
@@ -45,8 +49,10 @@ public:
     {
         if(IsRunningCommandlet()) return;
         FTSTicker::GetCoreTicker().RemoveTicker(PreviewStartup);
-        if(PreviewWindow.IsValid() && FSlateApplication::IsInitialized()) PreviewWindow->RequestDestroyWindow();
-        PreviewWindow.Reset();
+        if(auto Tab=PreviewTab.Pin())if(FSlateApplication::IsInitialized())Tab->RequestCloseTab();
+        PreviewTab.Reset();
+        FGlobalTabmanager::Get()->UnregisterNomadTabSpawner(TEXT("OdysseyFacePreview"));
+        FTabManager::UnregisterDefaultTabWindowSize(FTabId(TEXT("OdysseyFacePreview")));
         UToolMenus::UnRegisterStartupCallback(this);
         UToolMenus::UnregisterOwner(this);
         FGlobalTabmanager::Get()->UnregisterNomadTabSpawner(TEXT("OdysseySDK"));
@@ -55,12 +61,15 @@ public:
     virtual bool SupportsDynamicReloading() override { return false; }
 private:
     FTSTicker::FDelegateHandle PreviewStartup;
-    TSharedPtr<SWindow> PreviewWindow;
+    TWeakPtr<SDockTab> PreviewTab;
     /** Adds the Odyssey SDK entry to the editor Tools menu. */
     void RegisterMenu()
     {
         FToolMenuOwnerScoped Owner(this);
         UToolMenu* Menu = UToolMenus::Get()->ExtendMenu(TEXT("LevelEditor.MainMenu.Tools"));
+        UToolMenus::Get()->ExtendMenu(TEXT("LevelEditor.MainMenu.Window"))->FindOrAddSection(TEXT("Odyssey")).AddMenuEntry(TEXT("OpenOdysseyFacePreview"),
+            FText::FromString(TEXT("Odyssey MetaHuman Preview")),FText::FromString(TEXT("Open the dockable face and head-motion preview.")),FSlateIcon(),
+            FUIAction(FExecuteAction::CreateLambda([]{FGlobalTabmanager::Get()->TryInvokeTab(FTabId(TEXT("OdysseyFacePreview")));})));
         Menu->FindOrAddSection(TEXT("Odyssey")).AddMenuEntry(TEXT("ImportOdysseyFacialAnimation"),
             FText::FromString(TEXT("Import facial animation CSV")),FText::FromString(TEXT("Create native animation, curves and audio for the selected face mesh.")),FSlateIcon(),FUIAction(FExecuteAction::CreateStatic(&OdysseyFacialAnimationImport::ShowDialog)));
         Menu->FindOrAddSection(TEXT("Odyssey")).AddMenuEntry(TEXT("OpenOdysseySDK"),
