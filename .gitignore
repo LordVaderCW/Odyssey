@@ -14,8 +14,6 @@
 !/Odyssey/fmodex.dll
 # Visual Studio caches at the solution root and inside individual projects.
 .vs/
-Build.ps1
-Unreal/BuildPlugin.ps1
 # Local documentation tooling and intermediate output. Publish Documentation/html/.
 /.tools/
 /Documentation/Doxyfile
@@ -31,7 +29,6 @@ Unreal/BuildPlugin.ps1
 /Documentation/api/.manifest
 /Documentation/.cache/
 Build-Documentation.ps1
-Unreal/TestPlugin.ps1
 
 # Local planning notes; retain working copies outside version control.
 /patches required.md
