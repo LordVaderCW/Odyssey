@@ -75,16 +75,37 @@ TSharedRef<SWidget> SOdysseyFacePoseBrowser::EditingControls()
     return SNew(SVerticalBox)
         +SVerticalBox::Slot().AutoHeight().Padding(4)[SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]{return FText::FromString(Model->Status);})]
         +SVerticalBox::Slot().AutoHeight().Padding(4)[SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]{return FText::FromString(TEXT("Head: ")+Model->HeadMotion.Status);})]
-        +SVerticalBox::Slot().AutoHeight()[SNew(SHorizontalBox)
-            +SHorizontalBox::Slot().FillWidth(1)[SNew(SCheckBox).IsChecked_Lambda([this]{return Model->HeadEnabled?ECheckBoxState::Checked:ECheckBoxState::Unchecked;})
-                .OnCheckStateChanged_Lambda([this](ECheckBoxState Value){Model->HeadEnabled=Value==ECheckBoxState::Checked;OnChanged.ExecuteIfBound();})[SNew(STextBlock).Text(FText::FromString(TEXT("Head motion weight")))]]
-            +SHorizontalBox::Slot().AutoWidth()[SNew(SBox).WidthOverride(90)[SNew(SSpinBox<float>).MinValue(0).MaxValue(1).Delta(.05f).Value_Lambda([this]{return Model->HeadWeight;})
-                .OnValueChanged_Lambda([this](float Value){Model->HeadWeight=Value;OnChanged.ExecuteIfBound();})]]]
+        +SVerticalBox::Slot().AutoHeight()[SNew(SCheckBox).IsChecked_Lambda([this]{return Model->HeadEnabled?ECheckBoxState::Checked:ECheckBoxState::Unchecked;})
+            .OnCheckStateChanged_Lambda([this](ECheckBoxState Value){Model->HeadEnabled=Value==ECheckBoxState::Checked;OnChanged.ExecuteIfBound();})[SNew(STextBlock).Text(FText::FromString(TEXT("Enable head motion")))]]
         +SVerticalBox::Slot().AutoHeight()[SNew(SCheckBox).IsChecked_Lambda([this]{return Model->AutoHeadMotion?ECheckBoxState::Checked:ECheckBoxState::Unchecked;})
             .OnCheckStateChanged_Lambda([this](ECheckBoxState Value){Model->AutoHeadMotion=Value==ECheckBoxState::Checked;})
             [SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Use matching head motion on next loop selection")))]]
         +SVerticalBox::Slot().AutoHeight()[SNew(SButton).Text(FText::FromString(TEXT("Clear head motion only")))
             .OnClicked_Lambda([this]{Model->ClearHead();OnChanged.ExecuteIfBound();return FReply::Handled();})]
+        +SVerticalBox::Slot().AutoHeight()[SNew(SCheckBox).IsChecked_Lambda([this]{return Model->ProtectSpeech?ECheckBoxState::Checked:ECheckBoxState::Unchecked;})
+            .OnCheckStateChanged_Lambda([this](ECheckBoxState Value){Model->ProtectSpeech=Value==ECheckBoxState::Checked;OnChanged.ExecuteIfBound();})
+            [SNew(STextBlock).Text(FText::FromString(TEXT("Protect speech (eyes / brows / ears)")))]]
+        +SVerticalBox::Slot().AutoHeight()[SNew(SCheckBox).IsChecked_Lambda([this]{return Model->FollowSpeech?ECheckBoxState::Checked:ECheckBoxState::Unchecked;})
+            .OnCheckStateChanged_Lambda([this](ECheckBoxState Value){Model->SetFollowSpeech(Value==ECheckBoxState::Checked,Seconds());})
+            .ToolTipText(FText::FromString(TEXT("Synchronize immediately to the audio timeline, including seeks and restarts. Turn off for independent pose playback.")))
+            [SNew(STextBlock).Text(FText::FromString(TEXT("Follow speech playback time")))]]
+        +SVerticalBox::Slot().AutoHeight().Padding(0,4)[SNew(SButton).Text(FText::FromString(TEXT("Clear pose audition")))
+            .OnClicked_Lambda([this]{Model->Clear();OnChanged.ExecuteIfBound();return FReply::Handled();})]
+        +SVerticalBox::Slot().AutoHeight()[SNew(SEditableTextBox).HintText(FText::FromString(TEXT("Custom expression name")))
+            .OnTextChanged_Lambda([this](const FText& Text){CustomName=Text.ToString();})]
+        +SVerticalBox::Slot().AutoHeight()[SNew(SButton).Text(FText::FromString(TEXT("Save current as custom pose")))
+            .OnClicked_Lambda([this]{if(Model->SaveCurrent(CustomName,Model->LastEvaluated))Refresh();return FReply::Handled();})]
+        +SVerticalBox::Slot().AutoHeight().Padding(2)[SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Auditions do not overwrite dialogue animation. Custom files are stored in your OdysseyLipSync/Poses user folder."))) ];
+}
+
+TSharedRef<SWidget> SOdysseyFacePoseBrowser::BlendingControls()
+{
+    auto Weight=[this](const TCHAR* Label,float FOdysseyFacePoseLibrary::*Member){return SNew(SHorizontalBox)
+        +SHorizontalBox::Slot().VAlign(VAlign_Center)[SNew(STextBlock).Text(FText::FromString(Label))]
+        +SHorizontalBox::Slot().AutoWidth()[SNew(SBox).WidthOverride(90)[SNew(SSpinBox<float>).MinValue(0).MaxValue(1).Delta(.05f)
+            .Value_Lambda([this,Member]{return Model.Get()->*Member;}).OnValueChanged_Lambda([this,Member](float V){if(FMath::IsFinite(V)){Model.Get()->*Member=FMath::Clamp(V,0.f,1.f);OnChanged.ExecuteIfBound();}})]];};
+    return SNew(SVerticalBox)
+        +SVerticalBox::Slot().AutoHeight()[Weight(TEXT("Head motion weight"),&FOdysseyFacePoseLibrary::HeadWeight)]
         +SVerticalBox::Slot().AutoHeight()[SNew(SHorizontalBox)
             +SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[SNew(STextBlock).Text(FText::FromString(TEXT("Facial expression weight")))]
             +SHorizontalBox::Slot().AutoWidth()[SNew(SBox).WidthOverride(90)[SNew(SSpinBox<float>).MinValue(0).MaxValue(1).Delta(.05f).Value_Lambda([this]{return Model->Intensity;})
@@ -98,17 +119,26 @@ TSharedRef<SWidget> SOdysseyFacePoseBrowser::EditingControls()
         +SVerticalBox::Slot().AutoHeight().Padding(0,2)[SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]
             {return FText::FromString(Model->BlendMode==EOdysseyFaceBlendMode::Add?TEXT("Speech + expression x weight (clamped)"):
                 Model->BlendMode==EOdysseyFaceBlendMode::Multiply?TEXT("Speech x (1 - weight + expression x weight)"):TEXT("Speech x (1 - weight) + expression x weight"));})]
-        +SVerticalBox::Slot().AutoHeight()[SNew(SCheckBox).IsChecked_Lambda([this]{return Model->ProtectSpeech?ECheckBoxState::Checked:ECheckBoxState::Unchecked;})
-            .OnCheckStateChanged_Lambda([this](ECheckBoxState Value){Model->ProtectSpeech=Value==ECheckBoxState::Checked;OnChanged.ExecuteIfBound();})
-            [SNew(STextBlock).Text(FText::FromString(TEXT("Protect speech (eyes / brows / ears)")))]]
-        +SVerticalBox::Slot().AutoHeight()[SNew(SCheckBox).IsChecked_Lambda([this]{return Model->FollowSpeech?ECheckBoxState::Checked:ECheckBoxState::Unchecked;})
-            .OnCheckStateChanged_Lambda([this](ECheckBoxState Value){Model->SetFollowSpeech(Value==ECheckBoxState::Checked,Seconds());})
-            [SNew(STextBlock).Text(FText::FromString(TEXT("Follow speech playback time")))]]
-        +SVerticalBox::Slot().AutoHeight().Padding(0,4)[SNew(SButton).Text(FText::FromString(TEXT("Clear pose audition")))
-            .OnClicked_Lambda([this]{Model->Clear();OnChanged.ExecuteIfBound();return FReply::Handled();})]
-        +SVerticalBox::Slot().AutoHeight()[SNew(SEditableTextBox).HintText(FText::FromString(TEXT("Custom expression name")))
-            .OnTextChanged_Lambda([this](const FText& Text){CustomName=Text.ToString();})]
-        +SVerticalBox::Slot().AutoHeight()[SNew(SButton).Text(FText::FromString(TEXT("Save current as custom pose")))
-            .OnClicked_Lambda([this]{if(Model->SaveCurrent(CustomName,Model->LastEvaluated))Refresh();return FReply::Handled();})]
-        +SVerticalBox::Slot().AutoHeight().Padding(2)[SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Auditions do not overwrite dialogue animation. Custom files are stored in your OdysseyLipSync/Poses user folder."))) ];
+        +SVerticalBox::Slot().AutoHeight()[Weight(TEXT("Speech protection strength"),&FOdysseyFacePoseLibrary::SpeechProtection)]
+        +SVerticalBox::Slot().AutoHeight().Padding(4)[SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Protection 1 keeps speech mouth controls exact; 0 allows the full expression layer. Enabled by Protect speech in Layer weights and expressions.")))];
+}
+
+TSharedRef<SWidget> SOdysseyFacePoseBrowser::CurveControls()
+{
+    for(const TCHAR* Name:{TEXT("Original keys"),TEXT("Linear"),TEXT("Step"),TEXT("SmoothStep"),TEXT("SmootherStep"),TEXT("Ease"),TEXT("Ease In"),TEXT("Ease Out"),TEXT("Ease In Out"),TEXT("Bezier")})InterpolationModes.Add(MakeShared<FString>(Name));
+    auto Handle=[this](const TCHAR* Label,float FOdysseySpeechBlend::*Member){return SNew(SHorizontalBox)
+        +SHorizontalBox::Slot().VAlign(VAlign_Center)[SNew(STextBlock).Text(FText::FromString(Label))]
+        +SHorizontalBox::Slot().AutoWidth()[SNew(SBox).WidthOverride(90)[SNew(SSpinBox<float>).MinValue(0).MaxValue(1).Delta(.05f)
+            .Value_Lambda([this,Member]{return Model->KeyInterpolation.*Member;}).OnValueChanged_Lambda([this,Member](float V){if(FMath::IsFinite(V)){Model->KeyInterpolation.*Member=FMath::Clamp(V,0.f,1.f);OnChanged.ExecuteIfBound();}})]];};
+    return SNew(SVerticalBox)
+        +SVerticalBox::Slot().AutoHeight()[SNew(SComboBox<TSharedPtr<FString>>).OptionsSource(&InterpolationModes)
+            .OnGenerateWidget_Lambda([](TSharedPtr<FString> V){return SNew(STextBlock).Text(FText::FromString(*V));})
+            .OnSelectionChanged_Lambda([this](TSharedPtr<FString> V,ESelectInfo::Type){if(V){Model->OriginalInterpolation=*V==TEXT("Original keys");if(!Model->OriginalInterpolation)Model->KeyInterpolation.Shape=*V;OnChanged.ExecuteIfBound();}})
+            [SNew(STextBlock).Text_Lambda([this]{return FText::FromString(Model->OriginalInterpolation?TEXT("Original keys"):Model->KeyInterpolation.Shape);})]]
+        +SVerticalBox::Slot().AutoHeight()[SNew(SVerticalBox).Visibility_Lambda([this]{return !Model->OriginalInterpolation&&Model->KeyInterpolation.Shape==TEXT("Bezier")?EVisibility::Visible:EVisibility::Collapsed;})
+            +SVerticalBox::Slot().AutoHeight()[Handle(TEXT("Handle 1 time"),&FOdysseySpeechBlend::BezierX1)]
+            +SVerticalBox::Slot().AutoHeight()[Handle(TEXT("Handle 1 value"),&FOdysseySpeechBlend::BezierY1)]
+            +SVerticalBox::Slot().AutoHeight()[Handle(TEXT("Handle 2 time"),&FOdysseySpeechBlend::BezierX2)]
+            +SVerticalBox::Slot().AutoHeight()[Handle(TEXT("Handle 2 value"),&FOdysseySpeechBlend::BezierY2)]]
+        +SVerticalBox::Slot().AutoHeight().Padding(4)[SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Interpolation between expression-loop keys in this preview. Original keys preserves the asset's authored tangents. Imported animation assets are unchanged.")))];
 }

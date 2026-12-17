@@ -1,38 +1,203 @@
+<div align="center">
+
 # Odyssey SDK
 
-C# 4 / .NET Framework 4.8 SDK for KotOR and KotOR II resources, with typed editors,
-a compiled example library, demonstration terminal, MCP interface, and UE 5.6
-editor/Blueprint integration. Open `Odyssey.sln` in Visual Studio 2022.
+### Your screenplay. Your audio. Your MetaHuman.
 
-Run `./Build.ps1` to build the desktop applications as x86 Release. The current
-desktop output is `Build/x86/`, including `OdysseyLipSync.exe`,
-`OdysseyDesktop.exe` and `OdysseyDeveloperTerminal.exe`. Debug uses the same
-application directory; compiler state remains separate in `Build/obj/`.
-In Visual Studio, select the solution's **x86** platform. Other platforms remain
-available only when explicitly selected. The external Unreal Engine preview
-continues to run as a separate Win64 process in `Build/Unreal/FacePreviewHost`.
-Saved dialogue workspaces in `Build/Presentations` and processing environments
-in `Build/Tools` are data/dependencies, not alternate desktop builds.
+**C# + C++ tools for local facial animation, Unreal Engine integration, and KotOR resource development.**
 
-The SDK is UI-independent: it has no Windows Forms dependency. Image operations
-retain `System.Drawing`. SDK namespaces follow their physical folders, with
-editors under `Odyssey.Classes.Systems.Editor.<Subsystem>`; see the
-[namespace migration table](Documentation/guides/architecture.md#namespace-organization-and-migration)
-when updating consumers of older binaries.
+![C#](https://img.shields.io/badge/C%23-SDK-512BD4?style=for-the-badge)
+![C++](https://img.shields.io/badge/C%2B%2B-Desktop_%26_Unreal-00599C?style=for-the-badge)
+![Unreal Engine](https://img.shields.io/badge/Unreal_Engine-5.6.1-313131?style=for-the-badge)
+![Windows](https://img.shields.io/badge/Platform-Windows-0078D4?style=for-the-badge)
+[![License](https://img.shields.io/badge/License-GPL--3.0--only-A42E2B?style=for-the-badge)](LICENSE)
 
-- [Offline SDK reference](Documentation/html/index.html)
-- [Developer guides](Documentation/index.md)
-- [Getting started](Documentation/guides/getting-started.md)
-- [Terminal guide](OdysseyDeveloperTerminal/README.md)
-- [Unreal plugin guide](Unreal/OdysseySDK/README.md)
-- [Licence](LICENSE) and [third-party notices](THIRD-PARTY-NOTICES.md)
+[Get started](#build-and-run) · [Facial animation](#from-script-to-performance) · [Customisation](#make-the-performance-your-own) · [Developer guides](Documentation/index.md) · [Offline API reference](Documentation/html/index.html)
 
-The searchable HTML documentation is pre-generated and included in this repository.
-After cloning or downloading the repository, open `Documentation/html/index.html`
-in a browser. Keep the entire `Documentation/html` directory together: its search,
-navigation, styles and source reference work offline without installing tools,
-building the SDK or starting a web server. Desktop builds also include this directory
-beside the application. See [using the documentation](Documentation/guides/documentation.md).
+</div>
 
-Copyright © 2026 LordVaderCW. GNU GPL version 3 only; retained third-party notices
-and explicitly recorded provenance gaps apply.
+---
+
+**Bring dialogue off the page and onto a character's face.** Odyssey connects screenplay writing, recorded or locally generated audio, phoneme timing, editable facial curves, and native MetaHuman preview in Unreal Engine **5.6.1**. Build performances on your own machine, inspect the result, and keep control of the details.
+
+The project combines a **C# SDK**, a **C++/CLI authoring application**, and a **native C++ Unreal plugin**. Alongside facial animation, it retains its resource browsers, typed editors, conversion tools, desktop workspace, terminal, and MCP interface for *Knights of the Old Republic* and *Knights of the Old Republic II*.
+
+> [!IMPORTANT]
+> **Our biggest, most feature-packed update so far: the MetaHuman Facial Animation and Expression System.**
+> Screenplay and audio workflows now meet real-time facial-curve streaming, native DNA/RigLogic evaluation, layered expressions and head motion, and extensive character, lighting, and animation customisation.
+
+## Built for creators working with what they have
+
+Animation can be one of the hardest parts of making a game, cinematic, or independent film, especially when the budget has to stretch across the entire production. Odyssey brings more of that work into a local, inspectable workflow: import a script, process your audio, shape the performance, and see it on a MetaHuman.
+
+> [!TIP]
+> **Developed on an NVIDIA GeForce GTX 1060 and an Intel Core i7-6700 (Skylake).**
+> This project's development hardware reflects its focus on accessible local tools. It is a development reference, rather than a minimum specification or a guaranteed frame rate. Preview LOD controls and a 30 FPS fallback help adapt the workspace to available hardware.
+
+Speech recognition supports CPU inference. Recognition and alignment run locally after their optional dependencies and models have been downloaded. Bring recordings or audio generated by your preferred local voice tool; Odyssey handles the downstream timing and animation workflow.
+
+## From script to performance
+
+```mermaid
+flowchart LR
+    S["Screenplay<br/>DOCX / Fountain / text"] --> M["Recognise words<br/>and match dialogue"]
+    A["Recorded or locally generated audio<br/>WAV / MP3"] --> M
+    M --> P["Local acoustic alignment<br/>Words and phonemes"]
+    P --> C["Editable facial curves"]
+    C --> U["Real-time preview stream<br/>Unreal Engine 5.6.1"]
+    U --> F["MetaHuman face<br/>DNA / RigLogic"]
+    C --> E["Export curves + audio<br/>Native Unreal assets"]
+```
+
+1. **Write or import your screenplay.** Import DOCX, Fountain, or text; retain dialogue identities, character cues, scenes, directions, and branch context.
+2. **Add your audio.** Work with WAV/MP3 recordings, including audio generated externally on your own machine. The guided workspace organises takes and matches recognised speech to the screenplay.
+3. **Create the animation.** Local recognition and forced alignment produce word and phoneme timings. The SDK turns these into facial controls, with timing and curve editors for corrections.
+4. **Watch the performance in Unreal.** OdysseyLipSync streams sampled facial controls against the audio playhead. The native plugin evaluates the face through its animation graph and usable MetaHuman DNA/RigLogic, with synchronized shaded and inspection views.
+5. **Shape and export.** Refine speech, add expression and head-motion preview layers, then export facial curves and audio for native Unreal import.
+
+**Real-time refers to playback and preview streaming.** Recognition and acoustic alignment prepare the recording before playback. Script-only estimation and imported phoneme timings are also available; their provenance stays distinct from acoustically aligned speech. Voice synthesis is supplied by your external audio tool.
+
+Start with the [guided production workflow](OdysseyLipSync/Documentation/PRODUCTION_WORKFLOW.md) and the [native MetaHuman preview guide](OdysseyLipSync/Documentation/METAHUMAN_PREVIEW.md).
+
+## Make the performance your own
+
+| Area | What you can control |
+| --- | --- |
+| **Speech and timing** | Edit phoneme intervals and animation keys, preserve manual curve corrections during regeneration, and audition against the shared audio clock. |
+| **Expressions and head motion** | Blend facial poses and loops with independent head/neck motion; adjust weights, use Add/Blend/Multiply, and follow the speech playhead or play layers independently. |
+| **Speech transitions** | Tune phoneme and word transition durations, strength, and speech protection. Inspect live graphs and choose linear, smooth, eased, step, or editable cubic Bezier interpolation. Silence and lip-contact protection remain part of the blend. |
+| **Expression curves** | Retain original expression-loop key interpolation or override it for preview, independently of speech transition shaping. |
+| **Faces, hair, and skin** | Browse installed MetaHuman presets with thumbnails; change head proportions, grooms, and skin appearance. Compatible model changes retain speech, animation layers, cameras, and preview settings. |
+| **Bodies and proportions** | Choose a matching native body, another installed character body, or a compatible custom mesh. Native body width, depth, and height controls update fitting and the neck seam; body skin can be selected independently. |
+| **Clothing and accessories** | Equip multiple items across ten categories. Preview fitted native wardrobe assets, compatible rigged clothing, and rigid accessories with bone attachment and placement controls. |
+| **Lighting and cameras** | Use installed MetaHuman environments, edit native light values and exposure, save named lighting presets, link cameras, and frame either the face or assembled character. |
+| **Mesh inspection and performance** | Compare shaded, wireframe, solid, and bone-weight views; choose independent viewport LODs and 60/30 FPS targets; inspect viewport draw rate, process RAM, and the GPU adapter. |
+| **Workspace** | Arrange a dockable Unreal preview with six collapsible, resizable sidebar groups, independent dropdowns, and saved character and scene settings. Playback continues during sliders, menus, and splitter drags. |
+
+These controls work on preview instances. Original character, clothing, and environment assets remain unchanged. Preview expression/head-motion layers, interpolation overrides, and speech transition blending are separate from the desktop's exported animation curves.
+
+<details>
+<summary><strong>Character compatibility and export details</strong></summary>
+
+- Faces with usable character DNA evaluate through their native RigLogic graph. Compatible faces without generated DNA can use reference-relative joint motion from a separate template driver; character-specific corrective shapes still depend on genuine character DNA.
+- Custom bodies and rigged clothing require compatible MetaHuman bones and appropriate fitting. Native body proportion fitting applies to supported native bodies. Cloth preview uses skinning; cloth physics is not simulated.
+- Unreal facial import creates an **AnimationSequence**, **CurveTable**, and **SoundWave** from exported `curves.csv` and `unreal-audio.wav`. Raw `CTRL_expressions_*` curves evaluate through the target character's existing facial graph; they are not a bake of every facial bone.
+- Existing KotOR `LIP V1.0` timing can be retargeted to MetaHuman mouth controls. This preserves source viseme timing rather than reconstructing phonemes from legacy LIP data.
+
+</details>
+
+## A toolkit developers can build on
+
+The C# library remains independent of Windows Forms. Screenplay parsing, PCM audio, provider contracts, phonetics, visemes, facial animation, expressions, rig calibration, and JSON serialization live in the SDK, so other hosts can use the same core systems.
+
+| Component | Language / target | Role |
+| --- | --- | --- |
+| [Odyssey](Odyssey) | C# 4 / .NET Framework 4.8 | UI-independent SDK for game resources and dialogue/facial-animation processing. Image operations retain `System.Drawing`. |
+| [OdysseyLipSync](OdysseyLipSync) | C++/CLI + native C++ / v143 | Windows Forms screenplay, audio, phoneme, and curve authoring; local provider orchestration and Unreal preview streaming. |
+| [OdysseyDesktop](OdysseyDesktop/README.md) | C# / .NET Framework 4.8 | Resource browsing, typed editors, project and game configuration, conversion, diagnostics, and an embedded terminal. |
+| [OdysseyDeveloperTerminal](OdysseyDeveloperTerminal/README.md) | C# / .NET Framework 4.8 | Interactive commands, compiled SDK examples, and a local MCP interface. |
+| [OdysseySDK Unreal plugin](Unreal/OdysseySDK) | Native C++ / UE 5.6.1; C# build rules | MetaHuman preview and facial import, game-asset browsing/import, editor tools, and asynchronous Blueprint access. |
+| [Managed client](Unreal/Managed) | C# / .NET 8 | Optional standalone MCP client and test runner. |
+
+**Extend the workflow.** Use provider contracts, pronunciation dictionaries, configurable viseme profiles, rig mappings, expression presets, and external-tool manifests to adapt Odyssey to your tools. Explore the [dialogue subsystem](Odyssey/Classes/Systems/Dialogue), [compiled examples](Odyssey/Examples), and [SDK plugin guide](Documentation/guides/plugins.md).
+
+**Keep the KotOR toolchain close.** Browse and extract resources, edit GFF-backed types and talk tables, work with archives and 2DA data, convert models/textures, manage mod workspaces, and access the same SDK through desktop, terminal, or Unreal. Unreal game-model import currently produces textured static rest-pose meshes; animated character reconstruction remains outside that importer.
+
+The Unreal resource/Blueprint bridge starts a separate x86 .NET host and communicates through private standard-input/output pipes. Managed assemblies and bundled FMOD libraries stay in that process. The facial preview runs natively in Win64 Unreal and receives its own local frame stream from OdysseyLipSync. See the [architecture guide](Documentation/guides/architecture.md) and [Unreal integration guide](Unreal/OdysseySDK/README.md).
+
+## Build and run
+
+### 1. Build the desktop tools
+
+Use Windows and **Visual Studio 2022** with .NET desktop development, Desktop development with C++, **C++/CLI support for v143**, and the **.NET Framework 4.8 targeting pack**. The optional managed client targets .NET 8; install that SDK when building its solution projects.
+
+From the repository root:
+
+```powershell
+./Build.ps1
+./Build/x86/OdysseyLipSync.exe
+```
+
+The default build is **Release / x86**. You can also open `Odyssey.sln` and select **x86** in Visual Studio. `Build/x86/` contains `Odyssey.dll`, `OdysseyLipSync.exe`, `OdysseyDesktop.exe`, and `OdysseyDeveloperTerminal.exe`. Debug shares the application directory, while compiler state stays separate under `Build/obj/`. The bundled FMOD playback backend requires x86; other platforms remain explicitly selectable.
+
+### 2. Enable local speech processing
+
+For recognition, screenplay matching, and acoustic phoneme alignment, install the optional local providers:
+
+```powershell
+./OdysseyLipSync/Providers/Setup-SpeechProvider.ps1
+./OdysseyLipSync/Providers/Setup-AlignmentProvider.ps1
+```
+
+Setup downloads dependencies and model weights into isolated environments under `Build/Tools`. Runtime speech processing uses local files. The supplied setup supports English with US ARPABET alignment models. See [provider setup and timing details](OdysseyLipSync/Documentation/PRODUCTION_WORKFLOW.md#word-timing-versus-phoneme-timing).
+
+### 3. Prepare the native MetaHuman preview
+
+Install **Unreal Engine 5.6.1**, its required C++ toolchain, and the MetaHuman Character/RigLogic content and plugins. Replace the example engine path with your installation:
+
+```powershell
+./Unreal/BuildFacePreview.ps1 -EngineDirectory 'E:/Epic Unreal Engine/UE_5.6'
+```
+
+This builds and stages the dedicated Win64 host under `Build/Unreal/FacePreviewHost`. In OdysseyLipSync, open **Guided workflow**, add a script and audio, choose **Create animation**, then **Preview MetaHuman**. Initial native character and groom preparation can take several minutes.
+
+To package the resource/Blueprint integration for an existing Unreal project, use:
+
+```powershell
+./Unreal/BuildPlugin.ps1 -EngineDirectory 'E:/Epic Unreal Engine/UE_5.6'
+```
+
+Follow the [plugin installation guide](Unreal/OdysseySDK/README.md#install) to copy the resulting package into your project's `Plugins/OdysseySDK` directory. Native binaries are engine-build-specific.
+
+## Documentation and validation
+
+| Start here | Find |
+| --- | --- |
+| [SDK getting started](Documentation/guides/getting-started.md) | Initialise the SDK and read game resources. |
+| [Developer guides](Documentation/index.md) | Resource editing, media, maps, modding, plugins, architecture, and diagnostics. |
+| [Guided production workflow](OdysseyLipSync/Documentation/PRODUCTION_WORKFLOW.md) | Current screenplay/audio workflow, local providers, legacy LIP support, and Unreal export. |
+| [MetaHuman preview](OdysseyLipSync/Documentation/METAHUMAN_PREVIEW.md) | Native facial driving, appearance, body/clothing assembly, lighting, layers, and inspection. |
+| [Upper-face authoring](OdysseyLipSync/Documentation/METAHUMAN_UPPER_FACE.md) | Eyes, eyebrows, expression presets, calibration, and mapping. |
+| [Development log](OdysseyLipSync/Documentation/DEVELOPMENT_LOG.md) | Implementation history, validation evidence, and remaining stages. |
+| [Terminal and MCP](OdysseyDeveloperTerminal/README.md) | Commands, integration, examples, and regression workflows. |
+| [Offline API reference](Documentation/html/index.html) | Searchable, pre-generated SDK documentation. |
+
+**The API reference works offline.** After cloning or downloading, open `Documentation/html/index.html` in a browser and keep the whole `Documentation/html` directory together. No build or web server is required. Desktop builds also include it beside the applications. See [using the documentation](Documentation/guides/documentation.md).
+
+<details>
+<summary><strong>Regression commands and compatibility notes</strong></summary>
+
+Run the desktop/SDK regression harness from the repository root:
+
+```powershell
+./OdysseyLipSync/Tests/Run-Tests.ps1 -Configuration Release -Platform x86
+```
+
+The harness builds the host, exercises SDK/native interoperability and Forms workflows, and checks the dialogue sources against C# 4 and .NET 4.0 reference assemblies. That compatibility check additionally requires the .NET Framework 4.0 reference assemblies; the desktop application target remains .NET Framework 4.8.
+
+After packaging the Unreal plugin, run its resource/Blueprint integration tests:
+
+```powershell
+./Unreal/TestPlugin.ps1 -EngineDirectory 'E:/Epic Unreal Engine/UE_5.6'
+```
+
+Native facial-preview regression tests live under the `Odyssey.LipSync` automation group in the [Unreal test sources](Unreal/OdysseySDK/Source/OdysseySDKEditor/Private/Tests). The development log records the targeted runs and local evidence for deformation, speech blending, expression transport, lighting, settings, and character assembly.
+
+SDK namespaces follow their physical folders. Editors live under `Odyssey.Classes.Systems.Editor.<Subsystem>`; use the [namespace migration table](Documentation/guides/architecture.md#namespace-organization-and-migration) when updating older consumers.
+
+</details>
+
+<details>
+<summary><strong>Current scope and practical limits</strong></summary>
+
+- This is an actively developed Windows authoring toolkit and Unreal editor integration. The preview stream is not a packaged-game facial-animation runtime or multiplayer transport.
+- Review recognised words, pronunciations, and alignment, especially for invented names or unusual delivery. Acoustic timing and editable curves provide a starting point; final performance quality still requires artistic judgement and character calibration.
+- Script-only estimated phonemes are approximate. Acoustic alignment is a separate provider-backed workflow, and phoneme confidence is reported as unavailable where the backend does not supply calibrated probabilities.
+- 60 FPS and 30 FPS are update targets. Actual performance depends on the character, grooms, scene, evaluation cost, and hardware; lower visible LODs do not eliminate RigLogic work.
+- New production workspaces use standard JSON metadata and CSV/WAV exports. Keep the workspace's sidecars and audio folders together when moving it. Older project/resource formats remain readable as documented in the production guide.
+
+</details>
+
+---
+
+Copyright © 2026 **LordVaderCW**. Odyssey's original source is licensed under **GNU GPL version 3 only**. See [LICENSE](LICENSE), [third-party notices](THIRD-PARTY-NOTICES.md), and the [licensing guide](Documentation/guides/licensing.md) for retained attribution and recorded provenance gaps. Unreal Engine, MetaHuman, game assets, and provider dependencies retain their respective licences.

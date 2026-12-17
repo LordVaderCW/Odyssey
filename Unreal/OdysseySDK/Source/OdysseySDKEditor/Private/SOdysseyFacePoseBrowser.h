@@ -12,13 +12,15 @@ public:
     void Refresh();
     /** Builds controls for the animation-editing section using this browser's shared model. */
     TSharedRef<SWidget> EditingControls();
+    TSharedRef<SWidget> BlendingControls();
+    TSharedRef<SWidget> CurveControls();
 private:
     using FEntry=TSharedPtr<FOdysseyFacePoseEntry>;
     TSharedPtr<FOdysseyFacePoseLibrary> Model;
     TArray<TSharedPtr<STreeView<FEntry>>> Trees;
     FString Filter,CustomName;
     int32 SelectedLibrary=0;
-    TArray<TSharedPtr<FString>> BlendModes;
+    TArray<TSharedPtr<FString>> BlendModes,InterpolationModes;
     TFunction<double()> Seconds;
     FSimpleDelegate OnChanged;
     TSharedRef<SWidget> Tree(const TCHAR* Label,TArray<FEntry>* Roots,const TCHAR* EmptyHint);

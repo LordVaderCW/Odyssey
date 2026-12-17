@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Curves/RichCurve.h"
 #include "OdysseyHeadMotion.h"
+#include "OdysseySpeechBlend.h"
 
 /** Tree node: a mounted asset, a named pose in an asset, or a custom pose file. */
 struct FOdysseyFacePoseEntry
@@ -28,6 +29,10 @@ public:
     double ExpressionDuration=0;
     FString CustomDirectory,ActiveName,Status;
     float Intensity=1;
+    float SpeechProtection=1;
+    bool OriginalInterpolation=true;
+    FOdysseySpeechBlend KeyInterpolation;
+    float EvaluateCurve(const FRichCurve& Curve,float Time) const;
     EOdysseyFaceBlendMode BlendMode=EOdysseyFaceBlendMode::Blend;
     double Duration=0,PoseTime=0,AnchorPoseTime=0;
     double StartSeconds=0,StartWall=0;

@@ -10,6 +10,7 @@ class SOdysseyFaceInspection : public SCompoundWidget
 public:
     SLATE_BEGIN_ARGS(SOdysseyFaceInspection) {} SLATE_END_ARGS()
     void Construct(const FArguments&,TSharedRef<FOdysseyFaceInspection> Model,FSimpleDelegate Changed);
+    TSharedRef<SWidget> LODControls();
 private:
     TSharedPtr<FOdysseyFaceInspection> Inspector;
     FSimpleDelegate OnChanged;

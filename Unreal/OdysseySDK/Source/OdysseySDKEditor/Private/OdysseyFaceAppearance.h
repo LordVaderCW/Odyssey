@@ -2,6 +2,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "UObject/StrongObjectPtr.h"
+#include "OdysseyCharacterAssembly.h"
 class UMetaHumanCharacter;
 class USkeletalMesh;
 class USkeletalMeshComponent;
@@ -18,9 +19,12 @@ public:
     FVector Dimensions=FVector::OneVector;
     TStrongObjectPtr<UMetaHumanCharacter> Character;
     TStrongObjectPtr<USkeletalMesh> Head;
+    TStrongObjectPtr<USkeletalMesh> Body;
+    FOdysseyCharacterParts Parts;
     explicit FOdysseyFaceAppearance(const FString& Path);
     ~FOdysseyFaceAppearance();
     bool Load();
+    USkeletalMesh* ClothingFitBody();
     bool HasRig() const;
     bool Rigging() const;
     /** Advance native groom render data in the isolated preview scene. */
@@ -29,6 +33,8 @@ public:
     void RequestRig();
     bool RefreshHead();
     bool SetSkin(const FString& Preset);
+    bool SetBodySkin(const FString& Preset);
+    bool CanFitBody() const {return Registered&&!TemplateHead&&(Parts.Body.IsEmpty()||BodyFromCharacter);}
     bool SetHair(FPreviewScene& Scene,USkeletalMeshComponent* Face,const FString& BindingPath);
     void DetachHair(FPreviewScene* Scene=nullptr);
     void ApplyDimensions(USkeletalMeshComponent* Face,const FVector& Pivot) const;
@@ -38,12 +44,15 @@ public:
     bool ApplyJson(const FString& Json);
     FString ToJson() const;
 private:
-    bool Registered=false,TemplateHead=false,HairPending=false,HairBuildRequested=false,Updating=false;
+    bool Registered=false,TemplateHead=false,HairPending=false,HairBuildRequested=false,Updating=false,BodyFromCharacter=false;
     double HairStarted=0;
     FPreviewScene* HairScene=nullptr;
     USkeletalMeshComponent* HairFace=nullptr;
     UGroomComponent* Hair=nullptr;
     TStrongObjectPtr<UGroomBindingAsset> Binding;
     TStrongObjectPtr<UGroomAsset> Groom;
+    TStrongObjectPtr<USkeletalMesh> FittingBody;
+    TStrongObjectPtr<UMetaHumanCharacter> BodySkinCharacter;
+    void ApplyBodyMaterials();
     void ApplyMaterials();
 };

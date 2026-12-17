@@ -55,12 +55,6 @@ void SOdysseyFaceInspection::Construct(const FArguments&,TSharedRef<FOdysseyFace
             +SHorizontalBox::Slot().FillWidth(1).Padding(2)[ColorButton(TEXT("Wire colour"),true)]
             +SHorizontalBox::Slot().FillWidth(1).Padding(2)[ColorButton(TEXT("Mesh colour"),false)]
 ]
-        +SVerticalBox::Slot().AutoHeight().Padding(6,2)[SNew(SHorizontalBox)
-            +SHorizontalBox::Slot().FillWidth(1)[SNew(SComboBox<TSharedPtr<int32>>).OptionsSource(&DetailLevels)
-                .ToolTipText(FText::FromString(TEXT("Higher LOD numbers display fewer triangles in the right viewport only. The shaded head and exported animation stay unchanged.")))
-                .OnGenerateWidget_Lambda([this](TSharedPtr<int32> LOD)->TSharedRef<SWidget>{return SNew(STextBlock).Text(FText::FromString(Inspector->DetailLabel(*LOD)));})
-                .OnSelectionChanged_Lambda([this](TSharedPtr<int32> LOD,ESelectInfo::Type){if(LOD){auto Value=Inspector->Settings;Value.LOD=*LOD;Apply(Value);}})
-                [SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]{return FText::FromString(TEXT("Mesh detail: ")+Inspector->DetailLabel(Inspector->Settings.LOD));})]]]
         +SVerticalBox::Slot().AutoHeight().Padding(4,0)[SNew(SHorizontalBox)
             +SHorizontalBox::Slot().FillWidth(1).Padding(2)[SNew(SSearchBox).HintText(FText::FromString(TEXT("Filter bones…"))).OnTextChanged(this,&SOdysseyFaceInspection::FilterBones)]
         ]
@@ -74,4 +68,15 @@ void SOdysseyFaceInspection::Construct(const FArguments&,TSharedRef<FOdysseyFace
             .Visibility_Lambda([this]{return Inspector->Settings.Mode==TEXT("Anatomy wire")?EVisibility::Visible:EVisibility::Collapsed;})]
         +SVerticalBox::Slot().AutoHeight().Padding(6,2)[SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Direct skin weights, 0-1. Purple = no influence. Colours apply to solid / wire modes.")))
             .Visibility_Lambda([this]{return Inspector->Settings.Mode==TEXT("Bone weights")?EVisibility::Visible:EVisibility::Collapsed;})]];
+}
+
+TSharedRef<SWidget> SOdysseyFaceInspection::LODControls()
+{
+    return SNew(SVerticalBox)
+        +SVerticalBox::Slot().AutoHeight().Padding(6,2)[SNew(SHorizontalBox)
+            +SHorizontalBox::Slot().FillWidth(1)[SNew(SComboBox<TSharedPtr<int32>>).OptionsSource(&DetailLevels)
+                .ToolTipText(FText::FromString(TEXT("Higher LOD numbers display fewer triangles in the right viewport only. The shaded head and exported animation stay unchanged.")))
+                .OnGenerateWidget_Lambda([this](TSharedPtr<int32> LOD)->TSharedRef<SWidget>{return SNew(STextBlock).Text(FText::FromString(Inspector->DetailLabel(*LOD)));})
+                .OnSelectionChanged_Lambda([this](TSharedPtr<int32> LOD,ESelectInfo::Type){if(LOD){auto Value=Inspector->Settings;Value.LOD=*LOD;Apply(Value);}})
+                [SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]{return FText::FromString(TEXT("Mesh detail: ")+Inspector->DetailLabel(Inspector->Settings.LOD));})]]];
 }

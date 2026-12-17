@@ -6,8 +6,8 @@ namespace
     struct FField { const TCHAR* Name; float FOdysseyFaceSceneSettings::*Member; float Min,Max; };
     const FField Fields[]={
         {TEXT("Exposure"),&FOdysseyFaceSceneSettings::Exposure,-6,12},
-        {TEXT("KeyLight"),&FOdysseyFaceSceneSettings::KeyLight,0,20},
-        {TEXT("Ambient"),&FOdysseyFaceSceneSettings::Ambient,0,5},
+        {TEXT("KeyLight"),&FOdysseyFaceSceneSettings::KeyLight,0,1000000},
+        {TEXT("Ambient"),&FOdysseyFaceSceneSettings::Ambient,0,10000},
         {TEXT("LightYaw"),&FOdysseyFaceSceneSettings::LightYaw,-180,180},
         {TEXT("LightPitch"),&FOdysseyFaceSceneSettings::LightPitch,-90,90},
         {TEXT("Background"),&FOdysseyFaceSceneSettings::Background,0,1},
@@ -29,6 +29,7 @@ bool FOdysseyFaceSceneSettings::ApplyJson(const FString& Json)
             else {if(Value!=30&&Value!=60)return false;Next.TargetFPS=static_cast<int32>(Value);}continue;
         }
         if(Pair.Key==TEXT("EnvironmentBackground")){if(!Pair.Value->TryGetBool(Next.EnvironmentBackground))return false;continue;}
+        if(Pair.Key==TEXT("EnvironmentValues")){if(!Pair.Value->TryGetBool(Next.EnvironmentValues))return false;continue;}
         if(Pair.Key==TEXT("Environment"))
         {
             FString Value;if(!Pair.Value->TryGetString(Value))return false;
@@ -57,6 +58,7 @@ FString FOdysseyFaceSceneSettings::ToJson() const
     auto Root=MakeShared<FJsonObject>();
     Root->SetStringField(TEXT("CameraPreset"),CameraPreset);
     Root->SetStringField(TEXT("Environment"),Environment);Root->SetBoolField(TEXT("EnvironmentBackground"),EnvironmentBackground);
+    Root->SetBoolField(TEXT("EnvironmentValues"),EnvironmentValues);
     Root->SetNumberField(TEXT("ShadedLOD"),ShadedLOD);Root->SetNumberField(TEXT("TargetFPS"),TargetFPS);
     for(const auto& Field:Fields)Root->SetNumberField(Field.Name,this->*Field.Member);
     FString Json;FJsonSerializer::Serialize(Root,TJsonWriterFactory<>::Create(&Json));return Json;

@@ -206,6 +206,10 @@ background CPU/realtime viewport throttling. A Slate active timer keeps frame
 polling awake without mouse activity. Closing the last preview restores the
 previous editor setting; no editor preference file is written. The desktop audio
 clock remains authoritative and does not depend on which application has focus.
+The same policy holds a balanced Slate throttle exemption while previews are
+open. Holding buttons, dragging blend sliders or splitter grips, and opening
+menus therefore do not suspend viewport rendering. Closing the last preview
+releases only its own exemption and preserves requests owned by other tools.
 `UnrealHasFocus` and `PreviewTicks` in the acknowledgement support verification.
 A minimized window is not drawn by the operating system; its animation clock is
 still driven by the current desktop stream when displayed again.
@@ -294,8 +298,12 @@ of incoming speech: play/pause, restart, stop, normalized scrub slider and exact
 seconds. Scrubbing pauses the expression while dragging and resumes it afterward
 if it was playing. Stop holds the first pose; Clear pose audition removes the
 layer. Static poses have no transport duration. Loop toggles repeat playback;
-non-looping clips pause at their final pose. Follow speech is optional and off
-by default. Switching clocks preserves the current pose time. Incoming speech
+independent non-looping clips pause at their final pose. Follow speech is optional
+and off by default. Enabling it immediately synchronizes active layers to the
+audio position (wrapped for loops), including backwards seeks, restarts and
+recording changes. Non-looping layers hold their last pose beyond the clip end
+and remain armed to follow the next audio seek. Turning follow off preserves the
+current pose for independent playback. Incoming speech
 continues to update while the expression is paused or scrubbed.
 
 The expression layer mode and Weight (the sidebar Intensity control) compose
@@ -534,3 +542,56 @@ rates are retained until regeneration; Speech timing in the guided workspace sel
 60 FPS or the 30 FPS legacy fallback for Create animation. Audio-clock and acoustic
 word/phoneme timestamps are unchanged. Doubling the target alone does not guarantee
 lower end-to-end latency.
+
+
+### Preview editing sidebar (December 2026)
+
+The docked preview has six collapsible, resizable sidebar groups. Character Presets contains head, skin and groom appearance, Body models, and Clothing. Lighting / Cameras contains environment selection and framing. Animation / Editing contains individual collapsible dropdowns for Poses and animation loops, and Layer weights and expressions. Blends contains separate Layer blending and Speech blending dropdowns. Curves contains collapsible speech transitions and expression-key interpolation. Mesh and LODs has separate collapsible Mesh LODs (both viewports) and Bone maps / weights dropdowns. Each subsection opens independently, retains its expansion state when changing heads, and leaves the outer group resize grips available. Standard / Packs / Custom remain tabs within the pose library.
+
+Selecting an Epic lighting environment reads its actual primary light and skylight intensity and primary light rotation. The control identifies the primary light and uses its native intensity units. Other lights retain the environment's authored appearance. Editing these values updates transient light components; factory assets are unchanged. Exposure is a fixed preview override initialized from available preset post-process exposure settings. Clear background controls the viewport clear colour; switch off Environment background to see it. Reset lighting recalls factory values. Save custom lighting preset stores a named environment plus lighting overrides in the user's `OdysseyLipSync/Lighting/Presets.json`; recalling it leaves camera, LOD and playback settings alone. Old scene preferences migrate away from the previously ineffective manual-light values when using an environment.
+
+Blends collects head and facial weights, expression blend mode, speech protection strength, phoneme/word durations and speech transition strength, with speech-blending enable, reset and save controls. Protect speech remains a checkbox in Layer weights and expressions. At strength 1, mouth speech controls remain exact; at 0, the expression layer contributes normally; intermediate strengths attenuate only its contribution to speech controls. Eyes, brows and ears remain available for expression.
+
+Speech graphs share a time axis centred on the phoneme/word boundary: cyan is the phoneme transition, amber the word transition, and pink the effective strength envelope for the phoneme window. The live graph uses the same interpolation evaluator as playback. Linear, SmoothStep, SmootherStep, Ease, Ease In, Ease Out, Ease In Out, Step and cubic Bezier are supported; Bezier exposes both handles' time and value coordinates. Durations and strength live in Blends. Existing silence/contact protection still applies.
+
+Expression keyframe interpolation can independently use the original asset interpolation or override interpolation between expression-loop keys with these shapes. Step holds the preceding key; Bezier solves the time component before evaluating its value. These controls shape native preview playback and do not rewrite imported assets or desktop animation exports.
+
+### Character Presets: bodies and clothing
+
+Character Presets contains separate collapsible Face models / head / hair / skin,
+Body models, and Clothing sections. Body models can use the current character's
+matching body, another installed MetaHuman Character's body state, or a compatible
+body Skeletal Mesh selected in Unreal's Content Browser. Native body-state changes
+use MetaHuman's face-from-body fitting to keep the neck seam joined. Custom meshes
+must already fit the head and use the compatible MetaHuman bone names.
+
+Body skin appearance is independent of the body shape and face skin. Select a
+character skin preset, or Follow head / original custom skin to restore the
+default. Body and skin selectors include supplied 36px thumbnails in 40px rows.
+Native bodies also have Width, Depth and Height percentages (75–125%) and Reset
+body proportions. Commit a value with Enter to fit the native body and skeleton,
+update the neck seam, and refit supported native clothing. These are preview
+settings saved by Save character setup, not edits to the source character.
+Custom bodies retain imported proportions; preset skin swapping requires matching
+MetaHuman body material slots and UVs. Clothing imported already rigged still
+needs to fit the chosen body shape.
+
+The body copies the evaluated head's shared joints after speech and head-motion
+layers. Body-only joints retain their reference local transforms beneath those
+shared joints. Both viewports receive the same pose; their LOD controls remain
+independent. Frame full character fits both cameras to the assembled character.
+
+Clothing has ten individual collapsible categories: Headwear, Facial accessories,
+Ear accessories, Piercings, Upper body, Lower body, Belts, Feet, Capes or cloaks,
+and Additional attachments. Multiple items can be equipped, up to 32 overall.
+Choose installed clothing or select an imported native Unreal asset in the
+Content Browser. Rigged clothing from MetaTailor or another tool follows matching
+bone names; import/retarget and fitting must already be complete. Rigid Static
+Mesh accessories expose an attachment bone, position, rotation and scale.
+
+Native MetaHuman wardrobe/outfit assets use Unreal's local fitting and skeletal
+mesh export for preview. Cloth is shown in its skinned pose; cloth physics is not
+simulated here. Save character setup retains body and outfit choices in the
+existing standard JSON appearance preferences. Preview bodies and fitted garments
+are temporary, and original character, clothing and mesh assets are not saved or
+modified.

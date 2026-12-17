@@ -28,7 +28,7 @@ namespace
         return FPackageName::ObjectPathToObjectName(Path).Replace(TEXT("_Binding"),TEXT("")).Replace(TEXT("_"),TEXT(" "));
     }
 }
-TSharedPtr<FDeferredCleanupSlateBrush> SOdysseyFaceAppearance::LoadThumbnail(const FString& Path)
+TSharedPtr<FDeferredCleanupSlateBrush> SOdysseyFaceAppearance::LoadThumbnail(const FString& Path,bool Body)
 {
     // Supplied textures and package thumbnails only: never assemble a character or groom.
     UTexture2D* Texture=nullptr;
@@ -41,7 +41,7 @@ TSharedPtr<FDeferredCleanupSlateBrush> SOdysseyFaceAppearance::LoadThumbnail(con
     }
     else if(Path.Contains(TEXT("/Presets/")))
     {
-        const FName Name=UMetaHumanCharacter::GetThumbnailPathInPackage(Path,EMetaHumanCharacterThumbnailCameraPosition::Face);
+        const FName Name=UMetaHumanCharacter::GetThumbnailPathInPackage(Path,Body?EMetaHumanCharacterThumbnailCameraPosition::Body:EMetaHumanCharacterThumbnailCameraPosition::Face);
         FThumbnailMap Images;ThumbnailTools::ConditionallyLoadThumbnailsForObjects({Name},Images);
         if(const auto* Thumb=Images.Find(Name);Thumb&&Thumb->GetImageWidth()>0&&Thumb->GetImageHeight()>0)
             Texture=UTexture2D::CreateTransient(Thumb->GetImageWidth(),Thumb->GetImageHeight(),FImageCoreUtils::GetPixelFormatForRawImageFormat(Thumb->GetImage().Format),NAME_None,Thumb->GetUncompressedImageData());

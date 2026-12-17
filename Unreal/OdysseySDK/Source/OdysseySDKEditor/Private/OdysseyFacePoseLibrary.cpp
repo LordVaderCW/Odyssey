@@ -122,11 +122,13 @@ double FOdysseyFacePoseLibrary::EvaluateTime(double Seconds,double WallSeconds)
 {
     if(WallSeconds<0)WallSeconds=FPlatformTime::Seconds();
     double Time=AnchorPoseTime;
-    if(Playing)Time+=FollowSpeech?Seconds-StartSeconds:WallSeconds-StartWall;
+    // Follow the audio position directly. A relative start anchor goes negative
+    // after audio restarts/seeks backwards, freezing the pose until it catches up.
+    if(Playing)Time=FollowSpeech?Seconds:Time+WallSeconds-StartWall;
     Time=FMath::Max(0.,Time);
     if(Playing&&Loop&&Duration>0)Time=FMath::Fmod(Time,Duration);
     else Time=FMath::Min(Time,Duration);
-    if(Playing&&!Loop&&Time>=Duration){Playing=false;AnchorPoseTime=Duration;}
+    if(Playing&&!FollowSpeech&&!Loop&&Time>=Duration){Playing=false;AnchorPoseTime=Duration;}
     PoseTime=Time;return Time;
 }
 void FOdysseyFacePoseLibrary::Seek(double Time,double Seconds,double WallSeconds)
@@ -148,6 +150,7 @@ void FOdysseyFacePoseLibrary::SetFollowSpeech(bool Value,double Seconds,double W
     if(WallSeconds<0)WallSeconds=FPlatformTime::Seconds();
     const double Time=EvaluateTime(Seconds,WallSeconds);
     FollowSpeech=Value;Seek(Time,Seconds,WallSeconds);
+    if(Value){Playing=Active&&Duration>0;EvaluateTime(Seconds,WallSeconds);}
 }
 void FOdysseyFacePoseLibrary::SetLoop(bool Value,double Seconds,double WallSeconds)
 {
@@ -170,6 +173,17 @@ float FOdysseyFacePoseLibrary::Compose(float Base,float Layer,float Weight,EOdys
     }
     return FMath::Clamp(Result,0.f,1.f);
 }
+float FOdysseyFacePoseLibrary::EvaluateCurve(const FRichCurve& Curve,float Time) const
+{
+    const auto& Keys=Curve.GetConstRefOfKeys();
+    if(OriginalInterpolation||Keys.Num()<2||Time<=Keys[0].Time||Time>=Keys.Last().Time)return Curve.Eval(Time);
+    int32 Low=0,High=Keys.Num()-1;
+    while(High-Low>1){const int32 Mid=(Low+High)/2;if(Keys[Mid].Time<=Time)Low=Mid;else High=Mid;}
+    const float Span=Keys[High].Time-Keys[Low].Time;if(Span<=0)return Keys[High].Value;
+    const float T=(Time-Keys[Low].Time)/Span;
+    if(KeyInterpolation.Shape==TEXT("Step"))return Keys[Low].Value;
+    return FMath::Lerp(Keys[Low].Value,Keys[High].Value,KeyInterpolation.Ease(T));
+}
 void FOdysseyFacePoseLibrary::Blend(TMap<FName,float>& Controls,double Seconds)
 {
     if(Active)
@@ -178,9 +192,10 @@ void FOdysseyFacePoseLibrary::Blend(TMap<FName,float>& Controls,double Seconds)
         const float Time=static_cast<float>(Loop&&ExpressionDuration>0?FMath::Fmod(Clock,ExpressionDuration):Clock);
         for(const auto& Pair:Curves)
         {
-            if(ProtectSpeech&&!IsSpeechSafe(Pair.Key))continue;
-            const float Value=Pair.Value.Eval(Time);if(!FMath::IsFinite(Value))continue;
-            Controls.Add(Pair.Key,Compose(Controls.FindRef(Pair.Key),Value,Intensity,BlendMode));
+            const float Weight=Intensity*(ProtectSpeech&&!IsSpeechSafe(Pair.Key)?1-FMath::Clamp(SpeechProtection,0.f,1.f):1.f);
+            if(Weight<=0)continue;
+            const float Value=EvaluateCurve(Pair.Value,Time);if(!FMath::IsFinite(Value))continue;
+            Controls.Add(Pair.Key,Compose(Controls.FindRef(Pair.Key),Value,Weight,BlendMode));
         }
     }
     LastEvaluated=Controls;
@@ -207,7 +222,7 @@ FString FOdysseyFacePoseLibrary::WriteCustom(const FString& Name,const TMap<FNam
 }
 bool FOdysseyFacePoseLibrary::SaveCurrent(const FString& Name,const TMap<FName,float>& Controls)
 {
-    TMap<FName,float> Values;for(const auto& Pair:Controls)if(Supported.Contains(Pair.Key)&&(!ProtectSpeech||IsSpeechSafe(Pair.Key)))Values.Add(Pair);
+    TMap<FName,float> Values;for(const auto& Pair:Controls)if(Supported.Contains(Pair.Key)&&(!ProtectSpeech||SpeechProtection<1.f||IsSpeechSafe(Pair.Key)))Values.Add(Pair);
     const FString Json=WriteCustom(Name.TrimStartAndEnd(),Values);FString CheckName;TMap<FName,float> Check;
     if(!ParseCustom(Json,CheckName,Check)){Status=TEXT("Enter a name and preview a valid facial pose before saving.");return false;}
     IFileManager::Get().MakeDirectory(*CustomDirectory,true);

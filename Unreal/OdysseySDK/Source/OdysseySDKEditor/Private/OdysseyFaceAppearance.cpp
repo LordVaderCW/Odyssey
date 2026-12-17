@@ -2,6 +2,9 @@
 #include "OdysseyFaceAppearance.h"
 #include "MetaHumanCharacter.h"
 #include "MetaHumanCharacterEditorSubsystem.h"
+#include "Rendering/SkeletalMeshModel.h"
+#include "Rendering/SkeletalMeshLODModel.h"
+#include "ChaosOutfitAsset/BodyUserData.h"
 #include "Cloud/MetaHumanARServiceRequest.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
@@ -28,6 +31,7 @@ FOdysseyFaceAppearance::FOdysseyFaceAppearance(const FString& Path):HeadPath(Pat
 FOdysseyFaceAppearance::~FOdysseyFaceAppearance()
 {
     DetachHair();
+    if(BodySkinCharacter.IsValid()&&GEditor)if(auto* Subsystem=GEditor->GetEditorSubsystem<UMetaHumanCharacterEditorSubsystem>())Subsystem->RemoveObjectToEdit(BodySkinCharacter.Get());
     if(Registered && Character.IsValid() && GEditor) if(auto* Subsystem=GEditor->GetEditorSubsystem<UMetaHumanCharacterEditorSubsystem>()) Subsystem->RemoveObjectToEdit(Character.Get());
 }
 bool FOdysseyFaceAppearance::Load()
@@ -49,6 +53,39 @@ bool FOdysseyFaceAppearance::Load()
         Registered=Subsystem && Subsystem->TryAddObjectToEdit(Character.Get());
         if(Registered) Subsystem->UpdateCharacterPreviewMaterial(Character.Get(),EMetaHumanCharacterSkinPreviewMaterial::Editable);
     }
+    if(Parts.ShowBody && !Parts.Body.IsEmpty())
+    {
+        if(auto* BodyPreset=Cast<UMetaHumanCharacter>(LoadObject<UObject>(nullptr,*Parts.Body)))
+        {
+            if(!Registered||TemplateHead){Status=TEXT("Body presets require a MetaHuman Character head so Unreal can fit their neck seam. Select a character preset, or use its matching rigged body mesh.");return false;}
+            TStrongObjectPtr<UMetaHumanCharacter> SourceBody(DuplicateObject<UMetaHumanCharacter>(BodyPreset,GetTransientPackage()));
+            auto* Subsystem=UMetaHumanCharacterEditorSubsystem::Get();
+            if(!Subsystem->TryAddObjectToEdit(SourceBody.Get())){Status=TEXT("Could not prepare the selected body preset.");return false;}
+            Subsystem->ApplyBodyState(Character.Get(),Subsystem->CopyBodyState(SourceBody.Get()),UMetaHumanCharacterEditorSubsystem::EBodyMeshUpdateMode::Full);
+            Subsystem->RemoveObjectToEdit(SourceBody.Get());
+        }
+        else
+        {
+            auto* SourceBody=LoadObject<USkeletalMesh>(nullptr,*Parts.Body);
+            if(!FOdysseyCharacterAssembly::CompatibleBody(SourceBody,Status))return false;
+            Body.Reset(DuplicateObject<USkeletalMesh>(SourceBody,GetTransientPackage()));
+        }
+    }
+    if(Parts.ShowBody&&!Parts.BodyDimensions.Equals(FVector::OneVector))
+    {
+        if(!Registered||TemplateHead||Body.IsValid()){Status=TEXT("Body proportions require a native MetaHuman Character body. Custom meshes retain their imported proportions.");return false;}
+        auto* Subsystem=UMetaHumanCharacterEditorSubsystem::Get();FMetaHumanCharacterPreviewAssets Assets;
+        if(!Subsystem->TryGetCharacterPreviewAssets(Character.Get(),Assets)||!Assets.BodyMesh){Status=TEXT("No native body available for proportion fitting.");return false;}
+        FAssetCompilingManager::Get().FinishAllCompilation();FlushRenderingCommands();
+        TStrongObjectPtr<USkeletalMesh> Target(DuplicateObject<USkeletalMesh>(Assets.BodyMesh.Get(),GetTransientPackage()));
+        FAssetCompilingManager::Get().FinishAllCompilation();
+        auto* Imported=Target->GetImportedModel();
+        if(!Imported||Imported->LODModels.IsEmpty()){Status=TEXT("This body has no editable fitting geometry.");return false;}
+        // The public conforming API reads imported LOD0 vertices. This temporary
+        // target never renders or saves; Creator fits its skeleton and neck seam.
+        for(auto& Section:Imported->LODModels[0].Sections)for(auto& Vertex:Section.SoftVertices)Vertex.Position*=FVector3f(Parts.BodyDimensions);
+        if(Subsystem->ImportFromBodyTemplate(Character.Get(),Target.Get(),EMetaHumanCharacterBodyFitOptions::FitFromMeshOnly)!=EImportErrorCode::Success){Status=TEXT("Unreal could not fit these body proportions. Previous character retained.");return false;}
+    }
     if(Mesh)
     {
         Head.Reset(DuplicateObject<USkeletalMesh>(Mesh,GetTransientPackage()));
@@ -57,7 +94,18 @@ bool FOdysseyFaceAppearance::Load()
         ApplyMaterials();
     }
     else if(!RefreshHead()) return false;
+    if(Parts.ShowBody&&!Body.IsValid()&&Registered)
+    {
+        FMetaHumanCharacterPreviewAssets Assets;
+        if(UMetaHumanCharacterEditorSubsystem::Get()->TryGetCharacterPreviewAssets(Character.Get(),Assets)&&Assets.BodyMesh)
+        {
+            Body.Reset(DuplicateObject<USkeletalMesh>(Assets.BodyMesh.Get(),GetTransientPackage()));BodyFromCharacter=true;
+            auto* Measurements=NewObject<UChaosOutfitAssetBodyUserData>(Body.Get());Measurements->Measurements=Assets.BodyMeasurements;Body->AddAssetUserData(Measurements);
+        }
+    }
+    if(Parts.ShowBody&&!FOdysseyCharacterAssembly::CompatibleBody(Body.Get(),Status))return false;
     if(!SkinPath.IsEmpty())SetSkin(SkinPath);
+    if(Parts.ShowBody&&!Parts.BodySkin.IsEmpty()&&!SetBodySkin(Parts.BodySkin))return false;
     Status=HasRig()?TEXT("Rigged head: speech and expressions enabled."):TEXT("No character DNA. Compatible MetaHuman joints use mapped speech; generate a rig for character-specific corrections.");
     return Head.IsValid();
 }
@@ -73,6 +121,21 @@ bool FOdysseyFaceAppearance::HasRig() const
     if(!Head.IsValid() || (!TemplateHead && (!Character.IsValid() || !Character->HasFaceDNA()))) return false;
     auto* DNA=Cast<UDNAAsset>(Head->GetAssetUserDataOfClass(UDNAAsset::StaticClass()));
     return DNA && DNA->GetBehaviorReader().IsValid();
+}
+USkeletalMesh* FOdysseyFaceAppearance::ClothingFitBody()
+{
+    if(!BodyFromCharacter||!Registered)return Body.Get();
+    if(!FittingBody.IsValid())
+    {
+        const FString Path=TEXT("/Temp/OdysseyFit_")+FGuid::NewGuid().ToString(EGuidFormats::Digits)+TEXT("/Body");
+        auto* Mesh=UMetaHumanCharacterEditorSubsystem::Get()->CreateCombinedFaceAndBodyMesh(Character.Get(),Path);
+        if(!Mesh){Status=TEXT("Unreal could not prepare the combined head/body mesh for outfit fitting.");return nullptr;}
+        FAssetCompilingManager::Get().FinishAllCompilation();FlushRenderingCommands();
+        FAssetRegistryModule::AssetDeleted(Mesh);Mesh->GetOutermost()->SetDirtyFlag(false);
+        Mesh->Rename(nullptr,GetTransientPackage(),REN_DontCreateRedirectors|REN_NonTransactional);Mesh->ClearFlags(RF_Public|RF_Standalone);Mesh->SetFlags(RF_Transient);
+        FittingBody.Reset(Mesh);
+    }
+    return FittingBody.Get();
 }
 bool FOdysseyFaceAppearance::Rigging() const
 { return Registered && UMetaHumanCharacterEditorSubsystem::Get()->IsAutoRiggingFace(Character.Get()); }
@@ -91,6 +154,41 @@ void FOdysseyFaceAppearance::ApplyMaterials()
     for(auto& Slot:Materials) for(const auto& Source:Assets.FaceMesh->GetMaterials())
         if(Slot.MaterialSlotName==Source.MaterialSlotName) {Slot.MaterialInterface=Source.MaterialInterface;break;}
     Head->SetMaterials(Materials);
+    ApplyBodyMaterials();
+}
+void FOdysseyFaceAppearance::ApplyBodyMaterials()
+{
+    if(!Body.IsValid())return;
+    FMetaHumanCharacterPreviewAssets Assets;
+    auto* SourceCharacter=BodySkinCharacter.IsValid()?BodySkinCharacter.Get():Character.Get();
+    if((BodySkinCharacter.IsValid()||BodyFromCharacter)&&SourceCharacter&&UMetaHumanCharacterEditorSubsystem::Get()->TryGetCharacterPreviewAssets(SourceCharacter,Assets)&&Assets.BodyMesh)
+    {
+        auto Materials=Body->GetMaterials();
+        for(auto& Slot:Materials)for(const auto& Source:Assets.BodyMesh->GetMaterials())if(Slot.MaterialSlotName==Source.MaterialSlotName){Slot.MaterialInterface=Source.MaterialInterface;break;}
+        Body->SetMaterials(Materials);
+    }
+    else if(!BodyFromCharacter&&Parts.BodySkin.IsEmpty())if(auto* Source=LoadObject<USkeletalMesh>(nullptr,*Parts.Body))Body->SetMaterials(Source->GetMaterials());
+}
+bool FOdysseyFaceAppearance::SetBodySkin(const FString& Preset)
+{
+    auto* Subsystem=UMetaHumanCharacterEditorSubsystem::Get();
+    TStrongObjectPtr<UMetaHumanCharacter> Next;
+    if(!Preset.IsEmpty())
+    {
+        auto* Source=LoadObject<UMetaHumanCharacter>(nullptr,*Preset);
+        if(!Source||!Subsystem){Status=TEXT("Select a MetaHuman Character skin preset.");return false;}
+        Next.Reset(DuplicateObject<UMetaHumanCharacter>(Source,GetTransientPackage()));Next->ClearFlags(RF_Public|RF_Standalone);
+        if(!Subsystem->TryAddObjectToEdit(Next.Get())){Status=TEXT("Could not prepare this body skin preset.");return false;}
+        Subsystem->UpdateCharacterPreviewMaterial(Next.Get(),EMetaHumanCharacterSkinPreviewMaterial::Editable);
+        FMetaHumanCharacterPreviewAssets Assets;bool Compatible=false;
+        if(Body.IsValid()&&Subsystem->TryGetCharacterPreviewAssets(Next.Get(),Assets)&&Assets.BodyMesh)
+            for(const auto& Slot:Body->GetMaterials())for(const auto& Other:Assets.BodyMesh->GetMaterials())Compatible|=Slot.MaterialSlotName==Other.MaterialSlotName;
+        if(Body.IsValid()&&!Compatible){Subsystem->RemoveObjectToEdit(Next.Get());Status=TEXT("This body needs MetaHuman-compatible skin material slots and UVs to use a preset skin.");return false;}
+    }
+    FlushRenderingCommands();
+    auto Previous=MoveTemp(BodySkinCharacter);BodySkinCharacter=MoveTemp(Next);Parts.BodySkin=Preset;ApplyBodyMaterials();
+    if(Previous.IsValid())Subsystem->RemoveObjectToEdit(Previous.Get());
+    return true;
 }
 bool FOdysseyFaceAppearance::SetSkin(const FString& Preset)
 {
@@ -147,9 +245,15 @@ void FOdysseyFaceAppearance::Tick(float DeltaSeconds)
         for(const auto& Group:SourceGroom->GetHairGroupsInterpolation())
             if(Group.DecimationSettings.VertexDecimation!=1.f || Group.DecimationSettings.CurveDecimation!=1.f)
             { Status=TEXT("This groom needs its original, undecimated source to fit the head."); HairPending=false; return; }
+        // IsValid marks initialization on the game thread; the source's render
+        // commands may still be pending. Finish those before duplicating its data.
+        FlushRenderingCommands();
         Groom.Reset(DuplicateObject<UGroomAsset>(SourceGroom,GetTransientPackage()));
         Groom->ClearFlags(RF_Public|RF_Standalone);
         Groom->PostLoad();
+        // RBF fitting replaces the duplicate's bulk data. Do not let its initial
+        // render-resource upload overlap that replacement in an active viewport.
+        FlushRenderingCommands();
         for(auto& Cards:Groom->GetHairGroupsCards()) if(Cards.ImportedMesh)
         { Cards.ImportedMesh=DuplicateObject<UStaticMesh>(Cards.ImportedMesh,GetTransientPackage()); Cards.ImportedMesh->ClearFlags(RF_Public|RF_Standalone); }
         for(auto& Mesh:Groom->GetHairGroupsMeshes()) if(Mesh.ImportedMesh)
@@ -157,6 +261,7 @@ void FOdysseyFaceAppearance::Tick(float DeltaSeconds)
         FGroomRBFDeformer().GetRBFDeformedGroomAsset(SourceGroom,Binding.Get(),nullptr,0.f,Groom.Get());
         FPropertyChangedEvent CardsChanged(UGroomAsset::StaticClass()->FindPropertyByName(UGroomAsset::GetHairGroupsCardsMemberName()));
         Groom->PostEditChangeProperty(CardsChanged);
+        FlushRenderingCommands();
         Binding->SetGroom(Groom.Get());
         Binding->SetSourceSkeletalMesh(nullptr);
         Binding->Build();
@@ -196,7 +301,7 @@ TArray<FString> FOdysseyFaceAppearance::Discover(bool HairAssets)
 }
 bool FOdysseyFaceAppearance::ApplyJson(const FString& Json)
 {
-    if(Json.Len()>16384)return false;
+    if(Json.Len()>65536)return false;
     TSharedPtr<FJsonObject> Root;if(!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json),Root)||!Root.IsValid())return false;
     double Version=1; if(Root->HasField(TEXT("Version")) && (!Root->TryGetNumberField(TEXT("Version"),Version) || Version!=1)) return false;
     FString NewHead=HeadPath,NewHair=HairPath,NewSkin=SkinPath;FVector Scale=Dimensions;
@@ -206,12 +311,14 @@ bool FOdysseyFaceAppearance::ApplyJson(const FString& Json)
     const TCHAR* Axes[]={TEXT("Width"),TEXT("Depth"),TEXT("Height")};
     for(int32 I=0;I<3;++I)if(Root->HasField(Axes[I]))
         if(!Root->TryGetNumberField(Axes[I],Scale[I]) || !FMath::IsFinite(Scale[I]) || Scale[I]<.75 || Scale[I]>1.25)return false;
-    HeadPath=NewHead;HairPath=NewHair;SkinPath=NewSkin;Dimensions=Scale;return true;
+    auto NextParts=Parts;if(!NextParts.Read(*Root))return false;
+    HeadPath=NewHead;HairPath=NewHair;SkinPath=NewSkin;Dimensions=Scale;Parts=MoveTemp(NextParts);return true;
 }
 FString FOdysseyFaceAppearance::ToJson() const
 {
     auto Root=MakeShared<FJsonObject>();Root->SetNumberField(TEXT("Version"),1);
     Root->SetStringField(TEXT("Head"),HeadPath);Root->SetStringField(TEXT("Hair"),HairPath);Root->SetStringField(TEXT("Skin"),SkinPath);
     Root->SetNumberField(TEXT("Width"),Dimensions.X);Root->SetNumberField(TEXT("Depth"),Dimensions.Y);Root->SetNumberField(TEXT("Height"),Dimensions.Z);
+    Parts.Write(*Root);
     FString Json;FJsonSerializer::Serialize(Root,TJsonWriterFactory<>::Create(&Json));return Json;
 }

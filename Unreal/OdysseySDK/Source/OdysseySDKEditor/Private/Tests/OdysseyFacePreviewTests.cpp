@@ -11,6 +11,7 @@
 #include "OdysseyFaceCamera.h"
 #include "OdysseyFaceInspection.h"
 #include "OdysseyFacePlaybackPolicy.h"
+#include "Application/ThrottleManager.h"
 #include "OdysseyFacePoseLibrary.h"
 #include "HAL/FileManager.h"
 #include "Editor/EditorPerformanceSettings.h"
@@ -259,6 +260,35 @@ bool FOdysseyBackgroundPreviewTest::RunTest(const FString&)
     Settings->bThrottleCPUWhenNotForeground=Original;
     return true;
 }
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyInteractionPlaybackTest, "Odyssey.LipSync.InteractionPlayback", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FOdysseyInteractionPlaybackTest::RunTest(const FString&)
+{
+    auto& Throttle=FSlateThrottleManager::Get();
+    // This is the same request Slate holds from handled mouse-down until release.
+    auto MouseHold=Throttle.EnterResponsiveMode();
+    const bool Before=Throttle.IsAllowingExpensiveTasks();
+    TestFalse(TEXT("Mouse hold reproduces suppressed viewport updates without preview"),Before);
+    {
+        FOdysseyFacePlaybackPolicy First;
+        TestTrue(TEXT("Held controls allow viewport animation"),Throttle.IsAllowingExpensiveTasks());
+        {
+            FOdysseyFacePlaybackPolicy Replacement;
+            auto Popup=Throttle.EnterResponsiveMode();
+            TestTrue(TEXT("Nested popup throttling cannot freeze playback"),Throttle.IsAllowingExpensiveTasks());
+            Throttle.LeaveResponsiveMode(Popup);
+        }
+        TestTrue(TEXT("Head replacement or closing another preview retains exemption"),Throttle.IsAllowingExpensiveTasks());
+    }
+    TestEqual(TEXT("Closing final preview restores existing mouse-hold throttle"),Throttle.IsAllowingExpensiveTasks(),Before);
+    Throttle.DisableThrottle(true); // An unrelated editor tool owns this exemption.
+    {FOdysseyFacePlaybackPolicy Reopened;}
+    TestTrue(TEXT("Closing preview preserves another tool's exemption"),Throttle.IsAllowingExpensiveTasks());
+    Throttle.DisableThrottle(false);
+    TestEqual(TEXT("Repeated preview lifetimes do not leak an exemption"),Throttle.IsAllowingExpensiveTasks(),Before);
+    Throttle.LeaveResponsiveMode(MouseHold);
+    TestTrue(TEXT("Mouse release resumes normal editor work"),Throttle.IsAllowingExpensiveTasks());
+    return true;
+}
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyFaceBlendTest, "Odyssey.LipSync.ExpressionComposition", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FOdysseyFaceBlendTest::RunTest(const FString&)
 {
@@ -292,10 +322,21 @@ bool FOdysseyFaceTransportTest::RunTest(const FString&)
     Model.SetPlaying(true,106,209);
     TestEqual(TEXT("Loop wraps"),Model.EvaluateTime(106,213),1.25);
     Model.SetFollowSpeech(true,106,213);
-    TestEqual(TEXT("Clock switch preserves pose"),Model.EvaluateTime(106,220),1.25);
-    TestEqual(TEXT("Follow speech advances from preserved pose"),Model.EvaluateTime(108,221),3.25);
+    TestEqual(TEXT("Follow speech immediately uses current audio phase"),Model.EvaluateTime(106,220),6.);
+    TestEqual(TEXT("Follow speech advances with audio"),Model.EvaluateTime(108,221),8.);
+    TestEqual(TEXT("Audio restart has no anchor catch-up delay"),Model.EvaluateTime(.2,221.1),.2);
+    TestEqual(TEXT("Audio seek follows immediately"),Model.EvaluateTime(43,221.2),3.);
+    Model.SetPlaying(false,43,221.2);
+    Model.SetFollowSpeech(true,25.5,221.3);
+    TestTrue(TEXT("Enabling follow automatically starts an active layer"),Model.Playing);
+    TestEqual(TEXT("Enabling follow on paused layer synchronizes immediately"),Model.PoseTime,5.5);
     Model.SetLoop(false,108,221);
-    TestEqual(TEXT("Non-looping animation stops at end"),Model.EvaluateTime(120,222),10.);
+    TestEqual(TEXT("Non-looping follow holds end while audio is beyond clip"),Model.EvaluateTime(120,222),10.);
+    TestTrue(TEXT("Follow remains armed for audio restart"),Model.Playing);
+    TestEqual(TEXT("Non-looping follow resumes on backward audio seek"),Model.EvaluateTime(.5,223),.5);
+    Model.SetFollowSpeech(false,.5,223);
+    TestEqual(TEXT("Leaving follow preserves current pose"),Model.EvaluateTime(.5,223),.5);
+    TestEqual(TEXT("Independent non-looping animation stops at end"),Model.EvaluateTime(.5,240),10.);
     TestFalse(TEXT("End pauses transport"),Model.Playing);
     Model.SetPlaying(true,120,222);
     TestEqual(TEXT("Play from end restarts"),Model.EvaluateTime(120,222),0.);

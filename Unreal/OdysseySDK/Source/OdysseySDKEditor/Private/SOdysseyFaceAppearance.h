@@ -9,7 +9,7 @@ class SOdysseyFaceAppearance : public SCompoundWidget
 public:
     SLATE_BEGIN_ARGS(SOdysseyFaceAppearance) {} SLATE_END_ARGS()
     void Construct(const FArguments&,TSharedRef<FOdysseyFaceAppearance> Model,TFunction<void(const FString&)> ChangeHead,FSimpleDelegate Changed);
-    static TSharedPtr<FDeferredCleanupSlateBrush> LoadThumbnail(const FString& Path);
+    static TSharedPtr<FDeferredCleanupSlateBrush> LoadThumbnail(const FString& Path,bool Body=false);
 private:
     TSharedPtr<FOdysseyFaceAppearance> Appearance;
     TArray<TSharedPtr<FString>> Faces,Hairs,Skins;

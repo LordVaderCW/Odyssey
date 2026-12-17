@@ -8,9 +8,10 @@ class SOdysseySpeechBlend : public SCompoundWidget
 public:
     SLATE_BEGIN_ARGS(SOdysseySpeechBlend){} SLATE_END_ARGS()
     void Construct(const FArguments&,TSharedRef<FOdysseySpeechBlend> Model,FSimpleDelegate Changed,FSimpleDelegate Save);
+    TSharedRef<SWidget> BlendingControls();
 private:
     TSharedPtr<FOdysseySpeechBlend> Settings;
-    FSimpleDelegate OnChanged;
+    FSimpleDelegate OnChanged,OnSave;
     TArray<TSharedPtr<FString>> Shapes;
     TSharedRef<SWidget> Number(const TCHAR* Label,float FOdysseySpeechBlend::*Member,float Max);
 };
