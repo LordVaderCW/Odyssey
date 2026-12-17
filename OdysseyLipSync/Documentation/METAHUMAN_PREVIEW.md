@@ -372,7 +372,10 @@ HairReady, ReadyForPlayback and AppearanceStatus. The interface never triggers c
 
 Guided automatic audio playback waits for ReadyForPlayback: a genuine facial rig
 and, when selected, a prepared groom. Initial native asset preparation can take
-several minutes; the connection wait allows five minutes. Manual transport remains
+several minutes; the connection wait allows ten minutes and displays elapsed
+startup/appearance progress in the guided workspace. Unreal's loading splash is
+visible during startup. Playback uses the explicit, fresh ReadyForPlayback
+acknowledgement rather than parsing a status sentence. Manual transport remains
 available. Face switching retains old viewport resources until Slate has finished
 rendering them, then releases the retired preview scenes.
 
@@ -414,3 +417,10 @@ when selected. Clips without these tracks report an unsupported head-motion sour
 The existing pose command endpoint accepts `selectHead` with Path, `headWeight`
 with Value (0-1), `headEnabled`/`autoHead` with Enabled and `clearHead`. Status adds
 the head asset, track count, enabled state, weight and evaluated head rotation.
+
+The desktop Preview MetaHuman button sends a bounded `<frame>.open.json` request
+(`{"Version":1,"Action":"Open"}`). The editor module receives this request even
+when the preview tab is closed, recreates or activates the tab, restores its
+window if minimized, and brings it forward. Repeated clicks reuse the existing
+editor process. Malformed, unsupported or oversized requests are consumed without
+opening a tab. An exited editor is reported immediately and can be relaunched.

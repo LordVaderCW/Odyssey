@@ -14,6 +14,10 @@ namespace OdysseyLipSync { namespace Unreal {
         property String^ FramePath { String^ get() { return path_; } }
         /// <summary>Last acknowledged native preview status, or a local transport error.</summary>
         property String^ Status { String^ get() { return status_; } }
+        /// <summary>True only while the native preview has recently acknowledged a ready head.</summary>
+        property bool ReadyForPlayback { bool get() { return ready_ && acknowledged_>=requested_ && (DateTime::UtcNow-acknowledged_).TotalSeconds<=3; } }
+        /// <summary>Requests opening or activating the native tab, even when its editor process already exists.</summary>
+        void RequestOpen();
         /// <summary>Samples on the UI thread; file I/O runs in one background worker with no backlog.</summary>
         void Send(Application::DocumentSession^ session);
     private:
@@ -22,6 +26,9 @@ namespace OdysseyLipSync { namespace Unreal {
         String^ status_;
         Int64 sequence_;
         bool disposed_;
+        bool ready_;
+        DateTime acknowledged_;
+        DateTime requested_;
         BackgroundWorker^ worker_;
         void Write(Object^ sender, DoWorkEventArgs^ e);
         void Written(Object^ sender, RunWorkerCompletedEventArgs^ e);

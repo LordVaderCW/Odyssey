@@ -20,6 +20,14 @@ namespace OdysseyLipSync { namespace Unreal {
         disposed_=true;
         if(worker_!=nullptr && !worker_->IsBusy) { delete worker_;worker_=nullptr; }
     }
+    void FacePreviewBridge::RequestOpen()
+    {
+        if(disposed_)throw gcnew ObjectDisposedException("FacePreviewBridge");
+        ready_=false;requested_=DateTime::UtcNow;
+        String^ request=path_+".open.json";String^ temporary=request+".tmp";
+        File::WriteAllText(temporary,"{\"Version\":1,\"Action\":\"Open\"}");
+        if(File::Exists(request))File::Replace(temporary,request,nullptr);else File::Move(temporary,request);
+    }
     void FacePreviewBridge::Send(Application::DocumentSession^ session)
     {
         if(disposed_ || worker_->IsBusy) return;
@@ -32,24 +40,31 @@ namespace OdysseyLipSync { namespace Unreal {
     }
     void FacePreviewBridge::Write(Object^,DoWorkEventArgs^ e)
     {
+        auto result=gcnew Dictionary<String^,Object^>();
+        result["Ready"]=false;result["Acknowledged"]=DateTime::MinValue;e->Result=result;
         String^ temporary=path_+".tmp";
         File::WriteAllText(temporary,safe_cast<String^>(e->Argument));
         if(File::Exists(path_)) File::Replace(temporary,path_,nullptr); else File::Move(temporary,path_);
         String^ reply=path_+".status.json";
         if(File::Exists(reply) && (gcnew FileInfo(reply))->Length<65536)
         {
-            if((DateTime::UtcNow-File::GetLastWriteTimeUtc(reply)).TotalSeconds>3) { e->Result="Unreal preview is not acknowledging new frames.";return; }
+            DateTime written=File::GetLastWriteTimeUtc(reply);
+            if((DateTime::UtcNow-written).TotalSeconds>3) { result["Status"]="Unreal preview is not acknowledging new frames. Press Open dual preview to reopen its tab.";return; }
             auto json=gcnew JavaScriptSerializer();json->MaxJsonLength=65536;json->RecursionLimit=8;
             auto value=dynamic_cast<Dictionary<String^,Object^>^>(json->DeserializeObject(File::ReadAllText(reply)));
             Object^ state;
             if(value!=nullptr && value->TryGetValue("Status",state))
             {
-                e->Result=safe_cast<String^>(state);
+                result["Status"]=safe_cast<String^>(state);result["Acknowledged"]=written;
                 Object^ ready;
-                if(value->TryGetValue("ReadyForPlayback",ready) && ready!=nullptr && ready->GetType()==Boolean::typeid && !safe_cast<bool>(ready))
+                if(value->TryGetValue("ReadyForPlayback",ready) && ready!=nullptr && ready->GetType()==Boolean::typeid)
                 {
-                    Object^ appearance;
-                    e->Result=value->TryGetValue("AppearanceStatus",appearance)?"MetaHuman: "+safe_cast<String^>(appearance):"Preparing MetaHuman appearance.";
+                    result["Ready"]=ready;
+                    if(!safe_cast<bool>(ready))
+                    {
+                        Object^ appearance;
+                        result["Status"]=value->TryGetValue("AppearanceStatus",appearance)?"MetaHuman: "+safe_cast<String^>(appearance):"Preparing MetaHuman appearance.";
+                    }
                 }
             }
         }
@@ -57,7 +72,13 @@ namespace OdysseyLipSync { namespace Unreal {
     void FacePreviewBridge::Written(Object^,RunWorkerCompletedEventArgs^ e)
     {
         if(disposed_) { delete worker_;worker_=nullptr;return; }
+        ready_=false;
         if(e->Error!=nullptr) status_="Preview transport: "+e->Error->Message;
-        else if(e->Result!=nullptr) status_=safe_cast<String^>(e->Result);
+        else if(e->Result!=nullptr)
+        {
+            auto result=safe_cast<Dictionary<String^,Object^>^>(e->Result);
+            ready_=safe_cast<bool>(result["Ready"]);acknowledged_=safe_cast<DateTime>(result["Acknowledged"]);
+            Object^ state;if(result->TryGetValue("Status",state))status_=safe_cast<String^>(state);
+        }
     }
 }}

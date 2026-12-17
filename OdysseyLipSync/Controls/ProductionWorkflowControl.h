@@ -24,6 +24,8 @@ namespace OdysseyLipSync { namespace Controls {
         void VerifyFromSources(String^ directory,String^ script,String^ audio);
         /// <summary>Invokes the same selected-recording preview action as the guided UI.</summary>
         void PreviewSelected();
+        /// <summary>Displays launch/readiness feedback from the native preview without blocking processing.</summary>
+        void SetPreviewStatus(String^ message);
         /// <summary>Commits pending transcript edits before leaving or closing the production workspace.</summary>
         void SavePendingEdits();
     private:

@@ -9,6 +9,8 @@
 #include "ToolMenus.h"
 #include "Widgets/Docking/SDockTab.h"
 #include "OdysseyFacePreview.h"
+#include "OdysseyFacePreviewRequest.h"
+#include "Misc/Paths.h"
 #include "OdysseyFacialAnimationImport.h"
 #include "Containers/Ticker.h"
 #include "Misc/CommandLine.h"
@@ -29,6 +31,7 @@ public:
         UToolMenus::RegisterStartupCallback(FSimpleMulticastDelegate::FDelegate::CreateRaw(this, &FOdysseySDKEditorModule::RegisterMenu));
         FString FrameFile;
         const bool LaunchPreview=FParse::Value(FCommandLine::Get(),TEXT("OdysseyFaceFrame="),FrameFile);
+        if(FrameFile.IsEmpty())FrameFile=FPaths::ProjectSavedDir()/TEXT("OdysseyPreview/frame.json");
         FTabManager::RegisterDefaultTabWindowSize(FTabId(TEXT("OdysseyFacePreview")),FVector2D(1600,900));
         FString MeshPath=TEXT("/MetaHumanCharacter/Face/SKM_Face.SKM_Face");
         FParse::Value(FCommandLine::Get(),TEXT("OdysseyFaceMesh="),MeshPath);
@@ -36,13 +39,23 @@ public:
         {
             auto Tab=CreateOdysseyFacePreviewTab(FrameFile,MeshPath);PreviewTab=Tab;return Tab;
         })).SetDisplayName(FText::FromString(TEXT("Odyssey MetaHuman Preview"))).SetTooltipText(FText::FromString(TEXT("Dockable shaded head, topology, expression and head-motion preview.")));
-        if(LaunchPreview)
+        // Keep the command receiver alive after the user closes the tab. A viewport
+        // ticker cannot receive a request to recreate that same viewport.
+        PreviewStartup=FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([FrameFile,Pending=LaunchPreview](float) mutable
         {
-            PreviewStartup=FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([](float){
-                FGlobalTabmanager::Get()->TryInvokeTab(FTabId(TEXT("OdysseyFacePreview")));
-                return false;
-            }),1.f);
-        }
+            auto Open=[]
+            {
+                auto Tab=FGlobalTabmanager::Get()->TryInvokeTab(FTabId(TEXT("OdysseyFacePreview")));
+                if(Tab.IsValid())
+                {
+                    FGlobalTabmanager::Get()->DrawAttention(Tab.ToSharedRef());
+                    if(auto Window=Tab->GetParentWindow()){Window->Restore();Window->BringToFront(true);}
+                }
+            };
+            const bool Requested=OdysseyFacePreviewRequest::Consume(FrameFile,Open);
+            if(Pending&&!Requested)Open();Pending=false;
+            return true;
+        }),.25f);
     }
     /** Unregisters editor menus and the tab spawner during module shutdown. */
     virtual void ShutdownModule() override

@@ -12,7 +12,11 @@ namespace OdysseyLipSync { namespace Forms {
         /// <summary>Uses the same launch handler as the visible button.</summary>
         void LaunchPreview();
         /// <summary>Latest native acknowledgement; the desktop can wait before starting synchronized audio.</summary>
-        property String^ PreviewStatus { String^ get() { return bridge_->Status; } }
+        property String^ PreviewStatus { String^ get(); }
+        /// <summary>Explicit, fresh native readiness; does not depend on human-readable status text.</summary>
+        property bool PreviewReady { bool get() { return !PreviewFailed && bridge_->ReadyForPlayback; } }
+        /// <summary>Reports an editor that exited before or after opening its tab.</summary>
+        property bool PreviewFailed { bool get() { return process_!=nullptr && process_->HasExited; } }
     private:
         Application::DocumentSession^ session_;
         Unreal::FacePreviewBridge^ bridge_;
@@ -22,6 +26,7 @@ namespace OdysseyLipSync { namespace Forms {
         Label^ status_;
         Timer^ timer_;
         System::Diagnostics::Process^ process_;
+        DateTime launchStarted_;
         void Launch(Object^ sender,EventArgs^ e);
         void Browse(Object^ sender,EventArgs^ e);
         void Tick(Object^ sender,EventArgs^ e);

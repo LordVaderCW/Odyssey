@@ -61,13 +61,24 @@ namespace OdysseyLipSync { namespace Forms {
     }
     void MetaHumanPreviewForm::LaunchPreview()
     {
-        if(process_!=nullptr && !process_->HasExited) {status_->Text="The Unreal preview is already open. Switch to its shaded / topology window.";return;}
+        if(process_!=nullptr && !process_->HasExited)
+        {
+            bridge_->RequestOpen();launchStarted_=DateTime::UtcNow;
+            status_->Text="Opening the MetaHuman tab in the running Unreal editor…";return;
+        }
         if(!File::Exists(engine_->Text) || !File::Exists(project_->Text))throw gcnew FileNotFoundException("Select the UE 5.6 editor and a prepared Odyssey preview project. Run Unreal/BuildFacePreview.ps1 to prepare the local host.");
         for each(String^ value in gcnew array<String^>{project_->Text,mesh_->Text,bridge_->FramePath}) if(value->Contains("\"") || value->Contains("\r") || value->Contains("\n"))throw gcnew ArgumentException("Preview arguments contain invalid characters.");
         if(!mesh_->Text->StartsWith("/"))throw gcnew ArgumentException("Use an Unreal skeletal-mesh object path, starting with /.");
-        SaveSettings();bridge_->Send(session_);
-        auto start=gcnew ProcessStartInfo(engine_->Text,"\""+project_->Text+"\" -NoLiveCoding -nosplash -OdysseyFaceFrame=\""+bridge_->FramePath+"\" -OdysseyFaceMesh=\""+mesh_->Text+"\"");
-        start->UseShellExecute=false;delete process_;process_=Process::Start(start);status_->Text="Starting Unreal and loading the MetaHuman head…";
+        SaveSettings();bridge_->Send(session_);bridge_->RequestOpen();launchStarted_=DateTime::UtcNow;
+        auto start=gcnew ProcessStartInfo(engine_->Text,"\""+project_->Text+"\" -NoLiveCoding -OdysseyFaceFrame=\""+bridge_->FramePath+"\" -OdysseyFaceMesh=\""+mesh_->Text+"\"");
+        start->UseShellExecute=false;delete process_;process_=nullptr;process_=Process::Start(start);status_->Text="Starting Unreal and loading the MetaHuman head…";
+    }
+    String^ MetaHumanPreviewForm::PreviewStatus::get()
+    {
+        if(PreviewFailed)return String::Format("Unreal preview exited (code {0}). Press Open dual preview to retry. Log: {1}",process_->ExitCode,Path::Combine(Path::GetDirectoryName(project_->Text),"Saved/Logs"));
+        if(process_!=nullptr && !bridge_->ReadyForPlayback && !bridge_->Status->StartsWith("MetaHuman:",StringComparison::Ordinal) && !bridge_->Status->StartsWith("Preview transport:",StringComparison::Ordinal))
+            return String::Format("Opening MetaHuman preview — {0:F0}s. Unreal may need several minutes to load the head and hair. {1}",(DateTime::UtcNow-launchStarted_).TotalSeconds,bridge_->Status);
+        return bridge_->Status;
     }
     void MetaHumanPreviewForm::Launch(Object^,EventArgs^) {try{LaunchPreview();}catch(Exception^ error){MessageBox::Show(this,error->Message,"MetaHuman preview");}}
     void MetaHumanPreviewForm::Browse(Object^ sender,EventArgs^)
@@ -75,6 +86,6 @@ namespace OdysseyLipSync { namespace Forms {
         auto field=safe_cast<TextBox^>(safe_cast<Button^>(sender)->Tag);auto dialog=gcnew OpenFileDialog();
         try{dialog->Filter=field==engine_?"Unreal editor|UnrealEditor.exe":"Unreal project|*.uproject";if(dialog->ShowDialog(this)==System::Windows::Forms::DialogResult::OK)field->Text=dialog->FileName;}finally{delete dialog;}
     }
-    void MetaHumanPreviewForm::Tick(Object^,EventArgs^) {try{bridge_->Send(session_);status_->Text=bridge_->Status;}catch(Exception^ error){status_->Text=error->Message;}}
+    void MetaHumanPreviewForm::Tick(Object^,EventArgs^) {try{bridge_->Send(session_);status_->Text=PreviewStatus;}catch(Exception^ error){status_->Text=error->Message;}}
     void MetaHumanPreviewForm::Play(Object^,EventArgs^) {try{session_->PlayPause();}catch(Exception^ error){status_->Text=error->Message;}}
 }}

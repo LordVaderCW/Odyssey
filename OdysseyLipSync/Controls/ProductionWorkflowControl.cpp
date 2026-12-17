@@ -65,6 +65,10 @@ namespace OdysseyLipSync { namespace Controls {
     {
         for each(Control^ control in actions_->Controls) if(safe_cast<String^>(control->Tag)=="preview") { Command(control,EventArgs::Empty); return; }
     }
+    void ProductionWorkflowControl::SetPreviewStatus(String^ message)
+    {
+        if(!worker_->IsBusy && state_->Text!=message)state_->Text=message;
+    }
     Button^ ProductionWorkflowControl::Action(FlowLayoutPanel^ parent,String^ label,String^ command)
     { auto button=gcnew Button(); button->AutoSize=true; button->Height=28; button->Text=label; button->Tag=command; button->Click+=gcnew EventHandler(this,&ProductionWorkflowControl::Command); parent->Controls->Add(button); return button; }
     void ProductionWorkflowControl::OpenProduction(String^ path)

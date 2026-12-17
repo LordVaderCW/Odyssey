@@ -501,8 +501,14 @@ namespace OdysseyLipSync { namespace Forms {
             session_->Tick();
             if(pendingProductionPlay_ && metaHumanWindow_!=nullptr && !metaHumanWindow_->IsDisposed)
             {
-                if(metaHumanWindow_->PreviewStatus->StartsWith("Connected",StringComparison::Ordinal)) { pendingProductionPlay_=false; if(!session_->IsPlaying) session_->PlayPause(); }
-                else if((DateTime::UtcNow-productionPreviewStarted_).TotalSeconds>300) { pendingProductionPlay_=false; statusText_->Text="Preview connection timed out. Open Full editor > MetaHuman preview to inspect settings."; }
+                production_->SetPreviewStatus(metaHumanWindow_->PreviewStatus);
+                if(metaHumanWindow_->PreviewReady) { pendingProductionPlay_=false; production_->SetPreviewStatus("MetaHuman preview ready. Playing the selected recording."); if(!session_->IsPlaying) session_->PlayPause(); }
+                else if(metaHumanWindow_->PreviewFailed) { pendingProductionPlay_=false; Log(metaHumanWindow_->PreviewStatus); if(!metaHumanWindow_->Visible)metaHumanWindow_->Show(this); }
+                else if((DateTime::UtcNow-productionPreviewStarted_).TotalSeconds>600)
+                {
+                    pendingProductionPlay_=false;statusText_->Text="MetaHuman preview is taking longer than expected. Check the preview window; audio remains paused.";
+                    production_->SetPreviewStatus(statusText_->Text);if(!metaHumanWindow_->Visible)metaHumanWindow_->Show(this);
+                }
             }
         }
         catch(Exception^ error) { timer_->Stop(); Report(error); }
@@ -784,6 +790,21 @@ namespace OdysseyLipSync { namespace Forms {
             if(bridge->Status!="Regression acknowledgement" || safe_cast<String^>(frame["Format"])!="odyssey.face-frame" || Convert::ToDouble(frame["Seconds"])!=.3 || curves->Count!=40)
                 throw gcnew InvalidOperationException("Asynchronous MetaHuman curve transport failed.");
             File::Copy(bridge->FramePath,Path::Combine(evidenceDirectory,"metahuman-frame.json"),true);
+            if(bridge->ReadyForPlayback)throw gcnew InvalidOperationException("Unconfirmed native readiness accepted.");
+            bridge->RequestOpen();
+            auto request=serializer->Deserialize<System::Collections::Generic::Dictionary<String^,Object^>^>(File::ReadAllText(bridge->FramePath+".open.json"));
+            if(Convert::ToInt32(request["Version"])!=1 || safe_cast<String^>(request["Action"])!="Open")throw gcnew InvalidOperationException("Native tab reopen request failed.");
+            File::WriteAllText(bridge->FramePath+".status.json","{\"Status\":\"Head ready\",\"ReadyForPlayback\":true}");
+            timeout->Restart();
+            while(!bridge->ReadyForPlayback && timeout->Elapsed.TotalSeconds<5)
+            {bridge->Send(session_);System::Windows::Forms::Application::DoEvents();System::Threading::Thread::Sleep(10);}
+            if(!bridge->ReadyForPlayback)throw gcnew InvalidOperationException("Explicit native readiness was not observed.");
+            File::SetLastWriteTimeUtc(bridge->FramePath+".status.json",DateTime::UtcNow.AddSeconds(-10));
+            timeout->Restart();
+            while(bridge->ReadyForPlayback && timeout->Elapsed.TotalSeconds<5)
+            {bridge->Send(session_);System::Windows::Forms::Application::DoEvents();System::Threading::Thread::Sleep(10);}
+            if(bridge->ReadyForPlayback)throw gcnew InvalidOperationException("Stale native readiness was accepted.");
+            File::WriteAllText(Path::Combine(evidenceDirectory,"preview-launch-protocol.txt"),"PASS: tab open request, explicit readiness, missing readiness and stale acknowledgement.");
         }
         finally { delete bridge; }
         Execute("metaHumanPreview"); auto firstMetaHuman=metaHumanWindow_;
