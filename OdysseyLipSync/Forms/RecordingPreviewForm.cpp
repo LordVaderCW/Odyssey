@@ -64,7 +64,7 @@ namespace OdysseyLipSync { namespace Forms {
         Controls->Add(body); Controls->Add(caption_); Controls->Add(buttons); Controls->Add(summary);
         cancellation_=gcnew System::Threading::CancellationTokenSource(); worker_=gcnew BackgroundWorker();
         worker_->DoWork+=gcnew DoWorkEventHandler(this,&RecordingPreviewForm::Generate); worker_->RunWorkerCompleted+=gcnew RunWorkerCompletedEventHandler(this,&RecordingPreviewForm::Generated);
-        timer_=gcnew Timer(); timer_->Interval=33; timer_->Tick+=gcnew EventHandler(this,&RecordingPreviewForm::Tick);
+        timer_=gcnew Timer(); timer_->Interval=16; timer_->Tick+=gcnew EventHandler(this,&RecordingPreviewForm::Tick);
         Shown+=gcnew EventHandler(this,&RecordingPreviewForm::Begin); FormClosing+=gcnew FormClosingEventHandler(this,&RecordingPreviewForm::Closing);
         SetReport(report_);
         if(!ownsSession_) state_->Text="Shared project and playback; edits are saved with the main project.";
@@ -73,7 +73,7 @@ namespace OdysseyLipSync { namespace Forms {
     {
         if(report_!=report || grid_->DataSource==nullptr)
         {
-            report_=report; activeMatch_=-2;
+            report_=report; session_->SetMatches(report); activeMatch_=-2;
             grid_->DataSource=report==nullptr ? nullptr : gcnew BindingList<DialogueAudioMatch^>(report->Matches);
         }
         summary_->Text=report==nullptr ? "Current project performance | shared playback and animation\r\nNo matching report for this audio. A verified matches.json beside the project is loaded with its recording."
@@ -97,7 +97,7 @@ namespace OdysseyLipSync { namespace Forms {
         line->Direction="Aggregate recording preview. Script speaker associations are in matches.json. Phoneme subdivisions are estimated, not acoustically aligned.";
         auto estimator=gcnew WordTimedPhonemeEstimator(nullptr,gcnew EnglishGraphemeProvider());
         line->Phonemes=estimator->Generate(report_->Recognition,token); line->Phonemes->DialogueId=line->Id;
-        token.ThrowIfCancellationRequested(); line->Animation=FacialAnimationGenerator::Generate(line->Phonemes,30,1,nullptr);
+        token.ThrowIfCancellationRequested(); line->Animation=FacialAnimationGenerator::Generate(line->Phonemes,project->FramesPerSecond,1,nullptr);
         line->Status=DialogueStatus::Animated; line->AudioPath="Audio/"+Path::GetFileName(sourceAudio_);
         project->Lines->Add(line); project->Screenplay=ScreenplayParser::ToTaggedText(project->Lines);
         token.ThrowIfCancellationRequested(); Directory::CreateDirectory(Path::Combine(directory_,"Audio"));
@@ -114,7 +114,7 @@ namespace OdysseyLipSync { namespace Forms {
         if(closePending_) { Close(); return; }
         if(e->Error!=nullptr) { state_->Text=e->Error->Message; SaveStatus("failed: "+e->Error->Message); return; }
         auto audio=session_->Audio;
-        session_->Open(Path::Combine(directory_,"recording.json")); session_->SelectLine(0); session_->SetAudio(audio);
+        session_->Open(Path::Combine(directory_,"recording.json")); session_->SelectLine(0); session_->SetAudio(audio); session_->SetMatches(report_);
         ready_=true; state_->Text=String::Format("Saved {0} phones + {1} curves | 30 FPS",session_->SelectedLine->Phonemes->Items->Count,session_->Animation->Curves->Count);
         try { session_->PlayPause(); timer_->Start(); Activate(); SaveStatus("playing"); }
         catch(Exception^ error) { state_->Text=error->Message; SaveStatus("failed: "+error->Message); }
@@ -161,7 +161,7 @@ namespace OdysseyLipSync { namespace Forms {
         timer_->Stop(); session_->Stop(); SaveStatus("closed");
     }
     void RecordingPreviewForm::Tick(Object^,EventArgs^)
-    {
+    {timer_->Interval=session_->PreviewFramesPerSecond==30?33:16;
         try
         {
             bool wasPlaying=session_->IsPlaying; if(ownsSession_) session_->Tick();

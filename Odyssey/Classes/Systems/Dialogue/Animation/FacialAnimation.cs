@@ -66,13 +66,20 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
             }
             return a.Value + (b.Value - a.Value) * t;
         }
+        internal void AppendSample(double time, double value)
+        {
+            // Drop only redundant constant samples, keeping both ends of each hold.
+            int count=Keys.Count;
+            if(count>=2 && Math.Abs(Keys[count-1].Value-value)<1e-12 && Math.Abs(Keys[count-2].Value-value)<1e-12) Keys.RemoveAt(count-1);
+            Keys.Add(new FacialKey {Time=time,Value=value,Interpolation=FacialInterpolation.Linear});
+        }
         internal static double Clamp(double value) { return Math.Max(0, Math.Min(1, value)); }
     }
     /// <summary>Engine-independent version-one facial animation resource.</summary>
     public sealed class FacialAnimation
     {
         /// <summary>Initializes a 30 FPS lip-sync resource.</summary>
-        public FacialAnimation() { Format = "olip"; Version = 1; DialogueId = ""; FramesPerSecond = 30; Curves = new List<FacialCurve>(); }
+        public FacialAnimation() { Format = "olip"; Version = 1; DialogueId = ""; FramesPerSecond = 60; Curves = new List<FacialCurve>(); }
         /// <summary>olip or ofac discriminator.</summary>
         public string Format { get; set; }
         /// <summary>Schema version.</summary>
@@ -83,6 +90,10 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
         public int FramesPerSecond { get; set; }
         /// <summary>Total duration, including return to neutral.</summary>
         public double Duration { get; set; }
+        /// <summary>Generator revision; zero denotes legacy or externally authored curves.</summary>
+        public int ArticulationVersion { get; set; }
+        /// <summary>Preparation duration baked into generated curves, in seconds.</summary>
+        public double AnticipationSeconds { get; set; }
         /// <summary>Independent facial channels.</summary>
         public List<FacialCurve> Curves { get; set; }
         /// <summary>Returns a channel value, or neutral when absent.</summary>
@@ -92,6 +103,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
         {
             Guid id;
             if ((Format != "olip" && Format != "ofac") || Version != 1 || DialogueId == null || (DialogueId.Length != 0 && !Guid.TryParse(DialogueId, out id)) || !Finite(Duration) || Duration < 0 || Duration > 86400 || Curves == null || Curves.Count > 256 || Array.IndexOf(new[] {24,25,30,48,50,60,120}, FramesPerSecond) < 0) throw new FormatException("Invalid facial animation envelope.");
+            if (ArticulationVersion < 0 || !Finite(AnticipationSeconds) || AnticipationSeconds < 0 || AnticipationSeconds > .2) throw new FormatException("Invalid articulation settings.");
             var channels = new HashSet<string>(StringComparer.Ordinal); long count = 0;
             foreach (var curve in Curves)
             {
@@ -109,18 +121,29 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
     /// <summary>Deterministic basic articulation generator. Estimates require artistic review and rig calibration.</summary>
     public static class FacialAnimationGenerator
     {
+        /// <summary>Current articulation algorithm revision.</summary>
+        public const int CurrentVersion = 3;
+        /// <summary>Default preparation time in seconds; tune to the recording.</summary>
+        public const double DefaultAnticipationSeconds = .08;
         /// <summary>Samples anticipatory viseme envelopes. Preserves manually edited or locked previous channels.</summary>
         public static FacialAnimation Generate(PhonemeResource phonemes, int fps, double intensity, FacialAnimation previous)
         { return Generate(phonemes, fps, intensity, previous, Visemes.VisemeProfile.CreateEnglish()); }
         /// <summary>Generates articulation with a caller-supplied validated viseme profile.</summary>
         public static FacialAnimation Generate(PhonemeResource phonemes, int fps, double intensity, FacialAnimation previous, Visemes.VisemeProfile profile)
+        { return Generate(phonemes, fps, intensity, previous, profile, DefaultAnticipationSeconds); }
+        /// <summary>Generates editable articulation with preparation in seconds (zero to 0.2). Audio and phoneme timestamps are unchanged.</summary>
+        public static FacialAnimation Generate(PhonemeResource phonemes, int fps, double intensity, FacialAnimation previous, double anticipationSeconds)
+        { return Generate(phonemes, fps, intensity, previous, Visemes.VisemeProfile.CreateEnglish(), anticipationSeconds); }
+        /// <summary>Generates articulation using a custom profile and configurable preparation duration.</summary>
+        public static FacialAnimation Generate(PhonemeResource phonemes, int fps, double intensity, FacialAnimation previous, Visemes.VisemeProfile profile, double anticipationSeconds)
         {
+            if (Double.IsNaN(anticipationSeconds) || anticipationSeconds < 0 || anticipationSeconds > .2) throw new ArgumentOutOfRangeException("anticipationSeconds");
             if (phonemes == null) throw new ArgumentNullException("phonemes"); phonemes.Validate();
             if (profile == null) throw new ArgumentNullException("profile"); profile.Validate();
             if (Double.IsNaN(intensity) || intensity < 0 || intensity > 1) throw new ArgumentOutOfRangeException("intensity");
-            var result = new FacialAnimation { DialogueId = phonemes.DialogueId, FramesPerSecond = fps, Duration = phonemes.Items.Count == 0 ? 0 : phonemes.Items[phonemes.Items.Count - 1].End + 0.12 };
+            var result = new FacialAnimation { ArticulationVersion = CurrentVersion, AnticipationSeconds = anticipationSeconds, DialogueId = phonemes.DialogueId, FramesPerSecond = fps, Duration = phonemes.Items.Count == 0 ? 0 : phonemes.Items[phonemes.Items.Count - 1].End + 0.12 };
             result.Validate(); if (previous != null) previous.Validate();
-            string[] channels = { "jawOpen", "lipClose", "lipRound", "lipStretch", "tongueUp", "lowerLipBite" };
+            string[] channels = { "jawOpen", "lipClose", "lipRound", "lipStretch", "tongueUp", "lowerLipBite", "upperLipRaise", "lowerLipDepress", "upperLipRollIn", "lowerLipRollIn", "lipPress", "lipPurse", "mouthCornerPull", "mouthCornerDepress", "upperLipDown" };
             long frames = (long)Math.Ceiling(result.Duration * fps);
             if ((frames + 1) * channels.Length > 2000000) throw new ArgumentException("Clip exceeds the animation key budget; split into dialogue lines.");
             foreach (string channel in channels)
@@ -129,24 +152,60 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
                 if (retained != null) { result.Curves.Add(Copy(retained)); result.Duration = Math.Max(result.Duration, previous.Duration); continue; }
                 result.Curves.Add(new FacialCurve { Channel = channel });
             }
+            // Segment bounds keep preparation active before speech, but close the mouth after it.
+            // Precompute once: a long uninterrupted recording must not be rescanned for every frame.
+            int count = phonemes.Items.Count;
+            var starts = new double[count]; var ends = new double[count]; var leads = new double[count];
+            for (int i = 0; i < count; ++i)
+            {
+                var phone = phonemes.Items[i]; starts[i] = phone.Start; leads[i] = anticipationSeconds;
+                if (i > 0 && Speech(phonemes.Items[i-1].Symbol) && phone.Start-phonemes.Items[i-1].End < .001)
+                { starts[i] = starts[i-1]; leads[i] = Math.Min(leads[i], (phonemes.Items[i-1].End-phonemes.Items[i-1].Start)*.5); }
+            }
+            for (int i = count-1; i >= 0; --i)
+            {
+                var phone = phonemes.Items[i]; ends[i] = phone.End;
+                if (i+1 < count && Speech(phonemes.Items[i+1].Symbol) && phonemes.Items[i+1].Start-phone.End < .001) ends[i] = ends[i+1];
+            }
             int first = 0;
             for (long frame = 0; frame <= frames; ++frame)
             {
                 double time = Math.Min(result.Duration, (double)frame / fps); var values = new double[channels.Length];
+                double totalWeight = 0, speechGate = 0, closure = 0, bite = 0, biteJaw = 1;
                 while (first < phonemes.Items.Count && phonemes.Items[first].End + 0.1 < time) ++first;
-                for (int i = first; i < phonemes.Items.Count && phonemes.Items[i].Start - 0.08 <= time; ++i)
+                for (int i = first; i < phonemes.Items.Count && phonemes.Items[i].Start - anticipationSeconds <= time; ++i)
                 {
-                    var phone = phonemes.Items[i]; if (phone.Symbol == "SIL" || phone.Symbol == "UNK") continue;
-                    double attack = Smooth((time - phone.Start + 0.08) / 0.1), release = Smooth((phone.End + 0.1 - time) / 0.12), weight = Math.Min(attack, release) * intensity;
-                    for (int c = 0; c < channels.Length; ++c) values[c] = Math.Max(values[c], profile.Weight(phone.Symbol, channels[c]) * weight);
+                    var phone = phonemes.Items[i]; if (!Speech(phone.Symbol)) continue;
+                    double lead = leads[i];
+                    double attack = lead > 0 ? Smooth((time-phone.Start+lead)/(lead*.75)) : (time >= phone.Start ? 1 : 0);
+                    double release = Smooth((phone.End+.04-time)/.06), weight = Math.Min(attack, release);
+                    totalWeight += weight;
+                    for (int c = 0; c < channels.Length; ++c) values[c] += profile.Weight(phone.Symbol, channels[c]) * weight;
+                    double gateAttack = anticipationSeconds > 0 ? Smooth((time-starts[i]+anticipationSeconds)/(anticipationSeconds*.75)) : (time >= starts[i] ? 1 : 0);
+                    speechGate = Math.Max(speechGate, Math.Min(gateAttack, Smooth((ends[i]-time)/.04)));
+                    // Prepare contact before acoustic onset and retain it throughout the consonant.
+                    // Do not force an upcoming contact more than halfway through a short preceding phone.
+                    double contact = attack * (time < phone.End ? 1 : Smooth((phone.End+.025-time)/.025));
+                    closure = Math.Max(closure, profile.Weight(phone.Symbol, "lipClose") * contact);
+                    double biteContact = profile.Weight(phone.Symbol, "lowerLipBite") * contact;
+                    bite = Math.Max(bite, biteContact);
+                    biteJaw = Math.Min(biteJaw, 1-biteContact*(1-profile.Weight(phone.Symbol, "jawOpen")));
                 }
+                for (int c = 0; c < channels.Length; ++c) values[c] = totalWeight > 0 ? values[c] / totalWeight * intensity * speechGate : 0;
+                // Bilabial contact is not weakened by neighbouring vowels or artistic intensity.
+                values[1] = Math.Max(1-speechGate, Math.Max(values[1], closure));
+                values[5] = Math.Max(values[5], Math.Min(bite, speechGate)) * (1-closure);
+                values[6] *= (1-values[1])*(1-values[14]); values[7] *= 1-values[1];
+                values[0] = Math.Min(values[0], biteJaw);
+                values[2] *= 1-values[5];
                 values[0] *= 1 - values[1]; values[2] *= 1 - values[1]; values[3] *= (1 - values[1]) * (1 - values[2]);
-                for (int c = 0; c < channels.Length; ++c) if (!result.Curves[c].Manual && !result.Curves[c].Locked) result.Curves[c].Keys.Add(new FacialKey { Time = time, Value = values[c], Interpolation = FacialInterpolation.Linear });
+                for (int c = 0; c < channels.Length; ++c) if (!result.Curves[c].Manual && !result.Curves[c].Locked) result.Curves[c].AppendSample(time,values[c]);
             }
             if (previous != null) foreach (var curve in previous.Curves)
-                if (Array.IndexOf(channels, curve.Channel) < 0) { result.Curves.Add(Copy(curve)); result.Duration = Math.Max(result.Duration, previous.Duration); }
+                if (Array.IndexOf(channels, curve.Channel) < 0 && (!curve.RigBaked || curve.Manual || curve.Locked)) { result.Curves.Add(Copy(curve)); result.Duration = Math.Max(result.Duration, previous.Duration); }
             result.Validate(); return result;
         }
+        private static bool Speech(string symbol) { return symbol != "SIL" && symbol != "UNK"; }
         private static double Smooth(double value) { value = FacialCurve.Clamp(value); return value * value * (3 - 2 * value); }
         private static FacialCurve Copy(FacialCurve source)
         {

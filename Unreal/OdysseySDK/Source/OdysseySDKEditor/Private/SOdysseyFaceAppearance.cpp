@@ -12,6 +12,13 @@
 #include "Modules/ModuleManager.h"
 #include "Engine/SkeletalMesh.h"
 #include "MetaHumanCharacter.h"
+#include "MetaHumanWardrobeItem.h"
+#include "Engine/Texture2D.h"
+#include "ImageCoreUtils.h"
+#include "ObjectTools.h"
+#include "Slate/DeferredCleanupSlateBrush.h"
+#include "Widgets/Images/SImage.h"
+#include "Widgets/Layout/SBox.h"
 namespace
 {
     FString LabelFor(const FString& Path)
@@ -21,12 +28,43 @@ namespace
         return FPackageName::ObjectPathToObjectName(Path).Replace(TEXT("_Binding"),TEXT("")).Replace(TEXT("_"),TEXT(" "));
     }
 }
+TSharedPtr<FDeferredCleanupSlateBrush> SOdysseyFaceAppearance::LoadThumbnail(const FString& Path)
+{
+    // Supplied textures and package thumbnails only: never assemble a character or groom.
+    UTexture2D* Texture=nullptr;
+    if(Path.IsEmpty())Texture=LoadObject<UTexture2D>(nullptr,TEXT("/MetaHumanCharacter/Optional/Grooms/Thumbnails/Hair/None_HairThumb.None_HairThumb"));
+    else if(Path.Contains(TEXT("/Bindings/Hair/")))
+    {
+        const FString Name=TEXT("WI_")+FPackageName::ObjectPathToObjectName(Path).Replace(TEXT("_Binding"),TEXT(""));
+        const FString Asset=TEXT("/MetaHumanCharacter/Optional/Grooms/Bindings/Hair/")+Name+TEXT(".")+Name;
+        if(auto* Item=LoadObject<UMetaHumanWardrobeItem>(nullptr,*Asset))Texture=Item->ThumbnailImage.LoadSynchronous();
+    }
+    else if(Path.Contains(TEXT("/Presets/")))
+    {
+        const FName Name=UMetaHumanCharacter::GetThumbnailPathInPackage(Path,EMetaHumanCharacterThumbnailCameraPosition::Face);
+        FThumbnailMap Images;ThumbnailTools::ConditionallyLoadThumbnailsForObjects({Name},Images);
+        if(const auto* Thumb=Images.Find(Name);Thumb&&Thumb->GetImageWidth()>0&&Thumb->GetImageHeight()>0)
+            Texture=UTexture2D::CreateTransient(Thumb->GetImageWidth(),Thumb->GetImageHeight(),FImageCoreUtils::GetPixelFormatForRawImageFormat(Thumb->GetImage().Format),NAME_None,Thumb->GetUncompressedImageData());
+    }
+    if(Texture)return FDeferredCleanupSlateBrush::CreateBrush(Texture);
+    return nullptr;
+}
+TSharedRef<SWidget> SOdysseyFaceAppearance::PreviewRow(const FString& Path)
+{
+    if(!Thumbnails.Contains(Path))Thumbnails.Add(Path,LoadThumbnail(Path));
+    auto Brush=Thumbnails.FindRef(Path);
+    TSharedRef<SWidget> Icon=Brush.IsValid()?StaticCastSharedRef<SWidget>(SNew(SImage).Image(Brush->GetSlateBrush())):StaticCastSharedRef<SWidget>(SNew(STextBlock).Text(FText::FromString(TEXT("—"))).ToolTipText(FText::FromString(TEXT("No supplied thumbnail"))));
+    return SNew(SBox).HeightOverride(40)[SNew(SHorizontalBox)
+        +SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(2,0,8,0)[SNew(SBox).WidthOverride(36).HeightOverride(36)[Icon]]
+        +SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[SNew(STextBlock).Text(FText::FromString(LabelFor(Path)))]];
+}
 TSharedRef<SWidget> SOdysseyFaceAppearance::Choice(const FString& Label,TArray<TSharedPtr<FString>>& Options,TFunction<FString()> Current,TFunction<void(const FString&)> Select)
 {
+    static const FComboBoxStyle ThumbnailStyle=FComboBoxStyle(FCoreStyle::Get().GetWidgetStyle<FComboBoxStyle>(TEXT("ComboBox"))).SetMenuRowPadding(FMargin(0));
     return SNew(SVerticalBox)
         +SVerticalBox::Slot().AutoHeight().Padding(4,4)[SNew(STextBlock).Text(FText::FromString(Label))]
-        +SVerticalBox::Slot().AutoHeight().Padding(4,0)[SNew(SComboBox<TSharedPtr<FString>>).OptionsSource(&Options)
-            .OnGenerateWidget_Lambda([](TSharedPtr<FString> Value){return SNew(STextBlock).Text(FText::FromString(LabelFor(*Value)));})
+        +SVerticalBox::Slot().AutoHeight().Padding(4,0)[SNew(SComboBox<TSharedPtr<FString>>).ComboBoxStyle(&ThumbnailStyle).OptionsSource(&Options).ContentPadding(FMargin(0)).MaxListHeight(400)
+            .OnGenerateWidget_Lambda([this](TSharedPtr<FString> Value){return PreviewRow(*Value);})
             .OnSelectionChanged_Lambda([Select](TSharedPtr<FString> Value,ESelectInfo::Type){if(Value.IsValid())Select(*Value);})
             [SNew(STextBlock).Text_Lambda([Current]{return FText::FromString(LabelFor(Current()));})]];
 }
@@ -54,7 +92,7 @@ void SOdysseyFaceAppearance::Construct(const FArguments&,TSharedRef<FOdysseyFace
     Layout->AddSlot().AutoHeight().Padding(4)[SNew(SButton).Text(FText::FromString(TEXT("Reset proportions"))).OnClicked_Lambda([Model,Changed]{Model->Dimensions=FVector::OneVector;Changed.ExecuteIfBound();return FReply::Handled();})];
     Layout->AddSlot().AutoHeight().Padding(4)[SNew(SButton).Text(FText::FromString(TEXT("Generate facial rig (Epic service)")))
         .IsEnabled_Lambda([Model]{return !Model->HasRig()&&!Model->Rigging();})
-        .ToolTipText(FText::FromString(TEXT("Sends this preset's geometry to Epic's MetaHuman rigging service. Requires Epic sign-in. The preview enables speech after the genuine rig is ready.")))
+        .ToolTipText(FText::FromString(TEXT("Sends this preset's geometry to Epic's MetaHuman rigging service. Requires Epic sign-in. Adds character-specific RigLogic and corrective shapes; compatible joints already support mapped speech.")))
         .OnClicked_Lambda([Model]{Model->RequestRig();return FReply::Handled();})];
     Layout->AddSlot().AutoHeight().Padding(4)[SNew(STextBlock).AutoWrapText(true).Text_Lambda([Model]{return FText::FromString(Model->Status);})];
     ChildSlot[Layout];

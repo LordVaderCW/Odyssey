@@ -30,7 +30,7 @@ namespace OdysseyLipSync { namespace Forms {
         auto play=gcnew Button();play->Text="Play / pause";play->AutoSize=true;play->Click+=gcnew EventHandler(this,&MetaHumanPreviewForm::Play);actions->Controls->Add(play);
         layout->Controls->Add(actions,0,4);layout->SetColumnSpan(actions,3);layout->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,40));
         status_=gcnew Label();status_->Dock=DockStyle::Fill;layout->Controls->Add(status_,0,5);layout->SetColumnSpan(status_,3);layout->RowStyles->Add(gcnew RowStyle(SizeType::Percent,100));Controls->Add(layout);
-        LoadSettings();timer_=gcnew Timer();timer_->Interval=33;timer_->Tick+=gcnew EventHandler(this,&MetaHumanPreviewForm::Tick);timer_->Start();
+        LoadSettings();timer_=gcnew Timer();timer_->Interval=16;timer_->Tick+=gcnew EventHandler(this,&MetaHumanPreviewForm::Tick);timer_->Start();
     }
     MetaHumanPreviewForm::~MetaHumanPreviewForm() {delete timer_;delete bridge_;delete process_;}
     String^ MetaHumanPreviewForm::SettingsPath() {return Path::Combine(Environment::GetFolderPath(Environment::SpecialFolder::LocalApplicationData),"OdysseyLipSync/metahuman-preview.json");}
@@ -86,6 +86,6 @@ namespace OdysseyLipSync { namespace Forms {
         auto field=safe_cast<TextBox^>(safe_cast<Button^>(sender)->Tag);auto dialog=gcnew OpenFileDialog();
         try{dialog->Filter=field==engine_?"Unreal editor|UnrealEditor.exe":"Unreal project|*.uproject";if(dialog->ShowDialog(this)==System::Windows::Forms::DialogResult::OK)field->Text=dialog->FileName;}finally{delete dialog;}
     }
-    void MetaHumanPreviewForm::Tick(Object^,EventArgs^) {try{bridge_->Send(session_);status_->Text=PreviewStatus;}catch(Exception^ error){status_->Text=error->Message;}}
+    void MetaHumanPreviewForm::Tick(Object^,EventArgs^) {timer_->Interval=session_->PreviewFramesPerSecond==30?33:16;try{bridge_->Send(session_);status_->Text=PreviewStatus;}catch(Exception^ error){status_->Text=error->Message;}}
     void MetaHumanPreviewForm::Play(Object^,EventArgs^) {try{session_->PlayPause();}catch(Exception^ error){status_->Text=error->Message;}}
 }}

@@ -7,6 +7,7 @@ class FOdysseyFacePlaybackPolicy
 public:
     FOdysseyFacePlaybackPolicy();
     ~FOdysseyFacePlaybackPolicy();
+    void SetFrameRate(int FPS);
     FOdysseyFacePlaybackPolicy(const FOdysseyFacePlaybackPolicy&)=delete;
     FOdysseyFacePlaybackPolicy& operator=(const FOdysseyFacePlaybackPolicy&)=delete;
 };

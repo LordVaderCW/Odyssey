@@ -22,6 +22,13 @@ namespace OdysseyLipSync { namespace Controls {
     private:
         Application::DocumentSession^ session_;
         int curve_, key_;
+        ListBox^ channels_;
+        ToolStripButton^ follow_;
+        bool listing_;
+        String^ animationId_;
+        void SelectChannel(Object^ sender, EventArgs^ e);
+        void FitTimeline(Object^ sender, EventArgs^ e);
+        int PlotWidth();
         bool dragging_;
         double zoom_, offset_, vertical_;
         String^ before_;

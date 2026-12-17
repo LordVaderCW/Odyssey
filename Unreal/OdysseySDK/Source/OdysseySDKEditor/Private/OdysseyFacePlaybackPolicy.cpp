@@ -2,9 +2,11 @@
 #include "OdysseyFacePlaybackPolicy.h"
 #include "Editor/EditorPerformanceSettings.h"
 #include "Editor.h"
+#include "Engine/Engine.h"
 namespace
 {
     int32 OpenPreviews=0;
+    float PreviousMaxFPS=0;
     bool PreviousThrottle=true;
     FDelegateHandle ThrottleDelegate;
 }
@@ -15,6 +17,7 @@ FOdysseyFacePlaybackPolicy::FOdysseyFacePlaybackPolicy()
     {
         auto* Settings=GetMutableDefault<UEditorPerformanceSettings>();
         PreviousThrottle=Settings->bThrottleCPUWhenNotForeground;
+        if(GEngine){PreviousMaxFPS=GEngine->GetMaxFPS();GEngine->SetMaxFPS(60);}
         // UE 5.6 also disables viewport realtime directly from this setting.
         Settings->bThrottleCPUWhenNotForeground=false;
         if(GEditor)
@@ -30,7 +33,10 @@ FOdysseyFacePlaybackPolicy::~FOdysseyFacePlaybackPolicy()
     if(--OpenPreviews==0)
     {
         GetMutableDefault<UEditorPerformanceSettings>()->bThrottleCPUWhenNotForeground=PreviousThrottle;
+        if(GEngine)GEngine->SetMaxFPS(PreviousMaxFPS);
         if(GEditor)GEditor->ShouldDisableCPUThrottlingDelegates.RemoveAll([](const UEditorEngine::FShouldDisableCPUThrottling& Delegate){return Delegate.GetHandle()==ThrottleDelegate;});
         ThrottleDelegate.Reset();
     }
 }
+
+void FOdysseyFacePlaybackPolicy::SetFrameRate(int FPS){if(GEngine&&(FPS==30||FPS==60))GEngine->SetMaxFPS(FPS);}

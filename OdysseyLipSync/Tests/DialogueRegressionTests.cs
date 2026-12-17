@@ -1,6 +1,7 @@
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 // Standalone console regression harness, never part of the Windows Forms application.
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Packaging;
 using System.Text;
@@ -26,11 +27,106 @@ internal static class DialogueRegressionTests
     {
         try
         {
-            ReadableScreenplay(); LegacyLipAndUnrealCsv(args[0], args[1]); Audio(); Script(); Phonetics(); Animation(); RigsAndExpressions(); Serialization(args[0]);
+            FrameRateDefaults(); SpeechPreparation(); MouthArticulation(); ReadableScreenplay(); LegacyLipAndUnrealCsv(args[0], args[1]); Audio(); Script(); Phonetics(); Animation(); RigsAndExpressions(); Serialization(args[0]);
             AcousticAlignmentAndWorkflow(args[0]); WordImport(args[0]); Mp3Import(args[0], args[1]); WordMatching(); WordTimedEstimates(); UpperFace(); ExternalProvider(args[0], args[1]);
             Console.WriteLine("PASS: " + assertions + " assertions"); return 0;
         }
         catch (Exception error) { Console.Error.WriteLine(error); return 1; }
+    }
+    private static void FrameRateDefaults()
+    {
+        Check(new DialogueProject().FramesPerSecond==60,"new projects sample at 60 FPS");
+        Check(new FacialAnimation().FramesPerSecond==60,"new animation resources default to 60 FPS");
+        var project=new DialogueProject();project.FramesPerSecond=30;
+        Check(DialogueProjectSerializer.Deserialize(DialogueProjectSerializer.Serialize(project)).FramesPerSecond==30,"legacy 30 FPS remains explicit and supported");
+        Check(new OdysseyLipSync.Application.ProductionManifest().FramesPerSecond==60,"production defaults to 60 FPS");
+        using(var session=new OdysseyLipSync.Application.DocumentSession())Check(session.PreviewFramesPerSecond==60,"preview defaults to 60 independently of source sampling");
+    }
+    private static void SpeechPreparation()
+    {
+        var phones=new PhonemeResource();
+        phones.Items.Add(new TimedPhoneme{Symbol="SIL",Start=0,End=.5});
+        phones.Items.Add(new TimedPhoneme{Symbol="F",Start=.5,End=.65});
+        phones.Items.Add(new TimedPhoneme{Symbol="AA",Start=.65,End=.9});
+        phones.Items.Add(new TimedPhoneme{Symbol="M",Start=.9,End=1.0});
+        phones.Items.Add(new TimedPhoneme{Symbol="SIL",Start=1.0,End=1.5});
+        foreach(int fps in new[]{24,25,30,48,50,60,120})
+        {
+            var a=FacialAnimationGenerator.Generate(phones,fps,.5,null,.08);
+            Check(a.Evaluate("lowerLipBite",.48)>.7,"F contact prepared before sound "+fps);
+            Check(a.Evaluate("lowerLipBite",.6)>.95,"F contact not diluted by vowel or intensity "+fps);
+            Check(a.Evaluate("jawOpen",.6)<=.150001,"F jaw does not retain wide vowel opening "+fps);
+            Near(a.Evaluate("lipClose",.95),1,1e-9,"M seal survives anticipation "+fps);
+            Near(a.Evaluate("jawOpen",1.1),0,1e-9,"no articulation tail in silence "+fps);
+            Near(a.Evaluate("lipClose",.3),1,1e-9,"sustained silence closed "+fps);
+            var mapped=MetaHumanFaceMap.BakePreview(a,null,CancellationToken.None);
+            Check(mapped.Evaluate("CTRL_expressions_mouthLowerLipBiteL",.48)>.7,"baked Unreal contact shares anticipation "+fps);
+        }
+        var zero=FacialAnimationGenerator.Generate(phones,120,1,null,0);
+        Near(zero.Evaluate("lowerLipBite",.48),0,1e-9,"zero preparation disables lead");
+        var longLead=FacialAnimationGenerator.Generate(phones,120,1,null,.16);
+        Check(longLead.Evaluate("lowerLipBite",.4)>.1,"configurable longer preparation");
+        Check(phones.Items[1].Start==.5 && phones.Items[1].End==.65,"acoustic timings immutable");
+        var restored=PerformanceResourceSerializer.ReadAnimation(PerformanceResourceSerializer.WriteAnimation(longLead));
+        Near(restored.AnticipationSeconds,.16,0,"baked anticipation metadata round trip");
+        Check(restored.ArticulationVersion==FacialAnimationGenerator.CurrentVersion,"generator revision round trip");
+        Reject(delegate{FacialAnimationGenerator.Generate(phones,30,1,null,Double.NaN);},"invalid preparation rejected");
+        Reject(delegate{FacialAnimationGenerator.Generate(phones,30,1,null,.3);},"excessive preparation rejected");
+        var shortPhones=new PhonemeResource();
+        shortPhones.Items.Add(new TimedPhoneme{Symbol="AA",Start=.2,End=.24});
+        shortPhones.Items.Add(new TimedPhoneme{Symbol="M",Start=.24,End=.28});
+        var shortClip=FacialAnimationGenerator.Generate(shortPhones,120,1,null,.2);
+        Check(shortClip.Evaluate("jawOpen",.21)>.3,"short vowel not preempted by following closure");
+    }
+    private static void MouthArticulation()
+    {
+        using(var bitmap=new System.Drawing.Bitmap(320,420)) using(var g=System.Drawing.Graphics.FromImage(bitmap))
+        {
+            g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            OdysseyLipSync.Rendering.MouthWireTopology.Draw(g,MetaHumanFaceMap.EvaluatePreview(null,0,null,null),160,200,300);
+            Check(true,"neutral topology paints without overflow");
+        }
+        var phones=new PhonemeResource();
+        phones.Items.Add(new TimedPhoneme{Symbol="AA",Start=.2,End=.5});
+        phones.Items.Add(new TimedPhoneme{Symbol="M",Start=.5,End=.7});
+        phones.Items.Add(new TimedPhoneme{Symbol="SIL",Start=.7,End=1.2});
+        phones.Items.Add(new TimedPhoneme{Symbol="UW",Start=1.2,End=1.5});
+        phones.Items.Add(new TimedPhoneme{Symbol="F",Start=1.5,End=1.7});
+        foreach(int fps in new[]{24,25,30,48,50,60,120})
+        {
+            var a=FacialAnimationGenerator.Generate(phones,fps,.7,null);
+            foreach(double time in new[]{0.0,.05,.8,1.0,1.05,a.Duration}) {Near(a.Evaluate("jawOpen",time),0,1e-9,"silence jaw "+fps);Near(a.Evaluate("lipClose",time),1,1e-9,"silence seal "+fps);}
+            Near(a.Evaluate("lipClose",.6),1,1e-9,"bilabial seal independent of intensity");
+            Check(a.Evaluate("upperLipRollIn",.6)>0 && a.Evaluate("lowerLipRollIn",.6)>0 && a.Evaluate("lipPress",.6)>0,"bilabial surface articulation");
+            Check(a.Evaluate("upperLipDown",.6)>0 && a.Evaluate("upperLipDown",1.35)>0,"upper lip lowers for contact and rounded phonemes");
+            Near(a.Evaluate("upperLipDown",1),0,1e-9,"upper lip lowering releases in silence");
+            Check(a.Evaluate("lipPurse",1.35)>0,"rounded protrusion");Check(a.Evaluate("lowerLipBite",1.6)>.4,"labiodental contact");
+            var fds=MetaHumanFaceMap.EvaluatePreview(a,.6,null,null);
+            Check(fds["CTRL_expressions_mouthUpperLipRollInL"]>0,"new channels reach native FDS");
+            var upper=OdysseyLipSync.Rendering.MouthWireTopology.Lip(fds,true);var lower=OdysseyLipSync.Rendering.MouthWireTopology.Lip(fds,false);
+            Check(upper.Length==100,"lip ribbon topology");for(int i=0;i<25;++i)Near(upper[i].Y,lower[i].Y,1e-6,"closed lip seam");
+            fds=MetaHumanFaceMap.EvaluatePreview(a,.35,null,null);upper=OdysseyLipSync.Rendering.MouthWireTopology.Lip(fds,true);lower=OdysseyLipSync.Rendering.MouthWireTopology.Lip(fds,false);Check(lower[12].Y-upper[12].Y>.02,"open topology aperture");
+            float before=upper[12].Y;fds["CTRL_expressions_mouthUpperLipTowardsTeethL"]=1;fds["CTRL_expressions_mouthUpperLipTowardsTeethR"]=1;
+            upper=OdysseyLipSync.Rendering.MouthWireTopology.Lip(fds,true);Check(upper[12].Y>before,"upper lip down moves contour instead of only thinning");Check(upper[12].Y<=lower[12].Y,"upper lip cannot cross lower contour");
+            var down=a.Curves.Find(delegate(FacialCurve c){return c.Channel=="upperLipDown";});down.Manual=true;down.Keys.Clear();down.Keys.Add(new FacialKey{Time=0,Value=.77});
+            Near(FacialAnimationGenerator.Generate(phones,fps,.7,a).Evaluate("upperLipDown",.6),.77,1e-9,"authored upper lip track preserved");
+            a.Curves.Add(new FacialCurve{Channel="CTRL_expressions_jawOpen",RigBaked=true});
+            var updated=FacialAnimationGenerator.Generate(phones,fps,.7,a);Check(!updated.Curves.Exists(delegate(FacialCurve c){return c.RigBaked;}),"stale bake removed before regeneration");
+            a.Curves[a.Curves.Count-1].Locked=true;updated=FacialAnimationGenerator.Generate(phones,fps,.7,a);Check(updated.Curves.Exists(delegate(FacialCurve c){return c.Locked;}),"locked FDS retained");
+        }
+        using(var session=new OdysseyLipSync.Application.DocumentSession())
+        {
+            session.AddLine();session.SelectedLine.Phonemes=phones;session.SelectedLine.Animation=FacialAnimationGenerator.Generate(phones,30,1,null);
+            phones.Items[0].Word="a";phones.Items[1].Word="man";
+            session.SetAudio(new PcmAudio(8000,1,new float[16000]));session.Seek(.49);
+            var transition=OdysseyLipSync.Unreal.FacePreviewBridge.Transition(session);Check(transition!=null&&(bool)transition["Word"],"word boundary sent to Unreal");
+            var jaw=session.Animation.Curves.Find(delegate(FacialCurve c){return c.Channel=="jawOpen";});jaw.Locked=true;
+            transition=OdysseyLipSync.Unreal.FacePreviewBridge.Transition(session);Check(!((Dictionary<string,double>)transition["From"]).ContainsKey("CTRL_expressions_jawOpen"),"locked source excluded from native smoothing");
+            session.Seek(1);Check(OdysseyLipSync.Unreal.FacePreviewBridge.Transition(session)==null,"no blend across silence");session.Seek(.49);Check(OdysseyLipSync.Unreal.FacePreviewBridge.Transition(session)!=null,"backward scrub restores deterministic transition");
+            var report=new DialogueAudioMatchReport();report.Matches.Add(new DialogueAudioMatch{Character="MEETRA",Text="Hello.",Start=.2,End=.5});report.Matches.Add(new DialogueAudioMatch{Character="ATTON",Text="Yes.",Start=.5,End=.8});
+            session.SetAudio(new PcmAudio(8000,1,new float[8000]));session.SetMatches(report);
+            session.Seek(.3);Check(session.Subtitle=="MEETRA: Hello.","matched subtitle");session.Seek(.5);Check(session.Subtitle=="ATTON: Yes.","half-open speaker boundary");session.Seek(.9);Check(session.Subtitle=="","gap clears subtitle");session.Seek(.3);Check(session.Subtitle=="MEETRA: Hello.","backward subtitle scrub");session.SetAudio(new PcmAudio(8000,1,new float[8000]));Check(session.Subtitle=="","changing audio clears stale subtitles");
+        }
     }
     private static void ReadableScreenplay()
     {
@@ -71,8 +167,8 @@ internal static class DialogueRegressionTests
         var culture=Thread.CurrentThread.CurrentCulture; string csv;
         try { Thread.CurrentThread.CurrentCulture=new System.Globalization.CultureInfo("fr-FR"); csv=Odyssey.Classes.Systems.Dialogue.Export.UnrealCurveTableExporter.Write(baked,CancellationToken.None); }
         finally { Thread.CurrentThread.CurrentCulture=culture; }
-        Check(csv.StartsWith("Name,0,0.033333"),"standard CurveTable seconds and invariant culture"); Check(csv.Contains("CTRL_expressions_jawOpen,"),"FDS names exported");
-        string[] rows=csv.Trim().Split('\n');Check(rows.Length==41,"forty control rows plus header");foreach(string row in rows)Check(row.Trim().Split(',').Length==rows[0].Trim().Split(',').Length,"rectangular curve CSV");
+        Check(csv.StartsWith("Name,0,0.016666"),"standard CurveTable seconds and invariant culture"); Check(csv.Contains("CTRL_expressions_jawOpen,"),"FDS names exported");
+        string[] rows=csv.Trim().Split('\n');Check(rows.Length==61,"sixty control rows plus header");foreach(string row in rows)Check(row.Trim().Split(',').Length==rows[0].Trim().Split(',').Length,"rectangular curve CSV");
         File.WriteAllText(Path.Combine(root,"curves.csv"),csv);
         string oldProject=Path.Combine(root,"legacy-project.odlg"); DialogueProjectSerializer.Save(new DialogueProject(),oldProject);
         using(var session=new OdysseyLipSync.Application.DocumentSession()) { session.Open(oldProject); session.Save(oldProject); Check(session.FilePath.EndsWith(".json") && File.Exists(oldProject),"saving a legacy editor project uses JSON and retains the old original"); }
@@ -91,7 +187,7 @@ internal static class DialogueRegressionTests
         string audio=Path.Combine(root,"old.wav");File.WriteAllBytes(audio,new PcmAudio(8000,1,new float[2000]).ToWave()); model.AddAudio(new[]{audio},CancellationToken.None);
         var clip=model.Manifest.Clips[0];Check(File.Exists(model.ClipPath(clip,"source.lip")),"same-stem legacy LIP auto association");
         model.Generate(clip,CancellationToken.None,delegate(string status){});var project=DialogueProjectSerializer.Load(model.ClipPath(clip,"recording.json"));
-        Check(project.Lines[0].Phonemes==null && project.Lines[0].Animation.Curves.Count==46,"legacy bypasses recognition without fabricated phones");
+        Check(project.Lines[0].Phonemes==null && project.Lines[0].Animation.Curves.Count==66,"legacy bypasses recognition without fabricated phones");
         Check(File.Exists(model.ClipPath(clip,"curves.csv")) && File.Exists(model.ClipPath(clip,"unreal-audio.wav")),"standard Unreal exports created");
         Check(Directory.GetFiles(production,"*.olwf",SearchOption.AllDirectories).Length==0 && Directory.GetFiles(production,"*.odlg",SearchOption.AllDirectories).Length==0,"no proprietary extensions emitted");
         File.Move(Path.Combine(production,"production.json"),Path.Combine(production,"production.olwf"));File.Move(model.ClipPath(clip,"recording.json"),model.ClipPath(clip,"recording.odlg"));
@@ -112,7 +208,7 @@ internal static class DialogueRegressionTests
         {
             var source=FacialAnimationGenerator.Generate(phones,fps,1,null);
             var baked=MetaHumanFaceMap.BakePreview(source,null,CancellationToken.None);
-            Check(baked.Curves.Count==40 && baked.Format=="ofac","complete MetaHuman bake "+fps);
+            Check(baked.Curves.Count==60 && baked.Format=="ofac","complete MetaHuman bake "+fps);
             for(int frame=0;frame<=Math.Ceiling(source.Duration*fps);++frame)
             {
                 double time=Math.Min(source.Duration,(double)frame/fps);
@@ -153,8 +249,30 @@ internal static class DialogueRegressionTests
         File.WriteAllText(model.ClipPath(clip,"alignment.json"),json);
         model.Generate(clip,CancellationToken.None,delegate(string status){});
         var project=DialogueProjectSerializer.Load(model.ClipPath(clip,"recording.json"));Check(!project.Lines[0].Phonemes.Estimated,"workflow does not substitute estimated phones");
-        Check(project.Lines[0].Animation.Curves.Count==46 && File.Exists(model.ClipPath(clip,"animation.json")),"workflow creates editor channels and precomputed MetaHuman resource");
+        Check(project.Lines[0].Animation.Curves.Count==75 && File.Exists(model.ClipPath(clip,"animation.json")),"workflow creates editor channels and precomputed MetaHuman resource");
         string saved=File.ReadAllText(model.ClipPath(clip,"recording.json"));model.Generate(clip,CancellationToken.None,delegate(string status){});Check(File.ReadAllText(model.ClipPath(clip,"recording.json"))==saved,"completed/manual results never silently regenerated");
+        var authored=project.Lines[0].Animation.Curves.Find(delegate(FacialCurve c){return c.Channel=="upperLipDown";});
+        authored.Manual=true;authored.Keys.Clear();authored.Keys.Add(new FacialKey{Time=0,Value=.37});
+        DialogueProjectSerializer.Save(project,model.ClipPath(clip,"recording.json"));
+        model.Manifest.AnticipationSeconds=.12;model.Save();
+        model=OdysseyLipSync.Application.ProductionWorkflow.Open(Path.Combine(root,"production.json"));
+        Near(model.Manifest.AnticipationSeconds,.12,0,"workspace timing persistence");
+        model.Generate(clip,CancellationToken.None,delegate(string status){});
+        project=DialogueProjectSerializer.Load(model.ClipPath(clip,"recording.json"));
+        Near(project.Lines[0].Animation.AnticipationSeconds,.12,0,"changed preparation regenerates cached animation");
+        Near(project.Lines[0].Animation.Evaluate("upperLipDown",.1),.37,1e-9,"timing regeneration preserves authored track");
+        Check(Directory.GetFiles(model.ClipPath(clip,"History"),"recording.json",SearchOption.AllDirectories).Length==1,"timing regeneration backs up old project");
+        saved=File.ReadAllText(model.ClipPath(clip,"recording.json"));model.Generate(clip,CancellationToken.None,delegate(string status){});
+        Check(File.ReadAllText(model.ClipPath(clip,"recording.json"))==saved,"unchanged preparation does not regenerate twice");
+        Check(project.FramesPerSecond==60 && project.Lines[0].Animation.FramesPerSecond==60,"workflow generates at default 60 FPS");
+        model.Manifest.FramesPerSecond=30;model.Save();model.Generate(clip,CancellationToken.None,delegate(string status){});
+        project=DialogueProjectSerializer.Load(model.ClipPath(clip,"recording.json"));
+        Check(project.FramesPerSecond==30 && project.Lines[0].Animation.FramesPerSecond==30,"explicit legacy fallback regenerates at 30 FPS");
+        Near(project.Lines[0].Animation.Evaluate("upperLipDown",.1),.37,1e-9,"rate regeneration preserves authored curve");
+        model.Manifest.FramesPerSecond=60;model.Save();
+        string oldManifest=File.ReadAllText(Path.Combine(root,"production.json")).Replace("\"AnticipationSeconds\":0.12,","");
+        File.WriteAllText(Path.Combine(root,"old-production.json"),oldManifest);
+        Near(OdysseyLipSync.Application.ProductionWorkflow.Open(Path.Combine(root,"old-production.json")).Manifest.AnticipationSeconds,.08,0,"older workspace defaults to 80ms");
         Reject(delegate{model.SaveTranscript(clip,aligned.Words);},"completed alignment protects transcript from stale edits");
         Check(DialogueProjectSerializer.Load(Path.Combine(root,"screenplay.json")).Lines[0].Id==originalId,"source screenplay identifiers preserved");
         model.Manifest.Clips[0].AudioFile="../outside.wav";Reject(model.Save,"manifest rejects unsafe audio paths");
@@ -171,7 +289,7 @@ internal static class DialogueRegressionTests
         profile.Bones[0].Controls.Add("missing");Reject(profile.Validate,"dangling bone control rejected");
         var animation=new FacialAnimation{Duration=10};var jaw=new FacialCurve{Channel="jawOpen",Manual=true};jaw.Keys.Add(new FacialKey{Time=0,Value=.7});animation.Curves.Add(jaw);
         var previewRig=MetaHumanFaceMap.CreatePreviewProfile();previewRig.Validate();
-        Check(previewRig.Bindings.Count==40,"MetaHuman speech and upper-face preview profile");
+        Check(previewRig.Bindings.Count==60,"MetaHuman speech and upper-face preview profile");
         var preview=MetaHumanFaceMap.EvaluatePreview(animation,0,null,null);Near(preview["CTRL_expressions_jawOpen"],.7,1e-9,"speech enters real FDS jaw input");
         var close=new FacialCurve{Channel="lipClose"};close.Keys.Add(new FacialKey{Time=0,Value=.8});animation.Curves.Add(close);
         preview=MetaHumanFaceMap.EvaluatePreview(animation,0,null,null);
@@ -508,7 +626,7 @@ internal static class DialogueRegressionTests
         var phones=new PhonemeResource();phones.Items.Add(new TimedPhoneme {Symbol="AA",Start=0.1,End=0.4});phones.Items.Add(new TimedPhoneme {Symbol="P",Start=0.4,End=0.6});
         foreach(int fps in new[]{24,25,30,48,50,60,120})
         {
-            var animation=FacialAnimationGenerator.Generate(phones,fps,1,null);animation.Validate();Check(animation.Curves.Count==6,"generated channels "+fps);
+            var animation=FacialAnimationGenerator.Generate(phones,fps,1,null);animation.Validate();Check(animation.Curves.Count==15,"generated channels "+fps);
             Check(animation.Evaluate("jawOpen",0.25)>0.5,"open vowel");Check(animation.Evaluate("lipClose",0.5)>0.95,"bilabial closure");Check(animation.Evaluate("jawOpen",0.5)<0.01,"closure constrains jaw");
             Near(animation.Evaluate("jawOpen",animation.Duration),0,0.00001,"neutral tail");
         }

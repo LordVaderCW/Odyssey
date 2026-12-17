@@ -4,6 +4,7 @@ using namespace Odyssey::Classes::Systems::Dialogue::Serialization;
 namespace OdysseyLipSync { namespace Application {
     DocumentSession::DocumentSession()
     {
+        PreviewFramesPerSecond=60;
         undo_ = gcnew List<String^>(); redo_ = gcnew List<String^>();
         player_ = gcnew WindowsAudioPlaybackBackend(); clock_ = gcnew System::Diagnostics::Stopwatch();
         NewProject();
@@ -27,13 +28,13 @@ namespace OdysseyLipSync { namespace Application {
     }
     void DocumentSession::NewProject()
     {
-        Stop(); audio_ = nullptr; project_ = gcnew DialogueProject(); path_ = ""; SelectedIndex = -1;
+        Stop(); audio_ = nullptr; matches_=nullptr; project_ = gcnew DialogueProject(); path_ = ""; SelectedIndex = -1;
         undo_->Clear(); redo_->Clear(); baseline_ = Snapshot(); Notify();
     }
     void DocumentSession::Open(String^ path)
     {
         DialogueProject^ next = DialogueProjectSerializer::Load(path); // Validate before replacing the live document.
-        Stop(); audio_ = nullptr; project_ = next; path_ = Path::GetFullPath(path); SelectedIndex = -1;
+        Stop(); audio_ = nullptr; matches_=nullptr; project_ = next; path_ = Path::GetFullPath(path); SelectedIndex = -1;
         undo_->Clear(); redo_->Clear(); baseline_ = Snapshot(); Notify();
     }
     void DocumentSession::Save(String^ path)
@@ -82,7 +83,7 @@ namespace OdysseyLipSync { namespace Application {
         for each (DialogueLine^ line in project_->Lines) if (line->Branches->Contains(id)) throw gcnew InvalidOperationException("Remove branches targeting this line before deleting it.");
         Remember(Snapshot()); project_->Lines->RemoveAt(SelectedIndex); SelectedIndex = -1; Notify();
     }
-    void DocumentSession::SelectLine(int index) { if (index == SelectedIndex) return; Stop(); audio_ = nullptr; SelectedIndex = index; Notify(); }
+    void DocumentSession::SelectLine(int index) { if (index == SelectedIndex) return; Stop(); audio_ = nullptr; matches_=nullptr; SelectedIndex = index; Notify(); }
     void DocumentSession::CommitProperties(String^ before)
     {
         try { DialogueProjectSerializer::Validate(project_); } catch (Exception^) { Restore(before); throw; }
@@ -92,10 +93,25 @@ namespace OdysseyLipSync { namespace Application {
     {
         auto next = DialogueProjectSerializer::Deserialize(snapshot); Remember(Snapshot()); project_ = next; Notify();
     }
-    void DocumentSession::Restore(String^ snapshot) { Stop(); audio_ = nullptr; project_ = DialogueProjectSerializer::Deserialize(snapshot); if (SelectedIndex >= project_->Lines->Count) SelectedIndex = -1; Notify(); }
+    void DocumentSession::Restore(String^ snapshot) { Stop(); audio_ = nullptr; matches_=nullptr; project_ = DialogueProjectSerializer::Deserialize(snapshot); if (SelectedIndex >= project_->Lines->Count) SelectedIndex = -1; Notify(); }
     void DocumentSession::Undo() { if (!CanUndo) return; String^ next = undo_[undo_->Count - 1]; redo_->Add(Snapshot()); undo_->RemoveAt(undo_->Count - 1); Restore(next); }
     void DocumentSession::Redo() { if (!CanRedo) return; String^ next = redo_[redo_->Count - 1]; undo_->Add(Snapshot()); redo_->RemoveAt(redo_->Count - 1); Restore(next); }
-    void DocumentSession::SetAudio(PcmAudio^ audio) { Stop(); audio_ = audio; Notify(); }
+    void DocumentSession::SetAudio(PcmAudio^ audio) { Stop(); matches_=nullptr; audio_ = audio; Notify(); }
+    void DocumentSession::SetMatches(Odyssey::Classes::Systems::Dialogue::Alignment::DialogueAudioMatchReport^ report) { matches_=report; }
+    String^ DocumentSession::Subtitle::get()
+    {
+        if(audio_==nullptr || matches_==nullptr)return "";
+        for each(auto match in matches_->Matches) if(position_>=match->Start && position_<match->End)
+            return match->Character+": "+match->Text+(match->NeedsReview?" [timing needs review]":"");
+          return "";
+    }
+    int DocumentSession::RecognizedWordIndex(double seconds)
+    {
+        if(audio_==nullptr||matches_==nullptr||matches_->Recognition==nullptr)return -1;
+        auto words=matches_->Recognition->Words;int lo=0,hi=words->Count;
+        while(lo<hi){int mid=lo+(hi-lo)/2;if(words[mid]->Start<=seconds)lo=mid+1;else hi=mid;}
+        int index=lo-1;return index>=0&&seconds<words[index]->End?index:-1;
+    }
     void DocumentSession::AssociateAudio(String^ path)
     {
         if (SelectedLine == nullptr || path_->Length == 0) throw gcnew InvalidOperationException("Save the project and select a dialogue line first.");

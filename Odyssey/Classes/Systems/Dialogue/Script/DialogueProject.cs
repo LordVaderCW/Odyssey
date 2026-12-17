@@ -77,7 +77,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Script
         public DialogueProject()
         {
             Format = "odlg"; Version = 1; Id = Guid.NewGuid().ToString("D");
-            Name = "Untitled"; Screenplay = ""; Lines = new List<DialogueLine>(); FramesPerSecond = 30; WordsPerMinute = 150;
+            Name = "Untitled"; Screenplay = ""; Lines = new List<DialogueLine>(); FramesPerSecond = 60; WordsPerMinute = 150; AnticipationSeconds = .08;
         }
         /// <summary>Resource discriminator.</summary>
         [ReadOnly(true)] public string Format { get; set; }
@@ -95,6 +95,9 @@ namespace Odyssey.Classes.Systems.Dialogue.Script
         public int FramesPerSecond { get; set; }
         /// <summary>Estimated script speaking rate from 40 to 400 words per minute.</summary>
         public double WordsPerMinute { get; set; }
+        /// <summary>Articulation preparation in seconds, from zero to 0.2; does not move audio or aligned word timings.</summary>
+        [DisplayName("Speech preparation (seconds)"), Description("Zero to 0.2 seconds. Regenerate animation after changing; audio and aligned timestamps stay unchanged.")]
+        public double AnticipationSeconds { get; set; }
         /// <summary>Optional reusable character rig calibration.</summary>
         [Browsable(false)] public Characters.FacialRigProfile Rig { get; set; }
     }

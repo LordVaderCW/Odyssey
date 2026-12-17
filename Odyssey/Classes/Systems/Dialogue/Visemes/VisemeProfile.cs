@@ -35,7 +35,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Visemes
                 foreach (var weight in pose.Value) if (String.IsNullOrEmpty(weight.Key) || Double.IsNaN(weight.Value) || weight.Value < 0 || weight.Value > 1) throw new FormatException("Invalid viseme weight.");
             }
         }
-        /// <summary>Returns an independent basic English ARPABET profile for six articulation channels.</summary>
+        /// <summary>Returns an independent basic English ARPABET profile with independent lip surfaces and corners.</summary>
         public static VisemeProfile CreateEnglish()
         {
             var result = new VisemeProfile { Name = "English basic articulation" };
@@ -47,7 +47,24 @@ namespace Odyssey.Classes.Systems.Dialogue.Visemes
             Add(result,"Open","AA AE AH AO AW AY EH ER OY",0.85,0,0.1,0.2,0,0);
             Add(result,"Tongue","T D N L TH DH",0.25,0,0,0.15,0.8,0);
             Add(result,"Consonant","CH DH G HH JH K NG S SH Z ZH",0.2,0,0,0.2,0,0);
-            result.Phonemes["DH"] = "Tongue"; return result;
+            result.Phonemes["DH"] = "Tongue";
+            Detail(result,"Closed",0,0,.22,.28,.65,0,0,0);
+            Detail(result,"Bite",.12,0,0,.35,.1,0,0,0);
+            Detail(result,"Round",.05,.08,0,0,0,.55,0,0);
+            Detail(result,"Wide",.15,.12,0,0,0,0,.25,0);
+            Detail(result,"Open",.2,.3,0,0,0,.05,.05,0);
+            Detail(result,"Tongue",.1,.08,0,0,0,0,.05,0);
+            Detail(result,"Consonant",.08,.07,0,0,0,0,.08,0);
+            // Upper lip lowering is independent of rolling/thinning the lip surface.
+            result.Poses["Closed"]["upperLipDown"] = .4;
+            result.Poses["Round"]["upperLipDown"] = .3;
+            result.Poses["Consonant"]["upperLipDown"] = .12;
+            return result;
+        }
+        private static void Detail(VisemeProfile profile, string pose, params double[] weights)
+        {
+            string[] channels = { "upperLipRaise", "lowerLipDepress", "upperLipRollIn", "lowerLipRollIn", "lipPress", "lipPurse", "mouthCornerPull", "mouthCornerDepress" };
+            for (int i=0;i<channels.Length;++i) profile.Poses[pose][channels[i]]=weights[i];
         }
         private static void Add(VisemeProfile profile,string name,string phones,params double[] weights)
         {

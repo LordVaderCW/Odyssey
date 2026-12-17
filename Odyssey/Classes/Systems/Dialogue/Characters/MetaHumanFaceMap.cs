@@ -43,16 +43,14 @@ namespace Odyssey.Classes.Systems.Dialogue.Characters
                 {
                     FacialCurve curve;
                     if (!channels.TryGetValue(value.Key, out curve)) { curve = new FacialCurve { Channel = value.Key, RigBaked = true }; channels.Add(value.Key, curve); result.Curves.Add(curve); }
-                    int count = curve.Keys.Count;
-                    if (count >= 2 && curve.Keys[count-1].Value == value.Value && curve.Keys[count-2].Value == value.Value) curve.Keys.RemoveAt(count-1);
-                    curve.Keys.Add(new FacialKey { Time = time, Value = value.Value, Interpolation = FacialInterpolation.Linear });
+                    curve.AppendSample(time,value.Value);
                 }
             }
             result.Validate(); return result;
         }
         /// <summary>Control stems, each with an independent character-left and character-right component.</summary>
         public static string[] ControlStems { get { return new[] { "browRaiseIn", "browRaiseOuter", "browDown", "browLateral", "eyeBlink", "eyeWiden", "eyeSquintInner", "eyeCheekRaise", "eyeRelax", "eyeLookUp", "eyeLookDown", "eyeLookLeft", "eyeLookRight" }; } }
-        /// <summary>Builds editable initial FDS mappings for the six articulation channels and upper face. Speech scales are artistic defaults, not character calibration.</summary>
+        /// <summary>Builds editable initial FDS mappings for independent mouth articulation and upper face. Speech scales are artistic defaults, not character calibration.</summary>
         public static FacialRigProfile CreatePreviewProfile()
         {
             var profile = CreateProfile(); profile.Name = "MetaHuman UE 5.6.1 — speech and upper-face preview";
@@ -60,10 +58,15 @@ namespace Odyssey.Classes.Systems.Dialogue.Characters
             profile.Bindings.Add(new FacialRigBinding { Source = "tongueUp", Target = "CTRL_expressions_tongueUp" });
             foreach (string side in new[] { "L", "R" })
             {
+                profile.Bindings.Add(new FacialRigBinding { Source = "upperLipDown", Target = "CTRL_expressions_mouthUpperLipTowardsTeeth" + side });
+                string[] sources = { "upperLipRaise", "lowerLipDepress", "upperLipRollIn", "lowerLipRollIn", "lipPress", "mouthCornerPull", "mouthCornerDepress" };
+                string[] targets = { "mouthUpperLipRaise", "mouthLowerLipDepress", "mouthUpperLipRollIn", "mouthLowerLipRollIn", "mouthLipsPress", "mouthCornerPull", "mouthCornerDepress" };
+                for (int i=0;i<sources.Length;++i) profile.Bindings.Add(new FacialRigBinding { Source=sources[i], Target="CTRL_expressions_"+targets[i]+side });
                 profile.Bindings.Add(new FacialRigBinding { Source = "lipStretch", Target = "CTRL_expressions_mouthStretch" + side });
                 profile.Bindings.Add(new FacialRigBinding { Source = "lowerLipBite", Target = "CTRL_expressions_mouthLowerLipBite" + side });
                 foreach (string region in new[] { "D", "U" })
                 {
+                    profile.Bindings.Add(new FacialRigBinding { Source = "lipPurse", Target = "CTRL_expressions_mouthLipsPurse" + region + side });
                     profile.Bindings.Add(new FacialRigBinding { Source = "lipClose", Target = "CTRL_expressions_mouthLipsTogether" + region + side });
                     profile.Bindings.Add(new FacialRigBinding { Source = "lipRound", Target = "CTRL_expressions_mouthFunnel" + region + side });
                 }

@@ -49,7 +49,7 @@ public:
                 if(Tab.IsValid())
                 {
                     FGlobalTabmanager::Get()->DrawAttention(Tab.ToSharedRef());
-                    if(auto Window=Tab->GetParentWindow()){Window->Restore();Window->BringToFront(true);}
+                    if(auto Window=Tab->GetParentWindow()){if(Window->IsWindowMinimized())Window->Restore();Window->BringToFront(true);}
                 }
             };
             const bool Requested=OdysseyFacePreviewRequest::Consume(FrameFile,Open);

@@ -13,6 +13,9 @@ class UOdysseyFaceAnimInstance : public UAnimInstance
 public:
     /** Game-thread inputs; copied into the animation proxy before evaluation. */
     TMap<FName, float> Controls;
+    /** Local transforms on a DNA-less MetaHuman-compatible target, keyed by mesh bone. */
+    TMap<int32,FTransform> MappedPose;
+    bool UseMappedPose=false;
     /** Independently weighted skeletal layer, applied after RigLogic. */
     TMap<FName,FOdysseyHeadMotionDelta> HeadMotion;
     float HeadMotionWeight=0;

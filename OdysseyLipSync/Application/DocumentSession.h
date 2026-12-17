@@ -12,6 +12,7 @@ namespace OdysseyLipSync { namespace Application {
     {
     public:
         DocumentSession();
+        property int PreviewFramesPerSecond;
         ~DocumentSession();
         property DialogueProject^ Project { DialogueProject^ get() { return project_; } }
         property String^ FilePath { String^ get() { return path_; } }
@@ -43,6 +44,12 @@ namespace OdysseyLipSync { namespace Application {
         void Undo();
         void Redo();
         void SetAudio(PcmAudio^ audio);
+        /// <summary>Recording-bound, half-open matched dialogue captions. Cleared when audio changes.</summary>
+        void SetMatches(Odyssey::Classes::Systems::Dialogue::Alignment::DialogueAudioMatchReport^ report);
+        property String^ Subtitle { String^ get(); }
+        /// <summary>Index of the observed word at a recording time, or -1 when unavailable.</summary>
+        int RecognizedWordIndex(double seconds);
+
         void AssociateAudio(String^ path);
         void Seek(double seconds);
         void PlayPause();
@@ -59,6 +66,7 @@ namespace OdysseyLipSync { namespace Application {
         List<String^>^ undo_;
         List<String^>^ redo_;
         PcmAudio^ audio_;
+        Odyssey::Classes::Systems::Dialogue::Alignment::DialogueAudioMatchReport^ matches_;
         WindowsAudioPlaybackBackend^ player_;
         System::Diagnostics::Stopwatch^ clock_;
         double position_, startPosition_;

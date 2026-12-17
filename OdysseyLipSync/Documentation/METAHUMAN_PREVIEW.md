@@ -85,8 +85,10 @@ saved in `%LOCALAPPDATA%/OdysseyLipSync/metahuman-preview.json`.
 
 The selected head is `/MetaHumanCharacter/Face/SKM_Face.SKM_Face`. The host
 duplicates it transiently and, if necessary, attaches its installed matching
-`Face/IdentityTemplate/SKM_Face.dna`. Other meshes must carry their own usable
-DNA. The adapter never substitutes template DNA onto an unrelated character.
+`Face/IdentityTemplate/SKM_Face.dna`. Other meshes use their own usable DNA when
+available. DNA-less MetaHuman-compatible faces receive reference-relative joint
+motion from a separate template driver. The adapter never attaches template DNA
+to the selected character.
 Neither the original asset nor its DNA is saved or modified.
 
 Open a saved recording and launch the head through application commands:
@@ -354,9 +356,17 @@ not anatomical vertex sculpting, a changed DNA rig, or an exported custom head.
 Save setup persists native asset paths and dimensions in the dedicated host's
 Saved/Config/OdysseyFaceAppearance.json. It does not modify dialogue animation.
 
-The installed Ada, Aoi and Bruce character presets were checked: they contain
-editable face geometry but no facial DNA. These presets are therefore explicitly
-labelled appearance-only until rigged. The template remains speech-capable.
+Installed character presets can contain editable face geometry without facial
+DNA. They remain speech-capable through mapped MetaHuman joints: the installed
+template evaluates incoming controls, then transfers facial bone motion relative
+to neutral onto the selected head's own reference pose. This also supports custom
+meshes with the compatible MetaHuman facial hierarchy. The header identifies the
+mapped mode; character-specific corrective morphs require the character's own DNA.
+An incompatible mesh is rejected with an explanation while the existing animated
+head and dialogue connection remain active. A custom arbitrary skeleton requires
+a facial rig or compatible mapping; its name alone does not establish compatibility.
+Switching heads preserves speech time, subtitles, expression/head layers, weights,
+speech blending, cameras and scene settings, and reapplies the latest speech pose.
 Generate facial rig (Epic service) invokes UE's native AutoRigFace workflow and
 requires Epic authentication/service access. It is a user-triggered network
 operation and was not exercised during local validation. The temporary generated
@@ -368,9 +378,10 @@ The local command interface also accepts `<frame>.appearance.json` with Version 
 native Head/Hair/Skin object paths and Width/Depth/Height scale numbers. It rejects
 invalid object paths, unsupported versions, nonnumeric/out-of-range dimensions and
 files larger than 16 KiB. Status reports the selected native assets, Rigged,
-HairReady, ReadyForPlayback and AppearanceStatus. The interface never triggers cloud rigging.
+HairReady, ReadyForPlayback, MappedSpeech, MappedBones, SpeechDriver and
+AppearanceStatus. The interface never triggers cloud rigging.
 
-Guided automatic audio playback waits for ReadyForPlayback: a genuine facial rig
+Guided automatic audio playback waits for ReadyForPlayback: a native or mapped speech driver
 and, when selected, a prepared groom. Initial native asset preparation can take
 several minutes; the connection wait allows ten minutes and displays elapsed
 startup/appearance progress in the guided workspace. Unreal's loading splash is
@@ -424,3 +435,102 @@ when the preview tab is closed, recreates or activates the tab, restores its
 window if minimized, and brings it forward. Repeated clicks reuse the existing
 editor process. Malformed, unsupported or oversized requests are consumed without
 opening a tab. An exited editor is reported immediately and can be relaunched.
+
+## Matched-line subtitles
+
+Version-one face frames may include an optional Subtitle string, limited to 8192
+characters. Older senders omit it and clear any previous caption. Native parsing
+rejects non-string and oversized captions atomically. The shaded viewport overlays
+this text at the bottom, with wrapping and a Subtitles toggle above the viewport.
+No caption is drawn on topology inspection. Stale streams clear the caption.
+
+## Native speech transition blending
+
+Optional `Transition` in a face-frame contains Start, Boundary and End (ordered
+finite recording-relative seconds), Word (boolean), and From/To maps of FDS
+values sampled at adjacent phoneme midpoints. Existing 64 KiB frame and 512-control
+bounds apply to each map. An absent context bypasses blending. Gaps, SIL and UNK
+never supply a context. Authored and locked channels are omitted from these maps.
+Word changes use phoneme word labels, augmented by recognized word interval indices
+for repeated words where that transcript is available. Timing still inherits the
+alignment provider's accuracy; LIP-only clips have no invented word boundaries.
+
+`FOdysseySpeechBlend` in the native editor shapes adjacent poses with a bounded
+transition window and a smooth envelope that returns to the exact source at the
+window edges. The width is capped at the neighboring phoneme midpoints, so adjacent
+windows cannot overlap or cross silence. Lip contact curves remain exact, fully
+closed source poses bypass mouth smoothing, and eye/brow/head layers are separate.
+There is no wall-clock low-pass state, audio latency, or frame-history dependency.
+
+`frame.json.speech.json` accepts an atomic settings patch: Enabled (boolean),
+PhonemeMs and WordMs (0..400), Strength (0..1), Shape (Linear, SmoothStep or
+SmootherStep). The status reply includes SpeechBlend and SpeechTransitionAvailable.
+The sidebar Save blending button persists Saved/Config/OdysseySpeechBlend.json;
+stream command patches are transient until saved. This preview layer is not baked
+into desktop exports or expression/head-motion assets.
+
+The upper-lip control names and intent were verified against installed UE 5.6.1
+MetaHuman verification source and Epic's reference:
+https://dev.epicgames.com/documentation/en-us/metahuman/mh-standards-docs/mouthUpperLipTowardsTeethL
+
+
+## Preview sidebar and transport (2026-12-17)
+
+The native dockable preview now groups its sidebar into three vertically resizable,
+independently scrolling regions with consistent section headings and spacing:
+
+- **Character / Presets**: poses and animation loops (Standard, Packs and Custom
+  tabs), plus face models, head proportions, grooms/hair and skin appearance.
+- **Lighting / Cameras**: scene lighting, exposure and background; shaded and
+  inspection camera presets, speech close-up, camera linking and field of view.
+- **Animation / Editing**: head/expression weights, Add/Blend/Multiply, speech
+  protection, follow-speech timing, custom-pose authoring, speech transition curves,
+  and mesh/bone influence inspection.
+
+Expand the relevant group; drag the horizontal dividers to give a region more
+space. Each region scrolls independently at smaller window sizes. Pose libraries
+use tabs so empty installed/custom libraries no longer reserve large blank panes.
+
+The bottom bar is solely **Play**, **Pause**, **Stop**, the seek slider, editable
+elapsed time / duration and **Loop**. Stop returns expression/head playback to zero;
+Play resumes it. These remain the expression/head-layer controls; desktop speech
+playback keeps its existing independent audio playhead. Follow speech is in the
+Animation / Editing layer controls. There is one expression weight control and
+one Loop control; scene, camera and blend settings no longer occupy the transport.
+
+
+## Preset previews, environments and performance
+
+Hair and skin/face preset menus use 40 Slate-unit rows with 36 x 36 thumbnails
+(scaled by the editor's DPI setting). Hair uses the wardrobe item's supplied
+ThumbnailImage, including aliases such as BobLayered. Face/skin uses the preset's
+stored face thumbnail. Browsing these lists does not fit a groom or replace the
+preview head. A dash explicitly marks assets without a supplied thumbnail.
+
+The three main sidebar headers collapse and expand their regions. Expanded regions
+retain splitter grips and independent scrolling. Lighting / cameras contains the
+shaded mesh LOD and the 30 FPS legacy hardware option. The right LOD remains in
+Mesh and bone influences. The hidden evaluation component stays at LOD 0 so the
+visible shaded and inspection meshes can independently simplify without discarding
+bones needed by the other view. This reduces visible geometry, not RigLogic cost.
+
+Lighting and scene offers Manual plus the installed MetaHuman Studio, Split,
+Fireside, Moonlight, Tungsten, Portrait, RedLantern and TextureBooth level assets.
+Only the shaded preview world receives the lighting/background maps; inspection
+keeps its readable neutral backdrop. Environment background toggles the supplied
+base environment. Manual light settings apply in Manual; exposure remains available.
+These maps are transient instances; no engine content is modified.
+
+Each viewport displays its LOD, measured viewport draw FPS, target rate, Unreal
+process resident RAM and GPU adapter. RAM is shared process usage, not attributed
+per viewport; FPS counts viewport draws, not GPU presentation timings. Native
+preview defaults to a 60 FPS target, with an explicit 30 FPS fallback. The previous
+editor frame cap is restored after the last preview closes. Actual FPS depends on
+rendering/evaluation cost and hardware. Save setup retains LOD, target and environment.
+
+Desktop View offers 60 / 30 FPS preview update targets independently of a recording's
+sampling rate. New projects and generated curves default to 60 FPS. Existing explicit
+rates are retained until regeneration; Speech timing in the guided workspace selects
+60 FPS or the 30 FPS legacy fallback for Create animation. Audio-clock and acoustic
+word/phoneme timestamps are unchanged. Doubling the target alone does not guarantee
+lower end-to-end latency.

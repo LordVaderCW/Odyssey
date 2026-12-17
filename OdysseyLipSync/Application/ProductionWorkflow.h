@@ -21,6 +21,9 @@ namespace OdysseyLipSync { namespace Application {
         property String^ Format;
         property int Version;
         property String^ ScriptName;
+        /// <summary>Preparation baked into generated speech curves, in seconds.</summary>
+        property double AnticipationSeconds;
+        property int FramesPerSecond;
         property List<ProductionClip^>^ Clips;
     };
     /// <summary>UI-independent orchestration of imported scripts, queued recordings and durable processing stages.</summary>

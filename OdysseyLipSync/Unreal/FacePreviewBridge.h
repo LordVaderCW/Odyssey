@@ -20,6 +20,8 @@ namespace OdysseyLipSync { namespace Unreal {
         void RequestOpen();
         /// <summary>Samples on the UI thread; file I/O runs in one background worker with no backlog.</summary>
         void Send(Application::DocumentSession^ session);
+        /// <summary>Adjacent timed speech poses for deterministic native transition blending; null for gaps or absent timing.</summary>
+        static System::Collections::Generic::Dictionary<String^,Object^>^ Transition(Application::DocumentSession^ session);
     private:
         String^ path_;
         String^ id_;

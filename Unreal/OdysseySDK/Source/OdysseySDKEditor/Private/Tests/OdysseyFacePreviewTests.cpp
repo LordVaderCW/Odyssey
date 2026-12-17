@@ -3,7 +3,11 @@
 #include "Misc/AutomationTest.h"
 #include "OdysseyFaceAnimInstance.h"
 #include "OdysseyFaceFrame.h"
+#include "OdysseySpeechBlend.h"
 #include "OdysseyFaceSceneSettings.h"
+#include "SOdysseyFaceAppearance.h"
+#include "OdysseyFaceAppearance.h"
+#include "Slate/DeferredCleanupSlateBrush.h"
 #include "OdysseyFaceCamera.h"
 #include "OdysseyFaceInspection.h"
 #include "OdysseyFacePlaybackPolicy.h"
@@ -40,6 +44,16 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyFaceSceneSettingsTest, "Odyssey.LipSync
 bool FOdysseyFaceSceneSettingsTest::RunTest(const FString&)
 {
     FOdysseyFaceSceneSettings Settings;
+    TestEqual(TEXT("Default render target"),Settings.TargetFPS,60);
+    TestTrue(TEXT("Independent LOD, lighting and fallback patch"),Settings.ApplyJson(TEXT("{\"ShadedLOD\":3,\"TargetFPS\":30,\"Environment\":\"Portrait\",\"EnvironmentBackground\":false}")));
+    FOdysseyFaceSceneSettings Reloaded;TestTrue(TEXT("New settings round trip"),Reloaded.ApplyJson(Settings.ToJson()));
+    TestEqual(TEXT("Shaded LOD saved"),Reloaded.ShadedLOD,3);TestEqual(TEXT("Fallback saved"),Reloaded.TargetFPS,30);
+    TestEqual(TEXT("Environment saved"),Reloaded.Environment,FString(TEXT("Portrait")));TestFalse(TEXT("Background saved"),Reloaded.EnvironmentBackground);
+    const FString Valid=Settings.ToJson();
+    TestFalse(TEXT("Fractional shaded LOD rejected"),Settings.ApplyJson(TEXT("{\"ShadedLOD\":1.5}")));
+    TestFalse(TEXT("Unsupported target rejected"),Settings.ApplyJson(TEXT("{\"TargetFPS\":0}")));
+    TestFalse(TEXT("Unknown environment rejected"),Settings.ApplyJson(TEXT("{\"Environment\":\"Missing\"}")));
+    TestEqual(TEXT("Invalid patches preserve state"),Settings.ToJson(),Valid);
     TestTrue(TEXT("Scene setup round trip"),Settings.ApplyJson(Settings.ToJson()));
     TestTrue(TEXT("Brightness and camera patch"),Settings.ApplyJson(TEXT("{\"Exposure\":4,\"KeyLight\":2,\"ViewAngle\":35}")));
     TestTrue(TEXT("Speech preset loads"),Settings.ApplyJson(TEXT("{\"CameraPreset\":\"Speech\"}")));
@@ -62,6 +76,10 @@ bool FOdysseyFaceFrameTest::RunTest(const FString&)
     FOdysseyFaceFrame Frame;
     TestTrue(TEXT("Typed frame"),FOdysseyFaceFrame::Parse(Json,Frame));
     TestEqual(TEXT("Double seconds"),Frame.Seconds,2.25);
+    TestTrue(TEXT("Optional caption"),FOdysseyFaceFrame::Parse(Json.Replace(TEXT("\"Active\":true"),TEXT("\"Subtitle\":\"MEETRA: I was wrong.\",\"Active\":true")),Frame));
+    TestEqual(TEXT("Caption retains speaker and dialogue"),Frame.Subtitle,FString(TEXT("MEETRA: I was wrong.")));
+    TestFalse(TEXT("Non-text subtitle rejected"),FOdysseyFaceFrame::Parse(Json.Replace(TEXT("\"Active\":true"),TEXT("\"Subtitle\":42,\"Active\":true")),Frame));
+    TestTrue(TEXT("Old sender clears caption"),FOdysseyFaceFrame::Parse(Json,Frame));TestTrue(TEXT("No stale subtitle"),Frame.Subtitle.IsEmpty());
     TestEqual(TEXT("Named jaw value"),Frame.Curves.FindRef(TEXT("CTRL_expressions_jawOpen")),.7f);
     TestFalse(TEXT("Missing envelope"),FOdysseyFaceFrame::Parse(TEXT("{}"),Frame));
     TestFalse(TEXT("Unsupported version"),FOdysseyFaceFrame::Parse(Json.Replace(TEXT("\"Version\":1"),TEXT("\"Version\":2")),Frame));
@@ -195,6 +213,14 @@ bool FOdysseyFaceRigTest::RunTest(const FString&)
         Instance->HeadMotionWeight=0;Face->TickAnimation(1.f/30.f,false);Face->RefreshBoneTransforms();
         TestTrue(TEXT("Zero head weight restores speech-only head"),Face->GetBoneTransform(HeadIndex).Equals(StillHead,1.e-4));
     }
+    TMap<int32,FTransform> UpperLipBefore;
+    for(int32 I=0;I<Face->GetNumBones();++I)if(Face->GetBoneName(I).ToString().Contains(TEXT("LipUpper")))UpperLipBefore.Add(I,Face->GetBoneTransform(I));
+    TestTrue(TEXT("Upper lip bones found"),UpperLipBefore.Num()>0);
+    Instance->Controls.Add(TEXT("CTRL_expressions_mouthUpperLipTowardsTeethL"),.7f);
+    Instance->Controls.Add(TEXT("CTRL_expressions_mouthUpperLipTowardsTeethR"),.7f);
+    Face->TickAnimation(1.f/30.f,false);Face->RefreshBoneTransforms();
+    bool UpperLipMoved=false;for(const auto& Pair:UpperLipBefore)if(!Pair.Value.Equals(Face->GetBoneTransform(Pair.Key),1.e-5)){UpperLipMoved=true;break;}
+    TestTrue(TEXT("Installed DNA responds to upper-lip lowering controls"),UpperLipMoved);
     Scene.RemoveComponent(Face);
     return true;
 }
@@ -314,4 +340,44 @@ bool FOdysseyFacePoseLibraryTest::RunTest(const FString&)
     AddInfo(FString::Printf(TEXT("Installed pose: %d supported curves, %.3f seconds"),Library.Curves.Num(),Library.Duration));
     return true;
 }
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseySpeechBlendTest,"Odyssey.LipSync.SpeechTransitionBlend",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FOdysseySpeechBlendTest::RunTest(const FString&)
+{
+    FOdysseySpeechBlend Blend;FOdysseyFaceFrame Frame;Frame.Seconds=1;
+    auto& B=Frame.Transition;B.Valid=true;B.Start=.8;B.Boundary=1;B.End=1.2;
+    const FName Jaw(TEXT("CTRL_expressions_jawOpen")),Seal(TEXT("CTRL_expressions_mouthLipsTogetherUL")),Eye(TEXT("CTRL_expressions_eyeBlinkL"));
+    B.From.Add(Jaw,0);B.To.Add(Jaw,1);B.From.Add(Eye,0);B.To.Add(Eye,1);
+    Frame.Curves.Add(Jaw,.8f);Frame.Curves.Add(Seal,0);Frame.Curves.Add(Eye,.8f);
+    auto Pose=Frame.Curves;Blend.Apply(Frame,Pose);TestTrue(TEXT("Boundary shape affects speech"),FMath::IsNearlyEqual(Pose[Jaw],.65f));TestEqual(TEXT("Eyes excluded"),Pose[Eye],.8f);
+    auto Repeat=Frame.Curves;Blend.Apply(Frame,Repeat);TestEqual(TEXT("No playback history or seek dependence"),Repeat[Jaw],Pose[Jaw]);
+    Blend.Enabled=false;Pose=Frame.Curves;Blend.Apply(Frame,Pose);TestEqual(TEXT("Bypass exact"),Pose[Jaw],.8f);Blend.Enabled=true;
+    Frame.Curves[Seal]=1;Frame.Curves[Jaw]=0;Pose=Frame.Curves;Blend.Apply(Frame,Pose);TestEqual(TEXT("Bilabial contact holds"),Pose[Jaw],0.f);TestEqual(TEXT("Seal unchanged"),Pose[Seal],1.f);
+    Frame.Curves[Seal]=0;Frame.Curves[Jaw]=.8f;B.From.Remove(Jaw);Pose=Frame.Curves;Blend.Apply(Frame,Pose);TestEqual(TEXT("Authored control omitted from context stays exact"),Pose[Jaw],.8f);B.From.Add(Jaw,0);
+    B.Valid=false;Pose=Frame.Curves;Blend.Apply(Frame,Pose);TestEqual(TEXT("Silence/old sender bypass"),Pose[Jaw],.8f);B.Valid=true;
+    Frame.Seconds=1.06;Pose=Frame.Curves;Blend.Apply(Frame,Pose);TestEqual(TEXT("Outside phoneme window unchanged"),Pose[Jaw],.8f);
+    B.Word=true;Blend.WordMs=200;Pose=Frame.Curves;Blend.Apply(Frame,Pose);TestTrue(TEXT("Independent word window active"),!FMath::IsNearlyEqual(Pose[Jaw],.8f));
+    Frame.Seconds=1.1;Pose=Frame.Curves;Blend.Apply(Frame,Pose);TestTrue(TEXT("Window edge continuous"),FMath::IsNearlyEqual(Pose[Jaw],.8f));
+    TestTrue(TEXT("Settings round trip"),Blend.ApplyJson(Blend.ToJson()));
+    const FString Previous=Blend.ToJson();TestFalse(TEXT("Invalid settings atomic"),Blend.ApplyJson(TEXT("{\"Strength\":0.2,\"WordMs\":999}")));TestEqual(TEXT("Failed patch preserves settings"),Blend.ToJson(),Previous);
+    TestFalse(TEXT("Unknown setting rejected"),Blend.ApplyJson(TEXT("{\"Bogus\":0}")));
+    Blend.Shape=TEXT("Linear");TestEqual(TEXT("Linear easing"),Blend.Ease(.25f),.25f);Blend.Shape=TEXT("SmoothStep");TestTrue(TEXT("Cubic easing"),Blend.Ease(.25f)<.25f);Blend.Shape=TEXT("SmootherStep");TestTrue(TEXT("Quintic easing"),Blend.Ease(.25f)<.15f);
+    const FString Json=TEXT("{\"Format\":\"odyssey.face-frame\",\"Version\":1,\"Session\":\"123456781234123412341234567890ab\",\"Sequence\":1,\"Seconds\":1,\"Active\":true,\"Curves\":{},\"Transition\":{\"Start\":0.8,\"Boundary\":1,\"End\":1.2,\"Word\":true,\"From\":{\"CTRL_expressions_jawOpen\":0},\"To\":{\"CTRL_expressions_jawOpen\":1}}}");
+    TestTrue(TEXT("Optional transition parses"),FOdysseyFaceFrame::Parse(Json,Frame));TestTrue(TEXT("Transition marked available"),Frame.Transition.Valid);
+    TestFalse(TEXT("Reversed boundary rejected"),FOdysseyFaceFrame::Parse(Json.Replace(TEXT("\"Boundary\":1"),TEXT("\"Boundary\":2")),Frame));
+    TestFalse(TEXT("Invalid endpoint value rejected"),FOdysseyFaceFrame::Parse(Json.Replace(TEXT("jawOpen\":1"),TEXT("jawOpen\":3")),Frame));
+    return true;
+}
 #endif
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAppearanceThumbnailTest, "Odyssey.LipSync.AppearanceThumbnails", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FOdysseyAppearanceThumbnailTest::RunTest(const FString&)
+{
+    TestTrue(TEXT("No-hair thumbnail"),SOdysseyFaceAppearance::LoadThumbnail(TEXT("")).IsValid());
+    for(bool Hair:{false,true})
+    {
+        const auto Assets=FOdysseyFaceAppearance::Discover(Hair);
+        TestTrue(TEXT("Installed presets discovered"),Assets.Num()>0);
+        for(const FString& Asset:Assets)TestTrue(*Asset,SOdysseyFaceAppearance::LoadThumbnail(Asset).IsValid());
+    }
+    return true;
+}

@@ -33,7 +33,9 @@
     <ClCompile Include="Unreal\FacePreviewBridge.cpp"><Filter>Interoperability</Filter></ClCompile>
     <ClCompile Include="Forms\UpperFaceEditorForm.cpp"><Filter>Forms</Filter></ClCompile>
     <ClInclude Include="Rendering\MetaHumanSchematicPose.h"><Filter>Rendering</Filter></ClInclude>
+    <ClInclude Include="Rendering\MouthWireTopology.h"><Filter>Rendering</Filter></ClInclude>
     <ClCompile Include="Rendering\MetaHumanSchematicPose.cpp"><Filter>Rendering</Filter></ClCompile>
+    <ClCompile Include="Rendering\MouthWireTopology.cpp"><Filter>Rendering</Filter></ClCompile>
     <None Include="Providers\recognize_words.py"><Filter>Providers</Filter></None>
     <None Include="Providers\Setup-SpeechProvider.ps1"><Filter>Providers</Filter></None>
     <None Include="Providers\requirements.lock.txt"><Filter>Providers</Filter></None>

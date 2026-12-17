@@ -3,18 +3,22 @@
 #include "Widgets/SCompoundWidget.h"
 #include "Widgets/Views/STreeView.h"
 #include "OdysseyFacePoseLibrary.h"
-/** Three independently scrollable trees with non-destructive pose audition. */
+/** Tabbed pose libraries; editing controls can be hosted separately from selection. */
 class SOdysseyFacePoseBrowser : public SCompoundWidget
 {
 public:
     SLATE_BEGIN_ARGS(SOdysseyFacePoseBrowser){}SLATE_END_ARGS()
     void Construct(const FArguments&,TSharedRef<FOdysseyFacePoseLibrary> Library,TFunction<double()> Playhead,FSimpleDelegate Changed);
     void Refresh();
+    /** Builds controls for the animation-editing section using this browser's shared model. */
+    TSharedRef<SWidget> EditingControls();
 private:
     using FEntry=TSharedPtr<FOdysseyFacePoseEntry>;
     TSharedPtr<FOdysseyFacePoseLibrary> Model;
     TArray<TSharedPtr<STreeView<FEntry>>> Trees;
     FString Filter,CustomName;
+    int32 SelectedLibrary=0;
+    TArray<TSharedPtr<FString>> BlendModes;
     TFunction<double()> Seconds;
     FSimpleDelegate OnChanged;
     TSharedRef<SWidget> Tree(const TCHAR* Label,TArray<FEntry>* Roots,const TCHAR* EmptyHint);

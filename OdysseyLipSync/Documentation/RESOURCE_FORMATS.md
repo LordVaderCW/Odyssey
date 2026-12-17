@@ -21,7 +21,7 @@ round stored seconds to frame precision when importing acoustic alignment.
 ## Project JSON (legacy `.odlg`)
 
 Root fields: `Format: "odlg"`, `Version`, GUID `Id`, `Name`, `Screenplay`,
-`FramesPerSecond` (default 30), `WordsPerMinute` (default 150), `Lines` array and
+`FramesPerSecond` (default 60), `WordsPerMinute` (default 150), `Lines` array and
 optional `Rig`. Project and dialogue GUIDs use canonical hyphenated D format.
 
 Each line contains `Id`, `Chapter`, `Scene`, `Character`, `Text`, `Direction`,
@@ -47,7 +47,7 @@ invalid path characters and `..` components are rejected. Loading does not open
 associated recordings automatically. Missing recordings remain editable metadata.
 Filesystem junction/symlink containment is not a security boundary in this format.
 
-The project reader limits input to 16 MB, 100,000 lines and JSON recursion 64.
+The project reader limits input to 32 MB, 100,000 lines and JSON recursion 64.
 Validation additionally applies all embedded-resource constraints. Files are saved
 through same-directory temporary files and atomic replacement; `.bak` preserves
 the previous destination. Failure before replacement leaves the live project intact.
@@ -294,3 +294,31 @@ The workspace now writes production.json, screenplay.json, recording.json,
 phonemes.json, animation.json and rig.json. Schema discriminators and versions
 are unchanged. This is metadata interchange, not a claim that Unreal directly reads
 editor-project JSON. See PRODUCTION_WORKFLOW.md for the native asset import route.
+
+## Detailed mouth tracks (compatible version-one extension)
+
+The optional abstract tracks upperLipRaise, lowerLipDepress, upperLipRollIn,
+lowerLipRollIn, lipPress, lipPurse, mouthCornerPull and mouthCornerDepress use the
+existing normalized FacialCurve representation. Missing tracks evaluate to zero.
+No extension or envelope change is required. The project JSON bound is 32 MB to accommodate 60 FPS recordings. Redundant constant samples are removed
+without removing the endpoints of a hold. Old six-track projects remain readable.
+
+Explicit Create animation upgrades six-track acoustic recordings once, with a
+History backup and retention of manual/locked tracks. Completed detailed recordings
+retain their existing authoring data on subsequent runs.
+
+The further optional `upperLipDown` channel uses the same normalized representation
+and maps to MetaHuman mouthUpperLipTowardsTeethL/R. Detailed acoustic recordings
+without it are upgraded on Create animation, preserving manual/locked keys and
+backing up the preceding recording. No file extension, format version, or bound
+changes are required. Native Unreal transition settings are preview preferences,
+not new SDK resource formats.
+
+
+Optional speech-preparation fields (2026-12-17): production manifests and dialogue
+projects accept `AnticipationSeconds` in [0, 0.2], defaulting to 0.08 when absent.
+Generated facial animations record `AnticipationSeconds` and `ArticulationVersion`
+(currently 3). Absent animation metadata defaults to zero, identifying older or
+external animation without claiming it used the new algorithm. Existing version-1
+envelopes and standard Unreal CSV/WAV exports are unchanged. Generation metadata
+is validated and used only when explicitly creating/regenerating acoustic curves.

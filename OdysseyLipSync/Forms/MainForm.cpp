@@ -161,6 +161,7 @@ namespace OdysseyLipSync { namespace Forms {
         auto edit = Menu("&Edit"); Item(edit, "Undo project edit", "undo", Keys::Control | Keys::Alt | Keys::Z, true); Item(edit, "Redo project edit", "redo", Keys::Control | Keys::Alt | Keys::Y, true);
         Item(edit, "Find dialogue", "find", Keys::Control | Keys::F, true);
         auto view = Menu("&View"); Item(view, "Guided production workflow", "production", Keys::None, true); Item(view, "Project explorers", "explorers", Keys::None, true); Item(view, "Properties inspector", "properties", Keys::F4, true); Item(view, "Output / errors", "output", Keys::None, true); Item(view, "Diagnostics", "diagnostics", Keys::None, true);
+        Item(view, "Preview at 60 FPS (default)", "preview60", Keys::None, true); Item(view, "Preview at 30 FPS (legacy hardware)", "preview30", Keys::None, true);
         auto project = Menu("&Project"); Item(project, "Project properties", "projectProperties", Keys::None, true); Item(project, "Validate project", "validate", Keys::F7, true);
         auto script = Menu("&Screenplay"); Item(script, "Extract dialogue", "extract", Keys::Control | Keys::E, true); Item(script, "Write identity tags into screenplay", "tag", Keys::None, true);
         Item(script, "Add dialogue line", "addLine", Keys::Control | Keys::L, true); Item(script, "Delete selected dialogue", "deleteLine", Keys::None, true); Item(script, "Open independent screenplay editor", "scriptWindow", Keys::None, true);
@@ -236,6 +237,7 @@ namespace OdysseyLipSync { namespace Forms {
     {
         if(production_!=nullptr && production_->IsBusy) { if(command=="cancel") { production_->Cancel(); return; } if(command!="diagnostics") throw gcnew InvalidOperationException("Wait for workspace processing or cancel it before changing the editor."); }
         if (worker_->IsBusy && command != "cancel" && command != "diagnostics") throw gcnew InvalidOperationException("Wait for audio loading or cancel it before starting another command.");
+        if(command=="preview60" || command=="preview30") { session_->PreviewFramesPerSecond=command=="preview30"?30:60; Log("Preview update target: "+session_->PreviewFramesPerSecond+" FPS"); return; }
         if (command == "production") { if(ConfirmSave()) ShowProduction(true); return; }
         if (command == "new") { if (ConfirmSave()) { if (screenplayWindow_ != nullptr && !screenplayWindow_->IsDisposed) { screenplayWindow_->Close(); if (!screenplayWindow_->IsDisposed) return; } session_->NewProject(); } }
         else if (command == "open")
@@ -483,7 +485,7 @@ namespace OdysseyLipSync { namespace Forms {
         }
         finally { refreshing_ = false; }
     }
-    void MainForm::RefreshPosition(Object^, EventArgs^) { if (statusText_ != nullptr && !worker_->IsBusy) statusText_->Text = String::Format("{0}   {1:F3} / {2:F3} s   |   {3} FPS", session_->IsPlaying ? "Playing" : "Ready", session_->Position, session_->Duration, session_->Project->FramesPerSecond); }
+    void MainForm::RefreshPosition(Object^, EventArgs^) { if (statusText_ != nullptr && !worker_->IsBusy) statusText_->Text = String::Format("{0}   {1:F3} / {2:F3} s   |   {3} FPS curves / {4} FPS preview target", session_->IsPlaying ? "Playing" : "Ready", session_->Position, session_->Duration, session_->Project->FramesPerSecond, session_->PreviewFramesPerSecond); }
     void MainForm::SelectionChanged(Object^, EventArgs^)
     {
         if (refreshing_ || dialogueList_->SelectedItems->Count == 0 || worker_->IsBusy) return;
@@ -495,7 +497,7 @@ namespace OdysseyLipSync { namespace Forms {
         try { session_->CommitProperties(propertySnapshot_); } catch (Exception^ error) { Report(error); }
     }
     void MainForm::Tick(Object^, EventArgs^)
-    {
+    {timer_->Interval=session_->PreviewFramesPerSecond==30?33:16;
         try
         {
             session_->Tick();
@@ -665,7 +667,7 @@ namespace OdysseyLipSync { namespace Forms {
             auto loaded=safe_cast<array<Object^>^>(e->Result);
             lastMatch_=safe_cast<Odyssey::Classes::Systems::Dialogue::Alignment::DialogueAudioMatchReport^>(loaded[1]);
             lastMatchAudio_=safe_cast<PcmAudio^>(loaded[0]); lastMatchProject_=session_->FilePath;
-            session_->SetAudio(lastMatchAudio_); waveform_->ResetView(); workspace_->SelectedIndex = 1; Log("Decoded " + loadingPath_);
+            session_->SetAudio(lastMatchAudio_); session_->SetMatches(lastMatch_); waveform_->ResetView(); workspace_->SelectedIndex = 1; Log("Decoded " + loadingPath_);
             if(loaded[2]!=nullptr) Log(safe_cast<String^>(loaded[2]));
             if(lastMatch_!=nullptr) Log(String::Format("Restored {0} candidate dialogue matches; recording SHA-256 verified.",lastMatch_->Matches->Count));
             if(expressionProject_!=nullptr) { expressionProject_=nullptr; if(presentBothEditors_) Execute("recordingPerformance"); Execute("upperFace"); if(launchMetaHuman_) { Execute("metaHumanPreview"); metaHumanWindow_->LaunchPreview(); } }
@@ -729,15 +731,15 @@ namespace OdysseyLipSync { namespace Forms {
         System::Threading::SynchronizationContext::SetSynchronizationContext(gcnew WindowsFormsSynchronizationContext()); Execute("generate"); auto timeout = System::Diagnostics::Stopwatch::StartNew();
         while ((worker_->IsBusy || session_->Animation == nullptr) && timeout->Elapsed.TotalSeconds < 10) { System::Windows::Forms::Application::DoEvents(); System::Threading::Thread::Sleep(5); }
         System::Windows::Forms::Application::DoEvents();
-        if (worker_->IsBusy || session_->Animation == nullptr || session_->Animation->Curves->Count != 6) throw gcnew InvalidOperationException(String::Format("Background generation workflow failed. busy={0}, selection={1}, animation={2}. Output: {3}", worker_->IsBusy,session_->SelectedIndex,session_->Animation==nullptr ? -1 : session_->Animation->Curves->Count,output_->Text));
+        if (worker_->IsBusy || session_->Animation == nullptr || session_->Animation->Curves->Count != 15) throw gcnew InvalidOperationException(String::Format("Background generation workflow failed. busy={0}, selection={1}, animation={2}. Output: {3}", worker_->IsBusy,session_->SelectedIndex,session_->Animation==nullptr ? -1 : session_->Animation->Curves->Count,output_->Text));
         String^ identifier = session_->SelectedLine->Id; String^ before = session_->Snapshot();
         session_->SelectedLine->Text = "Revised dialogue"; session_->CommitProperties(before); session_->Undo();
         if (session_->SelectedLine->Text != "Hello there." || session_->SelectedLine->Id != identifier) throw gcnew InvalidOperationException("Document edit history failed.");
         session_->Redo(); session_->Undo(); session_->Seek(0.3); workspace_->SelectedIndex = 3;
         auto graph = safe_cast<OdysseyLipSync::Controls::AnimationGraphControl^>(workspace_->TabPages[3]->Controls[0]);
         auto target = session_->Animation->Curves[0]->Keys[3]; auto priorInterpolation = target->Interpolation;
-        int x = static_cast<int>(Math::Round(target->Time / session_->Duration * graph->Width));
-        int y = static_cast<int>(Math::Round(graph->Height-25-target->Value*Math::Max(1,graph->Height-65)));
+        int x = static_cast<int>(Math::Round(195+target->Time / session_->Duration * (graph->Width-200)));
+        int y = static_cast<int>(Math::Round(graph->Height-25-target->Value*Math::Max(1,graph->Height-95)));
         auto flags = System::Reflection::BindingFlags::Instance | System::Reflection::BindingFlags::NonPublic;
         auto mouse = gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,x,y,0);
         graph->GetType()->GetMethod("OnMouseDown",flags)->Invoke(graph,gcnew array<Object^>{mouse});
@@ -787,7 +789,7 @@ namespace OdysseyLipSync { namespace Forms {
             auto serializer=gcnew System::Web::Script::Serialization::JavaScriptSerializer();
             auto frame=serializer->Deserialize<System::Collections::Generic::Dictionary<String^,Object^>^>(File::ReadAllText(bridge->FramePath));
             auto curves=safe_cast<System::Collections::Generic::Dictionary<String^,Object^>^>(frame["Curves"]);
-            if(bridge->Status!="Regression acknowledgement" || safe_cast<String^>(frame["Format"])!="odyssey.face-frame" || Convert::ToDouble(frame["Seconds"])!=.3 || curves->Count!=40)
+            if(bridge->Status!="Regression acknowledgement" || safe_cast<String^>(frame["Format"])!="odyssey.face-frame" || Convert::ToDouble(frame["Seconds"])!=.3 || curves->Count!=60)
                 throw gcnew InvalidOperationException("Asynchronous MetaHuman curve transport failed.");
             File::Copy(bridge->FramePath,Path::Combine(evidenceDirectory,"metahuman-frame.json"),true);
             if(bridge->ReadyForPlayback)throw gcnew InvalidOperationException("Unconfirmed native readiness accepted.");

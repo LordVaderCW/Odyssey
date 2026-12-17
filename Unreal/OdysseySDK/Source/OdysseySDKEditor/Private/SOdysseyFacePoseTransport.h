@@ -14,5 +14,4 @@ private:
     TFunction<double()> Seconds;
     FSimpleDelegate OnChanged;
     bool ResumeAfterScrub=false;
-    TArray<TSharedPtr<FString>> BlendModes;
 };

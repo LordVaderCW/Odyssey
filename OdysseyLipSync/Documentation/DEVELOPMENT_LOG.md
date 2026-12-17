@@ -1122,3 +1122,407 @@ The final UI-only rebuild passed. Reopened the staged tab with SadA playing,
 head weight 0.5 and facial weight 0.55; live samples confirm changing head
 rotation while UnrealHasFocus is false. ReadyForPlayback and HairReady are true.
 Final evidence: final-live-playback.json and final-dockable-preview.png.
+
+## 2026-12-17 — Guided Preview MetaHuman launch and tab recovery
+
+Investigated the guided production workspace's Preview MetaHuman handler using
+the user's dialogueTestfolder production project. The original click did spawn
+the configured Unreal editor at 15:20:10, but its face/hair initialization did
+not reach the viewport until after 15:26. This exceeded the desktop's old
+five-minute wait. The hidden loading splash and static guided status obscured
+progress. Separately, an existing editor process caused LaunchPreview to return
+without reopening a closed native tab.
+
+MetaHumanPreviewForm now sends an atomic open/activate request for an existing
+editor, retains the Unreal loading splash on a new launch, reports elapsed
+startup and process exit, and clears disposed process handles before retries.
+FacePreviewBridge tracks explicit ReadyForPlayback and acknowledgement freshness,
+instead of inferring readiness from text. MainForm relays progress into the
+guided workspace, waits up to ten minutes, starts sound only after fresh native
+readiness, and exposes settings on exit/timeout. ProductionWorkflowControl gains
+a bounded UI status setter; the import, alignment and animation pipeline is unchanged.
+
+OdysseyFacePreviewRequest validates/consumes bounded versioned Open requests.
+OdysseySDKEditorModule polls them independently of tab/viewport lifetime, opens
+or activates the registered tab, restores its window and brings it forward.
+Added request validation/idempotence tests and a rendering integration test that
+closes the actual MetaHuman tab and waits for the module to recreate it.
+
+Release/x86 build, 6,556 regression assertions, C++/CLI interoperability, layout
+checks and C# 4/.NET 4 API compatibility passed. Extended layout checks cover
+the emitted open request and explicit/missing/stale native readiness. Evidence:
+Build/Diagnostics/LipSync/PreviewLaunch and x86/Release/preview-launch-protocol.txt.
+One initial C++/CLI declaration error was corrected before the successful build.
+Native build and live validation results follow below.
+
+The native UE 5.6.1 build passed. Both targeted Unreal tests passed in a rendering
+editor with zero warnings: PreviewOpenRequest and PreviewTabReopen. The latter
+closed the real MetaHuman tab, then confirmed that the module ticker reopened it
+from the same request emitted by the desktop, without restarting Unreal. Staged
+the matching native binaries/source into the existing preview host and packages.
+No engine or SDK upgrade, new desktop project, or x64 desktop output was added.
+
+End-to-end verification reopened C:/Users/KingJamesIX/Desktop/dialogueTestfolder/
+production.json using --present-production, which invokes the guided workspace's
+PreviewSelected button handler. It launched the staged Unreal host, consumed the
+open request, displayed the dockable shaded/topology preview with the saved Bruce
+skin and BobLayered hair, and automatically started the recording after readiness.
+Live acknowledgements show 40 supported controls, zero unsupported controls and
+playback advancing from 15.320 to 18.343 seconds. Left both applications open.
+Evidence: guided-launch.json, guided-live-playback.json and
+guided-native-preview.png in Build/Diagnostics/LipSync/PreviewLaunch. Initial cold
+engine/asset preparation remains potentially slow; the fix exposes progress and
+permits recovery rather than claiming instantaneous MetaHuman loading.
+
+## 2026-12-17 — Detailed mouth articulation, readable curves and matched subtitles
+
+Changes are in the existing x86 C++/CLI application, C# 4 SDK dialogue subsystem,
+and native UE 5.6.1 editor plugin. No dependencies or project/toolchain upgrades.
+
+SDK:
+- FacialAnimation.cs blends overlapping visemes by normalized weights, gates
+  speech at phoneme-stream silence/gap boundaries, preserves bilabial contact,
+  and emits fourteen independently editable mouth tracks. Generated automatic
+  FDS copies are discarded on regeneration; manual/locked channels are retained.
+- VisemeProfile.cs supplies separate upper/lower lip lift, roll-in (tucking),
+  press, purse and corner poses. MetaHumanFaceMap.cs maps these to verified
+  UE 5.6.1 names, yielding 58 FDS controls. Verification source:
+  Engine/Plugins/MetaHuman/MetaHumanSDK/Source/MetaHumanSDKEditor/Private/
+  Verification/VerifyMetaHumanCharacter.cpp.
+- Generated and baked curves compress redundant constant samples, retaining hold
+  endpoints. This was necessary for the full recording to fit the existing 16 MB
+  project bound; the bound was not increased. Copies now measure about 13.7 MB.
+
+Desktop:
+- Rendering/MouthWireTopology.h/.cpp implements separate triangulated upper/lower
+  lip ribbons, cheek/chin edge loops and clipped teeth/tongue wires. Rendering
+  samples the same FDS mapping as the native head. FacialPreviewControl keeps its
+  eye/brow landmark animation, with wire-only eyes and the new mouth topology.
+- Fixed an invalid C++/CLI conditional-array indexing expression caught during
+  layout verification. Explicit indexing of each lip array avoids corrupt point
+  coordinates; neutral-pose drawing now has a direct regression test. Finite edge
+  validation and omission of collapsed subpixel edges protect GDI+ rasterization.
+- AnimationGraphControl now has a scrolling channel list, one selected curve,
+  eight-second view, Fit recording, amplitude/time guides, follow-playhead toggle,
+  zoom/pan and the existing editing/undo/visibility/locking interactions.
+- ProductionWorkflow upgrades old six-track acoustic recordings on Create
+  animation, backing up recording.json in a timestamped History directory. It
+  reuses alignment and preserves manual/locked tracks. Completed detailed results
+  and legacy LIP resources are retained on subsequent generation requests.
+- DocumentSession owns recording-bound matched subtitles; loading/replacing audio
+  clears the previous report. ProductionWorkflowControl, MainForm and
+  RecordingPreviewForm attach the correct report. FacePreviewBridge transmits a
+  bounded optional Subtitle field independently of UI selection/follow mode.
+- Project and filters include the new renderer. Existing regression/layout tests
+  updated for expanded tracks, graph coordinates, silence, contact, caption timing,
+  backward scrubbing, and preserving edited channels. Existing SDK FunctionExamples.cs
+  could not be found in this checkout (tracked or untracked source search); usage
+  instructions were appended to PRODUCTION_WORKFLOW.md instead.
+
+Native:
+- OdysseyFaceFrame validates optional captions as actual JSON strings, not numeric
+  coercions, and rejects oversize values atomically. Legacy frames clear captions.
+- OdysseyFacePreview overlays wrapping, speaker-labelled matched text only on the
+  shaded viewport, with a Subtitles checkbox; stale streams clear the overlay.
+- Resource formats and preview/workflow documentation explain compatibility and
+  controls. Native subtitle protocol assertions were added to OdysseyFacePreviewTests.
+
+Validation so far:
+- Release Win32 desktop build passed; 9,476 SDK/C++/CLI regression assertions,
+  interop, layout/editor interactions and C# 4/.NET 4 API compatibility passed.
+- UE 5.6.1 plugin build passed (initial six actions, then strict-caption fix).
+- Actual desktop dialogueTestfolder recordings upgraded with History backups;
+  both contain 72 tracks and each passed 106 silence-interval closure checks.
+  Captions were checked at 21.2, 23.5 and 55.8 seconds. Rendered graph/topology
+  evidence is in Build/Diagnostics/LipSync/Articulation/mouth-graph-*.png.
+- Initial native rendering run: 13/15 tests passed. FrameProtocol exposed JSON
+  numeric-to-string coercion, now fixed. BackgroundPlayback's isolated preference
+  test conflicted with a restored preview already holding its policy; a separate
+  commandlet run checks policy without that restored UI. Actual tab reopening,
+  deformation, head-motion, mapping/inspection and imports passed in rendering mode.
+
+Limitations: the wire schematic is a procedural diagram, not a DNA-deformed mesh.
+Phonetic poses remain artistic defaults requiring character/performer calibration.
+Mixed recordings drive a single aggregate head; matching does not separate
+simultaneous speakers. Subtitles use matched timing and retain needs-review labels.
+Manual or locked curves deliberately take precedence over regenerated closure.
+
+Final verification: desktop 9,476 assertions, interop, layout and .NET 4 compatibility
+all passed. The final native protocol run passes strict subtitle type validation;
+14/15 native tests pass. The unchanged BackgroundPlayback preference test still
+fails when a preview has already been restored, including the first commandlet run.
+This is recorded rather than reported as a clean full-suite pass.
+
+Reopened the actual desktop project and native host. Live status advanced through
+9.262, 63.265 and 121.340 seconds, reports ReadyForPlayback=true and all 58 controls
+supported with zero unsupported controls. Inspected live-subtitles.png: HK-47's
+matched caption wraps above the bottom of the shaded head, Subtitles is checked,
+and the anatomical inspector remains unobscured. Both applications remain open.
+Evidence: Build/Diagnostics/LipSync/Articulation/recording-check.log,
+NativeTests, NativeFinalTests, live-status.json and live-subtitles.png.
+
+## 2026-12-17 — upper-lip lowering and native speech transition controls
+
+Requested separation: upper-lip downward articulation belongs to OdysseyLipSync;
+speech transition shaping belongs to the native Unreal preview sidebar.
+
+Implemented upperLipDown in the SDK English viseme profile and animation generator
+(15 abstract channels), mapping to the installed UE 5.6.1 FDS controls
+mouthUpperLipTowardsTeethL/R (60 preview controls). Epic documents this control as
+upper-lip lowering; installed VerifyMetaHumanCharacter.cpp confirms both names.
+The C++/CLI wire topology now lowers the upper contour with bounded contact,
+instead of interpreting roll-in/thinning as vertical motion. Create animation
+upgrades earlier acoustic clips with History backups; manual/locked curves and
+LIP-only imports are retained. Existing .NET and desktop project targets unchanged.
+
+Added FOdysseySpeechBlend and SOdysseySpeechBlend to the native editor module.
+The sidebar offers enable/bypass, phoneme/word milliseconds, strength, easing
+choices and a plotted easing curve, reset, and saved project preferences. This
+preview layer precedes expression blending and leaves exports unchanged. It uses
+adjacent phone midpoint poses and absolute recording seconds, not accumulated
+low-pass history or audio delay. Symmetric transition windows are limited by both
+neighboring midpoints; a smooth envelope returns to source at their edges.
+Silence/unknown contexts bypass; lip contact, fully closed poses, eye/brow motion
+and authored/locked controls are protected. No new dependencies or resource
+extensions were introduced.
+
+Transport adds optional validated Transition context to face-frame v1. The C++
+bridge supplies context only for adjacent speech intervals. Word changes use phone
+word labels plus matched recognition interval indices to distinguish repetitions.
+This inherits provider timing accuracy and does not invent word alignment for LIP
+imports. Native optional fields are bounded and rejected atomically when malformed.
+The native .speech.json command and status fields support command-driven checking.
+
+Modified SDK: Animation/FacialAnimation.cs, Visemes/VisemeProfile.cs,
+Characters/MetaHumanFaceMap.cs. Desktop: Application/DocumentSession.h/.cpp,
+Application/ProductionWorkflow.cpp, Rendering/MouthWireTopology.cpp,
+Unreal/FacePreviewBridge.h/.cpp, Forms/MainForm.cpp (verification counts),
+Tests/DialogueRegressionTests.cs. Native: OdysseyFaceFrame.h/.cpp,
+OdysseyFacePreview.cpp, new OdysseySpeechBlend.h/.cpp and
+SOdysseySpeechBlend.h/.cpp, Tests/OdysseyFacePreviewTests.cpp. Updated workflow,
+resource and preview documentation. FunctionExamples.cs remains absent; appended
+usage to the existing workflow documentation rather than creating a replacement.
+
+Desktop validation: 9,803 regression assertions passed; real C++/CLI interop,
+layout, C# 4 / .NET 4 reference compilation all passed. Initial test runs exposed
+old fixed channel-count expectations; these were updated for 15 + 60 tracks and
+six-track legacy input + 60 mapped controls. Native build and live checks follow.
+
+Final native validation: UE 5.6.1 Win64 plugin builds successfully; focused
+FrameProtocol, SpeechTransitionBlend and MetaHumanDeformation tests pass (3/3).
+The deformation regression now applies both upper-lip lowering controls to the
+installed DNA head and verifies movement of actual upper-lip bones. The sidebar
+revision was explicitly rebuilt after synchronizing staged source timestamps.
+No new compiler dependency, engine upgrade or toolchain change was required.
+The previously recorded BackgroundPlayback test isolation issue is outside these
+focused checks and was not changed or claimed fixed.
+
+Both actual test recordings were regenerated with History backups: 75 curves each,
+106 longer silence intervals verified per clip, and files remain below the existing
+16 MB project bound. Graph/schematic rendering checked through DrawToBitmap; the
+upperLipDown channel appears in the editor. App rebuilt at Build/x86 and native
+plugin deployed to the existing preview/import packages and preview host. Native
+staged/deployed editor DLL SHA256:
+F60FD064AD8470DAEEE6593E9434059C228AB6A279954F6F61D0DEDF14DFD706.
+Evidence: Build/Diagnostics/LipSync/UpperLipBlend (desktop-tests.log,
+recording-check.log, native-final-build.log, NativeFinalTests and rendered PNGs).
+
+Live verification: reopened the user workspace and the dockable Unreal preview.
+Native status confirms ReadyForPlayback=true, hair ready, 60 supported controls,
+zero unsupported controls, and Transition context available during speech.
+Playback progressed to 10.110 seconds with the HK-47 matched caption. Inspected
+live-speech-sidebar.png: transition controls and easing plot are visible above the
+pose library; shaded Bruce appearance and bob-layered groom render alongside the
+anatomical wire view. The .speech.json bypass command is checked and defaults are
+restored to enabled, 80/120 ms, SmoothStep, strength 0.5. Both applications remain open.
+
+
+## 2026-12-17 — Anticipatory articulation following community timing feedback
+
+The old generator already had an anticipatory pose envelope, but the speech gate
+kept the mouth neutral until acoustic speech onset. F/V lip contact was also
+averaged down by neighbouring vowels. Corrected generation, rather than shifting
+sound or transcript timestamps. Preparation defaults to 80 ms, configurable from
+0 to 200 ms; contiguous incoming gestures are capped at half the preceding phone
+length. Contact ramps finish before onset, with F/V contact prioritised over vowel
+weights. The jaw is constrained toward the labiodental pose's configured jaw value
+as contact forms; lip rounding is suppressed by lip-to-teeth contact. Bilabial seals,
+sustained silence and manual/locked tracks remain protected. Segment bounds are
+precomputed to avoid repeatedly scanning an entire spoken segment per frame.
+
+C# 4 SDK changes: Animation/FacialAnimation.cs (algorithm, validated provenance,
+compatible overloads), Script/DialogueProject.cs (preparation setting), and
+Serialization/DialogueProjectSerializer.cs (validation). C++/CLI changes:
+Application/ProductionWorkflow.h/.cpp (settings persistence, explicit cached-curve
+migration with History backups), Forms/MainForm.cpp (full-editor generation), and
+Controls/ProductionWorkflowControl.cpp (Speech timing dialog and existing save
+check before generation). No native Unreal changes: it receives the already
+prepared FDS curves, while its existing transition blending remains independent.
+Existing LIP-only imports retain timing without invented acoustic phones.
+
+Generator provenance is revision 3 (revision 2 was an intermediate local check
+before the jaw-contact constraint). Existing completed acoustic projects migrate
+only on Create animation. Repeating with unchanged settings does not regenerate.
+Audio, words, matches, subtitles and source phoneme timestamps remain unshifted.
+No new extension, dependency, project, compiler or engine version was introduced.
+
+Validation: Release Win32 rebuilt into Build/x86. 9,866 regression assertions pass,
+including seven FPS values, pre-onset F/V contact, jaw/contact compatibility,
+bilabial contact, sustained silence, zero/custom preparation, metadata round trips,
+invalid settings, legacy workspace defaults, cached regeneration, backups and manual
+track preservation. C++/CLI interop, layout and actual C#4/.NET4 reference compilation
+also pass. Evidence is Build/Diagnostics/LipSync/SpeechPreparation. The native plugin
+was not modified or rebuilt for this change. First real-recording pass verified
+47 F/V contacts above 0.5 at 20 ms before acoustic onset and 92 sustained silence
+midpoints per recording. Final jaw-constrained recording verification follows below.
+
+The 80 ms default is an engineering starting point, not an inferred speaker-specific
+visual lead. Reference: https://pmc.ncbi.nlm.nih.gov/articles/PMC4117430/ (natural
+visual/acoustic lead varies by gesture). Quantisation is limited by the selected
+sampling rate; an initial sound at time zero has no available pre-roll. End-to-end
+audio device/display latency has not been measured or claimed corrected. SDK usage
+was appended to PRODUCTION_WORKFLOW.md; RESOURCE_FORMATS.md documents the optional
+backward-compatible fields. Existing FunctionExamples.cs was not present in the
+previous repository audit.
+
+
+Final recording verification: both user recordings now contain revision-3 curves
+at 80 ms preparation, 75 tracks each, 47 F/V contacts above 0.5 at 20 ms before
+acoustic onset, and 92 sustained silent intervals checked per clip. Projects are
+14,114,609 and 14,110,196 bytes, below the existing 16 MB bound. History backups
+retain both prior versions. Real-project phoneme data and manual/locked curves
+were compared against their backups. Audio/subtitle timing was not moved.
+Graph and schematic DrawToBitmap captures were inspected; evidence includes
+recording-final-check.log and per-recording contacts.csv. Reopened the user's
+production workspace through --present-production using the rebuilt x86 executable.
+
+Live verification completed: native ReadyForPlayback=true at 27.576 seconds,
+60 controls and zero unsupported controls, matched MEETRA subtitle, and hair ready.
+The rebuilt desktop and native preview remain open with playback advancing. The
+live status/frame and preview capture are saved in the SpeechPreparation evidence
+folder. No claim is made that subjective timing or hardware latency was measured.
+
+## 2026-12-17 — Uniform native preview sidebar and compact transport
+
+Reorganised the dockable Unreal preview into three independently scrolling,
+vertically resizable sidebar regions: Character / Presets (pose/loop libraries,
+face/head/groom/skin selection); Lighting / Cameras (scene controls, both camera
+preset sets, linking and FOV); Animation / Editing (head/expression weights,
+Add/Blend/Multiply, speech protection/following, custom pose authoring, transition
+curves and mesh/bone influences). Section headers and padding share helpers.
+Standard, Packs and Custom libraries now use tabs instead of three stacked empty
+panes. Pose selection and editing controls share the existing library model.
+
+Bottom transport is a single row: Play, Pause, Stop, seek, elapsed/duration and
+Loop. Removed duplicate expression weight and loop fields; moved blend controls,
+follow-speech, camera presets/linking and connection feedback into the sidebar.
+Play resumes and Stop resets to zero. The original independent desktop audio
+playhead and expression/head playback model remain in use.
+
+Modified native files: OdysseyFacePreview.cpp; SOdysseyFacePoseBrowser.h/.cpp;
+SOdysseyFacePoseTransport.h/.cpp. Updated METAHUMAN_PREVIEW.md and this log.
+No SDK or desktop binary changes were necessary. No extra dependencies or project
+configuration upgrades. The first build found a Slate bracket error, corrected
+in source before the final staged rebuild. Final UE 5.6.1 Win64 Development build
+succeeded (40.96 s). Four existing native automation tests passed:
+ExpressionComposition, ExpressionTransport, PoseLibrary, SpeechTransitionBlend.
+No new tests that merely duplicate layout code were added.
+
+Deployed source/binaries to the existing preview host and preview/import packages.
+Editor DLL SHA256: D7A672DD830361344E173C5D695C199D3067C57C258266E982B38607D94BBFEF.
+Evidence: Build/Diagnostics/LipSync/PreviewUX/native-final-build.log, NativeTests,
+preview-large.png, preview-1280x720.png and live-status.json. Inspected actual native
+captures at full size and a 1280x720 outer window; no overlapping transport or
+cross-region overflow. Sections scroll within their allotted area at small sizes.
+Window returned to its original monitor and maximised state after verification.
+Restored the previous head-motion layer/weights through native file commands;
+subsequent user pose selections were left intact. Final native status is ready,
+hair ready, 60 controls and zero unsupported controls. The live application and
+updated dockable preview remain open. The pre-existing local UBT IntermediatePath
+configuration warning is unrelated to this layout change.
+
+## 2026-12-17 — Preview thumbnails, environments, LOD and 60 FPS defaults
+
+Hair and skin preset lists use installed asset thumbnails in 36x36 boxes and
+40-unit rows, without assembling a character or applying a groom. Added Epic's
+eight installed lighting environments and optional backgrounds through transient
+streaming levels. Manual lighting remains available. All three sidebar regions
+now collapse while preserving their splitter grips and resize proportions.
+
+Both viewports show measured draw FPS, LOD, shared Unreal process RAM and GPU.
+The shaded mesh has independent LOD selection while a hidden LOD0 leader retains
+full RigLogic evaluation. Grooms attach to the visible follower for its skin cache;
+Bruce with S BobLayered was visually verified at LOD0 and LOD3. The inspection
+mesh remained at LOD2. Shaded game-view flags hide lighting-rig editor guides.
+
+New projects and production animations default to 60 FPS. Desktop preview timers
+and native preview target 60 FPS with explicit 30 FPS fallback. Existing clips
+retain saved sampling until explicitly regenerated using Create animation.
+Regeneration preserves manual/locked curves. The bounded project reader now
+accepts 32 MB to accommodate a full 60 FPS recording. Native preview restores
+the editor's previous frame cap when the last preview closes.
+
+Validation: Release x86 build and desktop checks passed (9,874 assertions,
+interop, layout and .NET 4 compatibility). Six native automation tests passed,
+including installed thumbnails, scene settings and deformation. A 223-second
+recording generated at 60 FPS saved/reloaded successfully at 24,832,028 bytes,
+with authored keys preserved. All eight installed lighting environments loaded.
+Final native incremental build succeeded; deployed source/binaries to the existing
+preview host and import/preview packages. No engine assets were modified.
+
+After the user saved and closed the desktop app, the updated x86 executable was
+reopened on dialogueTestfolder and its Preview MetaHuman action launched Unreal.
+Live playback measured approximately 60 FPS in both viewports on GTX 1060 6GB.
+Final status reports ReadyForPlayback=true, shaded LOD0, inspection LOD2, Manual
+environment. Restored Bruce's hair, expression/head weights and the user's 250/55
+ms speech transitions. Studio and manual screenshots were inspected; the apps
+remain open. Evidence: Build/Diagnostics/LipSync/PreviewPolish (desktop-tests.log,
+NativeTests, full-recording.log, environments.json, final-status.json,
+preview-final.png, preview-lod3-hair.png and preview-studio-final.png).
+
+## 2026-12-17 — Continuous speech across MetaHuman model changes
+
+The Jorge repro received all 60 FDS controls, but the prior preview treated the
+character preset's missing generated face DNA as absence of animation support and
+filtered every control out. Added a native face driver: complete character DNA
+uses the existing RigLogic graph; editable presets and compatible DNA-less custom
+meshes use reference-relative facial joint motion from a separate installed
+MetaHuman template. Creator's placeholder archetype DNA is explicitly bypassed in
+the target animation graph. The target retains its own mesh, neutral bone pose,
+proportions and skin weights. No template DNA is attached to the target, and no
+cloud rig request or asset save is performed. Character-specific corrective
+shapes remain a benefit of generating/importing the character's genuine DNA.
+
+Head replacement now retains the current speech frame, time, subtitle visibility,
+expression/head-motion library and transport, layer weights, speech transition
+settings, scene/LOD/inspection settings and both cameras. It immediately reapplies
+the current speech pose, including when playback is paused. Incompatible meshes
+retain the previous animated model with an explanation instead of silently
+replacing it with a nonfunctional preview. Status exposes mapped mode/bone count
+and playback readiness independently from the generated-DNA flag.
+
+Added PresetSpeech regression coverage for Jorge, Ada and Bruce, both with their
+original placeholder DNA and as custom copies stripped of DNA. Each mapped 843
+facial bones; jaw transforms and actual skinned inspection vertices moved with
+speech and returned to neutral without drift. Final targeted automation run:
+5/5 passed (PresetSpeech, MetaHumanDeformation, ExpressionTransport,
+SpeechTransitionBlend, AppearancePreferences). UE 5.6.1 Development Win64 build
+succeeded; the desktop x86 binary does not require modification for this fix.
+Evidence: Build/Diagnostics/LipSync/PresetSpeech/build-mapped.log, tests-final.log
+and FinalTests/index.json. Source and binaries deployed to the canonical native
+host and preview/import packages.
+
+Live verification on the final plugin: Jorge -> Ada -> Jorge retained scene,
+speech blend, expression/head weights, cameras, subtitle visibility and the same
+stream endpoint. Each returned ReadyForPlayback=true, MappedSpeech=true, 843 mapped
+bones and 60 controls with zero unsupported controls. Checks used non-default
+weights, transition settings and shaded LOD3. Temporary test values were restored;
+Jorge and S BobLayered remain selected. See switch-Ada.json, switch-Jorge.json and
+their corresponding before-switch snapshots. Earlier live checks used an interim
+build that still accepted placeholder DNA; only the final mapped build and final
+automation report describe the deployed fix.
+Final native capture inspected with Jorge and restored S BobLayered. Status:
+ReadyForPlayback=true, HairReady=true, MappedSpeech=true, 843 mapped bones and
+60 supported incoming controls. The lip-sync application remained open throughout;
+the user loaded a different recording during validation, and its stream continued
+through the same endpoint. No user recording/project was rewritten by this fix.

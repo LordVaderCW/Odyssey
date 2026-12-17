@@ -129,9 +129,9 @@ checks without computer-use automation:
 
 ```powershell
 OdysseyLipSync.exe --prepare-production "empty-output-folder" "screenplay.docx" "recording.mp3"
-OdysseyLipSync.exe --open-production "output-folder/production.olwf"
-OdysseyLipSync.exe --present-production "output-folder/production.olwf"
-OdysseyLipSync.exe --verify-production "evidence-folder" "output-folder/production.olwf"
+OdysseyLipSync.exe --open-production "output-folder/production.json"
+OdysseyLipSync.exe --present-production "output-folder/production.json"
+OdysseyLipSync.exe --verify-production "evidence-folder" "output-folder/production.json"
 ```
 
 The verification mode loads the actual saved curves and decoded MP3 through the
@@ -141,3 +141,93 @@ the native head preview and starts synchronized playback after connection.
 
 Implementation references: [MFA alignment command](https://montreal-forced-aligner.readthedocs.io/en/v3.3.7/user_guide/workflows/alignment.html),
 [US ARPA acoustic model](https://mfa-models.readthedocs.io/en/latest/acoustic/English/English%20%28US%29%20ARPA%20acoustic%20model%20v3_0_0.html).
+
+## Mouth articulation and subtitle review
+
+Create animation upgrades older six-channel acoustic recordings to fourteen abstract
+mouth tracks and 58 MetaHuman FDS controls. It reuses the existing aligned phonemes;
+it does not rerun recognition or change matched speakers. A timestamped History
+folder retains recording.json before upgrade. Manual and locked tracks are preserved,
+including explicit FDS overrides; these can intentionally keep a mouth open in a pause.
+Legacy LIP poses remain protected and are not treated as recognized phonemes.
+
+The additional tracks are upperLipRaise, lowerLipDepress, upperLipRollIn,
+lowerLipRollIn, lipPress, lipPurse, mouthCornerPull and mouthCornerDepress.
+Silence and unaligned gaps return the jaw to zero and lipClose to one. Bilabial
+contact is preserved even at reduced intensity. Coarticulation uses weighted poses
+instead of taking the maximum of every overlapping vowel. These are editable
+phonetic articulation defaults, not a learned performer-specific facial solve.
+
+The schematic uses separate upper and lower lip wire ribbons, cheek/jaw edge loops,
+teeth and tongue, driven by the same FDS evaluation as the native head. Pink is the
+upper lip, purple the lower lip, teal the cheeks, pale blue the jaw, white the teeth
+and green the tongue. Its topology is a diagram, not the MetaHuman DNA mesh.
+
+In Animation, select a track in the scrolling list. The default view is eight
+seconds; Follow playhead keeps the current speech visible. Fit recording shows the
+whole take, and 8 seconds restores detail. Ctrl+wheel zooms and wheel pans.
+Key editing, visibility, locks, undo and redo remain available.
+
+The native shaded viewport has a Subtitles checkbox. Captions use the currently
+loaded recording's matches.json, including screenplay speaker names and timing-review
+labels. They follow scrubbing, disappear between matched lines, and clear if the
+stream disconnects. Captions do not imply speaker diarization or separate overlapping
+voices: a mixed recording still drives one head with its single aligned phone stream.
+
+## Upper-lip lowering and native speech transitions (2026-12-17)
+
+Create animation now generates an editable `upperLipDown` track. Closed P/B/M,
+rounded sounds and the basic consonant pose use calibrated starting weights;
+these are artistic defaults, not inferred facial capture. The track maps to
+`CTRL_expressions_mouthUpperLipTowardsTeethL/R`, the MetaHuman lowering controls.
+It moves the schematic upper-lip contour down without crossing the lower lip.
+Silence and contact constraints remain in the generator. Select `upperLipDown`
+in Animation to author corrections; manual/locked tracks survive regeneration.
+Create animation upgrades earlier acoustic recordings once and keeps a History
+backup. LIP-only imports without phoneme timing remain supported without fabricated
+phonetic data. New acoustic clips contain 15 abstract and 60 mapped FDS tracks.
+
+In the native Unreal preview, expand **SPEECH / TRANSITION CURVES** in the left
+sidebar. Phoneme blend and Word blend set transition widths in milliseconds;
+Blend amount controls strength. Choose Linear, SmoothStep, or SmootherStep and
+inspect the easing graph. Uncheck Blend speech transitions for exact source
+playback. Save blending stores the preview settings in this Unreal project.
+This is a native preview layer applied before expression Add/Blend/Multiply.
+It uses recording time, has no accumulated playback delay, and works when
+scrubbing backwards or pausing. Source animation exports remain unchanged.
+
+
+## Speech preparation (2026-12-17)
+
+Use **Speech timing...** beside Full editor to set preparation from 0 to 200 ms
+(default 80 ms), then **Create animation**, followed by **Preview MetaHuman**.
+In the full editor, Project properties exposes **Speech preparation (seconds)**.
+The duration is a tunable articulation setting, not a measured audiovisual offset.
+Short contiguous phonemes cap their incoming preparation to half the preceding
+phoneme duration. F/V lip-to-teeth contact is prepared before acoustic onset and
+held during the consonant; P/B/M contact remains protected. Sustained silence
+closes the mouth, allowing a short preparation interval before the next speech.
+Sampling/interpolation can move a transition edge by up to one output frame.
+
+This is generated speech articulation: the schematic, native preview and exported
+Unreal curves share it. Audio, matched subtitles and acoustic word/phoneme timing
+are not shifted. Unreal's existing transition blending remains a separate native
+preview control. No additional rolling delay or history filter was added.
+
+Create animation updates older generated acoustic clips and changed preparation
+settings with a History backup, preserving manual/locked curves. Repeating it with
+unchanged settings does not regenerate. LIP-only recordings without acoustic
+phonemes keep their original timing. Existing completed projects are not migrated
+merely by opening them. There is no new file extension or dependency.
+
+SDK example (C# 4 / .NET 4):
+```csharp
+// Tune preparation independently of the acoustic alignment.
+FacialAnimation prepared = FacialAnimationGenerator.Generate(
+    phonemes, 30, 1.0, previousAnimation, 0.08);
+```
+
+Preparation is clamped at recording time zero; a sound at the very beginning has
+no pre-roll time available. Device/display latency has not been measured by this
+change. If a specific system still looks late, assess its end-to-end preview
+latency separately rather than moving the acoustic transcript.

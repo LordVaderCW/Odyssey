@@ -11,7 +11,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Serialization
     /// <summary>Bounded, typed JSON project IO. No runtime type resolver or object deserialization is used.</summary>
     public static class DialogueProjectSerializer
     {
-        private const int MaximumLength = 16000000;
+        private const int MaximumLength = 32000000;
         /// <summary>Validates and encodes a project as version-one JSON.</summary>
         public static string Serialize(DialogueProject project) { Validate(project); return Codec().Serialize(project); }
         /// <summary>Decodes a bounded project, rejecting unsupported schemas and invalid references.</summary>
@@ -37,7 +37,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Serialization
         {
             using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
-                if (stream.Length > MaximumLength) throw new FormatException("Project exceeds 16 MB.");
+                if (stream.Length > MaximumLength) throw new FormatException("Project exceeds 32 MB.");
                 using (var reader = new StreamReader(stream, new UTF8Encoding(false, true), true)) return Deserialize(reader.ReadToEnd());
             }
         }
@@ -64,6 +64,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Serialization
                 throw new FormatException("Invalid project metadata or line count.");
             if (Array.IndexOf(new[] { 24, 25, 30, 48, 50, 60, 120 }, project.FramesPerSecond) < 0) throw new FormatException("Unsupported frame rate.");
             if(project.Rig!=null)project.Rig.Validate();
+            if(!Finite(project.AnticipationSeconds) || project.AnticipationSeconds<0 || project.AnticipationSeconds>.2)throw new FormatException("Speech preparation must be between 0 and 0.2 seconds.");
             if(!Finite(project.WordsPerMinute) || project.WordsPerMinute<40 || project.WordsPerMinute>400)throw new FormatException("Speaking rate must be between 40 and 400 words per minute.");
             var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var line in project.Lines)

@@ -6,6 +6,11 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "PreviewScene.h"
 #include "Engine/SkeletalMesh.h"
+#include "../OdysseyFaceDriver.h"
+#include "../OdysseyFaceAnimInstance.h"
+#include "../OdysseyFaceInspection.h"
+#include "Animation/DebugSkelMeshComponent.h"
+#include "DNAAsset.h"
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAppearanceAssetsTest,"Odyssey.LipSync.AppearanceAssets",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FOdysseyAppearanceAssetsTest::RunTest(const FString&)
 {
@@ -45,5 +50,48 @@ bool FOdysseyAppearancePreferencesTest::RunTest(const FString&)
     FOdysseyFaceAppearance RoundTrip(TEXT("/Test/Test.Test"));
     TestTrue(TEXT("Read saved preferences"),RoundTrip.ApplyJson(Before));
     TestEqual(TEXT("Round trip appearance"),RoundTrip.ToJson(),Before);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyPresetSpeechTest,"Odyssey.LipSync.PresetSpeech",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FOdysseyPresetSpeechTest::RunTest(const FString&)
+{
+    // Real DNA-less presets plus a custom duplicated mesh exercise the same path
+    // as the UI, independently of the desktop stream and its timing.
+    for(const TCHAR* Name:{TEXT("Jorge"),TEXT("Ada"),TEXT("Bruce")})
+    {
+        FOdysseyFaceAppearance Appearance(FString::Printf(TEXT("/MetaHumanCharacter/Optional/Presets/%s.%s"),Name,Name));
+        if(!TestTrue(Name,Appearance.Load()))return false;
+        for(bool StripDNA:{false,true})
+        {
+        TStrongObjectPtr<USkeletalMesh> Custom(DuplicateObject<USkeletalMesh>(Appearance.Head.Get(),GetTransientPackage()));
+        if(StripDNA)Custom->RemoveUserDataOfClass(UDNAAsset::StaticClass());
+        FPreviewScene Scene(FPreviewScene::ConstructionValues().SetCreatePhysicsScene(false));
+        auto* Face=NewObject<USkeletalMeshComponent>();Face->SetSkeletalMesh(Custom.Get());Face->SetDisablePostProcessBlueprint(true);
+        Scene.AddComponent(Face,FTransform::Identity);Face->SetForcedLOD(1);
+        Face->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+        FOdysseyFaceDriver Driver;
+        if(!TestTrue(TEXT("Preset and custom mesh receive a speech driver"),Driver.Initialize(Face,Scene,Appearance.HasRig()&&!StripDNA)))return false;
+        TestTrue(TEXT("DNA-less target explicitly uses mapped joints"),Driver.Mapped);
+        TestTrue(TEXT("FDS jaw control retained"),Driver.Supported.Contains(TEXT("CTRL_expressions_jawOpen")));
+        auto* Instance=CastChecked<UOdysseyFaceAnimInstance>(Face->GetAnimInstance());
+        auto Evaluate=[&](const TMap<FName,float>& Controls)
+        {Instance->Controls=Controls;Driver.Update(Controls);Face->TickAnimation(1.f/60.f,false);Face->RefreshBoneTransforms();};
+        Evaluate({});const auto Neutral=Face->GetBoneSpaceTransforms();
+        const int32 Jaw=Face->GetBoneIndex(TEXT("FACIAL_C_Jaw"));
+        TestTrue(TEXT("Mapped zero pose preserves selected character's jaw"),Neutral[Jaw].Equals(Custom->GetRefSkeleton().GetRefBonePose()[Jaw],1.e-4));
+        FOdysseyFaceInspection Inspector(Face);const auto Vertices=Inspector.Regions.Positions;
+        Evaluate({{TEXT("CTRL_expressions_jawOpen"),.8f},{TEXT("CTRL_expressions_mouthFunnelU"),.5f}});
+        const auto Open=Face->GetBoneSpaceTransforms();
+        TestFalse(TEXT("Speech deforms selected jaw"),Neutral[Jaw].Equals(Open[Jaw],1.e-3));
+        Inspector.Synchronize(Face);Inspector.Regions.UpdatePose(Inspector.Face);
+        bool Moved=false;for(int32 I=0;I<Vertices.Num();++I)if(!Vertices[I].Equals(Inspector.Regions.Positions[I],.001f)){Moved=true;break;}
+        TestTrue(TEXT("Selected mesh vertices follow speech"),Moved);
+        Evaluate({});const auto Closed=Face->GetBoneSpaceTransforms();
+        for(int32 I=0;I<Closed.Num();++I)if(!TestTrue(TEXT("Silence returns to original neutral without drift"),Closed[I].Equals(Neutral[I],1.e-4)))break;
+        AddInfo(FString::Printf(TEXT("%s (%s): %d mapped bones; jaw motion and skinned vertices verified"),Name,StripDNA?TEXT("custom DNA-less mesh"):TEXT("preset with placeholder DNA"),Driver.MappedBones));
+        Scene.RemoveComponent(Face);
+        }
+    }
     return true;
 }

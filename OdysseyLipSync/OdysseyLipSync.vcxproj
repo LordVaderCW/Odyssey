@@ -162,6 +162,7 @@
     <ClInclude Include="Forms\MetaHumanPreviewForm.h" />
     <ClInclude Include="Unreal\FacePreviewBridge.h" />
     <ClInclude Include="Rendering\MetaHumanSchematicPose.h" />
+    <ClInclude Include="Rendering\MouthWireTopology.h" />
     <ClInclude Include="Forms\ScreenplayForm.h" />
     <ClInclude Include="Forms\DiagnosticsForm.h" />
     <ClInclude Include="Controls\AnimationGraphControl.h" />
@@ -194,6 +195,7 @@
     <ClCompile Include="Forms\MetaHumanPreviewForm.cpp" />
     <ClCompile Include="Unreal\FacePreviewBridge.cpp" />
     <ClCompile Include="Rendering\MetaHumanSchematicPose.cpp" />
+    <ClCompile Include="Rendering\MouthWireTopology.cpp" />
     <ClCompile Include="Forms\ScreenplayForm.cpp" />
   </ItemGroup>
   <ItemGroup>

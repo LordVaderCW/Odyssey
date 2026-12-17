@@ -10,7 +10,7 @@ using namespace Odyssey::Classes::Systems::Dialogue::Characters;
 using namespace Odyssey::Classes::Systems::Dialogue::Animation;
 namespace OdysseyLipSync { namespace Application {
     ProductionClip::ProductionClip() { Id=Guid::NewGuid().ToString("D"); Name=""; AudioFile=""; }
-    ProductionManifest::ProductionManifest() { Format="odyssey.production"; Version=1; ScriptName=""; Clips=gcnew List<ProductionClip^>(); }
+    ProductionManifest::ProductionManifest() { Format="odyssey.production"; Version=1; ScriptName=""; AnticipationSeconds=.08; FramesPerSecond=60; Clips=gcnew List<ProductionClip^>(); }
     ProductionWorkflow^ ProductionWorkflow::Create(String^ directory)
     {
         directory=Path::GetFullPath(directory);
@@ -41,6 +41,8 @@ namespace OdysseyLipSync { namespace Application {
     void ProductionWorkflow::Validate()
     {
         if(Manifest==nullptr || Manifest->Format!="odyssey.production" || Manifest->Version!=1 || Manifest->ScriptName==nullptr || Manifest->Clips==nullptr || Manifest->Clips->Count>10000) throw gcnew FormatException("Invalid production queue.");
+        if(Double::IsNaN(Manifest->AnticipationSeconds) || Manifest->AnticipationSeconds<0 || Manifest->AnticipationSeconds>.2) throw gcnew FormatException("Speech preparation must be between 0 and 200 ms.");
+        if(Manifest->FramesPerSecond!=30 && Manifest->FramesPerSecond!=60) throw gcnew FormatException("Animation sampling must be 60 FPS or the 30 FPS fallback.");
         auto ids=gcnew HashSet<String^>(StringComparer::OrdinalIgnoreCase);
         for each(auto clip in Manifest->Clips)
         {
@@ -121,7 +123,28 @@ namespace OdysseyLipSync { namespace Application {
     void ProductionWorkflow::Generate(ProductionClip^ clip,CancellationToken cancellation,Action<String^>^ progress)
     {
         // A completed project is authoritative: preserve all manual curve and phoneme edits.
-        if(File::Exists(ClipPath(clip,"recording.json"))) { Export(clip,cancellation); return; }
+        if(File::Exists(ClipPath(clip,"recording.json")))
+        {
+            auto saved=DialogueProjectSerializer::Load(ClipPath(clip,"recording.json"));
+            if(saved->Lines->Count==1 && saved->Lines[0]->Phonemes!=nullptr && saved->Lines[0]->Animation!=nullptr)
+            {
+                auto line=saved->Lines[0]; bool detailed=false;
+                for each(auto curve in line->Animation->Curves) if(curve->Channel=="upperLipDown") detailed=true;
+                if(!detailed || line->Animation->FramesPerSecond!=Manifest->FramesPerSecond || line->Animation->ArticulationVersion!=FacialAnimationGenerator::CurrentVersion || Math::Abs(line->Animation->AnticipationSeconds-Manifest->AnticipationSeconds)>0.000001)
+                {
+                    progress("Upgrading mouth articulation; preserving manual and locked tracks: "+clip->Name);
+                    auto animation=FacialAnimationGenerator::Generate(line->Phonemes,Manifest->FramesPerSecond,1.0,line->Animation,Manifest->AnticipationSeconds);
+                    auto baked=MetaHumanFaceMap::BakePreview(animation,saved->Rig,cancellation);
+                    for each(auto curve in baked->Curves) { bool exists=false;for each(auto retained in animation->Curves)if(retained->Channel==curve->Channel)exists=true;if(!exists)animation->Curves->Add(curve); }
+                    line->Animation=animation; saved->AnticipationSeconds=Manifest->AnticipationSeconds;saved->FramesPerSecond=Manifest->FramesPerSecond;
+                    String^ history=Path::Combine(ClipPath(clip,""),"History",DateTime::UtcNow.ToString("yyyyMMdd-HHmmss-fff"));Directory::CreateDirectory(history);
+                    File::Copy(ClipPath(clip,"recording.json"),Path::Combine(history,"recording.json"),false);
+                    cancellation.ThrowIfCancellationRequested();DialogueProjectSerializer::Save(saved,ClipPath(clip,"recording.json"));
+                    Log("Upgraded mouth curves. Previous recording saved in "+history);
+                }
+            }
+            Export(clip,cancellation); return;
+        }
         if(File::Exists(ClipPath(clip,"source.lip"))) { GenerateLegacy(clip,cancellation); return; }
         auto report=Match(clip,cancellation); auto audio=Interoperability::AudioImporter::Load(ClipPath(clip,clip->AudioFile));
         ForcedAlignmentResult^ aligned;
@@ -139,13 +162,13 @@ namespace OdysseyLipSync { namespace Application {
             DialogueProjectSerializer::WriteAtomic(ClipPath(clip,"alignment.json"),codec->Serialize(aligned));
         }
         cancellation.ThrowIfCancellationRequested(); progress("5 / 6  Creating MetaHuman animation: "+clip->Name);
-        auto project=gcnew DialogueProject(); project->Name=clip->Name; project->Rig=MetaHumanFaceMap::CreatePreviewProfile();
+        auto project=gcnew DialogueProject(); project->Name=clip->Name; project->FramesPerSecond=Manifest->FramesPerSecond; project->AnticipationSeconds=Manifest->AnticipationSeconds; project->Rig=MetaHumanFaceMap::CreatePreviewProfile();
         auto line=gcnew DialogueLine(); line->Id=clip->Id; line->Character="RECORDING PERFORMANCE"; line->AudioPath=clip->AudioFile;
         line->Scene=report->Matches->Count==0?"Unmatched recording":report->Matches[0]->Scene;
         auto text=gcnew StringBuilder(); for each(auto word in aligned->Words->Words) { if(text->Length>0) text->Append(' '); text->Append(word->Text); }
         line->Text=text->ToString(); line->Direction="Acoustically aligned recording. Speaker associations remain in matches.json. Review transcript and pronunciation before final export.";
         line->Phonemes=aligned->Phonemes; line->Phonemes->DialogueId=line->Id;
-        auto animation=FacialAnimationGenerator::Generate(line->Phonemes,30,1.0,nullptr);
+        auto animation=FacialAnimationGenerator::Generate(line->Phonemes,Manifest->FramesPerSecond,1.0,nullptr,Manifest->AnticipationSeconds);
         auto baked=MetaHumanFaceMap::BakePreview(animation,project->Rig,cancellation);
         // Retain abstract channels for the schematic/editor alongside the exact precomputed FDS curves.
         line->Animation=animation; for each(auto curve in baked->Curves) line->Animation->Curves->Add(curve);
@@ -167,10 +190,10 @@ namespace OdysseyLipSync { namespace Application {
         auto animation=LegacyLipReader::Load(ClipPath(clip,"source.lip"));
         auto audio=Interoperability::AudioImporter::Load(ClipPath(clip,clip->AudioFile));
         if(Math::Abs(audio->Duration-animation->Duration)>.5) throw gcnew FormatException("LIP and audio durations differ by more than 0.5 seconds. Choose the matching recording; no automatic time stretching is applied.");
-        auto project=gcnew DialogueProject(); project->Name=clip->Name; project->Rig=MetaHumanFaceMap::CreatePreviewProfile();
+        auto project=gcnew DialogueProject(); project->Name=clip->Name; project->FramesPerSecond=Manifest->FramesPerSecond; project->AnticipationSeconds=Manifest->AnticipationSeconds; project->Rig=MetaHumanFaceMap::CreatePreviewProfile();
         auto line=gcnew DialogueLine(); line->Id=clip->Id; line->Character="LEGACY RECORDING"; line->AudioPath=clip->AudioFile;
         line->Text=clip->Name; line->Direction="Imported KotOR LIP V1.0 timed visemes. Mouth retargeting requires review; no word or phoneme recognition inferred.";
-        animation->DialogueId=line->Id; line->Animation=animation;
+        animation->DialogueId=line->Id; animation->FramesPerSecond=Manifest->FramesPerSecond; line->Animation=animation;
         auto baked=MetaHumanFaceMap::BakePreview(animation,project->Rig,cancellation); for each(auto curve in baked->Curves) animation->Curves->Add(curve);
         line->Status=DialogueStatus::Animated; project->Lines->Add(line); project->Screenplay=ScreenplayParser::ToTaggedText(project->Lines);
         cancellation.ThrowIfCancellationRequested(); DialogueProjectSerializer::Save(project,ClipPath(clip,"recording.json")); Export(clip,cancellation);

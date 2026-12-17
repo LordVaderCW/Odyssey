@@ -58,7 +58,7 @@ bool FOdysseyFaceAppearance::Load()
     }
     else if(!RefreshHead()) return false;
     if(!SkinPath.IsEmpty())SetSkin(SkinPath);
-    Status=HasRig()?TEXT("Rigged head: speech and expressions enabled."):TEXT("Appearance preview only. Generate a facial rig to enable speech.");
+    Status=HasRig()?TEXT("Rigged head: speech and expressions enabled."):TEXT("No character DNA. Compatible MetaHuman joints use mapped speech; generate a rig for character-specific corrections.");
     return Head.IsValid();
 }
 bool FOdysseyFaceAppearance::RefreshHead()
