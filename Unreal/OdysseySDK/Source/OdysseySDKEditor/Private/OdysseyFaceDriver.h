@@ -2,6 +2,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "UObject/StrongObjectPtr.h"
+#include "OdysseyEyelidGuard.h"
 class USkeletalMesh;
 class USkeletalMeshComponent;
 class FPreviewScene;
@@ -20,6 +21,8 @@ public:
     bool Mapped=false;
     int32 MappedBones=0;
     FString Status;
+    FOdysseyEyelidGuard Eyelids;
+    FVector2f EyelidBlend=FVector2f(1,1);
 private:
     struct FBone {int32 Source,Target;FTransform Neutral,Reference;};
     TArray<FBone> Bones;

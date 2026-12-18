@@ -54,6 +54,7 @@ bool FOdysseyFaceDriver::Initialize(USkeletalMeshComponent* InTarget,FPreviewSce
         MappedBones=Bones.Num();
         if(MappedBones<50||!Bones.ContainsByPredicate([&Ref](const FBone& Bone){return Ref.GetBoneName(Bone.Target)==TEXT("FACIAL_C_Jaw");}))
         {Status=TEXT("This mesh needs a MetaHuman facial rig or compatible FACIAL bone mapping. The current animated head is retained.");return false;}
+        Eyelids.Initialize(Template.Get(),Mesh);
         Mapped=true;
     }
     const auto Reader=DNA->GetBehaviorReader();
@@ -76,6 +77,24 @@ void FOdysseyFaceDriver::Update(const TMap<FName,float>& Controls)
         if(!Pose.IsValidIndex(Bone.Source))continue;
         const FTransform Result=RetargetJoint(Pose[Bone.Source],Bone.Neutral,Bone.Reference);
         if(!Result.ContainsNaN())Output->MappedPose.Add(Bone.Target,Result);
+    }
+    Eyelids.FitEyePivots(Output->MappedPose);
+    EyelidBlend=FVector2f(1,1);
+    const bool CorrectL=Controls.FindRef(TEXT("CTRL_expressions_eyeBlinkL"))>0&&Eyelids.NeedsCorrection(Output->MappedPose,0);
+    const bool CorrectR=Controls.FindRef(TEXT("CTRL_expressions_eyeBlinkR"))>0&&Eyelids.NeedsCorrection(Output->MappedPose,1);
+    if(CorrectL||CorrectR)
+    {
+        // Only evaluate the open counterpart when the real skin rims would cross.
+        // Preserve gaze, brows and mouth; constrain just each affected eyelid chain.
+        auto OpenControls=Controls;
+        if(CorrectL)OpenControls.Add(TEXT("CTRL_expressions_eyeBlinkL"),0);
+        if(CorrectR)OpenControls.Add(TEXT("CTRL_expressions_eyeBlinkR"),0);
+        Driver->Controls=OpenControls;Source->TickAnimation(1.f/60.f,false);Source->RefreshBoneTransforms();
+        const auto OpenPose=Source->GetBoneSpaceTransformsView();TMap<int32,FTransform> Open;
+        for(const auto& Bone:Bones)if(OpenPose.IsValidIndex(Bone.Source))Open.Add(Bone.Target,RetargetJoint(OpenPose[Bone.Source],Bone.Neutral,Bone.Reference));
+        Eyelids.FitEyePivots(Open);
+        if(CorrectL)EyelidBlend.X=Eyelids.Constrain(Output->MappedPose,Open,0);
+        if(CorrectR)EyelidBlend.Y=Eyelids.Constrain(Output->MappedPose,Open,1);
     }
 }
 FTransform FOdysseyFaceDriver::RetargetJoint(const FTransform& Current,const FTransform& Neutral,const FTransform& Reference)

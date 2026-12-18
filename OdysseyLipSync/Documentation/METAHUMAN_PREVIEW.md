@@ -65,10 +65,25 @@ MetaHuman loops and compatible packs on expansion. A group reports when no anima
 curves are available. Eyes controls gaze; Eyelids controls blinking, widening and
 other eyelid controls. Each selection affects only its region and can run alongside
 the expression, head motion and other regional loops without changing mouth speech.
-Their weights are in Blends, and each has a Clear button in Layer weights and
+Their independent 0-1 weights are in the collapsible **Eyes / eyebrows / eyelids /
+ears** group in **Blends**, and each has a Clear button in Layer weights and
 expressions. They share the preview transport, pause, seek, loop, interpolation and
 Follow speech controls. An explicit eyelid loop crossfades the automatic blink source
 using its own weight. Clear pose audition removes all selected regional layers.
+
+Unrigged Creator presets can retain archetype eye joints far from their visible
+eyes. For shared MetaHuman topology, mapped eye/lid motion first uses rotation
+centres fitted to the selected mesh's eyeballs, including their pupil descendants.
+This preserves the neutral mesh and keeps the upper lid from folding over the
+lower lid around the wrong pivot. It does not change the independently selected
+Eyes, Eyebrows or Eyelids loops or their weights.
+
+Blinking then checks the selected mesh's skinned upper/lower lid samples. If a mixed expression would push the upper lid through
+the lower rim, only that eye's eyelid motion is reduced to contact. Gaze, eyebrows,
+speech and the other eye retain their own animation. This fallback is available
+when compatible eyelid joints and skin weights identify the samples; it does not
+replace character-specific corrective shapes. Heads with their own DNA rig use
+native RigLogic without this fallback correction.
 
 **Reset to preset** restores that group's original material values. **Save
 appearance** stores overrides with the current head/body/hair setup in

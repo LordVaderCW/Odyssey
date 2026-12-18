@@ -13,6 +13,7 @@ public:
     /** Builds controls for the animation-editing section using this browser's shared model. */
     TSharedRef<SWidget> EditingControls();
     TSharedRef<SWidget> BlendingControls();
+    TSharedRef<SWidget> RegionalBlendingControls();
     TSharedRef<SWidget> CurveControls();
 private:
     using FEntry=TSharedPtr<FOdysseyFacePoseEntry>;

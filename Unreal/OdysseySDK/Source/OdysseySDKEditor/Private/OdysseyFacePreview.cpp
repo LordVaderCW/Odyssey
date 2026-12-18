@@ -586,6 +586,7 @@ namespace
                     +SVerticalBox::Slot().AutoHeight()[SidebarGroup(TEXT("Poses and animation loops"),SNew(SBox).HeightOverride(240)[PoseBrowser.ToSharedRef()],true)]
                     +SVerticalBox::Slot().AutoHeight()[SidebarGroup(TEXT("Layer weights and expressions"),PoseBrowser->EditingControls(),true)],
                 SNew(SVerticalBox)
+                    +SVerticalBox::Slot().AutoHeight()[SidebarGroup(TEXT("Eyes / eyebrows / eyelids / ears"),PoseBrowser->RegionalBlendingControls(),true)]
                     +SVerticalBox::Slot().AutoHeight()[SidebarGroup(TEXT("Layer blending"),PoseBrowser->BlendingControls(),true)]
                     +SVerticalBox::Slot().AutoHeight()[SidebarGroup(TEXT("Speech blending"),SpeechControlsWidget->BlendingControls(),true)],
                 SNew(SVerticalBox)
@@ -880,6 +881,10 @@ namespace
                 Reply->SetObjectField(TEXT("RegionLoops"),RegionalStatus);
                 Reply->SetStringField(TEXT("Pose"),PoseLibrary->Status);Reply->SetStringField(TEXT("PoseName"),PoseLibrary->ActiveName);Reply->SetNumberField(TEXT("PoseTime"),PoseLibrary->PoseTime);
                 Reply->SetBoolField(TEXT("DefaultBlinks"),Model->Appearance->DefaultBlinks);Reply->SetNumberField(TEXT("BlinkL"),PoseLibrary->LastEvaluated.FindRef(TEXT("CTRL_expressions_eyeBlinkL")));Reply->SetNumberField(TEXT("BlinkR"),PoseLibrary->LastEvaluated.FindRef(TEXT("CTRL_expressions_eyeBlinkR")));
+                Reply->SetBoolField(TEXT("EyelidContactGuard"),Model->Driver->Eyelids.Available(0)&&Model->Driver->Eyelids.Available(1));
+                Reply->SetBoolField(TEXT("EyePivotFit"),Model->Driver->Eyelids.HasPivotFit(0)&&Model->Driver->Eyelids.HasPivotFit(1));
+                Reply->SetStringField(TEXT("EyePivotOffsetL"),Model->Driver->Eyelids.PivotOffset(0).ToString());Reply->SetStringField(TEXT("EyePivotOffsetR"),Model->Driver->Eyelids.PivotOffset(1).ToString());
+                Reply->SetNumberField(TEXT("EyelidMotionL"),Model->Driver->EyelidBlend.X);Reply->SetNumberField(TEXT("EyelidMotionR"),Model->Driver->EyelidBlend.Y);
                 Reply->SetStringField(TEXT("PoseBlendMode"),PoseLibrary->BlendMode==EOdysseyFaceBlendMode::Add?TEXT("Add"):PoseLibrary->BlendMode==EOdysseyFaceBlendMode::Multiply?TEXT("Multiply"):TEXT("Blend"));Reply->SetNumberField(TEXT("PoseWeight"),PoseLibrary->Intensity);
                 Reply->SetNumberField(TEXT("PoseDuration"),PoseLibrary->Duration);Reply->SetBoolField(TEXT("PosePlaying"),PoseLibrary->Playing);Reply->SetBoolField(TEXT("PoseFollowSpeech"),PoseLibrary->FollowSpeech);
                 Reply->SetStringField(TEXT("HeadMotion"),PoseLibrary->HeadMotion.Name);Reply->SetStringField(TEXT("HeadMotionPath"),PoseLibrary->HeadMotion.Path);
