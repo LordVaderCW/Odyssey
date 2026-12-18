@@ -26,6 +26,8 @@ def main():
         raise ValueError("Local audio file or installed acoustic model is missing")
     from faster_whisper import WhisperModel
     model = WhisperModel(str(model_path), device="cpu", compute_type="int8", cpu_threads=4, local_files_only=True)
+    # Short, low-pitched replies can be classified as silence by VAD. Decode the
+    # complete recording; script matching never supplies invented spoken words.
     segments, info = model.transcribe(str(audio_path), language="en", beam_size=5,
                                      word_timestamps=True, vad_filter=False,
                                      condition_on_previous_text=False)

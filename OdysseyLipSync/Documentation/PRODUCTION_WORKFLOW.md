@@ -27,10 +27,13 @@ paragraph during playback or scrubbing. Disable it to browse independently.
    read-only, including documents open in Word. Choose the workspace root directly;
    no extra timestamped folder is created. Switching from a saved full-editor project
    to Guided workflow uses that project's root and imported screenplay. The guided
-   title shows the root folder name. **New workspace** also supports starting with
-   older audio and LIP data without a screenplay.
+   title shows the root folder name.
+   **Character to animate (required)** selects a speaker from the imported script.
+   A script containing one speaker selects that speaker automatically; otherwise
+   matching, generation, preview and export require an explicit choice. The choice
+   is saved in the workspace. Replacing a script clears a selection that no longer exists.
 2. **Add audio** copies WAV/MP3 recordings into separate take folders and starts
-   recognition and script matching. A same-named `.lip` beside the audio is detected
+   recognition and script matching once a character is selected. A same-named `.lip` beside the audio is detected
    automatically; **Import LIP** can associate a differently named file with the
    selected recording. Older wrapped KotOR WAV/MP3 audio uses the existing SDK
    format inspector before decoding.
@@ -40,7 +43,11 @@ paragraph during playback or scrubbing. Disable it to browse independently.
 4. **Create animation** aligns words and phonemes acoustically and generates sixty
    MetaHuman FDS controls. It loads the selected recording's audio and curves into
    the Animation tab, ready for playback. For legacy LIP it preserves the original viseme times and
-   retargets the mouth poses instead; it does not invent recognized words or phones.
+   retargets the mouth poses instead of generating phonemes. Both paths animate only
+   the selected character's matched sections. Other speakers and unmatched speech
+   leave the mouth at rest; the full recording and its timing remain unchanged.
+   Matching retains other screenplay speakers as context; this is not acoustic
+   speaker diarization, so review ambiguous or repeated short replies in Matched lines.
 5. **Preview MetaHuman** opens the existing native Unreal head and starts sound when
    connected. Both editor views share playback and manual corrections.
 6. **Export to Unreal** writes standard `curves.csv` and `unreal-audio.wav` per take.
@@ -50,6 +57,17 @@ paragraph during playback or scrubbing. Disable it to browse independently.
    SoundWave `.uasset` files under `/Game/OdysseyLipSync`, without overwriting assets.
    Alternatively use Unreal's built-in CSV import as a CurveTable with **Linear**
    interpolation and import the WAV normally.
+
+Changing character or matching inputs marks completed output **Rebuild animation**.
+Preview/export reject that stale output until Create animation finishes. Previous
+resources are copied into each take's History folder before regeneration. Manual
+and locked curves are retained when regenerating the same character; another
+character receives newly generated curves, with the previous character's work in History.
+
+Recognition decodes the full recording without pre-filtering quiet/short replies
+through VAD. Older unreviewed VAD transcripts are refreshed once and acoustically
+realigned; user-reviewed transcripts are retained. This recovers the Emperor clip's
+short replies without substituting screenplay text for unheard speech.
 
 The native animation holds raw `CTRL_expressions_*` float curves. Evaluate it
 through the character's existing RigLogic facial graph; this is not a bake of
@@ -134,7 +152,8 @@ The normal executable exposes the same processing and preview code for repeatabl
 checks without computer-use automation:
 
 ```powershell
-OdysseyLipSync.exe --prepare-production "empty-output-folder" "screenplay.docx" "recording.mp3"
+OdysseyLipSync.exe --prepare-production "output-folder" "screenplay.docx" "recording.mp3" "CHARACTER"
+OdysseyLipSync.exe --rebuild-production "output-folder/production.json" "CHARACTER"
 OdysseyLipSync.exe --open-production "output-folder/production.json"
 OdysseyLipSync.exe --present-production "output-folder/production.json"
 OdysseyLipSync.exe --verify-production "evidence-folder" "output-folder/production.json"
