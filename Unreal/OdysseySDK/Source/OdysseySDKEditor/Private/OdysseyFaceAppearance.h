@@ -51,6 +51,7 @@ public:
     bool BodyCacheHit=false;
     USkeletalMesh* ClothingFitBody();
     bool HasRig() const;
+    bool IsNativeCharacter() const {return Registered&&!TemplateHead&&Character.IsValid();}
     bool Rigging() const;
     bool CanRequestRig() const { return Registered&&!TemplateHead&&!HasRig()&&!Rigging(); }
     TMap<FName,float> MaterialScalars;

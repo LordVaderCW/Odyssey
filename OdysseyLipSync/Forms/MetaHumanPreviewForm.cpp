@@ -9,7 +9,7 @@ namespace OdysseyLipSync { namespace Forms {
     MetaHumanPreviewForm::MetaHumanPreviewForm(Application::DocumentSession^ session)
     {
         session_=session;bridge_=gcnew Unreal::FacePreviewBridge();
-        Text="MetaHuman shaded / topology preview — OdysseyLipSync";Size=Drawing::Size(900,360);MinimumSize=Drawing::Size(700,360);
+        Text="OdysseyDNA — OdysseyLipSync";Size=Drawing::Size(900,360);MinimumSize=Drawing::Size(700,360);
         StartPosition=FormStartPosition::CenterParent;
         auto layout=gcnew TableLayoutPanel();layout->Dock=DockStyle::Fill;layout->Padding=System::Windows::Forms::Padding(12);layout->ColumnCount=3;layout->RowCount=6;
         layout->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Absolute,130));layout->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Percent,100));layout->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Absolute,80));
@@ -23,10 +23,10 @@ namespace OdysseyLipSync { namespace Forms {
             fields[i]->Dock=DockStyle::Fill;layout->Controls->Add(fields[i],1,i);
             if(i<2) {auto button=gcnew Button();button->Text="Browse…";button->Tag=fields[i];button->Click+=gcnew EventHandler(this,&MetaHumanPreviewForm::Browse);layout->Controls->Add(button,2,i);}
         }
-        auto note=gcnew Label();note->Dock=DockStyle::Fill;note->Text="Two live Unreal viewports: shaded head and deformed wireframe, evaluated by native RigLogic.\r\nThe template uses its actual mesh and DNA. Initial speech mappings require artistic calibration.\r\nUse playback, timeline scrubbing and expression controls in OdysseyLipSync. No assets are saved in Unreal.";
+        auto note=gcnew Label();note->Dock=DockStyle::Fill;note->Text="Two live Unreal viewports: shaded head and deformed wireframe, evaluated by native RigLogic.\r\nThe template uses its actual mesh and DNA. Initial speech mappings require artistic calibration.\r\nUse playback, timeline scrubbing and expression controls in OdysseyLipSync. Named character and expression profiles can be saved as Unreal assets in OdysseyDNA.";
         layout->Controls->Add(note,0,3);layout->SetColumnSpan(note,3);layout->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,80));
         auto actions=gcnew FlowLayoutPanel();actions->Dock=DockStyle::Fill;
-        auto launch=gcnew Button();launch->Text="Open dual preview";launch->AutoSize=true;launch->Click+=gcnew EventHandler(this,&MetaHumanPreviewForm::Launch);actions->Controls->Add(launch);
+        auto launch=gcnew Button();launch->Text="Open OdysseyDNA";launch->AutoSize=true;launch->Click+=gcnew EventHandler(this,&MetaHumanPreviewForm::Launch);actions->Controls->Add(launch);
         auto play=gcnew Button();play->Text="Play / pause";play->AutoSize=true;play->Click+=gcnew EventHandler(this,&MetaHumanPreviewForm::Play);actions->Controls->Add(play);
         layout->Controls->Add(actions,0,4);layout->SetColumnSpan(actions,3);layout->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,40));
         status_=gcnew Label();status_->Dock=DockStyle::Fill;layout->Controls->Add(status_,0,5);layout->SetColumnSpan(status_,3);layout->RowStyles->Add(gcnew RowStyle(SizeType::Percent,100));Controls->Add(layout);
@@ -78,12 +78,12 @@ namespace OdysseyLipSync { namespace Forms {
     }
     String^ MetaHumanPreviewForm::PreviewStatus::get()
     {
-        if(PreviewFailed)return String::Format("Unreal preview exited (code {0}). Press Open dual preview to retry. Log: {1}",process_->ExitCode,Path::Combine(Path::GetDirectoryName(project_->Text),"Saved/Logs"));
+        if(PreviewFailed)return String::Format("Unreal preview exited (code {0}). Press Open OdysseyDNA to retry. Log: {1}",process_->ExitCode,Path::Combine(Path::GetDirectoryName(project_->Text),"Saved/Logs"));
         if(process_!=nullptr && !bridge_->ReadyForPlayback && !bridge_->Status->StartsWith("MetaHuman:",StringComparison::Ordinal) && !bridge_->Status->StartsWith("Preview transport:",StringComparison::Ordinal))
-            return String::Format("Opening MetaHuman preview — {0:F0}s. Unreal may need several minutes to load the head and hair. {1}",(DateTime::UtcNow-launchStarted_).TotalSeconds,bridge_->Status);
+            return String::Format("Opening OdysseyDNA — {0:F0}s. Unreal may need several minutes to load the head and hair. {1}",(DateTime::UtcNow-launchStarted_).TotalSeconds,bridge_->Status);
         return bridge_->Status;
     }
-    void MetaHumanPreviewForm::Launch(Object^,EventArgs^) {try{LaunchPreview();}catch(Exception^ error){MessageBox::Show(this,error->Message,"MetaHuman preview");}}
+    void MetaHumanPreviewForm::Launch(Object^,EventArgs^) {try{LaunchPreview();}catch(Exception^ error){MessageBox::Show(this,error->Message,"OdysseyDNA");}}
     void MetaHumanPreviewForm::Browse(Object^ sender,EventArgs^)
     {
         auto field=safe_cast<TextBox^>(safe_cast<Button^>(sender)->Tag);auto dialog=gcnew OpenFileDialog();

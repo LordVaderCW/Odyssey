@@ -38,7 +38,7 @@ public:
         FGlobalTabmanager::Get()->RegisterNomadTabSpawner(TEXT("OdysseyFacePreview"),FOnSpawnTab::CreateLambda([this,FrameFile,MeshPath](const FSpawnTabArgs&)
         {
             auto Tab=CreateOdysseyFacePreviewTab(FrameFile,MeshPath);PreviewTab=Tab;return Tab;
-        })).SetDisplayName(FText::FromString(TEXT("Odyssey MetaHuman Preview"))).SetTooltipText(FText::FromString(TEXT("Dockable shaded head, topology, expression and head-motion preview.")));
+        })).SetDisplayName(FText::FromString(TEXT("OdysseyDNA"))).SetTooltipText(FText::FromString(TEXT("Dockable shaded head, topology, expression and head-motion preview.")));
         // Keep the command receiver alive after the user closes the tab. A viewport
         // ticker cannot receive a request to recreate that same viewport.
         PreviewStartup=FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([FrameFile,Pending=LaunchPreview](float) mutable
@@ -81,7 +81,7 @@ private:
         FToolMenuOwnerScoped Owner(this);
         UToolMenu* Menu = UToolMenus::Get()->ExtendMenu(TEXT("LevelEditor.MainMenu.Tools"));
         UToolMenus::Get()->ExtendMenu(TEXT("LevelEditor.MainMenu.Window"))->FindOrAddSection(TEXT("Odyssey")).AddMenuEntry(TEXT("OpenOdysseyFacePreview"),
-            FText::FromString(TEXT("Odyssey MetaHuman Preview")),FText::FromString(TEXT("Open the dockable face and head-motion preview.")),FSlateIcon(),
+            FText::FromString(TEXT("OdysseyDNA")),FText::FromString(TEXT("Open the dockable face and head-motion preview.")),FSlateIcon(),
             FUIAction(FExecuteAction::CreateLambda([]{FGlobalTabmanager::Get()->TryInvokeTab(FTabId(TEXT("OdysseyFacePreview")));})));
         Menu->FindOrAddSection(TEXT("Odyssey")).AddMenuEntry(TEXT("ImportOdysseyFacialAnimation"),
             FText::FromString(TEXT("Import facial animation CSV")),FText::FromString(TEXT("Create native animation, curves and audio for the selected face mesh.")),FSlateIcon(),FUIAction(FExecuteAction::CreateStatic(&OdysseyFacialAnimationImport::ShowDialog)));

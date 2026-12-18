@@ -1,8 +1,48 @@
-# Native MetaHuman head preview
+# OdysseyDNA
 
-The main window's **MetaHuman head** button, **Unreal Engine > MetaHuman
-shaded / topology preview** (Ctrl+Shift+M), and **Window > MetaHuman head
-preview** open the same reusable launcher. Select **Open dual preview** to open
+OdysseyDNA is the native Unreal character and lip-sync preview. The desktop
+launcher and Unreal menu use this name; existing launch arguments and preview
+settings remain compatible.
+
+## Toolbox, expression profiles and custom characters
+
+The left toolbox contains Character Presets, Lighting / Cameras, Animation /
+Editing, Expression Control, and Mesh and LODs. Each group and its subgroups remain
+individually collapsible. Animation / Editing contains the pose and loop browser.
+Expression Control brings together **Layer weights and expressions**, **Blends**,
+and **Curves**, alongside **Expression profiles**.
+
+Enter a profile name and choose **Save expression profile asset** to store the
+selected expression and regional curves, head motion, all layer weights, speech
+protection, follow/loop settings, default blinking, keyframe interpolation and
+speech transition curves together. Choose a saved asset and **Apply expression
+profile** to use it on another compatible MetaHuman. Incoming dialogue continues
+to drive speech; profiles do not contain or replace the recording. Unsupported
+facial channels are ignored on the target character. Head motion references its
+source animation asset; facial curves and their authored tangents are embedded.
+
+Profiles are Unreal assets under **Content / OdysseyDNA / Expressions**. In
+**Character Presets > Custom characters**, a required character name enables
+**Save custom character asset**. This stores the appearance, body, proportions,
+grooms, clothing, materials and colours under **Content / OdysseyDNA / Characters**.
+Native MetaHuman character data is copied into the saved package; imported custom
+meshes retain references to their original assets. The asset picker and **Load
+custom character** restore the saved setup without replacing the active expression
+profile. Reusing a name creates a uniquely named asset rather than overwriting one.
+Referenced resources must remain available; use Unreal's asset migration when
+moving these assets to another project.
+
+**Toolbox** expands or collapses the sidebar. **Undock toolbox** opens it in a
+standard Unreal dockable tab; drag that tab to a docking target or separate window.
+**Dock toolbox**, or closing its separate tab, returns it to the sidebar. Each
+viewport's bottom-right **Split**, **Shaded**, and **Mesh** buttons switch between
+the two-view layout and either expanded viewport. These layout changes retain
+the existing scenes, camera angles and animation clock. Camera distance adjusts
+around the current orbit target to preserve vertical framing as the view widens.
+
+The main window's **OdysseyDNA** button, **Unreal Engine > OdysseyDNA**
+(Ctrl+Shift+M), and **Window > OdysseyDNA** open the same reusable launcher.
+Select **Open OdysseyDNA** to open
 an external Unreal window containing a shaded head and its deformed wireframe.
 The recording and eyes/eyebrows windows remain available from the main window.
 
@@ -15,7 +55,7 @@ turn camera linking off to inspect different angles. Front, 3/4 and Profile
 buttons restore useful inspection angles. Playback and scrubbing use OdysseyLipSync's shared audio
 clock; upper-face auditions also reach the head without saving them.
 
-The two rows above the viewports provide **Exposure EV**, **Key light**,
+The **Lighting / Cameras** toolbox group provides **Exposure EV**, **Key light**,
 **Ambient light**, **Background**, **Light yaw**, **Light elevation**, and
 **Field of view**. Drag or type numeric values. Higher exposure EV darkens the
 shaded image. Exposure is fixed, so playback does not trigger automatic brightness

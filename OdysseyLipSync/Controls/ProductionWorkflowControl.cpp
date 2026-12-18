@@ -31,7 +31,7 @@ namespace OdysseyLipSync { namespace Controls {
         Action(navigation_,"New workspace","new"); Action(navigation_,"Open…","open"); Action(navigation_,"Full editor","advanced"); Action(navigation_,"Speech timing...","timing");
         heading_=gcnew Label(); heading_->AutoSize=true; heading_->Padding=System::Windows::Forms::Padding(12,7,0,0); heading_->Text="Speech animation workspace"; navigation_->Controls->Add(heading_); layout->Controls->Add(navigation_,0,0);
         actions_=gcnew FlowLayoutPanel(); actions_->Dock=DockStyle::Fill;
-        Action(actions_,"Add script…","script"); Action(actions_,"Add audio…","audio"); Action(actions_,"Match script","match"); Action(actions_,"Create animation","generate"); Action(actions_,"Preview MetaHuman","preview"); Action(actions_,"Import LIP…","lip"); Action(actions_,"Export to Unreal","export"); layout->Controls->Add(actions_,0,1);
+        Action(actions_,"Add script…","script"); Action(actions_,"Add audio…","audio"); Action(actions_,"Match script","match"); Action(actions_,"Create animation","generate"); Action(actions_,"Open OdysseyDNA","preview"); Action(actions_,"Import LIP…","lip"); Action(actions_,"Export to Unreal","export"); layout->Controls->Add(actions_,0,1);
         auto split=gcnew SplitContainer(); split->Dock=DockStyle::Fill; split->Size=Drawing::Size(1180,300); split->SplitterDistance=240; split->Panel1MinSize=200; split->Panel2MinSize=650;
         queue_=Grid(true); Column(queue_,"Recording","Name",125,true); Column(queue_,"Status","Stage",110,false); queue_->SelectionChanged+=gcnew EventHandler(this,&ProductionWorkflowControl::SelectClip); split->Panel1->Controls->Add(queue_);
         auto characterPanel=gcnew Panel(); characterPanel->Dock=DockStyle::Top; characterPanel->Height=54;
@@ -242,8 +242,8 @@ namespace OdysseyLipSync { namespace Controls {
                 audioClipId_=selectedId_; followedAudio_=safe_cast<Odyssey::Classes::Systems::Dialogue::Audio::PcmAudio^>(e->Result); session_->SetAudio(followedAudio_); waveform_->ResetView();
                 String^ matchesPath=production_->ClipPath(Selected(),"matches.json");
                 if(File::Exists(matchesPath)) session_->SetMatches(DialogueAudioMatchReport::FromJson(PerformanceResourceSerializer::ReadFile(matchesPath)));
-                if(job_=="preview") { state_->Text="Opening MetaHuman preview. Audio starts when the head is ready."; PreviewRequested(this,EventArgs::Empty); }
-                else if(job_=="generate") { tabs_->SelectedIndex=3; state_->Text="Animation created and loaded. Play it here or choose Preview MetaHuman."; }
+                if(job_=="preview") { state_->Text="Opening OdysseyDNA. Audio starts when the head is ready."; PreviewRequested(this,EventArgs::Empty); }
+                else if(job_=="generate") { tabs_->SelectedIndex=3; state_->Text="Animation created and loaded. Play it here or choose Open OdysseyDNA."; }
                 else { state_->Text="Listen and correct the transcript before alignment."; session_->PlayPause(); }
             }
             else state_->Text=job_=="match"?"Matched recordings. Review the spoken transcript, then create animation.":job_=="generate"?"Animation saved. Select a recording and preview it with sound.":"Saved. Continue with the next step.";

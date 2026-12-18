@@ -183,18 +183,18 @@ namespace OdysseyLipSync { namespace Forms {
         auto characters = Menu("&Characters"); Item(characters, "Character explorer", "characters", Keys::None, true); Item(characters, "Import rig profile…", "importRig", Keys::None, true);
         Item(characters, "Export rig profile…", "exportRig", Keys::None, true); Item(characters, "Test rig at playhead", "testRig", Keys::None, true);
         auto unreal = Menu("&Unreal Engine"); Item(unreal, "Integration diagnostics", "diagnostics", Keys::None, true); Item(unreal, "Export MetaHuman curves + WAV…", "unrealExport", Keys::None, true);
-        Item(unreal,"MetaHuman shaded / topology preview…","metaHumanPreview",Keys::Control | Keys::Shift | Keys::M,true);
+        Item(unreal,"OdysseyDNA…","metaHumanPreview",Keys::Control | Keys::Shift | Keys::M,true);
         auto tools = Menu("&Tools"); Item(tools, "Project validation", "validate", Keys::None, true); Item(tools, "Application diagnostics", "diagnostics", Keys::None, true);
         auto window = Menu("&Window"); Item(window, "Reset layout", "resetLayout", Keys::None, true); Item(window, "Close editor windows", "closeWindows", Keys::None, true);
         Item(window, "Recording performance", "recordingPerformance", Keys::Control | Keys::Shift | Keys::R, true);
         Item(window, "MetaHuman eyes and eyebrows", "upperFace", Keys::None, true);
-        Item(window,"MetaHuman head preview","metaHumanPreview",Keys::None,true);
+        Item(window,"OdysseyDNA","metaHumanPreview",Keys::None,true);
         auto help = Menu("&Help"); Item(help, "Workflow help", "help", Keys::F1, true); Item(help, "About OdysseyLipSync", "about", Keys::None, true);
         Button("New", "new"); Button("Open", "open"); Button("Save", "save"); Button("Guided workflow", "production"); toolbar_->Items->Add(gcnew ToolStripSeparator());
         Button("Extract dialogue", "extract"); Button("Open audio", "openAudio"); Button("Play / Pause", "play"); Button("Stop", "stop"); Button("− Frame", "previous"); Button("+ Frame", "next");
         toolbar_->Items->Add(gcnew ToolStripSeparator());
         Button("Recording performance", "recordingPerformance"); Button("Eyes && eyebrows", "upperFace");
-        Button("MetaHuman head", "metaHumanPreview");
+        Button("OdysseyDNA", "metaHumanPreview");
     }
     void MainForm::BuildWorkspace()
     {
@@ -507,11 +507,11 @@ namespace OdysseyLipSync { namespace Forms {
             if(pendingProductionPlay_ && metaHumanWindow_!=nullptr && !metaHumanWindow_->IsDisposed)
             {
                 production_->SetPreviewStatus(metaHumanWindow_->PreviewStatus);
-                if(metaHumanWindow_->PreviewReady) { pendingProductionPlay_=false; production_->SetPreviewStatus("MetaHuman preview ready. Playing the selected recording."); if(!session_->IsPlaying) session_->PlayPause(); }
+                if(metaHumanWindow_->PreviewReady) { pendingProductionPlay_=false; production_->SetPreviewStatus("OdysseyDNA ready. Playing the selected recording."); if(!session_->IsPlaying) session_->PlayPause(); }
                 else if(metaHumanWindow_->PreviewFailed) { pendingProductionPlay_=false; Log(metaHumanWindow_->PreviewStatus); if(!metaHumanWindow_->Visible)metaHumanWindow_->Show(this); }
                 else if((DateTime::UtcNow-productionPreviewStarted_).TotalSeconds>600)
                 {
-                    pendingProductionPlay_=false;statusText_->Text="MetaHuman preview is taking longer than expected. Check the preview window; audio remains paused.";
+                    pendingProductionPlay_=false;statusText_->Text="OdysseyDNA is taking longer than expected. Check the preview window; audio remains paused.";
                     production_->SetPreviewStatus(statusText_->Text);if(!metaHumanWindow_->Visible)metaHumanWindow_->Show(this);
                 }
             }
@@ -828,11 +828,11 @@ namespace OdysseyLipSync { namespace Forms {
         }
         finally { delete bridge; }
         Execute("metaHumanPreview"); auto firstMetaHuman=metaHumanWindow_;
-        if(firstMetaHuman==nullptr || !firstMetaHuman->Visible) throw gcnew InvalidOperationException("MetaHuman preview entry point failed.");
+        if(firstMetaHuman==nullptr || !firstMetaHuman->Visible) throw gcnew InvalidOperationException("OdysseyDNA entry point failed.");
         Execute("metaHumanPreview");
-        if(metaHumanWindow_!=firstMetaHuman) throw gcnew InvalidOperationException("MetaHuman preview was duplicated.");
+        if(metaHumanWindow_!=firstMetaHuman) throw gcnew InvalidOperationException("OdysseyDNA was duplicated.");
         firstMetaHuman->Close(); Execute("metaHumanPreview");
-        if(metaHumanWindow_==firstMetaHuman) throw gcnew InvalidOperationException("MetaHuman preview could not reopen.");
+        if(metaHumanWindow_==firstMetaHuman) throw gcnew InvalidOperationException("OdysseyDNA could not reopen.");
         metaHumanWindow_->Close();
         // Exercise the actual toolbar/menu handlers, shared state and modeless lifetime.
         session_->SetAudio(clip); session_->Seek(.3);

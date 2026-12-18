@@ -258,6 +258,7 @@ void FOdysseyFacePoseLibrary::Blend(TMap<FName,float>& Controls,double Seconds,d
         const float Time=static_cast<float>(Loop&&ExpressionDuration>0?FMath::Fmod(Clock,ExpressionDuration):Clock);
         for(const auto& Pair:Curves)
         {
+            if(!Supported.Contains(Pair.Key))continue;
             const float Weight=Intensity*(ProtectSpeech&&!IsSpeechSafe(Pair.Key)?1-FMath::Clamp(SpeechProtection,0.f,1.f):1.f);
             if(Weight<=0)continue;
             const float Value=EvaluateCurve(Pair.Value,Time);if(!FMath::IsFinite(Value))continue;
