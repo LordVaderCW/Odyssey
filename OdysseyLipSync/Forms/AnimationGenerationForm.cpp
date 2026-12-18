@@ -1,7 +1,8 @@
-﻿#include "AnimationGenerationForm.h"
+﻿#include "../UI/OdysseyUI.h"
+#include "AnimationGenerationForm.h"
 using namespace Odyssey::Classes::Systems::Dialogue::Phonetics;
 namespace OdysseyLipSync { namespace Forms {
-    GenerationCurvePreview::GenerationCurvePreview(){SetStyle(ControlStyles::AllPaintingInWmPaint|ControlStyles::UserPaint|ControlStyles::OptimizedDoubleBuffer|ControlStyles::ResizeRedraw,true);BackColor=Color::FromArgb(25,29,35);Dock=DockStyle::Fill;Caption="Source track preview";}
+    GenerationCurvePreview::GenerationCurvePreview(){SetStyle(ControlStyles::AllPaintingInWmPaint|ControlStyles::UserPaint|ControlStyles::OptimizedDoubleBuffer|ControlStyles::ResizeRedraw,true);BackColor=UI::OdysseyThemeManager::Palette->Panel;Dock=DockStyle::Fill;Caption="Source track preview";}
     void GenerationCurvePreview::DrawSeries(Graphics^ g,array<double>^ values,Rectangle area,Color color)
     {
         if(values==nullptr||values->Length<2)return;auto points=gcnew array<PointF>(values->Length);
@@ -12,9 +13,9 @@ namespace OdysseyLipSync { namespace Forms {
     {
         Control::OnPaint(e);auto g=e->Graphics;g->SmoothingMode=Drawing2D::SmoothingMode::AntiAlias;
         for(int row=0;row<2;++row){Rectangle area(40,40+row*(Height/2),Math::Max(1,Width-62),Math::Max(1,Height/2-72));
-            g->DrawString(row==0?"TRANSITION  /  normalized time":Caption,Font,Brushes::Gainsboro,16.0f,static_cast<float>(area.Top-28));
-            for(int i=0;i<=4;++i){float x=static_cast<float>(area.Left+area.Width*i/4.0),y=static_cast<float>(area.Bottom-area.Height*i/4.0);g->DrawLine(Pens::DimGray,x,static_cast<float>(area.Top),x,static_cast<float>(area.Bottom));g->DrawLine(Pens::DimGray,static_cast<float>(area.Left),y,static_cast<float>(area.Right),y);g->DrawString((i*.25).ToString("0.##"),Font,Brushes::Gray,3.0f,y-7);}
-            if(row==0)DrawSeries(g,Transition,area,Color::Turquoise);else{DrawSeries(g,Original,area,Color::FromArgb(110,120,134));DrawSeries(g,Source,area,Color::Gold);}
+            g->DrawString(row==0?"TRANSITION  /  normalized time":Caption,Font,UI::OdysseyDrawing::Brush(UI::OdysseyThemeManager::Palette->Text),16.0f,static_cast<float>(area.Top-28));
+            for(int i=0;i<=4;++i){float x=static_cast<float>(area.Left+area.Width*i/4.0),y=static_cast<float>(area.Bottom-area.Height*i/4.0);g->DrawLine(UI::OdysseyDrawing::Pen(UI::OdysseyThemeManager::Palette->Grid),x,static_cast<float>(area.Top),x,static_cast<float>(area.Bottom));g->DrawLine(UI::OdysseyDrawing::Pen(UI::OdysseyThemeManager::Palette->Grid),static_cast<float>(area.Left),y,static_cast<float>(area.Right),y);g->DrawString((i*.25).ToString("0.##"),Font,UI::OdysseyDrawing::Brush(UI::OdysseyThemeManager::Palette->Muted),3.0f,y-7);}
+            if(row==0)DrawSeries(g,Transition,area,UI::OdysseyThemeManager::Palette->Accent);else{DrawSeries(g,Original,area,UI::OdysseyThemeManager::Palette->Muted);DrawSeries(g,Source,area,UI::OdysseyThemeManager::Palette->Warning);}
         }
     }
     void AnimationGenerationForm::AddRow(TableLayoutPanel^ grid,String^ name,Control^ control)
@@ -23,16 +24,16 @@ namespace OdysseyLipSync { namespace Forms {
     }
     NumericUpDown^ AnimationGenerationForm::Number(TableLayoutPanel^ grid,String^ name,double value,double min,double max,int decimals)
     {
-        auto n=gcnew NumericUpDown();n->Minimum=Decimal(min);n->Maximum=Decimal(max);n->DecimalPlaces=decimals;n->Increment=Decimal(decimals==0?5.0:decimals==4?.0005:.05);n->Value=Decimal(value);n->BackColor=Color::FromArgb(38,43,51);n->ForeColor=Color::WhiteSmoke;n->ValueChanged+=gcnew EventHandler(this,&AnimationGenerationForm::Changed);AddRow(grid,name,n);return n;
+        auto n=gcnew NumericUpDown();n->Minimum=Decimal(min);n->Maximum=Decimal(max);n->DecimalPlaces=decimals;n->Increment=Decimal(decimals==0?5.0:decimals==4?.0005:.05);n->Value=Decimal(value);n->BackColor=UI::OdysseyThemeManager::Palette->Panel;n->ForeColor=UI::OdysseyThemeManager::Palette->Text;n->ValueChanged+=gcnew EventHandler(this,&AnimationGenerationForm::Changed);AddRow(grid,name,n);return n;
     }
     ComboBox^ AnimationGenerationForm::Choice(TableLayoutPanel^ grid,String^ name,array<String^>^ choices,int selected)
     {
-        auto c=gcnew ComboBox();c->DropDownStyle=ComboBoxStyle::DropDownList;c->Items->AddRange(choices);c->SelectedIndex=selected;c->BackColor=Color::FromArgb(38,43,51);c->ForeColor=Color::WhiteSmoke;c->SelectedIndexChanged+=gcnew EventHandler(this,&AnimationGenerationForm::Changed);AddRow(grid,name,c);return c;
+        auto c=gcnew ComboBox();c->DropDownStyle=ComboBoxStyle::DropDownList;c->Items->AddRange(choices);c->SelectedIndex=selected;c->BackColor=UI::OdysseyThemeManager::Palette->Panel;c->ForeColor=UI::OdysseyThemeManager::Palette->Text;c->SelectedIndexChanged+=gcnew EventHandler(this,&AnimationGenerationForm::Changed);AddRow(grid,name,c);return c;
     }
     AnimationGenerationForm::AnimationGenerationForm(Application::ProductionManifest^ manifest,FacialAnimation^ animation,PhonemeResource^ phonemes)
     {
         if(phonemes!=nullptr){phonemes_=gcnew PhonemeResource();phonemes_->DialogueId=phonemes->DialogueId;phonemes_->Language=phonemes->Language;phonemes_->Provider=phonemes->Provider;phonemes_->Estimated=phonemes->Estimated;for each(auto phone in phonemes->Items){auto copy=gcnew TimedPhoneme();copy->Symbol=phone->Symbol;copy->Start=phone->Start;copy->End=phone->End;copy->Ipa=phone->Ipa;copy->Word=phone->Word;copy->Confidence=phone->Confidence;copy->Manual=phone->Manual;phonemes_->Items->Add(copy);}}
-        Text="Animation generation";ClientSize=Drawing::Size(1040,700);MinimumSize=Drawing::Size(950,650);StartPosition=FormStartPosition::CenterParent;BackColor=Color::FromArgb(32,36,43);ForeColor=Color::Gainsboro;Font=gcnew Drawing::Font("Segoe UI",9);MinimizeBox=false;
+        Text="Animation generation";ClientSize=Drawing::Size(1040,700);MinimumSize=Drawing::Size(950,650);StartPosition=FormStartPosition::CenterParent;BackColor=UI::OdysseyThemeManager::Palette->Background;ForeColor=UI::OdysseyThemeManager::Palette->Text;Font=gcnew Drawing::Font("Segoe UI",9);MinimizeBox=false;
         auto title=gcnew Label();title->Text="SOURCE ANIMATION   /   shape the keys before rig processing";title->Dock=DockStyle::Top;title->Height=48;title->Padding=System::Windows::Forms::Padding(16,14,0,0);Controls->Add(title);
         auto footer=gcnew FlowLayoutPanel();footer->Dock=DockStyle::Bottom;footer->Height=48;footer->FlowDirection=FlowDirection::RightToLeft;footer->Padding=System::Windows::Forms::Padding(8);Controls->Add(footer);
         auto cancel=gcnew Button();cancel->Text="Cancel";cancel->DialogResult=System::Windows::Forms::DialogResult::Cancel;footer->Controls->Add(cancel);CancelButton=cancel;
@@ -60,7 +61,7 @@ namespace OdysseyLipSync { namespace Forms {
     void AnimationGenerationForm::StartPreview(Object^,EventArgs^)
     {
         debounce_->Stop();if(closed_||!pending_||worker_->IsBusy)return;pending_=false;FacialCurve^ source=nullptr;if(track_->SelectedIndex<tracks_->Count)source=FacialAnimationGenerator::Copy(tracks_[track_->SelectedIndex]);
-        worker_->RunWorkerAsync(gcnew array<Object^>{revision_,Interpolation,Settings,source,phonemes_,Anticipation,FrameRate});
+        UI::OdysseyUiDispatcher::StartWorker(worker_,gcnew array<Object^>{revision_,Interpolation,Settings,source,phonemes_,Anticipation,FrameRate});
     }
     void AnimationGenerationForm::Sample(Object^,DoWorkEventArgs^ e)
     {

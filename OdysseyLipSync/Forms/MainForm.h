@@ -1,5 +1,6 @@
-#pragma once
+﻿#pragma once
 #include "../Application/DocumentSession.h"
+#include "../Application/RecentProjects.h"
 #include "../Controls/ProductionWorkflowControl.h"
 #include "../Controls/TimelineControl.h"
 #include "ScreenplayForm.h"
@@ -38,7 +39,12 @@ namespace OdysseyLipSync { namespace Forms {
         void VerifyLayout(String^ evidenceDirectory);
         /// <summary>Exercises the real background recognition and match-review window on explicitly supplied fixtures.</summary>
         Odyssey::Classes::Systems::Dialogue::Alignment::DialogueAudioMatchReport^ VerifyMatching(String^ projectPath, String^ audioPath);
+    protected:
+        virtual void OnKeyDown(KeyEventArgs^ e) override;
+        virtual void OnKeyUp(KeyEventArgs^ e) override;
+        virtual void OnDeactivate(EventArgs^ e) override;
     private:
+        bool spaceHeld_;
         Application::DocumentSession^ session_;
         OdysseyLipSync::Controls::ProductionWorkflowControl^ production_;
         void ShowProduction(bool visible);
@@ -49,7 +55,19 @@ namespace OdysseyLipSync { namespace Forms {
         bool pendingProductionPlay_;
         DateTime productionPreviewStarted_;
         MenuStrip^ menu_;
+        Application::RecentProjects^ recentProjects_;
+        ToolStripMenuItem^ recentMenu_;
+        void RefreshRecentProjects(Object^ sender,EventArgs^ e);
+        void OpenRecentProject(Object^ sender,EventArgs^ e);
+        void ClearRecentProjects(Object^ sender,EventArgs^ e);
+        void RememberProject(String^ path);
         ToolStrip^ toolbar_;
+        UI::OdysseyCommandManager^ commands_;
+        void RunCommand(String^ command);
+        bool CanCommand(String^ command);
+        bool CommandChecked(String^ command);
+        void RestoreWorkspace(Object^ sender,EventArgs^ e);
+
         StatusStrip^ status_;
         ToolStripStatusLabel^ statusText_;
         ToolStripProgressBar^ progress_;
@@ -89,6 +107,7 @@ namespace OdysseyLipSync { namespace Forms {
         String^ loadingLineId_;
         bool refreshing_;
         bool associateLoading_;
+        bool productionActive_;
         bool verificationMode_;
         Odyssey::Classes::Systems::Dialogue::Alignment::DialogueAudioMatchReport^ lastMatch_;
         String^ job_;
@@ -121,6 +140,7 @@ namespace OdysseyLipSync { namespace Forms {
         void AudioLoaded(Object^ sender, RunWorkerCompletedEventArgs^ e);
         void ProcessingProgress(Object^ sender, ProgressChangedEventArgs^ e);
         void StartAudioLoad(String^ path, bool associate);
+        void StartExport(String^ command,String^ path);
         void StartScreenplayImport(String^ path);
         void StartAudioMatch(String^ path);
         void ResetLayout();

@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "../Application/DocumentSession.h"
 using namespace System::Windows::Forms;
 using namespace System::Drawing;
@@ -11,7 +11,10 @@ namespace OdysseyLipSync { namespace Controls {
     public:
         AnimationGraphControl(Application::DocumentSession^ session);
         ~AnimationGraphControl();
+        void SetView(bool dope,bool overlay,String^ filter);
+        void UseWorkspaceTabs();
     protected:
+        virtual void OnDpiChangedAfterParent(EventArgs^ e) override;
         virtual void OnPaint(PaintEventArgs^ e) override;
         virtual void OnMouseDown(MouseEventArgs^ e) override;
         virtual void OnMouseMove(MouseEventArgs^ e) override;
@@ -24,7 +27,16 @@ namespace OdysseyLipSync { namespace Controls {
     private:
         Application::DocumentSession^ session_;
         int curve_,key_,handle_;
+        bool compact_;
+        ToolStrip^ mainBar_;ToolStrip^ valuesBar_;Label^ trackHeading_;
+        int PlotTop(){return 70;}
         ListBox^ channels_;
+        TreeView^ trackTree_;
+        ToolStripButton^ timeSnap_;
+        void TrackSelected(Object^ sender,TreeViewEventArgs^ e);
+        void TrackChecked(Object^ sender,TreeViewEventArgs^ e);
+        void TrackAction(Object^ sender,EventArgs^ e);
+        void FitSelected(Object^ sender,EventArgs^ e);
         TextBox^ search_;
         List<int>^ channelIds_;
         ToolStripButton^ dope_;
@@ -63,6 +75,7 @@ namespace OdysseyLipSync { namespace Controls {
         Dictionary<int,Tuple<double,double>^>^ origins_;
         bool listing_,dragging_,boxing_,scrubbing_,updating_;
         String^ animationId_;
+        String^ trackSignature_;
         Application::CurveEditState^ before_;
         double zoom_,offset_,vertical_,dragTime_,dragValue_;
         Point boxStart_;
@@ -86,6 +99,10 @@ namespace OdysseyLipSync { namespace Controls {
         FacialCurve^ displayedCurve_;
         FacialCurve^ CurrentCurve();
         int PlotWidth();
+        int CanvasWidth(){return static_cast<int>(Width*96.0/DeviceDpi);}
+        int CanvasHeight(){return static_cast<int>(Height*96.0/DeviceDpi);}
+        MouseEventArgs^ LogicalMouse(MouseEventArgs^ e){return gcnew MouseEventArgs(e->Button,e->Clicks,static_cast<int>(e->X*96.0/DeviceDpi),static_cast<int>(e->Y*96.0/DeviceDpi),e->Delta);}
+
         double TimeAt(int x);
         double ValueAt(int y);
         PointF KeyPoint(FacialKey^ key);

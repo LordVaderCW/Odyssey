@@ -27,11 +27,102 @@ internal static class DialogueRegressionTests
     {
         try
         {
-            GenerationCurveSettings(args[0]); CompactCurveHistory(args[0]); SourceCurveEditing(args[0]); PreviewEditorDiscovery(args[0]); FrameRateDefaults(); SpeechPreparation(); MouthArticulation(); ReadableScreenplay(); LegacyLipAndUnrealCsv(args[0], args[1]); Audio(); Script(); Phonetics(); Animation(); RigsAndExpressions(); Serialization(args[0]);
+            DesktopFramework(args[0]); GenerationCurveSettings(args[0]); CompactCurveHistory(args[0]); SourceCurveEditing(args[0]); PreviewEditorDiscovery(args[0]); FrameRateDefaults(); SpeechPreparation(); MouthArticulation(); ReadableScreenplay(); LegacyLipAndUnrealCsv(args[0], args[1]); Audio(); Script(); Phonetics(); Animation(); RigsAndExpressions(); Serialization(args[0]);
             AcousticAlignmentAndWorkflow(args[0]); CharacterSelection(args[0]); WordImport(args[0]); Mp3Import(args[0], args[1]); WordMatching(); WordTimedEstimates(); UpperFace(); ExternalProvider(args[0], args[1]);
             Console.WriteLine("PASS: " + assertions + " assertions"); return 0;
         }
         catch (Exception error) { Console.Error.WriteLine(error); return 1; }
+    }
+    private static void DesktopFramework(string directory)
+    {
+        string historyFile=Path.Combine(directory,"recent-"+Guid.NewGuid().ToString("N"),"projects.json");
+        var history=new OdysseyLipSync.Application.RecentProjects(historyFile);
+        for(int i=0;i<15;i++)history.Remember(Path.Combine(directory,"Previous "+i+".json"));
+        Check(history.Paths.Count==12&&history.Paths[0].EndsWith("Previous 14.json"),"recent projects retain twelve entries newest first");
+        history.Remember(history.Paths[4].ToUpperInvariant());
+        var restoredHistory=new OdysseyLipSync.Application.RecentProjects(historyFile);
+        Check(restoredHistory.Paths.Count==12&&restoredHistory.Paths[0].EndsWith("PREVIOUS 10.JSON"),"reopening a project moves its case-insensitive path to the front and persists it");
+        history.Clear();Check(new OdysseyLipSync.Application.RecentProjects(historyFile).Paths.Count==0,"clearing previous-project history persists");
+        File.WriteAllText(historyFile,"invalid json");Check(new OdysseyLipSync.Application.RecentProjects(historyFile).Paths.Count==0,"damaged history cannot prevent application startup");
+        using(var tabs=new OdysseyLipSync.UI.OdysseyTabControl()){
+            tabs.TabPages.Add("Curve Editor");tabs.TabPages.Add("Dope Sheet");tabs.SelectedIndex=0;
+            var wheel=tabs.GetType().GetMethod("OnMouseWheel",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance);
+            wheel.Invoke(tabs,new object[]{new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.None,0,100,100,-120)});
+            wheel.Invoke(tabs,new object[]{new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.None,0,100,100,120)});
+            Check(tabs.SelectedIndex==0,"mouse wheel must not switch editors");
+        }
+        var palette=OdysseyLipSync.UI.OdysseyThemeManager.Palette;
+        Check(palette.Accent.ToArgb()==System.Drawing.ColorTranslator.FromHtml("#0078D4").ToArgb(),"central desktop accent");
+        using(var dock=new OdysseyLipSync.UI.OdysseyDockManager(new System.Windows.Forms.Panel(),new System.Windows.Forms.Panel()))
+        {
+            dock.Size=new System.Drawing.Size(1100,600);dock.LayoutPath=Path.Combine(directory,"workspace-layout-test.json");
+            dock.AddPanel("project","Project",new System.Windows.Forms.Panel(),"Left");dock.AddPanel("pipeline","Pipeline",new System.Windows.Forms.Panel(),"LowerLeft");dock.AddPanel("output","Output",new System.Windows.Forms.Panel(),"LowerLeft");dock.AddPanel("preview","Preview",new System.Windows.Forms.Panel(),"Right");dock.AddPanel("inspector","Inspector",new System.Windows.Forms.Panel(),"LowerRight");
+            dock.SetLayout("Default");dock.Move("output","Left");dock.HidePanel("inspector");dock.Panels["preview"].ToggleCollapse();dock.SaveLayout();
+            dock.SetLayout("Animation Authoring");dock.RestoreLayout();
+            Check(dock.Panels["output"].Region=="Left","tab grouping persists");Check(dock.IsPanelVisible("project")&&dock.IsPanelVisible("output"),"inactive tab is not persisted as hidden");Check(!dock.IsPanelVisible("inspector"),"hidden panel persists");Check(dock.Panels["preview"].Collapsed,"collapsed panel persists");
+            var fields=typeof(OdysseyLipSync.UI.OdysseyDockManager).GetField("groups_",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);
+            var groups=(Dictionary<string,OdysseyLipSync.UI.OdysseyTabControl>)fields.GetValue(dock);
+            for(int repeat=0;repeat<3;++repeat)dock.RestoreLayout();
+            var found=new HashSet<string>();foreach(var group in groups.Values)foreach(System.Windows.Forms.TabPage page in group.TabPages)Check(found.Add((string)page.Tag),"restoring layout must not duplicate a dock tab");
+            Check(found.Count==4,"exactly four non-hidden panels restored");
+            foreach(string name in new[]{"Default","Screenplay Editing","Phonetic Analysis","Animation Authoring","Character Preview","Unreal Engine Export"}){dock.SetLayout(name);Check(dock.Preset==name,"workspace preset "+name);}
+            dock.SetLayout("Character Preview");Check(!dock.Documents.Panel1Collapsed&&dock.Documents.Panel2Collapsed,"character preset keeps the embedded preview visible and expands its row");dock.SetLayout("Default");Check(!dock.Documents.Panel2Collapsed,"default restores animation after character-only layout");
+            foreach(string id in new[]{"project","pipeline","output","preview","inspector"})dock.HidePanel(id);
+            dock.Size=new System.Drawing.Size(300,150);dock.SetLayout("Default");Check(dock.IsPanelVisible("project"),"small layout and empty regions recover");
+        }
+        using(var grid=new OdysseyLipSync.UI.OdysseyDataGrid())
+        {
+            var column=new System.Windows.Forms.DataGridViewTextBoxColumn{DataPropertyName="Text"};grid.Columns.Add(column);
+            var rows=new List<DialogueLine>();for(int i=0;i<20000;i++)rows.Add(new DialogueLine{Text="Line "+i});grid.BindVirtual(rows);
+            Check(grid.VirtualMode&&grid.RowCount==20000&&Object.ReferenceEquals(grid.RowItem(19999),rows[19999]),"screenplay grid virtual rows preserve model identity");
+        }
+        using(var backend=new Odyssey.Classes.Systems.SoundSystem.Playback.WindowsAudioPlaybackBackend()){backend.LoadBytes(new PcmAudio(8000,1,new float[8000]).ToWave());backend.SetRate(.5);backend.SetRate(2);backend.SetRate(1);Check(backend.DurationMilliseconds>900,"real audio device accepts playback speed changes");}
+        var target=new DialogueProject();var sections=new OdysseyLipSync.UI.OdysseyPropertySections();sections.Add("Project",target,new[]{"Name"},false);var property=sections.GetProperties()[0];property.SetValue(sections,"Inspector edit");Check(target.Name=="Inspector edit"&&property.Category=="Project","property sections write through to actual model");
+        using(var inspector=new OdysseyLipSync.UI.OdysseyPropertyInspector()){
+            var project=new DialogueProject();var section=new OdysseyLipSync.UI.OdysseyPropertySections();section.Add("Facial articulation",project,new[]{"FramesPerSecond"},false);inspector.SelectedObject=section;
+            var fields=typeof(OdysseyLipSync.UI.OdysseyPropertyInspector).GetField("editors_",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance);
+            var editors=(Dictionary<string,System.Windows.Forms.Control>)fields.GetValue(inspector);var editor=(System.Windows.Forms.NumericUpDown)editors["Facial articulation/FramesPerSecond"];int edits=0;inspector.Edited+=delegate{edits++;};editor.Value=30;
+            Check(project.FramesPerSecond==30&&edits==1,"custom numeric inspector writes actual project and emits one edit");
+            var next=new OdysseyLipSync.UI.OdysseyPropertySections();next.Add("Facial articulation",project,new[]{"FramesPerSecond"},false);inspector.SelectedObject=next;Check(Object.ReferenceEquals(editor,editors["Facial articulation/FramesPerSecond"]),"inspector reuses editors on model refresh");
+        }
+        using(var session=new OdysseyLipSync.Application.DocumentSession()){
+            session.AddLine();var animation=new FacialAnimation{Duration=2,DialogueId=session.SelectedLine.Id};var curve=new FacialCurve{Channel="jawOpen"};curve.Keys.Add(new FacialKey{Time=.5,Value=.5});curve.Keys.Add(new FacialKey{Time=1.5,Value=.5});animation.Curves.Add(curve);session.SelectedLine.Animation=animation;session.Notify();
+            using(var graph=new OdysseyLipSync.Controls.AnimationGraphControl(session)){
+                graph.Size=new System.Drawing.Size(1000,500);graph.UseWorkspaceTabs();var flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;var method=graph.GetType().GetMethod("KeyPoint",flags);var point=(System.Drawing.PointF)method.Invoke(graph,new object[]{curve.Keys[0]});
+                var values=(System.Windows.Forms.ToolStrip)graph.GetType().GetField("valuesBar_",flags).GetValue(graph);
+                Check(values.Visible&&values.Items.Count>=7,"workspace retains time, value and tangent controls");
+                var toolbar=(System.Windows.Forms.ToolStrip)graph.GetType().GetField("mainBar_",flags).GetValue(graph);
+                bool labeled=false;foreach(System.Windows.Forms.ToolStripItem item in toolbar.Items)if(item.Text=="Box select")labeled=item.DisplayStyle==System.Windows.Forms.ToolStripItemDisplayStyle.Text;
+                Check(labeled,"selection tool retains its readable label");
+                var down=graph.GetType().GetMethod("OnMouseDown",flags);var move=graph.GetType().GetMethod("OnMouseMove",flags);var up=graph.GetType().GetMethod("OnMouseUp",flags);int x=(int)point.X,y=(int)point.Y;
+                down.Invoke(graph,new object[]{new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.Left,1,x,y,0)});move.Invoke(graph,new object[]{new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.Left,1,x+60,y-20,0)});up.Invoke(graph,new object[]{new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.Left,1,x+60,y-20,0)});
+                Check(session.Animation.Curves[0].Keys[0].Time>.5&&session.Animation.Curves[0].Keys[0].Value>.5,"compact curve coordinates preserve drag editing");session.Undo();Near(session.Animation.Curves[0].Keys[0].Time,.5,0,"compact curve drag undo");
+                graph.SetView(true,false,"");var track=graph.GetType().GetMethod("TrackKeyPoint",flags);var key=(System.Drawing.PointF)track.Invoke(graph,new object[]{0,session.Animation.Curves[0].Keys[0]});int hit=(int)graph.GetType().GetMethod("DopeTrackAt",flags).Invoke(graph,new object[]{(int)key.Y});Check(hit==0,"compact dope keys agree with row hit testing");
+            }
+        }
+        using(var output=new OdysseyLipSync.UI.OdysseyOutputView())using(var host=new System.Windows.Forms.Form()){
+            host.ShowInTaskbar=false;host.StartPosition=System.Windows.Forms.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.Size=new System.Drawing.Size(350,180);host.Controls.Add(output);
+            var field=typeof(OdysseyLipSync.UI.OdysseyOutputView).GetField("grid_",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance);var grid=(System.Windows.Forms.DataGridView)field.GetValue(output);output.Write("Info","Hidden diagnostic");Check(grid.Rows.Count==0,"hidden diagnostics defer native row layout");host.Show();System.Windows.Forms.Application.DoEvents();Check(grid.Rows.Count==1,"showing diagnostics flushes cached messages");host.Hide();output.Write("Warning","Deferred warning");Check(grid.Rows.Count==1,"logging into a hidden existing grid stays deferred");host.Show();System.Windows.Forms.Application.DoEvents();Check(grid.Rows.Count==2,"restoring output keeps every cached diagnostic");host.Close();
+        }
+        using(var output=new OdysseyLipSync.UI.OdysseyOutputView()){
+            var flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;
+            var grid=(System.Windows.Forms.DataGridView)output.GetType().GetField("grid_",flags).GetValue(output);
+            output.Size=new System.Drawing.Size(350,180);grid.Size=new System.Drawing.Size(350,180);
+            grid.Columns.Clear();output.Write("Info","Late diagnostic during column teardown");
+            output.GetType().GetMethod("RefreshWhenVisible",flags).Invoke(output,new object[]{grid,EventArgs.Empty});
+            Check(grid.Rows.Count==0,"diagnostic refresh cannot add rows after columns are removed");
+            grid.Dispose();output.Write("Info","Late diagnostic during child disposal");
+            output.GetType().GetMethod("RefreshWhenVisible",flags).Invoke(output,new object[]{grid,EventArgs.Empty});
+            Check(grid.IsDisposed,"diagnostic refresh tolerates a disposed child grid");
+            output.Dispose();output.Write("Info","Late diagnostic after output disposal");output.LoadLog("Late log");
+            Check(output.IsDisposed,"late diagnostics cannot recreate a disposed output view");
+        }
+        var manager=new OdysseyLipSync.UI.OdysseyCommandManager();int calls=0;bool enabled=true;manager.Register("save","Save",delegate(string id){calls++;},delegate(string id){return enabled;});using(var menu=new System.Windows.Forms.ToolStripMenuItem())using(var button=new System.Windows.Forms.ToolStripButton()){manager.Bind(menu,"save");manager.Bind(button,"save");menu.PerformClick();button.PerformClick();enabled=false;manager.Refresh();manager.Invoke("save");Check(calls==2&&!menu.Enabled&&!button.Enabled,"shared menu/toolbar command and availability");}
+        using(var session=new OdysseyLipSync.Application.DocumentSession())
+        {
+            session.AddLine();session.SelectedLine.Animation=new FacialAnimation{Duration=1,DialogueId=session.SelectedLine.Id};session.Notify();session.PlaybackRate=2;session.Seek(.99);session.Play();Thread.Sleep(20);session.Tick();Check(!session.IsPlaying&&session.Position==0,"natural playback end returns to beginning");
+            session.LoopPlayback=true;session.LoopSelection=true;session.LoopStart=.2;session.LoopEnd=.4;session.Seek(.39);session.Play();Thread.Sleep(20);session.Tick();Near(session.Position,.2,.001,"range loop uses shared clock");session.Stop();session.SetAudio(new PcmAudio(8000,1,new float[8000]));Check(!session.LoopSelection,"loop region cleared when recording changes");Reject(delegate{session.PlaybackRate=double.NaN;},"invalid playback speed");
+        }
     }
     private static void GenerationCurveSettings(string directory)
     {
@@ -242,6 +333,22 @@ internal static class DialogueRegressionTests
             reader.HighlightDialogue(lines[0].Id); Check(reader.SelectionStart==first,"backward scrubbing restores earlier dialogue");
             reader.LoadScreenplay("EXT. SHIP\r\n\r\nMEETRA\r\nHello there.\r\n");
             Check(reader.Text.Contains("MEETRA\nHello there."),"conventional screenplay remains readable");
+        }
+        using(var reader=new OdysseyLipSync.Controls.ScreenplayReadingControl())
+        using(var host=new System.Windows.Forms.Form())
+        {
+            host.ShowInTaskbar=false;host.StartPosition=System.Windows.Forms.FormStartPosition.Manual;
+            host.Location=new System.Drawing.Point(-30000,-30000);host.ClientSize=new System.Drawing.Size(440,180);
+            var sourceText=new StringBuilder();for(int i=0;i<40;i++)sourceText.AppendLine("[speaker] ALEX\n[speech] Spoken paragraph "+i+".");
+            reader.LoadScreenplay(sourceText.ToString());var lines=ScreenplayParser.Parse(sourceText.ToString(),null);reader.BindDialogue(lines);
+            host.Controls.Add(reader);host.Show();System.Windows.Forms.Application.DoEvents();reader.Hide();
+            reader.HighlightDialogue(lines[39].Id);reader.Select(0,0);reader.ScrollToCaret();
+            reader.Show();System.Windows.Forms.Application.DoEvents();
+            Check(reader.SelectedText=="Spoken paragraph 39.","returning to the reader reveals the active playback paragraph");
+            var position=reader.GetPositionFromCharIndex(reader.SelectionStart);
+            Check(position.Y>=-reader.Font.Height&&position.Y<reader.ClientSize.Height,"restored reader scrolls active dialogue into its visible viewport");
+            reader.HighlightDialogue(lines[0].Id);position=reader.GetPositionFromCharIndex(reader.SelectionStart);
+            Check(reader.SelectedText=="Spoken paragraph 0."&&position.Y>=-reader.Font.Height&&position.Y<reader.ClientSize.Height,"backward playback seek scrolls the restored reader to earlier dialogue");
         }
     }
     private static void LegacyLipAndUnrealCsv(string directory,string fixtures)

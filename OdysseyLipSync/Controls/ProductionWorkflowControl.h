@@ -1,7 +1,10 @@
-#pragma once
+﻿#pragma once
 #include "../Application/ProductionWorkflow.h"
 #include "TimelineControl.h"
 #include "ScreenplayReadingControl.h"
+#include "../UI/OdysseyDockManager.h"
+#include "AnimationGraphControl.h"
+#include "FacialPreviewControl.h"
 using namespace System::ComponentModel;
 namespace OdysseyLipSync { namespace Controls {
     /// <summary>Guided production workspace; processing runs off the UI thread and playback shares DocumentSession.</summary>
@@ -14,7 +17,22 @@ namespace OdysseyLipSync { namespace Controls {
         event EventHandler^ PreviewRequested;
         event EventHandler^ WorkspaceChanged;
         property String^ WorkspaceName { String^ get(); }
+        property String^ WorkspacePath {String^ get(){return production_==nullptr?"":System::IO::Path::Combine(production_->DirectoryPath,"production.json");}}
         void NewWorkspace();
+        void ExecuteCommand(String^ command);
+        bool CanCommand(String^ command);
+        void SetWorkspace(String^ name);
+        void TogglePanel(String^ id);
+        bool PanelVisible(String^ id){return dock_->IsPanelVisible(id);}
+        property String^ WorkspaceLayout {String^ get(){return dock_->Preset;}}
+        void WriteOutput(String^ level,String^ message){outputView_->Write(level,message);outputDocument_->Write(level,message);}
+        void SaveLayout();
+        void RestoreLayout();
+        void ShowAnimation();
+        void ShowScreenplay();
+        void ShowProperties(){dock_->ShowPanel("inspector");BuildInspector();}
+        event Action<String^>^ EditorCommand;
+
         void ResetWorkspace();
         property Func<bool>^ BeforePreview;
         /// <summary>Routes the Open action through the host's shared project loader.</summary>
@@ -32,8 +50,52 @@ namespace OdysseyLipSync { namespace Controls {
         void SetPreviewStatus(String^ message);
         /// <summary>Commits pending transcript edits before leaving or closing the production workspace.</summary>
         void SavePendingEdits();
+        property bool HasWorkspace {bool get(){return production_!=nullptr;}}
+        void SaveWorkspace(){SavePendingEdits();if(production_!=nullptr)production_->Save();}
     private:
         Application::DocumentSession^ session_;
+        UI::OdysseyDockManager^ dock_;
+        UI::OdysseyTreeView^ assets_;
+        UI::OdysseyPipeline^ pipeline_;
+        BackgroundWorker^ catalogWorker_;array<Object^>^ catalogPending_;int catalogVersion_;
+        void ReadCatalog(Object^ sender,DoWorkEventArgs^ e);void CatalogReady(Object^ sender,RunWorkerCompletedEventArgs^ e);
+        BackgroundWorker^ pipelineWorker_;array<Object^>^ pipelinePending_;int pipelineVersion_;String^ pipelineSummary_;bool closing_;String^ pipelineFailure_;int pipelineFailedStage_;
+        void ReadPipeline(Object^ sender,DoWorkEventArgs^ e);void PipelineReady(Object^ sender,RunWorkerCompletedEventArgs^ e);
+        UI::OdysseyOutputView^ outputView_;
+        UI::OdysseyOutputView^ outputDocument_;
+        UI::OdysseyDataGrid^ screenplayGrid_;
+        UI::OdysseyTabControl^ screenplayViews_;
+        Odyssey::Classes::Systems::Dialogue::Script::DialogueProject^ screenplay_;
+        UI::OdysseyPropertyInspector^ inspector_;
+        ComboBox^ inspectorCategory_;
+        ComboBox^ speed_;
+        ToolTip^ tips_;
+        Button^ loopButton_; Button^ subtitleButton_;Button^ generateButton_;
+        void SpeedChanged(Object^ sender,EventArgs^ e);
+        AnimationGraphControl^ graph_;
+        FacialPreviewControl^ face_;
+        UI::OdysseyTabControl^ animationModes_;
+        Control^ legacyLayout_;
+        Control^ characterPanel_;
+        void BuildProfessionalShell();
+        void RefreshAssets();
+        void AssetSelected(Object^ sender,TreeViewEventArgs^ e);
+        void AssetActivated(Object^ sender,TreeNodeMouseClickEventArgs^ e);
+        void AssetMenu(Object^ sender,EventArgs^ e);
+        void DropAsset(Object^ sender,DragEventArgs^ e);
+        void DragAsset(Object^ sender,DragEventArgs^ e);
+        void AnimationMode(Object^ sender,EventArgs^ e);
+        void OutputChanged(Object^ sender,EventArgs^ e);
+        void InspectCategory(Object^ sender,EventArgs^ e);
+        void InspectChanged(Object^ sender,EventArgs^ e);
+        void InspectEnter(Object^ sender,EventArgs^ e);
+        void BuildInspector();
+        String^ inspectorBaseline_;
+        void SessionChanged(Object^ sender,EventArgs^ e);
+        void ViewportCommand(Object^ sender,EventArgs^ e);
+        void DocumentTabChanged(Object^ sender,EventArgs^ e);
+        void UpdatePipeline(String^ message,bool failed);
+
         Application::ProductionWorkflow^ production_;
         BackgroundWorker^ worker_;
         System::Threading::CancellationTokenSource^ cancellation_;

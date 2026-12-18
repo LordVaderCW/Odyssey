@@ -1,4 +1,4 @@
-// Copyright (C) 2026 LordVaderCW
+﻿// Copyright (C) 2026 LordVaderCW
 // SPDX-License-Identifier: GPL-3.0-only
 using System;
 using System.Globalization;
@@ -40,6 +40,8 @@ namespace Odyssey.Classes.Systems.SoundSystem.Playback
             get { lock (gate) return alias == null ? 0 : Number("position"); }
             set { lock (gate) { Guard(); if (alias == null) return; bool playing = IsPlaying, paused = IsPaused; long position = Math.Max(0, Math.Min(value, DurationMilliseconds)); Command("seek " + alias + " to " + position.ToString(CultureInfo.InvariantCulture)); if (playing || paused) { Command("play " + alias); if (paused) Command("pause " + alias); } } }
         }
+        /// <summary>Changes the device rate without introducing a second playback clock.</summary>
+        public void SetRate(double rate) { if(double.IsNaN(rate)||rate<.25||rate>2)throw new ArgumentOutOfRangeException("rate");lock(gate){Guard();if(alias!=null)Command("set "+alias+" speed "+Math.Round(rate*1000).ToString(CultureInfo.InvariantCulture));} }
         /// <summary>Duration reported by the Windows audio decoder, in milliseconds.</summary>
         public long DurationMilliseconds { get { lock (gate) return alias == null ? 0 : Number("length"); } }
         /// <summary>Initializes this Windows-only backend without opening an audio device.</summary>
@@ -105,7 +107,7 @@ namespace Odyssey.Classes.Systems.SoundSystem.Playback
         private Func<byte[]> audio;
         private long revision,sourceRevision,seekRevision;
         private bool disposed,wantPlay,ended;
-        private double requested,observed;
+        private double requested,observed,rate=1;
         private string error;
         /// <summary>Starts one background owner of the playback device.</summary>
         public ResponsiveAudioTransport() { thread=new System.Threading.Thread(Run);thread.IsBackground=true;thread.Name="Odyssey audio transport";thread.SetApartmentState(System.Threading.ApartmentState.STA);thread.Start(); }
@@ -123,23 +125,25 @@ namespace Odyssey.Classes.Systems.SoundSystem.Playback
         public void SetPlaying(bool value) { lock(gate){wantPlay=value;++revision;ended=false;}wake.Set(); }
         /// <summary>Stops at zero while retaining the decoded recording for replay.</summary>
         public void Stop() { lock(gate){wantPlay=ended=false;requested=observed=0;++seekRevision;++revision;}wake.Set(); }
+        /// <summary>Queues a playback rate, applied only by the audio worker.</summary>
+        public void SetRate(double value){if(double.IsNaN(value)||value<.25||value>2)throw new ArgumentOutOfRangeException("value");lock(gate){rate=value;++revision;}wake.Set();}
         private void Run()
         {
             using(var player=new WindowsAudioPlaybackBackend())
             {
-                long source=-1,seek=-1,applied=-1;
+                long source=-1,seek=-1,applied=-1;double appliedRate=1;
                 while(true)
                 {
-                    Func<byte[]> factory;long version,nextSource,nextSeek;bool play;double position;
-                    lock(gate){if(disposed)return;factory=audio;version=revision;nextSource=sourceRevision;nextSeek=seekRevision;play=wantPlay;position=requested;}
+                    Func<byte[]> factory;long version,nextSource,nextSeek;bool play;double position,speed;
+                    lock(gate){if(disposed)return;factory=audio;version=revision;nextSource=sourceRevision;nextSeek=seekRevision;play=wantPlay;position=requested;speed=rate;}
                     try
                     {
-                        if(source!=nextSource){player.Stop();source=nextSource;seek=-1;applied=-1;}
+                        if(source!=nextSource){player.Stop();source=nextSource;seek=-1;applied=-1;appliedRate=1;}
                         if(play&&factory!=null&&!player.HasAudio)
                         { player.LoadBytes(factory());lock(gate){if(revision!=version)continue;} }
                         if(player.HasAudio && applied!=version)
                         {
-                            if(!play)player.Pause();
+                            if(speed!=appliedRate){player.SetRate(speed);appliedRate=speed;}if(!play)player.Pause();
                             if(seek!=nextSeek){player.PositionMilliseconds=(long)Math.Round(position*1000);seek=nextSeek;}
                             if(play)player.Resume();applied=version;
                         }

@@ -1,0 +1,101 @@
+# Professional desktop workspace
+
+## Architecture audit and retained systems
+
+The host is an existing .NET Framework 4.8 C++/CLI Windows Forms application built with Visual Studio 2022/v143. The shell previously used native menus, nested split containers and mostly native input controls. Curves, dope sheets, waveform/timelines and schematic articulation are custom GDI+ controls. `DocumentSession` owns actual SDK project data, compact edit history, audio and the playback clock. `ProductionWorkflow` owns the durable guided workflow. Recognition, forced alignment, generation and the Unreal bridge already have independent processing paths.
+
+The overhaul retains those boundaries, project/resource formats and integrations. There is no C# Forms project, browser UI, new rendering package or third-party docking dependency. The SDK change adds audio-device playback-rate support to its existing worker; the generation and phonetic algorithms are unchanged.
+
+## Reusable UI layer
+
+`UI/OdysseyUI.h/.cpp` contains the centralized palette and typography, flat strip renderer, command/icon registries, themed buttons/toolbars/menus/tabs, tree, data grid, property sections, structured output and pipeline controls. `UI/OdysseyDockManager.h/.cpp` owns reusable dock groups and floating windows. Existing editor controls are extended rather than duplicated. Native Windows input/accessibility behavior remains available for text, numeric, combo, grid and property editing.
+
+The supplied palette is centralized in `OdysseyThemeManager`. Custom curve and timeline rendering now uses semantic palette roles. The schematic preview retains its dark viewport background. Icons are cached antialiased monochrome drawings, with compact transport icons and 24-pixel main-toolbar icons. Drawing brushes and pens are cached for the application lifetime; temporary graphics paths, bitmaps and owned graphics objects are explicitly disposed. A future dark theme can provide the same semantic palette; no dark-theme selector is claimed in this build.
+
+The thirteen menu groups remain. `OdysseyCommandManager` binds toolbar and menu entries to the same action and availability predicate. It updates contextual and checked states. Legacy commands that need their original editing surface reveal it instead of silently operating on hidden controls. View > Advanced Editor remains available by explicit request; startup and project opening default to the guided workspace.
+
+## Workspace and docking
+
+Five independent panels are provided: Project Explorer, Generation Pipeline, Output / Diagnostics, Character Preview and Facial Setup / Properties. They can float, hide, collapse, resize and move between five dock groups. Panels in the same group become tabs. Drag a panel header onto another group's tab area or use its header menu. Native floating windows retain standard Windows management. Maximize restores that panel without resetting other placements.
+
+Window provides Default, Screenplay Editing, Phonetic Analysis, Animation Authoring, Character Preview and Unreal Engine Export presets, visibility toggles and Reset layout. Placements, visibility, active tabs, split ratios, collapsed state and floating bounds are saved to `%LOCALAPPDATA%/OdysseyLipSync/ui-workspace.json` on a successful close. Corrupt settings fall back to the default layout; floating bounds are constrained to an available screen. Tests use a separate settings path.
+
+The revised default layout stacks Project Explorer, Generation Pipeline and Output on the left; places the preview beside the document grid; spans the animation editor below both; and gives Facial Setup a full-height right column. Dock tabs are custom-painted and hidden for single-panel groups, leaving one panel header. Layout version 2 migrates the older geometry to the default once; later arrangements persist, including preview width and the output split. Panel identity comparisons use ordinal string value equality so deserialized IDs cannot duplicate pages.
+
+The main document tabs are Screenplay, Matched lines, Words / timing, Animation and Output. The lower workspace has Dope Sheet, Curve Editor, Phonemes, Visemes, FDS Controls, Overlay and Timeline. Existing controls are reparented into the shell, preserving their actual session and edit handlers. The former guided layout is retained privately only while its command handlers are migrated; it is disposed with the workspace.
+
+## Data and properties
+
+The screenplay grid displays the complete imported screenplay, including unmatched lines; timing and review values come from actual matches. It uses virtual rows, model references and background sorting. Match and word grids retain their existing SDK object bindings, resizable/sortable columns, multi-selection, keyboard navigation and row-copy menus. Review cells receive semantic warning/success presentation. Follow dialogue uses the common playhead and actual half-open match intervals.
+
+Transcript words remain editable where the existing workflow allows corrections. Forced-aligned word timings remain protected; use the phoneme editor to author timing changes. Source screenplay editing remains in the existing screenplay editor / Full editor, preserving identity tags and rematching semantics.
+
+`OdysseyPropertyInspector` uses reusable collapsible sections and text, numeric, enum and checkbox editors, retaining control instances when bindings refresh. Its edit events pass through session validation/undo; complex values use the existing property editor. Compact Output keeps its filtering/copy/clear commands in the context menu, while the Output document retains its full toolbar.
+
+The inspector uses reusable category descriptors that write through to the actual project, rig and selected dialogue. Categories include character/project, articulation, phoneme language, expression settings, topology/rig, Unreal bindings, animation overview and export sampling. Changes pass through existing validation and undo. DNA configuration opens OdysseyDNA. Viseme configuration reveals the actual SDK English-profile timeline; this change does not invent an editable profile that generation would ignore.
+
+## Animation and transport
+
+Track navigation groups Jaw, Lips, Tongue, Mouth corners, Cheeks, Eyes, Eyebrows, Facial expressions and FDS controls. Search, visibility checkboxes, group visibility, channel isolation and locking operate on real curves. The dope sheet keeps aligned flat track rows. Track metadata is cached so editing key values does not rebuild native tree nodes.
+
+The authoring shell uses labeled editing commands, colored track swatches and a translucent active-curve fill. Time/value inputs and automatic, flat and linear tangent commands remain visible in a second toolbar row. Plotting, hit testing, sampling and dope-row coordinates use the same plot origin. Numeric key values are also available through the key-properties button and context menu. Mouse-wheel input never changes editor tabs; the graph retains its zoom and pan gestures.
+
+Existing key insertion, drag/release, multi-track box selection, numeric editing, batch interpolation, Bezier handles, auto/flat/linear tangents and compact undo remain. Fit selected, fit all, overlay, frame snapping and 0.1-second snapping are available. Ctrl+click cycles interpolation; Ctrl+wheel zooms time; Ctrl+Shift+wheel pans; Shift+wheel scales values; Ctrl+middle resets; M adds a shared marker. Ctrl+Z / Ctrl+Y work with focus in the graph. Dense key rendering is clipped and pixel-coalesced; keyframes are not child windows.
+
+Opening a guided workspace now loads its selected recording and saved animation through the background audio path without starting playback or launching Unreal. The project title uses explicit workspace state rather than inherited window visibility.
+
+Transport provides load selected recording, return to start, previous/next dialogue, separate play/pause/stop, loop, CC, follow, speed and zoom. Shift+drag creates an audio selection; its context menu enables a loop region. Waveforms show dialogue boundaries and, when zoomed, phoneme boundaries. Natural completion returns to zero. Loading a different recording clears its loop region.
+
+`DocumentSession` is the sole playback authority. MCI device position drives audio playback; the session clock drives animation-only playback. Playback-rate commands go to the same device worker. The controls subscribe to session position changes; their worker/timer mechanisms prepare drawing data and do not introduce playback clocks.
+
+## Threading and ownership
+
+- Recording metadata, screenplay loading, match/alignment loading and saved pipeline validation run on background workers. Versioned results prevent a late result from replacing a newer selection.
+- Matching, alignment, generation and guided export retain their existing background workflow and cancellation semantics.
+- Direct animation/phoneme export, Unreal baking/export and audio analysis now run on the host worker. Exports capture independent curve/phoneme/rig snapshots; source edits do not race export. Unreal audio is staged to an owned temporary file before replacement.
+- Waveform peak calculation, curve sampling and generation-preview calculation remain asynchronous. Static drawing is cached separately from the moving playhead.
+- Sorting large screenplay grids runs off-thread; rendering requests only visible row values.
+- UI callbacks bind results only on the Forms synchronization context. Closing controls reject late worker completions. Parent controls own their children; the docking manager additionally owns floating/hidden panels.
+
+Small command-state checks, view-model snapshots, property validation, native control layout and painting remain on the UI thread. Existing project open/save/history serialization has not been replaced with a new transactional storage engine; exceptionally large project saves can still block while committing. This is a remaining performance boundary, not a claim that all application code is now asynchronous.
+
+## DPI and validation
+
+The Windows 10 compatibility manifest and .NET Framework PerMonitorV2 configuration follow [Microsoft's Windows Forms high-DPI guidance](https://learn.microsoft.com/en-us/dotnet/desktop/winforms/high-dpi-support-in-windows-forms). The shell uses DPI-aware Forms/container scaling, layout panels, splitters and overflow toolbars. Curve plotting and hit testing use logical coordinates and physical-resolution backing bitmaps.
+
+`Tests/Run-Tests.ps1` builds the C++/CLI host and SDK, runs the SDK/desktop regressions, direct interoperability test, offscreen UI workflows and the C# 4/.NET 4.0 compatibility compilation. Added checks cover command sharing/availability, 20,000 virtual rows, property write-through, workspace presets/persistence, inactive tabs, hidden/collapsed panels, small/empty dock layouts, actual audio-device rate changes, loop behavior and end-of-playback reset. UI verification covers real gestures, asynchronous exports and resizing through 3840×2160. Evidence is under `Build/Diagnostics/LipSync`.
+
+A separate smoke run loads a copy of the Vitiate workspace, checks acoustic phonemes/curves and playback, records full-workspace images and measures interactive commits/seeks. The user's source project is not modified by these tests. Mixed-DPI physical-monitor transitions still require hands-on hardware validation; pixel-size screenshots alone do not establish that result.
+
+## Scope boundaries
+
+- The embedded viewport is explicitly a schematic FDS projection. Actual DNA-derived shaded/wireframe geometry remains in the connected OdysseyDNA Unreal viewport. No schematic is labeled as a real MetaHuman mesh.
+- Plugins displays the installed SDK and processing-provider status. No arbitrary binary-plugin loader has been added.
+- The SDK's default English viseme profile is displayed, not exposed through a disconnected editable configuration.
+- Source screenplay editing and some specialized editors remain their established native windows. They share session state and stay accessible from menus.
+- Docking supports five reusable groups and floating windows, not an arbitrary nested docking graph. Main-window bounds are managed by Windows; panel arrangements persist.
+- Large project save/open snapshots and exhaustive mixed-monitor DPI testing remain follow-up performance/validation areas. No claim of production certification across every display, codec or input-size combination is made.
+
+## Earlier visual-pass validation on 18 December 2026
+
+The staged x86 Release build passed 12,765 regression assertions, native interoperability, the complete offscreen layout/editing/export workflow and the .NET 4.0 API-compatibility compile. The Vitiate-copy smoke run loaded 246 acoustic phonemes and 77 curves. In that run, 240 seeks averaged 1.50 ms and 60 compact curve commits averaged 1.97 ms, including UI-message processing. These are local interaction timings, not a guarantee of 60 FPS on every character/GPU. Populated shell captures cover 1280×720, the 1672×941 reference size, 1920×1080, 2560×1440 and 3840×2160.
+
+## Reference-driven visual iteration
+
+The second pass adds grouped command captions, a responsive monochrome toolbar, custom-painted tab surfaces and focus/hover button states, a blue active panel header, asset icons, a single integrated transport/waveform strip and a cached schematic head guide. All theme colors remain centralized; the wire guide is explicitly labeled as schematic rather than DNA geometry. The toolbar uses overflow when all command labels cannot fit. The layout remains resizable through native splitters.
+
+Additional regressions exercise three consecutive JSON layout restores (no duplicate tabs), custom inspector edits and control reuse, compact curve dragging/undo, and dope-sheet hit testing. The full existing UI/editor/SDK/export harness passes. Reference-size and populated-resolution captures are generated by `--verify-production` using an isolated copy of the Vitiate workspace; evidence for the final iteration is under `Build/Diagnostics/LipSync/ProfessionalUIFinal`.
+
+The final regression pass also catches hidden Output grids doing native layout inside audio-completion callbacks. Output now buffers messages while hidden or too small, flushes on visibility/size changes, and copies from its backing log; four assertions cover hide/write/show retention. Updates also check both the view and child-grid lifecycle and require the three diagnostic columns before adding rows. The view detaches visibility/size handlers before disposal; three additional assertions cover removed columns, child disposal and late messages. This fixes the no-columns exception during window teardown. Verification modes propagate UI exceptions to their failure report instead of displaying a modal exception dialog. The full UI workflow passes within its original 30-second deadline.
+
+## Workspace restoration and transport follow-up
+
+Screenplay now opens the original formatted, scrolling reader, with the complete dialogue grid available in its adjacent subtab. Catalog refreshes preserve the selected document view. Playback follows the reader's actual dialogue ranges, including backward seeks and returning from another tab; hidden grids do not perform selection/scroll layout on every position update.
+
+Opening a root dialogue document uses its populated companion production workspace when available. Standalone documents remain in guided mode, select an associated recording and load it asynchronously. Ancestor manifests are accepted only when the document belongs to one of their recording assets, preventing unrelated parent workspaces from taking over. Successful opens and saves populate File > Previous Projects. The reusable RecentProjects store retains twelve normalized, deduplicated paths in `%LOCALAPPDATA%/OdysseyLipSync/recent-projects.json`; history writes are atomic and unavailable entries remain visible but disabled.
+
+Unmodified Space toggles the existing play/pause commands and common playback clock. Held-key repeats do not retrigger transport. Editable text, numeric, combo and property inputs retain normal keyboard behavior. Guided mode is the default; View > Advanced Editor explicitly reveals the advanced interface.
+
+`OdysseyUiDispatcher::StartWorker` ensures background workers capture the Windows Forms synchronization context on their owning STA thread. Audio, catalog, production, curve sampling, waveform, generation preview and grid sorting use this shared entry point. This fixes completion callbacks reaching native grids from a pool thread when workers started before the normal message-loop context was installed. Verification enables illegal-cross-thread checks and propagates unhandled UI exceptions instead of showing a modal dialog.
+
+The latest staged Release build passed **12,775 regression assertions**, native interoperability, the full UI/layout/export harness and the .NET 4.0 compatibility compilation. Additional checks cover recent projects, guided routing, automatic audio loading, Space/held-key/text-input behavior, visible reader scrolling and preserved editing controls. A fresh root-document smoke run on a Vitiate copy verified 246 phoneme intervals, 77 curves and 11 matched dialogue paragraphs, with processing/edit/play commands available after reopening. Its 240 seeks averaged 2.85 ms and 60 compact curve commits averaged 3.07 ms including UI message processing. Current captures and reports are in `Build/Diagnostics/LipSync/WorkspaceRestoration`, covering 1280×720 through 3840×2160. These local timings and pixel-size captures do not establish hardware-independent performance or mixed-monitor DPI behavior.

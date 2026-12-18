@@ -4,17 +4,19 @@
 #include "AnimationGraphControl.h"
 #include "../Interoperability/AudioImporter.h"
 using namespace System::IO;
+using namespace OdysseyLipSync::UI;
 using namespace System::Drawing;
 using namespace Odyssey::Classes::Systems::Dialogue::Alignment;
 using namespace Odyssey::Classes::Systems::Dialogue::Serialization;
 using namespace Odyssey::Classes::Systems::Dialogue::Providers;
 namespace OdysseyLipSync { namespace Controls {
+    ref class ScreenplayRow sealed {public: property String^ Character;property String^ Text;property Nullable<double> Start;property Nullable<double> End;property String^ NeedsReview;property String^ DialogueId;};
     namespace {
         DataGridView^ Grid(bool readOnly)
         {
-            auto grid=gcnew DataGridView(); grid->Dock=DockStyle::Fill; grid->ReadOnly=readOnly; grid->AutoGenerateColumns=false;
-            grid->AllowUserToAddRows=false; grid->AllowUserToDeleteRows=false; grid->RowHeadersVisible=false; grid->MultiSelect=false;
-            grid->SelectionMode=DataGridViewSelectionMode::FullRowSelect; grid->BackgroundColor=Color::White; grid->BorderStyle=BorderStyle::FixedSingle; return grid;
+            auto grid=gcnew OdysseyDataGrid(); grid->Dock=DockStyle::Fill; grid->ReadOnly=readOnly; grid->AutoGenerateColumns=false;
+            grid->AllowUserToAddRows=false; grid->AllowUserToDeleteRows=false; grid->RowHeadersVisible=false; grid->MultiSelect=true;
+            grid->SelectionMode=DataGridViewSelectionMode::FullRowSelect; grid->BackgroundColor=OdysseyThemeManager::Palette->Panel; grid->BorderStyle=BorderStyle::None; return grid;
         }
         void Column(DataGridView^ grid,String^ title,String^ field,int width,bool fill)
         {
@@ -24,7 +26,7 @@ namespace OdysseyLipSync { namespace Controls {
     }
     ProductionWorkflowControl::ProductionWorkflowControl(Application::DocumentSession^ session)
     {
-        session_=session; activeMatch_=-2; Dock=DockStyle::Fill; BackColor=SystemColors::Control; Padding=System::Windows::Forms::Padding(6);
+        AutoScaleMode=System::Windows::Forms::AutoScaleMode::Dpi;AutoScaleDimensions=SizeF(96,96);session_=session;catalogWorker_=gcnew BackgroundWorker();catalogWorker_->DoWork+=gcnew DoWorkEventHandler(this,&ProductionWorkflowControl::ReadCatalog);catalogWorker_->RunWorkerCompleted+=gcnew RunWorkerCompletedEventHandler(this,&ProductionWorkflowControl::CatalogReady); activeMatch_=-2; Dock=DockStyle::Fill; BackColor=SystemColors::Control; Padding=System::Windows::Forms::Padding(6);
         auto layout=gcnew TableLayoutPanel(); layout->Dock=DockStyle::Fill; layout->ColumnCount=1; layout->RowCount=6;
         array<int>^ heights=gcnew array<int>{36,36,0,100,36,44};
         for(int i=0;i<heights->Length;++i) layout->RowStyles->Add(gcnew RowStyle(i==2?SizeType::Percent:SizeType::Absolute,static_cast<float>(i==2?100:heights[i])));
@@ -35,21 +37,21 @@ namespace OdysseyLipSync { namespace Controls {
         Action(actions_,"Add script…","script"); Action(actions_,"Add audio…","audio"); Action(actions_,"Match script","match"); Action(actions_,"Create animation","generate"); Action(actions_,"Open OdysseyDNA","preview"); Action(actions_,"Import LIP…","lip"); Action(actions_,"Export to Unreal","export"); layout->Controls->Add(actions_,0,1);
         auto split=gcnew SplitContainer(); split->Dock=DockStyle::Fill; split->Size=Drawing::Size(1180,300); split->SplitterDistance=240; split->Panel1MinSize=200; split->Panel2MinSize=650;
         queue_=Grid(true); Column(queue_,"Recording","Name",125,true); Column(queue_,"Status","Stage",110,false); queue_->SelectionChanged+=gcnew EventHandler(this,&ProductionWorkflowControl::SelectClip); split->Panel1->Controls->Add(queue_);
-        auto characterPanel=gcnew Panel(); characterPanel->Dock=DockStyle::Top; characterPanel->Height=54;
-        auto characterLabel=gcnew Label(); characterLabel->Text="Character to animate (required)"; characterLabel->Dock=DockStyle::Top; characterLabel->Height=20;
+        auto characterPanel=gcnew Panel();characterPanel_=characterPanel; characterPanel->Dock=DockStyle::Top; characterPanel->Height=54;
+        auto characterLabel=gcnew Label(); characterLabel->Text="Character"; characterLabel->Dock=DockStyle::Top; characterLabel->Height=20;
         character_=gcnew ComboBox(); character_->Dock=DockStyle::Top; character_->DropDownStyle=ComboBoxStyle::DropDownList; character_->DropDownWidth=300;
         character_->SelectedIndexChanged+=gcnew EventHandler(this,&ProductionWorkflowControl::CharacterChanged);
         characterPanel->Controls->Add(character_); characterPanel->Controls->Add(characterLabel); split->Panel1->Controls->Add(characterPanel);
         auto workspace=gcnew SplitContainer(); workspace->Dock=DockStyle::Fill; workspace->Size=Drawing::Size(930,300); workspace->SplitterDistance=680; workspace->FixedPanel=FixedPanel::Panel2; workspace->Panel1MinSize=420; workspace->Panel2MinSize=200; split->Panel2->Controls->Add(workspace);
-        auto preview=gcnew FacialPreviewControl(session_); preview->Dock=DockStyle::Fill; workspace->Panel2->Controls->Add(preview);
-        auto tabs=gcnew TabControl(); tabs_=tabs; tabs->Dock=DockStyle::Fill;
+        auto preview=gcnew FacialPreviewControl(session_);face_=preview; preview->Dock=DockStyle::Fill; workspace->Panel2->Controls->Add(preview);
+        auto tabs=gcnew OdysseyTabControl(); tabs_=tabs; tabs->Dock=DockStyle::Fill;
         auto scriptPage=gcnew TabPage("Screenplay"); script_=gcnew ScreenplayReadingControl(); script_->Dock=DockStyle::Fill; script_->Text="Add a Word document, text or Fountain screenplay. For legacy recordings you can add audio and an existing LIP without a screenplay."; scriptPage->Controls->Add(script_); tabs->TabPages->Add(scriptPage);
-        auto matchPage=gcnew TabPage("Matched lines"); matches_=Grid(true); matches_->DefaultCellStyle->WrapMode=DataGridViewTriState::True; matches_->AutoSizeRowsMode=DataGridViewAutoSizeRowsMode::DisplayedCells; Column(matches_,"Character","Character",90,false); Column(matches_,"Dialogue","Text",160,true); Column(matches_,"Start","Start",55,false); Column(matches_,"Review","NeedsReview",50,false); matches_->CellDoubleClick+=gcnew DataGridViewCellEventHandler(this,&ProductionWorkflowControl::SeekMatch); matchPage->Controls->Add(matches_); tabs->TabPages->Add(matchPage);
+        auto matchPage=gcnew TabPage("Matched lines"); matches_=Grid(true); matches_->DefaultCellStyle->WrapMode=DataGridViewTriState::True; matches_->AutoSizeRowsMode=DataGridViewAutoSizeRowsMode::DisplayedCells; Column(matches_,"Character","Character",90,false); Column(matches_,"Dialogue","Text",160,true); Column(matches_,"Start","Start",55,false); Column(matches_,"End","End",55,false); Column(matches_,"Review","NeedsReview",50,false); matches_->CellDoubleClick+=gcnew DataGridViewCellEventHandler(this,&ProductionWorkflowControl::SeekMatch); matchPage->Controls->Add(matches_); tabs->TabPages->Add(matchPage);
         auto transcriptPage=gcnew TabPage("Words / timing"); transcript_=Grid(false); Column(transcript_,"Spoken word","Text",160,true); Column(transcript_,"Start (s)","Start",65,false); Column(transcript_,"End (s)","End",65,false);
         transcript_->Columns["Start"]->ReadOnly=true; transcript_->Columns["End"]->ReadOnly=true; transcript_->CellValueChanged+=gcnew DataGridViewCellEventHandler(this,&ProductionWorkflowControl::EditTranscript);
         saveTranscript_=gcnew Button(); saveTranscript_->Dock=DockStyle::Bottom; saveTranscript_->Height=30; saveTranscript_->Text="Save transcript corrections"; saveTranscript_->Tag="transcript"; saveTranscript_->Click+=gcnew EventHandler(this,&ProductionWorkflowControl::Command);
         transcriptPage->Controls->Add(transcript_); transcriptPage->Controls->Add(saveTranscript_); tabs->TabPages->Add(transcriptPage);
-        auto curvesPage=gcnew TabPage("Animation"); auto graph=gcnew AnimationGraphControl(session_); graph->Dock=DockStyle::Fill; curvesPage->Controls->Add(graph); tabs->TabPages->Add(curvesPage);
+        auto curvesPage=gcnew TabPage("Animation"); auto graph=gcnew AnimationGraphControl(session_);graph_=graph; graph->Dock=DockStyle::Fill; curvesPage->Controls->Add(graph); tabs->TabPages->Add(curvesPage);
         auto outputPage=gcnew TabPage("Output"); output_=gcnew TextBox(); output_->Dock=DockStyle::Fill; output_->Multiline=true; output_->ReadOnly=true; output_->ScrollBars=ScrollBars::Both; outputPage->Controls->Add(output_); tabs->TabPages->Add(outputPage);
         workspace->Panel1->Controls->Add(tabs); layout->Controls->Add(split,0,2);
         waveform_=gcnew TimelineControl(session_,"Audio — click to scrub",true); waveform_->Dock=DockStyle::Fill; layout->Controls->Add(waveform_,0,3);
@@ -61,9 +63,9 @@ namespace OdysseyLipSync { namespace Controls {
         detail_=gcnew Label(); detail_->Dock=DockStyle::Fill; detail_->Text="Add script → add recordings → match → create animation → preview / export."; status->Controls->Add(detail_,0,0);
         state_=gcnew Label(); state_->Dock=DockStyle::Fill; state_->Text="Ready. Your full editor remains available from the toolbar."; status->Controls->Add(state_,0,1); layout->Controls->Add(status,0,5); Controls->Add(layout);
         worker_=gcnew BackgroundWorker(); worker_->WorkerReportsProgress=true; worker_->DoWork+=gcnew DoWorkEventHandler(this,&ProductionWorkflowControl::Work); worker_->ProgressChanged+=gcnew ProgressChangedEventHandler(this,&ProductionWorkflowControl::Progress); worker_->RunWorkerCompleted+=gcnew RunWorkerCompletedEventHandler(this,&ProductionWorkflowControl::Completed);
-        session_->PositionChanged+=gcnew EventHandler(this,&ProductionWorkflowControl::PositionChanged); RefreshQueue();
+        session_->PositionChanged+=gcnew EventHandler(this,&ProductionWorkflowControl::PositionChanged);legacyLayout_=layout;BuildProfessionalShell();session_->Changed+=gcnew EventHandler(this,&ProductionWorkflowControl::SessionChanged); RefreshQueue();
     }
-    ProductionWorkflowControl::~ProductionWorkflowControl() { session_->PositionChanged-=gcnew EventHandler(this,&ProductionWorkflowControl::PositionChanged); delete worker_; delete cancellation_; }
+    ProductionWorkflowControl::~ProductionWorkflowControl() {closing_=true;if(!catalogWorker_->IsBusy)delete catalogWorker_;if(!pipelineWorker_->IsBusy)delete pipelineWorker_;session_->Changed-=gcnew EventHandler(this,&ProductionWorkflowControl::SessionChanged);delete tips_; delete output_; delete legacyLayout_; session_->PositionChanged-=gcnew EventHandler(this,&ProductionWorkflowControl::PositionChanged); delete worker_; delete cancellation_; }
     bool ProductionWorkflowControl::IsBusy::get() { return worker_->IsBusy; }
     String^ ProductionWorkflowControl::WorkspaceName::get() { return production_==nullptr?"":Path::GetFileName(production_->DirectoryPath->TrimEnd(Path::DirectorySeparatorChar,Path::AltDirectorySeparatorChar)); }
     void ProductionWorkflowControl::NewWorkspace()
@@ -81,7 +83,7 @@ namespace OdysseyLipSync { namespace Controls {
         if(!worker_->IsBusy && state_->Text!=message)state_->Text=message;
     }
     Button^ ProductionWorkflowControl::Action(FlowLayoutPanel^ parent,String^ label,String^ command)
-    { auto button=gcnew Button(); button->AutoSize=true; button->Height=28; button->Text=label; button->Tag=command; button->Click+=gcnew EventHandler(this,&ProductionWorkflowControl::Command); parent->Controls->Add(button); return button; }
+    { auto button=gcnew OdysseyButton(); button->AutoSize=true; button->Height=28; button->Text=label; button->Tag=command; button->Click+=gcnew EventHandler(this,&ProductionWorkflowControl::Command); parent->Controls->Add(button); return button; }
     void ProductionWorkflowControl::OpenProduction(String^ path)
     { if(IsBusy) throw gcnew InvalidOperationException("Wait for processing to finish."); production_=Application::ProductionWorkflow::Open(path); selectedId_=nullptr; RefreshQueue(); tabs_->SelectedIndex=0; state_->Text="Opened "+production_->Manifest->ScriptName; }
     void ProductionWorkflowControl::FollowSession()
@@ -91,7 +93,9 @@ namespace OdysseyLipSync { namespace Controls {
         for(int i=0;i<3 && directory!=nullptr;++i,directory=Path::GetDirectoryName(directory))
         {
             for each(String^ name in gcnew array<String^>{"production.json","production.olwf"})
-            { String^ path=Path::Combine(directory,name); if(File::Exists(path)) { if(production_==nullptr || !String::Equals(production_->DirectoryPath,directory,StringComparison::OrdinalIgnoreCase)) OpenProduction(path); return; } }
+            { String^ path=Path::Combine(directory,name); if(File::Exists(path)) {
+                if(i>0){auto candidate=Application::ProductionWorkflow::Open(path);bool belongs=false;for each(auto clip in candidate->Manifest->Clips)if(String::Equals(Path::GetFullPath(candidate->ClipPath(clip,"recording.json")),Path::GetFullPath(session_->FilePath),StringComparison::OrdinalIgnoreCase))belongs=true;if(!belongs)continue;}
+                if(production_==nullptr || !String::Equals(production_->DirectoryPath,directory,StringComparison::OrdinalIgnoreCase)) OpenProduction(path); return; } }
         }
         // Guided editing belongs to the saved project's root, including its imported script.
         directory=Path::GetDirectoryName(session_->FilePath);
@@ -162,7 +166,7 @@ namespace OdysseyLipSync { namespace Controls {
             }
             if(command=="match" || command=="generate" || command=="export") { if((command=="export" || command=="generate") && BeforePreview!=nullptr && !BeforePreview()) return; Start(command,nullptr); return; }
             if(command=="transcript") { SaveTranscript(); return; }
-            if(command=="preview" || command=="listen")
+            if(command=="preview" || command=="listen" || command=="load")
             {
                 auto clip=Selected(); if(clip==nullptr) return;
                 previewProject_=production_->ClipPath(clip,"recording.json");
@@ -185,21 +189,21 @@ namespace OdysseyLipSync { namespace Controls {
             previewProject_=production_->ClipPath(selected,"recording.json");
         }
         delete cancellation_; cancellation_=gcnew System::Threading::CancellationTokenSource();
-        navigation_->Enabled=false; actions_->Enabled=false; character_->Enabled=false; queue_->Enabled=false; transcript_->Enabled=false; saveTranscript_->Enabled=false; progress_->Visible=true;
+        navigation_->Enabled=false; assets_->Enabled=false;if(generateButton_!=nullptr)generateButton_->Enabled=false; actions_->Enabled=false; character_->Enabled=false; queue_->Enabled=false; transcript_->Enabled=false; saveTranscript_->Enabled=false; progress_->Visible=true;
         state_->Text="Processing… Completed recordings remain saved if you cancel.";
         if(InvokeRequired) throw gcnew InvalidOperationException("Start processing on the UI thread.");
         if(dynamic_cast<WindowsFormsSynchronizationContext^>(System::Threading::SynchronizationContext::Current)==nullptr)
             System::Threading::SynchronizationContext::SetSynchronizationContext(gcnew WindowsFormsSynchronizationContext());
-        worker_->RunWorkerAsync(Path::Combine(production_->DirectoryPath,"production.json"));
+        UpdatePipeline(job_,false);OdysseyUiDispatcher::StartWorker(worker_,Path::Combine(production_->DirectoryPath,"production.json"));
     }
     void ProductionWorkflowControl::ReportProgress(String^ message) { worker_->ReportProgress(0,message); }
-    void ProductionWorkflowControl::Progress(Object^,ProgressChangedEventArgs^ e) { state_->Text=safe_cast<String^>(e->UserState); }
+    void ProductionWorkflowControl::Progress(Object^,ProgressChangedEventArgs^ e) { state_->Text=safe_cast<String^>(e->UserState);outputView_->Write("Info",state_->Text);UpdatePipeline(state_->Text,false); }
     void ProductionWorkflowControl::Work(Object^,DoWorkEventArgs^ e)
     {
         auto model=Application::ProductionWorkflow::Open(safe_cast<String^>(e->Argument)); auto token=cancellation_->Token;
         if(job_=="script") model->ImportScript(paths_[0],token);
         else if(job_=="audio") model->AddAudio(paths_,token);
-        else if(job_=="preview" || job_=="listen")
+        else if(job_=="preview" || job_=="listen" || job_=="load")
         {
             // Check cached recognition against the copied recording before attaching generated curves.
             for each(auto clip in model->Manifest->Clips) if(clip->Id==selectedId_)
@@ -230,12 +234,12 @@ namespace OdysseyLipSync { namespace Controls {
     }
     void ProductionWorkflowControl::Completed(Object^,RunWorkerCompletedEventArgs^ e)
     {
-        navigation_->Enabled=true; queue_->Enabled=true; progress_->Visible=false;
+        navigation_->Enabled=true; assets_->Enabled=true;queue_->Enabled=true; progress_->Visible=false;
         try
         {
             production_=Application::ProductionWorkflow::Open(Path::Combine(production_->DirectoryPath,"production.json")); RefreshQueue();
-            if(e->Error!=nullptr) { output_->AppendText(e->Error->ToString()+Environment::NewLine); state_->Text=dynamic_cast<OperationCanceledException^>(e->Error)!=nullptr?"Cancelled. Completed stages were kept; continue whenever ready.":e->Error->Message; return; }
-            if(job_=="preview" || job_=="listen" || job_=="generate")
+            if(e->Error!=nullptr) { UpdatePipeline(e->Error->Message,true); output_->AppendText(e->Error->ToString()+Environment::NewLine); state_->Text=dynamic_cast<OperationCanceledException^>(e->Error)!=nullptr?"Cancelled. Completed stages were kept; continue whenever ready.":e->Error->Message; return; }
+            if(job_=="preview" || job_=="listen" || job_=="load" || job_=="generate")
             {
                 if(session_->Snapshot()!=previewSnapshot_ || session_->FilePath!=previewSessionFile_) throw gcnew InvalidOperationException("The editor changed while audio was loading. Your edits were kept; load the recording again when ready.");
                 if(File::Exists(previewProject_) && production_->AnimationCurrent(Selected())) { session_->Open(previewProject_); session_->SelectLine(0); } else session_->NewProject();
@@ -244,9 +248,11 @@ namespace OdysseyLipSync { namespace Controls {
                 if(File::Exists(matchesPath)) session_->SetMatches(DialogueAudioMatchReport::FromJson(PerformanceResourceSerializer::ReadFile(matchesPath)));
                 if(job_=="preview") { state_->Text="Opening OdysseyDNA. Audio starts when the head is ready."; PreviewRequested(this,EventArgs::Empty); }
                 else if(job_=="generate") { tabs_->SelectedIndex=3; state_->Text="Animation created and loaded. Play it here or choose Open OdysseyDNA."; }
-                else { state_->Text="Listen and correct the transcript before alignment."; session_->PlayPause(); }
+                else if(job_=="load"){session_->Stop();state_->Text="Recording and saved animation loaded. Ready to edit or play.";} else { state_->Text="Listen and correct the transcript before alignment."; session_->PlayPause(); }
             }
             else state_->Text=job_=="match"?"Matched recordings. Review the spoken transcript, then create animation.":job_=="generate"?"Animation saved. Select a recording and preview it with sound.":"Saved. Continue with the next step.";
+            if(job_=="script")ShowScreenplay();
+            if(job_=="match")tabs_->SelectedIndex=1;
             if(job_=="export") { state_->Text="Exported curves.csv + unreal-audio.wav. In Unreal: select the face mesh, Tools > Import facial animation CSV."; System::Diagnostics::Process::Start(production_->DirectoryPath); }
             if(job_=="audio")
             {
@@ -267,23 +273,17 @@ namespace OdysseyLipSync { namespace Controls {
         refreshing_=true;
         try
         {
-            character_->Items->Clear(); character_->Items->Add("Choose a screenplay character..."); character_->SelectedIndex=0;
-            if(production_!=nullptr) for each(String^ name in production_->Characters())
-            { int index=character_->Items->Add(name); if(String::Equals(name,production_->Manifest->Character,StringComparison::OrdinalIgnoreCase)) character_->SelectedIndex=index; }
-            character_->Enabled=production_!=nullptr && character_->Items->Count>1;
+            character_->Enabled=production_!=nullptr;
             queue_->Rows->Clear();
             if(production_!=nullptr) for each(auto clip in production_->Manifest->Clips)
-            { int row=queue_->Rows->Add(clip->Name,production_->Stage(clip)); queue_->Rows[row]->Tag=clip; if(clip->Id==selectedId_) queue_->CurrentCell=queue_->Rows[row]->Cells[0]; }
+            { int row=queue_->Rows->Add(clip->Name,"Checking saved resources…"); queue_->Rows[row]->Tag=clip; if(clip->Id==selectedId_) queue_->CurrentCell=queue_->Rows[row]->Cells[0]; }
+            if(queue_->CurrentCell==nullptr&&queue_->Rows->Count>0)queue_->CurrentCell=queue_->Rows[0]->Cells[0];
             actions_->Enabled=true;
             if(production_!=nullptr)
             {
                 heading_->Text=Path::GetFileName(production_->DirectoryPath);
-                String^ screenplay=Path::Combine(production_->DirectoryPath,"screenplay.json");
-                if(File::Exists(screenplay)) { auto project=DialogueProjectSerializer::Load(screenplay); script_->LoadScreenplay(project->Screenplay); script_->BindDialogue(project->Lines); }
-                else script_->LoadScreenplay("Add a Word document, text or Fountain screenplay. Legacy recordings can use an existing LIP without a screenplay.");
-                String^ log=Path::Combine(production_->DirectoryPath,"processing.log"); if(File::Exists(log)) output_->Text=File::ReadAllText(log);
             }
-            else { heading_->Text="Speech animation workspace"; script_->LoadScreenplay("Add a screenplay and recording to begin."); output_->Clear(); }
+            else { screenplay_=nullptr; heading_->Text="Speech animation workspace"; script_->LoadScreenplay("Add a screenplay and recording to begin."); output_->Clear(); }
             for each(Control^ button in actions_->Controls)
             {
                 String^ command=safe_cast<String^>(button->Tag);
@@ -293,7 +293,7 @@ namespace OdysseyLipSync { namespace Controls {
         }
         finally { refreshing_=false; }
         SelectClip(this,EventArgs::Empty);
-        WorkspaceChanged(this,EventArgs::Empty);
+        RefreshAssets();WorkspaceChanged(this,EventArgs::Empty);
     }
     void ProductionWorkflowControl::CharacterChanged(Object^,EventArgs^)
     {
@@ -309,31 +309,9 @@ namespace OdysseyLipSync { namespace Controls {
         }
         catch(Exception^ error) { state_->Text=error->Message; RefreshQueue(); }
     }
-    void ProductionWorkflowControl::SelectClip(Object^,EventArgs^)
-    {
-        if(refreshing_) return;
-        try
-        {
-            if(transcriptDirty_) SaveTranscript();
-            auto clip=Selected(); selectedId_=clip==nullptr?nullptr:clip->Id; refreshing_=true; transcriptDirty_=false;
-            activeMatch_=-2; script_->HighlightDialogue(nullptr); matches_->DataSource=nullptr; transcript_->DataSource=nullptr; transcript_->Tag=nullptr; transcript_->ReadOnly=false; transcript_->Enabled=true; saveTranscript_->Enabled=false;
-            if(clip==nullptr) return;
-            String^ path=production_->ClipPath(clip,"matches.json"); if(!File::Exists(path)) { detail_->Text=File::Exists(production_->ClipPath(clip,"source.lip"))?"Original LIP mouth poses. Create animation to retarget; no word/phoneme inference.":"Match this recording to find the spoken screenplay section."; return; }
-            auto report=DialogueAudioMatchReport::FromJson(PerformanceResourceSerializer::ReadFile(path));
-            matches_->DataSource=report->Matches; tabs_->SelectedIndex=1; transcript_->DataSource=report->Recognition->Words; transcript_->Tag=report->Recognition;
-            int review=0; for each(auto match in report->Matches) if(match->NeedsReview) ++review;
-            detail_->Text=String::Format("{0} candidate lines · {1:P1} recognized-word coverage · {2} lines to review",report->Matches->Count,report->RecordingCoverage,review);
-            String^ aligned=production_->ClipPath(clip,"alignment.json");
-            if(File::Exists(aligned) && !File::Exists(production_->ClipPath(clip,"alignment-stale.txt")))
-            {
-                auto result=ForcedAlignmentResult::FromJson(PerformanceResourceSerializer::ReadFile(aligned)); transcript_->DataSource=result->Words->Words; transcript_->ReadOnly=true;
-                detail_->Text=String::Format("Acoustically aligned: {0} words · {1} phoneme intervals. Pronunciation review: {2}",result->Words->Words->Count,result->Phonemes->Items->Count,String::Join(", ",result->ReviewWords));
-            }
-            else saveTranscript_->Enabled=true;
-        }
-        catch(Exception^ error) { state_->Text=error->Message; output_->AppendText(error->ToString()+Environment::NewLine); }
-        finally { refreshing_=false; PositionChanged(this,EventArgs::Empty); }
-    }
+    void ProductionWorkflowControl::SelectClip(Object^,EventArgs^){if(refreshing_)return;try{if(transcriptDirty_)SaveTranscript();transcript_->Enabled=false;saveTranscript_->Enabled=false;auto clip=Selected();selectedId_=clip==nullptr?nullptr:clip->Id;activeMatch_=-2;++catalogVersion_;if(production_==nullptr){screenplay_=nullptr;matches_->DataSource=nullptr;transcript_->DataSource=nullptr;screenplayGrid_->BindVirtual(nullptr);character_->Items->Clear();character_->Items->Add("Choose a screenplay character...");character_->SelectedIndex=0;RefreshAssets();return;}catalogPending_=gcnew array<Object^>{catalogVersion_,Path::Combine(production_->DirectoryPath,"production.json"),selectedId_,tabs_->SelectedIndex};if(!catalogWorker_->IsBusy){auto next=catalogPending_;catalogPending_=nullptr;OdysseyUiDispatcher::StartWorker(catalogWorker_,next);}}catch(Exception^ error){state_->Text=error->Message;}}
+    void ProductionWorkflowControl::ReadCatalog(Object^,DoWorkEventArgs^ e){auto input=safe_cast<array<Object^>^>(e->Argument);auto model=Application::ProductionWorkflow::Open(safe_cast<String^>(input[1]));String^ path=Path::Combine(model->DirectoryPath,"screenplay.json");auto script=File::Exists(path)?DialogueProjectSerializer::Load(path):nullptr;path=Path::Combine(model->DirectoryPath,"processing.log");String^ log=File::Exists(path)?File::ReadAllText(path):"";auto stages=gcnew Dictionary<String^,String^>();DialogueAudioMatchReport^ report=nullptr;ForcedAlignmentResult^ alignment=nullptr;bool legacy=false;for each(auto clip in model->Manifest->Clips){stages[clip->Id]=model->Stage(clip);if(clip->Id!=safe_cast<String^>(input[2]))continue;path=model->ClipPath(clip,"matches.json");if(File::Exists(path))report=DialogueAudioMatchReport::FromJson(PerformanceResourceSerializer::ReadFile(path));path=model->ClipPath(clip,"alignment.json");if(File::Exists(path)&&!File::Exists(model->ClipPath(clip,"alignment-stale.txt")))alignment=ForcedAlignmentResult::FromJson(PerformanceResourceSerializer::ReadFile(path));legacy=File::Exists(model->ClipPath(clip,"source.lip"));}e->Result=gcnew array<Object^>{input,script,log,stages,report,alignment,legacy};}
+    void ProductionWorkflowControl::CatalogReady(Object^,RunWorkerCompletedEventArgs^ e){if(closing_){delete catalogWorker_;return;}try{if(e->Error!=nullptr)throw e->Error;auto result=safe_cast<array<Object^>^>(e->Result);auto input=safe_cast<array<Object^>^>(result[0]);if(safe_cast<int>(input[0])==catalogVersion_){refreshing_=true;screenplay_=safe_cast<Odyssey::Classes::Systems::Dialogue::Script::DialogueProject^>(result[1]);if(screenplay_!=nullptr){script_->LoadScreenplay(screenplay_->Screenplay);script_->BindDialogue(screenplay_->Lines);}else script_->LoadScreenplay("Add a Word document, text or Fountain screenplay.");output_->Text=safe_cast<String^>(result[2]);auto stages=safe_cast<Dictionary<String^,String^>^>(result[3]);for each(DataGridViewRow^ row in queue_->Rows){auto clip=safe_cast<Application::ProductionClip^>(row->Tag);if(stages->ContainsKey(clip->Id))row->Cells[1]->Value=stages[clip->Id];}auto names=gcnew SortedSet<String^>(StringComparer::OrdinalIgnoreCase);if(screenplay_!=nullptr)for each(auto line in screenplay_->Lines)if(!String::IsNullOrWhiteSpace(line->Character))names->Add(line->Character);character_->Items->Clear();character_->Items->Add("Choose a screenplay character...");character_->SelectedIndex=0;for each(String^ name in names){int index=character_->Items->Add(name);if(String::Equals(name,production_->Manifest->Character,StringComparison::OrdinalIgnoreCase))character_->SelectedIndex=index;}character_->Enabled=names->Count>0&&!IsBusy;transcript_->Enabled=!IsBusy;auto report=dynamic_cast<DialogueAudioMatchReport^>(result[4]);auto aligned=dynamic_cast<ForcedAlignmentResult^>(result[5]);matches_->DataSource=report==nullptr?nullptr:report->Matches;transcript_->DataSource=report==nullptr?nullptr:report->Recognition->Words;transcript_->Tag=report==nullptr?nullptr:report->Recognition;transcript_->ReadOnly=false;transcriptDirty_=false;saveTranscript_->Enabled=report!=nullptr&&!IsBusy;if(report!=nullptr){int review=0;for each(auto match in report->Matches)if(match->NeedsReview)++review;detail_->Text=String::Format("{0} matched lines · {1:P1} word coverage · {2} reviews",report->Matches->Count,report->RecordingCoverage,review);}else detail_->Text=safe_cast<bool>(result[6])?"Original LIP mouth poses. Create animation to retarget.":"Match this recording to find its screenplay dialogue.";if(aligned!=nullptr){transcript_->DataSource=aligned->Words->Words;transcript_->ReadOnly=true;saveTranscript_->Enabled=false;detail_->Text=String::Format("Aligned: {0} words · {1} phonemes. Pronunciation review: {2}",aligned->Words->Words->Count,aligned->Phonemes->Items->Count,String::Join(", ",aligned->ReviewWords));}refreshing_=false;RefreshAssets();activeMatch_=-2;PositionChanged(nullptr,EventArgs::Empty);}}catch(Exception^ error){state_->Text=error->Message;outputView_->Write("Error",error->Message);}finally{refreshing_=false;if(catalogPending_!=nullptr){auto next=catalogPending_;catalogPending_=nullptr;OdysseyUiDispatcher::StartWorker(catalogWorker_,next);}}}
     void ProductionWorkflowControl::EditTranscript(Object^,DataGridViewCellEventArgs^) { if(!refreshing_ && !transcript_->ReadOnly) transcriptDirty_=true; }
     void ProductionWorkflowControl::SaveTranscript()
     {
@@ -342,11 +320,12 @@ namespace OdysseyLipSync { namespace Controls {
         if(clip==nullptr) throw gcnew InvalidOperationException("No transcript selected.");
         production_->SaveTranscript(clip,safe_cast<WordRecognitionResult^>(transcript_->Tag)); transcriptDirty_=false; state_->Text="Transcript corrections saved.";
     }
-    void ProductionWorkflowControl::SeekMatch(Object^,DataGridViewCellEventArgs^ e)
-    { if(e->RowIndex>=0 && Selected()!=nullptr && audioClipId_==Selected()->Id) session_->Seek(safe_cast<DialogueAudioMatch^>(matches_->Rows[e->RowIndex]->DataBoundItem)->Start); }
+    void ProductionWorkflowControl::SeekMatch(Object^ sender,DataGridViewCellEventArgs^ e)
+    {if(e->RowIndex<0||Selected()==nullptr||audioClipId_!=Selected()->Id)return;auto grid=safe_cast<DataGridView^>(sender);auto match=dynamic_cast<DialogueAudioMatch^>(safe_cast<OdysseyDataGrid^>(grid)->RowItem(e->RowIndex));if(match!=nullptr)session_->Seek(match->Start);else{auto row=dynamic_cast<ScreenplayRow^>(safe_cast<OdysseyDataGrid^>(grid)->RowItem(e->RowIndex));if(row!=nullptr&&row->Start.HasValue)session_->Seek(row->Start.Value);}}
     void ProductionWorkflowControl::PositionChanged(Object^,EventArgs^)
     {
-        time_->Text=session_->Audio==nullptr?"No recording loaded":String::Format("{0}   {1:F2} / {2:F2} s",session_->IsPlaying?"Playing":"Paused",session_->Position,session_->Duration);
+        if(generateButton_!=nullptr)generateButton_->Enabled=CanCommand("generate");
+        time_->Text=session_->Audio==nullptr?"No recording loaded":String::Format("{0}   {1:F2} / {2:F2} s",session_->IsPlaying?"Playing":session_->Position==0?"Ready":"Paused",session_->Position,session_->Duration);
         if(refreshing_ || followDialogue_==nullptr || !followDialogue_->Checked) return;
         int index=-1;
         if(Selected()!=nullptr && audioClipId_==Selected()->Id && followedAudio_!=nullptr && Object::ReferenceEquals(followedAudio_,session_->Audio))
@@ -356,11 +335,12 @@ namespace OdysseyLipSync { namespace Controls {
                 if(match!=nullptr && session_->Position>=match->Start && session_->Position<match->End) { index=row; break; }
             }
         if(index==activeMatch_) return;
-        activeMatch_=index; matches_->ClearSelection();
-        if(index<0) { matches_->CurrentCell=nullptr; script_->HighlightDialogue(nullptr); return; }
-        auto row=matches_->Rows[index]; matches_->CurrentCell=row->Cells[0]; row->Selected=true;
-        matches_->FirstDisplayedScrollingRowIndex=Math::Max(0,index-2);
-        script_->HighlightDialogue(safe_cast<DialogueAudioMatch^>(row->DataBoundItem)->DialogueId);
+        activeMatch_=index;
+        if(matches_->Visible)matches_->ClearSelection();
+        if(index<0) { if(matches_->Visible)matches_->CurrentCell=nullptr; script_->HighlightDialogue(nullptr); return; }
+        auto row=matches_->Rows[index];
+        if(matches_->Visible){matches_->CurrentCell=row->Cells[0];row->Selected=true;if(matches_->Height>matches_->ColumnHeadersHeight+48)matches_->FirstDisplayedScrollingRowIndex=Math::Max(0,index-2);}
+        String^ id=safe_cast<DialogueAudioMatch^>(row->DataBoundItem)->DialogueId;script_->HighlightDialogue(id);if(screenplayGrid_!=nullptr&&screenplayGrid_->Visible){screenplayGrid_->ClearSelection();for each(DataGridViewRow^ candidate in screenplayGrid_->Rows){auto data=dynamic_cast<ScreenplayRow^>(screenplayGrid_->RowItem(candidate->Index));if(data!=nullptr&&data->DialogueId==id){candidate->Selected=true;if(screenplayGrid_->Visible&&screenplayGrid_->Height>screenplayGrid_->ColumnHeadersHeight+48)screenplayGrid_->FirstDisplayedScrollingRowIndex=Math::Max(0,candidate->Index-2);break;}}}
     }
     void ProductionWorkflowControl::FollowChanged(Object^,EventArgs^)
     { activeMatch_=-2; if(!followDialogue_->Checked) script_->HighlightDialogue(nullptr); PositionChanged(this,EventArgs::Empty); }
@@ -393,24 +373,82 @@ namespace OdysseyLipSync { namespace Controls {
     }
     void ProductionWorkflowControl::Verify(String^ directory)
     {
-        if(Width<900 || Height<480 || queue_->Width<190 || matches_->Width<350) throw gcnew InvalidOperationException("Production layout is clipped.");
+        if(Width<900 || Height<400 || matches_->Width<260) throw gcnew InvalidOperationException("Production layout is clipped.");
+        int originalTab=tabs_->SelectedIndex;
+        if(screenplayViews_->TabPages[0]->Controls->Count!=1 || screenplayViews_->TabPages[0]->Controls[0]!=script_)
+            throw gcnew InvalidOperationException("The original screenplay reader must be the first Screenplay view.");
+        ShowScreenplay();
+        SelectClip(nullptr,EventArgs::Empty); // A saved-resource refresh must preserve the reader.
+        dock_->PersistenceEnabled=false;auto catalogWait=System::Diagnostics::Stopwatch::StartNew();while((catalogWorker_->IsBusy||catalogPending_!=nullptr)&&catalogWait->Elapsed.TotalSeconds<10){System::Windows::Forms::Application::DoEvents();System::Threading::Thread::Sleep(5);}
+        if(catalogWorker_->IsBusy || catalogPending_!=nullptr || tabs_->SelectedIndex!=0 || !script_->Visible)
+            throw gcnew InvalidOperationException("Catalog refresh hid the screenplay reader.");
         double originalPosition=session_->Position;
         int followed=0;
         for(int row=0;row<matches_->Rows->Count;++row)
         {
             auto match=safe_cast<DialogueAudioMatch^>(matches_->Rows[row]->DataBoundItem);
             session_->Seek((match->Start+match->End)/2);
-            if(matches_->CurrentRow==nullptr || matches_->CurrentRow->Index!=row || script_->SelectionLength==0)
-                throw gcnew InvalidOperationException("Playback did not follow dialogue "+match->DialogueId);
+            if((matches_->Visible&&(matches_->CurrentRow==nullptr || matches_->CurrentRow->Index!=row)) || script_->SelectionLength==0)
+                throw gcnew InvalidOperationException(String::Format("Playback did not follow dialogue {0}; row={1}, current={2}, active={3}, selection={4}, status={5}",match->DialogueId,row,matches_->CurrentRow==nullptr?-1:matches_->CurrentRow->Index,activeMatch_,script_->SelectionLength,state_->Text));
             String^ shown=System::Text::RegularExpressions::Regex::Replace(System::Text::RegularExpressions::Regex::Replace(script_->SelectedText,"\\[([^\\]\\r\\n]{1,160})\\]",""),"[ \\t]{2,}"," ")->Trim();
-            if(shown!=match->Text) throw gcnew InvalidOperationException("The highlighted screenplay text differs from the active dialogue.");
+            if(shown!=match->Text) throw gcnew InvalidOperationException(String::Format("Reader mismatch: expected={0}; shown={1}; refreshing={2}; follow={3}; active={4}; position={5}; selected={6}; audioClip={7}",match->Text,shown,refreshing_,followDialogue_->Checked,activeMatch_,session_->Position,selectedId_,audioClipId_));
+            auto paragraphPosition=script_->GetPositionFromCharIndex(script_->SelectionStart);
+            if(paragraphPosition.Y < -script_->Font->Height || paragraphPosition.Y >= script_->ClientSize.Height)
+                throw gcnew InvalidOperationException("The screenplay reader did not scroll the active paragraph into view.");
             ++followed;
         }
         session_->Seek(0);
-        if(matches_->Rows->Count>0 && safe_cast<DialogueAudioMatch^>(matches_->Rows[0]->DataBoundItem)->Start>0 && matches_->SelectedRows->Count!=0)
+        if(matches_->Rows->Count>0 && safe_cast<DialogueAudioMatch^>(matches_->Rows[0]->DataBoundItem)->Start>0 && script_->SelectionLength!=0)
             throw gcnew InvalidOperationException("A dialogue stayed highlighted during the opening silence.");
         session_->Seek(originalPosition);
-        File::WriteAllText(Path::Combine(directory,"playback-follow.txt"),String::Format("PASS: {0} matched dialogue rows and screenplay paragraphs followed playback; opening silence and backward seek verified.",followed));
+        File::WriteAllText(Path::Combine(directory,"playback-follow.txt"),String::Format("PASS: {0} matched dialogue rows and visible screenplay paragraphs followed playback; reader remains visible after catalog refresh; opening silence and backward seek verified.",followed));
         auto bitmap=gcnew Bitmap(Width,Height); try { DrawToBitmap(bitmap,Rectangle(0,0,Width,Height)); bitmap->Save(Path::Combine(directory,"production-workflow.png")); int tab=tabs_->SelectedIndex; tabs_->SelectedIndex=0; DrawToBitmap(bitmap,Rectangle(0,0,Width,Height)); bitmap->Save(Path::Combine(directory,"screenplay-reading.png")); int scene=script_->Find("SCENE 003"); if(scene>=0) { script_->Select(scene,0); script_->ScrollToCaret(); DrawToBitmap(bitmap,Rectangle(0,0,Width,Height)); bitmap->Save(Path::Combine(directory,"screenplay-scene.png")); } tabs_->SelectedIndex=tab; } finally { delete bitmap; }
+        tabs_->SelectedIndex=originalTab;
     }
+
+    void ProductionWorkflowControl::ExecuteCommand(String^ command){auto button=gcnew Button();button->Tag=command;try{Command(button,EventArgs::Empty);}finally{delete button;}}
+    bool ProductionWorkflowControl::CanCommand(String^ command){if(IsBusy)return command=="cancel";if(command=="new"||command=="open"||command=="script"||command=="advanced")return true;if(command=="audio"||command=="timing")return production_!=nullptr;if(command=="play"||command=="pause"||command=="stop")return session_->Audio!=nullptr;if(command=="listen"||command=="lip")return production_!=nullptr&&Selected()!=nullptr;return production_!=nullptr&&Selected()!=nullptr&&character_->SelectedIndex>0;}
+    void ProductionWorkflowControl::BuildProfessionalShell(){
+        Controls->Remove(legacyLayout_);auto root=gcnew TableLayoutPanel();root->Dock=DockStyle::Fill;root->ColumnCount=1;root->RowCount=3;root->RowStyles->Add(gcnew RowStyle(SizeType::Percent,100));root->Padding=System::Windows::Forms::Padding(6,6,6,0);root->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,72));root->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,22));Controls->Add(root);
+        auto documents=tabs_;auto reading=gcnew OdysseyTabControl();screenplayViews_=reading;reading->Dock=DockStyle::Fill;tabs_->TabPages[0]->Controls->Clear();auto rows=gcnew TabPage("Dialogue grid");screenplayGrid_=gcnew OdysseyDataGrid();screenplayGrid_->ReadOnly=true;Column(screenplayGrid_,"Character","Character",90,false);Column(screenplayGrid_,"Dialogue","Text",200,true);Column(screenplayGrid_,"Start (s)","Start",65,false);Column(screenplayGrid_,"End (s)","End",65,false);Column(screenplayGrid_,"Review","NeedsReview",65,false);screenplayGrid_->CellDoubleClick+=gcnew DataGridViewCellEventHandler(this,&ProductionWorkflowControl::SeekMatch);rows->Controls->Add(screenplayGrid_);auto text=gcnew TabPage("Screenplay reader");text->Controls->Add(script_);reading->TabPages->Add(text);reading->TabPages->Add(rows);reading->SelectedIndex=0;reading->SelectedIndexChanged+=gcnew EventHandler(this,&ProductionWorkflowControl::DocumentTabChanged);tabs_->TabPages[0]->Controls->Add(reading);
+        graph_->UseWorkspaceTabs();animationModes_=gcnew OdysseyTabControl();for each(String^ name in gcnew array<String^>{"Dope Sheet","Curve Editor","Phonemes","Visemes","FDS Controls","Overlay","Timeline"})animationModes_->TabPages->Add(gcnew TabPage(name));animationModes_->TabPages[1]->Controls->Add(graph_);animationModes_->SelectedIndex=1;animationModes_->TabPages[2]->Controls->Add(gcnew TimelineControl(session_,"Phonemes",false));animationModes_->TabPages[3]->Controls->Add(gcnew TimelineControl(session_,"Visemes",false));animationModes_->TabPages[6]->Controls->Add(gcnew TimelineControl(session_,"Timeline / M: marker",true));animationModes_->SelectedIndexChanged+=gcnew EventHandler(this,&ProductionWorkflowControl::AnimationMode);
+        auto animationInfo=gcnew OdysseyPropertyGrid();animationInfo->SelectedObject=session_->Animation;tabs_->TabPages[3]->Controls->Add(animationInfo);tabs_->SelectedIndexChanged+=gcnew EventHandler(this,&ProductionWorkflowControl::DocumentTabChanged);
+        outputView_=gcnew OdysseyOutputView();outputView_->SetCompact();outputDocument_=gcnew OdysseyOutputView();tabs_->TabPages[4]->Controls->Clear();tabs_->TabPages[4]->Controls->Add(outputDocument_);output_->TextChanged+=gcnew EventHandler(this,&ProductionWorkflowControl::OutputChanged);
+        dock_=gcnew OdysseyDockManager(documents,animationModes_);root->Controls->Add(dock_,0,0);
+        auto project=gcnew Panel();project->Dock=DockStyle::Fill;assets_=gcnew OdysseyTreeView();assets_->AfterSelect+=gcnew TreeViewEventHandler(this,&ProductionWorkflowControl::AssetSelected);assets_->NodeMouseDoubleClick+=gcnew TreeNodeMouseClickEventHandler(this,&ProductionWorkflowControl::AssetActivated);assets_->AllowDrop=true;assets_->DragEnter+=gcnew DragEventHandler(this,&ProductionWorkflowControl::DragAsset);assets_->DragDrop+=gcnew DragEventHandler(this,&ProductionWorkflowControl::DropAsset);auto assetMenu=gcnew System::Windows::Forms::ContextMenuStrip();assetMenu->Renderer=gcnew OdysseyFlatRenderer();for each(String^ command in gcnew array<String^>{"Open asset","Add script","Add audio","Expand all","Collapse all"}){auto item=gcnew ToolStripMenuItem(command);item->Click+=gcnew EventHandler(this,&ProductionWorkflowControl::AssetMenu);assetMenu->Items->Add(item);}assets_->ContextMenuStrip=assetMenu;project->Controls->Add(assets_);queue_->Visible=false;dock_->AddPanel("project","Project Explorer",project,"Left");pipeline_=gcnew OdysseyPipeline();pipelineWorker_=gcnew BackgroundWorker();pipelineWorker_->DoWork+=gcnew DoWorkEventHandler(this,&ProductionWorkflowControl::ReadPipeline);pipelineWorker_->RunWorkerCompleted+=gcnew RunWorkerCompletedEventHandler(this,&ProductionWorkflowControl::PipelineReady);auto pipelineHost=gcnew Panel();pipelineHost->Dock=DockStyle::Fill;pipelineHost->Padding=System::Windows::Forms::Padding(6);pipeline_->Dock=DockStyle::Fill;pipelineHost->Controls->Add(pipeline_);auto generate=gcnew OdysseyButton();generateButton_=generate;generate->Enabled=false;generate->Dock=DockStyle::Bottom;generate->Height=32;generate->Text="Generate Lip Sync";generate->Primary=true;generate->Image=OdysseyIconRegistry::Get("inverse:play",20);generate->Tag="generate";generate->Click+=gcnew EventHandler(this,&ProductionWorkflowControl::Command);pipelineHost->Controls->Add(generate);dock_->AddPanel("pipeline","Generation Pipeline",pipelineHost,"LowerLeft");dock_->AddPanel("output","Output",outputView_,"BottomLeft");dock_->ShowPanel("pipeline");
+        auto viewport=gcnew Panel();viewport->Dock=DockStyle::Fill;viewport->Controls->Add(face_);auto viewportBar=gcnew OdysseyToolBar();viewportBar->Dock=DockStyle::Top;for each(String^ name in gcnew array<String^>{"Points","Topology","Overlays","Reset","Maximize","OdysseyDNA"}){auto b=gcnew ToolStripButton(name);b->Tag=name;b->DisplayStyle=ToolStripItemDisplayStyle::Image;b->Image=OdysseyIconRegistry::Get(name,16);b->AutoSize=false;b->Size=Drawing::Size(28,24);b->Checked=name=="Points"||name=="Topology"||name=="Overlays";b->ToolTipText=name=="OdysseyDNA"?"Open actual shaded / wireframe MetaHuman geometry in Unreal":name;b->Click+=gcnew EventHandler(this,&ProductionWorkflowControl::ViewportCommand);viewportBar->Items->Add(b);}viewport->Controls->Add(viewportBar);dock_->AddPanel("preview","Character Preview",viewport,"Right");
+        auto properties=gcnew Panel();properties->Dock=DockStyle::Fill;properties->Padding=System::Windows::Forms::Padding(6);inspector_=gcnew OdysseyPropertyInspector();inspector_->SelectedObject=session_->Project;inspector_->BeforeEdit+=gcnew EventHandler(this,&ProductionWorkflowControl::InspectEnter);inspector_->Edited+=gcnew EventHandler(this,&ProductionWorkflowControl::InspectChanged);properties->Controls->Add(inspector_);auto sections=gcnew ComboBox();inspectorCategory_=sections;sections->DropDownStyle=ComboBoxStyle::DropDownList;sections->Dock=DockStyle::Top;sections->Items->AddRange(gcnew array<String^>{"Character / project","Facial topology / rig","DNA configuration (Unreal)","Animation curve sets","Facial articulation settings","Phoneme configuration","Viseme configuration","Expression settings","Unreal Engine mapping","Export configuration"});sections->SelectedIndex=0;sections->SelectedIndexChanged+=gcnew EventHandler(this,&ProductionWorkflowControl::InspectCategory);properties->Controls->Add(sections);characterPanel_->Dock=DockStyle::Top;properties->Controls->Add(characterPanel_);dock_->AddPanel("inspector","Facial Setup",properties,"LowerRight");
+        auto timeline=gcnew TableLayoutPanel();timeline->Dock=DockStyle::Fill;timeline->Padding=System::Windows::Forms::Padding(6);timeline->BackColor=OdysseyThemeManager::Palette->Panel;timeline->ColumnCount=3;timeline->RowCount=1;timeline->RowStyles->Add(gcnew RowStyle(SizeType::Percent,100));timeline->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Absolute,476));timeline->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Percent,100));timeline->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Absolute,400));waveform_->Compact=true;waveform_->MinimumSize=Drawing::Size(80,32);waveform_->Dock=DockStyle::Fill;timeline->Controls->Add(waveform_,1,0);tips_=gcnew ToolTip();auto transport=gcnew FlowLayoutPanel();transport->Dock=DockStyle::Fill;transport->WrapContents=false;transport->Padding=System::Windows::Forms::Padding(0,10,0,0);
+        for each(String^ name in gcnew array<String^>{"listen","start","previousDialogue","play","pause","stop","nextDialogue","loop","subtitles"}){auto b=gcnew OdysseyButton();b->Width=30;b->Height=32;b->Primary=name=="play";b->Margin=System::Windows::Forms::Padding(0,0,4,0);b->Image=OdysseyIconRegistry::Get(name=="play"?"inverse:play":name,20);b->Tag=name;b->AccessibleName=name;tips_->SetToolTip(b,name=="previousDialogue"?"Previous dialogue":name=="nextDialogue"?"Next dialogue":name=="start"?"Return to beginning":name=="listen"?"Load selected recording":name=="subtitles"?"Show subtitles (CC)":name=="loop"?"Loop playback":name);if(name=="loop")loopButton_=b;if(name=="subtitles")subtitleButton_=b;b->Click+=gcnew EventHandler(this,&ProductionWorkflowControl::ViewportCommand);transport->Controls->Add(b);}
+        time_->AutoSize=false;time_->Width=166;time_->Height=32;time_->Padding=System::Windows::Forms::Padding(0);time_->Margin=System::Windows::Forms::Padding(0);time_->TextAlign=ContentAlignment::MiddleCenter;transport->Controls->Add(time_);timeline->Controls->Add(transport,0,0);
+        auto options=gcnew FlowLayoutPanel();options->Dock=DockStyle::Fill;options->WrapContents=false;options->Padding=System::Windows::Forms::Padding(0,10,0,0);speed_=gcnew ComboBox();speed_->DropDownStyle=ComboBoxStyle::DropDownList;speed_->Width=66;speed_->Items->AddRange(gcnew array<String^>{"0.25×","0.5×","0.75×","1×","1.25×","1.5×","2×"});speed_->SelectedIndex=3;speed_->SelectedIndexChanged+=gcnew EventHandler(this,&ProductionWorkflowControl::SpeedChanged);tips_->SetToolTip(speed_,"Playback speed");options->Controls->Add(speed_);
+        for each(String^ command in gcnew array<String^>{"zoomOut","zoomIn","fit"}){auto b=gcnew OdysseyButton();b->Width=command=="fit"?36:28;b->Text=command=="zoomIn"?"+":command=="zoomOut"?"−":"Fit";b->Tag=command;b->Click+=gcnew EventHandler(this,&ProductionWorkflowControl::ViewportCommand);options->Controls->Add(b);}followDialogue_->Margin=System::Windows::Forms::Padding(4,0,4,0);options->Controls->Add(followDialogue_);auto cancel=Action(options,"Cancel","cancel");cancel->Width=60;cancel->Height=24;cancel->Margin=System::Windows::Forms::Padding(2,0,0,0);options->Controls->Add(progress_);timeline->Controls->Add(options,2,0);root->Controls->Add(timeline,0,1);
+        auto feedback=gcnew TableLayoutPanel();feedback->Dock=DockStyle::Fill;feedback->ColumnCount=2;feedback->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Percent,50));feedback->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Percent,50));feedback->Controls->Add(detail_,0,0);feedback->Controls->Add(state_,1,0);root->Controls->Add(feedback,0,2);OdysseyThemeManager::Apply(this);dock_->SetLayout("Default");
+    }
+    void ProductionWorkflowControl::AnimationMode(Object^,EventArgs^){int index=animationModes_->SelectedIndex;if(index==0||index==1||index==4||index==5){animationModes_->TabPages[index]->Controls->Add(graph_);graph_->SetView(index==0,index==5,index==4?"CTRL_expressions_":"");}}
+    void ProductionWorkflowControl::ShowScreenplay(){tabs_->SelectedIndex=0;screenplayViews_->SelectedIndex=0;dock_->Documents->Panel1Collapsed=false;}
+    void ProductionWorkflowControl::ShowAnimation(){tabs_->SelectedIndex=3;dock_->Documents->Panel1Collapsed=false;}
+    void ProductionWorkflowControl::DocumentTabChanged(Object^,EventArgs^){if(dock_!=nullptr){if(tabs_->SelectedIndex!=3)dock_->Documents->Panel1Collapsed=false;activeMatch_=-2;PositionChanged(this,EventArgs::Empty);}}
+    void ProductionWorkflowControl::SetWorkspace(String^ name){dock_->SetLayout(name);if(name=="Phonetic Analysis")animationModes_->SelectedIndex=2;if(name=="Screenplay Editing")ShowScreenplay();if(name=="Unreal Engine Export")tabs_->SelectedIndex=4;}
+    void ProductionWorkflowControl::TogglePanel(String^ id){dock_->TogglePanel(id);}
+    void ProductionWorkflowControl::SaveLayout(){dock_->SaveLayout();}
+    void ProductionWorkflowControl::RestoreLayout(){dock_->RestoreLayout();}
+    void ProductionWorkflowControl::OutputChanged(Object^,EventArgs^){if(outputView_!=nullptr){outputView_->LoadLog(output_->Text);outputDocument_->LoadLog(output_->Text);}}
+    void ProductionWorkflowControl::InspectEnter(Object^,EventArgs^){inspectorBaseline_=session_->Snapshot();}
+    void ProductionWorkflowControl::InspectChanged(Object^,EventArgs^){try{session_->CommitProperties(inspectorBaseline_);inspectorBaseline_=session_->Snapshot();}catch(Exception^ e){state_->Text=e->Message;outputView_->Write("Error",e->Message);}}
+    void ProductionWorkflowControl::BuildInspector(){auto sections=gcnew OdysseyPropertySections();sections->Add("Character / project",session_->Project,gcnew array<String^>{"Name"},String::IsNullOrEmpty(session_->FilePath));sections->Add("Facial articulation",session_->Project,gcnew array<String^>{"FramesPerSecond","AnticipationSeconds","GenerationInterpolation"},false);sections->Add("Phoneme configuration",session_->SelectedLine,gcnew array<String^>{"Language"},false);sections->Add("Expression settings",session_->SelectedLine,gcnew array<String^>{"Emotion","Intensity"},false);sections->Add("Facial topology / rig",session_->Project->Rig,gcnew array<String^>{"Name","TargetSystem","Bones"},false);sections->Add("Unreal Engine mapping",session_->Project->Rig,gcnew array<String^>{"Bindings"},false);sections->Add("Animation curve sets",session_->Animation,gcnew array<String^>{"Duration","FramesPerSecond","Curves"},true);sections->Add("Export configuration",session_->Project,gcnew array<String^>{"FramesPerSecond"},true);inspector_->SelectedObject=sections;inspectorBaseline_=session_->Snapshot();}
+    void ProductionWorkflowControl::InspectCategory(Object^ sender,EventArgs^){int index=safe_cast<ComboBox^>(sender)->SelectedIndex;if(index==2){EditorCommand("metaHumanPreview");return;}if(index==6){animationModes_->SelectedIndex=3;state_->Text="Visemes use the SDK English articulation profile. The Visemes timeline shows the resolved source phonemes.";return;}if(index==9){EditorCommand("unrealExport");return;}BuildInspector();String^ category=index==0?"Character / project":index==1?"Facial topology / rig":index==3?"Animation curve sets":index==4?"Facial articulation":index==5?"Phoneme configuration":index==7?"Expression settings":"Unreal Engine mapping";inspector_->ExpandCategory(category);}
+
+    void ProductionWorkflowControl::SessionChanged(Object^,EventArgs^){if(inspector_!=nullptr&&inspectorCategory_->SelectedIndex!=2&&inspectorCategory_->SelectedIndex!=9)InspectCategory(inspectorCategory_,EventArgs::Empty);if(tabs_->TabPages[3]->Controls->Count>0){auto grid=dynamic_cast<PropertyGrid^>(tabs_->TabPages[3]->Controls[0]);if(grid!=nullptr)grid->SelectedObject=session_->Animation;}}
+    void ProductionWorkflowControl::SpeedChanged(Object^,EventArgs^){try{array<double>^ rates=gcnew array<double>{.25,.5,.75,1,1.25,1.5,2};session_->PlaybackRate=rates[speed_->SelectedIndex];}catch(Exception^ e){state_->Text=e->Message;}}
+    void ProductionWorkflowControl::ViewportCommand(Object^ sender,EventArgs^){String^ name;auto item=dynamic_cast<ToolStripItem^>(sender);name=item!=nullptr?safe_cast<String^>(item->Tag):safe_cast<String^>(safe_cast<Control^>(sender)->Tag);if(name=="Points")face_->ShowBoneMap=!face_->ShowBoneMap;else if(name=="Topology")face_->ShowTopology=!face_->ShowTopology;else if(name=="Overlays")face_->ShowOverlays=!face_->ShowOverlays;else if(name=="Reset")face_->ResetCamera();else if(name=="Maximize")dock_->MaximizePanel("preview");else if(name=="OdysseyDNA")EditorCommand("metaHumanPreview");else if(name=="start")session_->Seek(0);else if(name=="previousDialogue"||name=="nextDialogue")session_->SeekDialogue(name=="nextDialogue");else if(name=="loop")session_->LoopPlayback=!session_->LoopPlayback;else if(name=="subtitles")session_->ShowSubtitles=!session_->ShowSubtitles;else if(name=="zoomIn")waveform_->ZoomBy(1.25);else if(name=="zoomOut")waveform_->ZoomBy(.8);else if(name=="fit")waveform_->ResetView();else ExecuteCommand(name);if(item!=nullptr){auto b=dynamic_cast<ToolStripButton^>(item);if(b!=nullptr)b->Checked=name=="Points"?face_->ShowBoneMap:name=="Topology"?face_->ShowTopology:name=="Overlays"?face_->ShowOverlays:false;}if(loopButton_!=nullptr){loopButton_->BackColor=session_->LoopPlayback?OdysseyThemeManager::Palette->Selected:OdysseyThemeManager::Palette->Panel;subtitleButton_->BackColor=session_->ShowSubtitles?OdysseyThemeManager::Palette->Selected:OdysseyThemeManager::Palette->Panel;}face_->Invalidate();}
+    void ProductionWorkflowControl::RefreshAssets(){if(assets_==nullptr)return;assets_->BeginUpdate();assets_->Nodes->Clear();auto root=assets_->Nodes->Add(production_==nullptr?"Workspace":WorkspaceName);auto scripts=root->Nodes->Add("Screenplays");scripts->Tag="script";auto audio=root->Nodes->Add("Audio recordings");auto lines=root->Nodes->Add("Matched dialogue");lines->Tag="matches";auto animations=root->Nodes->Add("Animation assets");animations->Tag="animation";auto characters=root->Nodes->Add("Characters");auto profiles=root->Nodes->Add("Character profiles");auto exports=root->Nodes->Add("Exported resources");exports->Tag="output";if(production_!=nullptr){if(!String::IsNullOrEmpty(production_->Manifest->ScriptName))scripts->Nodes->Add(production_->Manifest->ScriptName)->Tag="screenplay";for each(auto clip in production_->Manifest->Clips){audio->Nodes->Add(clip->Name)->Tag=clip->Id;if(File::Exists(production_->ClipPath(clip,"recording.json")))animations->Nodes->Add(clip->Name)->Tag=clip->Id;if(File::Exists(production_->ClipPath(clip,"curves.csv")))exports->Nodes->Add(clip->Name+" / curves.csv")->Tag=clip->Id;}if(character_->SelectedIndex>0)characters->Nodes->Add(character_->Text);if(session_->Project->Rig!=nullptr)profiles->Nodes->Add("Active rig mapping");}root->Expand();scripts->Expand();audio->Expand();assets_->EndUpdate();auto rows=gcnew List<ScreenplayRow^>();auto matched=gcnew Dictionary<String^,DialogueAudioMatch^>();for each(DataGridViewRow^ row in matches_->Rows){auto m=dynamic_cast<DialogueAudioMatch^>(row->DataBoundItem);if(m!=nullptr&&!matched->ContainsKey(m->DialogueId))matched->Add(m->DialogueId,m);}if(screenplay_!=nullptr)for each(auto line in screenplay_->Lines){auto row=gcnew ScreenplayRow();row->Character=line->Character;row->Text=line->Text;row->DialogueId=line->Id;row->NeedsReview="Unmatched";if(matched->ContainsKey(line->Id)){auto m=matched[line->Id];row->Start=m->Start;row->End=m->End;row->NeedsReview=m->NeedsReview?"Review":"Matched";}rows->Add(row);}screenplayGrid_->BindVirtual(rows);UpdatePipeline(nullptr,false);}
+    void ProductionWorkflowControl::AssetSelected(Object^,TreeViewEventArgs^ e){if(refreshing_||IsBusy)return;auto id=dynamic_cast<String^>(e->Node->Tag);if(id==nullptr||id==selectedId_)return;for each(DataGridViewRow^ row in queue_->Rows){auto clip=dynamic_cast<Application::ProductionClip^>(row->Tag);if(clip!=nullptr&&clip->Id==id){queue_->CurrentCell=row->Cells[0];return;}}}
+    void ProductionWorkflowControl::AssetActivated(Object^,TreeNodeMouseClickEventArgs^ e){if(IsBusy)return;auto id=dynamic_cast<String^>(e->Node->Tag);if(id=="script")ExecuteCommand("script");else if(id=="screenplay")ShowScreenplay();else if(id=="matches")tabs_->SelectedIndex=1;else if(id=="animation")ShowAnimation();else if(id=="output")tabs_->SelectedIndex=4;else if(id!=nullptr){for each(DataGridViewRow^ row in queue_->Rows){auto clip=dynamic_cast<Application::ProductionClip^>(row->Tag);if(clip!=nullptr&&clip->Id==id){queue_->CurrentCell=row->Cells[0];ExecuteCommand("listen");break;}}}}
+    void ProductionWorkflowControl::AssetMenu(Object^ sender,EventArgs^){String^ action=safe_cast<ToolStripItem^>(sender)->Text;if(action=="Expand all")assets_->ExpandAll();else if(action=="Collapse all")assets_->CollapseAll();else if(action=="Add script")ExecuteCommand("script");else if(action=="Add audio")ExecuteCommand("audio");else if(assets_->SelectedNode!=nullptr)AssetActivated(nullptr,gcnew TreeNodeMouseClickEventArgs(assets_->SelectedNode,System::Windows::Forms::MouseButtons::Left,2,0,0));}
+    void ProductionWorkflowControl::DragAsset(Object^,DragEventArgs^ e){if(!IsBusy&&e->Data->GetDataPresent(DataFormats::FileDrop))e->Effect=DragDropEffects::Copy;}
+    void ProductionWorkflowControl::DropAsset(Object^,DragEventArgs^ e){try{if(IsBusy||production_==nullptr)return;auto files=safe_cast<array<String^>^>(e->Data->GetData(DataFormats::FileDrop));if(files->Length==0)return;String^ ext=Path::GetExtension(files[0])->ToLowerInvariant();if(ext==".wav"||ext==".mp3")Start("audio",files);else if(files->Length==1&&(ext==".docx"||ext==".txt"||ext==".fountain"))Start("script",files);}catch(Exception^ error){state_->Text=error->Message;outputView_->Write("Error",error->Message);}}
+    void ProductionWorkflowControl::UpdatePipeline(String^ message,bool failed){if(pipeline_==nullptr)return;if(message!=nullptr){int stage=job_=="export"?5:job_=="generate"?2:0;if(message->IndexOf("Align",StringComparison::OrdinalIgnoreCase)>=0)stage=1;if(message->IndexOf("bake",StringComparison::OrdinalIgnoreCase)>=0)stage=3;if(failed){pipelineFailure_=message;pipelineFailedStage_=stage;}else pipelineFailure_=nullptr;pipeline_->SetStage(stage,failed?PipelineState::Failed:PipelineState::Processing,message);return;}auto clip=Selected();++pipelineVersion_;if(production_==nullptr||clip==nullptr){for(int i=0;i<6;++i)pipeline_->SetStage(i,PipelineState::Pending,"Select a recording");return;}pipelinePending_=gcnew array<Object^>{pipelineVersion_,Path::Combine(production_->DirectoryPath,"production.json"),clip->Id};if(!pipelineWorker_->IsBusy){auto input=pipelinePending_;pipelinePending_=nullptr;OdysseyUiDispatcher::StartWorker(pipelineWorker_,input);}}
+    void ProductionWorkflowControl::ReadPipeline(Object^,DoWorkEventArgs^ e){auto input=safe_cast<array<Object^>^>(e->Argument);auto states=gcnew array<PipelineState>(6);auto details=gcnew array<String^>(6);for(int i=0;i<6;++i)details[i]="No saved result";auto model=Application::ProductionWorkflow::Open(safe_cast<String^>(input[1]));Application::ProductionClip^ clip=nullptr;for each(auto c in model->Manifest->Clips)if(c->Id==safe_cast<String^>(input[2]))clip=c;if(clip==nullptr)return;int stage=0;try{String^ path=model->ClipPath(clip,"matches.json");if(File::Exists(path)){auto report=DialogueAudioMatchReport::FromJson(PerformanceResourceSerializer::ReadFile(path));int review=0;for each(auto row in report->Matches)if(row->NeedsReview)++review;states[0]=review>0?PipelineState::Warning:report->Matches->Count>0?PipelineState::Completed:PipelineState::Warning;details[0]=String::Format("{0} matched lines; {1} need review",report->Matches->Count,review);}stage=1;path=model->ClipPath(clip,"alignment.json");if(File::Exists(path)){auto alignment=ForcedAlignmentResult::FromJson(PerformanceResourceSerializer::ReadFile(path));states[1]=alignment->ReviewWords->Count>0?PipelineState::Warning:PipelineState::Completed;details[1]=String::Format("{0} aligned phonemes; {1} pronunciation reviews",alignment->Phonemes->Items->Count,alignment->ReviewWords->Count);}stage=4;path=model->ClipPath(clip,"recording.json");if(File::Exists(path)){auto project=DialogueProjectSerializer::Load(path);bool curves=project->Lines->Count>0&&project->Lines[0]->Animation!=nullptr&&project->Lines[0]->Animation->Curves->Count>0;for(int i=2;i<=4;++i){states[i]=curves?PipelineState::Completed:PipelineState::Warning;details[i]=curves?"Saved animation passed SDK resource validation":"Recording contains no animation curves";}if(!model->AnimationCurrent(clip))for(int i=2;i<=4;++i){states[i]=PipelineState::Invalidated;details[i]="Source or selected character changed. Create animation again.";}}stage=5;if(File::Exists(model->ClipPath(clip,"curves.csv"))&&File::Exists(model->ClipPath(clip,"unreal-audio.wav"))){states[5]=PipelineState::Completed;details[5]="Unreal CurveTable CSV and PCM audio exported";}if(File::Exists(model->ClipPath(clip,"alignment-stale.txt")))for(int i=1;i<6;++i){states[i]=PipelineState::Invalidated;details[i]="Transcript changed; regenerate dependent resources";}}catch(Exception^ error){states[stage]=PipelineState::Failed;details[stage]=error->Message;}e->Result=gcnew array<Object^>{input[0],states,details};}
+    void ProductionWorkflowControl::PipelineReady(Object^,RunWorkerCompletedEventArgs^ e){if(closing_){delete pipelineWorker_;return;}if(e->Error==nullptr&&e->Result!=nullptr){auto result=safe_cast<array<Object^>^>(e->Result);if(safe_cast<int>(result[0])==pipelineVersion_){auto states=safe_cast<array<PipelineState>^>(result[1]);auto details=safe_cast<array<String^>^>(result[2]);for(int i=0;i<6;++i)pipeline_->SetStage(i,states[i],details[i]);String^ summary=String::Join("|",details);if(summary!=pipelineSummary_){pipelineSummary_=summary;for(int i=0;i<6;++i)if(states[i]!=PipelineState::Pending)outputView_->Write(states[i]==PipelineState::Failed?"Error":states[i]==PipelineState::Warning||states[i]==PipelineState::Invalidated?"Warning":"Info",details[i]);}if(pipelineFailure_!=nullptr)pipeline_->SetStage(pipelineFailedStage_,PipelineState::Failed,pipelineFailure_);else if(IsBusy)UpdatePipeline(state_->Text,false);}}else if(e->Error!=nullptr)outputView_->Write("Error",e->Error->Message);if(pipelinePending_!=nullptr){auto next=pipelinePending_;pipelinePending_=nullptr;OdysseyUiDispatcher::StartWorker(pipelineWorker_,next);}}
 }}

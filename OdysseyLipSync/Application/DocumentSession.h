@@ -73,6 +73,14 @@ namespace OdysseyLipSync { namespace Application {
 
         void AssociateAudio(String^ path);
         void Seek(double seconds);
+        property bool LoopPlayback;
+        property bool ShowSubtitles;
+        property bool LoopSelection;
+        property double LoopStart;
+        property double LoopEnd;
+        property double PlaybackRate { double get(){return playbackRate_;} void set(double value); }
+        property Odyssey::Classes::Systems::Dialogue::Alignment::DialogueAudioMatchReport^ Matches { Odyssey::Classes::Systems::Dialogue::Alignment::DialogueAudioMatchReport^ get(){return matches_;} }
+        void SeekDialogue(bool next);
         void Play();
         void Pause();
         void PlayPause();
@@ -99,10 +107,22 @@ namespace OdysseyLipSync { namespace Application {
         Odyssey::Classes::Systems::Dialogue::Alignment::DialogueAudioMatchReport^ matches_;
         ResponsiveAudioTransport^ player_;
         System::Diagnostics::Stopwatch^ clock_;
-        double position_, startPosition_;
+        double position_, startPosition_,playbackRate_;
         bool playing_;
         Dictionary<String^, double>^ upperFacePreview_;
         void Remember(String^ snapshot);
         void Restore(String^ snapshot);
+    };
+    public ref class PreviewPreferences sealed {
+    public: PreviewPreferences(DocumentSession^ session){session_=session;}
+        [System::ComponentModel::Category("Preview")]
+        property int FramesPerSecond {int get(){return session_->PreviewFramesPerSecond;}void set(int value){if(value!=30&&value!=60)throw gcnew ArgumentException("Choose 30 or 60 FPS.");session_->PreviewFramesPerSecond=value;}}
+        [System::ComponentModel::Category("Transport")]
+        property double PlaybackSpeed {double get(){return session_->PlaybackRate;}void set(double value){session_->PlaybackRate=value;}}
+        [System::ComponentModel::Category("Transport")]
+        property bool Loop {bool get(){return session_->LoopPlayback;}void set(bool value){session_->LoopPlayback=value;}}
+        [System::ComponentModel::Category("Transport")]
+        property bool Subtitles {bool get(){return session_->ShowSubtitles;}void set(bool value){session_->ShowSubtitles=value;}}
+    private: DocumentSession^ session_;
     };
 }}

@@ -1,4 +1,4 @@
-param([ValidateSet('Debug','Release')][string]$Configuration='Release', [ValidateSet('x64','x86')][string]$Platform='x86', [string]$OutputDirectory='')
+﻿param([ValidateSet('Debug','Release')][string]$Configuration='Release', [ValidateSet('x64','x86')][string]$Platform='x86', [string]$OutputDirectory='')
 $ErrorActionPreference='Stop'
 $repo=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 $locator=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
@@ -14,7 +14,7 @@ $evidence=Join-Path $repo "Build/Diagnostics/LipSync/$Platform/$Configuration"
 New-Item -ItemType Directory -Force -Path $evidence | Out-Null
 $compiler=Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 $test=Join-Path $evidence 'OdysseyLipSync.RegressionTests.exe'
-& $compiler /nologo /langversion:4 "/platform:$Platform" "/out:$test" "/reference:${env:ProgramFiles(x86)}/Reference Assemblies/Microsoft/Framework/.NETFramework/v4.0/WindowsBase.dll" "/reference:$output/Odyssey.dll" "/reference:$output/OdysseyLipSync.exe" (Join-Path $PSScriptRoot 'DialogueRegressionTests.cs')
+& $compiler /nologo /langversion:4 "/platform:$Platform" "/out:$test" "/reference:${env:ProgramFiles(x86)}/Reference Assemblies/Microsoft/Framework/.NETFramework/v4.0/WindowsBase.dll" "/reference:$output/Odyssey.dll" "/reference:$output/OdysseyLipSync.exe" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll (Join-Path $PSScriptRoot 'DialogueRegressionTests.cs')
 if($LASTEXITCODE -ne 0){throw 'Test compilation failed.'}
 # A mixed native/managed EXE must host its own interoperability tests.
 $report=Join-Path $evidence 'sdk-tests.log'
@@ -24,6 +24,7 @@ if(Test-Path $report){ Get-Content $report }
 if($process.ExitCode -ne 0){throw 'SDK / native import regressions failed.'}
 foreach($mode in @('--interop-test','--verify-layout')){
     $report=Join-Path $evidence ($mode.Substring(2)+'.txt')
+    if(Test-Path -LiteralPath $report){Remove-Item -LiteralPath $report}
     $process=Start-Process -FilePath (Join-Path $output 'OdysseyLipSync.exe') -ArgumentList @($mode,('"'+$report+'"')) -WindowStyle Hidden -PassThru
     if(!$process.WaitForExit(30000)){ $process.Kill(); throw "$mode timed out." }
     if($process.ExitCode -ne 0){if(Test-Path $report){Get-Content $report};throw "$mode failed."}

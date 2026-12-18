@@ -1,0 +1,1455 @@
+﻿#include "OdysseyUI.h"
+using namespace System::ComponentModel;
+namespace OdysseyLipSync
+{
+namespace UI
+{
+void OdysseyUiDispatcher::StartWorker(BackgroundWorker^ worker,Object^ input)
+{
+    if(System::Threading::Thread::CurrentThread->GetApartmentState()!=System::Threading::ApartmentState::STA)
+        throw gcnew InvalidOperationException("UI work must be scheduled from the UI thread.");
+    if(dynamic_cast<WindowsFormsSynchronizationContext^>(System::Threading::SynchronizationContext::Current)==nullptr)
+        System::Threading::SynchronizationContext::SetSynchronizationContext(gcnew WindowsFormsSynchronizationContext());
+    worker->RunWorkerAsync(input);
+}
+OdysseyPalette ^ OdysseyThemeManager::Palette::get()
+{
+    if (palette_ == nullptr)
+    {
+        auto p = gcnew OdysseyPalette();
+        p->Background = ColorTranslator::FromHtml("#F0F1F3");
+        p->Panel = Color::White;
+        p->Secondary = ColorTranslator::FromHtml("#E8EAED");
+        p->Header = ColorTranslator::FromHtml("#E1E4E8");
+        p->Border = ColorTranslator::FromHtml("#B8BEC6");
+        p->Text = ColorTranslator::FromHtml("#20252B");
+        p->Muted = ColorTranslator::FromHtml("#606873");
+        p->Accent = ColorTranslator::FromHtml("#0078D4");
+        p->Selected = ColorTranslator::FromHtml("#D5E8FA");
+        p->Viewport = ColorTranslator::FromHtml("#252930");
+        p->Success = ColorTranslator::FromHtml("#398A24");
+        p->Warning = ColorTranslator::FromHtml("#C58B19");
+        p->Error = ColorTranslator::FromHtml("#C42B1C");
+        p->Grid = ColorTranslator::FromHtml("#E8EAED");
+        p->ViewportText = ColorTranslator::FromHtml("#DAE0E7");
+        p->Tracks = gcnew array<Color>{ColorTranslator::FromHtml("#009DB5"),
+                                       p->Error,
+                                       p->Success,
+                                       p->Warning,
+                                       ColorTranslator::FromHtml("#6954B9"),
+                                       ColorTranslator::FromHtml("#BC3B86")};
+        palette_ = p;
+    }
+    return palette_;
+}
+Drawing::Font ^ OdysseyThemeManager::Font::get()
+{
+    if (font_ == nullptr)
+        font_ = gcnew Drawing::Font("Segoe UI", 10);
+    return font_;
+}
+int OdysseyThemeManager::Scale(Control ^ c, int logical)
+{
+    return static_cast<int>(Math::Round(logical * c->DeviceDpi / 96.0));
+}
+Color OdysseyThemeManager::Track(int i)
+{
+    auto colors = Palette->Tracks;
+    return colors[Math::Abs(i) % colors->Length];
+}
+void OdysseyThemeManager::Apply(Control ^ c)
+{
+    c->Font = Font;
+    auto p = Palette;
+    if (dynamic_cast<ToolStrip ^>(c) != nullptr)
+    {
+        auto s = safe_cast<ToolStrip ^>(c);
+        auto ribbon = dynamic_cast<OdysseyToolBar ^>(s);
+        if (ribbon != nullptr && ribbon->CommandRibbon)
+        {
+            if (toolbarFont_ == nullptr)
+                toolbarFont_ = gcnew Drawing::Font("Segoe UI", 9);
+            s->Font = toolbarFont_;
+        }
+        s->Renderer = gcnew OdysseyFlatRenderer();
+        auto tag = dynamic_cast<String ^>(s->Tag);
+        s->BackColor = tag == "active-panel-header" ? p->Accent : tag == "panel-header" ? p->Header : p->Background;
+        s->ForeColor = tag == "active-panel-header" ? p->Panel : p->Text;
+    }
+    else if (dynamic_cast<Button ^>(c) != nullptr)
+    {
+        auto b = safe_cast<Button ^>(c);
+        b->FlatStyle = System::Windows::Forms::FlatStyle::Flat;
+        b->FlatAppearance->BorderSize = 1;
+        b->FlatAppearance->BorderColor = p->Border;
+        b->BackColor = p->Panel;
+        b->ForeColor = p->Text;
+    }
+    else if (dynamic_cast<Form ^>(c) != nullptr || dynamic_cast<Panel ^>(c) != nullptr ||
+             dynamic_cast<TabPage ^>(c) != nullptr || dynamic_cast<UserControl ^>(c) != nullptr)
+    {
+        c->BackColor = p->Background;
+        c->ForeColor = p->Text;
+    }
+    else if (dynamic_cast<Label ^>(c) != nullptr || dynamic_cast<CheckBox ^>(c) != nullptr)
+    {
+        c->ForeColor = p->Text;
+    }
+    else if (dynamic_cast<TextBoxBase ^>(c) != nullptr || dynamic_cast<ComboBox ^>(c) != nullptr ||
+             dynamic_cast<NumericUpDown ^>(c) != nullptr)
+    {
+        c->BackColor = p->Panel;
+        c->ForeColor = p->Text;
+    }
+    for each (Control ^ child in c->Controls)
+        Apply(child);
+}
+SolidBrush ^ OdysseyDrawing::Brush(Color color)
+{
+    int key = color.ToArgb();
+    if (!brushes_->ContainsKey(key))
+        brushes_->Add(key, gcnew SolidBrush(color));
+    return brushes_[key];
+}
+Drawing::Pen ^ OdysseyDrawing::Pen(Color color)
+{
+    int key = color.ToArgb();
+    if (!pens_->ContainsKey(key))
+        pens_->Add(key, gcnew Drawing::Pen(color));
+    return pens_[key];
+}
+void OdysseyFlatRenderer::OnRenderToolStripBackground(ToolStripRenderEventArgs ^ e)
+{
+    e->Graphics->Clear(e->ToolStrip->BackColor);
+}
+void OdysseyFlatRenderer::OnRenderToolStripBorder(ToolStripRenderEventArgs ^ e)
+{
+    auto pen = gcnew Pen(OdysseyThemeManager::Palette->Border);
+    e->Graphics->DrawLine(pen, 0, e->ToolStrip->Height - 1, e->ToolStrip->Width, e->ToolStrip->Height - 1);
+    delete pen;
+}
+void OdysseyFlatRenderer::OnRenderButtonBackground(ToolStripItemRenderEventArgs ^ e)
+{
+    auto b = dynamic_cast<ToolStripButton ^>(e->Item);
+    auto p = OdysseyThemeManager::Palette;
+    auto toolbar = dynamic_cast<OdysseyToolBar ^>(e->ToolStrip);
+    bool header = dynamic_cast<String ^>(e->ToolStrip->Tag) != nullptr;
+    if (e->Item->Selected || (b != nullptr && b->Checked) ||
+        (!header && (toolbar == nullptr || !toolbar->CommandRibbon)))
+    {
+        auto rect = Rectangle(1, 1, Math::Max(1, e->Item->Width - 3), Math::Max(1, e->Item->Height - 3));
+        e->Graphics->FillRectangle(
+            OdysseyDrawing::Brush(e->Item->Selected || (b != nullptr && b->Checked) ? p->Selected : p->Panel), rect);
+        e->Graphics->DrawRectangle(OdysseyDrawing::Pen(e->Item->Selected ? p->Accent : p->Border), rect);
+    }
+}
+void OdysseyFlatRenderer::OnRenderMenuItemBackground(ToolStripItemRenderEventArgs ^ e)
+{
+    if (e->Item->Selected)
+    {
+        auto brush = gcnew SolidBrush(OdysseyThemeManager::Palette->Selected);
+        e->Graphics->FillRectangle(brush, Rectangle(Point::Empty, e->Item->Size));
+        delete brush;
+    }
+}
+void OdysseyFlatRenderer::OnRenderImageMargin(ToolStripRenderEventArgs ^ e)
+{
+    auto brush = gcnew SolidBrush(OdysseyThemeManager::Palette->Secondary);
+    e->Graphics->FillRectangle(brush, e->AffectedBounds);
+    delete brush;
+}
+OdysseyButton::OdysseyButton()
+{
+    Height = 28;
+    MinimumSize = Drawing::Size(28, 28);
+    FlatStyle = System::Windows::Forms::FlatStyle::Flat;
+    FlatAppearance->BorderSize = 1;
+    FlatAppearance->BorderColor = OdysseyThemeManager::Palette->Border;
+    BackColor = OdysseyThemeManager::Palette->Panel;
+    ForeColor = OdysseyThemeManager::Palette->Text;
+    Font = OdysseyThemeManager::Font;
+}
+void OdysseyButton::OnMouseEnter(EventArgs ^ e)
+{
+    hot_ = true;
+    Invalidate();
+    Button::OnMouseEnter(e);
+}
+void OdysseyButton::OnMouseLeave(EventArgs ^ e)
+{
+    hot_ = false;
+    Invalidate();
+    Button::OnMouseLeave(e);
+}
+void OdysseyButton::OnPaint(PaintEventArgs ^ e)
+{
+    auto p = OdysseyThemeManager::Palette;
+    auto g = e->Graphics;
+    g->Clear(Parent == nullptr ? p->Background : Parent->BackColor);
+    auto r = Rectangle(0, 0, Width - 1, Height - 1);
+    auto fill = Primary ? p->Accent : hot_ ? p->Selected : BackColor;
+    g->FillRectangle(OdysseyDrawing::Brush(fill), r);
+    g->DrawRectangle(OdysseyDrawing::Pen(hot_ || Focused ? p->Accent : p->Border), r);
+    g->DrawLine(OdysseyDrawing::Pen(p->Panel), 1, 1, Width - 2, 1);
+    if (Image != nullptr)
+    {
+        int x = Text->Length == 0 ? (Width - Image->Width) / 2 : 8;
+        int y = (Height - Image->Height) / 2;
+        if (Enabled)
+            g->DrawImage(Image, x, y, Image->Width, Image->Height);
+        else
+            ControlPaint::DrawImageDisabled(g, Image, x, y, fill);
+    }
+    auto text = r;
+    if (Image != nullptr && Text->Length > 0)
+    {
+        text.X += Image->Width + 12;
+        text.Width -= Image->Width + 16;
+    }
+    TextRenderer::DrawText(g, Text, Font, text, Enabled ? (Primary ? p->Panel : ForeColor) : p->Muted,
+                           (TextAlign == ContentAlignment::MiddleLeft
+                                ? TextFormatFlags::Left | TextFormatFlags::LeftAndRightPadding
+                                : TextFormatFlags::HorizontalCenter) |
+                               TextFormatFlags::VerticalCenter | TextFormatFlags::EndEllipsis);
+    if (Focused && ShowFocusCues)
+        ControlPaint::DrawFocusRectangle(g, Rectangle(3, 3, Width - 6, Height - 6), p->Text, fill);
+}
+void OdysseyToolBar::OnPaint(PaintEventArgs ^ e)
+{
+    ToolStrip::OnPaint(e);
+    if (!CommandRibbon)
+        return;
+    auto p = OdysseyThemeManager::Palette;
+    int start = 4, end = 4, groupIndex = 0;
+    for each (ToolStripItem ^ item in Items)
+    {
+        if (!item->IsOnOverflow && item->Available)
+        {
+            end = item->Bounds.Right;
+            if (dynamic_cast<ToolStripSeparator ^>(item) != nullptr)
+            {
+                auto caption = dynamic_cast<String ^>(item->Tag);
+                if (caption != nullptr)
+                    TextRenderer::DrawText(e->Graphics, caption, Font,
+                                           Rectangle(start, Height - 20, Math::Max(1, end - start - 6), 18), p->Muted,
+                                           TextFormatFlags::HorizontalCenter | TextFormatFlags::VerticalCenter);
+                start = end + 4;
+                ++groupIndex;
+            }
+        }
+    }
+    if (end > start)
+        TextRenderer::DrawText(e->Graphics,
+                               (gcnew array<String ^>{"Project", "Preparation", "Animation", "Integration",
+                                                      "Tools"})[Math::Min(4, groupIndex)],
+                               Font, Rectangle(start, Height - 20, end - start, 18), p->Muted,
+                               TextFormatFlags::HorizontalCenter | TextFormatFlags::VerticalCenter);
+    if (Width - end > 210)
+    {
+        auto brand = gcnew Drawing::Font("Segoe UI", 19, FontStyle::Bold);
+        TextRenderer::DrawText(e->Graphics, "OdysseySDK", brand, Rectangle(end + 20, 8, Width - end - 32, Height - 20),
+                               p->Text, TextFormatFlags::Right | TextFormatFlags::VerticalCenter);
+        delete brand;
+    }
+}
+OdysseyToolBar::OdysseyToolBar()
+{
+    GripStyle = ToolStripGripStyle::Hidden;
+    Renderer = gcnew OdysseyFlatRenderer();
+    BackColor = OdysseyThemeManager::Palette->Background;
+    ForeColor = OdysseyThemeManager::Palette->Text;
+    Font = OdysseyThemeManager::Font;
+    ImageScalingSize = Drawing::Size(16, 16);
+    CanOverflow = true;
+    Padding = System::Windows::Forms::Padding(4);
+}
+OdysseyMenuBar::OdysseyMenuBar()
+{
+    Renderer = gcnew OdysseyFlatRenderer();
+    BackColor = OdysseyThemeManager::Palette->Background;
+    ForeColor = OdysseyThemeManager::Palette->Text;
+    Font = OdysseyThemeManager::Font;
+}
+OdysseyTabControl::OdysseyTabControl()
+{
+    DrawMode = TabDrawMode::OwnerDrawFixed;
+    ItemSize = Drawing::Size(100, 28);
+    Padding = Point(12, 5);
+    Dock = DockStyle::Fill;
+    Font = OdysseyThemeManager::Font;
+    SetStyle(ControlStyles::UserPaint | ControlStyles::AllPaintingInWmPaint | ControlStyles::OptimizedDoubleBuffer |
+                 ControlStyles::ResizeRedraw,
+             true);
+}
+Rectangle OdysseyTabControl::DisplayRectangle::get()
+{
+    int top = HideSingleTab && TabCount <= 1 ? 0 : OdysseyThemeManager::Scale(this, 28);
+    return Rectangle(1, top + 1, Math::Max(0, ClientSize.Width - 2), Math::Max(0, ClientSize.Height - top - 2));
+}
+Rectangle OdysseyTabControl::TabBounds(int index)
+{
+    int x = 0;
+    for (int i = firstTab_; i <= index && i < TabCount; ++i)
+    {
+        int w =
+            Math::Max(OdysseyThemeManager::Scale(this, 70),
+                      TextRenderer::MeasureText(TabPages[i]->Text, Font).Width + OdysseyThemeManager::Scale(this, 24));
+        if (i == index)
+            return Rectangle(x, 0, w, OdysseyThemeManager::Scale(this, 28));
+        x += w;
+    }
+    return Rectangle::Empty;
+}
+void OdysseyTabControl::OnLayout(LayoutEventArgs ^ e)
+{
+    TabControl::OnLayout(e);
+    for each (TabPage ^ page in TabPages)
+        page->Bounds = DisplayRectangle;
+    Invalidate();
+}
+void OdysseyTabControl::OnSelectedIndexChanged(EventArgs ^ e)
+{
+    if (SelectedIndex < firstTab_)
+        firstTab_ = Math::Max(0, SelectedIndex);
+    while (firstTab_ < SelectedIndex && TabBounds(SelectedIndex).Right > Width - 24)
+        ++firstTab_;
+    TabControl::OnSelectedIndexChanged(e);
+    PerformLayout();
+    Invalidate();
+}
+void OdysseyTabControl::OnPaint(PaintEventArgs ^ e)
+{
+    auto p = OdysseyThemeManager::Palette;
+    auto g = e->Graphics;
+    g->Clear(p->Background);
+    auto body = DisplayRectangle;
+    g->FillRectangle(OdysseyDrawing::Brush(p->Panel), body);
+    g->DrawRectangle(OdysseyDrawing::Pen(p->Border),
+                     Rectangle(0, body.Y - 1, Math::Max(0, Width - 1), Math::Max(0, Height - body.Y)));
+    if (HideSingleTab && TabCount <= 1)
+        return;
+    for (int i = firstTab_; i < TabCount; ++i)
+    {
+        auto r = TabBounds(i);
+        if (r.X > Width)
+            break;
+        bool active = i == SelectedIndex;
+        g->FillRectangle(OdysseyDrawing::Brush(active ? p->Accent : p->Secondary), r);
+        g->DrawRectangle(OdysseyDrawing::Pen(p->Border), r.X, r.Y, r.Width - 1, r.Height - 1);
+        TextRenderer::DrawText(g, TabPages[i]->Text, Font, r, active ? p->Panel : p->Text,
+                               TextFormatFlags::HorizontalCenter | TextFormatFlags::VerticalCenter |
+                                   TextFormatFlags::EndEllipsis);
+    }
+    if (TabCount > 0 && (firstTab_ > 0 || TabBounds(TabCount - 1).Right > Width))
+    {
+        auto r = Rectangle(Width - 22, 0, 22, body.Y - 1);
+        g->FillRectangle(OdysseyDrawing::Brush(p->Header), r);
+        TextRenderer::DrawText(g, "›", Font, r, p->Text,
+                               TextFormatFlags::HorizontalCenter | TextFormatFlags::VerticalCenter);
+    }
+}
+void OdysseyTabControl::OnDrawItem(DrawItemEventArgs ^)
+{
+}
+void OdysseyTabControl::OnMouseDown(MouseEventArgs ^ e)
+{
+    if (HideSingleTab && TabCount <= 1)
+        return;
+    if (e->Y < DisplayRectangle.Y)
+    {
+        if (e->X > Width - 22 && TabCount > 0 && (firstTab_ > 0 || TabBounds(TabCount - 1).Right > Width))
+        {
+            SelectedIndex = (SelectedIndex + 1) % TabCount;
+            return;
+        }
+        for (int i = firstTab_; i < TabCount; ++i)
+            if (TabBounds(i).Contains(e->Location))
+            {
+                SelectedIndex = i;
+                Focus();
+                return;
+            }
+    }
+    TabControl::OnMouseDown(e);
+}
+void OdysseyTabControl::OnMouseWheel(MouseEventArgs ^ e)
+{
+    // Editor contents own wheel scrolling and zooming. Never change documents here.
+    auto wheel=dynamic_cast<HandledMouseEventArgs^>(e);
+    if(wheel!=nullptr)wheel->Handled=true;
+}
+OdysseyDataGrid::OdysseyDataGrid()
+{
+    sortWorker_ = gcnew BackgroundWorker();
+    sortWorker_->DoWork += gcnew DoWorkEventHandler(this, &OdysseyDataGrid::SortRows);
+    sortWorker_->RunWorkerCompleted += gcnew RunWorkerCompletedEventHandler(this, &OdysseyDataGrid::SortedRows);
+    DoubleBuffered = true;
+    AutoGenerateColumns = false;
+    AllowUserToAddRows = false;
+    AllowUserToDeleteRows = false;
+    RowHeadersVisible = false;
+    MultiSelect = true;
+    SelectionMode = DataGridViewSelectionMode::FullRowSelect;
+    Dock = DockStyle::Fill;
+    BorderStyle = System::Windows::Forms::BorderStyle::None;
+    EnableHeadersVisualStyles = false;
+    RowTemplate->Height = 24;
+    ColumnHeadersHeight = 28;
+    ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode::DisableResizing;
+    BackgroundColor = OdysseyThemeManager::Palette->Panel;
+    GridColor = OdysseyThemeManager::Palette->Grid;
+    DefaultCellStyle->BackColor = BackgroundColor;
+    DefaultCellStyle->ForeColor = OdysseyThemeManager::Palette->Text;
+    DefaultCellStyle->SelectionBackColor = OdysseyThemeManager::Palette->Selected;
+    DefaultCellStyle->SelectionForeColor = OdysseyThemeManager::Palette->Text;
+    AlternatingRowsDefaultCellStyle->BackColor = OdysseyThemeManager::Palette->Background;
+    ColumnHeadersDefaultCellStyle->BackColor = OdysseyThemeManager::Palette->Header;
+    ColumnHeadersDefaultCellStyle->ForeColor = OdysseyThemeManager::Palette->Text;
+    Font = OdysseyThemeManager::Font;
+    ClipboardCopyMode = DataGridViewClipboardCopyMode::EnableAlwaysIncludeHeaderText;
+    auto menu = gcnew System::Windows::Forms::ContextMenuStrip();
+    menu->Renderer = gcnew OdysseyFlatRenderer();
+    menu->Items->Add("Copy selected rows", nullptr, gcnew EventHandler(this, &OdysseyDataGrid::CopyRows));
+    ContextMenuStrip = menu;
+    ColumnHeaderMouseClick += gcnew DataGridViewCellMouseEventHandler(this, &OdysseyDataGrid::SortColumn);
+}
+OdysseyDataGrid::~OdysseyDataGrid()
+{
+    closing_ = true;
+    if (!sortWorker_->IsBusy)
+        delete sortWorker_;
+}
+void OdysseyDataGrid::BindVirtual(System::Collections::IList ^ rows)
+{
+    ++rowsVersion_;
+    DataSource = nullptr;
+    virtualRows_ = rows;
+    VirtualMode = true;
+    ReadOnly = true;
+    RowCount = rows == nullptr ? 0 : rows->Count;
+    for each (DataGridViewColumn ^ column in Columns)
+        column->SortMode = DataGridViewColumnSortMode::Programmatic;
+    Invalidate();
+}
+Object ^ OdysseyDataGrid::RowItem(int index)
+{
+    return virtualRows_ != nullptr && index >= 0 && index < virtualRows_->Count ? virtualRows_[index]
+           : index >= 0 && index < Rows->Count                                  ? Rows[index]->DataBoundItem
+                                                                                : nullptr;
+}
+void OdysseyDataGrid::OnCellValueNeeded(DataGridViewCellValueEventArgs ^ e)
+{
+    DataGridView::OnCellValueNeeded(e);
+    auto row = RowItem(e->RowIndex);
+    if (row != nullptr)
+    {
+        auto property = TypeDescriptor::GetProperties(row)[Columns[e->ColumnIndex]->DataPropertyName];
+        if (property != nullptr)
+            e->Value = property->GetValue(row);
+    }
+}
+void OdysseyDataGrid::CopyRows(Object ^, EventArgs ^)
+{
+    auto data = GetClipboardContent();
+    if (data != nullptr)
+        Clipboard::SetDataObject(data);
+}
+void OdysseyDataGrid::OnCellFormatting(DataGridViewCellFormattingEventArgs ^ e)
+{
+    DataGridView::OnCellFormatting(e);
+    if (e->ColumnIndex >= 0 && Columns[e->ColumnIndex]->DataPropertyName == "NeedsReview")
+    {
+        String ^ value = Convert::ToString(e->Value);
+        bool warning = value == "True" || value == "Review" || value == "Unmatched";
+        e->Value = value == "True" ? "Review" : value == "False" ? "✓" : value;
+        e->CellStyle->ForeColor =
+            warning ? OdysseyThemeManager::Palette->Warning : OdysseyThemeManager::Palette->Success;
+        e->FormattingApplied = true;
+    }
+}
+void OdysseyDataGrid::OnDataBindingComplete(DataGridViewBindingCompleteEventArgs ^ e)
+{
+    DataGridView::OnDataBindingComplete(e);
+    for each (DataGridViewColumn ^ c in Columns)
+        c->SortMode = DataGridViewColumnSortMode::Programmatic;
+}
+ref class RowComparer sealed : System::Collections::IComparer
+{
+  public:
+    int Column;
+    bool Descending;
+    virtual int Compare(Object ^ a, Object ^ b)
+    {
+        Object ^ x = safe_cast<DataGridViewRow ^>(a)->Cells[Column]->Value;
+        Object ^ y = safe_cast<DataGridViewRow ^>(b)->Cells[Column]->Value;
+        int n = System::Collections::Comparer::DefaultInvariant->Compare(x, y);
+        return Descending ? -n : n;
+    }
+};
+ref class BoundRowComparer sealed : IComparer<Object ^>
+{
+  public:
+    PropertyDescriptor ^ Property;
+    bool Descending;
+    virtual int Compare(Object ^ a, Object ^ b)
+    {
+        int n = System::Collections::Comparer::DefaultInvariant->Compare(Property->GetValue(a), Property->GetValue(b));
+        return Descending ? -n : n;
+    }
+};
+void OdysseyDataGrid::SortColumn(Object ^, DataGridViewCellMouseEventArgs ^ e)
+{
+    if (e->ColumnIndex < 0 || IsCurrentCellInEditMode || sortWorker_->IsBusy)
+        return;
+    descending_ = sorted_ == e->ColumnIndex ? !descending_ : false;
+    sorted_ = e->ColumnIndex;
+    auto binding = virtualRows_ != nullptr ? virtualRows_ : dynamic_cast<System::Collections::IList ^>(DataSource);
+    if (binding != nullptr)
+    {
+        auto list = gcnew List<Object ^>();
+        for each (Object ^ item in binding)
+            list->Add(item);
+        if (list->Count == 0)
+            return;
+        auto compare = gcnew BoundRowComparer();
+        compare->Property = TypeDescriptor::GetProperties(list[0])[Columns[e->ColumnIndex]->DataPropertyName];
+        if (compare->Property == nullptr)
+            return;
+        compare->Descending = descending_;
+        if (virtualRows_ != nullptr)
+        {
+            OdysseyUiDispatcher::StartWorker(sortWorker_,gcnew array<Object ^>{rowsVersion_, list, compare});
+            return;
+        }
+        list->Sort(compare);
+        auto old = dynamic_cast<BindingSource ^>(DataSource);
+        auto source = gcnew BindingSource();
+        source->DataSource = list;
+        DataSource = source;
+        if (old != nullptr)
+            delete old;
+    }
+    else
+    {
+        auto comparer = gcnew RowComparer();
+        comparer->Column = e->ColumnIndex;
+        comparer->Descending = descending_;
+        Sort(comparer);
+    }
+    for each (DataGridViewColumn ^ c in Columns)
+        c->HeaderCell->SortGlyphDirection = System::Windows::Forms::SortOrder::None;
+    Columns[e->ColumnIndex]->HeaderCell->SortGlyphDirection =
+        descending_ ? System::Windows::Forms::SortOrder::Descending : System::Windows::Forms::SortOrder::Ascending;
+}
+void OdysseyDataGrid::SortRows(Object ^, DoWorkEventArgs ^ e)
+{
+    auto args = safe_cast<array<Object ^> ^>(e->Argument);
+    safe_cast<List<Object ^> ^>(args[1])->Sort(safe_cast<BoundRowComparer ^>(args[2]));
+    e->Result = args;
+}
+void OdysseyDataGrid::SortedRows(Object ^, RunWorkerCompletedEventArgs ^ e)
+{
+    if (closing_)
+    {
+        delete sortWorker_;
+        return;
+    }
+    if (e->Error != nullptr)
+        return;
+    auto args = safe_cast<array<Object ^> ^>(e->Result);
+    if (safe_cast<int>(args[0]) != rowsVersion_)
+        return;
+    virtualRows_ = safe_cast<List<Object ^> ^>(args[1]);
+    ClearSelection();
+    Invalidate();
+    for each (DataGridViewColumn ^ c in Columns)
+        c->HeaderCell->SortGlyphDirection = System::Windows::Forms::SortOrder::None;
+    Columns[sorted_]->HeaderCell->SortGlyphDirection =
+        descending_ ? System::Windows::Forms::SortOrder::Descending : System::Windows::Forms::SortOrder::Ascending;
+}
+OdysseyTreeView::OdysseyTreeView()
+{
+    Dock = DockStyle::Fill;
+    BorderStyle = System::Windows::Forms::BorderStyle::None;
+    BackColor = OdysseyThemeManager::Palette->Panel;
+    ForeColor = OdysseyThemeManager::Palette->Text;
+    FullRowSelect = true;
+    HideSelection = false;
+    ItemHeight = 24;
+    DrawMode = TreeViewDrawMode::OwnerDrawText;
+    Font = OdysseyThemeManager::Font;
+}
+void OdysseyTreeView::OnDrawNode(DrawTreeNodeEventArgs ^ e)
+{
+    auto p = OdysseyThemeManager::Palette;
+    bool selected = (e->State & TreeNodeStates::Selected) == TreeNodeStates::Selected;
+    auto brush = gcnew SolidBrush(selected ? p->Selected : p->Panel);
+    e->Graphics->FillRectangle(brush,
+                               Rectangle(e->Bounds.X, e->Bounds.Y, Math::Max(0, Width - e->Bounds.X), ItemHeight));
+    delete brush;
+    int x = e->Bounds.X;
+    if (!CheckBoxes)
+    {
+        String ^ label = e->Node->Text->ToLowerInvariant();
+        String ^ id =
+            e->Node->Level == 0 || label->Contains("screenplays") ? "open"
+            : label->Contains("audio") || e->Node->Parent != nullptr && e->Node->Parent->Text == "Audio recordings"
+                ? "audio"
+            : label->Contains("animation") ? "animation"
+            : label->Contains("character") ? "dna"
+            : label->Contains("export")    ? "export"
+                                           : "script";
+        e->Graphics->DrawImage(OdysseyIconRegistry::Get(id, 16), x + 2, e->Bounds.Y + 4, 16, 16);
+        x += 22;
+    }
+    if (CheckBoxes && e->Node->Tag != nullptr)
+    {
+        e->Graphics->FillRectangle(OdysseyDrawing::Brush(e->Node->ForeColor), x + 2, e->Bounds.Y + 5, 12, 12);
+        x += 20;
+    }
+    TextRenderer::DrawText(e->Graphics, e->Node->Text, Font,
+                           Rectangle(x, e->Bounds.Y, Math::Max(0, Width - x), ItemHeight), p->Text,
+                           TextFormatFlags::VerticalCenter | TextFormatFlags::EndEllipsis);
+}
+ref class SectionProperty sealed : PropertyDescriptor
+{
+  public:
+    SectionProperty(PropertyDescriptor ^ source, Object ^ target, String ^ category, bool readOnly)
+        : PropertyDescriptor(category + "/" + source->Name, nullptr)
+    {
+        source_ = source;
+        target_ = target;
+        category_ = category;
+        readOnly_ = readOnly;
+    }
+    virtual property Type ^
+        ComponentType {
+            Type ^ get() override
+            {
+                return target_->GetType();
+            }
+        } virtual property Type ^
+        PropertyType {
+            Type ^ get() override
+            {
+                return source_->PropertyType;
+            }
+        } virtual property bool IsReadOnly
+    {
+        bool get() override
+        {
+            return readOnly_ || source_->IsReadOnly;
+        }
+    }
+    virtual property String ^
+        Category {
+            String ^ get() override
+            {
+                return category_;
+            }
+        } virtual property String ^
+        DisplayName {
+            String ^ get() override
+            {
+                return source_->DisplayName;
+            }
+        } virtual property String ^
+        Description {
+            String ^ get() override
+            {
+                return source_->Description;
+            }
+        } virtual bool
+        CanResetValue(Object ^) override
+    {
+        return !IsReadOnly && source_->CanResetValue(target_);
+    }
+    virtual Object ^ GetValue(Object ^) override
+    {
+        return source_->GetValue(target_);
+    }
+    virtual void SetValue(Object ^, Object ^ value) override
+    {
+        if (!IsReadOnly)
+            source_->SetValue(target_, value);
+    }
+    virtual void ResetValue(Object ^) override
+    {
+        if (!IsReadOnly)
+            source_->ResetValue(target_);
+    }
+    virtual bool ShouldSerializeValue(Object ^) override
+    {
+        return false;
+    }
+
+  private:
+    PropertyDescriptor ^ source_;
+    Object ^ target_;
+    String ^ category_;
+    bool readOnly_;
+};
+OdysseyPropertySections::OdysseyPropertySections()
+{
+    properties_ = gcnew List<PropertyDescriptor ^>();
+}
+void OdysseyPropertySections::Add(String ^ category, Object ^ target, array<String ^> ^ names, bool readOnly)
+{
+    if (target == nullptr)
+        return;
+    auto properties = TypeDescriptor::GetProperties(target);
+    for each (String ^ name in names)
+    {
+        auto property = properties[name];
+        if (property != nullptr)
+            properties_->Add(gcnew SectionProperty(property, target, category, readOnly));
+    }
+}
+PropertyDescriptorCollection ^ OdysseyPropertySections::GetProperties()
+{
+    return gcnew PropertyDescriptorCollection(properties_->ToArray(), true);
+}
+PropertyDescriptorCollection ^ OdysseyPropertySections::GetProperties(array<Attribute ^> ^)
+{
+    return GetProperties();
+}
+OdysseyPropertyGrid::OdysseyPropertyGrid()
+{
+    Dock = DockStyle::Fill;
+    PropertySort = System::Windows::Forms::PropertySort::Categorized;
+    ToolbarVisible = false;
+    ViewBackColor = OdysseyThemeManager::Palette->Panel;
+    ViewForeColor = OdysseyThemeManager::Palette->Text;
+    LineColor = OdysseyThemeManager::Palette->Grid;
+    CategoryForeColor = OdysseyThemeManager::Palette->Text;
+    HelpBackColor = OdysseyThemeManager::Palette->Background;
+    HelpForeColor = OdysseyThemeManager::Palette->Muted;
+    Font = OdysseyThemeManager::Font;
+}
+OdysseyPropertyInspector::OdysseyPropertyInspector()
+{
+    Dock = DockStyle::Fill;
+    BackColor = OdysseyThemeManager::Palette->Panel;
+    rows_ = gcnew FlowLayoutPanel();
+    rows_->Dock = DockStyle::Fill;
+    rows_->FlowDirection = FlowDirection::TopDown;
+    rows_->WrapContents = false;
+    rows_->AutoScroll = true;
+    rows_->BackColor = BackColor;
+    Controls->Add(rows_);
+    expanded_ = gcnew Dictionary<String ^, bool>();
+    editors_ = gcnew Dictionary<String ^, Control ^>();
+    descriptors_ = gcnew Dictionary<String ^, PropertyDescriptor ^>();
+    bodies_ = gcnew Dictionary<String ^, Panel ^>();
+    rows_->SizeChanged += gcnew EventHandler(this, &OdysseyPropertyInspector::ResizeRows);
+}
+void OdysseyPropertyInspector::SelectedObject::set(Object ^ value)
+{
+    target_ = value;
+    auto props = value == nullptr ? gcnew PropertyDescriptorCollection(nullptr) : TypeDescriptor::GetProperties(value);
+    auto signature = gcnew System::Text::StringBuilder();
+    descriptors_->Clear();
+    for each (PropertyDescriptor ^ prop in props)
+    {
+        signature->Append(prop->Name)->Append(prop->PropertyType->FullName)->Append(prop->IsReadOnly);
+        descriptors_[prop->Name] = prop;
+    }
+    if (signature_ != signature->ToString())
+    {
+        updating_ = true;
+        rows_->SuspendLayout();
+        try
+        {
+            while (rows_->Controls->Count > 0)
+            {
+                auto old = rows_->Controls[0];
+                rows_->Controls->Remove(old);
+                delete old;
+            }
+            editors_->Clear();
+            bodies_->Clear();
+            for each (PropertyDescriptor ^ prop in props)
+            {
+                if (!bodies_->ContainsKey(prop->Category))
+                {
+                    auto section = gcnew Panel();
+                    section->AutoSize = false;
+                    section->Height = 28;
+                    section->Margin = System::Windows::Forms::Padding(0, 0, 0, 8);
+                    auto body = gcnew Panel();
+                    body->Dock = DockStyle::Top;
+                    body->Height = 0;
+                    if (!expanded_->ContainsKey(prop->Category))
+                        expanded_[prop->Category] =
+                            prop->Category == "Character / project" || prop->Category == "Facial articulation";
+                    body->Visible = expanded_[prop->Category];
+                    body->Tag = prop->Category;
+                    bodies_[prop->Category] = body;
+                    section->Controls->Add(body);
+                    auto header = gcnew OdysseyButton();
+                    header->Dock = DockStyle::Top;
+                    header->Height = 28;
+                    header->Tag = prop->Category;
+                    header->Text = (body->Visible ? "▾  " : "▸  ") + prop->Category;
+                    header->TextAlign = ContentAlignment::MiddleLeft;
+                    header->BackColor = OdysseyThemeManager::Palette->Header;
+                    header->Click += gcnew EventHandler(this, &OdysseyPropertyInspector::ToggleCategory);
+                    section->Controls->Add(header);
+                    rows_->Controls->Add(section);
+                }
+                auto body = bodies_[prop->Category];
+                int y = body->Height;
+                auto label = gcnew Label();
+                label->Text = prop->DisplayName == "FramesPerSecond"           ? "Frame rate (FPS)"
+                              : prop->DisplayName == "GenerationInterpolation" ? "Interpolation"
+                              : prop->Name->EndsWith("AnticipationSeconds")    ? "Speech lead (seconds)"
+                                                                               : prop->DisplayName;
+                label->Location = Point(6, y + 5);
+                label->AutoEllipsis = true;
+                label->Height = 20;
+                label->Anchor = AnchorStyles::Top | AnchorStyles::Left | AnchorStyles::Right;
+                body->Controls->Add(label);
+                Control ^ editor;
+                auto type = prop->PropertyType;
+                if (type == Boolean::typeid)
+                {
+                    auto c = gcnew CheckBox();
+                    c->CheckedChanged += gcnew EventHandler(this, &OdysseyPropertyInspector::Commit);
+                    editor = c;
+                }
+                else if (type->IsEnum)
+                {
+                    auto c = gcnew ComboBox();
+                    c->DropDownStyle = ComboBoxStyle::DropDownList;
+                    c->Items->AddRange(Enum::GetNames(type));
+                    c->SelectedIndexChanged += gcnew EventHandler(this, &OdysseyPropertyInspector::Commit);
+                    editor = c;
+                }
+                else if (type == Int32::typeid || type == Double::typeid || type == Single::typeid ||
+                         type == Decimal::typeid)
+                {
+                    auto c = gcnew NumericUpDown();
+                    c->Minimum = Decimal(-1000000);
+                    c->Maximum = Decimal(1000000);
+                    c->DecimalPlaces = type == Int32::typeid ? 0 : 3;
+                    c->Increment = type == Int32::typeid ? Decimal(1) : Decimal(.01);
+                    c->ValueChanged += gcnew EventHandler(this, &OdysseyPropertyInspector::Commit);
+                    editor = c;
+                }
+                else if (type == String::typeid)
+                {
+                    auto c = gcnew TextBox();
+                    c->LostFocus += gcnew EventHandler(this, &OdysseyPropertyInspector::Commit);
+                    editor = c;
+                }
+                else
+                {
+                    auto c = gcnew OdysseyButton();
+                    c->Click += gcnew EventHandler(this, &OdysseyPropertyInspector::EditComplex);
+                    editor = c;
+                }
+                editor->Tag = prop->Name;
+                editor->Location = Point(6, y + 25);
+                editor->Height = 26;
+                editor->Anchor = AnchorStyles::Top | AnchorStyles::Left | AnchorStyles::Right;
+                editor->Enabled = !prop->IsReadOnly || dynamic_cast<OdysseyButton ^>(editor) != nullptr;
+                body->Controls->Add(editor);
+                editors_[prop->Name] = editor;
+                body->Height = y + 58;
+                body->Parent->Height = 28 + (expanded_[prop->Category] ? body->Height : 0);
+            }
+            signature_ = signature->ToString();
+            ResizeRows(nullptr, EventArgs::Empty);
+        }
+        finally
+        {
+            rows_->ResumeLayout(true);
+            updating_ = false;
+        }
+    }
+    RefreshValues();
+}
+void OdysseyPropertyInspector::ResizeRows(Object ^, EventArgs ^)
+{
+    int width = Math::Max(80, rows_->ClientSize.Width - SystemInformation::VerticalScrollBarWidth - 2);
+    for each (Control ^ section in rows_->Controls)
+    {
+        section->Width = width;
+        for each (Control ^ body in section->Controls)
+            if (dynamic_cast<Panel ^>(body) != nullptr)
+                for each (Control ^ editor in body->Controls)
+                    editor->Width = Math::Max(40, width - 12);
+    }
+}
+void OdysseyPropertyInspector::RefreshValues()
+{
+    updating_ = true;
+    try
+    {
+        for each (auto pair in editors_)
+        {
+            auto prop = descriptors_[pair.Key];
+            auto value = prop->GetValue(target_);
+            auto editor = pair.Value;
+            if (dynamic_cast<CheckBox ^>(editor) != nullptr)
+                safe_cast<CheckBox ^>(editor)->Checked = Convert::ToBoolean(value);
+            else if (dynamic_cast<NumericUpDown ^>(editor) != nullptr)
+            {
+                auto n = safe_cast<NumericUpDown ^>(editor);
+                n->Value = Math::Max(n->Minimum, Math::Min(n->Maximum, Convert::ToDecimal(value)));
+            }
+            else if (dynamic_cast<ComboBox ^>(editor) != nullptr)
+                safe_cast<ComboBox ^>(editor)->SelectedItem = Convert::ToString(value);
+            else if (dynamic_cast<OdysseyButton ^>(editor) != nullptr)
+            {
+                auto list = dynamic_cast<System::Collections::ICollection ^>(value);
+                editor->Text = list != nullptr ? list->Count.ToString() + " items…" : "Inspect…";
+            }
+            else if (!editor->Focused)
+                editor->Text = Convert::ToString(value);
+        }
+    }
+    finally
+    {
+        updating_ = false;
+    }
+}
+void OdysseyPropertyInspector::ToggleCategory(Object ^ sender, EventArgs ^)
+{
+    auto b = safe_cast<Control ^>(sender);
+    auto category = safe_cast<String ^>(b->Tag);
+    auto body = bodies_[category];
+    expanded_[category] = !expanded_[category];
+    body->Visible = expanded_[category];
+    body->Parent->Height = 28 + (expanded_[category] ? body->Height : 0);
+    b->Text = (expanded_[category] ? "▾  " : "▸  ") + category;
+}
+void OdysseyPropertyInspector::ExpandCategory(String ^ category)
+{
+    if (!bodies_->ContainsKey(category))
+        return;
+    auto body = bodies_[category];
+    expanded_[category] = true;
+    body->Visible = true;
+    body->Parent->Height = 28 + body->Height;
+    for each (Control ^ c in body->Parent->Controls)
+        if (dynamic_cast<Button ^>(c) != nullptr)
+            c->Text = "▾  " + category;
+}
+void OdysseyPropertyInspector::Commit(Object ^ sender, EventArgs ^)
+{
+    if (updating_ || target_ == nullptr)
+        return;
+    auto editor = safe_cast<Control ^>(sender);
+    String ^ name = safe_cast<String ^>(editor->Tag);
+    if (!descriptors_->ContainsKey(name))
+        return;
+    auto prop = descriptors_[name];
+    if (prop->IsReadOnly)
+        return;
+    try
+    {
+        Object ^ value;
+        if (dynamic_cast<CheckBox ^>(editor) != nullptr)
+            value = safe_cast<CheckBox ^>(editor)->Checked;
+        else if (dynamic_cast<NumericUpDown ^>(editor) != nullptr)
+            value = Convert::ChangeType(safe_cast<NumericUpDown ^>(editor)->Value, prop->PropertyType);
+        else if (prop->PropertyType->IsEnum)
+            value = Enum::Parse(prop->PropertyType, editor->Text);
+        else
+            value = editor->Text;
+        if (Object::Equals(value, prop->GetValue(target_)))
+            return;
+        BeforeEdit(this, EventArgs::Empty);
+        prop->SetValue(target_, value);
+        Edited(this, EventArgs::Empty);
+    }
+    catch (Exception ^ error)
+    {
+        MessageBox::Show(this, error->Message, "Property validation", MessageBoxButtons::OK, MessageBoxIcon::Warning);
+        RefreshValues();
+    }
+}
+void OdysseyPropertyInspector::EditComplex(Object ^ sender, EventArgs ^)
+{
+    auto prop = descriptors_[safe_cast<String ^>(safe_cast<Control ^>(sender)->Tag)];
+    auto value = prop->GetValue(target_);
+    if (value == nullptr)
+        return;
+    BeforeEdit(this, EventArgs::Empty);
+    auto dialog = gcnew Form();
+    dialog->Text = prop->DisplayName;
+    dialog->Size = Drawing::Size(560, 480);
+    dialog->StartPosition = FormStartPosition::CenterParent;
+    auto grid = gcnew OdysseyPropertyGrid();
+    grid->Dock = DockStyle::Fill;
+    grid->SelectedObject = value;
+    grid->Enabled = !prop->IsReadOnly;
+    dialog->Controls->Add(grid);
+    try
+    {
+        dialog->ShowDialog(this);
+        Edited(this, EventArgs::Empty);
+    }
+    finally
+    {
+        delete dialog;
+    }
+}
+Image ^ OdysseyIconRegistry::Get(String ^ command, int size)
+{
+    String ^ key = command + size.ToString();
+    if (images_->ContainsKey(key))
+        return images_[key];
+    auto bitmap = gcnew Bitmap(size, size);
+    auto g = Graphics::FromImage(bitmap);
+    auto pen = gcnew Pen(command->StartsWith("inverse:") ? OdysseyThemeManager::Palette->Panel
+                                                         : OdysseyThemeManager::Palette->Text,
+                         1.7f);
+    g->SmoothingMode = Drawing2D::SmoothingMode::AntiAlias;
+    g->ScaleTransform(size / 24.0f, size / 24.0f);
+    String ^ id = command->ToLowerInvariant();
+    if (id->StartsWith("inverse:"))
+        id = id->Substring(8);
+    if (id == "workflow:listen")
+        id = "preview";
+    else if (id == "workflow:preview")
+        id = "dna";
+    else if (id->StartsWith("workflow:"))
+        id = id->Substring(9);
+    if (id->Contains("play") || id == "preview")
+    {
+        g->DrawPolygon(pen, gcnew array<Point>{Point(7, 4), Point(20, 12), Point(7, 20)});
+    }
+    else if (id == "pause")
+    {
+        g->DrawRectangle(pen, 6, 4, 3, 16);
+        g->DrawRectangle(pen, 15, 4, 3, 16);
+    }
+    else if (id == "stop")
+        g->DrawRectangle(pen, 5, 5, 14, 14);
+    else if (id->Contains("open"))
+    {
+        g->DrawLines(pen, gcnew array<Point>{Point(3, 19), Point(3, 5), Point(10, 5), Point(12, 8), Point(21, 8),
+                                             Point(21, 19), Point(3, 19), Point(6, 10), Point(21, 10)});
+    }
+    else if (id->Contains("save"))
+    {
+        g->DrawRectangle(pen, 4, 3, 16, 18);
+        g->DrawRectangle(pen, 8, 3, 8, 6);
+        g->DrawRectangle(pen, 8, 14, 8, 7);
+    }
+    else if (id->Contains("audio") || id == "listen")
+    {
+        g->DrawLines(pen, gcnew array<Point>{Point(3, 10), Point(7, 10), Point(12, 5), Point(12, 19), Point(7, 14),
+                                             Point(3, 14), Point(3, 10)});
+        g->DrawArc(pen, 9, 5, 11, 14, -60, 120);
+    }
+    else if (id->Contains("export"))
+    {
+        g->DrawLines(pen, gcnew array<Point>{Point(4, 15), Point(4, 21), Point(20, 21), Point(20, 15)});
+        g->DrawLine(pen, 12, 17, 12, 3);
+        g->DrawLines(pen, gcnew array<Point>{Point(7, 8), Point(12, 3), Point(17, 8)});
+    }
+    else if (id == "loop")
+    {
+        g->DrawArc(pen, 4, 4, 16, 16, 35, 285);
+        g->DrawLines(pen, gcnew array<Point>{Point(16, 3), Point(20, 6), Point(20, 1)});
+    }
+    else if (id == "dna")
+    {
+        g->DrawEllipse(pen, 5, 2, 14, 20);
+        g->DrawLine(pen, 8, 9, 10, 9);
+        g->DrawLine(pen, 14, 9, 16, 9);
+        g->DrawLine(pen, 9, 17, 15, 17);
+        g->DrawLine(pen, 12, 9, 11, 14);
+    }
+    else if (id == "match")
+    {
+        g->DrawEllipse(pen, 2, 5, 12, 9);
+        g->DrawEllipse(pen, 10, 10, 12, 9);
+        g->DrawLine(pen, 8, 10, 16, 14);
+    }
+    else if (id == "plugins")
+    {
+        g->DrawRectangle(pen, 4, 4, 16, 16);
+        g->DrawEllipse(pen, 9, 1, 6, 6);
+        g->DrawEllipse(pen, 17, 9, 6, 6);
+        g->DrawLine(pen, 8, 12, 16, 12);
+    }
+    else if (id == "subtitles")
+    {
+        g->DrawRectangle(pen, 2, 5, 20, 14);
+        g->DrawArc(pen, 5, 8, 6, 8, 55, 250);
+        g->DrawArc(pen, 13, 8, 6, 8, 55, 250);
+    }
+    else if (id == "nextdialogue")
+    {
+        g->DrawLine(pen, 20, 5, 20, 19);
+        g->DrawLines(pen, gcnew array<Point>{Point(6, 5), Point(17, 12), Point(6, 19)});
+    }
+    else if (id == "start" || id == "previousdialogue")
+    {
+        g->DrawLine(pen, 4, 5, 4, 19);
+        g->DrawLines(pen, gcnew array<Point>{Point(18, 5), Point(7, 12), Point(18, 19)});
+    }
+    else if (id->Contains("generate") || id->Contains("animation") || id->Contains("curve"))
+    {
+        g->DrawLines(pen, gcnew array<Point>{Point(3, 20), Point(8, 8), Point(14, 15), Point(21, 3)});
+        for each (Point q in gcnew array<Point>{Point(3, 20), Point(8, 8), Point(14, 15), Point(21, 3)})
+            g->DrawRectangle(pen, q.X - 2, q.Y - 2, 4, 4);
+    }
+    else if (id == "points" || id == "topology" || id == "overlays")
+    {
+        for (int row = 0; row < 3; ++row)
+            for (int col = 0; col < 3; ++col)
+            {
+                float x = 4 + col * 8.0f, y = 4 + row * 8.0f;
+                g->DrawRectangle(pen, x - 1, y - 1, 2.0f, 2.0f);
+                if (id != "points")
+                {
+                    if (col < 2)
+                        g->DrawLine(pen, x, y, x + 8, y);
+                    if (row < 2)
+                        g->DrawLine(pen, x, y, x, y + 8);
+                }
+            }
+    }
+    else if (id == "maximize" || id == "fit" || id == "fit selected")
+    {
+        for (int x = 0; x < 2; ++x)
+            for (int y = 0; y < 2; ++y)
+            {
+                int xx = x ? 21 : 3, yy = y ? 21 : 3;
+                g->DrawLine(pen, xx, yy, xx + (x ? -6 : 6), yy);
+                g->DrawLine(pen, xx, yy, xx, yy + (y ? -6 : 6));
+            }
+    }
+    else if (id == "reset" || id == "follow" || id == "8 seconds")
+    {
+        g->DrawArc(pen, 4, 4, 16, 16, 40, 300);
+        g->DrawLines(pen, gcnew array<Point>{Point(17, 3), Point(21, 5), Point(18, 10)});
+    }
+    else if (id->Contains("snap") || id == "box select")
+    {
+        g->DrawRectangle(pen, 4, 4, 16, 16);
+        g->DrawLine(pen, 12, 4, 12, 20);
+        g->DrawLine(pen, 4, 12, 20, 12);
+    }
+    else if (id->Contains("tangent") || id == "linear" || id->Contains("key values"))
+    {
+        g->DrawBezier(pen, 3, 20, 5, 2, 19, 22, 21, 4);
+        g->DrawRectangle(pen, 2, 18, 3, 3);
+        g->DrawRectangle(pen, 19, 3, 3, 3);
+    }
+    else if (id == "help")
+    {
+        g->DrawEllipse(pen, 3, 3, 18, 18);
+        g->DrawArc(pen, 9, 6, 6, 7, 180, 260);
+        g->DrawLine(pen, 12, 12, 12, 15);
+        g->DrawEllipse(pen, 11, 18, 1, 1);
+    }
+    else if (id->Contains("setting") || id->Contains("timing"))
+    {
+        g->DrawEllipse(pen, 7, 7, 10, 10);
+        for (int i = 0; i < 8; ++i)
+        {
+            double a = i * Math::PI / 4;
+            g->DrawLine(pen, static_cast<float>(12 + 7 * Math::Cos(a)), static_cast<float>(12 + 7 * Math::Sin(a)),
+                        static_cast<float>(12 + 10 * Math::Cos(a)), static_cast<float>(12 + 10 * Math::Sin(a)));
+        }
+    }
+    else
+    {
+        g->DrawLines(pen, gcnew array<Point>{Point(5, 21), Point(5, 3), Point(15, 3), Point(20, 8), Point(20, 21),
+                                             Point(5, 21)});
+        g->DrawLine(pen, 8, 12, 17, 12);
+        g->DrawLine(pen, 8, 16, 17, 16);
+    }
+    delete pen;
+    delete g;
+    images_->Add(key, bitmap);
+    return bitmap;
+}
+OdysseyCommandManager::OdysseyCommandManager()
+{
+    commands_ = gcnew Dictionary<String ^, OdysseyCommand ^>();
+    items_ = gcnew List<ToolStripItem ^>();
+}
+void OdysseyCommandManager::Register(String ^ id, String ^ label, Action<String ^> ^ execute,
+                                     Func<String ^, bool> ^ available)
+{
+    auto c = gcnew OdysseyCommand();
+    c->Id = id;
+    c->Label = label;
+    c->Execute = execute;
+    c->Available = available;
+    commands_[id] = c;
+}
+void OdysseyCommandManager::Bind(ToolStripItem ^ item, String ^ id)
+{
+    item->Tag = id;
+    item->Click += gcnew EventHandler(this, &OdysseyCommandManager::Click);
+    items_->Add(item);
+}
+void OdysseyCommandManager::Click(Object ^ sender, EventArgs ^)
+{
+    Invoke(safe_cast<String ^>(safe_cast<ToolStripItem ^>(sender)->Tag));
+}
+void OdysseyCommandManager::Invoke(String ^ id)
+{
+    if (commands_->ContainsKey(id))
+    {
+        auto c = commands_[id];
+        if (c->Available == nullptr || c->Available(id))
+            c->Execute(id);
+    }
+}
+void OdysseyCommandManager::Refresh()
+{
+    for each (auto item in items_)
+        if (!item->IsDisposed && commands_->ContainsKey(safe_cast<String ^>(item->Tag)))
+        {
+            auto c = commands_[safe_cast<String ^>(item->Tag)];
+            item->Enabled = c->Available == nullptr || c->Available(c->Id);
+            auto menu = dynamic_cast<ToolStripMenuItem ^>(item);
+            if (menu != nullptr && Checked != nullptr)
+                menu->Checked = Checked(c->Id);
+        }
+}
+OdysseyPipeline::OdysseyPipeline()
+{
+    Dock = DockStyle::Fill;
+    Font = OdysseyThemeManager::Font;
+    BackColor = OdysseyThemeManager::Palette->Panel;
+    SetStyle(ControlStyles::UserPaint | ControlStyles::OptimizedDoubleBuffer | ControlStyles::AllPaintingInWmPaint,
+             true);
+    States = gcnew array<PipelineState>(6);
+    labels_ = gcnew array<String ^>{"Script / audio matching", "Phonetic analysis",    "Lip-sync curves",
+                                    "Facial animation",        "Animation validation", "Unreal Engine export"};
+    details_ = gcnew array<String ^>(6);
+    tip_ = gcnew ToolTip();
+}
+OdysseyPipeline::~OdysseyPipeline()
+{
+    delete tip_;
+}
+void OdysseyPipeline::SetStage(int i, PipelineState state, String ^ detail)
+{
+    if (i < 0 || i >= 6)
+        return;
+    States[i] = state;
+    details_[i] = detail;
+    Invalidate();
+}
+void OdysseyPipeline::OnPaint(PaintEventArgs ^ e)
+{
+    Control::OnPaint(e);
+    auto p = OdysseyThemeManager::Palette;
+    int row = Math::Max(1, Math::Min(OdysseyThemeManager::Scale(this, 28), Height / 6));
+    for (int i = 0; i < 6; ++i)
+    {
+        auto state = States[i];
+        Color color = state == PipelineState::Completed                                          ? p->Success
+                      : state == PipelineState::Failed                                           ? p->Error
+                      : state == PipelineState::Processing                                       ? p->Accent
+                      : (state == PipelineState::Warning || state == PipelineState::Invalidated) ? p->Warning
+                                                                                                 : p->Muted;
+        int y = i * row;
+        auto pen = gcnew Pen(color, 1.5f);
+        e->Graphics->SmoothingMode = Drawing2D::SmoothingMode::AntiAlias;
+        e->Graphics->DrawEllipse(pen, 8, y + 3, 14, 14);
+        if (state == PipelineState::Completed)
+        {
+            e->Graphics->FillEllipse(OdysseyDrawing::Brush(color), 8, y + 3, 14, 14);
+            e->Graphics->DrawLines(OdysseyDrawing::Pen(p->Panel),
+                                   gcnew array<Point>{Point(11, y + 10), Point(14, y + 13), Point(19, y + 7)});
+        }
+        if (state == PipelineState::Warning || state == PipelineState::Invalidated || state == PipelineState::Failed)
+            TextRenderer::DrawText(e->Graphics, state == PipelineState::Failed ? "×" : "!", Font,
+                                   Rectangle(8, y + 1, 15, 18), color,
+                                   TextFormatFlags::HorizontalCenter | TextFormatFlags::VerticalCenter);
+        delete pen;
+        TextRenderer::DrawText(e->Graphics, (i + 1).ToString() + ". " + labels_[i], Font,
+                               Rectangle(28, y, Math::Max(1, Width - 30), row), p->Text,
+                               TextFormatFlags::VerticalCenter | TextFormatFlags::EndEllipsis);
+    }
+}
+void OdysseyPipeline::OnMouseMove(MouseEventArgs ^ e)
+{
+    Control::OnMouseMove(e);
+    int i = e->Y / Math::Max(1, Math::Min(OdysseyThemeManager::Scale(this, 28), Height / 6));
+    if (i < 6)
+        tip_->SetToolTip(this, States[i].ToString() + ": " + details_[i]);
+}
+OdysseyOutputView::OdysseyOutputView()
+{
+    Dock = DockStyle::Fill;
+    entries_ = gcnew List<array<String ^> ^>();
+    grid_ = gcnew OdysseyDataGrid();
+    grid_->ReadOnly = true;
+    grid_->Columns->Add("Time", "Time");
+    grid_->Columns->Add("Level", "Level");
+    grid_->Columns->Add("Message", "Message");
+    grid_->Columns[0]->Width = 62;
+    grid_->Columns[1]->Width = 60;
+    grid_->Columns[2]->AutoSizeMode = DataGridViewAutoSizeColumnMode::Fill;
+    Controls->Add(grid_);
+    auto bar = gcnew OdysseyToolBar();
+    bar->Dock = DockStyle::Top;
+    auto filters = gcnew ToolStripComboBox();
+    filters->DropDownStyle = ComboBoxStyle::DropDownList;
+    filters->Items->AddRange(gcnew array<String ^>{"All", "Info", "Warning", "Error"});
+    filters->SelectedIndex = 0;
+    filter_ = filters->ComboBox;
+    filter_->SelectedIndexChanged += gcnew EventHandler(this, &OdysseyOutputView::Filter);
+    bar->Items->Add(filters);
+    auto clear = gcnew ToolStripButton("Clear");
+    clear->Click += gcnew EventHandler(this, &OdysseyOutputView::ClearLog);
+    bar->Items->Add(clear);
+    auto copy = gcnew ToolStripButton("Copy");
+    copy->Click += gcnew EventHandler(this, &OdysseyOutputView::Copy);
+    bar->Items->Add(copy);
+    follow_ = gcnew CheckBox();
+    follow_->Text = "Follow";
+    follow_->Checked = true;
+    follow_->AutoSize = true;
+    bar->Items->Add(gcnew ToolStripControlHost(follow_));
+    Controls->Add(bar);
+    grid_->VisibleChanged += gcnew EventHandler(this, &OdysseyOutputView::RefreshWhenVisible);
+    grid_->SizeChanged += gcnew EventHandler(this, &OdysseyOutputView::RefreshWhenVisible);
+}
+OdysseyOutputView::~OdysseyOutputView()
+{
+    closing_ = true;
+    grid_->VisibleChanged -= gcnew EventHandler(this, &OdysseyOutputView::RefreshWhenVisible);
+    grid_->SizeChanged -= gcnew EventHandler(this, &OdysseyOutputView::RefreshWhenVisible);
+    filter_->SelectedIndexChanged -= gcnew EventHandler(this, &OdysseyOutputView::Filter);
+}
+void OdysseyOutputView::SetCompact()
+{
+    grid_->Columns[0]->Visible = false;
+    grid_->Columns[1]->Visible = false;
+    grid_->ColumnHeadersVisible = false;
+    grid_->RowTemplate->Height = 24;
+    for each (Control ^ c in Controls)
+        if (dynamic_cast<ToolStrip ^>(c) != nullptr)
+            c->Visible = false;
+    auto menu = grid_->ContextMenuStrip;
+    menu->Items->Add("Copy output", nullptr, gcnew EventHandler(this, &OdysseyOutputView::Copy));
+    menu->Items->Add("Clear output", nullptr, gcnew EventHandler(this, &OdysseyOutputView::ClearLog));
+    for each (String ^ level in gcnew array<String ^>{"All", "Info", "Warning", "Error"})
+    {
+        auto item = gcnew ToolStripMenuItem("Show " + level);
+        item->Tag = level;
+        item->Click += gcnew EventHandler(this, &OdysseyOutputView::CompactFilter);
+        menu->Items->Add(item);
+    }
+}
+void OdysseyOutputView::CompactFilter(Object ^ sender, EventArgs ^)
+{
+    filter_->SelectedItem = safe_cast<ToolStripItem ^>(sender)->Tag;
+}
+bool OdysseyOutputView::ReadyForRows()
+{
+    return !closing_ && !Disposing && !IsDisposed && !grid_->Disposing && !grid_->IsDisposed &&
+           grid_->ColumnCount == 3 && grid_->Visible && grid_->ClientSize.Width >= 80 &&
+           grid_->ClientSize.Height >= 32;
+}
+void OdysseyOutputView::RefreshWhenVisible(Object ^, EventArgs ^)
+{
+    if (pendingRows_ && !refreshingRows_ && ReadyForRows())
+        Filter(nullptr, EventArgs::Empty);
+}
+void OdysseyOutputView::Write(String ^ level, String ^ message)
+{
+    if (closing_ || Disposing || IsDisposed)
+        return;
+    entries_->Add(gcnew array<String ^>{DateTime::Now.ToString("HH:mm:ss"), level, message});
+    if (entries_->Count > 5000)
+        entries_->RemoveAt(0);
+    if (!ReadyForRows())
+    {
+        pendingRows_ = true;
+        return;
+    }
+    if (pendingRows_)
+    {
+        Filter(nullptr, EventArgs::Empty);
+        return;
+    }
+    if (filter_->SelectedIndex == 0 || filter_->Text == level)
+    {
+        grid_->Rows->Add(gcnew array<Object ^>{entries_[entries_->Count - 1][0], level, message});
+        if (grid_->Rows->Count > 5000)
+            grid_->Rows->RemoveAt(0);
+        if (follow_->Checked && grid_->Visible &&
+            grid_->Height > grid_->ColumnHeadersHeight + grid_->RowTemplate->Height + 24 && grid_->Rows->Count > 0)
+            grid_->FirstDisplayedScrollingRowIndex = grid_->Rows->Count - 1;
+    }
+}
+void OdysseyOutputView::LoadLog(String ^ text)
+{
+    if (closing_ || Disposing || IsDisposed)
+        return;
+    if (text == log_)
+        return;
+    log_ = text;
+    entries_->Clear();
+    for each (String ^ line in text->Split(gcnew array<wchar_t>{'\n'}))
+        if (!String::IsNullOrWhiteSpace(line))
+        {
+            String ^ level = line->IndexOf("error", StringComparison::OrdinalIgnoreCase) >= 0    ? "Error"
+                             : line->IndexOf("review", StringComparison::OrdinalIgnoreCase) >= 0 ? "Warning"
+                                                                                                 : "Info";
+            entries_->Add(gcnew array<String ^>{"", level, line->Trim()});
+        }
+    while (entries_->Count > 5000)
+        entries_->RemoveAt(0);
+    Filter(nullptr, EventArgs::Empty);
+}
+void OdysseyOutputView::Filter(Object ^, EventArgs ^)
+{
+    if (!ReadyForRows() || refreshingRows_)
+    {
+        pendingRows_ = true;
+        return;
+    }
+    refreshingRows_ = true;
+    pendingRows_ = false;
+    grid_->SuspendLayout();
+    try
+    {
+        grid_->Rows->Clear();
+        for each (auto entry in entries_)
+            if (filter_->SelectedIndex == 0 || entry[1] == filter_->Text)
+                grid_->Rows->Add(gcnew array<Object ^>{entry[0], entry[1], entry[2]});
+        if (follow_->Checked && grid_->Visible &&
+            grid_->Height > grid_->ColumnHeadersHeight + grid_->RowTemplate->Height + 24 && grid_->Rows->Count > 0)
+            grid_->FirstDisplayedScrollingRowIndex = grid_->Rows->Count - 1;
+    }
+    finally
+    {
+        grid_->ResumeLayout();
+        refreshingRows_ = false;
+    }
+}
+void OdysseyOutputView::ClearLog(Object ^, EventArgs ^)
+{
+    entries_->Clear();
+    if (ReadyForRows())
+        grid_->Rows->Clear();
+    else
+        pendingRows_ = true;
+}
+void OdysseyOutputView::Copy(Object ^, EventArgs ^)
+{
+    auto text = gcnew System::Text::StringBuilder();
+    for each (auto entry in entries_)
+        if (filter_->SelectedIndex == 0 || filter_->Text == entry[1])
+            text->AppendLine(entry[0] + "  " + entry[1] + "  " + entry[2]);
+    if (text->Length > 0)
+        Clipboard::SetText(text->ToString());
+}
+} // namespace UI
+} // namespace OdysseyLipSync

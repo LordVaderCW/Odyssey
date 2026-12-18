@@ -1,3 +1,4 @@
+﻿#include "../UI/OdysseyUI.h"
 #include "FacialPreviewControl.h"
 #include "../Rendering/MetaHumanSchematicPose.h"
 #include "../Rendering/MouthWireTopology.h"
@@ -6,13 +7,16 @@ using namespace Odyssey::Classes::Systems::Dialogue::Characters;
 namespace OdysseyLipSync { namespace Controls {
     FacialPreviewControl::FacialPreviewControl(Application::DocumentSession^ session)
     {
-        session_=session; Dock=DockStyle::Fill; BackColor=Color::FromArgb(32,36,42); ShowBoneMap=true;
+        session_=session; Dock=DockStyle::Fill; BackColor=UI::OdysseyThemeManager::Palette->Viewport; ShowBoneMap=true;ShowTopology=true;ShowOverlays=true;zoom_=1;
+        // A cached schematic guide surface, never presented as imported character geometry.
+        guide_=gcnew Drawing2D::GraphicsPath();
+        for(int direction=0;direction<2;++direction)for(int line=1;line<24;++line){auto points=gcnew array<PointF>(49);for(int step=0;step<=48;++step){double latitude=(direction==0?line/24.0:step/48.0)*Math::PI-Math::PI/2;double longitude=(direction==0?step/48.0:line/24.0)*Math::PI-Math::PI/2;double vertical=Math::Sin(latitude);double radius=.35*Math::Cos(latitude)*(1-.12*Math::Max(0.0,vertical));points[step]=PointF(static_cast<float>(radius*Math::Sin(longitude)),static_cast<float>(.45*vertical+.018*Math::Cos(longitude)*Math::Cos(latitude)));}guide_->StartFigure();guide_->AddLines(points);}
         boneTip_=gcnew ToolTip(); screenBones_=gcnew Dictionary<String^,PointF>();
         SetStyle(ControlStyles::AllPaintingInWmPaint|ControlStyles::UserPaint|ControlStyles::OptimizedDoubleBuffer|ControlStyles::ResizeRedraw,true);
         session_->Changed+=gcnew EventHandler(this,&FacialPreviewControl::RefreshView); session_->PositionChanged+=gcnew EventHandler(this,&FacialPreviewControl::RefreshView);
     }
     FacialPreviewControl::~FacialPreviewControl()
-    { session_->Changed-=gcnew EventHandler(this,&FacialPreviewControl::RefreshView); session_->PositionChanged-=gcnew EventHandler(this,&FacialPreviewControl::RefreshView); delete boneTip_; }
+    { session_->Changed-=gcnew EventHandler(this,&FacialPreviewControl::RefreshView); session_->PositionChanged-=gcnew EventHandler(this,&FacialPreviewControl::RefreshView); delete boneTip_;delete guide_; }
     void FacialPreviewControl::RefreshView(Object^,EventArgs^) { Invalidate(); }
     void FacialPreviewControl::OnMouseMove(MouseEventArgs^ e)
     {
@@ -20,20 +24,20 @@ namespace OdysseyLipSync { namespace Controls {
         if(ShowBoneMap) for each(auto bone in screenBones_) { double dx=e->X-bone.Value.X,dy=e->Y-bone.Value.Y,dist=dx*dx+dy*dy; if(dist<closest) { closest=dist; name=bone.Key; } }
         if(name!=lastBone_) { lastBone_=name; boneTip_->SetToolTip(this,name); }
     }
+    void FacialPreviewControl::OnMouseWheel(MouseEventArgs^ e){Control::OnMouseWheel(e);zoom_=Math::Max(.5,Math::Min(3.0,zoom_*(e->Delta>0?1.1:.9)));Invalidate();}
     void FacialPreviewControl::OnPaint(PaintEventArgs^ e)
     {
         Control::OnPaint(e); auto animation=session_->Animation; double time=session_->Position;
         auto controls=MetaHumanFaceMap::EvaluatePreview(animation,time,session_->UpperFacePreview,session_->Project->Rig);
         auto pose=OdysseyLipSync::Rendering::MetaHumanSchematicPose::Sample(controls);
-        float size=static_cast<float>(Math::Max(20,Math::Min(Width-25,Height-90))), x=Width/2.0f, y=55+size/2;
+        float size=static_cast<float>(zoom_*Math::Max(20.0,Math::Min((Width-16)/.7,(Height-44)/.9))), x=Width/2.0f, y=22+size*.46f;
         screenBones_->Clear(); for each(auto bone in pose) screenBones_[bone.Key]=PointF(x+bone.Value.X*size,y+bone.Value.Y*size);
-        auto face=gcnew Pen(Color::Silver,2); auto brow=gcnew Pen(Color::Gainsboro,4); auto lid=gcnew Pen(Color::LightSteelBlue,2);
+        auto face=gcnew Pen(UI::OdysseyThemeManager::Palette->ViewportText,2); auto brow=gcnew Pen(UI::OdysseyThemeManager::Palette->ViewportText,4); auto lid=gcnew Pen(UI::OdysseyThemeManager::Palette->ViewportText,2);
         try
         {
             auto g=e->Graphics; g->SmoothingMode=Drawing2D::SmoothingMode::AntiAlias;
-            g->DrawString("Facial articulation topology",Font,Brushes::Gainsboro,4.0f,3.0f);
-            g->DrawString("Schematic FDS projection; not a DNA mesh",Font,Brushes::Gray,4.0f,20.0f);
-            g->DrawEllipse(face,x-size*.35f,y-size*.46f,size*.7f,size*.9f);
+            g->DrawString("FDS schematic • no DNA geometry",Font,UI::OdysseyDrawing::Brush(UI::OdysseyThemeManager::Palette->ViewportText),4.0f,3.0f);
+            if(ShowTopology){auto state=g->Save();auto wire=gcnew Pen(Color::FromArgb(85,UI::OdysseyThemeManager::Palette->ViewportText),1.0f/size);try{g->TranslateTransform(x,y);g->ScaleTransform(size,size);g->DrawPath(wire,guide_);}finally{g->Restore(state);delete wire;}g->DrawEllipse(face,x-size*.35f,y-size*.46f,size*.7f,size*.9f);}
             for each(String^ side in gcnew array<String^>{"L","R"})
             {
                 String^ p="FACIAL_"+side+"_"; auto eye=gcnew Drawing2D::GraphicsPath();
@@ -41,9 +45,9 @@ namespace OdysseyLipSync { namespace Controls {
                 {
                     eye->AddBezier(screenBones_[p+"EyeCornerInner"],screenBones_[p+"EyelidUpperA"],screenBones_[p+"EyelidUpperB"],screenBones_[p+"EyeCornerOuter"]);
                     eye->AddBezier(screenBones_[p+"EyeCornerOuter"],screenBones_[p+"EyelidLowerB"],screenBones_[p+"EyelidLowerA"],screenBones_[p+"EyeCornerInner"]); eye->CloseFigure();
-                    auto state=g->Save();
+                    g->FillPath(UI::OdysseyDrawing::Brush(BackColor),eye);auto state=g->Save();
                     try { g->SetClip(eye,Drawing2D::CombineMode::Intersect); auto pupil=screenBones_[p+"Pupil"]; float r=size*.026f;
-                        g->DrawEllipse(Pens::WhiteSmoke,pupil.X-r,pupil.Y-r,2*r,2*r); g->DrawEllipse(Pens::DeepSkyBlue,pupil.X-r*.45f,pupil.Y-r*.45f,r*.9f,r*.9f); }
+                        g->DrawEllipse(UI::OdysseyDrawing::Pen(UI::OdysseyThemeManager::Palette->ViewportText),pupil.X-r,pupil.Y-r,2*r,2*r); g->DrawEllipse(UI::OdysseyDrawing::Pen(UI::OdysseyThemeManager::Palette->Accent),pupil.X-r*.45f,pupil.Y-r*.45f,r*.9f,r*.9f); }
                     finally { g->Restore(state); }
                     g->DrawPath(lid,eye);
                     g->DrawCurve(brow,gcnew array<PointF>{screenBones_[p+"ForeheadIn"],screenBones_[p+"ForeheadMid"],screenBones_[p+"ForeheadOut"]},.4f);
@@ -51,9 +55,9 @@ namespace OdysseyLipSync { namespace Controls {
                 finally { delete eye; }
             }
             g->DrawLines(face,gcnew array<PointF>{PointF(x,y-size*.08f),PointF(x-size*.025f,y+size*.06f),PointF(x+size*.025f,y+size*.06f)});
-            OdysseyLipSync::Rendering::MouthWireTopology::Draw(g,controls,x,y,size);
-            if(ShowBoneMap) for each(auto bone in screenBones_) g->FillEllipse(Brushes::DeepSkyBlue,bone.Value.X-2,bone.Value.Y-2,4.0f,4.0f);
-            g->DrawString(session_->UpperFacePreview==nullptr?"Playing authored curves":"Auditioning unsaved eye / brow pose",Font,Brushes::Gainsboro,4.0f,static_cast<float>(Height-23));
+            if(ShowTopology)OdysseyLipSync::Rendering::MouthWireTopology::Draw(g,controls,x,y,size);
+            if(ShowBoneMap) for each(auto bone in screenBones_) g->FillEllipse(UI::OdysseyDrawing::Brush(UI::OdysseyThemeManager::Palette->Accent),bone.Value.X-2,bone.Value.Y-2,4.0f,4.0f);
+            if(ShowOverlays)g->DrawString(session_->UpperFacePreview==nullptr?"Playing authored curves":"Auditioning unsaved eye / brow pose",Font,UI::OdysseyDrawing::Brush(UI::OdysseyThemeManager::Palette->ViewportText),4.0f,static_cast<float>(Height-23));
         }
         finally { delete face; delete brow; delete lid; }
     }

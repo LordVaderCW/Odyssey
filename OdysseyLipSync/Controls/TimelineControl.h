@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "../Application/DocumentSession.h"
 using namespace System::Drawing;
 using namespace System::Windows::Forms;
@@ -9,9 +9,13 @@ namespace OdysseyLipSync { namespace Controls {
     public:
         TimelineControl(Application::DocumentSession^ session, String^ label, bool waveform);
         ~TimelineControl();
+        property bool Compact;
         property double SelectionStart;
         property double SelectionEnd;
         void ResetView();
+        void ZoomBy(double factor);
+        void LoopRange(Object^ sender,EventArgs^ e);
+        void ClearRange(Object^ sender,EventArgs^ e);
     protected:
         virtual void OnPaint(PaintEventArgs^ e) override;
         virtual void OnMouseDown(MouseEventArgs^ e) override;

@@ -88,6 +88,16 @@ namespace OdysseyLipSync { namespace Controls {
                 dialogue_[line->Id]=ranges->Dequeue();
         }
     }
+    void ScreenplayReadingControl::OnVisibleChanged(EventArgs^ e)
+    {
+        RichTextBox::OnVisibleChanged(e);
+        // Playback may have advanced while the user was viewing curves or matched lines.
+        if(Visible && !Disposing && !IsDisposed && highlight_!=nullptr)
+        {
+            Select(highlight_->Item1,highlight_->Item2);
+            ScrollToCaret();
+        }
+    }
     bool ScreenplayReadingControl::HighlightDialogue(String^ id)
     {
         Tuple<int,int>^ range=nullptr;

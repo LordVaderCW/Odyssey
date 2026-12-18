@@ -16,12 +16,15 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Application\DocumentSession.h"><Filter>Application</Filter></ClInclude>
+    <ClInclude Include="Application\RecentProjects.h"><Filter>Application</Filter></ClInclude>
     <ClInclude Include="Audio\NativeMp3Decoder.h"><Filter>Audio</Filter></ClInclude>
     <ClInclude Include="Interoperability\AudioImporter.h"><Filter>Interoperability</Filter></ClInclude>
     <ClCompile Include="Audio\NativeMp3Decoder.cpp"><Filter>Audio</Filter></ClCompile>
     <ClCompile Include="Interoperability\AudioImporter.cpp"><Filter>Interoperability</Filter></ClCompile>
     <ClInclude Include="Controls\TimelineControl.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Forms\AnimationGenerationForm.h" />
+    <ClInclude Include="UI\OdysseyUI.h" />
+    <ClInclude Include="UI\OdysseyDockManager.h" />
     <ClInclude Include="Forms\MainForm.h"><Filter>Forms</Filter></ClInclude>
     <ClInclude Include="Forms\AudioMatchForm.h"><Filter>Forms</Filter></ClInclude>
     <ClCompile Include="Forms\AudioMatchForm.cpp"><Filter>Forms</Filter></ClCompile>
@@ -60,6 +63,8 @@
     <ClCompile Include="Application\DocumentSession.cpp"><Filter>Application</Filter></ClCompile>
     <ClCompile Include="Controls\TimelineControl.cpp"><Filter>Controls</Filter></ClCompile>
     <ClCompile Include="Forms\AnimationGenerationForm.cpp" />
+    <ClCompile Include="UI\OdysseyUI.cpp" />
+    <ClCompile Include="UI\OdysseyDockManager.cpp" />
     <ClCompile Include="Forms\MainForm.cpp"><Filter>Forms</Filter></ClCompile>
     <ClCompile Include="Forms\ScreenplayForm.cpp"><Filter>Forms</Filter></ClCompile>
     <ResourceCompile Include="OdysseyLipSync.rc"><Filter>Resource Files</Filter></ResourceCompile>

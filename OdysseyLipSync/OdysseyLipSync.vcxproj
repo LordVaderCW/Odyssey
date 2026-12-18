@@ -75,6 +75,7 @@
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
+  <ItemDefinitionGroup><Manifest><AdditionalManifestFiles>$(ProjectDir)app.manifest;%(AdditionalManifestFiles)</AdditionalManifestFiles></Manifest></ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
       <WarningLevel>Level4</WarningLevel>
@@ -149,6 +150,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="Application\DocumentSession.h" />
+    <ClInclude Include="Application\RecentProjects.h" />
     <ClInclude Include="Application\ProductionWorkflow.h" />
     <ClInclude Include="Controls\ProductionWorkflowControl.h" />
     <ClInclude Include="Controls\ScreenplayReadingControl.h" />
@@ -156,6 +158,8 @@
     <ClInclude Include="Interoperability\AudioImporter.h" />
     <ClInclude Include="Controls\TimelineControl.h" />
     <ClInclude Include="Forms\AnimationGenerationForm.h" />
+    <ClInclude Include="UI\OdysseyUI.h" />
+    <ClInclude Include="UI\OdysseyDockManager.h" />
     <ClInclude Include="Forms\MainForm.h" />
     <ClInclude Include="Forms\AudioMatchForm.h" />
     <ClInclude Include="Forms\RecordingPreviewForm.h" />
@@ -190,6 +194,8 @@
     <ClCompile Include="Interoperability\AudioImporter.cpp" />
     <ClCompile Include="Controls\TimelineControl.cpp" />
     <ClCompile Include="Forms\AnimationGenerationForm.cpp" />
+    <ClCompile Include="UI\OdysseyUI.cpp" />
+    <ClCompile Include="UI\OdysseyDockManager.cpp" />
     <ClCompile Include="Forms\MainForm.cpp" />
     <ClCompile Include="Forms\AudioMatchForm.cpp" />
     <ClCompile Include="Forms\RecordingPreviewForm.cpp" />
@@ -228,6 +234,7 @@
       <Private>true</Private>
     </ProjectReference>
     <None Include="App.config" />
+    <None Include="app.manifest" />
     <None Include="README.md" />
     <None Include="Documentation\RESOURCE_FORMATS.md" />
     <None Include="Documentation\METAHUMAN_UPPER_FACE.md" />

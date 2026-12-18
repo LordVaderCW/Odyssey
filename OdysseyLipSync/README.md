@@ -1,8 +1,10 @@
-# OdysseyLipSync
+﻿# OdysseyLipSync
 
 C++/CLI Windows Forms screenplay and facial-animation authoring application in
-the original OdysseyLipSync project. This is an implemented development increment,
-**not the completed production application described in the requirements**.
+the original OdysseyLipSync project. The professional workspace uses a reusable flat
+UI layer, dock panels, shared commands and a single playback session. Architecture,
+verification and current scope boundaries are documented in
+[Desktop UI architecture](Documentation/DESKTOP_UI_ARCHITECTURE.md).
 
 ## Build and run
 
@@ -33,8 +35,7 @@ not separately launched parts of LipSync. `Odyssey.dll` is the referenced SDK.
 
 ## Guided recording workflow
 
-The original full editor remains the default interface. **Guided workflow** on
-the toolbar opens **screenplay → audio clips → automatic script
+The professional guided workspace is the default interface. Its preparation toolbar runs **screenplay → audio clips → automatic script
 matching → acoustic word/phoneme alignment → saved MetaHuman curves → preview
 with sound**. Install the optional local speech and alignment providers, then add
 your DOCX and WAV/MP3 recordings. Full instructions and the distinction between
@@ -43,8 +44,8 @@ recognized words and acoustically aligned phonemes are in
 
 ## Advanced authoring workflow
 
-The application opens with the full menu-driven editor below. From the guided
-workflow, choose **Full editor** to return without replacing the shared session.
+Choose **View > Full editor** for the legacy document-authoring surfaces below.
+Both workspaces use the same session and preserve the existing command implementations.
 
 1. Enter or import a text/Fountain or Word `.docx` screenplay. The supported grammar is documented
    in [resource specifications](Documentation/RESOURCE_FORMATS.md).

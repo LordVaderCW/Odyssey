@@ -1,4 +1,4 @@
-#include "DocumentSession.h"
+﻿#include "DocumentSession.h"
 using namespace System::IO;
 using namespace Odyssey::Classes::Systems::Dialogue::Animation;
 using namespace Odyssey::Classes::Systems::Dialogue::Serialization;
@@ -6,7 +6,7 @@ namespace OdysseyLipSync { namespace Application {
     static List<TimelineMarker^>^ CopyMarkers(List<TimelineMarker^>^ source){auto result=gcnew List<TimelineMarker^>();for each(auto marker in source){auto copy=gcnew TimelineMarker();copy->Time=marker->Time;copy->Name=marker->Name;result->Add(copy);}return result;}
     DocumentSession::DocumentSession()
     {
-        PreviewFramesPerSecond=60;
+        PreviewFramesPerSecond=60;ShowSubtitles=true;playbackRate_=1;
         undo_ = gcnew List<SessionHistory^>(); redo_ = gcnew List<SessionHistory^>();
         player_ = gcnew ResponsiveAudioTransport(); clock_ = gcnew System::Diagnostics::Stopwatch();
         NewProject();
@@ -145,11 +145,11 @@ namespace OdysseyLipSync { namespace Application {
     }
     void DocumentSession::Undo(){MoveHistory(undo_,redo_);}
     void DocumentSession::Redo(){MoveHistory(redo_,undo_);}
-    void DocumentSession::SetAudio(PcmAudio^ audio) { Stop(); matches_=nullptr; audio_ = audio; player_->SetAudio(audio==nullptr?nullptr:gcnew Func<array<Byte>^>(audio, &PcmAudio::ToWave)); Notify(); }
+    void DocumentSession::SetAudio(PcmAudio^ audio) { Stop(); LoopSelection=false; matches_=nullptr; audio_ = audio; player_->SetAudio(audio==nullptr?nullptr:gcnew Func<array<Byte>^>(audio, &PcmAudio::ToWave)); Notify(); }
     void DocumentSession::SetMatches(Odyssey::Classes::Systems::Dialogue::Alignment::DialogueAudioMatchReport^ report) { matches_=report; }
     String^ DocumentSession::Subtitle::get()
     {
-        if(audio_==nullptr || matches_==nullptr)return "";
+        if(!ShowSubtitles||audio_==nullptr || matches_==nullptr)return "";
         for each(auto match in matches_->Matches) if(position_>=match->Start && position_<match->End)
             return match->Character+": "+match->Text;
           return "";
@@ -178,6 +178,8 @@ namespace OdysseyLipSync { namespace Application {
         player_->Seek(position_);
         PositionChanged(this, EventArgs::Empty);
     }
+    void DocumentSession::PlaybackRate::set(double value){if(Double::IsNaN(value)||value<.25||value>2)throw gcnew ArgumentOutOfRangeException("value");player_->SetRate(value);startPosition_=position_;clock_->Restart();playbackRate_=value;}
+    void DocumentSession::SeekDialogue(bool next){if(matches_==nullptr||matches_->Matches->Count==0){Seek(next?Duration:0);return;}double target=next?Duration:0;for each(auto match in matches_->Matches){if(next&&match->Start>position_+.001)target=Math::Min(target,match->Start);if(!next&&match->Start<position_-.001)target=Math::Max(target,match->Start);}Seek(target);}
     void DocumentSession::Play()
     {
         if(playing_)return;
@@ -197,8 +199,9 @@ namespace OdysseyLipSync { namespace Application {
     {
         String^ error=player_->TakeError();if(error!=nullptr){Pause();throw gcnew InvalidOperationException(error);}
         if(!playing_)return;
-        position_=audio_==nullptr?startPosition_+clock_->Elapsed.TotalSeconds:player_->Position;
-        if((audio_!=nullptr&&player_->Ended)||position_>=(audio_==nullptr?Duration:audio_->Duration)){Stop();return;}
+        position_=audio_==nullptr?startPosition_+clock_->Elapsed.TotalSeconds*playbackRate_:player_->Position;
+        if(LoopPlayback&&LoopSelection&&LoopEnd>LoopStart&&position_>=LoopEnd){Seek(LoopStart);return;}
+        if((audio_!=nullptr&&player_->Ended)||position_>=(audio_==nullptr?Duration:audio_->Duration)){if(LoopPlayback){Seek(LoopSelection&&LoopEnd>LoopStart?LoopStart:0);player_->SetPlaying(true);}else Stop();return;}
         PositionChanged(this,EventArgs::Empty);
     }
     void DocumentSession::AddMarker()

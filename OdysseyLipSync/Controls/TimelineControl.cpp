@@ -1,59 +1,64 @@
-﻿#include "TimelineControl.h"
+﻿#include "../UI/OdysseyUI.h"
+#include "TimelineControl.h"
 using namespace System::ComponentModel;
 namespace OdysseyLipSync { namespace Controls {
     TimelineControl::TimelineControl(Application::DocumentSession^ session, String^ label, bool waveform)
     {
-        session_ = session; waveform_ = waveform; dirtyPlot_=true; Text = label; zoom_ = 1; profile_ = Odyssey::Classes::Systems::Dialogue::Visemes::VisemeProfile::CreateEnglish(); BackColor = Color::FromArgb(30, 34, 40); ForeColor = Color::Gainsboro;
+        session_ = session; waveform_ = waveform; dirtyPlot_=true; Text = label; zoom_ = 1; profile_ = Odyssey::Classes::Systems::Dialogue::Visemes::VisemeProfile::CreateEnglish(); BackColor = UI::OdysseyThemeManager::Palette->Panel; ForeColor = UI::OdysseyThemeManager::Palette->Text;
         SetStyle(ControlStyles::AllPaintingInWmPaint | ControlStyles::UserPaint | ControlStyles::OptimizedDoubleBuffer | ControlStyles::ResizeRedraw | ControlStyles::Selectable, true);
         TabStop = true; Dock = DockStyle::Fill; MinimumSize = Drawing::Size(100, 50);
         peakWorker_=gcnew BackgroundWorker();peakWorker_->DoWork+=gcnew DoWorkEventHandler(this,&TimelineControl::CalculatePeaks);peakWorker_->RunWorkerCompleted+=gcnew RunWorkerCompletedEventHandler(this,&TimelineControl::PeaksReady);
         session_->CurvesChanged+=gcnew EventHandler(this,&TimelineControl::RefreshData);
         session_->Changed += gcnew EventHandler(this, &TimelineControl::RefreshData);
         session_->PositionChanged += gcnew EventHandler(this, &TimelineControl::RefreshPosition);
+        auto menu=gcnew System::Windows::Forms::ContextMenuStrip();menu->Renderer=gcnew UI::OdysseyFlatRenderer();menu->Items->Add("Loop selected range",nullptr,gcnew EventHandler(this,&TimelineControl::LoopRange));menu->Items->Add("Clear selection / loop region",nullptr,gcnew EventHandler(this,&TimelineControl::ClearRange));ContextMenuStrip=menu;
         RefreshData(this, EventArgs::Empty);
     }
     TimelineControl::~TimelineControl()
     {
-        closing_=true;session_->CurvesChanged-=gcnew EventHandler(this,&TimelineControl::RefreshData);
+        closing_=true;if(!peakWorker_->IsBusy)delete peakWorker_;session_->CurvesChanged-=gcnew EventHandler(this,&TimelineControl::RefreshData);
         delete plot_;
         session_->Changed -= gcnew EventHandler(this, &TimelineControl::RefreshData);
         session_->PositionChanged -= gcnew EventHandler(this, &TimelineControl::RefreshPosition);
     }
     void TimelineControl::RefreshData(Object^, EventArgs^)
     {
-        if (cachedAudio_ != session_->Audio) { cachedAudio_ = session_->Audio;peaks_=nullptr;if(waveform_&&cachedAudio_!=nullptr&&!peakWorker_->IsBusy)peakWorker_->RunWorkerAsync(cachedAudio_); }
+        if (cachedAudio_ != session_->Audio) { cachedAudio_ = session_->Audio;peaks_=nullptr;if(waveform_&&cachedAudio_!=nullptr&&!peakWorker_->IsBusy)UI::OdysseyUiDispatcher::StartWorker(peakWorker_,cachedAudio_); }
         dirtyPlot_=true;Invalidate();
     }
     void TimelineControl::CalculatePeaks(Object^,DoWorkEventArgs^ e){auto audio=safe_cast<Odyssey::Classes::Systems::Dialogue::Audio::PcmAudio^>(e->Argument);e->Result=gcnew array<Object^>{audio,audio->Waveform(Math::Min(16000,Math::Max(1,audio->FrameCount)))};}
-    void TimelineControl::PeaksReady(Object^,RunWorkerCompletedEventArgs^ e){if(closing_||IsDisposed)return;if(e->Error!=nullptr)return;auto result=safe_cast<array<Object^>^>(e->Result);if(result[0]==cachedAudio_){peaks_=safe_cast<array<float>^>(result[1]);dirtyPlot_=true;Invalidate();}else if(cachedAudio_!=nullptr)peakWorker_->RunWorkerAsync(cachedAudio_);}
+    void TimelineControl::PeaksReady(Object^,RunWorkerCompletedEventArgs^ e){if(closing_||IsDisposed){delete peakWorker_;return;}if(e->Error!=nullptr)return;auto result=safe_cast<array<Object^>^>(e->Result);if(result[0]==cachedAudio_){peaks_=safe_cast<array<float>^>(result[1]);dirtyPlot_=true;Invalidate();}else if(cachedAudio_!=nullptr)UI::OdysseyUiDispatcher::StartWorker(peakWorker_,cachedAudio_);}
     void TimelineControl::RefreshPosition(Object^, EventArgs^) { Invalidate(); }
     void TimelineControl::ResetView() { zoom_ = 1; offset_ = 0; dirtyPlot_=true;Invalidate(); }
+    void TimelineControl::ZoomBy(double factor){zoom_=Math::Max(1.0,Math::Min(256.0,zoom_*factor));offset_=Math::Max(0.0,Math::Min(session_->Duration-session_->Duration/zoom_,session_->Position-session_->Duration/zoom_*.25));dirtyPlot_=true;Invalidate();}
+    void TimelineControl::LoopRange(Object^,EventArgs^){if(SelectionEnd<=SelectionStart)return;session_->LoopStart=SelectionStart;session_->LoopEnd=SelectionEnd;session_->LoopSelection=true;session_->LoopPlayback=true;Invalidate();}
+    void TimelineControl::ClearRange(Object^,EventArgs^){SelectionStart=0;SelectionEnd=0;session_->LoopSelection=false;Invalidate();}
     double TimelineControl::TimeAt(int x) { return Math::Max(0.0, Math::Min(session_->Duration, offset_ + x * session_->Duration / (Math::Max(1, ClientSize.Width) * zoom_))); }
     void TimelineControl::DrawPlot(Graphics^ g)
     {
         g->Clear(BackColor); int width = ClientSize.Width, height = ClientSize.Height; if (width <= 0 || height <= 0) return;
         double span = session_->Duration / zoom_, scale = width / span;
-        Pen^ grid = gcnew Pen(Color::FromArgb(55, 61, 70)); Pen^ wave = gcnew Pen(Color::FromArgb(78, 187, 204)); Pen^ cursor = gcnew Pen(Color::Orange, 2);
-        SolidBrush^ text = gcnew SolidBrush(ForeColor); SolidBrush^ selection = gcnew SolidBrush(Color::FromArgb(55, 130, 180, 240));
+        Pen^ grid = gcnew Pen(UI::OdysseyThemeManager::Palette->Grid); Pen^ wave = gcnew Pen(UI::OdysseyThemeManager::Palette->Accent); Pen^ cursor = gcnew Pen(UI::OdysseyThemeManager::Palette->Warning, 2);
+        SolidBrush^ text = gcnew SolidBrush(ForeColor); SolidBrush^ selection = gcnew SolidBrush(Color::FromArgb(55,UI::OdysseyThemeManager::Palette->Accent));
         try
         {
-            g->DrawString(Text, Font, text, 7.0f, 4.0f);
+            if(!Compact)g->DrawString(Text, Font, text, 7.0f, 4.0f);
             for (int i = 0; i <= 10; ++i)
             {
                 float x = static_cast<float>(i * width / 10.0); g->DrawLine(grid, x, 23.0f, x, static_cast<float>(height));
-                g->DrawString(String::Format("{0:F2}", offset_ + span * i / 10), Font, text, x + 2, 23.0f);
+                g->DrawString(String::Format("{0:F2}", offset_ + span * i / 10), Font, text, x + 2, Compact?0.0f:23.0f);
             }
 
             if (waveform_ && peaks_ != nullptr)
             {
-                float middle = 42 + (height - 42) / 2.0f;
+                float top=Compact?16.0f:42.0f;float middle = top + (height-top)/2.0f;
                 for (int x = 0; x < width; ++x)
                 {
                     if (cachedAudio_->Duration == 0 || TimeAt(x) >= cachedAudio_->Duration) continue;
                     int first = Math::Min(peaks_->Length - 1, static_cast<int>(TimeAt(x) / cachedAudio_->Duration * peaks_->Length));
                     int last = Math::Min(peaks_->Length, Math::Max(first + 1, static_cast<int>(TimeAt(x + 1) / cachedAudio_->Duration * peaks_->Length)));
                     float peak = 0; for (int j = first; j < last; ++j) peak = Math::Max(peak, peaks_[j]);
-                    g->DrawLine(wave, static_cast<float>(x), middle - peak * (height - 48) / 2, static_cast<float>(x), middle + peak * (height - 48) / 2);
+                    g->DrawLine(wave, static_cast<float>(x), middle - peak * (height - (Compact?20:48)) / 2, static_cast<float>(x), middle + peak * (height - (Compact?20:48)) / 2);
                 }
             }
             else if (!waveform_ && session_->SelectedLine != nullptr && session_->SelectedLine->Phonemes != nullptr)
@@ -67,7 +72,9 @@ namespace OdysseyLipSync { namespace Controls {
                 }
             }
             else g->DrawString(waveform_ ? "Open a WAV or MP3 recording to inspect its waveform." : "No timed data loaded.", Font, text, 8.0f, 48.0f);
-            if(session_->SelectedLine!=nullptr)for each(auto marker in session_->SelectedLine->Markers){float x=static_cast<float>((marker->Time-offset_)*scale);if(x>=0&&x<width){g->DrawLine(Pens::MediumOrchid,x,40.0f,x,static_cast<float>(height));g->DrawString(marker->Name,Font,Brushes::Violet,x+3,40.0f);}}
+            if(waveform_&&session_->Matches!=nullptr)for each(auto line in session_->Matches->Matches){float x=static_cast<float>((line->Start-offset_)*scale);if(x>=0&&x<width){g->DrawLine(UI::OdysseyDrawing::Pen(UI::OdysseyThemeManager::Palette->Muted),x,36.0f,x,static_cast<float>(height));}}
+            if(waveform_&&zoom_>=4&&session_->SelectedLine!=nullptr&&session_->SelectedLine->Phonemes!=nullptr)for each(auto phone in session_->SelectedLine->Phonemes->Items){float x=static_cast<float>((phone->Start-offset_)*scale);if(x>=0&&x<width){g->DrawLine(UI::OdysseyDrawing::Pen(UI::OdysseyThemeManager::Palette->Border),x,static_cast<float>(height-12),x,static_cast<float>(height));}}
+            if(session_->SelectedLine!=nullptr)for each(auto marker in session_->SelectedLine->Markers){float x=static_cast<float>((marker->Time-offset_)*scale);if(x>=0&&x<width){g->DrawLine(UI::OdysseyDrawing::Pen(UI::OdysseyThemeManager::Palette->Accent),x,40.0f,x,static_cast<float>(height));g->DrawString(marker->Name,Font,UI::OdysseyDrawing::Brush(UI::OdysseyThemeManager::Palette->Accent),x+3,40.0f);}}
         }
         finally { delete selection; delete text; delete cursor; delete wave; delete grid; }
     }
@@ -77,8 +84,9 @@ namespace OdysseyLipSync { namespace Controls {
         if(plot_==nullptr||plot_->Size!=ClientSize){delete plot_;plot_=gcnew Bitmap(Width,Height);dirtyPlot_=true;}
         if(dirtyPlot_){auto g=Graphics::FromImage(plot_);try{DrawPlot(g);dirtyPlot_=false;}finally{delete g;}}
         e->Graphics->DrawImageUnscaled(plot_,0,0);double scale=Width*zoom_/session_->Duration;
-        if(SelectionEnd>SelectionStart){auto brush=gcnew SolidBrush(Color::FromArgb(55,130,180,240));e->Graphics->FillRectangle(brush,static_cast<float>((SelectionStart-offset_)*scale),42.0f,static_cast<float>((SelectionEnd-SelectionStart)*scale),static_cast<float>(Math::Max(1,Height-42)));delete brush;}
-        float x=static_cast<float>((session_->Position-offset_)*scale);auto pen=gcnew Pen(Color::Orange,2);e->Graphics->DrawLine(pen,x,0.0f,x,static_cast<float>(Height));delete pen;
+        if(SelectionEnd>SelectionStart){auto brush=gcnew SolidBrush(Color::FromArgb(55,UI::OdysseyThemeManager::Palette->Accent));e->Graphics->FillRectangle(brush,static_cast<float>((SelectionStart-offset_)*scale),42.0f,static_cast<float>((SelectionEnd-SelectionStart)*scale),static_cast<float>(Math::Max(1,Height-42)));delete brush;}
+        if(session_->LoopSelection&&session_->LoopEnd>session_->LoopStart){float left=static_cast<float>((session_->LoopStart-offset_)*scale),right=static_cast<float>((session_->LoopEnd-offset_)*scale);e->Graphics->FillRectangle(UI::OdysseyDrawing::Brush(UI::OdysseyThemeManager::Palette->Accent),left,0.0f,right-left,3.0f);}
+        float x=static_cast<float>((session_->Position-offset_)*scale);auto pen=gcnew Pen(UI::OdysseyThemeManager::Palette->Warning,2);e->Graphics->DrawLine(pen,x,0.0f,x,static_cast<float>(Height));delete pen;
     }
     void TimelineControl::OnMouseDown(MouseEventArgs^ e)
     {

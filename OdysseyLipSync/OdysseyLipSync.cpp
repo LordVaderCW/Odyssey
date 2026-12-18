@@ -2,13 +2,35 @@
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 using namespace System;
 using namespace System::Windows::Forms;
+ref class VerificationFailureLog abstract sealed
+{
+public:
+    static String^ Path;
+    static void Unhandled(Object^,UnhandledExceptionEventArgs^ e)
+    {
+        try { if(Path!=nullptr)System::IO::File::WriteAllText(Path,e->ExceptionObject->ToString()); }
+        catch(Exception^) { }
+    }
+};
 
 /// <summary>STA entry point for the C++/CLI desktop host.</summary>
 [STAThreadAttribute]
 int main(array<String^>^ arguments)
 {
+    // Verification must fail with a stack trace, never wait in an interactive error dialog.
+    if (arguments->Length > 0 && (arguments[0]->StartsWith("--verify-") || arguments[0] == "--run-regressions"))
+    {
+        Application::SetUnhandledExceptionMode(UnhandledExceptionMode::ThrowException);
+        Control::CheckForIllegalCrossThreadCalls=true;
+        if(arguments->Length>1)
+            VerificationFailureLog::Path=arguments[0]->StartsWith("--verify-production")?System::IO::Path::Combine(arguments[1],"failure.txt"):arguments[1];
+        AppDomain::CurrentDomain->UnhandledException+=gcnew UnhandledExceptionEventHandler(&VerificationFailureLog::Unhandled);
+    }
     Application::EnableVisualStyles();
     Application::SetCompatibleTextRenderingDefault(false);
+    // Projects can begin loading before Application.Run installs its message-loop context.
+    // BackgroundWorker completions must already target this STA, not the thread pool.
+    System::Threading::SynchronizationContext::SetSynchronizationContext(gcnew WindowsFormsSynchronizationContext());
     Type^ sdkType = Odyssey::Classes::Systems::SoundSystem::Playback::WindowsAudioPlaybackBackend::typeid;
     if (arguments->Length > 0 && arguments[0] == "--interop-test")
     {
@@ -70,6 +92,7 @@ int main(array<String^>^ arguments)
             model->Generate(model->Manifest->Clips[0],token,gcnew Action<String^>(model,&OdysseyLipSync::Application::ProductionWorkflow::Log)); return 0;
         }
         auto window = gcnew OdysseyLipSync::Forms::MainForm();
+        Exception^ operationFailure=nullptr;
         try
         {
             if(arguments->Length==4 && arguments[0]=="--verify-production-sources") window->VerifyProductionSources(arguments[1],arguments[2],arguments[3]);
@@ -89,7 +112,17 @@ int main(array<String^>^ arguments)
                 Application::Run(window);
             }
         }
-        finally { delete window; }
+        catch(Exception^ error) { operationFailure=error; throw; }
+        finally
+        {
+            try { delete window; }
+            catch(Exception^ cleanupError)
+            {
+                if(operationFailure!=nullptr)
+                    throw gcnew AggregateException("Application operation and window cleanup failed.",gcnew array<Exception^>{operationFailure,cleanupError});
+                throw;
+            }
+        }
         return 0;
     }
     catch (Exception^ error)

@@ -1,0 +1,107 @@
+﻿#pragma once
+#include "OdysseyUI.h"
+namespace OdysseyLipSync
+{
+namespace UI
+{
+ref class OdysseyDockManager;
+public
+ref class OdysseyDockPanel : UserControl
+{
+  public:
+    OdysseyDockPanel(String ^ id, String ^ title, Control ^ content, OdysseyDockManager ^ manager);
+    String ^ Id;
+    String ^ Title;
+    String ^ Region;
+    String ^ Home;
+    Form ^ Floating;
+    Control ^ Content;
+    bool Collapsed;
+
+  private:
+    OdysseyDockManager ^ manager_;
+    OdysseyToolBar ^ header_;
+    void Action(Object ^ sender, EventArgs ^ e);
+    void FloatClosing(Object ^ sender, FormClosingEventArgs ^ e);
+    Point dragStart_;
+    Drawing::Size expandedSize_;
+    void HeaderDown(Object ^ sender, MouseEventArgs ^ e);
+    void HeaderMove(Object ^ sender, MouseEventArgs ^ e);
+
+  public:
+    void Float();
+    void ToggleCollapse();
+};
+public
+ref class DockPlacement sealed
+{
+  public:
+    property String ^ Id;
+    property String ^ Region;
+    property bool Hidden;
+    property bool Floating;
+    property bool Collapsed;
+    property int X;
+    property int Y;
+    property int Width;
+    property int Height;
+};
+public
+ref class DockLayout sealed
+{
+  public:
+    DockLayout();
+    property int Version;
+    property int LeftWidth;
+    property int RightWidth;
+    property double DocumentRatio;
+    property String ^ Preset;
+    property List<DockPlacement ^> ^ Panels;
+    property Dictionary<String ^, String ^> ^ ActiveTabs;
+    property double LeftRatio;
+    property double RightRatio;
+    property double OutputRatio;
+    property int PreviewWidth;
+};
+public
+ref class OdysseyDockManager : UserControl
+{
+  public:
+    OdysseyDockManager(Control ^ documents, Control ^ animation);
+    ~OdysseyDockManager();
+    OdysseyDockPanel ^ AddPanel(String ^ id, String ^ title, Control ^ content, String ^ region);
+    void Move(String ^ id, String ^ region);
+    void ShowPanel(String ^ id);
+    void HidePanel(String ^ id);
+    void FloatPanel(String ^ id);
+    void TogglePanel(String ^ id);
+    void CollapseChanged(String ^ id);
+    void SetLayout(String ^ name);
+    void SaveLayout();
+    void RestoreLayout();
+    void MaximizePanel(String ^ id);
+    property String ^ LayoutPath;
+    bool IsPanelVisible(String ^ id);
+    property bool PersistenceEnabled;
+    property String ^ Preset;
+    property Dictionary<String ^, OdysseyDockPanel ^> ^ Panels;
+  property SplitContainer ^ Documents { SplitContainer ^ get() { return center_; } } private : SplitContainer ^ root_;
+    SplitContainer ^ right_;
+    SplitContainer ^ leftStack_;
+    SplitContainer ^ rightStack_;
+    SplitContainer ^ center_;
+    SplitContainer ^ topWorkspace_;
+    SplitContainer ^ lowerLeft_;
+    Dictionary<String ^, OdysseyTabControl ^> ^ groups_;
+    String ^ maximized_;
+    bool maximizedWasFloating_;
+    Dictionary<String ^, bool> ^ visibility_;
+    void DockEnter(Object ^ sender, DragEventArgs ^ e);
+    void DockDrop(Object ^ sender, DragEventArgs ^ e);
+    void ResizeLayout(Object ^ sender, EventArgs ^ e);
+    void Visibility();
+    String ^ SettingsPath();
+    bool arranging_;
+};
+} // namespace UI
+} // namespace OdysseyLipSync

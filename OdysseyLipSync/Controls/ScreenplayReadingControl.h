@@ -14,6 +14,8 @@ namespace OdysseyLipSync { namespace Controls {
         void BindDialogue(System::Collections::Generic::IList<Odyssey::Classes::Systems::Dialogue::Script::DialogueLine^>^ lines);
         /// <summary>Highlights and reveals a dialogue paragraph without taking keyboard focus.</summary>
         bool HighlightDialogue(String^ id);
+    protected:
+        virtual void OnVisibleChanged(EventArgs^ e) override;
     private:
         String^ source_;
         System::Collections::Generic::List<Tuple<String^,String^,int,int>^>^ speech_;
