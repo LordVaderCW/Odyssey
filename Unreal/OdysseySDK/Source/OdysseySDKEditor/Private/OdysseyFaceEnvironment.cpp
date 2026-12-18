@@ -8,6 +8,14 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Engine/PostProcessVolume.h"
+#include "Engine/TextureCube.h"
+bool FOdysseyFaceEnvironment::PrepareAmbient(FPreviewScene& Scene)
+{
+    if(!Scene.SkyLight)return false;
+    if(!Scene.SkyLight->Cubemap)
+        Scene.SetSkyCubemap(LoadObject<UTextureCube>(nullptr,TEXT("/Engine/EngineResources/GrayTextureCube.GrayTextureCube")));
+    return Scene.SkyLight->Cubemap!=nullptr;
+}
 ULevelStreamingDynamic* FOdysseyFaceEnvironment::Load(FPreviewScene& Scene,const FString& Name)
 {
     if(auto* Found=Levels.Find(Name);Found&&Found->IsValid())return Found->Get();

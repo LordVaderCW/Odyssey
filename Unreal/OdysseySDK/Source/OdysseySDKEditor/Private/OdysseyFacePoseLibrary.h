@@ -8,12 +8,20 @@
 /** Tree node: a mounted asset, a named pose in an asset, or a custom pose file. */
 struct FOdysseyFacePoseEntry
 {
-    FString Label,Path,Kind;
+    FString Label,Path,Kind,Region;
     int32 PoseIndex=INDEX_NONE;
     TArray<TSharedPtr<FOdysseyFacePoseEntry>> Children;
 };
 /** Composition of normalized expression curves over the incoming desktop animation. */
 enum class EOdysseyFaceBlendMode : uint8 { Blend, Add, Multiply };
+
+struct FOdysseyFaceRegionLoop
+{
+    TMap<FName,FRichCurve> Curves;
+    FString Name,Path;
+    double Duration=0;
+    float Weight=1;
+};
 
 /** Engine-side pose discovery and bounded custom pose persistence, independent of Slate. */
 class FOdysseyFacePoseLibrary
@@ -23,6 +31,17 @@ public:
     TSet<FName> Supported;
     TMap<FName,FRichCurve> Curves;
     TMap<FName,float> LastEvaluated;
+    TMap<FString,FOdysseyFaceRegionLoop> Regions;
+    TArray<TSharedPtr<FOdysseyFacePoseEntry>> RegionCandidates;
+    TMap<FString,TSet<FString>> RegionAvailability;
+    static bool MatchesRegion(const FString& Region,FName Control);
+    void ClearRegion(const FString& Region);
+    void UpdateDuration();
+    TMap<FName,FRichCurve> DefaultBlinkCurves;
+    TSet<FName> AnimatedBlinks;
+    double DefaultBlinkDuration=0,BlinkStartWall=0;
+    bool DefaultBlinks=true;
+    bool LoadDefaultBlinks();
     FOdysseyHeadMotion HeadMotion;
     float HeadWeight=1;
     bool HeadEnabled=true,AutoHeadMotion=true;
@@ -51,7 +70,7 @@ public:
     void Seek(double Time,double Seconds,double WallSeconds=-1);
     void SetFollowSpeech(bool Value,double Seconds,double WallSeconds=-1);
     void SetLoop(bool Value,double Seconds,double WallSeconds=-1);
-    void Blend(TMap<FName,float>& Controls,double Seconds);
+    void Blend(TMap<FName,float>& Controls,double Seconds,double WallSeconds=-1);
     bool SaveCurrent(const FString& Name,const TMap<FName,float>& Controls);
     /** Values are clamped after composition to the supported DNA range. */
     static float Compose(float Base,float Layer,float Weight,EOdysseyFaceBlendMode Mode);

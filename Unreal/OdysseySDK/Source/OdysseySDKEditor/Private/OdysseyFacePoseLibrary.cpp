@@ -1,8 +1,10 @@
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 #include "OdysseyFacePoseLibrary.h"
 #include "AssetRegistry/AssetRegistryModule.h"
+#include "AssetRegistry/AssetData.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/PoseAsset.h"
+#include "Animation/Skeleton.h"
 #include "Animation/AnimData/IAnimationDataModel.h"
 #include "Tools/ControlRigPose.h"
 #include "Misc/FileHelper.h"
@@ -14,6 +16,39 @@
 FOdysseyFacePoseLibrary::FOdysseyFacePoseLibrary(const TSet<FName>& InSupported,const FString& Directory):Supported(InSupported)
 {
     CustomDirectory=Directory.IsEmpty()?FPaths::Combine(FPlatformProcess::UserSettingsDir(),TEXT("OdysseyLipSync/Poses")):Directory;
+    for(const TCHAR* Region:{TEXT("Eyes"),TEXT("Eyebrows"),TEXT("Eyelids"),TEXT("Ears")})Regions.Add(Region);
+}
+bool FOdysseyFacePoseLibrary::MatchesRegion(const FString& Region,FName Control)
+{
+    const FString Name=Control.ToString();
+    if(Region==TEXT("Eyes"))return Name.StartsWith(TEXT("CTRL_expressions_eyeLook"));
+    if(Region==TEXT("Eyebrows"))return Name.StartsWith(TEXT("CTRL_expressions_brow"));
+    if(Region==TEXT("Ears"))return Name.StartsWith(TEXT("CTRL_expressions_ear"));
+    if(Region==TEXT("Eyelids"))return Name.StartsWith(TEXT("CTRL_expressions_eye"))&&!Name.StartsWith(TEXT("CTRL_expressions_eyeLook"));
+    return false;
+}
+void FOdysseyFacePoseLibrary::UpdateDuration()
+{
+    Duration=FMath::Max(ExpressionDuration,HeadMotion.Duration);
+    for(const auto& Pair:Regions)Duration=FMath::Max(Duration,Pair.Value.Duration);
+    Active=!Curves.IsEmpty()||Duration>0;
+    if(!Active)Playing=false;
+}
+void FOdysseyFacePoseLibrary::ClearRegion(const FString& Region)
+{
+    if(auto* Layer=Regions.Find(Region)){const float Weight=Layer->Weight;*Layer=FOdysseyFaceRegionLoop();Layer->Weight=Weight;}
+    UpdateDuration();PoseTime=FMath::Min(PoseTime,Duration);AnchorPoseTime=FMath::Min(AnchorPoseTime,Duration);
+}
+bool FOdysseyFacePoseLibrary::LoadDefaultBlinks()
+{
+    DefaultBlinkCurves.Empty();DefaultBlinkDuration=0;BlinkStartWall=FPlatformTime::Seconds();
+    auto* Idle=LoadObject<UAnimSequence>(nullptr,TEXT("/MetaHumanCharacter/Optional/Animation/TemplateAnimations/Technical_Loops/Idle/mhc_mh001_fmn_f_idle.mhc_mh001_fmn_f_idle"));
+    if(!Idle||!Idle->GetDataModel())return false;
+    for(const auto& Curve:Idle->GetDataModel()->GetFloatCurves())
+        if(Curve.GetName()==FName(TEXT("CTRL_expressions_eyeBlinkL"))||Curve.GetName()==FName(TEXT("CTRL_expressions_eyeBlinkR")))
+            DefaultBlinkCurves.Add(Curve.GetName(),Curve.FloatCurve);
+    if(DefaultBlinkCurves.Num()>0)DefaultBlinkDuration=Idle->GetPlayLength();
+    return DefaultBlinkDuration>0;
 }
 bool FOdysseyFacePoseLibrary::IsSpeechSafe(FName Control)
 {
@@ -22,7 +57,7 @@ bool FOdysseyFacePoseLibrary::IsSpeechSafe(FName Control)
 }
 void FOdysseyFacePoseLibrary::Refresh(const FString& Filter)
 {
-    Standard.Empty();Packs.Empty();Custom.Empty();
+    Standard.Empty();Packs.Empty();Custom.Empty();RegionCandidates.Empty();RegionAvailability.Empty();
     auto& Registry=FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
     FARFilter Query;Query.ClassPaths={UAnimSequence::StaticClass()->GetClassPathName(),UPoseAsset::StaticClass()->GetClassPathName(),UControlRigPoseAsset::StaticClass()->GetClassPathName()};Query.bRecursiveClasses=true;
     TArray<FAssetData> Assets;Registry.GetAssets(Query,Assets);
@@ -30,7 +65,6 @@ void FOdysseyFacePoseLibrary::Refresh(const FString& Filter)
     for(const auto& Asset:Assets)
     {
         const FString Path=Asset.GetSoftObjectPath().ToString();
-        if(!Filter.IsEmpty()&&!Path.Contains(Filter))continue;
         const bool BuiltIn=Path.StartsWith(TEXT("/MetaHuman"));
         const bool HeadClip=Asset.AssetClassPath==UAnimSequence::StaticClass()->GetClassPathName()&&Path.Contains(TEXT("_fmn_b_"))&&(Path.Contains(TEXT("Expression_Loops"))||Path.Contains(TEXT("/Idle/")));
         if(BuiltIn&&(!Path.Contains(TEXT("TemplateAnimations"))||(!Asset.AssetName.ToString().Contains(TEXT("_fmn_f_"))&&!HeadClip)))continue;
@@ -47,6 +81,12 @@ void FOdysseyFacePoseLibrary::Refresh(const FString& Filter)
         if(HeadClip)Entry->Kind=TEXT("HeadMotion");
         if(BuiltIn)Entry->Label=Folder==TEXT("Idle loops")?TEXT("Neutral facial idle"):Subfolder+(Folder==TEXT("Facial poses")?TEXT(" pose"):TEXT(" loop"));
         if(HeadClip)Entry->Label=Subfolder+TEXT(" head motion");
+        if(!HeadClip&&Entry->Kind==TEXT("AnimSequence"))
+        {
+            FString CurveNames;Asset.GetTagValue(USkeleton::CurveNameTag,CurveNames);
+            if(BuiltIn||CurveNames.Contains(TEXT("CTRL_expressions_eye"))||CurveNames.Contains(TEXT("CTRL_expressions_brow"))||CurveNames.Contains(TEXT("CTRL_expressions_ear")))RegionCandidates.Add(Entry);
+        }
+        if(!Filter.IsEmpty()&&!Path.Contains(Filter)&&!Entry->Label.Contains(Filter))continue;
         Group->Children.Add(Entry);
         if(!BuiltIn&&!HeadClip&&Asset.AssetClassPath==UAnimSequence::StaticClass()->GetClassPathName())
         {
@@ -54,8 +94,19 @@ void FOdysseyFacePoseLibrary::Refresh(const FString& Filter)
             auto HeadEntry=MakeShared<FOdysseyFacePoseEntry>();HeadEntry->Label=Entry->Label+TEXT(" — head / neck");HeadEntry->Path=Path;HeadEntry->Kind=TEXT("HeadMotion");Group->Children.Add(HeadEntry);
         }
     }
+    Standard.RemoveAll([](const auto& Group){return Group->Children.IsEmpty();});Packs.RemoveAll([](const auto& Group){return Group->Children.IsEmpty();});
     Standard.Sort([](const TSharedPtr<FOdysseyFacePoseEntry>& A,const TSharedPtr<FOdysseyFacePoseEntry>& B)
     {auto Order=[](const FString& Label){return Label==TEXT("Idle loops")?0:Label==TEXT("Facial poses")?1:Label==TEXT("Expression loops")?2:3;};return Order(A->Label)<Order(B->Label);});
+    for(const TCHAR* Region:{TEXT("Eyes"),TEXT("Eyebrows"),TEXT("Eyelids"),TEXT("Ears")})
+    {
+        auto Group=MakeShared<FOdysseyFacePoseEntry>();Group->Label=Region;Group->Region=Region;Group->Kind=TEXT("RegionGroup");
+        auto Hint=MakeShared<FOdysseyFacePoseEntry>();Hint->Label=TEXT("Expand to discover installed loops");Group->Children.Add(Hint);Standard.Add(Group);
+        if(!Filter.IsEmpty())
+        {
+            Expand(*Group);
+            if(!Group->Label.Contains(Filter))Group->Children.RemoveAll([&](const auto& Child){return !Child->Label.Contains(Filter)&&!Child->Path.Contains(Filter);});
+        }
+    }
     TArray<FString> Files;IFileManager::Get().FindFiles(Files,*(CustomDirectory/TEXT("*.opose.json")),true,false);Files.Sort();
     for(const auto& File:Files)
     {
@@ -95,21 +146,34 @@ bool FOdysseyFacePoseLibrary::Select(const FOdysseyFacePoseEntry& Entry,double S
             for(const auto& Control:RigPose->Pose.CopyOfControls)if(Control.ControlType==ERigControlType::Float)Constant(Control.Name,Control.Value.Get<float>());
     }
     if(Next.IsEmpty()){Status=TEXT("No matching DNA expression curves. GUI/bone-only assets require rig conversion.");return false;}
+    if(!Entry.Region.IsEmpty())
+    {
+        auto* Layer=Regions.Find(Entry.Region);if(!Layer)return false;
+        for(auto It=Next.CreateIterator();It;++It)if(!MatchesRegion(Entry.Region,It.Key()))It.RemoveCurrent();
+        if(Next.IsEmpty()||NextDuration<=0){Status=TEXT("No compatible animation for this region; existing loops retained.");return false;}
+        const bool WasActive=Active;EvaluateTime(Seconds);
+        Layer->Curves=MoveTemp(Next);Layer->Duration=NextDuration;Layer->Name=Entry.Label;Layer->Path=Entry.Path;
+        UpdateDuration();if(!WasActive){Seek(0,Seconds);Playing=true;}
+        Status=Entry.Region+TEXT(": ")+Entry.Label;return true;
+    }
     if(AutoHeadMotion)
     {
         HeadMotion.Clear();
         const FString Companion=Entry.Path.Replace(TEXT("_fmn_f_"),TEXT("_fmn_b_"));
         if(Companion!=Entry.Path&&NextDuration>0&&FPackageName::DoesPackageExist(FSoftObjectPath(Companion).GetLongPackageName()))HeadMotion.Load(Companion,Entry.Label+TEXT(" head motion"));
     }
-    Curves=MoveTemp(Next);ExpressionDuration=NextDuration;Duration=FMath::Max(ExpressionDuration,HeadMotion.Duration);StartSeconds=Seconds;StartWall=FPlatformTime::Seconds();PoseTime=0;AnchorPoseTime=0;Playing=Duration>0;ActiveName=Entry.Label;Active=true;
+    AnimatedBlinks.Empty();
+    if(NextDuration>0)for(const TCHAR* Name:{TEXT("CTRL_expressions_eyeBlinkL"),TEXT("CTRL_expressions_eyeBlinkR")})
+        if(const auto* Curve=Next.Find(Name)){float Low=0,High=0;Curve->GetValueRange(Low,High);if(High>.01f)AnimatedBlinks.Add(Name);}
+    Curves=MoveTemp(Next);ExpressionDuration=NextDuration;UpdateDuration();StartSeconds=Seconds;StartWall=FPlatformTime::Seconds();PoseTime=0;AnchorPoseTime=0;Playing=Duration>0;ActiveName=Entry.Label;Active=true;
     Status=FString::Printf(TEXT("Audition: %s (%d controls)"),*ActiveName,Curves.Num());return true;
 }
-void FOdysseyFacePoseLibrary::Clear(){Active=false;Playing=false;PoseTime=0;Duration=0;ExpressionDuration=0;AnchorPoseTime=0;Curves.Empty();HeadMotion.Clear();ActiveName.Empty();Status=TEXT("Playing desktop speech and expression curves.");}
-void FOdysseyFacePoseLibrary::ClearHead(){HeadMotion.Clear();Duration=ExpressionDuration;if(Curves.IsEmpty()){Active=false;Playing=false;}PoseTime=FMath::Min(PoseTime,Duration);AnchorPoseTime=FMath::Min(AnchorPoseTime,Duration);}
+void FOdysseyFacePoseLibrary::Clear(){Active=false;Playing=false;PoseTime=0;Duration=0;ExpressionDuration=0;AnchorPoseTime=0;Curves.Empty();AnimatedBlinks.Empty();HeadMotion.Clear();for(auto& Pair:Regions){const float Weight=Pair.Value.Weight;Pair.Value=FOdysseyFaceRegionLoop();Pair.Value.Weight=Weight;}ActiveName.Empty();Status=TEXT("Playing desktop speech and expression curves.");}
+void FOdysseyFacePoseLibrary::ClearHead(){HeadMotion.Clear();UpdateDuration();PoseTime=FMath::Min(PoseTime,Duration);AnchorPoseTime=FMath::Min(AnchorPoseTime,Duration);}
 bool FOdysseyFacePoseLibrary::SelectHead(const FOdysseyFacePoseEntry& Entry,double Seconds)
 {
     if(!HeadMotion.Load(Entry.Path,Entry.Label)){Status=HeadMotion.Status;return false;}
-    AutoHeadMotion=false;HeadEnabled=true;Duration=FMath::Max(ExpressionDuration,HeadMotion.Duration);
+    AutoHeadMotion=false;HeadEnabled=true;UpdateDuration();
     Seek(0,Seconds);Playing=true;Active=true;Status=TEXT("Head motion: ")+HeadMotion.Status;return true;
 }
 TMap<FName,FOdysseyHeadMotionDelta> FOdysseyFacePoseLibrary::EvaluateHead() const
@@ -184,11 +248,13 @@ float FOdysseyFacePoseLibrary::EvaluateCurve(const FRichCurve& Curve,float Time)
     if(KeyInterpolation.Shape==TEXT("Step"))return Keys[Low].Value;
     return FMath::Lerp(Keys[Low].Value,Keys[High].Value,KeyInterpolation.Ease(T));
 }
-void FOdysseyFacePoseLibrary::Blend(TMap<FName,float>& Controls,double Seconds)
+void FOdysseyFacePoseLibrary::Blend(TMap<FName,float>& Controls,double Seconds,double WallSeconds)
 {
+    if(WallSeconds<0)WallSeconds=FPlatformTime::Seconds();
+    const float AuthoredL=Controls.FindRef(TEXT("CTRL_expressions_eyeBlinkL")),AuthoredR=Controls.FindRef(TEXT("CTRL_expressions_eyeBlinkR"));
     if(Active)
     {
-        const double Clock=EvaluateTime(Seconds);
+        const double Clock=EvaluateTime(Seconds,WallSeconds);
         const float Time=static_cast<float>(Loop&&ExpressionDuration>0?FMath::Fmod(Clock,ExpressionDuration):Clock);
         for(const auto& Pair:Curves)
         {
@@ -196,6 +262,40 @@ void FOdysseyFacePoseLibrary::Blend(TMap<FName,float>& Controls,double Seconds)
             if(Weight<=0)continue;
             const float Value=EvaluateCurve(Pair.Value,Time);if(!FMath::IsFinite(Value))continue;
             Controls.Add(Pair.Key,Compose(Controls.FindRef(Pair.Key),Value,Weight,BlendMode));
+        }
+        for(const auto& Region:Regions)
+        {
+            const auto& Layer=Region.Value;if(Layer.Duration<=0||Layer.Weight<=0)continue;
+            const float LayerTime=Loop?FMath::Fmod(Clock,Layer.Duration):FMath::Min(Clock,Layer.Duration);
+            for(const auto& Pair:Layer.Curves)if(Supported.Contains(Pair.Key)&&MatchesRegion(Region.Key,Pair.Key))
+                Controls.Add(Pair.Key,Compose(Controls.FindRef(Pair.Key),EvaluateCurve(Pair.Value,LayerTime),Layer.Weight,EOdysseyFaceBlendMode::Blend));
+        }
+    }
+    if(DefaultBlinks&&DefaultBlinkDuration>0)
+    {
+        // Keep the installed idle's blink timing under poses without closing keys.
+        // A selected animation with blinks owns its own timing. Neither that blink
+        // nor an authored desktop blink should be diluted by expression weight.
+        const double Clock=Active&&Duration>0?PoseTime:FMath::Max(0.,WallSeconds-BlinkStartWall);
+        const float IdleTime=FMath::Fmod(Clock,DefaultBlinkDuration);
+        const float ClipTime=Loop&&ExpressionDuration>0?FMath::Fmod(PoseTime,ExpressionDuration):PoseTime;
+        for(const TCHAR* Side:{TEXT("L"),TEXT("R")})
+        {
+            const FName Blink(*(FString(TEXT("CTRL_expressions_eyeBlink"))+Side));
+            const FName Widen(*(FString(TEXT("CTRL_expressions_eyeWiden"))+Side));
+            if(!Supported.Contains(Blink))continue;
+            const auto* Clip=Active&&Intensity>0&&AnimatedBlinks.Contains(Blink)?Curves.Find(Blink):nullptr;
+            const auto* Idle=DefaultBlinkCurves.Find(Blink);
+            float Native=Clip?EvaluateCurve(*Clip,ClipTime):Idle?Idle->Eval(IdleTime):0;
+            // An explicit eyelid loop owns its eyelid timing (including held-open poses).
+            // Its weight crossfades the automatic source instead of adding a second blink.
+            if(const auto* Lids=Regions.Find(TEXT("Eyelids"));Active&&Lids&&Lids->Duration>0&&Lids->Weight>0)
+                if(const auto* Curve=Lids->Curves.Find(Blink))
+                {const float T=Loop?FMath::Fmod(PoseTime,Lids->Duration):FMath::Min(PoseTime,Lids->Duration);Native=FMath::Lerp(Native,FMath::Clamp(EvaluateCurve(*Curve,T),0.f,1.f),Lids->Weight);}
+            const float Authored=Side[0]=='L'?AuthoredL:AuthoredR;
+            const float Closure=FMath::Clamp(FMath::Max3(Controls.FindRef(Blink),Authored,Native),0.f,1.f);
+            Controls.Add(Blink,Closure);
+            if(float* Wide=Controls.Find(Widen))*Wide*=1-Closure;
         }
     }
     LastEvaluated=Controls;
@@ -233,6 +333,30 @@ bool FOdysseyFacePoseLibrary::SaveCurrent(const FString& Name,const TMap<FName,f
 
 void FOdysseyFacePoseLibrary::Expand(FOdysseyFacePoseEntry& Entry)
 {
+    if(Entry.Kind==TEXT("RegionGroup"))
+    {
+        Entry.Children.Empty();
+        for(const auto& Source:RegionCandidates)
+        {
+            if(!RegionAvailability.Contains(Source->Path))
+            {
+                TSet<FString> Available;
+                if(auto* Sequence=LoadObject<UAnimSequence>(nullptr,*Source->Path);Sequence&&Sequence->GetDataModel()&&Sequence->GetPlayLength()>0)
+                    for(const auto& Curve:Sequence->GetDataModel()->GetFloatCurves())
+                    {
+                        float Low=0,High=0;Curve.FloatCurve.GetValueRange(Low,High);
+                        if(!FMath::IsFinite(Low)||!FMath::IsFinite(High)||High-Low<.001f)continue;
+                        for(const auto& Region:Regions)if(MatchesRegion(Region.Key,Curve.GetName()))Available.Add(Region.Key);
+                    }
+                RegionAvailability.Add(Source->Path,MoveTemp(Available));
+            }
+            if(!RegionAvailability.FindChecked(Source->Path).Contains(Entry.Region))continue;
+            auto Child=MakeShared<FOdysseyFacePoseEntry>(*Source);Child->Region=Entry.Region;
+            Child->Label=Source->Label+TEXT(" - ")+Entry.Region;Entry.Children.Add(Child);
+        }
+        if(Entry.Children.IsEmpty()){auto Hint=MakeShared<FOdysseyFacePoseEntry>();Hint->Label=TEXT("No animated curves found in installed loops");Entry.Children.Add(Hint);}
+        return;
+    }
     if(Entry.Kind!=TEXT("PoseAsset")||Entry.PoseIndex!=INDEX_NONE||!Entry.Children.IsEmpty())return;
     auto* Asset=Cast<UPoseAsset>(FSoftObjectPath(Entry.Path).TryLoad());if(!Asset)return;
     const auto& Names=Asset->GetPoseFNames();

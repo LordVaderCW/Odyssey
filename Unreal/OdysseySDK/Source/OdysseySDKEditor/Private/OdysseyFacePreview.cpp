@@ -16,6 +16,7 @@
 #include "HAL/PlatformMemory.h"
 #include "RHI.h"
 #include "Components/DirectionalLightComponent.h"
+#include "SceneView.h"
 #include "Components/SkyLightComponent.h"
 #include "OdysseyFaceCamera.h"
 #include "OdysseyFaceInspection.h"
@@ -240,7 +241,7 @@ namespace
         void ApplyPose()
         {
             if(!Model.IsValid()||!Model->Face||!PoseLibrary.IsValid())return;
-            auto Controls=SpeechControls;SpeechBlend->Apply(SpeechFrame,Controls);PoseLibrary->Blend(Controls,Position);
+            auto Controls=SpeechControls;SpeechBlend->Apply(SpeechFrame,Controls);PoseLibrary->DefaultBlinks=Model->Appearance->DefaultBlinks;PoseLibrary->Blend(Controls,Position);
             Model->Apply(Controls,PoseLibrary->EvaluateHead(),PoseLibrary->HeadEnabled?PoseLibrary->HeadWeight:0);Inspector->Synchronize(Model->Face);
             if(CharacterAssembly)CharacterAssembly->Synchronize(Settings.ShadedLOD,Inspector->Settings.LOD);
             if(Shaded.IsValid())Shaded->Invalidate();if(Wire.IsValid())Wire->Invalidate();
@@ -322,6 +323,7 @@ namespace
                 else {SceneStatus=TEXT("Could not load the installed lighting environment");Settings.Environment=AppliedEnvironment.IsEmpty()?TEXT("Manual"):AppliedEnvironment;}
             }
             const bool Manual=Settings.Environment==TEXT("Manual");
+            FOdysseyFaceEnvironment::PrepareAmbient(Model->Scene);
             if(!Manual&&!Settings.EnvironmentValues)
             {const float Exposure=Settings.Exposure,Clear=Settings.Background;Environment.Select(Model->Scene,Settings);Settings.Exposure=Exposure;Settings.Background=Clear;}
             Model->Scene.DirectionalLight->SetVisibility(Manual);Model->Scene.SkyLight->SetVisibility(Manual||!Environment.HasSky());
@@ -474,6 +476,7 @@ namespace
             Model->Face->MarkRenderStateDirty();if(Model->ShadedFace)Model->ShadedFace->MarkRenderStateDirty();Model->SpeechCamera.Initialize(Model->Face);
             Model->SyncShaded();Inspector->Synchronize(Model->Face);Shaded->Invalidate();Wire->Invalidate();
             if(CharacterAssembly)CharacterAssembly->Synchronize(Settings.ShadedLOD,Inspector->Settings.LOD);
+            ApplyPose();
         }
         void FrameCharacter()
         {
@@ -611,6 +614,7 @@ namespace
             AppliedHair=Appearance->HairPath;
             Inspector=MakeShared<FOdysseyFaceInspection>(Model->Face);
             PoseLibrary=MakeShared<FOdysseyFacePoseLibrary>(Model->SupportedControls);
+            if(!Previous.IsValid())PoseLibrary->LoadDefaultBlinks();
             FString SavedInspection;FOdysseyFaceInspectionSettings InspectionSettings;
             if(IFileManager::Get().FileSize(*InspectionSettingsPath())<=4096 && FFileHelper::LoadFileToString(SavedInspection,*InspectionSettingsPath()) && InspectionSettings.ApplyJson(SavedInspection))Inspector->Apply(InspectionSettings);
             FString SavedSettings;
@@ -683,6 +687,9 @@ namespace
                 Wire->Camera->SetLookAtLocation(Shaded->Camera->GetLookAtLocation());
             }
             if(Now-LastPoll<.9/Settings.TargetFPS) return; LastPoll=Now;
+            // FPreviewScene does not tick captures itself. Populate the manual
+            // skylight and process dirty captures from native lighting presets.
+            Model->Scene.UpdateCaptureContents();
             const FString LayoutCommand=FrameFile+TEXT(".layout.json");
             if(IFileManager::Get().FileExists(*LayoutCommand))
             {
@@ -737,7 +744,7 @@ namespace
                     }
                     if(!ApplyParts(Candidate.Parts))return;
                     if(Candidate.SkinPath!=Model->Appearance->SkinPath)Model->Appearance->SetSkin(Candidate.SkinPath);
-                    Model->Appearance->MaterialScalars=Candidate.MaterialScalars;Model->Appearance->MaterialColors=Candidate.MaterialColors;Model->Appearance->ApplyMaterialOverrides();
+                    Model->Appearance->DefaultBlinks=Candidate.DefaultBlinks;Model->Appearance->MaterialScalars=Candidate.MaterialScalars;Model->Appearance->MaterialColors=Candidate.MaterialColors;Model->Appearance->ApplyMaterialOverrides();
                     Model->Appearance->Dimensions=Candidate.Dimensions;Model->Appearance->HairPath=Candidate.HairPath;ApplyAppearance();
                 }
                 else Model->Appearance->Status=TEXT("Invalid appearance settings; preview unchanged.");
@@ -780,7 +787,7 @@ namespace
                 }
                 else Status=TEXT("Rejected malformed frame; holding previous pose.");
             }
-            if(FrameChanged||PoseLibrary->Active)ApplyPose();
+            if(FrameChanged||PoseLibrary->Active||(Model->Appearance->DefaultBlinks&&PoseLibrary->DefaultBlinkDuration>0))ApplyPose();
             const FString PoseCommand=FrameFile+TEXT(".pose.json");
             if(IFileManager::Get().FileExists(*PoseCommand))
             {
@@ -788,7 +795,7 @@ namespace
                 if(IFileManager::Get().FileSize(*PoseCommand)<=4096 && FFileHelper::LoadFileToString(Patch,*PoseCommand)
                     && FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Patch),Root)&&Root.IsValid()&&Root->TryGetStringField(TEXT("Action"),Action))
                 {
-                    double SeekSeconds=0,Weight=0;bool Flag=false;FString Mode;
+                    double SeekSeconds=0,Weight=0;bool Flag=false;FString Mode,Region;Root->TryGetStringField(TEXT("Region"),Region);
                     if(Action==TEXT("blend")&&Root->TryGetStringField(TEXT("Mode"),Mode))
                     {
                         if(Mode==TEXT("Blend"))PoseLibrary->BlendMode=EOdysseyFaceBlendMode::Blend;
@@ -800,6 +807,8 @@ namespace
                     else if(Action==TEXT("headEnabled")&&Root->TryGetBoolField(TEXT("Enabled"),Flag)){PoseLibrary->HeadEnabled=Flag;ApplyPose();}
                     else if(Action==TEXT("autoHead")&&Root->TryGetBoolField(TEXT("Enabled"),Flag))PoseLibrary->AutoHeadMotion=Flag;
                     else if(Action==TEXT("clearHead")){PoseLibrary->ClearHead();ApplyPose();}
+                    else if(Action==TEXT("clearRegion")&&PoseLibrary->Regions.Contains(Region)){PoseLibrary->ClearRegion(Region);ApplyPose();}
+                    else if(Action==TEXT("regionWeight")&&PoseLibrary->Regions.Contains(Region)&&Root->TryGetNumberField(TEXT("Value"),Weight)&&FMath::IsFinite(Weight)&&Weight>=0&&Weight<=1){PoseLibrary->Regions.FindChecked(Region).Weight=Weight;ApplyPose();}
                     else if(Action==TEXT("protection")&&Root->TryGetNumberField(TEXT("Value"),Weight)&&FMath::IsFinite(Weight)&&Weight>=0&&Weight<=1){PoseLibrary->SpeechProtection=Weight;ApplyPose();}
                     else if(Action==TEXT("play"))PoseLibrary->SetPlaying(true,Position);
                     else if(Action==TEXT("pause"))PoseLibrary->SetPlaying(false,Position);
@@ -812,9 +821,10 @@ namespace
                     else if(Action==TEXT("refresh"))PoseBrowser->Refresh();
                     else if((Action==TEXT("select")||Action==TEXT("selectHead"))&&Root->TryGetStringField(TEXT("Path"),Path))
                     {
+                        if(!Region.IsEmpty())for(auto Entry:PoseLibrary->Standard)if(Entry->Kind==TEXT("RegionGroup")&&Entry->Region==Region)PoseLibrary->Expand(*Entry);
                         TFunction<bool(const TArray<TSharedPtr<FOdysseyFacePoseEntry>>&)> Find;
                         Find=[&](const TArray<TSharedPtr<FOdysseyFacePoseEntry>>& Entries)
-                        {for(auto Entry:Entries){if(Entry->Path==Path&&(Action!=TEXT("selectHead")||Entry->Kind==TEXT("HeadMotion"))){if(PoseLibrary->Select(*Entry,Position))ApplyPose();return true;}if(Find(Entry->Children))return true;}return false;};
+                        {for(auto Entry:Entries){if(Entry->Path==Path&&Entry->Region==Region&&(Action!=TEXT("selectHead")||Entry->Kind==TEXT("HeadMotion"))){if(PoseLibrary->Select(*Entry,Position))ApplyPose();return true;}if(Find(Entry->Children))return true;}return false;};
                         if(!Find(PoseLibrary->Standard)&&!Find(PoseLibrary->Packs)&&!Find(PoseLibrary->Custom))PoseLibrary->Status=TEXT("Pose asset is not in the discovered library.");
                     }
                     else if(Action==TEXT("save")&&Root->TryGetStringField(TEXT("Name"),Name)){if(PoseLibrary->SaveCurrent(Name,PoseLibrary->LastEvaluated))PoseBrowser->Refresh();}
@@ -860,11 +870,16 @@ namespace
                 if(CharacterAssembly->Body())Reply->SetNumberField(TEXT("NeckJointError"),FVector::Distance(CharacterAssembly->Body()->GetBoneLocation(TEXT("neck_01")),Model->Face->GetBoneLocation(TEXT("neck_01"))));
                 Reply->SetStringField(TEXT("Mesh"),Model->AssetPath); Reply->SetBoolField(TEXT("Rigged"),Model->Rigged); Reply->SetBoolField(TEXT("HairReady"),Model->Appearance->HairReady()); Reply->SetBoolField(TEXT("ReadyForPlayback"),Model->SpeechReady && (Model->Appearance->HairPath.IsEmpty() || Model->Appearance->HairReady())); Reply->SetBoolField(TEXT("MappedSpeech"),Model->Driver->Mapped); Reply->SetNumberField(TEXT("MappedBones"),Model->Driver->MappedBones); Reply->SetStringField(TEXT("SpeechDriver"),Model->Driver->Status); Reply->SetStringField(TEXT("Appearance"),Model->Appearance->ToJson()); Reply->SetStringField(TEXT("AppearanceStatus"),Model->Appearance->Status); Reply->SetNumberField(TEXT("Bones"),Model->Face ? Model->Face->GetNumBones() : 0);
                 Reply->SetStringField(TEXT("SceneSettings"),Settings.ToJson());Reply->SetStringField(TEXT("LightingPreset"),SelectedLighting);Reply->SetStringField(TEXT("LightingStatus"),SceneStatus);Reply->SetStringField(TEXT("KeyLight"),Environment.KeyDescription());Reply->SetNumberField(TEXT("ActualKeyIntensity"),Environment.KeyIntensity());
+                Reply->SetBoolField(TEXT("AmbientSourceReady"),Model->Scene.SkyLight&&Model->Scene.SkyLight->Cubemap!=nullptr);
                 Reply->SetNumberField(TEXT("SpeechProtection"),PoseLibrary->SpeechProtection);Reply->SetBoolField(TEXT("ProtectSpeech"),PoseLibrary->ProtectSpeech);
                 Reply->SetNumberField(TEXT("ShadedLOD"),Settings.ShadedLOD);Reply->SetNumberField(TEXT("ShadedFPS"),Shaded->Camera->FPS);Reply->SetNumberField(TEXT("InspectionFPS"),Wire->Camera->FPS);Reply->SetNumberField(TEXT("ProcessMemoryBytes"),static_cast<double>(ProcessBytes));Reply->SetStringField(TEXT("GPU"),GRHIAdapterName);Reply->SetStringField(TEXT("Environment"),Environment.Active);
                 Reply->SetStringField(TEXT("SpeechBlend"),SpeechBlend->ToJson());Reply->SetBoolField(TEXT("SpeechTransitionAvailable"),SpeechFrame.Transition.Valid);
                 Reply->SetStringField(TEXT("InspectionSettings"),Inspector->Settings.ToJson());
+                auto RegionalStatus=MakeShared<FJsonObject>();
+                for(const auto& Pair:PoseLibrary->Regions){auto Layer=MakeShared<FJsonObject>();Layer->SetStringField(TEXT("Name"),Pair.Value.Name);Layer->SetStringField(TEXT("Path"),Pair.Value.Path);Layer->SetNumberField(TEXT("Weight"),Pair.Value.Weight);Layer->SetNumberField(TEXT("Duration"),Pair.Value.Duration);RegionalStatus->SetObjectField(Pair.Key,Layer);}
+                Reply->SetObjectField(TEXT("RegionLoops"),RegionalStatus);
                 Reply->SetStringField(TEXT("Pose"),PoseLibrary->Status);Reply->SetStringField(TEXT("PoseName"),PoseLibrary->ActiveName);Reply->SetNumberField(TEXT("PoseTime"),PoseLibrary->PoseTime);
+                Reply->SetBoolField(TEXT("DefaultBlinks"),Model->Appearance->DefaultBlinks);Reply->SetNumberField(TEXT("BlinkL"),PoseLibrary->LastEvaluated.FindRef(TEXT("CTRL_expressions_eyeBlinkL")));Reply->SetNumberField(TEXT("BlinkR"),PoseLibrary->LastEvaluated.FindRef(TEXT("CTRL_expressions_eyeBlinkR")));
                 Reply->SetStringField(TEXT("PoseBlendMode"),PoseLibrary->BlendMode==EOdysseyFaceBlendMode::Add?TEXT("Add"):PoseLibrary->BlendMode==EOdysseyFaceBlendMode::Multiply?TEXT("Multiply"):TEXT("Blend"));Reply->SetNumberField(TEXT("PoseWeight"),PoseLibrary->Intensity);
                 Reply->SetNumberField(TEXT("PoseDuration"),PoseLibrary->Duration);Reply->SetBoolField(TEXT("PosePlaying"),PoseLibrary->Playing);Reply->SetBoolField(TEXT("PoseFollowSpeech"),PoseLibrary->FollowSpeech);
                 Reply->SetStringField(TEXT("HeadMotion"),PoseLibrary->HeadMotion.Name);Reply->SetStringField(TEXT("HeadMotionPath"),PoseLibrary->HeadMotion.Path);

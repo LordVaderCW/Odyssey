@@ -15,6 +15,7 @@
 #include "ChaosOutfitAsset/CollectionOutfitFacade.h"
 #include "Dataflow/DataflowObject.h"
 #include "AssetRegistry/AssetRegistryModule.h"
+#include "AssetRegistry/AssetData.h"
 #include "AssetCompilingManager.h"
 #include "RenderingThread.h"
 #include "Dom/JsonObject.h"

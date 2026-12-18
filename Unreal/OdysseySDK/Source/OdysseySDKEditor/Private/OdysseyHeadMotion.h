@@ -2,7 +2,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "UObject/StrongObjectPtr.h"
-class UAnimSequence;
+#include "Animation/AnimSequence.h"
 
 /** Reference-relative rotation and bone-local translation in source bone-length units. */
 struct FOdysseyHeadMotionDelta

@@ -21,11 +21,13 @@ void SOdysseyFacePoseBrowser::Refresh()
     Model->Refresh(Filter);
     for(auto Tree:Trees)Tree->RequestTreeRefresh();
     for(int32 I=0;I<Trees.Num();++I)
-    {auto* Roots=I==0?&Model->Standard:I==1?&Model->Packs:&Model->Custom;for(auto Entry:*Roots)Trees[I]->SetItemExpansion(Entry,!Filter.IsEmpty()||Entry->Label==TEXT("Head motion loops"));}
+    {auto* Roots=I==0?&Model->Standard:I==1?&Model->Packs:&Model->Custom;for(auto Entry:*Roots)Trees[I]->SetItemExpansion(Entry,!Filter.IsEmpty());}
 }
 void SOdysseyFacePoseBrowser::Select(FEntry Entry,ESelectInfo::Type)
 {
     if(!Entry)return;
+    if(Entry->Kind==TEXT("RegionGroup"))
+    {Model->Expand(*Entry);for(auto Tree:Trees){Tree->RequestTreeRefresh();Tree->SetItemExpansion(Entry,true);}return;}
     if(Entry->Kind==TEXT("PoseAsset")&&Entry->PoseIndex==INDEX_NONE)
     {Model->Expand(*Entry);for(auto Tree:Trees){Tree->RequestTreeRefresh();Tree->SetItemExpansion(Entry,true);}}
     if(Model->Select(*Entry,Seconds()))OnChanged.ExecuteIfBound();
@@ -41,6 +43,7 @@ TSharedRef<SWidget> SOdysseyFacePoseBrowser::Tree(const TCHAR* Label,TArray<FEnt
             .OnGenerateRow_Lambda([](FEntry Entry,const TSharedRef<STableViewBase>& Owner)
             {return SNew(STableRow<FEntry>,Owner).ToolTipText(FText::FromString(Entry->Path))[SNew(STextBlock).Text(FText::FromString(Entry->Label))];})
             .OnGetChildren_Lambda([](FEntry Entry,TArray<FEntry>& Children){Children=Entry->Children;})
+            .OnExpansionChanged_Lambda([this](FEntry Entry,bool Expanded){if(Expanded&&Entry->Kind==TEXT("RegionGroup")){Model->Expand(*Entry);for(auto Tree:Trees)Tree->RequestTreeRefresh();}})
             .OnSelectionChanged(this,&SOdysseyFacePoseBrowser::Select)];
     Trees.Add(View);return Widget;
 }
@@ -72,7 +75,17 @@ void SOdysseyFacePoseBrowser::Construct(const FArguments&,TSharedRef<FOdysseyFac
 
 TSharedRef<SWidget> SOdysseyFacePoseBrowser::EditingControls()
 {
+    auto Regional=SNew(SVerticalBox);
+    for(const TCHAR* Name:{TEXT("Eyes"),TEXT("Eyebrows"),TEXT("Eyelids"),TEXT("Ears")})
+    {
+        const FString Region(Name);
+        Regional->AddSlot().AutoHeight().Padding(0,2)[SNew(SHorizontalBox)
+            +SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[SNew(STextBlock).AutoWrapText(true).Text_Lambda([this,Region]{const auto& Layer=Model->Regions.FindChecked(Region);return FText::FromString(Region+TEXT(": ")+(Layer.Name.IsEmpty()?TEXT("None"):Layer.Name));})]
+            +SHorizontalBox::Slot().AutoWidth()[SNew(SButton).Text(FText::FromString(TEXT("Clear"))).IsEnabled_Lambda([this,Region]{return Model->Regions.FindChecked(Region).Duration>0;})
+                .OnClicked_Lambda([this,Region]{Model->ClearRegion(Region);OnChanged.ExecuteIfBound();return FReply::Handled();})]];
+    }
     return SNew(SVerticalBox)
+        +SVerticalBox::Slot().AutoHeight()[Regional]
         +SVerticalBox::Slot().AutoHeight().Padding(4)[SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]{return FText::FromString(Model->Status);})]
         +SVerticalBox::Slot().AutoHeight().Padding(4)[SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]{return FText::FromString(TEXT("Head: ")+Model->HeadMotion.Status);})]
         +SVerticalBox::Slot().AutoHeight()[SNew(SCheckBox).IsChecked_Lambda([this]{return Model->HeadEnabled?ECheckBoxState::Checked:ECheckBoxState::Unchecked;})
@@ -100,11 +113,22 @@ TSharedRef<SWidget> SOdysseyFacePoseBrowser::EditingControls()
 
 TSharedRef<SWidget> SOdysseyFacePoseBrowser::BlendingControls()
 {
+    auto Regional=SNew(SVerticalBox);
+    for(const TCHAR* Name:{TEXT("Eyes"),TEXT("Eyebrows"),TEXT("Eyelids"),TEXT("Ears")})
+    {
+        const FString Region(Name);
+        Regional->AddSlot().AutoHeight()[SNew(SHorizontalBox)
+            +SHorizontalBox::Slot().VAlign(VAlign_Center)[SNew(STextBlock).Text(FText::FromString(Region+TEXT(" loop weight")))]
+            +SHorizontalBox::Slot().AutoWidth()[SNew(SBox).WidthOverride(90)[SNew(SSpinBox<float>).MinValue(0).MaxValue(1).Delta(.05f)
+                .Value_Lambda([this,Region]{return Model->Regions.FindChecked(Region).Weight;})
+                .OnValueChanged_Lambda([this,Region](float Value){if(FMath::IsFinite(Value)){Model->Regions.FindChecked(Region).Weight=FMath::Clamp(Value,0.f,1.f);OnChanged.ExecuteIfBound();}})]]];
+    }
     auto Weight=[this](const TCHAR* Label,float FOdysseyFacePoseLibrary::*Member){return SNew(SHorizontalBox)
         +SHorizontalBox::Slot().VAlign(VAlign_Center)[SNew(STextBlock).Text(FText::FromString(Label))]
         +SHorizontalBox::Slot().AutoWidth()[SNew(SBox).WidthOverride(90)[SNew(SSpinBox<float>).MinValue(0).MaxValue(1).Delta(.05f)
             .Value_Lambda([this,Member]{return Model.Get()->*Member;}).OnValueChanged_Lambda([this,Member](float V){if(FMath::IsFinite(V)){Model.Get()->*Member=FMath::Clamp(V,0.f,1.f);OnChanged.ExecuteIfBound();}})]];};
     return SNew(SVerticalBox)
+        +SVerticalBox::Slot().AutoHeight()[Regional]
         +SVerticalBox::Slot().AutoHeight()[Weight(TEXT("Head motion weight"),&FOdysseyFacePoseLibrary::HeadWeight)]
         +SVerticalBox::Slot().AutoHeight()[SNew(SHorizontalBox)
             +SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[SNew(STextBlock).Text(FText::FromString(TEXT("Facial expression weight")))]

@@ -1,6 +1,7 @@
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 #include "CoreMinimal.h"
+#include "UObject/WeakObjectPtr.h"
 #include "OdysseyFaceSceneSettings.h"
 class FPreviewScene;
 class ULevelStreamingDynamic;
@@ -22,6 +23,8 @@ class FOdysseyFaceEnvironment
     TMap<TWeakObjectPtr<USkyLightComponent>,float> OriginalSkies;
     void Inspect(const FString& Name);
 public:
+    /** Give the manual/fallback skylight an actual neutral light source. */
+    static bool PrepareAmbient(FPreviewScene& Scene);
     FString Active=TEXT("Manual");
     bool Apply(FPreviewScene& Scene,const FString& Name,bool Background);
     bool Select(FPreviewScene& Scene,FOdysseyFaceSceneSettings& Settings);

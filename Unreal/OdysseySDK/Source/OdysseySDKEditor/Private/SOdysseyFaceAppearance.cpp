@@ -4,6 +4,7 @@
 #include "Widgets/Input/SComboBox.h"
 #include "Widgets/Input/SSpinBox.h"
 #include "Widgets/Input/SButton.h"
+#include "Widgets/Input/SCheckBox.h"
 #include "Widgets/Colors/SColorPicker.h"
 #include "Widgets/Colors/SColorBlock.h"
 #include "Widgets/Text/STextBlock.h"
@@ -24,6 +25,11 @@
 TSharedRef<SWidget> SOdysseyFaceAppearance::MaterialControls(TSharedRef<FOdysseyFaceAppearance> Model,bool Skin,FSimpleDelegate Changed,FSimpleDelegate Save)
 {
     auto Layout=SNew(SVerticalBox);
+    if(!Skin)Layout->AddSlot().AutoHeight().Padding(4)[SNew(SCheckBox)
+        .IsChecked_Lambda([Model]{return Model->DefaultBlinks?ECheckBoxState::Checked:ECheckBoxState::Unchecked;})
+        .OnCheckStateChanged_Lambda([Model,Changed](ECheckBoxState State){Model->DefaultBlinks=State==ECheckBoxState::Checked;Changed.ExecuteIfBound();})
+        .ToolTipText(FText::FromString(TEXT("Play the installed MetaHuman idle blinks automatically. Animated presets retain their own blink timing; manual blinks stay intact. Disable to inspect a fixed expression.")))
+        [SNew(STextBlock).Text(FText::FromString(TEXT("Automatic preset blinks")))]];
     Layout->AddSlot().AutoHeight().Padding(4)[SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(Skin?TEXT("Adjust compatible face and body skin materials."):TEXT("Adjust both eyes. Unsupported controls are disabled for the selected model.")))];
     for(const auto& Parameter:FOdysseyFaceAppearance::MaterialParameters())if(Parameter.Skin==Skin)
     {

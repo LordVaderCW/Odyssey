@@ -1,6 +1,7 @@
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 #include "CoreMinimal.h"
+#include "UObject/WeakObjectPtr.h"
 #include "UObject/StrongObjectPtr.h"
 #include "OdysseyCharacterAssembly.h"
 class UMetaHumanCharacter;
@@ -30,6 +31,7 @@ class FOdysseyFaceAppearance
 {
 public:
     FString HeadPath, HairPath, SkinPath, Status;
+    bool DefaultBlinks=true;
     FVector Dimensions=FVector::OneVector;
     TStrongObjectPtr<UMetaHumanCharacter> Character;
     TStrongObjectPtr<USkeletalMesh> Head;

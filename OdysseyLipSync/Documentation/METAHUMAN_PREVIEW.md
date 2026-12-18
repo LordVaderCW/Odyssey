@@ -41,6 +41,35 @@ eye-white tint, vein intensity and coverage. It applies to both eyes. Skin inclu
 tint, hue, saturation and roughness across compatible head/body skin materials.
 Controls unsupported by an imported model's shader are disabled.
 
+Eyes also exposes the native eye-shell shadow strength, upper-shadow coverage and
+hardness. These adjust the occlusion material independently of light yaw/elevation;
+physical brow shadows still depend on the light angle. Reset to preset restores the
+original occlusion values, and Save appearance retains custom values.
+Manual lighting uses a neutral cubemap for its ambient skylight. The preview
+updates sky/reflection captures, so Ambient light provides actual fill as the key
+light yaw and elevation change; zero still disables that fill. Native lighting
+presets retain their own skylights.
+
+**Automatic preset blinks** is enabled by default under Eyes. It uses the blink
+curves from Unreal's installed MetaHuman idle animation beneath presets that lack
+closing blink keys. Selected animated clips retain their own blink timing, and
+manual desktop blinks remain intact. Blink closure takes precedence over eye
+widening and is independent of expression blend weight. Pause, scrub and Follow
+speech use the active layer's clock; without an active layer the native idle blinks
+continue. Disable the checkbox when inspecting a fixed expression. Save appearance
+retains this preference; the dialogue animation and exports are unchanged.
+
+The pose browser includes independently collapsible **Eyes**, **Eyebrows**,
+**Eyelids** and **Ears** groups. They discover animated regional curves in installed
+MetaHuman loops and compatible packs on expansion. A group reports when no animated
+curves are available. Eyes controls gaze; Eyelids controls blinking, widening and
+other eyelid controls. Each selection affects only its region and can run alongside
+the expression, head motion and other regional loops without changing mouth speech.
+Their weights are in Blends, and each has a Clear button in Layer weights and
+expressions. They share the preview transport, pause, seek, loop, interpolation and
+Follow speech controls. An explicit eyelid loop crossfades the automatic blink source
+using its own weight. Clear pose audition removes all selected regional layers.
+
 **Reset to preset** restores that group's original material values. **Save
 appearance** stores overrides with the current head/body/hair setup in
 `Saved/Config/OdysseyFaceAppearance.json`. Changes carry across compatible model

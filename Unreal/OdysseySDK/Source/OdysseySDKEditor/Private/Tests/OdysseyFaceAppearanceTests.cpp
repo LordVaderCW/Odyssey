@@ -78,6 +78,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAppearancePreferencesTest,"Odyssey.LipS
 bool FOdysseyAppearancePreferencesTest::RunTest(const FString&)
 {
     FOdysseyFaceAppearance Settings(TEXT("/MetaHumanCharacter/Face/SKM_Face.SKM_Face"));
+    TestTrue(TEXT("Preset blinks enabled by default"),Settings.DefaultBlinks);
+    TestTrue(TEXT("Blink setting can be saved"),Settings.ApplyJson(TEXT("{\"DefaultBlinks\":false}")));
+    TestFalse(TEXT("Reject invalid blink toggle"),Settings.ApplyJson(TEXT("{\"DefaultBlinks\":\"yes\"}")));
     TestTrue(TEXT("Accept valid bounded dimensions"),Settings.ApplyJson(TEXT("{\"Width\":1.25,\"Depth\":0.75,\"Height\":1.1}")));
     TestTrue(TEXT("Read eye and skin overrides"),Settings.ApplyJson(TEXT("{\"MaterialScalars\":{\"Sclera Irritation Veins Opacity\":0.6,\"Basecolor Global Hue Post-Bake\":0.2},\"MaterialColors\":{\"Iris Color Multiply\":[0.1,0.3,0.8]}}")));
     const FString Before=Settings.ToJson();

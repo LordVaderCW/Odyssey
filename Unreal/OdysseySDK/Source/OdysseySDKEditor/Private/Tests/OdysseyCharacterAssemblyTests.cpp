@@ -1,5 +1,6 @@
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 #include "Misc/AutomationTest.h"
+#include "UObject/Package.h"
 #include "../OdysseyCharacterAssembly.h"
 #include "../OdysseyFaceAppearance.h"
 #include "../OdysseyFaceDriver.h"

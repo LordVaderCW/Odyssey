@@ -368,6 +368,7 @@ bool FOdysseyFaceAppearance::ApplyJson(const FString& Json)
     for(int32 I=0;I<3;++I)if(Root->HasField(Axes[I]))
         if(!Root->TryGetNumberField(Axes[I],Scale[I]) || !FMath::IsFinite(Scale[I]) || Scale[I]<.75 || Scale[I]>1.25)return false;
     auto NextParts=Parts;if(!NextParts.Read(*Root))return false;
+    bool NextBlinks=DefaultBlinks;if(Root->HasField(TEXT("DefaultBlinks"))&&(!Root->HasTypedField<EJson::Boolean>(TEXT("DefaultBlinks"))||!Root->TryGetBoolField(TEXT("DefaultBlinks"),NextBlinks)))return false;
     auto Scalars=MaterialScalars;auto Colors=MaterialColors;
     for(bool Color:{false,true})
     {
@@ -389,11 +390,12 @@ bool FOdysseyFaceAppearance::ApplyJson(const FString& Json)
             else {double Value=0;if(!Pair.Value->TryGetNumber(Value)||!FMath::IsFinite(Value)||Value<Parameter->Min||Value>Parameter->Max)return false;Scalars.Add(*Pair.Key,Value);}
         }
     }
-    HeadPath=NewHead;HairPath=NewHair;SkinPath=NewSkin;Dimensions=Scale;Parts=MoveTemp(NextParts);MaterialScalars=MoveTemp(Scalars);MaterialColors=MoveTemp(Colors);return true;
+    HeadPath=NewHead;HairPath=NewHair;SkinPath=NewSkin;Dimensions=Scale;Parts=MoveTemp(NextParts);DefaultBlinks=NextBlinks;MaterialScalars=MoveTemp(Scalars);MaterialColors=MoveTemp(Colors);return true;
 }
 FString FOdysseyFaceAppearance::ToJson() const
 {
     auto Root=MakeShared<FJsonObject>();Root->SetNumberField(TEXT("Version"),1);
+    Root->SetBoolField(TEXT("DefaultBlinks"),DefaultBlinks);
     Root->SetStringField(TEXT("Head"),HeadPath);Root->SetStringField(TEXT("Hair"),HairPath);Root->SetStringField(TEXT("Skin"),SkinPath);
     Root->SetNumberField(TEXT("Width"),Dimensions.X);Root->SetNumberField(TEXT("Depth"),Dimensions.Y);Root->SetNumberField(TEXT("Height"),Dimensions.Z);
     Parts.Write(*Root);
