@@ -64,7 +64,6 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "SDK Documentation", "SDK Do
 		Documentation\guides\index.md = Documentation\guides\index.md
 		Documentation\guides\legacy-attribution.md = Documentation\guides\legacy-attribution.md
 		LICENSE = LICENSE
-		Documentation\guides\license-text.md = Documentation\guides\license-text.md
 		Documentation\guides\licensing.md = Documentation\guides\licensing.md
 		Documentation\guides\maps.md = Documentation\guides\maps.md
 		Documentation\guides\media.md = Documentation\guides\media.md

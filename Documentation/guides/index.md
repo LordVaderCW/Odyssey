@@ -30,5 +30,5 @@ by your application. API signatures and source links are available in the
 - [Using the pre-generated documentation](documentation.md)
 - [Licensing and attribution](licensing.md)
 - [Historical attribution evidence](legacy-attribution.md)
-- [GNU GPL version 3 licence text](license-text.md)
+- [GNU GPL version 3 licence text](../../LICENSE)
 - [Third-party notices and missing provenance](../../THIRD-PARTY-NOTICES.md)
