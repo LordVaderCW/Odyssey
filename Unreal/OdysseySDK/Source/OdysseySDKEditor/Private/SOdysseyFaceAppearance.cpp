@@ -4,6 +4,8 @@
 #include "Widgets/Input/SComboBox.h"
 #include "Widgets/Input/SSpinBox.h"
 #include "Widgets/Input/SButton.h"
+#include "Widgets/Colors/SColorPicker.h"
+#include "Widgets/Colors/SColorBlock.h"
 #include "Widgets/Text/STextBlock.h"
 #include "Widgets/SBoxPanel.h"
 #include "Misc/PackageName.h"
@@ -18,6 +20,38 @@
 #include "ObjectTools.h"
 #include "Slate/DeferredCleanupSlateBrush.h"
 #include "Widgets/Images/SImage.h"
+
+TSharedRef<SWidget> SOdysseyFaceAppearance::MaterialControls(TSharedRef<FOdysseyFaceAppearance> Model,bool Skin,FSimpleDelegate Changed,FSimpleDelegate Save)
+{
+    auto Layout=SNew(SVerticalBox);
+    Layout->AddSlot().AutoHeight().Padding(4)[SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(Skin?TEXT("Adjust compatible face and body skin materials."):TEXT("Adjust both eyes. Unsupported controls are disabled for the selected model.")))];
+    for(const auto& Parameter:FOdysseyFaceAppearance::MaterialParameters())if(Parameter.Skin==Skin)
+    {
+        if(Parameter.Color)
+        {
+            Layout->AddSlot().AutoHeight().Padding(4,2)[SNew(SButton).IsEnabled_Lambda([Model,Parameter]{return Model->SupportsMaterialParameter(Parameter);})
+                .OnClicked_Lambda([Model,Parameter,Changed]
+                {
+                    FColorPickerArgs Args;Args.bUseAlpha=false;Args.bClampValue=true;Args.InitialColor=Model->MaterialColor(Parameter);
+                    auto Set=[Model,Parameter,Changed](FLinearColor Color){Model->MaterialColors.Add(Parameter.Name,Color.GetClamped());Model->ApplyMaterialOverrides();Changed.ExecuteIfBound();};
+                    Args.OnColorCommitted=FOnLinearColorValueChanged::CreateLambda(Set);Args.OnColorPickerCancelled=FOnColorPickerCancelled::CreateLambda(Set);
+                    OpenColorPicker(Args);return FReply::Handled();
+                })[SNew(SHorizontalBox)
+                    +SHorizontalBox::Slot().AutoWidth().Padding(4)[SNew(SColorBlock).Size(FVector2D(28,16)).Color_Lambda([Model,Parameter]{return Model->MaterialColor(Parameter);})]
+                    +SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[SNew(STextBlock).Text(FText::FromString(Parameter.Label))]]];
+        }
+        else Layout->AddSlot().AutoHeight().Padding(4,2)[SNew(SHorizontalBox)
+            +SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[SNew(STextBlock).Text(FText::FromString(Parameter.Label))]
+            +SHorizontalBox::Slot().FillWidth(.7f)[SNew(SSpinBox<float>).MinValue(Parameter.Min).MaxValue(Parameter.Max).Delta(.01f)
+                .IsEnabled_Lambda([Model,Parameter]{return Model->SupportsMaterialParameter(Parameter);})
+                .Value_Lambda([Model,Parameter]{return Model->MaterialScalar(Parameter);})
+                .OnValueChanged_Lambda([Model,Parameter,Changed](float Value){Model->MaterialScalars.Add(Parameter.Name,FMath::Clamp(Value,Parameter.Min,Parameter.Max));Model->ApplyMaterialOverrides();Changed.ExecuteIfBound();})]];
+    }
+    Layout->AddSlot().AutoHeight().Padding(4)[SNew(SHorizontalBox)
+        +SHorizontalBox::Slot()[SNew(SButton).Text(FText::FromString(TEXT("Reset to preset"))).OnClicked_Lambda([Model,Skin,Changed]{Model->ResetMaterialOverrides(Skin);Changed.ExecuteIfBound();return FReply::Handled();})]
+        +SHorizontalBox::Slot().Padding(4,0,0,0)[SNew(SButton).Text(FText::FromString(TEXT("Save appearance"))).OnClicked_Lambda([Save]{Save.ExecuteIfBound();return FReply::Handled();})]];
+    return Layout;
+}
 #include "Widgets/Layout/SBox.h"
 namespace
 {
@@ -90,10 +124,6 @@ void SOdysseyFaceAppearance::Construct(const FArguments&,TSharedRef<FOdysseyFace
                 .Value_Lambda([Model,Axis]{return static_cast<float>(Model->Dimensions[Axis]*100);})
                 .OnValueChanged_Lambda([Model,Axis,Changed](float Value){Model->Dimensions[Axis]=FMath::Clamp(Value,75.f,125.f)/100.;Changed.ExecuteIfBound();})]];
     Layout->AddSlot().AutoHeight().Padding(4)[SNew(SButton).Text(FText::FromString(TEXT("Reset proportions"))).OnClicked_Lambda([Model,Changed]{Model->Dimensions=FVector::OneVector;Changed.ExecuteIfBound();return FReply::Handled();})];
-    Layout->AddSlot().AutoHeight().Padding(4)[SNew(SButton).Text(FText::FromString(TEXT("Generate facial rig (Epic service)")))
-        .IsEnabled_Lambda([Model]{return !Model->HasRig()&&!Model->Rigging();})
-        .ToolTipText(FText::FromString(TEXT("Sends this preset's geometry to Epic's MetaHuman rigging service. Requires Epic sign-in. Adds character-specific RigLogic and corrective shapes; compatible joints already support mapped speech.")))
-        .OnClicked_Lambda([Model]{Model->RequestRig();return FReply::Handled();})];
     Layout->AddSlot().AutoHeight().Padding(4)[SNew(STextBlock).AutoWrapText(true).Text_Lambda([Model]{return FText::FromString(Model->Status);})];
     ChildSlot[Layout];
 }

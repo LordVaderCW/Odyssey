@@ -11,6 +11,8 @@
 #include "../OdysseyFaceInspection.h"
 #include "Animation/DebugSkelMeshComponent.h"
 #include "DNAAsset.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInstanceConstant.h"
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAppearanceAssetsTest,"Odyssey.LipSync.AppearanceAssets",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FOdysseyAppearanceAssetsTest::RunTest(const FString&)
 {
@@ -26,6 +28,42 @@ bool FOdysseyAppearanceAssetsTest::RunTest(const FString&)
     TestTrue(TEXT("Native preset mesh generated"),Preview.Head.IsValid());
     TestFalse(TEXT("Unrigged preset cannot claim speech support"),Preview.HasRig());
     TestTrue(TEXT("Switch native skin preset"),Preview.SetSkin(TEXT("/MetaHumanCharacter/Optional/Presets/Aoi.Aoi")));
+    for(const auto& Parameter:FOdysseyFaceAppearance::MaterialParameters())
+    {
+        TestTrue(FString(TEXT("Native material supports "))+Parameter.Label,Preview.SupportsMaterialParameter(Parameter));
+        if(Parameter.Color)
+        {
+            const FLinearColor Before=Preview.MaterialColor(Parameter);const FLinearColor Tint(.2f,.6f,.8f);
+            Preview.MaterialColors.Add(Parameter.Name,Tint);Preview.ApplyMaterialOverrides();
+            bool Applied=false;
+            for(const auto& Slot:Preview.Head->GetMaterials())if(auto* Material=Slot.MaterialInterface.Get())
+            {
+                bool Baked=false;FGuid Guid;
+                const TCHAR* Active=Parameter.Skin&&Parameter.Alternate&&Material->GetStaticSwitchParameterValue(FMaterialParameterInfo(TEXT("Use Baked Material")),Baked,Guid)&&!Baked?Parameter.Alternate:Parameter.Name;
+                FLinearColor Actual;
+                if(Material->GetVectorParameterValue(FMaterialParameterInfo(Active),Actual))
+                {TestTrue(TEXT("Tint reaches active shader parameter"),Actual.Equals(Tint));Applied=true;}
+            }
+            TestTrue(TEXT("At least one material receives tint"),Applied);
+            Preview.ResetMaterialOverrides(Parameter.Skin);TestTrue(TEXT("Tint resets to preset"),Preview.MaterialColor(Parameter).Equals(Before));
+        }
+        else
+        {
+            const float Before=Preview.MaterialScalar(Parameter),Value=FMath::Lerp(Parameter.Min,Parameter.Max,.37f);
+            Preview.MaterialScalars.Add(Parameter.Name,Value);Preview.ApplyMaterialOverrides();
+            bool Applied=false;
+            for(const auto& Slot:Preview.Head->GetMaterials())if(auto* Material=Slot.MaterialInterface.Get())
+            {
+                float Actual=0;
+                bool Baked=false;FGuid Guid;
+                const TCHAR* Active=Parameter.Skin&&Parameter.Alternate&&Material->GetStaticSwitchParameterValue(FMaterialParameterInfo(TEXT("Use Baked Material")),Baked,Guid)&&!Baked?Parameter.Alternate:Parameter.Name;
+                if(Material->GetScalarParameterValue(FMaterialParameterInfo(Active),Actual))
+                {TestTrue(TEXT("Real material receives slider value"),FMath::IsNearlyEqual(Actual,Value));Applied=true;}
+            }
+            TestTrue(TEXT("At least one material updated"),Applied);
+            Preview.ResetMaterialOverrides(Parameter.Skin);TestTrue(TEXT("Slider resets to preset"),FMath::IsNearlyEqual(Preview.MaterialScalar(Parameter),Before));
+        }
+    }
     TestTrue(TEXT("Installed face presets discovered"),FOdysseyFaceAppearance::Discover(false).Num()>0);
     TestTrue(TEXT("Installed hair bindings discovered"),FOdysseyFaceAppearance::Discover(true).Num()>0);
     FPreviewScene Scene(FPreviewScene::ConstructionValues().SetCreatePhysicsScene(false));
@@ -41,6 +79,7 @@ bool FOdysseyAppearancePreferencesTest::RunTest(const FString&)
 {
     FOdysseyFaceAppearance Settings(TEXT("/MetaHumanCharacter/Face/SKM_Face.SKM_Face"));
     TestTrue(TEXT("Accept valid bounded dimensions"),Settings.ApplyJson(TEXT("{\"Width\":1.25,\"Depth\":0.75,\"Height\":1.1}")));
+    TestTrue(TEXT("Read eye and skin overrides"),Settings.ApplyJson(TEXT("{\"MaterialScalars\":{\"Sclera Irritation Veins Opacity\":0.6,\"Basecolor Global Hue Post-Bake\":0.2},\"MaterialColors\":{\"Iris Color Multiply\":[0.1,0.3,0.8]}}")));
     const FString Before=Settings.ToJson();
     for(const TCHAR* Invalid:{TEXT("{\"Width\":1.26}"),TEXT("{\"Width\":0.74}"),TEXT("{\"Height\":\"NaN\"}"),TEXT("{\"Head\":\"C:/file.uasset\"}"),TEXT("{\"Hair\":\"invalid\"}"),TEXT("{\"Version\":2}"),TEXT("{broken")})
     {
@@ -48,8 +87,53 @@ bool FOdysseyAppearancePreferencesTest::RunTest(const FString&)
         TestEqual(TEXT("Keep prior appearance"),Settings.ToJson(),Before);
     }
     FOdysseyFaceAppearance RoundTrip(TEXT("/Test/Test.Test"));
+    TestFalse(TEXT("Reject unsupported material key"),Settings.ApplyJson(TEXT("{\"MaterialScalars\":{\"Unknown\":1}}")));
+    TestFalse(TEXT("Reject unbounded material value"),Settings.ApplyJson(TEXT("{\"MaterialScalars\":{\"Iris Primary Color Hue\":2}}")));
+    TestFalse(TEXT("Reject malformed colour"),Settings.ApplyJson(TEXT("{\"MaterialColors\":{\"Iris Color Multiply\":[1,0]}}")));
+    TestEqual(TEXT("Invalid material patch is atomic"),Settings.ToJson(),Before);
     TestTrue(TEXT("Read saved preferences"),RoundTrip.ApplyJson(Before));
     TestEqual(TEXT("Round trip appearance"),RoundTrip.ToJson(),Before);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseySkinMaterialBranchTest,"Odyssey.LipSync.SkinMaterialBranch",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FOdysseySkinMaterialBranchTest::RunTest(const FString&)
+{
+    // Both parameter sets are visible to GetParameterValue; only one renders.
+    // Exercise head and body slots, with live and assembled/baked skin materials.
+    auto* Native=LoadObject<UMaterialInterface>(nullptr,TEXT("/MetaHumanCharacter/Materials/MI_Skin_Head_UI_LOD0.MI_Skin_Head_UI_LOD0"));
+    if(!TestNotNull(TEXT("Native skin material"),Native))return false;
+    for(bool ExpectedBaked:{false,true})
+    {
+        TStrongObjectPtr<UMaterialInstanceConstant> Source(NewObject<UMaterialInstanceConstant>());
+        Source->SetParentEditorOnly(Native);
+        Source->SetStaticSwitchParameterValueEditorOnly(FMaterialParameterInfo(TEXT("Use Baked Material")),ExpectedBaked);
+        bool Baked=false;FGuid Guid;
+        TestTrue(TEXT("Native skin declares its rendering branch"),Source->GetStaticSwitchParameterValue(FMaterialParameterInfo(TEXT("Use Baked Material")),Baked,Guid));
+        TestEqual(TEXT("Exercise live and baked permutations"),Baked,ExpectedBaked);
+        FOdysseyFaceAppearance Preview(TEXT("/Test/Test.Test"));
+        Preview.Head.Reset(NewObject<USkeletalMesh>());Preview.Body.Reset(NewObject<USkeletalMesh>());
+        for(auto* Mesh:{Preview.Head.Get(),Preview.Body.Get()})Mesh->GetMaterials().Add(FSkeletalMaterial(Source.Get()));
+        for(const auto& Parameter:FOdysseyFaceAppearance::MaterialParameters())if(Parameter.Skin&&Parameter.Alternate)
+        {
+            const FName Active=Baked?Parameter.Name:Parameter.Alternate;
+            const FName Inactive=Baked?Parameter.Alternate:Parameter.Name;
+            float Scalar=0,InactiveScalar=0;FLinearColor Color=FLinearColor::Black,InactiveColor=FLinearColor::Black;bool HasInactive=false;
+            if(Parameter.Color){TestTrue(TEXT("Active vector exists"),Source->GetVectorParameterValue(FMaterialParameterInfo(Active),Color));HasInactive=Source->GetVectorParameterValue(FMaterialParameterInfo(Inactive),InactiveColor);Preview.MaterialColors.Add(Parameter.Name,FLinearColor(.8f,.05f,.1f));}
+            else {TestTrue(TEXT("Active scalar exists"),Source->GetScalarParameterValue(FMaterialParameterInfo(Active),Scalar));HasInactive=Source->GetScalarParameterValue(FMaterialParameterInfo(Inactive),InactiveScalar);Preview.MaterialScalars.Add(Parameter.Name,.42f);}
+            Preview.ApplyMaterialOverrides();
+            for(auto* Mesh:{Preview.Head.Get(),Preview.Body.Get()})
+            {
+                auto* Material=Mesh->GetMaterials()[0].MaterialInterface.Get();
+                if(Parameter.Color)
+                {FLinearColor Actual;Material->GetVectorParameterValue(FMaterialParameterInfo(Active),Actual);TestTrue(TEXT("Active head/body colour is changed"),Actual.Equals(FLinearColor(.8f,.05f,.1f)));if(HasInactive){Material->GetVectorParameterValue(FMaterialParameterInfo(Inactive),Actual);TestTrue(TEXT("Inactive colour stays at preset"),Actual.Equals(InactiveColor));}}
+                else
+                {float Actual=0;Material->GetScalarParameterValue(FMaterialParameterInfo(Active),Actual);TestTrue(TEXT("Active head/body scalar is changed"),FMath::IsNearlyEqual(Actual,.42f));if(HasInactive){Material->GetScalarParameterValue(FMaterialParameterInfo(Inactive),Actual);TestTrue(TEXT("Inactive scalar stays at preset"),FMath::IsNearlyEqual(Actual,InactiveScalar));}}
+            }
+            Preview.ResetMaterialOverrides(true);
+            TestTrue(TEXT("Reset returns active preset value"),Parameter.Color?Preview.MaterialColor(Parameter).Equals(Color):FMath::IsNearlyEqual(Preview.MaterialScalar(Parameter),Scalar));
+        }
+    }
     return true;
 }
 

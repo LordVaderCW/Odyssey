@@ -26,6 +26,31 @@ uses a shared background setting for contrast. The default lens is 45 degrees.
 `Saved/Config/OdysseyFacePreview.json`; the next launch restores them.
 These controls do not change the recording, DNA or facial animation curves.
 
+## Character Presets: DNA, eyes and skin
+
+**Generate facial DNA / rig** sits directly inside Character Presets, above its
+collapsible subgroups. It requests Epic's character-specific RigLogic and corrective
+shapes for an unrigged MetaHuman Character. Epic sign-in may be required and the
+button's tooltip identifies the geometry transfer. It is disabled while generating,
+when DNA is already ready, or for imported meshes that must supply their own DNA.
+
+The separate **Eyes** and **Skin appearance** dropdowns edit native material
+parameters on temporary preview instances. Eyes includes iris tint, primary and
+secondary hue/brightness, saturation, rotation, detail, outer ring, pupil dilation,
+eye-white tint, vein intensity and coverage. It applies to both eyes. Skin includes
+tint, hue, saturation and roughness across compatible head/body skin materials.
+Controls unsupported by an imported model's shader are disabled.
+
+**Reset to preset** restores that group's original material values. **Save
+appearance** stores overrides with the current head/body/hair setup in
+`Saved/Config/OdysseyFaceAppearance.json`. Changes carry across compatible model
+and skin-preset selections without modifying source assets or speech curves.
+
+The dedicated preview host uses DX12/SM6 and generates mesh distance fields for
+Lumen software tracing. Hardware ray tracing is disabled for this host, allowing
+its native lighting environments to run on hardware without ray tracing support.
+Changing distance-field generation requires restarting the editor.
+
 ## Right-hand mesh inspection
 
 The controls above the right viewport provide **Wireframe**, **Solid**,

@@ -355,6 +355,10 @@ internal static class DialogueRegressionTests
         string audio=Path.Combine(root,"audio.wav");File.WriteAllBytes(audio,new PcmAudio(8000,1,new float[48000]).ToWave());model.AddAudio(new[]{audio},CancellationToken.None);
         var clip=model.Manifest.Clips[0];model.SaveTranscript(clip,words);
         Check(model.Match(clip,CancellationToken.None).Matches.Count==3,"selected character cache matches");
+        string cachedPath=model.ClipPath(clip,"matches.json");
+        File.WriteAllText(cachedPath,File.ReadAllText(cachedPath).Replace("User-reviewed transcript / Acoustic fixture","faster-whisper 1.2.1 / small.en / CPU int8"));
+        var reviewed=model.Match(clip,CancellationToken.None);
+        Check(reviewed.Recognition.Provider.StartsWith("User-reviewed transcript") && reviewed.Recognition.Words.Count==8,"legacy manually reviewed words are retained without rerunning recognition");
         model.SelectCharacter("GUARD");
         var changed=model.Match(clip,CancellationToken.None);
         Check(changed.Matches.Count==2 && changed.SelectedCharacter=="GUARD","switching character rematches cached acoustic words");

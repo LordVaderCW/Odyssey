@@ -1606,3 +1606,15 @@ through the same endpoint. No user recording/project was rewritten by this fix.
 - Preview MetaHuman discovers interactive UnrealEditor processes for the exact selected .uproject, reuses their command-line/default stream endpoint, and requests the existing tab without reloading its character.
 - Stream writes bind their endpoint before dispatch; reconnects reject prior endpoints and old readiness sequences. New playback starts only after fresh new-stream acknowledgement.
 - 9,897 regression assertions plus native protocol/layout tests passed. Live reconnection retained Unreal PID 21916 and character instance 65488, one editor, unchanged appearance/scene, and new dialogue playback at 60 FPS. Evidence: Build/Diagnostics/LipSync/PreviewReuse.
+
+2026-12-18 - Character-scoped speech and appearance controls
+- Guided workspaces require a screenplay character. Matching keeps other speakers as context; speech animation uses only the selected character's matched spans while retaining full recording timing. Character/match changes invalidate generated output and preserve prior edits in history.
+- Full-audio recognition avoids VAD dropping short replies. Emperor Test now includes VITIATE's Revan, No and Yes: 11 matched lines, 246 phoneme intervals, 60 FPS. Revan remains flagged for pronunciation review.
+- Added Character Presets facial DNA/rig action and collapsible Eyes and Skin appearance controls. Compatible preview material parameters support iris colours/detail, pupil, sclera veins, skin tint/hue/saturation/roughness, live changes, reset and saved overrides without modifying source assets.
+- Preview project enables software mesh distance fields and disables hardware Lumen tracing. Rebuilt/restarted preview displays without the missing tracing-data warning, at approximately 60 FPS on the GTX 1060.
+- Validation: x86 build and 9,918 assertions passed; native build and three appearance automation tests passed without warnings. Eleven-row playback-follow verification passed. Restored current character, clothing, scene and pose settings after restart. Evidence: Build/Diagnostics/LipSync/CharacterRecognition.
+2026-12-18 - Skin colour rendering fix
+- Editable MetaHuman materials expose live and post-bake colour parameters simultaneously. The appearance resolver now reads the Use Baked Material static switch and targets the active branch instead of choosing the first existing name. Existing saved override keys remain compatible.
+- Strengthened colour assertions to inspect actual shader parameters, and added SkinMaterialBranch coverage for live/baked head and body slots, inactive values and reset behaviour.
+- Native build succeeded; AppearanceAssets, AppearancePreferences, AppearanceThumbnails and SkinMaterialBranch passed (4 tests, no failures/warnings). Live captures verified red/green head and body tint, hue and saturation changes while speech continued. Source assets were not modified; user's appearance, scene values, speech blend, inspection and head-motion settings restored.
+- Evidence: Build/Diagnostics/LipSync/SkinColour (build/tests logs, NativeTests report, rendered captures and pixel colour measurements).

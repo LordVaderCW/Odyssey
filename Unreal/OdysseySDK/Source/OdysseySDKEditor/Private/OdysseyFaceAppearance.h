@@ -10,6 +10,20 @@ class UGroomComponent;
 class UGroomAsset;
 class UGroomBindingAsset;
 class FPreviewScene;
+class UMaterialInstanceDynamic;
+struct FOdysseyAppearanceParameter
+{
+    const TCHAR* Name;
+    const TCHAR* Label;
+    float Min,Max;
+    bool Skin,Color;
+    const TCHAR* Alternate=nullptr;
+};
+struct FOdysseyAppearanceDefaults
+{
+    TMap<FName,float> Scalars;
+    TMap<FName,FLinearColor> Colors;
+};
 
 /** Temporary native MetaHuman appearance. Never edits the installed preset or source mesh. */
 class FOdysseyFaceAppearance
@@ -30,6 +44,15 @@ public:
     USkeletalMesh* ClothingFitBody();
     bool HasRig() const;
     bool Rigging() const;
+    bool CanRequestRig() const { return Registered&&!TemplateHead&&!HasRig()&&!Rigging(); }
+    TMap<FName,float> MaterialScalars;
+    TMap<FName,FLinearColor> MaterialColors;
+    static const TArray<FOdysseyAppearanceParameter>& MaterialParameters();
+    bool SupportsMaterialParameter(const FOdysseyAppearanceParameter& Parameter) const;
+    float MaterialScalar(const FOdysseyAppearanceParameter& Parameter) const;
+    FLinearColor MaterialColor(const FOdysseyAppearanceParameter& Parameter) const;
+    void ApplyMaterialOverrides();
+    void ResetMaterialOverrides(bool Skin);
     /** Advance native groom render data in the isolated preview scene. */
     void Tick(float DeltaSeconds);
     bool HairReady() const;
@@ -56,6 +79,7 @@ private:
     TStrongObjectPtr<UGroomAsset> Groom;
     TStrongObjectPtr<USkeletalMesh> FittingBody;
     TStrongObjectPtr<UMetaHumanCharacter> BodySkinCharacter;
+    TMap<TWeakObjectPtr<UMaterialInstanceDynamic>,FOdysseyAppearanceDefaults> MaterialDefaults;
     void ApplyBodyMaterials();
     void ApplyMaterials();
 };

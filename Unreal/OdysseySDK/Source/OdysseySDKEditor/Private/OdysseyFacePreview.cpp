@@ -563,7 +563,16 @@ namespace
             SAssignNew(WardrobeWidget,SOdysseyCharacterWardrobe,Model->Appearance.ToSharedRef(),TFunction<bool(const FOdysseyCharacterParts&)>([this](const FOdysseyCharacterParts& Parts){return ApplyParts(Parts);}),FSimpleDelegate::CreateSP(this,&SDualFacePreview::FrameCharacter),FSimpleDelegate::CreateLambda([this]{SaveScene();}));
             TArray<TSharedRef<SWidget>> Bodies={
                 SNew(SVerticalBox)
+                    +SVerticalBox::Slot().AutoHeight().Padding(4)[SNew(SButton)
+                        .Text_Lambda([this]{return FText::FromString(Model->Appearance->Rigging()?TEXT("Generating facial DNA / rig..."):Model->Appearance->HasRig()?TEXT("Facial DNA / rig ready"):TEXT("Generate facial DNA / rig"));})
+                        .IsEnabled_Lambda([this]{return Model->Appearance->CanRequestRig();})
+                        .ToolTipText(FText::FromString(TEXT("Generates this MetaHuman Character's facial DNA, RigLogic and corrective shapes through Epic's rigging service. Requires Epic sign-in and sends the character geometry to Epic. Imported skeletal meshes must already contain compatible DNA.")))
+                        .OnClicked_Lambda([this]{Model->Appearance->RequestRig();return FReply::Handled();})]
+                    +SVerticalBox::Slot().AutoHeight().Padding(4,0,4,4)[SNew(STextBlock).AutoWrapText(true)
+                        .Text_Lambda([this]{return FText::FromString(Model->Appearance->Rigging()?Model->Appearance->Status:Model->Appearance->HasRig()?TEXT("Character-specific facial corrections available."):Model->Appearance->CanRequestRig()?TEXT("Epic service: sign-in may be required."):TEXT("Select a MetaHuman Character preset to generate facial DNA."));})]
                     +SVerticalBox::Slot().AutoHeight()[SidebarGroup(TEXT("Face models / head / hair / skin"),AppearanceControls(),true)]
+                    +SVerticalBox::Slot().AutoHeight()[SidebarGroup(TEXT("Eyes"),SOdysseyFaceAppearance::MaterialControls(Model->Appearance.ToSharedRef(),false,FSimpleDelegate::CreateSP(this,&SDualFacePreview::ApplyAppearance),FSimpleDelegate::CreateLambda([this]{SaveScene();})))]
+                    +SVerticalBox::Slot().AutoHeight()[SidebarGroup(TEXT("Skin appearance"),SOdysseyFaceAppearance::MaterialControls(Model->Appearance.ToSharedRef(),true,FSimpleDelegate::CreateSP(this,&SDualFacePreview::ApplyAppearance),FSimpleDelegate::CreateLambda([this]{SaveScene();})))]
                     +SVerticalBox::Slot().AutoHeight()[SidebarGroup(TEXT("Body models"),WardrobeWidget->BodyControls())]
                     +SVerticalBox::Slot().AutoHeight()[SidebarGroup(TEXT("Clothing"),WardrobeWidget.ToSharedRef())],
                 SNew(SVerticalBox)
@@ -728,6 +737,7 @@ namespace
                     }
                     if(!ApplyParts(Candidate.Parts))return;
                     if(Candidate.SkinPath!=Model->Appearance->SkinPath)Model->Appearance->SetSkin(Candidate.SkinPath);
+                    Model->Appearance->MaterialScalars=Candidate.MaterialScalars;Model->Appearance->MaterialColors=Candidate.MaterialColors;Model->Appearance->ApplyMaterialOverrides();
                     Model->Appearance->Dimensions=Candidate.Dimensions;Model->Appearance->HairPath=Candidate.HairPath;ApplyAppearance();
                 }
                 else Model->Appearance->Status=TEXT("Invalid appearance settings; preview unchanged.");

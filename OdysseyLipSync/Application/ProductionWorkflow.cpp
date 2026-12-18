@@ -164,8 +164,13 @@ namespace OdysseyLipSync { namespace Application {
             if(!String::Equals(cached->RecordingSha256,digest,StringComparison::OrdinalIgnoreCase)) throw gcnew IOException("Recording changed after matching. Add it as a new clip to preserve previous work.");
             words=cached->Recognition;
             bool legacy=words->Provider=="faster-whisper 1.2.1 / small.en / CPU int8";
+            // Older versions did not mark manually corrected transcript provenance.
+            // Their durable edit log is evidence that those words must be preserved.
+            String^ logPath=Path::Combine(DirectoryPath,"processing.log");
+            bool reviewed=legacy && File::Exists(logPath) && File::ReadAllText(logPath)->Contains("Saved transcript corrections for "+clip->Name);
+            if(reviewed) words->Provider="User-reviewed transcript / "+words->Provider;
             if(!legacy && cached->ScreenplaySha256==scriptDigest && cached->SelectedCharacter==Manifest->Character) return cached;
-            if(legacy)
+            if(legacy && !reviewed)
             {
                 Backup(clip);
                 DialogueProjectSerializer::WriteAtomic(ClipPath(clip,"alignment-stale.txt"),"Recognition refreshed without the speech activity filter.");
@@ -289,7 +294,7 @@ namespace OdysseyLipSync { namespace Application {
             {
                 double time=Math::Min(animation->Duration,sample/static_cast<double>(Manifest->FramesPerSecond)); bool active=false;
                 for each(auto match in report->Matches) if(time>=match->Start && time<match->End) { active=true; break; }
-                auto key=gcnew FacialKey(); key->Time=time; key->Value=active?animation->Evaluate(curve->Channel,time):0; keys->Add(key);
+                auto key=gcnew FacialKey(); key->Time=time; key->Value=active?animation->Evaluate(curve->Channel,time):0; key->Interpolation=FacialInterpolation::Linear; keys->Add(key);
             }
             curve->Keys=keys;
         }

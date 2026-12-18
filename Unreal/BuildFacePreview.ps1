@@ -60,5 +60,16 @@ if([regex]::IsMatch($configText,$windowsPattern)){
         "$windowsSection`r`n$shaderSettings`r`n$body"
     })
 }else{$configText+="`r`n$windowsSection`r`n$shaderSettings`r`n"}
+# Native MetaHuman lighting environments enable Lumen. Supply its software tracing
+# data on GPUs without hardware ray tracing; SM6 alone does not enable this data.
+$rendererSection='[/Script/Engine.RendererSettings]'
+$lumenSettings="r.GenerateMeshDistanceFields=True`r`nr.Lumen.HardwareRayTracing=False"
+$rendererPattern='(?ms)^\[/Script/Engine.RendererSettings\][^\r\n]*\r?\n(?<Body>.*?)(?=^\[|\z)'
+if([regex]::IsMatch($configText,$rendererPattern)){
+    $configText=[regex]::Replace($configText,$rendererPattern,[System.Text.RegularExpressions.MatchEvaluator]{param($match)
+        $body=[regex]::Replace($match.Groups['Body'].Value,'(?m)^[ \t]*(r\.GenerateMeshDistanceFields|r\.Lumen\.HardwareRayTracing)[ \t]*=.*\r?\n?','')
+        "$rendererSection`r`n$lumenSettings`r`n$body"
+    })
+}else{$configText+="`r`n$rendererSection`r`n$lumenSettings`r`n"}
 [IO.File]::WriteAllText($engineConfig,$configText)
 Write-Output "Prepared native preview host: $hostDirectory/OdysseyFacePreview.uproject"

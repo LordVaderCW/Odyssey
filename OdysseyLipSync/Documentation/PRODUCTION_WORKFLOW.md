@@ -91,7 +91,8 @@ worker processes and keeps successful checkpoints.
 ## Original LIP compatibility
 
 Supported: little-endian KotOR `LIP V1.0`, duration plus time/shape records (16 poses).
-Retargeting retains the source times and uses linear interpolation between poses.
+Retargeting samples the original timeline at the workspace frame rate using linear
+interpolation, then keeps only the selected character's matched speech sections.
 It is an artistic mapping to MetaHuman controls, not recovery of phonetic information
 or the original character's geometry. Duration differences over 0.5 s are rejected
 instead of silently stretching data. Invalid sizes, timestamps and shape IDs are

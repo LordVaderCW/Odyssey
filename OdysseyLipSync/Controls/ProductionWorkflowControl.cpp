@@ -113,7 +113,12 @@ namespace OdysseyLipSync { namespace Controls {
         {
             String^ command=safe_cast<String^>(safe_cast<Button^>(sender)->Tag);
             if(command=="cancel") { Cancel(); return; }
-            if(command=="play") { if(session_->Audio!=nullptr) session_->PlayPause(); return; }
+            if(command=="play")
+            {
+                if(production_!=nullptr && Selected()!=nullptr && audioClipId_==Selected()->Id && session_->Animation!=nullptr && !production_->AnimationCurrent(Selected()))
+                    throw gcnew InvalidOperationException("Create animation again for the selected character before playing its curves.");
+                if(session_->Audio!=nullptr) session_->PlayPause(); return;
+            }
             if(command=="stop") { session_->Stop(); return; }
             if(IsBusy) return;
             if(transcriptDirty_ && command!="transcript") SavePendingEdits();
@@ -172,6 +177,7 @@ namespace OdysseyLipSync { namespace Controls {
     {
         if(production_==nullptr) throw gcnew InvalidOperationException("Start a production first.");
         if(job=="match" || job=="generate" || job=="preview" || job=="export") production_->RequireCharacter();
+        if(job=="script" || job=="match") session_->Stop();
         job_=job; paths_=paths; previewSnapshot_=session_->Snapshot(); previewSessionFile_=session_->FilePath; auto selected=Selected(); selectedId_=selected==nullptr?nullptr:selected->Id;
         if(job=="generate")
         {

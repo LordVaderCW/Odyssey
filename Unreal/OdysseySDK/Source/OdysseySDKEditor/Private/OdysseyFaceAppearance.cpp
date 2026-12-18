@@ -160,6 +160,7 @@ bool FOdysseyFaceAppearance::Load()
     if(PrepareBody&&!FOdysseyCharacterAssembly::CompatibleBody(Body.Get(),Status))return false;
     if(!SkinPath.IsEmpty())SetSkin(SkinPath);
     if(PrepareBody&&!Parts.BodySkin.IsEmpty()&&!SetBodySkin(Parts.BodySkin))return false;
+    ApplyMaterialOverrides();
     Status=HasRig()?TEXT("Rigged head: speech and expressions enabled."):TEXT("No character DNA. Compatible MetaHuman joints use mapped speech; generate a rig for character-specific corrections.");
     return Head.IsValid();
 }
@@ -168,7 +169,7 @@ bool FOdysseyFaceAppearance::RefreshHead()
     if(!Registered) { Status=TEXT("MetaHuman Creator could not initialize this preset. Check its installed core data."); return false; }
     FMetaHumanCharacterPreviewAssets Assets;
     if(!UMetaHumanCharacterEditorSubsystem::Get()->TryGetCharacterPreviewAssets(Character.Get(),Assets) || !Assets.FaceMesh) return false;
-    Head.Reset(DuplicateObject<USkeletalMesh>(Assets.FaceMesh.Get(),GetTransientPackage())); ApplyMaterials(); return true;
+    Head.Reset(DuplicateObject<USkeletalMesh>(Assets.FaceMesh.Get(),GetTransientPackage())); ApplyMaterials(); ApplyMaterialOverrides(); return true;
 }
 bool FOdysseyFaceAppearance::HasRig() const
 {
@@ -195,7 +196,7 @@ bool FOdysseyFaceAppearance::Rigging() const
 { return Registered && UMetaHumanCharacterEditorSubsystem::Get()->IsAutoRiggingFace(Character.Get()); }
 void FOdysseyFaceAppearance::RequestRig()
 {
-    if(!Registered || TemplateHead || Rigging()) return;
+    if(!CanRequestRig()) return;
     Status=TEXT("MetaHuman rig generation requested. Epic sign-in and the MetaHuman service may be required.");
     UMetaHumanCharacterEditorSubsystem::Get()->AutoRigFace(Character.Get(),UE::MetaHuman::ERigType::JointsAndBlendshapes);
 }
@@ -241,6 +242,7 @@ bool FOdysseyFaceAppearance::SetBodySkin(const FString& Preset)
     }
     FlushRenderingCommands();
     auto Previous=MoveTemp(BodySkinCharacter);BodySkinCharacter=MoveTemp(Next);Parts.BodySkin=Preset;ApplyBodyMaterials();
+    ApplyMaterialOverrides();
     if(Previous.IsValid())Subsystem->RemoveObjectToEdit(Previous.Get());
     return true;
 }
@@ -249,7 +251,7 @@ bool FOdysseyFaceAppearance::SetSkin(const FString& Preset)
     if(!Registered) { Status=TEXT("Skin controls require the installed MetaHuman Creator core data."); return false; }
     auto* Source=LoadObject<UMetaHumanCharacter>(nullptr,*Preset); if(!Source) return false;
     UMetaHumanCharacterEditorSubsystem::Get()->ApplySkinSettings(Character.Get(),Source->SkinSettings);
-    Character->SkinSettings=Source->SkinSettings; SkinPath=Preset; ApplyMaterials(); return true;
+    Character->SkinSettings=Source->SkinSettings; SkinPath=Preset; ApplyMaterials(); ApplyMaterialOverrides(); return true;
 }
 void FOdysseyFaceAppearance::DetachHair(FPreviewScene* Scene)
 {
@@ -366,7 +368,28 @@ bool FOdysseyFaceAppearance::ApplyJson(const FString& Json)
     for(int32 I=0;I<3;++I)if(Root->HasField(Axes[I]))
         if(!Root->TryGetNumberField(Axes[I],Scale[I]) || !FMath::IsFinite(Scale[I]) || Scale[I]<.75 || Scale[I]>1.25)return false;
     auto NextParts=Parts;if(!NextParts.Read(*Root))return false;
-    HeadPath=NewHead;HairPath=NewHair;SkinPath=NewSkin;Dimensions=Scale;Parts=MoveTemp(NextParts);return true;
+    auto Scalars=MaterialScalars;auto Colors=MaterialColors;
+    for(bool Color:{false,true})
+    {
+        const FString Field=Color?TEXT("MaterialColors"):TEXT("MaterialScalars");
+        if(!Root->HasField(Field))continue;
+        const TSharedPtr<FJsonObject>* Values=nullptr;if(!Root->TryGetObjectField(Field,Values)||!Values||!Values->IsValid()||(*Values)->Values.Num()>MaterialParameters().Num())return false;
+        if(Color)Colors.Empty();else Scalars.Empty();
+        for(const auto& Pair:(*Values)->Values)
+        {
+            const auto* Parameter=MaterialParameters().FindByPredicate([&](const auto& Item){return Pair.Key==Item.Name&&Item.Color==Color;});
+            if(!Parameter)return false;
+            if(Color)
+            {
+                const TArray<TSharedPtr<FJsonValue>>* Channels=nullptr;if(!Pair.Value->TryGetArray(Channels)||Channels->Num()!=3)return false;
+                FLinearColor Tint=FLinearColor::White;
+                for(int32 I=0;I<3;++I){double Value=0;if(!(*Channels)[I]->TryGetNumber(Value)||!FMath::IsFinite(Value)||Value<0||Value>1)return false;Tint.Component(I)=Value;}
+                Colors.Add(*Pair.Key,Tint);
+            }
+            else {double Value=0;if(!Pair.Value->TryGetNumber(Value)||!FMath::IsFinite(Value)||Value<Parameter->Min||Value>Parameter->Max)return false;Scalars.Add(*Pair.Key,Value);}
+        }
+    }
+    HeadPath=NewHead;HairPath=NewHair;SkinPath=NewSkin;Dimensions=Scale;Parts=MoveTemp(NextParts);MaterialScalars=MoveTemp(Scalars);MaterialColors=MoveTemp(Colors);return true;
 }
 FString FOdysseyFaceAppearance::ToJson() const
 {
@@ -374,5 +397,12 @@ FString FOdysseyFaceAppearance::ToJson() const
     Root->SetStringField(TEXT("Head"),HeadPath);Root->SetStringField(TEXT("Hair"),HairPath);Root->SetStringField(TEXT("Skin"),SkinPath);
     Root->SetNumberField(TEXT("Width"),Dimensions.X);Root->SetNumberField(TEXT("Depth"),Dimensions.Y);Root->SetNumberField(TEXT("Height"),Dimensions.Z);
     Parts.Write(*Root);
+    auto Scalars=MakeShared<FJsonObject>();auto Colors=MakeShared<FJsonObject>();
+    for(const auto& Parameter:MaterialParameters())
+    {
+        if(const float* Value=MaterialScalars.Find(Parameter.Name))Scalars->SetNumberField(Parameter.Name,*Value);
+        if(const FLinearColor* Value=MaterialColors.Find(Parameter.Name))Colors->SetArrayField(Parameter.Name,{MakeShared<FJsonValueNumber>(Value->R),MakeShared<FJsonValueNumber>(Value->G),MakeShared<FJsonValueNumber>(Value->B)});
+    }
+    Root->SetObjectField(TEXT("MaterialScalars"),Scalars);Root->SetObjectField(TEXT("MaterialColors"),Colors);
     FString Json;FJsonSerializer::Serialize(Root,TJsonWriterFactory<>::Create(&Json));return Json;
 }
