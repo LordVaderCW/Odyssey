@@ -83,6 +83,8 @@ ref class OdysseyDockManager : UserControl
     property String ^ LayoutPath;
     bool IsPanelVisible(String ^ id);
     property bool PersistenceEnabled;
+    /// <summary>Disables user rearrangement while retaining the docking implementation.</summary>
+    property bool DockingEnabled;
     property String ^ Preset;
     property Dictionary<String ^, OdysseyDockPanel ^> ^ Panels;
   property SplitContainer ^ Documents { SplitContainer ^ get() { return center_; } } private : SplitContainer ^ root_;

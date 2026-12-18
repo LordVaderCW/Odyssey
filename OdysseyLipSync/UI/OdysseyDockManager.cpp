@@ -69,6 +69,7 @@ OdysseyDockPanel::OdysseyDockPanel(String ^ id, String ^ title, Control ^ conten
     {
         auto item = gcnew ToolStripMenuItem(command);
         item->Tag = command;
+        if(!manager_->DockingEnabled && command!="Collapse" && command!="Maximize" && command!="Hide")item->Enabled=false;
         item->Click += gcnew EventHandler(this, &OdysseyDockPanel::Action);
         menu->DropDownItems->Add(item);
     }
@@ -78,6 +79,7 @@ OdysseyDockPanel::OdysseyDockPanel(String ^ id, String ^ title, Control ^ conten
 void OdysseyDockPanel::Action(Object ^ sender, EventArgs ^)
 {
     String ^ action = safe_cast<String ^>(safe_cast<ToolStripItem ^>(sender)->Tag);
+    if(!manager_->DockingEnabled&&action!="Collapse"&&action!="Maximize"&&action!="Hide")return;
     if (action == "Float")
         Float();
     else if (action == "Collapse")
@@ -113,6 +115,7 @@ void OdysseyDockPanel::HeaderDown(Object ^, MouseEventArgs ^ e)
 }
 void OdysseyDockPanel::HeaderMove(Object ^, MouseEventArgs ^ e)
 {
+    if(!manager_->DockingEnabled)return;
     if (e->Button == System::Windows::Forms::MouseButtons::Left &&
         (Math::Abs(e->X - dragStart_.X) > SystemInformation::DragSize.Width ||
          Math::Abs(e->Y - dragStart_.Y) > SystemInformation::DragSize.Height))
@@ -120,6 +123,7 @@ void OdysseyDockPanel::HeaderMove(Object ^, MouseEventArgs ^ e)
 }
 void OdysseyDockPanel::Float()
 {
+    if(!manager_->DockingEnabled)return;
     if (Floating != nullptr)
     {
         Floating->Activate();
@@ -151,6 +155,7 @@ OdysseyDockManager::OdysseyDockManager(Control ^ documents, Control ^ animation)
     AutoScaleDimensions = SizeF(96, 96);
     Size = Drawing::Size(1280, 500);
     PersistenceEnabled = true;
+    DockingEnabled = true;
     Preset = "Default";
     Dock = DockStyle::Fill;
     Panels = gcnew Dictionary<String ^, OdysseyDockPanel ^>();
@@ -314,6 +319,7 @@ void OdysseyDockManager::Visibility()
 }
 void OdysseyDockManager::DockEnter(Object ^, DragEventArgs ^ e)
 {
+    if(!DockingEnabled){e->Effect=DragDropEffects::None;return;}
     if (!e->Data->GetDataPresent(OdysseyDockPanel::typeid))
         return;
     auto panel = dynamic_cast<OdysseyDockPanel ^>(e->Data->GetData(OdysseyDockPanel::typeid));
@@ -532,7 +538,7 @@ void OdysseyDockManager::RestoreLayout()
                 Move(p->Id, p->Region);
                 if (p->Collapsed)
                     Panels[p->Id]->ToggleCollapse();
-                if (p->Floating)
+                if (p->Floating && DockingEnabled)
                 {
                     Panels[p->Id]->Float();
                     auto area = Screen::FromControl(this)->WorkingArea;

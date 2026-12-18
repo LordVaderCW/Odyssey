@@ -81,6 +81,7 @@ namespace OdysseyLipSync { namespace Controls {
         Point boxStart_;
         Rectangle box_;
         Bitmap^ plot_;
+        int themeRevision_;
         bool dirtyPlot_;
         void Redraw();
         void DrawPlot(Graphics^ g);

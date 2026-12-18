@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <Filter Include="Application" />
@@ -25,16 +25,16 @@
     <ClInclude Include="Forms\AnimationGenerationForm.h" />
     <ClInclude Include="UI\OdysseyUI.h" />
     <ClInclude Include="UI\OdysseyDockManager.h" />
-    <ClInclude Include="Forms\MainForm.h"><Filter>Forms</Filter></ClInclude>
+    <ClInclude Include="Forms\ApplicationSettingsForm.h" /><ClInclude Include="Forms\MainForm.h"><Filter>Forms</Filter></ClInclude>
     <ClInclude Include="Forms\AudioMatchForm.h"><Filter>Forms</Filter></ClInclude>
     <ClCompile Include="Forms\AudioMatchForm.cpp"><Filter>Forms</Filter></ClCompile>
     <ClInclude Include="Forms\RecordingPreviewForm.h"><Filter>Forms</Filter></ClInclude>
     <ClCompile Include="Forms\RecordingPreviewForm.cpp"><Filter>Forms</Filter></ClCompile>
     <ClInclude Include="Forms\UpperFaceEditorForm.h"><Filter>Forms</Filter></ClInclude>
-    <ClInclude Include="Forms\MetaHumanPreviewForm.h"><Filter>Forms</Filter></ClInclude>
-    <ClCompile Include="Forms\MetaHumanPreviewForm.cpp"><Filter>Forms</Filter></ClCompile>
-    <ClInclude Include="Unreal\FacePreviewBridge.h"><Filter>Interoperability</Filter></ClInclude>
-    <ClCompile Include="Unreal\FacePreviewBridge.cpp"><Filter>Interoperability</Filter></ClCompile>
+    <ClInclude Include="Unreal\PreviewController.h"><Filter>Forms</Filter></ClInclude>
+    <ClCompile Include="Unreal\PreviewController.cpp"><Filter>Forms</Filter></ClCompile>
+    <ClInclude Include="Unreal\FacePreviewBridge.h"><Filter>Interoperability</Filter></ClInclude><ClInclude Include="Unreal\FaceFeedback.h"><Filter>Interoperability</Filter></ClInclude><ClInclude Include="Controls\UnrealFeedbackControl.h"><Filter>Controls</Filter></ClInclude>
+    <ClCompile Include="Unreal\FacePreviewBridge.cpp"><Filter>Interoperability</Filter></ClCompile><ClCompile Include="Unreal\FaceFeedback.cpp"><Filter>Interoperability</Filter></ClCompile><ClCompile Include="Controls\UnrealFeedbackControl.cpp"><Filter>Controls</Filter></ClCompile>
     <ClCompile Include="Forms\UpperFaceEditorForm.cpp"><Filter>Forms</Filter></ClCompile>
     <ClInclude Include="Rendering\MetaHumanSchematicPose.h"><Filter>Rendering</Filter></ClInclude>
     <ClInclude Include="Rendering\MouthWireTopology.h"><Filter>Rendering</Filter></ClInclude>
@@ -65,7 +65,7 @@
     <ClCompile Include="Forms\AnimationGenerationForm.cpp" />
     <ClCompile Include="UI\OdysseyUI.cpp" />
     <ClCompile Include="UI\OdysseyDockManager.cpp" />
-    <ClCompile Include="Forms\MainForm.cpp"><Filter>Forms</Filter></ClCompile>
+    <ClCompile Include="Forms\ApplicationSettingsForm.cpp" /><ClCompile Include="Forms\MainForm.cpp"><Filter>Forms</Filter></ClCompile>
     <ClCompile Include="Forms\ScreenplayForm.cpp"><Filter>Forms</Filter></ClCompile>
     <ResourceCompile Include="OdysseyLipSync.rc"><Filter>Resource Files</Filter></ResourceCompile>
     <Image Include="OdysseyLipSync.ico"><Filter>Resource Files</Filter></Image>

@@ -88,7 +88,7 @@ namespace OdysseyLipSync { namespace Application {
     {
         String^ history=Path::Combine(ClipPath(clip,""),"History",Guid::NewGuid().ToString("N"));
         Directory::CreateDirectory(history);
-        for each(String^ name in gcnew array<String^>{"matches.json","alignment.json","recording.json","phonemes.json","animation.json","rig.json","generation.txt"})
+        for each(String^ name in gcnew array<String^>{"matches.json","alignment.json","transcript-edits.json","recording.json","phonemes.json","animation.json","rig.json","generation.txt"})
             if(File::Exists(ClipPath(clip,name))) File::Copy(ClipPath(clip,name),Path::Combine(history,name));
     }
     void ProductionWorkflow::ImportScript(String^ source,CancellationToken cancellation)
@@ -189,14 +189,49 @@ namespace OdysseyLipSync { namespace Application {
         report->ScreenplaySha256=scriptDigest;
         DialogueProjectSerializer::WriteAtomic(reportPath,report->ToJson()); Log("Matched "+clip->Name+": "+report->Matches->Count+" candidate lines."); return report;
     }
+    ForcedAlignmentResult^ ProductionWorkflow::RetimeAlignment(ForcedAlignmentResult^ aligned,WordRecognitionResult^ words)
+    {
+        aligned->Validate();words->Validate();auto codec=gcnew JavaScriptSerializer();codec->MaxJsonLength=32000000;
+        auto result=ForcedAlignmentResult::FromJson(codec->Serialize(aligned));auto previous=aligned->Words;
+        if(previous->Words->Count!=words->Words->Count||Math::Abs(previous->Duration-words->Duration)>.1)throw gcnew FormatException("Transcript timing must describe the same recording and words.");
+        auto segments=gcnew List<array<double>^>();double oldEnd=0,newEnd=0;
+        for(int i=0;i<words->Words->Count;++i)
+        {
+            auto old=previous->Words[i];auto next=words->Words[i];
+            if(!String::Equals(old->Text,next->Text,StringComparison::OrdinalIgnoreCase))throw gcnew FormatException("Aligned word text changed. Re-align the transcript before editing its timing.");
+            if(next->Start<newEnd||next->End<=next->Start||next->End>words->Duration)throw gcnew FormatException("Words need positive, ordered, non-overlapping intervals within the recording.");
+            if(old->Start>oldEnd)segments->Add(gcnew array<double>{oldEnd,old->Start,newEnd,next->Start});
+            segments->Add(gcnew array<double>{old->Start,old->End,next->Start,next->End});oldEnd=old->End;newEnd=next->End;
+        }
+        if(oldEnd<previous->Duration)segments->Add(gcnew array<double>{oldEnd,previous->Duration,newEnd,words->Duration});
+        auto phones=gcnew List<Odyssey::Classes::Systems::Dialogue::Phonetics::TimedPhoneme^>();int segment=0;double last=0;
+        for each(auto phone in aligned->Phonemes->Items)
+        {
+            while(segment<segments->Count&&segments[segment][1]<=phone->Start)++segment;
+            for(int i=segment;i<segments->Count&&segments[i][0]<phone->End;++i)
+            {
+                auto s=segments[i];double a=Math::Max(phone->Start,s[0]),b=Math::Min(phone->End,s[1]);if(b<=a||s[3]<=s[2])continue;
+                auto copy=gcnew Odyssey::Classes::Systems::Dialogue::Phonetics::TimedPhoneme();copy->Symbol=phone->Symbol;copy->Word=phone->Word;copy->Ipa=phone->Ipa;copy->Confidence=phone->Confidence;
+                copy->Start=Math::Max(last,s[2]+(a-s[0])/(s[1]-s[0])*(s[3]-s[2]));copy->End=Math::Min(words->Duration,s[2]+(b-s[0])/(s[1]-s[0])*(s[3]-s[2]));
+                if(copy->End<=copy->Start)continue;copy->Manual=phone->Manual||Math::Abs(copy->Start-a)>1e-9||Math::Abs(copy->End-b)>1e-9;phones->Add(copy);last=copy->End;
+            }
+        }
+        result->Words=WordRecognitionResult::FromJson(codec->Serialize(words));result->Phonemes->Items=phones;result->Validate();return result;
+    }
     void ProductionWorkflow::SaveTranscript(ProductionClip^ clip,WordRecognitionResult^ words)
     {
-        if(File::Exists(ClipPath(clip,"alignment.json"))) throw gcnew InvalidOperationException("This recording already has aligned animation. Add a new take to reprocess without overwriting corrections.");
         RequireCharacter(); words->Validate(); auto script=DialogueProjectSerializer::Load(Path::Combine(DirectoryPath,"screenplay.json"));
-        words->Provider="User-reviewed transcript / "+words->Provider;
+        double end=0;for each(auto word in words->Words){if(word->Start<end||word->End<=word->Start||word->End>words->Duration)throw gcnew FormatException("Word timings must be ordered, non-overlapping and within the recording.");end=word->End;}
+        auto codec=gcnew JavaScriptSerializer();codec->MaxJsonLength=32000000;words=WordRecognitionResult::FromJson(codec->Serialize(words));
+        if(!words->Provider->StartsWith("User-reviewed transcript / "))words->Provider="User-reviewed transcript / "+words->Provider;
+        String^ alignmentPath=ClipPath(clip,"alignment.json");ForcedAlignmentResult^ retimed=nullptr;
+        if(File::Exists(alignmentPath)&&!File::Exists(ClipPath(clip,"alignment-stale.txt")))retimed=RetimeAlignment(ForcedAlignmentResult::FromJson(PerformanceResourceSerializer::ReadFile(alignmentPath)),words);
         auto report=DialogueAudioMatcher::MatchCharacter(script->Lines,words,Manifest->Character,CancellationToken::None);
         report->RecordingName=clip->AudioFile; report->RecordingSha256=Hash(ClipPath(clip,clip->AudioFile));
         report->ScreenplaySha256=Hash(Path::Combine(DirectoryPath,"screenplay.json"));
+        Backup(clip);File::Delete(ClipPath(clip,"generation.txt"));
+        DialogueProjectSerializer::WriteAtomic(ClipPath(clip,"transcript-edits.json"),codec->Serialize(words));
+        if(retimed!=nullptr)DialogueProjectSerializer::WriteAtomic(alignmentPath,codec->Serialize(retimed));
         DialogueProjectSerializer::WriteAtomic(ClipPath(clip,"matches.json"),report->ToJson()); Log("Saved transcript corrections for "+clip->Name);
     }
     void ProductionWorkflow::Generate(ProductionClip^ clip,CancellationToken cancellation,Action<String^>^ progress)
@@ -259,6 +294,12 @@ namespace OdysseyLipSync { namespace Application {
             auto codec=gcnew JavaScriptSerializer(); codec->MaxJsonLength=32000000;
             DialogueProjectSerializer::WriteAtomic(ClipPath(clip,"alignment.json"),codec->Serialize(aligned));
             File::Delete(ClipPath(clip,"alignment-stale.txt"));
+        }
+        String^ edits=ClipPath(clip,"transcript-edits.json");if(File::Exists(edits))
+        {
+            aligned=RetimeAlignment(aligned,WordRecognitionResult::FromJson(PerformanceResourceSerializer::ReadFile(edits)));
+            auto codec=gcnew JavaScriptSerializer();codec->MaxJsonLength=32000000;
+            DialogueProjectSerializer::WriteAtomic(ClipPath(clip,"alignment.json"),codec->Serialize(aligned));
         }
         cancellation.ThrowIfCancellationRequested(); progress("5 / 6  Creating MetaHuman animation: "+clip->Name);
         auto project=gcnew DialogueProject(); project->Name=clip->Name; project->FramesPerSecond=Manifest->FramesPerSecond; project->AnticipationSeconds=Manifest->AnticipationSeconds;project->GenerationInterpolation=Manifest->GenerationInterpolation; project->Rig=MetaHumanFaceMap::CreatePreviewProfile();

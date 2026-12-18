@@ -53,6 +53,7 @@ namespace OdysseyLipSync { namespace Application {
         /// <summary>Exports standard Unreal CurveTable CSV and PCM WAV from saved editor data.</summary>
         void Export(ProductionClip^ clip, CancellationToken cancellation);
         void SaveTranscript(ProductionClip^ clip, WordRecognitionResult^ words);
+        static Odyssey::Classes::Systems::Dialogue::Providers::ForcedAlignmentResult^ RetimeAlignment(Odyssey::Classes::Systems::Dialogue::Providers::ForcedAlignmentResult^ aligned,WordRecognitionResult^ words);
         void Log(String^ message);
     private:
         static String^ Setting(String^ variable, String^ fallback);

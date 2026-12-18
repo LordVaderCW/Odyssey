@@ -10,13 +10,13 @@ The overhaul retains those boundaries, project/resource formats and integrations
 
 `UI/OdysseyUI.h/.cpp` contains the centralized palette and typography, flat strip renderer, command/icon registries, themed buttons/toolbars/menus/tabs, tree, data grid, property sections, structured output and pipeline controls. `UI/OdysseyDockManager.h/.cpp` owns reusable dock groups and floating windows. Existing editor controls are extended rather than duplicated. Native Windows input/accessibility behavior remains available for text, numeric, combo, grid and property editing.
 
-The supplied palette is centralized in `OdysseyThemeManager`. Custom curve and timeline rendering now uses semantic palette roles. The schematic preview retains its dark viewport background. Icons are cached antialiased monochrome drawings, with compact transport icons and 24-pixel main-toolbar icons. Drawing brushes and pens are cached for the application lifetime; temporary graphics paths, bitmaps and owned graphics objects are explicitly disposed. A future dark theme can provide the same semantic palette; no dark-theme selector is claimed in this build.
+The supplied palette is centralized in `OdysseyThemeManager`. Custom curve and timeline rendering uses semantic palette roles. Application Settings > Appearance provides Light, Dark and Slate presets, persisted in `%LOCALAPPDATA%/OdysseyLipSync/theme.txt`. Palette revisions invalidate cached graph, waveform and icon rendering. The schematic preview retains its dark viewport background. Icons are cached antialiased monochrome drawings, with compact transport icons and 24-pixel main-toolbar icons. Drawing brushes and pens are cached for the application lifetime; temporary graphics paths, bitmaps and owned graphics objects are explicitly disposed.
 
 The thirteen menu groups remain. `OdysseyCommandManager` binds toolbar and menu entries to the same action and availability predicate. It updates contextual and checked states. Legacy commands that need their original editing surface reveal it instead of silently operating on hidden controls. View > Advanced Editor remains available by explicit request; startup and project opening default to the guided workspace.
 
 ## Workspace and docking
 
-Five independent panels are provided: Project Explorer, Generation Pipeline, Output / Diagnostics, Character Preview and Facial Setup / Properties. They can float, hide, collapse, resize and move between five dock groups. Panels in the same group become tabs. Drag a panel header onto another group's tab area or use its header menu. Native floating windows retain standard Windows management. Maximize restores that panel without resetting other placements.
+Five independent panels are provided: Project Explorer, Generation Pipeline, Output / Diagnostics, Character Preview and Facial Setup / Properties. The docking implementation is retained, but the guided shell sets `DockingEnabled=false`: header dragging, floating and user-initiated dock moves are disabled, including floating restoration. Splitter resizing, visibility, collapse and predefined layouts remain available. The reusable manager defaults to enabled for future callers; it has not been removed.
 
 Window provides Default, Screenplay Editing, Phonetic Analysis, Animation Authoring, Character Preview and Unreal Engine Export presets, visibility toggles and Reset layout. Placements, visibility, active tabs, split ratios, collapsed state and floating bounds are saved to `%LOCALAPPDATA%/OdysseyLipSync/ui-workspace.json` on a successful close. Corrupt settings fall back to the default layout; floating bounds are constrained to an available screen. Tests use a separate settings path.
 
@@ -26,15 +26,19 @@ The main document tabs are Screenplay, Matched lines, Words / timing, Animation 
 
 ## Data and properties
 
-The screenplay grid displays the complete imported screenplay, including unmatched lines; timing and review values come from actual matches. It uses virtual rows, model references and background sorting. Match and word grids retain their existing SDK object bindings, resizable/sortable columns, multi-selection, keyboard navigation and row-copy menus. Review cells receive semantic warning/success presentation. Follow dialogue uses the common playhead and actual half-open match intervals.
+The Screenplay document contains the complete formatted reader. The duplicate Dialogue grid subtab has been removed; Matched lines remains the single guided dialogue grid. Match and word grids retain their existing SDK object bindings, resizable/sortable columns, multi-selection, keyboard navigation and row-copy menus. Review cells receive semantic warning/success presentation. Follow dialogue uses the common playhead and actual half-open match intervals. RichEdit pixel scrolling centers the spoken paragraph; viewport-sized document margins let the first and last paragraphs center too.
 
-Transcript words remain editable where the existing workflow allows corrections. Forced-aligned word timings remain protected; use the phoneme editor to author timing changes. Source screenplay editing remains in the existing screenplay editor / Full editor, preserving identity tags and rematching semantics.
+Words / timing permits inline start/end edits before and after forced alignment. Validation rejects nonfinite, reversed, overlapping and out-of-recording intervals. After alignment, word text stays protected while timings remain editable. Saving runs off the UI thread, backs up prior resources, remaps phonemes through edited word and gap intervals, rematches dialogue and invalidates generated animation. Create animation applies the saved timing overrides again and preserves manual/locked tracks. Source screenplay editing remains in the Advanced Editor, preserving identity tags and rematching semantics.
 
 `OdysseyPropertyInspector` uses reusable collapsible sections and text, numeric, enum and checkbox editors, retaining control instances when bindings refresh. Its edit events pass through session validation/undo; complex values use the existing property editor. Compact Output keeps its filtering/copy/clear commands in the context menu, while the Output document retains its full toolbar.
 
 The inspector uses reusable category descriptors that write through to the actual project, rig and selected dialogue. Categories include character/project, articulation, phoneme language, expression settings, topology/rig, Unreal bindings, animation overview and export sampling. Changes pass through existing validation and undo. DNA configuration opens OdysseyDNA. Viseme configuration reveals the actual SDK English-profile timeline; this change does not invent an editable profile that generation would ignore.
 
 ## Animation and transport
+
+Selecting the Animation document expands the existing authoring workspace into that document; leaving it restores the lower editor. Animation data is no longer presented as a generic property box. The same graph/session is reparented, so key editing, undo and playback remain shared.
+
+The status bar retains a progress indicator, including guided background jobs and Unreal connection startup. Application Settings uses a left navigation list and a fill-docked options region. Facial Setup section bodies explicitly reserve their header height and recalculate editor bounds during resize, fixing hidden fields inside expanded categories.
 
 Track navigation groups Jaw, Lips, Tongue, Mouth corners, Cheeks, Eyes, Eyebrows, Facial expressions and FDS controls. Search, visibility checkboxes, group visibility, channel isolation and locking operate on real curves. The dope sheet keeps aligned flat track rows. Track metadata is cached so editing key values does not rebuild native tree nodes.
 
@@ -44,11 +48,27 @@ Existing key insertion, drag/release, multi-track box selection, numeric editing
 
 Opening a guided workspace now loads its selected recording and saved animation through the background audio path without starting playback or launching Unreal. The project title uses explicit workspace state rather than inherited window visibility.
 
+The Integration toolbar's single OdysseyDNA command directly opens or reconnects to the configured preview host. It requires no matched script or generated animation and leaves playback unchanged. Menu and viewport entry points use the same command. The former preview microform and redundant Launch Unreal button have been removed.
+
+Application Settings > Unreal Engine owns the editor executable, preview project and face mesh configuration. Existing `%LOCALAPPDATA%/OdysseyLipSync/metahuman-preview.json` values are retained. Changes are validated and saved atomically; closing without saving leaves the Unreal configuration unchanged. The non-visual PreviewController owns connection lifetime and sends the shared session's live frames. Unreal process discovery/startup run on a worker, with connection completion marshaled to the Forms thread. Connection status and failures appear in the main application's status/output rather than another window.
+
+`--verify-unreal <evidence-directory> <project>` exercises the real command, seeks, native acknowledgements and repeated connection against a configured Unreal host. Run this exclusive stream test only when another desktop instance is not writing to that host. `Tests/Verify-RunningUnrealPreview.ps1` instead verifies repeated reopen requests against the current editor without replacing its desktop stream, restarting either app or changing playback. A running-session test does not establish cold-start behavior.
+
 Transport provides load selected recording, return to start, previous/next dialogue, separate play/pause/stop, loop, CC, follow, speed and zoom. Shift+drag creates an audio selection; its context menu enables a loop region. Waveforms show dialogue boundaries and, when zoomed, phoneme boundaries. Natural completion returns to zero. Loading a different recording clears its loop region.
 
 `DocumentSession` is the sole playback authority. MCI device position drives audio playback; the session clock drives animation-only playback. Playback-rate commands go to the same device worker. The controls subscribe to session position changes; their worker/timer mechanisms prepare drawing data and do not introduce playback clocks.
 
 ## Threading and ownership
+
+### Unreal return and native recording
+
+`FaceFeedback` and `FeedbackCapture` isolate incoming evaluated Unreal controls from the outgoing `DocumentSession`. OdysseyDNA publishes `CTRL_expressions_*` values after speech/content-pack/regional composition and before RigLogic deformation. This is the OdysseyDNA preview's evaluated animation, not arbitrary animation on every actor in an open level. Neutral controls are included so ending a pose cannot leave held values in the recording.
+
+The protocol is a versioned `odyssey.face-feedback` JSON sidecar at `<frame-file>.feedback.json`, with the desktop session ID, native stream ID, monotonic sequence, engine time, desktop playback time, character, pose and controls. Payloads are limited to 64 KiB and 512 channels. One native background write is allowed at a time at a maximum of 30 Hz. Desktop I/O and parsing use the existing bridge worker; stale, malformed and mismatched-session returns never interrupt outgoing playback. Captures use native elapsed time so independently playing Unreal loops can be recorded while desktop audio is paused.
+
+The animation workspace's Unreal return view displays live values and recent curve traces. Record return / Stop recording attach a separate manual, editable take to an existing `AnimationGraphControl`. Save captured animation writes SDK facial-animation JSON on a worker. It does not overwrite the current speech project or automatically feed returned controls back to Unreal. A stream/character change, disconnect, gap over 250 ms, five-minute duration or two-million-key limit stops capture and retains the partial take.
+
+OdysseyDNA also has Record animation, Stop recording, an animation name and Save Animation Sequence controls. `FOdysseyFaceRecorder` captures evaluated expression controls and local head/neck transforms, then creates a real 60 FPS `UAnimSequence` against the character's face skeleton. Assets are saved with unique names under `/Game/Odyssey/Animations`; existing assets are not overwritten. Use them on a compatible MetaHuman face in Sequencer, overlapping sections for blends, or an animation graph in a level. Keep the character's RigLogic/post-process animation graph enabled. These are face/head takes, not body, camera, material or groom recordings. UObjects, animation-model mutation and package saving remain on Unreal's game thread; background file streaming uses immutable text snapshots. Very long native asset saves may briefly block the editor.
 
 - Recording metadata, screenplay loading, match/alignment loading and saved pipeline validation run on background workers. Versioned results prevent a late result from replacing a newer selection.
 - Matching, alignment, generation and guided export retain their existing background workflow and cancellation semantics.
@@ -90,7 +110,13 @@ The final regression pass also catches hidden Output grids doing native layout i
 
 ## Workspace restoration and transport follow-up
 
-Screenplay now opens the original formatted, scrolling reader, with the complete dialogue grid available in its adjacent subtab. Catalog refreshes preserve the selected document view. Playback follows the reader's actual dialogue ranges, including backward seeks and returning from another tab; hidden grids do not perform selection/scroll layout on every position update.
+### December 18 refinement validation
+
+The UI/timing/return-recording build passes **12,811 assertions**, native interoperability, offscreen layout/export workflows and the .NET 4.0 compatibility compilation. The isolated Vitiate copy loads 246 acoustic phoneme intervals and 77 curves; all 11 matched paragraphs center while following playback. The test run measured 240 UI seeks at 3.62 ms average and 60 compact curve commits at 1.79 ms average. Captures at 1280×720 through 3840×2160 are in `Build/Diagnostics/LipSync/UiRefinementsFinal`; theme/settings and captured-return views are in `Build/Diagnostics/LipSync/x86/Release`.
+
+The UE 5.6 editor plugin compiles. `Odyssey.LipSync.FaceRecording` passes without warnings, covering native UAnimSequence creation, face-skeleton assignment, 60 FPS sampling, expression values, a head bone track, actual package saving, neutral control release and partial-capture preservation. Its report is `Build/Diagnostics/UnrealFaceRecordingFinal/index.json`. These are automated model/UI/asset tests; they do not claim visual verification of a blended performance in a populated level or physical mixed-DPI monitor testing.
+
+Screenplay opens the original formatted, scrolling reader without a duplicate grid subtab. Catalog refreshes preserve the selected document view. Playback follows and centers the reader's actual dialogue ranges, including backward seeks and returning from another tab; hidden grids do not perform selection/scroll layout on every position update.
 
 Opening a root dialogue document uses its populated companion production workspace when available. Standalone documents remain in guided mode, select an associated recording and load it asynchronously. Ancestor manifests are accepted only when the document belongs to one of their recording assets, preventing unrelated parent workspaces from taking over. Successful opens and saves populate File > Previous Projects. The reusable RecentProjects store retains twelve normalized, deduplicated paths in `%LOCALAPPDATA%/OdysseyLipSync/recent-projects.json`; history writes are atomic and unavailable entries remain visible but disabled.
 

@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|Win32">
@@ -160,12 +160,12 @@
     <ClInclude Include="Forms\AnimationGenerationForm.h" />
     <ClInclude Include="UI\OdysseyUI.h" />
     <ClInclude Include="UI\OdysseyDockManager.h" />
-    <ClInclude Include="Forms\MainForm.h" />
+    <ClInclude Include="Forms\ApplicationSettingsForm.h" /><ClInclude Include="Forms\MainForm.h" />
     <ClInclude Include="Forms\AudioMatchForm.h" />
     <ClInclude Include="Forms\RecordingPreviewForm.h" />
     <ClInclude Include="Forms\UpperFaceEditorForm.h" />
-    <ClInclude Include="Forms\MetaHumanPreviewForm.h" />
-    <ClInclude Include="Unreal\FacePreviewBridge.h" />
+    <ClInclude Include="Unreal\PreviewController.h" />
+    <ClInclude Include="Unreal\FacePreviewBridge.h" /><ClInclude Include="Unreal\FaceFeedback.h" /><ClInclude Include="Controls\UnrealFeedbackControl.h" />
     <ClInclude Include="Rendering\MetaHumanSchematicPose.h" />
     <ClInclude Include="Rendering\MouthWireTopology.h" />
     <ClInclude Include="Forms\ScreenplayForm.h" />
@@ -196,12 +196,12 @@
     <ClCompile Include="Forms\AnimationGenerationForm.cpp" />
     <ClCompile Include="UI\OdysseyUI.cpp" />
     <ClCompile Include="UI\OdysseyDockManager.cpp" />
-    <ClCompile Include="Forms\MainForm.cpp" />
+    <ClCompile Include="Forms\ApplicationSettingsForm.cpp" /><ClCompile Include="Forms\MainForm.cpp" />
     <ClCompile Include="Forms\AudioMatchForm.cpp" />
     <ClCompile Include="Forms\RecordingPreviewForm.cpp" />
     <ClCompile Include="Forms\UpperFaceEditorForm.cpp" />
-    <ClCompile Include="Forms\MetaHumanPreviewForm.cpp" />
-    <ClCompile Include="Unreal\FacePreviewBridge.cpp" />
+    <ClCompile Include="Unreal\PreviewController.cpp" />
+    <ClCompile Include="Unreal\FacePreviewBridge.cpp" /><ClCompile Include="Unreal\FaceFeedback.cpp" /><ClCompile Include="Controls\UnrealFeedbackControl.cpp" />
     <ClCompile Include="Rendering\MetaHumanSchematicPose.cpp" />
     <ClCompile Include="Rendering\MouthWireTopology.cpp" />
     <ClCompile Include="Forms\ScreenplayForm.cpp" />

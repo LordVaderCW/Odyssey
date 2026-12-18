@@ -1,4 +1,4 @@
-﻿#include "OdysseyUI.h"
+#include "OdysseyUI.h"
 using namespace System::ComponentModel;
 namespace OdysseyLipSync
 {
@@ -48,6 +48,33 @@ Drawing::Font ^ OdysseyThemeManager::Font::get()
         font_ = gcnew Drawing::Font("Segoe UI", 10);
     return font_;
 }
+void OdysseyThemeManager::SetPreset(String^ name)
+{
+    if(name!="Light"&&name!="Dark"&&name!="Slate")throw gcnew ArgumentException("Unknown theme preset.");
+    preset_=name;palette_=nullptr;auto p=Palette;
+    if(name!="Light")
+    {
+        p->Background=ColorTranslator::FromHtml(name=="Dark"?"#202226":"#293541");
+        p->Panel=ColorTranslator::FromHtml(name=="Dark"?"#292C31":"#344454");
+        p->Secondary=ColorTranslator::FromHtml(name=="Dark"?"#32363D":"#3B4C5D");
+        p->Header=ColorTranslator::FromHtml(name=="Dark"?"#383D45":"#43576B");
+        p->Border=ColorTranslator::FromHtml("#66717D");p->Text=ColorTranslator::FromHtml("#EDF1F5");p->Muted=ColorTranslator::FromHtml("#B5C0CB");
+        p->Selected=ColorTranslator::FromHtml("#245A80");p->Grid=ColorTranslator::FromHtml("#46515D");p->Accent=ColorTranslator::FromHtml("#45AEFF");
+        p->Success=ColorTranslator::FromHtml("#80CA67");p->Warning=ColorTranslator::FromHtml("#E6B851");p->Error=ColorTranslator::FromHtml("#FF8980");
+    }
+    ++revision_;
+}
+void OdysseyThemeManager::LoadSettings()
+{
+    try {auto path=System::IO::Path::Combine(Environment::GetFolderPath(Environment::SpecialFolder::LocalApplicationData),"OdysseyLipSync/theme.txt");if(System::IO::File::Exists(path))SetPreset(System::IO::File::ReadAllText(path)->Trim());}catch(Exception^){SetPreset("Light");}
+}
+void OdysseyThemeManager::SavePreset(String^ name)
+{
+    if(name!="Light"&&name!="Dark"&&name!="Slate")throw gcnew ArgumentException("Unknown theme preset.");
+    auto path=System::IO::Path::Combine(Environment::GetFolderPath(Environment::SpecialFolder::LocalApplicationData),"OdysseyLipSync/theme.txt");
+    System::IO::Directory::CreateDirectory(System::IO::Path::GetDirectoryName(path));
+    Odyssey::Classes::Systems::Dialogue::Serialization::DialogueProjectSerializer::WriteAtomic(path,name);
+}
 int OdysseyThemeManager::Scale(Control ^ c, int logical)
 {
     return static_cast<int>(Math::Round(logical * c->DeviceDpi / 96.0));
@@ -61,6 +88,12 @@ void OdysseyThemeManager::Apply(Control ^ c)
 {
     c->Font = Font;
     auto p = Palette;
+    if(dynamic_cast<DataGridView^>(c)!=nullptr)
+    {
+        auto g=safe_cast<DataGridView^>(c);g->BackgroundColor=p->Panel;g->GridColor=p->Grid;g->DefaultCellStyle->BackColor=p->Panel;g->DefaultCellStyle->ForeColor=p->Text;g->DefaultCellStyle->SelectionBackColor=p->Selected;g->DefaultCellStyle->SelectionForeColor=p->Text;g->AlternatingRowsDefaultCellStyle->BackColor=p->Background;g->ColumnHeadersDefaultCellStyle->BackColor=p->Header;g->ColumnHeadersDefaultCellStyle->ForeColor=p->Text;
+    }
+    if(dynamic_cast<PropertyGrid^>(c)!=nullptr)
+    {auto g=safe_cast<PropertyGrid^>(c);g->ViewBackColor=p->Panel;g->ViewForeColor=p->Text;g->CategoryForeColor=p->Text;g->LineColor=p->Grid;g->HelpBackColor=p->Background;g->HelpForeColor=p->Text;}
     if (dynamic_cast<ToolStrip ^>(c) != nullptr)
     {
         auto s = safe_cast<ToolStrip ^>(c);
@@ -75,6 +108,7 @@ void OdysseyThemeManager::Apply(Control ^ c)
         auto tag = dynamic_cast<String ^>(s->Tag);
         s->BackColor = tag == "active-panel-header" ? p->Accent : tag == "panel-header" ? p->Header : p->Background;
         s->ForeColor = tag == "active-panel-header" ? p->Panel : p->Text;
+        for each(ToolStripItem^ item in s->Items){item->ForeColor=s->ForeColor;if(item->Image!=nullptr&&dynamic_cast<String^>(item->Tag)!=nullptr)item->Image=OdysseyIconRegistry::Get(safe_cast<String^>(item->Tag),ribbon!=nullptr&&ribbon->CommandRibbon?24:16);}
     }
     else if (dynamic_cast<Button ^>(c) != nullptr)
     {
@@ -101,8 +135,10 @@ void OdysseyThemeManager::Apply(Control ^ c)
         c->BackColor = p->Panel;
         c->ForeColor = p->Text;
     }
+    else {c->BackColor=p->Panel;c->ForeColor=p->Text;}
     for each (Control ^ child in c->Controls)
         Apply(child);
+    c->Invalidate();
 }
 SolidBrush ^ OdysseyDrawing::Brush(Color color)
 {
@@ -751,7 +787,7 @@ void OdysseyPropertyInspector::SelectedObject::set(Object ^ value)
     descriptors_->Clear();
     for each (PropertyDescriptor ^ prop in props)
     {
-        signature->Append(prop->Name)->Append(prop->PropertyType->FullName)->Append(prop->IsReadOnly);
+        signature->Append(prop->Category)->Append(prop->Name)->Append(prop->PropertyType->FullName)->Append(prop->IsReadOnly);
         descriptors_[prop->Name] = prop;
     }
     if (signature_ != signature->ToString())
@@ -777,7 +813,8 @@ void OdysseyPropertyInspector::SelectedObject::set(Object ^ value)
                     section->Height = 28;
                     section->Margin = System::Windows::Forms::Padding(0, 0, 0, 8);
                     auto body = gcnew Panel();
-                    body->Dock = DockStyle::Top;
+                    body->Location=Point(0,28);
+                    body->Anchor=AnchorStyles::Top|AnchorStyles::Left|AnchorStyles::Right;
                     body->Height = 0;
                     if (!expanded_->ContainsKey(prop->Category))
                         expanded_[prop->Category] =
@@ -790,7 +827,7 @@ void OdysseyPropertyInspector::SelectedObject::set(Object ^ value)
                     header->Dock = DockStyle::Top;
                     header->Height = 28;
                     header->Tag = prop->Category;
-                    header->Text = (body->Visible ? "▾  " : "▸  ") + prop->Category;
+                    header->Text = (expanded_[prop->Category] ? "▾  " : "▸  ") + prop->Category;
                     header->TextAlign = ContentAlignment::MiddleLeft;
                     header->BackColor = OdysseyThemeManager::Palette->Header;
                     header->Click += gcnew EventHandler(this, &OdysseyPropertyInspector::ToggleCategory);
@@ -877,8 +914,11 @@ void OdysseyPropertyInspector::ResizeRows(Object ^, EventArgs ^)
         section->Width = width;
         for each (Control ^ body in section->Controls)
             if (dynamic_cast<Panel ^>(body) != nullptr)
+            {
+                body->Location=Point(0,28);body->Width=width;
                 for each (Control ^ editor in body->Controls)
                     editor->Width = Math::Max(40, width - 12);
+            }
     }
 }
 void OdysseyPropertyInspector::RefreshValues()
@@ -935,6 +975,8 @@ void OdysseyPropertyInspector::ExpandCategory(String ^ category)
     for each (Control ^ c in body->Parent->Controls)
         if (dynamic_cast<Button ^>(c) != nullptr)
             c->Text = "▾  " + category;
+    ResizeRows(nullptr,EventArgs::Empty);
+    rows_->ScrollControlIntoView(body->Parent);
 }
 void OdysseyPropertyInspector::Commit(Object ^ sender, EventArgs ^)
 {
@@ -998,7 +1040,7 @@ void OdysseyPropertyInspector::EditComplex(Object ^ sender, EventArgs ^)
 }
 Image ^ OdysseyIconRegistry::Get(String ^ command, int size)
 {
-    String ^ key = command + size.ToString();
+    String ^ key = OdysseyThemeManager::Preset + command + size.ToString();
     if (images_->ContainsKey(key))
         return images_[key];
     auto bitmap = gcnew Bitmap(size, size);
@@ -1013,7 +1055,7 @@ Image ^ OdysseyIconRegistry::Get(String ^ command, int size)
         id = id->Substring(8);
     if (id == "workflow:listen")
         id = "preview";
-    else if (id == "workflow:preview")
+    else if (id == "workflow:preview" || id == "metahumanpreview")
         id = "dna";
     else if (id->StartsWith("workflow:"))
         id = id->Substring(9);

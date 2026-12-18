@@ -15,6 +15,10 @@
 #include "OdysseyFaceAnimInstance.h"
 #include "OdysseyFaceDriver.h"
 #include "OdysseyFaceFrame.h"
+#include "OdysseyFaceFeedback.h"
+#include "OdysseyFaceRecorder.h"
+#include "Widgets/Input/SEditableTextBox.h"
+#include "Async/Async.h"
 #include "SOdysseySpeechBlend.h"
 #include "OdysseyFaceSceneSettings.h"
 #include "OdysseyFaceEnvironment.h"
@@ -238,6 +242,13 @@ namespace
         TSharedPtr<FOdysseyFacePoseLibrary> PoseLibrary;
         TSharedPtr<SOdysseyFacePoseBrowser> PoseBrowser;
         TMap<FName,float> SpeechControls;
+        TMap<FName,float> ReturnedControls;
+        TSharedPtr<FOdysseyFaceRecorder> Recorder=MakeShared<FOdysseyFaceRecorder>();
+        FString RecordingName;
+        FString FeedbackStream=FGuid::NewGuid().ToString(EGuidFormats::Digits);
+        int64 FeedbackSequence=0;
+        double LastFeedback=0;
+        TFuture<bool> FeedbackWrite;
         FOdysseyFaceFrame SpeechFrame;
         TSharedPtr<FOdysseySpeechBlend> SpeechBlend=MakeShared<FOdysseySpeechBlend>();
         FString AppliedHair;
@@ -250,6 +261,9 @@ namespace
             if(!Model.IsValid()||!Model->Face||!PoseLibrary.IsValid())return;
             auto Controls=SpeechControls;SpeechBlend->Apply(SpeechFrame,Controls);PoseLibrary->DefaultBlinks=Model->Appearance->DefaultBlinks;PoseLibrary->Blend(Controls,Position);
             Model->Apply(Controls,PoseLibrary->EvaluateHead(),PoseLibrary->HeadEnabled?PoseLibrary->HeadWeight:0);Inspector->Synchronize(Model->Face);
+            ReturnedControls=Controls;
+            // Publish neutral values too, so ending a pose cannot leave a captured control held.
+            for(const FName Name:Model->SupportedControls)if(!ReturnedControls.Contains(Name))ReturnedControls.Add(Name,0.f);
             if(CharacterAssembly)CharacterAssembly->Synchronize(Settings.ShadedLOD,Inspector->Settings.LOD);
             if(Shaded.IsValid())Shaded->Invalidate();if(Wire.IsValid())Wire->Invalidate();
         }
@@ -727,7 +741,7 @@ namespace
                 PoseLibrary=Previous->PoseLibrary;PoseLibrary->Supported=Model->SupportedControls;
                 SpeechFrame=Previous->SpeechFrame;
                 for(const auto& Pair:SpeechFrame.Curves)if(Model->SupportedControls.Contains(Pair.Key))SpeechControls.Add(Pair);
-                Subtitle=Previous->Subtitle;ShowSubtitles=Previous->ShowSubtitles;
+                Subtitle=Previous->Subtitle;ShowSubtitles=Previous->ShowSubtitles;Recorder=Previous->Recorder;RecordingName=Previous->RecordingName;
                 Session=Previous->Session;Position=Previous->Position;LastSequence=Previous->LastSequence;LastFrame=Previous->LastFrame;
                 LinkCameras=Previous->LinkCameras;Inspector->Apply(Previous->Inspector->Settings);
                 for(int32 I=0;I<UE_ARRAY_COUNT(RegionExpanded);++I)RegionExpanded[I]=Previous->RegionExpanded[I];
@@ -767,6 +781,12 @@ namespace
                     +SSplitter::Slot().Value(.78f)[SNew(SOverlay)
                         +SOverlay::Slot()[SAssignNew(ViewsHost,SBox)]
                         +SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(6)[ViewButtons()]]]
+                +SVerticalBox::Slot().AutoHeight().Padding(4)[SNew(SHorizontalBox)
+                    +SHorizontalBox::Slot().AutoWidth().Padding(2)[SNew(SButton).Text(FText::FromString(TEXT("Record animation"))).IsEnabled_Lambda([this]{return !Recorder->Recording&&Model->Face!=nullptr;}).OnClicked_Lambda([this]{Recorder->Start(Model->Mesh->GetSkeleton(),Model->AssetPath);return FReply::Handled();})]
+                    +SHorizontalBox::Slot().AutoWidth().Padding(2)[SNew(SButton).Text(FText::FromString(TEXT("Stop recording"))).IsEnabled_Lambda([this]{return Recorder->Recording;}).OnClicked_Lambda([this]{Recorder->Stop();return FReply::Handled();})]
+                    +SHorizontalBox::Slot().AutoWidth().Padding(2)[SNew(SBox).WidthOverride(160)[SNew(SEditableTextBox).HintText(FText::FromString(TEXT("Animation name"))).Text_Lambda([this]{return FText::FromString(RecordingName);}).OnTextChanged_Lambda([this](const FText& Text){RecordingName=Text.ToString();})]]
+                    +SHorizontalBox::Slot().AutoWidth().Padding(2)[SNew(SButton).Text(FText::FromString(TEXT("Save Animation Sequence"))).IsEnabled_Lambda([this]{return !Recorder->Recording&&Recorder->Samples()>1&&!RecordingName.TrimStartAndEnd().IsEmpty();}).OnClicked_Lambda([this]{Recorder->Save(RecordingName);return FReply::Handled();})]
+                    +SHorizontalBox::Slot().FillWidth(1).Padding(6,2)[SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]{return FText::FromString(Recorder->Recording?FString::Printf(TEXT("Recording %.1f s"),Recorder->Duration()):Recorder->Status);})]]
                 +SVerticalBox::Slot().AutoHeight()[SNew(SOdysseyFacePoseTransport,PoseLibrary.ToSharedRef(),TFunction<double()>([this]{return Position;}),FSimpleDelegate::CreateSP(this,&SDualFacePreview::ApplyPose))
                     .ShowSubtitles_Lambda([this]{return ShowSubtitles;}).OnToggleSubtitles_Lambda([this]{ShowSubtitles=!ShowSubtitles;})]];
             SetViewLayout(ViewLayout);
@@ -1032,7 +1052,23 @@ namespace
                     FFileHelper::SaveArrayToFile(Png,*(FrameFile+TEXT(".png")));
                 }
             }
+            if(Recorder->Recording&&Model->Face)
+            {
+                TMap<FName,FTransform> Head;const auto& Bones=Model->Face->GetBoneSpaceTransforms();const auto& Reference=Model->Mesh->GetRefSkeleton();
+                for(int32 Bone=0;Bone<Reference.GetNum()&&Bone<Bones.Num();++Bone)if(FOdysseyHeadMotion::IsHeadBone(Reference.GetBoneName(Bone)))Head.Add(Reference.GetBoneName(Bone),Bones[Bone]);
+                Recorder->Append(Now,Model->AssetPath,ReturnedControls,Head);
+            }
             if(LastFrame>0 && Now-LastFrame>2) {Status=TEXT("Desktop stream paused or disconnected; holding last received pose.");Subtitle.Empty();}
+            if(Now-LastFeedback>=1.0/30.0&&!FrameFile.IsEmpty()&&!Session.IsEmpty()&&(!FeedbackWrite.IsValid()||FeedbackWrite.IsReady()))
+            {
+                LastFeedback=Now;
+                const FString FeedbackJson=FOdysseyFaceFeedback::Write(Session,FeedbackStream,++FeedbackSequence,Now,Position,Model->AssetPath,PoseLibrary->ActiveName,ReturnedControls);
+                if(!FeedbackJson.IsEmpty())
+                {
+                    const FString Target=FrameFile+TEXT(".feedback.json");
+                    FeedbackWrite=Async(EAsyncExecution::ThreadPool,[Target,FeedbackJson](){const FString Temporary=Target+TEXT(".tmp");return FFileHelper::SaveStringToFile(FeedbackJson,*Temporary)&&IFileManager::Get().Move(*Target,*Temporary,true,true,false,true);});
+                }
+            }
             if(Now-LastStatus>1 && !FrameFile.IsEmpty())
             {
                 LastStatus=Now;ProcessBytes=FPlatformMemory::GetStats().UsedPhysical;

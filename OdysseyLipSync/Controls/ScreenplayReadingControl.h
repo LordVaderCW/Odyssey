@@ -16,11 +16,16 @@ namespace OdysseyLipSync { namespace Controls {
         bool HighlightDialogue(String^ id);
     protected:
         virtual void OnVisibleChanged(EventArgs^ e) override;
+        virtual void OnResize(EventArgs^ e) override;
+        virtual void OnForeColorChanged(EventArgs^ e) override;
     private:
         String^ source_;
         System::Collections::Generic::List<Tuple<String^,String^,int,int>^>^ speech_;
         System::Collections::Generic::Dictionary<String^,Tuple<int,int>^>^ dialogue_;
         Tuple<int,int>^ highlight_;
+        void CenterDialogue();
+        void UpdateScrollMargins();
+        int marginHeight_;
         static String^ Escape(String^ text);
     };
 }}

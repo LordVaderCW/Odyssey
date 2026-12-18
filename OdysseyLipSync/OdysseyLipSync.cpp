@@ -23,11 +23,12 @@ int main(array<String^>^ arguments)
         Application::SetUnhandledExceptionMode(UnhandledExceptionMode::ThrowException);
         Control::CheckForIllegalCrossThreadCalls=true;
         if(arguments->Length>1)
-            VerificationFailureLog::Path=arguments[0]->StartsWith("--verify-production")?System::IO::Path::Combine(arguments[1],"failure.txt"):arguments[1];
+            VerificationFailureLog::Path=(arguments[0]->StartsWith("--verify-production")||arguments[0]=="--verify-unreal")?System::IO::Path::Combine(arguments[1],"failure.txt"):arguments[1];
         AppDomain::CurrentDomain->UnhandledException+=gcnew UnhandledExceptionEventHandler(&VerificationFailureLog::Unhandled);
     }
     Application::EnableVisualStyles();
     Application::SetCompatibleTextRenderingDefault(false);
+    if(arguments->Length==0||(!arguments[0]->StartsWith("--verify-")&&arguments[0]!="--run-regressions"))OdysseyLipSync::UI::OdysseyThemeManager::LoadSettings();
     // Projects can begin loading before Application.Run installs its message-loop context.
     // BackgroundWorker completions must already target this STA, not the thread pool.
     System::Threading::SynchronizationContext::SetSynchronizationContext(gcnew WindowsFormsSynchronizationContext());
@@ -97,6 +98,7 @@ int main(array<String^>^ arguments)
         {
             if(arguments->Length==4 && arguments[0]=="--verify-production-sources") window->VerifyProductionSources(arguments[1],arguments[2],arguments[3]);
             else if(arguments->Length==3 && arguments[0]=="--verify-production") window->VerifyProduction(arguments[2],arguments[1]);
+            else if(arguments->Length==3 && arguments[0]=="--verify-unreal") window->VerifyUnrealPreview(arguments[2],arguments[1]);
             else if (arguments->Length == 4 && arguments[0] == "--verify-matching") System::IO::File::WriteAllText(arguments[1], window->VerifyMatching(arguments[2], arguments[3])->ToJson());
             else if (arguments->Length > 0 && arguments[0] == "--verify-layout") window->VerifyLayout(arguments->Length > 1 ? System::IO::Path::GetDirectoryName(arguments[1]) : AppDomain::CurrentDomain->BaseDirectory);
             else
@@ -128,7 +130,7 @@ int main(array<String^>^ arguments)
     catch (Exception^ error)
     {
         if (arguments->Length > 1 && (arguments[0] == "--verify-layout" || arguments[0] == "--verify-matching" || arguments[0] == "--run-regressions" || arguments[0] == "--inspect-screenplay" || arguments[0] == "--match-transcript")) System::IO::File::WriteAllText(arguments[1], error->ToString());
-        else if(arguments->Length>1 && (arguments[0]=="--verify-production" || arguments[0]=="--verify-production-sources")) System::IO::File::WriteAllText(System::IO::Path::Combine(arguments[1],"failure.txt"),error->ToString());
+        else if(arguments->Length>1 && (arguments[0]=="--verify-production" || arguments[0]=="--verify-production-sources" || arguments[0]=="--verify-unreal")) System::IO::File::WriteAllText(System::IO::Path::Combine(arguments[1],"failure.txt"),error->ToString());
         else if(arguments->Length>1 && arguments[0]=="--prepare-production") System::IO::File::WriteAllText(System::IO::Path::Combine(arguments[1],"failure.txt"),error->ToString());
         else if(arguments->Length>1 && arguments[0]=="--rebuild-production") System::IO::File::WriteAllText(System::IO::Path::Combine(System::IO::Path::GetDirectoryName(arguments[1]),"rebuild-failure.txt"),error->ToString());
         else MessageBox::Show(error->ToString(), "OdysseyLipSync startup failure");

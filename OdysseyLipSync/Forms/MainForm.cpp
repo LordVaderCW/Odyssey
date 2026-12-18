@@ -1,5 +1,6 @@
-﻿#include "AnimationGenerationForm.h"
+#include "AnimationGenerationForm.h"
 #include "MainForm.h"
+#include "ApplicationSettingsForm.h"
 #include "DiagnosticsForm.h"
 #include "PhonemeEditorForm.h"
 #include "../Interoperability/AudioImporter.h"
@@ -34,12 +35,13 @@ namespace OdysseyLipSync { namespace Forms {
         KeyPreview=true;
         recentProjects_=gcnew Application::RecentProjects(Path::Combine(Environment::GetFolderPath(Environment::SpecialFolder::LocalApplicationData),"OdysseyLipSync","recent-projects.json"));
         session_ = gcnew Application::DocumentSession();
+        unrealPreview_=gcnew Unreal::PreviewController(session_,gcnew Unreal::PreviewSettings());
         Text = "OdysseyLipSync"; Name = "OdysseyLipSyncMainForm"; Size = Drawing::Size(Math::Min(1680,Screen::PrimaryScreen->WorkingArea.Width-80),Math::Min(950,Screen::PrimaryScreen->WorkingArea.Height-80)); MinimumSize = Drawing::Size(1024, 640);
         StartPosition = FormStartPosition::CenterScreen; AutoScaleMode = System::Windows::Forms::AutoScaleMode::Dpi;
         commands_=gcnew OdysseyCommandManager();commands_->Checked=gcnew Func<String^,bool>(this,&MainForm::CommandChecked);Font=OdysseyThemeManager::Font;BackColor=OdysseyThemeManager::Palette->Background;
         SuspendLayout(); BuildWorkspace(); BuildMenus();
         status_ = gcnew StatusStrip(); statusText_ = gcnew ToolStripStatusLabel("Ready"); statusText_->Spring = true; statusText_->TextAlign = ContentAlignment::MiddleLeft;
-        progress_ = gcnew ToolStripProgressBar(); progress_->Visible = false; status_->Items->Add(statusText_); status_->Items->Add(progress_);
+        progress_ = gcnew ToolStripProgressBar(); progress_->Visible = true;progress_->Width=140;progress_->ToolTipText="Processing progress"; status_->Items->Add(statusText_); status_->Items->Add(progress_);
         Controls->Add(status_); Controls->Add(toolbar_); Controls->Add(menu_); MainMenuStrip = menu_; ResumeLayout(true);
         timer_ = gcnew Timer(); timer_->Interval = 16; timer_->Tick += gcnew EventHandler(this, &MainForm::Tick); timer_->Start();
         worker_ = gcnew BackgroundWorker(); worker_->WorkerSupportsCancellation = true; worker_->WorkerReportsProgress = true;
@@ -150,6 +152,70 @@ namespace OdysseyLipSync { namespace Forms {
     { try {recentProjects_->Clear();RefreshRecentProjects(nullptr,EventArgs::Empty);}catch(Exception^ error){Report(error);} }
     void MainForm::PresentProduction(String^ path) { OpenProduction(path); }
     void MainForm::BeginProductionPreview(Object^,EventArgs^) { production_->PreviewSelected(); }
+    void MainForm::VerifyUnrealPreview(String^ path,String^ evidenceDirectory)
+    {
+        verificationMode_=true;Directory::CreateDirectory(evidenceDirectory);
+        ShowInTaskbar=false;StartPosition=FormStartPosition::Manual;Location=Point(-30000,-30000);Show();OpenProject(path);
+        auto clock=System::Diagnostics::Stopwatch::StartNew();
+        while(production_->IsBusy&&clock->Elapsed.TotalSeconds<60){System::Windows::Forms::Application::DoEvents();System::Threading::Thread::Sleep(10);}
+        if(production_->IsBusy||session_->Audio==nullptr||session_->Animation==nullptr)throw gcnew InvalidOperationException("Native test requires loaded audio and animation.");
+        auto report=gcnew System::Text::StringBuilder();auto json=gcnew System::Web::Script::Serialization::JavaScriptSerializer();
+        String^ endpoint;auto initial=Unreal::FacePreviewBridge::FindEditor(unrealPreview_->Settings->Project,endpoint);
+        int initialId=initial==nullptr?0:initial->Id;delete initial;
+        report->AppendLine(initialId==0?"Mode: launch from closed":"Mode: reconnect to running editor");
+        session_->Stop();commands_->Invoke("metaHumanPreview");clock->Restart();
+        while(!unrealPreview_->PreviewReady&&clock->Elapsed.TotalSeconds<600)
+        {
+            System::Windows::Forms::Application::DoEvents();System::Threading::Thread::Sleep(20);
+            if(unrealPreview_->PreviewFailed)throw gcnew InvalidOperationException(unrealPreview_->PreviewStatus);
+        }
+        if(!unrealPreview_->PreviewReady)throw gcnew TimeoutException(unrealPreview_->PreviewStatus);
+        int editorId=unrealPreview_->EditorProcessId;
+        if(initialId!=0&&editorId!=initialId)throw gcnew InvalidOperationException("Reconnect launched a duplicate editor.");
+        report->AppendLine("PASS: OdysseyDNA command reached ready Unreal editor PID "+editorId+" without a preview form.");
+        if(session_->IsPlaying)throw gcnew InvalidOperationException("Opening OdysseyDNA unexpectedly started playback.");
+        System::Collections::Generic::Dictionary<String^,Object^>^ native=nullptr;
+        // Verify real playhead seeks, subtitles and deformed joint acknowledgements, not just file writes.
+        for each(double position in gcnew array<double>{2.2,11.3,30.0,.5})
+        {
+            session_->Seek(position);clock->Restart();bool acknowledged=false;
+            while(!acknowledged&&clock->Elapsed.TotalSeconds<10)
+            {
+                System::Windows::Forms::Application::DoEvents();System::Threading::Thread::Sleep(20);
+                try
+                {
+                    native=json->Deserialize<System::Collections::Generic::Dictionary<String^,Object^>^>(File::ReadAllText(unrealPreview_->FramePath+".status.json"));
+                    acknowledged=Convert::ToBoolean(native["ReadyForPlayback"])&&Math::Abs(Convert::ToDouble(native["Seconds"])-position)<.025&&Object::Equals(native["Subtitle"],session_->Subtitle);
+                }
+                catch(System::IO::IOException^){ }
+                catch(ArgumentException^){ }
+            }
+            if(!acknowledged)throw gcnew InvalidOperationException("Unreal did not acknowledge seek/subtitle at "+position.ToString(System::Globalization::CultureInfo::InvariantCulture));
+            report->AppendLine(String::Format(System::Globalization::CultureInfo::InvariantCulture,"PASS: seek {0:F3}s; subtitle {1}; jaw {2}",position,native["Subtitle"],native["Jaw"]));
+        }
+        Object^ character=native["CharacterInstance"];
+        commands_->Invoke("metaHumanPreview");commands_->Invoke("metaHumanPreview");clock->Restart();
+        while((unrealPreview_->Busy||!unrealPreview_->PreviewReady)&&clock->Elapsed.TotalSeconds<30){System::Windows::Forms::Application::DoEvents();System::Threading::Thread::Sleep(20);}
+        if(unrealPreview_->Busy||!unrealPreview_->PreviewReady||unrealPreview_->EditorProcessId!=editorId)throw gcnew InvalidOperationException("Repeated OdysseyDNA command did not reuse the editor.");
+        // Read through the same transient replacement window as the production bridge.
+        bool read=false;clock->Restart();while(!read&&clock->Elapsed.TotalSeconds<5){try{native=json->Deserialize<System::Collections::Generic::Dictionary<String^,Object^>^>(File::ReadAllText(unrealPreview_->FramePath+".status.json"));read=true;}catch(System::IO::IOException^){System::Windows::Forms::Application::DoEvents();System::Threading::Thread::Sleep(20);}}
+        if(!read||!Object::Equals(character,native["CharacterInstance"]))throw gcnew InvalidOperationException("Reopening rebuilt the character.");
+        report->AppendLine("PASS: repeat clicks reused the editor and character instance "+character+".");
+        commands_->Invoke("play");clock->Restart();double start=session_->Position;
+        while(session_->Position<start+1.0&&clock->Elapsed.TotalSeconds<5){System::Windows::Forms::Application::DoEvents();System::Threading::Thread::Sleep(10);}
+        commands_->Invoke("pause");if(session_->Position<start+1.0||session_->IsPlaying)throw gcnew InvalidOperationException("Playback/pause failed during Unreal connection.");
+        report->AppendLine("PASS: application transport advanced the common playback clock and paused.");
+        commands_->Invoke("stop");clock->Restart();bool stopped=false;
+        while(!stopped&&clock->Elapsed.TotalSeconds<10)
+        {
+            System::Windows::Forms::Application::DoEvents();System::Threading::Thread::Sleep(20);
+            try{native=json->Deserialize<System::Collections::Generic::Dictionary<String^,Object^>^>(File::ReadAllText(unrealPreview_->FramePath+".status.json"));stopped=Math::Abs(Convert::ToDouble(native["Seconds"]))<.001;}catch(System::IO::IOException^){ }
+        }
+        if(!stopped)throw gcnew InvalidOperationException("Unreal did not follow Stop back to zero.");
+        report->AppendLine("PASS: Stop reset the application and Unreal playheads to zero.");
+        File::WriteAllText(Path::Combine(evidenceDirectory,"unreal-preview.txt"),report->ToString());
+        File::WriteAllText(Path::Combine(evidenceDirectory,"unreal-final-status.json"),json->Serialize(native));
+    }
     void MainForm::VerifyProductionSources(String^ directory,String^ script,String^ audio)
     {
         verificationMode_=true; ShowProduction(true); ShowInTaskbar=false; StartPosition=FormStartPosition::Manual; Location=Point(-30000,-30000); Show();
@@ -189,9 +255,7 @@ namespace OdysseyLipSync { namespace Forms {
             if(File::Exists(reportPath)) { lastMatch_=Odyssey::Classes::Systems::Dialogue::Alignment::DialogueAudioMatchReport::FromJson(PerformanceResourceSerializer::ReadFile(reportPath)); lastMatchAudio_=session_->Audio; lastMatchProject_=session_->FilePath; }
         }
         if(verificationMode_) return;
-        if(metaHumanWindow_==nullptr || metaHumanWindow_->IsDisposed) { metaHumanWindow_=gcnew MetaHumanPreviewForm(session_); AddOwnedForm(metaHumanWindow_); }
-        try { metaHumanWindow_->LaunchPreview(); pendingProductionPlay_=true; productionPreviewStarted_=DateTime::UtcNow; }
-        catch(Exception^) { metaHumanWindow_->Show(this); throw; }
+        unrealPreview_->LaunchPreview(); pendingProductionPlay_=true; productionPreviewStarted_=DateTime::UtcNow;
     }
     void MainForm::PresentRecording(String^ screenplayPath, String^ audioPath, String^ outputDirectory)
     {
@@ -209,7 +273,7 @@ namespace OdysseyLipSync { namespace Forms {
         if (expressionProject_ != nullptr)
         {
             session_->Open(expressionProject_); if(session_->Project->Lines->Count==0) throw gcnew InvalidOperationException("The project has no dialogue.");
-            session_->SelectLine(0); if(session_->SelectedLine->AudioPath->Length==0) { expressionProject_=nullptr; if(presentBothEditors_) Execute("recordingPerformance"); Execute("upperFace"); if(launchMetaHuman_) {Execute("metaHumanPreview");metaHumanWindow_->LaunchPreview();} return; }
+            session_->SelectLine(0); if(session_->SelectedLine->AudioPath->Length==0) { expressionProject_=nullptr; if(presentBothEditors_) Execute("recordingPerformance"); Execute("upperFace"); if(launchMetaHuman_) {Execute("metaHumanPreview");} return; }
             StartAudioLoad(Path::Combine(Path::GetDirectoryName(expressionProject_),session_->SelectedLine->AudioPath),false); return;
         }
         Log("Command workflow: import manuscript, extract dialogue, recognise recording, match screenplay, generate estimated articulation, play preview.");
@@ -225,7 +289,7 @@ namespace OdysseyLipSync { namespace Forms {
     void MainForm::PresentMetaHuman(String^ projectPath) { launchMetaHuman_=true; PresentExpressions(projectPath); }
     MainForm::~MainForm()
     {
-        delete timer_; delete worker_; delete speechCancellation_;
+        delete timer_; delete worker_; delete speechCancellation_;delete unrealPreview_;
         // Dispose views while their shared session is still alive.
         for each (Form^ owned in OwnedForms) delete owned;
         while (Controls->Count > 0) delete Controls[0];
@@ -291,7 +355,7 @@ namespace OdysseyLipSync { namespace Forms {
         Button("New","new");Button("Open","open");Button("Save","save");Button("Save All","saveAll");auto groupProject=gcnew ToolStripSeparator();groupProject->Tag="Project";toolbar_->Items->Add(groupProject);
         Button("Add Script","workflow:script");Button("Add Audio","workflow:audio");Button("Match Script","workflow:match");Button("Generate","workflow:timing");auto groupPreparation=gcnew ToolStripSeparator();groupPreparation->Tag="Preparation";toolbar_->Items->Add(groupPreparation);
         Button("Create Animation","workflow:generate");Button("Edit Animation","editAnimation");Button("Preview","workflow:listen");Button("Export","exportAnimation");auto groupAnimation=gcnew ToolStripSeparator();groupAnimation->Tag="Animation";toolbar_->Items->Add(groupAnimation);
-        Button("OdysseyDNA","workflow:preview");Button("Import LIP","workflow:lip");Button("Unreal Export","workflow:export");auto groupIntegration=gcnew ToolStripSeparator();groupIntegration->Tag="Integration";toolbar_->Items->Add(groupIntegration);Button("Settings","settings");Button("Plugins","plugins");Button("Help","help");
+        Button("OdysseyDNA","metaHumanPreview");toolbar_->Items[toolbar_->Items->Count-1]->ToolTipText="Open or update the linked Unreal preview. Configure it in Settings > Unreal Engine.";Button("Import LIP","workflow:lip");Button("Unreal Export","workflow:export");auto groupIntegration=gcnew ToolStripSeparator();groupIntegration->Tag="Integration";toolbar_->Items->Add(groupIntegration);Button("Settings","settings");Button("Plugins","plugins");Button("Help","help");
 
     }
     void MainForm::BuildWorkspace()
@@ -339,6 +403,12 @@ namespace OdysseyLipSync { namespace Forms {
     }
     void MainForm::Execute(String^ command)
     {
+        if(command=="metaHumanPreview" || command=="launchUnrealPreview" || command=="workflow:preview")
+        {
+            unrealPreview_->LaunchPreview();
+            statusText_->Text=unrealPreview_->PreviewStatus;
+            return;
+        }
         if(command->StartsWith("workflow:")){if(!production_->Visible)ShowProduction(true);production_->ExecuteCommand(command->Substring(9));return;}
         if(command->StartsWith("workspace:")){ShowProduction(true);production_->SetWorkspace(command->Substring(10));return;}
         if(command->StartsWith("panel:")){ShowProduction(true);production_->TogglePanel(command->Substring(6));return;}
@@ -349,7 +419,7 @@ namespace OdysseyLipSync { namespace Forms {
         if(production_->Visible&&command=="importScript"){production_->ExecuteCommand("script");return;}
         if(production_->Visible&&(command=="find"||command=="characters"||command=="extract"||command=="tag"||command=="addLine"||command=="deleteLine"))ShowProduction(false);
         if(command=="saveAll"){production_->SavePendingEdits();Save(false);return;}
-        if(command=="settings"){auto form=gcnew Form();form->Text="Workspace and preview settings";form->Size=Drawing::Size(430,330);form->StartPosition=FormStartPosition::CenterParent;auto grid=gcnew OdysseyPropertyGrid();grid->SelectedObject=gcnew Application::PreviewPreferences(session_);form->Controls->Add(grid);OdysseyThemeManager::Apply(form);form->ShowDialog(this);delete form;return;}
+        if(command=="settings"){auto form=gcnew ApplicationSettingsForm(session_,unrealPreview_->Settings);try{if(form->ShowDialog(this)==System::Windows::Forms::DialogResult::OK){unrealPreview_->Settings=form->Preview;for each(Form^ open in System::Windows::Forms::Application::OpenForms)OdysseyThemeManager::Apply(open);}}finally{delete form;}return;}
         if(command=="plugins"){auto form=gcnew Form();form->Text="Installed SDK and processing providers";form->Size=Drawing::Size(700,400);auto output=gcnew OdysseyOutputView();output->Write("Info",session_->Project->GetType()->Assembly->FullName);for each(String^ name in gcnew array<String^>{"recognize_words.py","align_phonemes.py"}){String^ path=Path::Combine(AppDomain::CurrentDomain->BaseDirectory,"Providers",name);output->Write(File::Exists(path)?"Info":"Warning",name+(File::Exists(path)?" installed":" not installed"));}output->Write("Info","Recognition and alignment runtime setup is reported in Tools > Application diagnostics. This build uses its SDK and external providers; it does not load arbitrary binary plugins.");form->Controls->Add(output);form->Show(this);return;}
         if(production_!=nullptr && production_->IsBusy) { if(command=="cancel") { production_->Cancel(); return; } if(command!="diagnostics") throw gcnew InvalidOperationException("Wait for workspace processing or cancel it before changing the editor."); }
         if (worker_->IsBusy && command != "cancel" && command != "diagnostics") throw gcnew InvalidOperationException("Wait for audio loading or cancel it before starting another command.");
@@ -535,11 +605,6 @@ namespace OdysseyLipSync { namespace Forms {
             recordingWindow_->SetReport(session_->Audio!=nullptr && session_->Audio==lastMatchAudio_ && session_->FilePath==lastMatchProject_ ? lastMatch_ : nullptr);
             window=recordingWindow_;
         }
-        else if(command=="metaHumanPreview")
-        {
-            if(metaHumanWindow_==nullptr || metaHumanWindow_->IsDisposed) metaHumanWindow_=gcnew MetaHumanPreviewForm(session_);
-            window=metaHumanWindow_;
-        }
         else
         {
             if(upperFaceWindow_==nullptr || upperFaceWindow_->IsDisposed) upperFaceWindow_=gcnew UpperFaceEditorForm(session_);
@@ -620,15 +685,27 @@ namespace OdysseyLipSync { namespace Forms {
         try
         {
             session_->Tick();
-            if(pendingProductionPlay_ && metaHumanWindow_!=nullptr && !metaHumanWindow_->IsDisposed)
+            progress_->Visible=true;
+            if(production_!=nullptr&&production_->HasBackgroundWork)
+            {guidedProgress_=true;progress_->Style=ProgressBarStyle::Marquee;statusText_->Text=production_->ProcessingStatus;}
+            else if(unrealPreview_->Busy){progress_->Style=ProgressBarStyle::Marquee;}
+            else if(!worker_->IsBusy){progress_->Style=ProgressBarStyle::Continuous;progress_->Value=0;if(guidedProgress_){guidedProgress_=false;RefreshPosition(nullptr,EventArgs::Empty);}}
+            unrealPreview_->Update();
+            production_->UpdateFeedback(unrealPreview_->Feedback);
+            if(unrealPreview_->Active && !worker_->IsBusy && !production_->HasBackgroundWork && lastPreviewStatus_!=unrealPreview_->PreviewStatus)
             {
-                production_->SetPreviewStatus(metaHumanWindow_->PreviewStatus);
-                if(metaHumanWindow_->PreviewReady) { pendingProductionPlay_=false; production_->SetPreviewStatus("OdysseyDNA ready. Playing the selected recording."); if(!session_->IsPlaying) session_->PlayPause(); }
-                else if(metaHumanWindow_->PreviewFailed) { pendingProductionPlay_=false; Log(metaHumanWindow_->PreviewStatus); if(!metaHumanWindow_->Visible)metaHumanWindow_->Show(this); }
+                lastPreviewStatus_=unrealPreview_->PreviewStatus;statusText_->Text=lastPreviewStatus_;
+                if(unrealPreview_->PreviewFailed)Log(lastPreviewStatus_);
+            }
+            if(pendingProductionPlay_)
+            {
+                production_->SetPreviewStatus(unrealPreview_->PreviewStatus);
+                if(unrealPreview_->PreviewReady) { pendingProductionPlay_=false; production_->SetPreviewStatus("OdysseyDNA ready. Playing the selected recording."); if(!session_->IsPlaying) session_->PlayPause(); }
+                else if(unrealPreview_->PreviewFailed) { pendingProductionPlay_=false; Log(unrealPreview_->PreviewStatus); }
                 else if((DateTime::UtcNow-productionPreviewStarted_).TotalSeconds>600)
                 {
                     pendingProductionPlay_=false;statusText_->Text="OdysseyDNA is taking longer than expected. Check the preview window; audio remains paused.";
-                    production_->SetPreviewStatus(statusText_->Text);if(!metaHumanWindow_->Visible)metaHumanWindow_->Show(this);
+                    production_->SetPreviewStatus(statusText_->Text);
                 }
             }
         }
@@ -748,7 +825,7 @@ namespace OdysseyLipSync { namespace Forms {
     void MainForm::ProcessingProgress(Object^, ProgressChangedEventArgs^ e) { progress_->Value = e->ProgressPercentage; statusText_->Text = String::Format("Generating animation: {0}%", e->ProgressPercentage); }
     void MainForm::AudioLoaded(Object^, RunWorkerCompletedEventArgs^ e)
     {
-        progress_->Visible = false;
+        progress_->Visible = true; progress_->Style=ProgressBarStyle::Continuous;progress_->Value=0;
         try
         {
             if (e->Cancelled) { Log("Processing cancelled; result discarded."); return; } if (e->Error != nullptr) throw e->Error;
@@ -797,7 +874,7 @@ namespace OdysseyLipSync { namespace Forms {
             session_->SetAudio(lastMatchAudio_); session_->SetMatches(lastMatch_); waveform_->ResetView(); workspace_->SelectedIndex = 1; Log("Decoded " + loadingPath_);
             if(loaded[2]!=nullptr) Log(safe_cast<String^>(loaded[2]));
             if(lastMatch_!=nullptr) Log(String::Format("Restored {0} candidate dialogue matches; recording SHA-256 verified.",lastMatch_->Matches->Count));
-            if(expressionProject_!=nullptr) { expressionProject_=nullptr; if(presentBothEditors_) Execute("recordingPerformance"); Execute("upperFace"); if(launchMetaHuman_) { Execute("metaHumanPreview"); metaHumanWindow_->LaunchPreview(); } }
+            if(expressionProject_!=nullptr) { expressionProject_=nullptr; if(presentBothEditors_) Execute("recordingPerformance"); Execute("upperFace"); if(launchMetaHuman_) { Execute("metaHumanPreview"); } }
             if(pendingEditor_!=nullptr) { String^ command=pendingEditor_; pendingEditor_=nullptr; Execute(command); }
         }
         catch (Exception^ error) { Report(error); }
@@ -1003,13 +1080,38 @@ namespace OdysseyLipSync { namespace Forms {
             File::WriteAllText(Path::Combine(evidenceDirectory,"preview-launch-protocol.txt"),"PASS: reopen request, new-stream sequence acknowledgement, stale readiness rejection, and endpoint switching during an in-flight write.");
         }
         finally { delete bridge; }
-        Execute("metaHumanPreview"); auto firstMetaHuman=metaHumanWindow_;
-        if(firstMetaHuman==nullptr || !firstMetaHuman->Visible) throw gcnew InvalidOperationException("OdysseyDNA entry point failed.");
-        Execute("metaHumanPreview");
-        if(metaHumanWindow_!=firstMetaHuman) throw gcnew InvalidOperationException("OdysseyDNA was duplicated.");
-        firstMetaHuman->Close(); Execute("metaHumanPreview");
-        if(metaHumanWindow_==firstMetaHuman) throw gcnew InvalidOperationException("OdysseyDNA could not reopen.");
-        metaHumanWindow_->Close();
+        // Settings round-trip and validation use isolated paths; no live editor is started by layout tests.
+        auto realSettings=unrealPreview_->Settings;
+        auto previewSettings=gcnew Unreal::PreviewSettings(Path::Combine(evidenceDirectory,"preview-settings.json"));
+        previewSettings->Editor=Path::Combine(evidenceDirectory,"UnrealEditor.exe");File::WriteAllText(previewSettings->Editor,"");
+        previewSettings->Project=Path::Combine(evidenceDirectory,"Preview.uproject");File::WriteAllText(previewSettings->Project,"{}");
+        previewSettings->Mesh="/MetaHumanCharacter/Face/SKM_Face.SKM_Face";previewSettings->Save();
+        auto loadedSettings=gcnew Unreal::PreviewSettings(Path::Combine(evidenceDirectory,"preview-settings.json"));
+        if(loadedSettings->Editor!=previewSettings->Editor||loadedSettings->Project!=previewSettings->Project||loadedSettings->Mesh!=previewSettings->Mesh)throw gcnew InvalidOperationException("Unreal settings did not round-trip.");
+        auto settingsForm=gcnew ApplicationSettingsForm(session_,loadedSettings);settingsForm->ShowInTaskbar=false;settingsForm->StartPosition=FormStartPosition::Manual;settingsForm->Location=Point(-30000,-30000);settingsForm->Show(this);
+        System::Windows::Forms::Application::DoEvents();
+        settingsForm->ShowGroup("Unreal Engine");
+        auto settingsImage=gcnew Bitmap(settingsForm->Width,settingsForm->Height);try{settingsForm->DrawToBitmap(settingsImage,Rectangle(0,0,settingsImage->Width,settingsImage->Height));settingsImage->Save(Path::Combine(evidenceDirectory,"application-unreal-settings.png"));}finally{delete settingsImage;}
+        String^ unchangedSession=session_->Snapshot();
+        for each(String^ theme in gcnew array<String^>{"Light","Dark","Slate"})
+        {
+            OdysseyThemeManager::SetPreset(theme);OdysseyThemeManager::Apply(settingsForm);
+            for each(String^ group in gcnew array<String^>{"Playback","Appearance","Unreal Engine"})
+            {
+                settingsForm->ShowGroup(group);settingsForm->PerformLayout();
+                auto capture=gcnew Bitmap(settingsForm->Width,settingsForm->Height);try{settingsForm->DrawToBitmap(capture,Rectangle(0,0,capture->Width,capture->Height));capture->Save(Path::Combine(evidenceDirectory,"settings-"+theme+"-"+group+".png"));}finally{delete capture;}
+            }
+        }
+        OdysseyThemeManager::SetPreset("Light");
+        settingsForm->Close();delete settingsForm;
+        if(session_->Snapshot()!=unchangedSession)throw gcnew InvalidOperationException("Settings navigation or cancellation modified the project.");
+        unrealPreview_->Settings=loadedSettings;loadedSettings->Project=Path::Combine(evidenceDirectory,"missing.uproject");int ownedBefore=OwnedForms->Length;
+        bool invalidPreviewRejected=false;try{Execute("metaHumanPreview");}catch(FileNotFoundException^){invalidPreviewRejected=true;}
+        unrealPreview_->Settings=realSettings;
+        if(!invalidPreviewRejected||unrealPreview_->Busy||OwnedForms->Length!=ownedBefore)throw gcnew InvalidOperationException("Preview configuration validation opened a microform or started a worker.");
+        int dnaButtons=0;for each(ToolStripItem^ item in toolbar_->Items){if(Object::Equals(item->Tag,"metaHumanPreview"))++dnaButtons;if(Object::Equals(item->Tag,"launchUnrealPreview"))throw gcnew InvalidOperationException("Redundant launch button remains.");}
+        if(dnaButtons!=1)throw gcnew InvalidOperationException("Expected one direct OdysseyDNA toolbar command.");
+        File::WriteAllText(Path::Combine(evidenceDirectory,"preview-settings.txt"),"PASS: settings persistence, application settings tab, validation before launch, single OdysseyDNA button and no preview microform.");
         // Exercise the actual toolbar/menu handlers, shared state and modeless lifetime.
         session_->SetAudio(clip); session_->Seek(.3);
         String^ editorSnapshot=session_->Snapshot();

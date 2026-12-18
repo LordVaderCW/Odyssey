@@ -1,10 +1,11 @@
-﻿#pragma once
+#pragma once
 #include "../Application/ProductionWorkflow.h"
 #include "TimelineControl.h"
 #include "ScreenplayReadingControl.h"
 #include "../UI/OdysseyDockManager.h"
 #include "AnimationGraphControl.h"
 #include "FacialPreviewControl.h"
+#include "UnrealFeedbackControl.h"
 using namespace System::ComponentModel;
 namespace OdysseyLipSync { namespace Controls {
     /// <summary>Guided production workspace; processing runs off the UI thread and playback shares DocumentSession.</summary>
@@ -22,6 +23,7 @@ namespace OdysseyLipSync { namespace Controls {
         void ExecuteCommand(String^ command);
         bool CanCommand(String^ command);
         void SetWorkspace(String^ name);
+        void UpdateFeedback(Unreal::FaceFeedback^ frame){feedback_->UpdateFeedback(frame);}
         void TogglePanel(String^ id);
         bool PanelVisible(String^ id){return dock_->IsPanelVisible(id);}
         property String^ WorkspaceLayout {String^ get(){return dock_->Preset;}}
@@ -38,6 +40,8 @@ namespace OdysseyLipSync { namespace Controls {
         /// <summary>Routes the Open action through the host's shared project loader.</summary>
         property Action<String^>^ ProjectOpenRequested;
         property bool IsBusy { bool get(); }
+        property bool HasBackgroundWork {bool get(){return worker_->IsBusy||catalogWorker_->IsBusy||pipelineWorker_->IsBusy;}}
+        property String^ ProcessingStatus {String^ get(){return worker_->IsBusy?state_->Text:"Loading project resources…";}}
         void Cancel();
         void OpenProduction(String^ path);
         void FollowSession();
@@ -63,8 +67,8 @@ namespace OdysseyLipSync { namespace Controls {
         void ReadPipeline(Object^ sender,DoWorkEventArgs^ e);void PipelineReady(Object^ sender,RunWorkerCompletedEventArgs^ e);
         UI::OdysseyOutputView^ outputView_;
         UI::OdysseyOutputView^ outputDocument_;
-        UI::OdysseyDataGrid^ screenplayGrid_;
-        UI::OdysseyTabControl^ screenplayViews_;
+
+
         Odyssey::Classes::Systems::Dialogue::Script::DialogueProject^ screenplay_;
         UI::OdysseyPropertyInspector^ inspector_;
         ComboBox^ inspectorCategory_;
@@ -73,6 +77,7 @@ namespace OdysseyLipSync { namespace Controls {
         Button^ loopButton_; Button^ subtitleButton_;Button^ generateButton_;
         void SpeedChanged(Object^ sender,EventArgs^ e);
         AnimationGraphControl^ graph_;
+        UnrealFeedbackControl^ feedback_;
         FacialPreviewControl^ face_;
         UI::OdysseyTabControl^ animationModes_;
         Control^ legacyLayout_;
@@ -94,6 +99,7 @@ namespace OdysseyLipSync { namespace Controls {
         void SessionChanged(Object^ sender,EventArgs^ e);
         void ViewportCommand(Object^ sender,EventArgs^ e);
         void DocumentTabChanged(Object^ sender,EventArgs^ e);
+        bool animationExpanded_,previousAnimationCollapsed_;
         void UpdatePipeline(String^ message,bool failed);
 
         Application::ProductionWorkflow^ production_;
@@ -139,6 +145,7 @@ namespace OdysseyLipSync { namespace Controls {
         void WaitForProcessing();
         void SelectClip(Object^ sender,EventArgs^ e);
         void EditTranscript(Object^ sender,DataGridViewCellEventArgs^ e);
+        void ValidateTranscriptCell(Object^ sender,DataGridViewCellValidatingEventArgs^ e);
         void SeekMatch(Object^ sender,DataGridViewCellEventArgs^ e);
         Application::ProductionClip^ Selected();
         void SaveTranscript();

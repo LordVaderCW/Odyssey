@@ -33,6 +33,7 @@ namespace OdysseyLipSync { namespace Controls {
 
         bool scrubbing_,selecting_,dirtyPlot_;
         Bitmap^ plot_;
+        int themeRevision_;
         void DrawPlot(Graphics^ g);
         double zoom_, offset_;
         array<float>^ peaks_;

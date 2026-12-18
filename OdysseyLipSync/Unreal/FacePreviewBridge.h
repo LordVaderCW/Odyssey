@@ -1,6 +1,7 @@
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 #include "../Application/DocumentSession.h"
+#include "FaceFeedback.h"
 using namespace System;
 using namespace System::ComponentModel;
 namespace OdysseyLipSync { namespace Unreal {
@@ -26,6 +27,7 @@ namespace OdysseyLipSync { namespace Unreal {
         static bool TryEditorEndpoint(String^ commandLine, String^ project, String^% framePath);
         /// <summary>Samples on the UI thread; file I/O runs in one background worker with no backlog.</summary>
         void Send(Application::DocumentSession^ session);
+        property FaceFeedback^ Feedback {FaceFeedback^ get(){return feedback_;}}
         /// <summary>Adjacent timed speech poses for deterministic native transition blending; null for gaps or absent timing.</summary>
         static System::Collections::Generic::Dictionary<String^,Object^>^ Transition(Application::DocumentSession^ session);
     private:
@@ -39,6 +41,7 @@ namespace OdysseyLipSync { namespace Unreal {
         DateTime acknowledged_;
         DateTime requested_;
         BackgroundWorker^ worker_;
+        FaceFeedback^ feedback_;
         void Write(Object^ sender, DoWorkEventArgs^ e);
         void Written(Object^ sender, RunWorkerCompletedEventArgs^ e);
     };

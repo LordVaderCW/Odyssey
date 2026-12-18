@@ -80,6 +80,7 @@ namespace OdysseyLipSync { namespace Controls {
     }
     void TimelineControl::OnPaint(PaintEventArgs^ e)
     {
+        if(themeRevision_!=UI::OdysseyThemeManager::Revision){themeRevision_=UI::OdysseyThemeManager::Revision;dirtyPlot_=true;}
         Control::OnPaint(e);if(Width<=0||Height<=0)return;
         if(plot_==nullptr||plot_->Size!=ClientSize){delete plot_;plot_=gcnew Bitmap(Width,Height);dirtyPlot_=true;}
         if(dirtyPlot_){auto g=Graphics::FromImage(plot_);try{DrawPlot(g);dirtyPlot_=false;}finally{delete g;}}

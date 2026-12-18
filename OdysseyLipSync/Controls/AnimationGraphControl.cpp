@@ -120,6 +120,7 @@ namespace OdysseyLipSync { namespace Controls {
     }
     void AnimationGraphControl::OnPaint(PaintEventArgs^ e)
     {
+        if(themeRevision_!=UI::OdysseyThemeManager::Revision){themeRevision_=UI::OdysseyThemeManager::Revision;dirtyPlot_=true;}
         Control::OnPaint(e);if(CanvasWidth()<=0||CanvasHeight()<=0)return;
         if(plot_==nullptr||plot_->Size!=ClientSize){delete plot_;plot_=gcnew Bitmap(Width,Height);Redraw();}
         if(dope_->Checked&&plottedTop_!=channels_->TopIndex){plottedTop_=channels_->TopIndex;dirtyPlot_=true;}

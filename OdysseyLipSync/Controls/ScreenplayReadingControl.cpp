@@ -1,5 +1,9 @@
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
+#define WIN32_LEAN_AND_MEAN
+#include <Windows.h>
+#include <Richedit.h>
 #include "ScreenplayReadingControl.h"
+#include "../UI/OdysseyUI.h"
 using namespace System::Drawing;
 using namespace System::Text;
 using namespace System::Text::RegularExpressions;
@@ -9,8 +13,8 @@ namespace OdysseyLipSync { namespace Controls {
     ScreenplayReadingControl::ScreenplayReadingControl()
     {
         ReadOnly=true; DetectUrls=false; WordWrap=true; ScrollBars=RichTextBoxScrollBars::Vertical;
-        BorderStyle=System::Windows::Forms::BorderStyle::None; BackColor=Color::White;
-        ForeColor=Color::FromArgb(32,38,45); Font=gcnew Drawing::Font("Segoe UI",11.0f);
+        BorderStyle=System::Windows::Forms::BorderStyle::None; BackColor=UI::OdysseyThemeManager::Palette->Panel;
+        ForeColor=UI::OdysseyThemeManager::Palette->Text; Font=gcnew Drawing::Font("Segoe UI",11.0f);
         HideSelection=false; Dock=DockStyle::Fill; AccessibleName="Formatted screenplay";
         speech_=gcnew List<Tuple<String^,String^,int,int>^>(); dialogue_=gcnew Dictionary<String^,Tuple<int,int>^>();
     }
@@ -32,7 +36,8 @@ namespace OdysseyLipSync { namespace Controls {
         if(source->Length>4000000) throw gcnew ArgumentException("Screenplay exceeds four million characters.","source");
         if(String::Equals(source_,source,StringComparison::Ordinal)) return;
         speech_->Clear(); dialogue_->Clear(); highlight_=nullptr;
-        auto rtf=gcnew StringBuilder("{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 Segoe UI;}{\\f1 Courier New;}}{\\colortbl;\\red32\\green38\\blue45;\\red38\\green70\\blue105;\\red92\\green99\\blue108;}\\viewkind4\\uc1 ");
+        auto palette=UI::OdysseyThemeManager::Palette;String^ colors="";for each(Color c in gcnew array<Color>{palette->Text,palette->Accent,palette->Muted})colors+="\\red"+c.R+"\\green"+c.G+"\\blue"+c.B+";";
+        auto rtf=gcnew StringBuilder("{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 Segoe UI;}{\\f1 Courier New;}}{\\colortbl;"+colors+"}\\viewkind4\\uc1 ");
         bool speaker=false; String^ character=""; int offset=0;
         for each(String^ raw in source->Replace("\r\n","\n")->Replace("\r","\n")->Split('\n'))
         {
@@ -67,7 +72,7 @@ namespace OdysseyLipSync { namespace Controls {
             if(role=="speaker") speaker=true;
             else if(role!="speech" && role!="delivery" && role!="stage") speaker=false;
         }
-        rtf->Append("}"); Rtf=rtf->ToString(); source_=source; Select(0,0); ScrollToCaret(); ClearUndo();
+        rtf->Append("}"); Rtf=rtf->ToString(); source_=source; marginHeight_=0;Select(0,0); ScrollToCaret(); ClearUndo();
     }
     void ScreenplayReadingControl::BindDialogue(IList<Odyssey::Classes::Systems::Dialogue::Script::DialogueLine^>^ lines)
     {
@@ -95,7 +100,7 @@ namespace OdysseyLipSync { namespace Controls {
         if(Visible && !Disposing && !IsDisposed && highlight_!=nullptr)
         {
             Select(highlight_->Item1,highlight_->Item2);
-            ScrollToCaret();
+            CenterDialogue();
         }
     }
     bool ScreenplayReadingControl::HighlightDialogue(String^ id)
@@ -106,6 +111,37 @@ namespace OdysseyLipSync { namespace Controls {
         if(highlight_!=nullptr) { Select(highlight_->Item1,highlight_->Item2); SelectionBackColor=BackColor; }
         highlight_=range;
         if(range==nullptr) { Select(SelectionStart,0); return false; }
-        Select(range->Item1,range->Item2); SelectionBackColor=Color::FromArgb(218,235,252); ScrollToCaret(); return true;
+        Select(range->Item1,range->Item2); SelectionBackColor=UI::OdysseyThemeManager::Palette->Selected; CenterDialogue(); return true;
+    }
+    void ScreenplayReadingControl::OnResize(EventArgs^ e)
+    {RichTextBox::OnResize(e);if(highlight_!=nullptr&&Visible)CenterDialogue();}
+    void ScreenplayReadingControl::OnForeColorChanged(EventArgs^ e)
+    {
+        RichTextBox::OnForeColorChanged(e);if(source_==nullptr)return;
+        int start=SelectionStart,length=SelectionLength;auto saved=gcnew Dictionary<String^,Tuple<int,int>^>(dialogue_);auto active=highlight_;auto source=source_;source_=nullptr;
+        LoadScreenplay(source);dialogue_=saved;highlight_=active;Select(start,length);
+        if(highlight_!=nullptr){Select(highlight_->Item1,highlight_->Item2);SelectionBackColor=UI::OdysseyThemeManager::Palette->Selected;CenterDialogue();}
+    }
+    void ScreenplayReadingControl::UpdateScrollMargins()
+    {
+        if(marginHeight_==ClientSize.Height||TextLength==0)return;
+        marginHeight_=ClientSize.Height;int start=SelectionStart,length=SelectionLength;
+        PARAFORMAT2 format={};format.cbSize=sizeof(format);format.dwMask=PFM_SPACEBEFORE;format.dySpaceBefore=ClientSize.Height*720/DeviceDpi;
+        auto window=static_cast<HWND>(Handle.ToPointer());Select(0,0);SendMessageW(window,EM_SETPARAFORMAT,0,reinterpret_cast<LPARAM>(&format));
+        format.dwMask=PFM_SPACEAFTER;format.dySpaceAfter=format.dySpaceBefore;Select(TextLength,0);SendMessageW(window,EM_SETPARAFORMAT,0,reinterpret_cast<LPARAM>(&format));Select(start,length);
+    }
+    void ScreenplayReadingControl::CenterDialogue()
+    {
+        if(highlight_==nullptr||!IsHandleCreated||!Visible||ClientSize.Height<Font->Height)return;
+        UpdateScrollMargins();
+        // RichEdit scroll coordinates are pixels, so wrapped paragraphs and mixed typography remain centered.
+        Select(highlight_->Item1,highlight_->Item2);ScrollToCaret();
+        auto first=GetPositionFromCharIndex(highlight_->Item1);
+        auto last=GetPositionFromCharIndex(highlight_->Item1+Math::Max(0,highlight_->Item2-1));
+        int middle=first.Y+Math::Min(ClientSize.Height-Font->Height,Math::Max(Font->Height,last.Y-first.Y+Font->Height))/2;
+        POINT scroll={0,0};auto window=static_cast<HWND>(Handle.ToPointer());
+        SendMessageW(window,WM_USER+221,0,reinterpret_cast<LPARAM>(&scroll));
+        scroll.y=Math::Max(0,scroll.y+middle-ClientSize.Height/2);
+        SendMessageW(window,WM_USER+222,0,reinterpret_cast<LPARAM>(&scroll));
     }
 }}

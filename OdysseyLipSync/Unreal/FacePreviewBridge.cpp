@@ -40,7 +40,7 @@ namespace OdysseyLipSync { namespace Unreal {
         if(String::IsNullOrWhiteSpace(framePath)||!Path::IsPathRooted(framePath))throw gcnew ArgumentException("The running editor must use an absolute preview stream path.");
         String^ next=Path::GetFullPath(framePath);
         Directory::CreateDirectory(Path::GetDirectoryName(next));
-        path_=next;ready_=false;acknowledged_=DateTime::MinValue;
+        path_=next;ready_=false;feedback_=nullptr;acknowledged_=DateTime::MinValue;
         status_="Connecting the current recording to the running Unreal preview.";
     }
     bool FacePreviewBridge::TryEditorEndpoint(String^ commandLine,String^ project,String^% framePath)
@@ -145,7 +145,7 @@ namespace OdysseyLipSync { namespace Unreal {
         packet["Curves"]=MetaHumanFaceMap::EvaluatePreview(session->Animation,session->Position,session->UpperFacePreview,session->Project->Rig);
         auto transition=Transition(session);if(transition!=nullptr)packet["Transition"]=transition;
         auto json=gcnew JavaScriptSerializer();json->MaxJsonLength=65536;json->RecursionLimit=8;
-        auto work=gcnew array<String^>{path_,json->Serialize(packet)};
+        auto work=gcnew array<String^>{path_,json->Serialize(packet),id_};
         worker_->RunWorkerAsync(work);
     }
     void FacePreviewBridge::Write(Object^,DoWorkEventArgs^ e)
@@ -156,6 +156,9 @@ namespace OdysseyLipSync { namespace Unreal {
         String^ temporary=endpoint+".tmp";
         File::WriteAllText(temporary,work[1]);
         if(File::Exists(endpoint)) File::Replace(temporary,endpoint,nullptr); else File::Move(temporary,endpoint);
+        String^ feedbackPath=endpoint+".feedback.json";
+        if(File::Exists(feedbackPath)&&(gcnew FileInfo(feedbackPath))->Length<=65536&&(DateTime::UtcNow-File::GetLastWriteTimeUtc(feedbackPath)).TotalSeconds<1)
+        {try{result["Feedback"]=FaceFeedback::Parse(File::ReadAllText(feedbackPath),work[2]);}catch(Exception^){/* A stale or malformed return must never interrupt outgoing playback. */}}
         String^ reply=endpoint+".status.json";
         if(File::Exists(reply) && (gcnew FileInfo(reply))->Length<65536)
         {
@@ -193,6 +196,7 @@ namespace OdysseyLipSync { namespace Unreal {
             double sequence=safe_cast<double>(result["Sequence"]);
             ready_=safe_cast<bool>(result["Ready"])&&sequence>=requestedSequence_&&sequence<=sequence_;acknowledged_=safe_cast<DateTime>(result["Acknowledged"]);
             Object^ state;if(result->TryGetValue("Status",state))status_=safe_cast<String^>(state);
+            Object^ returned;if(result->TryGetValue("Feedback",returned)){auto next=safe_cast<FaceFeedback^>(returned);if(feedback_==nullptr||next->Stream!=feedback_->Stream||next->Sequence>feedback_->Sequence)feedback_=next;}
         }
     }
 }}

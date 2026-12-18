@@ -7,7 +7,7 @@
 #include "../Controls/AnimationGraphControl.h"
 #include "../Controls/FacialPreviewControl.h"
 #include "RecordingPreviewForm.h"
-#include "MetaHumanPreviewForm.h"
+#include "../Unreal/PreviewController.h"
 using namespace System::ComponentModel;
 using namespace System::Windows::Forms;
 namespace OdysseyLipSync { namespace Forms {
@@ -24,6 +24,8 @@ namespace OdysseyLipSync { namespace Forms {
         void PresentProduction(String^ path);
         /// <summary>Checks a real production in the guided UI without launching Unreal.</summary>
         void VerifyProduction(String^ path,String^ evidenceDirectory);
+        /// <summary>Exercises the real OdysseyDNA command against the configured Unreal host.</summary>
+        void VerifyUnrealPreview(String^ path,String^ evidenceDirectory);
         /// <summary>Tests the full guided background pipeline against explicitly supplied inputs.</summary>
         void VerifyProductionSources(String^ directory,String^ script,String^ audio);
         ~MainForm();
@@ -95,7 +97,9 @@ namespace OdysseyLipSync { namespace Forms {
         ScreenplayForm^ screenplayWindow_;
         RecordingPreviewForm^ recordingWindow_;
         UpperFaceEditorForm^ upperFaceWindow_;
-        MetaHumanPreviewForm^ metaHumanWindow_;
+        Unreal::PreviewController^ unrealPreview_;
+        String^ lastPreviewStatus_;
+        bool guidedProgress_;
         bool launchMetaHuman_;
         Odyssey::Classes::Systems::Dialogue::Audio::PcmAudio^ lastMatchAudio_;
         String^ lastMatchProject_;

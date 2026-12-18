@@ -27,7 +27,7 @@ internal static class DialogueRegressionTests
     {
         try
         {
-            DesktopFramework(args[0]); GenerationCurveSettings(args[0]); CompactCurveHistory(args[0]); SourceCurveEditing(args[0]); PreviewEditorDiscovery(args[0]); FrameRateDefaults(); SpeechPreparation(); MouthArticulation(); ReadableScreenplay(); LegacyLipAndUnrealCsv(args[0], args[1]); Audio(); Script(); Phonetics(); Animation(); RigsAndExpressions(); Serialization(args[0]);
+            FeedbackRecording(args[0]);DesktopFramework(args[0]); GenerationCurveSettings(args[0]); CompactCurveHistory(args[0]); SourceCurveEditing(args[0]); PreviewEditorDiscovery(args[0]); FrameRateDefaults(); SpeechPreparation(); MouthArticulation(); ReadableScreenplay(); LegacyLipAndUnrealCsv(args[0], args[1]); Audio(); Script(); Phonetics(); Animation(); RigsAndExpressions(); Serialization(args[0]);
             AcousticAlignmentAndWorkflow(args[0]); CharacterSelection(args[0]); WordImport(args[0]); Mp3Import(args[0], args[1]); WordMatching(); WordTimedEstimates(); UpperFace(); ExternalProvider(args[0], args[1]);
             Console.WriteLine("PASS: " + assertions + " assertions"); return 0;
         }
@@ -69,6 +69,7 @@ internal static class DialogueRegressionTests
             dock.SetLayout("Character Preview");Check(!dock.Documents.Panel1Collapsed&&dock.Documents.Panel2Collapsed,"character preset keeps the embedded preview visible and expands its row");dock.SetLayout("Default");Check(!dock.Documents.Panel2Collapsed,"default restores animation after character-only layout");
             foreach(string id in new[]{"project","pipeline","output","preview","inspector"})dock.HidePanel(id);
             dock.Size=new System.Drawing.Size(300,150);dock.SetLayout("Default");Check(dock.IsPanelVisible("project"),"small layout and empty regions recover");
+            Check(dock.DockingEnabled,"reusable docking remains implemented");dock.DockingEnabled=false;dock.FloatPanel("preview");Check(dock.Panels["preview"].Floating==null,"disabled docking cannot float panels");
         }
         using(var grid=new OdysseyLipSync.UI.OdysseyDataGrid())
         {
@@ -84,6 +85,21 @@ internal static class DialogueRegressionTests
             var editors=(Dictionary<string,System.Windows.Forms.Control>)fields.GetValue(inspector);var editor=(System.Windows.Forms.NumericUpDown)editors["Facial articulation/FramesPerSecond"];int edits=0;inspector.Edited+=delegate{edits++;};editor.Value=30;
             Check(project.FramesPerSecond==30&&edits==1,"custom numeric inspector writes actual project and emits one edit");
             var next=new OdysseyLipSync.UI.OdysseyPropertySections();next.Add("Facial articulation",project,new[]{"FramesPerSecond"},false);inspector.SelectedObject=next;Check(Object.ReferenceEquals(editor,editors["Facial articulation/FramesPerSecond"]),"inspector reuses editors on model refresh");
+            using(var host=new System.Windows.Forms.Form()){
+                host.ShowInTaskbar=false;host.StartPosition=System.Windows.Forms.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.Controls.Add(inspector);host.Show();
+                foreach(int width in new[]{220,360,240}){
+                    host.ClientSize=new System.Drawing.Size(width,480);inspector.ExpandCategory("Facial articulation");host.PerformLayout();
+                    Check(editor.Visible&&editor.Width>100&&editor.Parent.Top>=28,"expanded inspector editor visible beneath header");
+                    Check(editor.Parent.ClientRectangle.Contains(editor.Bounds),"inspector does not clip its field");
+                }
+                foreach(string theme in new[]{"Light","Dark","Slate"}){
+                    OdysseyLipSync.UI.OdysseyThemeManager.SetPreset(theme);OdysseyLipSync.UI.OdysseyThemeManager.Apply(host);
+                    Check(editor.BackColor==OdysseyLipSync.UI.OdysseyThemeManager.Palette.Panel,"inspector theme applied: "+theme);
+                    using(var capture=new System.Drawing.Bitmap(host.Width,host.Height)){host.DrawToBitmap(capture,new System.Drawing.Rectangle(0,0,host.Width,host.Height));capture.Save(Path.Combine(directory,"inspector-"+theme+".png"));}
+                }
+                host.Controls.Remove(inspector);
+            }
+            OdysseyLipSync.UI.OdysseyThemeManager.SetPreset("Light");
         }
         using(var session=new OdysseyLipSync.Application.DocumentSession()){
             session.AddLine();var animation=new FacialAnimation{Duration=2,DialogueId=session.SelectedLine.Id};var curve=new FacialCurve{Channel="jawOpen"};curve.Keys.Add(new FacialKey{Time=.5,Value=.5});curve.Keys.Add(new FacialKey{Time=1.5,Value=.5});animation.Curves.Add(curve);session.SelectedLine.Animation=animation;session.Notify();
@@ -349,6 +365,35 @@ internal static class DialogueRegressionTests
             Check(position.Y>=-reader.Font.Height&&position.Y<reader.ClientSize.Height,"restored reader scrolls active dialogue into its visible viewport");
             reader.HighlightDialogue(lines[0].Id);position=reader.GetPositionFromCharIndex(reader.SelectionStart);
             Check(reader.SelectedText=="Spoken paragraph 0."&&position.Y>=-reader.Font.Height&&position.Y<reader.ClientSize.Height,"backward playback seek scrolls the restored reader to earlier dialogue");
+            foreach(int height in new[]{180,350}){
+                host.ClientSize=new System.Drawing.Size(440,height);
+                foreach(int row in new[]{0,20,39}){
+                    reader.HighlightDialogue(lines[row].Id);position=reader.GetPositionFromCharIndex(reader.SelectionStart);
+                    Check(Math.Abs(position.Y+reader.Font.Height/2-reader.ClientSize.Height/2)<=reader.Font.Height*2,"spoken paragraph centered at document edges and after resizing: "+row);
+                }
+            }
+        }
+    }
+    private static void FeedbackRecording(string directory)
+    {
+        string json="{\"Format\":\"odyssey.face-feedback\",\"Version\":1,\"Session\":\"desktop\",\"Stream\":\"native\",\"Character\":\"face\",\"Pose\":\"Content pack\",\"Sequence\":1,\"EngineSeconds\":10,\"PlaybackSeconds\":0,\"Curves\":{\"CTRL_expressions_jawOpen\":0.2}}";
+        var frame=OdysseyLipSync.Unreal.FaceFeedback.Parse(json,"desktop");Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated control");
+        Reject(delegate{OdysseyLipSync.Unreal.FaceFeedback.Parse(json,"other");},"return session isolation");Reject(delegate{OdysseyLipSync.Unreal.FaceFeedback.Parse(json.Replace("0.2}","999}"),"desktop");},"unbounded return value rejected");
+        var capture=new OdysseyLipSync.Unreal.FeedbackCapture();capture.Start();capture.Append(frame);capture.Append(frame);Check(capture.Animation.Curves[0].Keys.Count==1,"duplicate return sample ignored");
+        var next=OdysseyLipSync.Unreal.FaceFeedback.Parse(json.Replace("\"Sequence\":1","\"Sequence\":2").Replace("\"EngineSeconds\":10","\"EngineSeconds\":10.1").Replace("0.2}","0.8}"),"desktop");capture.Append(next);capture.Stop();
+        Near(capture.Animation.Curves[0].Keys[1].Time,.1,1e-9,"capture uses native elapsed time independently of paused desktop clock");Check(capture.Animation.Curves[0].Manual,"returned take is editable");
+        string path=Path.Combine(directory,"captured-return.json");File.WriteAllText(path,PerformanceResourceSerializer.WriteAnimation(capture.Animation));var loaded=PerformanceResourceSerializer.ReadAnimation(File.ReadAllText(path));Near(loaded.Evaluate("CTRL_expressions_jawOpen",.05),.5,1e-8,"capture round trip and interpolation");
+        capture.Start();capture.Append(frame);next.EngineSeconds=11;capture.Append(next);Check(!capture.Recording&&capture.Animation.Curves[0].Keys.Count==1,"return gap preserves partial capture without inventing samples");
+        capture.Start();capture.Append(frame);next.Stream="different";capture.Append(next);Check(!capture.Recording,"native stream switch stops capture");
+        next.Stream=frame.Stream;next.EngineSeconds=10.1;next.Curves.Clear();next.Curves.Add("CTRL_expressions_eyeBlinkL",.5);
+        capture.Start();capture.Append(frame);capture.Append(next);capture.Stop();Near(capture.Animation.Evaluate("CTRL_expressions_jawOpen",.1),0,1e-8,"removed return channel resets instead of holding its previous pose");Near(capture.Animation.Evaluate("CTRL_expressions_eyeBlinkL",0),0,1e-8,"new returned channel starts neutral");
+        using(var host=new System.Windows.Forms.Form())using(var view=new OdysseyLipSync.Controls.UnrealFeedbackControl()){
+            host.ShowInTaskbar=false;host.StartPosition=System.Windows.Forms.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.Size=new System.Drawing.Size(900,500);host.Controls.Add(view);host.Show();
+            var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+            view.UpdateFeedback(frame);view.GetType().GetMethod("Record",flags).Invoke(view,new object[]{null,EventArgs.Empty});view.UpdateFeedback(next);view.GetType().GetMethod("Stop",flags).Invoke(view,new object[]{null,EventArgs.Empty});
+            var take=(OdysseyLipSync.Application.DocumentSession)view.GetType().GetField("take_",flags).GetValue(view);Check(take.Animation!=null&&take.Animation.Curves.Count==2,"record and stop attach a separate editable take to the actual graph");
+            var settle=System.Diagnostics.Stopwatch.StartNew();while(settle.ElapsedMilliseconds<300){System.Windows.Forms.Application.DoEvents();Thread.Sleep(5);}
+            using(var shot=new System.Drawing.Bitmap(host.Width,host.Height)){host.DrawToBitmap(shot,new System.Drawing.Rectangle(0,0,shot.Width,shot.Height));shot.Save(Path.Combine(directory,"unreal-return-captured.png"));}
         }
     }
     private static void LegacyLipAndUnrealCsv(string directory,string fixtures)
@@ -477,7 +522,13 @@ internal static class DialogueRegressionTests
         string oldManifest=File.ReadAllText(Path.Combine(root,"production.json")).Replace("\"AnticipationSeconds\":0.12,","");
         File.WriteAllText(Path.Combine(root,"old-production.json"),oldManifest);
         Near(OdysseyLipSync.Application.ProductionWorkflow.Open(Path.Combine(root,"old-production.json")).Manifest.AnticipationSeconds,.08,0,"older workspace defaults to 80ms");
-        Reject(delegate{model.SaveTranscript(clip,aligned.Words);},"completed alignment protects transcript from stale edits");
+        var corrected=ForcedAlignmentResult.FromJson(json).Words;corrected.Words[0].Start=.02;corrected.Words[0].End=.20;
+        string authoredBefore=File.ReadAllText(model.ClipPath(clip,"recording.json"));model.SaveTranscript(clip,corrected);
+        Check(!model.AnimationCurrent(clip),"timing edits invalidate generated animation");Check(File.ReadAllText(model.ClipPath(clip,"recording.json"))==authoredBefore,"timing save preserves authored project");
+        var correctedAlignment=ForcedAlignmentResult.FromJson(File.ReadAllText(model.ClipPath(clip,"alignment.json")));Near(correctedAlignment.Words.Words[0].Start,.02,1e-9,"aligned start timing persists");Near(correctedAlignment.Words.Words[0].End,.20,1e-9,"aligned end timing persists");
+        model.Generate(clip,CancellationToken.None,delegate(string status){});var regenerated=DialogueProjectSerializer.Load(model.ClipPath(clip,"recording.json"));Near(regenerated.Lines[0].Animation.Evaluate("upperLipDown",.1),.37,1e-9,"timing regeneration preserves manual curves");
+        Check(regenerated.Lines[0].Phonemes.Items.Exists(delegate(TimedPhoneme phone){return phone.Manual;}),"timing edits reach actual phoneme model");
+        string matchesBefore=File.ReadAllText(model.ClipPath(clip,"matches.json"));corrected.Words[0].End=.01;Reject(delegate{model.SaveTranscript(clip,corrected);},"reversed transcript interval rejected");Check(File.ReadAllText(model.ClipPath(clip,"matches.json"))==matchesBefore,"invalid timing does not alter saved transcript");
         Check(DialogueProjectSerializer.Load(Path.Combine(root,"screenplay.json")).Lines[0].Id==originalId,"source screenplay identifiers preserved");
         string animationBefore=File.ReadAllText(model.ClipPath(clip,"recording.json"));
         string alignmentBefore=File.ReadAllText(model.ClipPath(clip,"alignment.json"));

@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 using namespace System;
 using namespace System::Drawing;
 using namespace System::Windows::Forms;
@@ -28,11 +28,18 @@ ref class OdysseyThemeManager abstract sealed
         Font { Drawing::Font ^ get(); } static void Apply(Control ^ root);
     static int Scale(Control ^ control, int logical);
     static Color Track(int index);
+    static property String^ Preset {String^ get(){return preset_;}}
+    static property int Revision {int get(){return revision_;}}
+    static void SetPreset(String^ name);
+    static void LoadSettings();
+    static void SavePreset(String^ name);
 
   private:
     static OdysseyPalette ^ palette_;
     static Drawing::Font ^ font_;
     static Drawing::Font ^ toolbarFont_;
+    static String^ preset_="Light";
+    static int revision_;
 };
 public
 ref class OdysseyDrawing abstract sealed
@@ -92,9 +99,9 @@ ref class OdysseyTabControl : TabControl
   public:
     OdysseyTabControl();
     property bool HideSingleTab;
-    virtual property Rectangle DisplayRectangle
+    virtual property System::Drawing::Rectangle DisplayRectangle
     {
-        Rectangle get() override;
+        System::Drawing::Rectangle get() override;
     }
 
   protected:
@@ -106,7 +113,7 @@ ref class OdysseyTabControl : TabControl
 
   private:
     int firstTab_;
-    Rectangle TabBounds(int index);
+    System::Drawing::Rectangle TabBounds(int index);
 
   protected:
     virtual void OnDrawItem(DrawItemEventArgs ^ e) override;
