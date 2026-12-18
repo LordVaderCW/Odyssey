@@ -1,3 +1,4 @@
+﻿#include "AnimationGenerationForm.h"
 #include "MainForm.h"
 #include "DiagnosticsForm.h"
 #include "PhonemeEditorForm.h"
@@ -40,6 +41,7 @@ namespace OdysseyLipSync { namespace Forms {
         worker_ = gcnew BackgroundWorker(); worker_->WorkerSupportsCancellation = true; worker_->WorkerReportsProgress = true;
         worker_->DoWork += gcnew DoWorkEventHandler(this, &MainForm::LoadAudio); worker_->RunWorkerCompleted += gcnew RunWorkerCompletedEventHandler(this, &MainForm::AudioLoaded);
         worker_->ProgressChanged += gcnew ProgressChangedEventHandler(this, &MainForm::ProcessingProgress);
+        session_->CurvesChanged += gcnew EventHandler(this,&MainForm::RefreshCurves);
         session_->Changed += gcnew EventHandler(this, &MainForm::RefreshDocument); session_->PositionChanged += gcnew EventHandler(this, &MainForm::RefreshPosition);
         FormClosing += gcnew FormClosingEventHandler(this, &MainForm::Closing); ResetLayout(); RefreshDocument(this, EventArgs::Empty);
         production_=gcnew OdysseyLipSync::Controls::ProductionWorkflowControl(session_);
@@ -83,11 +85,17 @@ namespace OdysseyLipSync { namespace Forms {
         while(production_->IsBusy && clock->Elapsed.TotalSeconds<40) { System::Windows::Forms::Application::DoEvents(); System::Threading::Thread::Sleep(10); }
         System::Windows::Forms::Application::DoEvents();
         if(production_->IsBusy || session_->Audio==nullptr || session_->Animation==nullptr || session_->SelectedLine->Phonemes->Estimated) throw gcnew InvalidOperationException("Guided acoustic preview did not load.");
-        session_->Seek(20.5); session_->PlayPause(); System::Threading::Thread::Sleep(100); session_->Tick(); session_->PlayPause();
+        session_->Seek(20.5);session_->Play();clock->Restart();
+        while(session_->Position<=20.5&&clock->Elapsed.TotalSeconds<5){System::Windows::Forms::Application::DoEvents();System::Threading::Thread::Sleep(10);session_->Tick();}session_->Pause();
         if(session_->Position<=20.5) throw gcnew InvalidOperationException("Audio playback clock did not advance.");
         Directory::CreateDirectory(evidenceDirectory); production_->Verify(evidenceDirectory);
         File::WriteAllText(Path::Combine(evidenceDirectory,"production-verified.txt"),String::Format("PASS: guided preview loaded {0} acoustic phoneme intervals and {1} curves; MP3 playback clock advanced to {2:F3}s.",session_->SelectedLine->Phonemes->Items->Count,session_->Animation->Curves->Count,session_->Position));
-        session_->Stop();
+        clock->Restart();for(int i=0;i<240;++i){session_->Seek(i/5.0);System::Windows::Forms::Application::DoEvents();}
+        File::WriteAllText(Path::Combine(evidenceDirectory,"scrub-timing.txt"),String::Format("240 seeks with the guided UI and message loop: {0:F1} ms total ({1:F2} ms average).",clock->Elapsed.TotalMilliseconds,clock->Elapsed.TotalMilliseconds/240));
+        session_->Stop();clock->Restart();for(int i=0;i<60;++i){auto edit=session_->BeginCurveEdit(gcnew array<int>{0});session_->Animation->Curves[0]->Keys[0]->Value=i%2==0?.01:.02;session_->CommitCurveEdit(edit);System::Windows::Forms::Application::DoEvents();}
+        File::WriteAllText(Path::Combine(evidenceDirectory,"curve-commit-timing.txt"),String::Format("60 curve commits in the loaded guided project, including UI message processing: {0:F1} ms total ({1:F2} ms average).",clock->Elapsed.TotalMilliseconds,clock->Elapsed.TotalMilliseconds/60));for(int i=0;i<60;++i)session_->Undo();
+        auto settings=gcnew Application::ProductionManifest();auto generation=gcnew AnimationGenerationForm(settings,session_->Animation,session_->SelectedLine->Phonemes);generation->ShowInTaskbar=false;generation->StartPosition=FormStartPosition::Manual;generation->Location=Point(-30000,-30000);generation->Show();auto flags=System::Reflection::BindingFlags::NonPublic|System::Reflection::BindingFlags::Instance;
+        auto preview=safe_cast<GenerationCurvePreview^>(generation->GetType()->GetField("preview_",flags)->GetValue(generation));clock->Restart();while(preview->Transition==nullptr&&clock->Elapsed.TotalSeconds<12){System::Windows::Forms::Application::DoEvents();System::Threading::Thread::Sleep(10);}if(preview->Transition==nullptr)throw gcnew InvalidOperationException("Recording generation preview did not complete.");auto image=gcnew Bitmap(generation->Width,generation->Height);generation->DrawToBitmap(image,Rectangle(0,0,image->Width,image->Height));image->Save(Path::Combine(evidenceDirectory,"recording-generation.png"));delete image;generation->Close();delete generation;
     }
     void MainForm::AdvancedRequested(Object^,EventArgs^) { ShowProduction(false); }
     void MainForm::ProductionPreview(Object^,EventArgs^)
@@ -138,6 +146,7 @@ namespace OdysseyLipSync { namespace Forms {
         // Dispose views while their shared session is still alive.
         for each (Form^ owned in OwnedForms) delete owned;
         while (Controls->Count > 0) delete Controls[0];
+        session_->CurvesChanged -= gcnew EventHandler(this,&MainForm::RefreshCurves);
         session_->Changed -= gcnew EventHandler(this, &MainForm::RefreshDocument);
         session_->PositionChanged -= gcnew EventHandler(this, &MainForm::RefreshPosition); delete session_;
     }
@@ -167,7 +176,7 @@ namespace OdysseyLipSync { namespace Forms {
         auto script = Menu("&Screenplay"); Item(script, "Extract dialogue", "extract", Keys::Control | Keys::E, true); Item(script, "Write identity tags into screenplay", "tag", Keys::None, true);
         Item(script, "Add dialogue line", "addLine", Keys::Control | Keys::L, true); Item(script, "Delete selected dialogue", "deleteLine", Keys::None, true); Item(script, "Open independent screenplay editor", "scriptWindow", Keys::None, true);
         auto audio = Menu("&Audio"); Item(audio, "Open audio…", "openAudio", Keys::Control | Keys::Shift | Keys::O, true); Item(audio, "Associate audio with selected dialogue…", "associateAudio", Keys::None, true);
-        Item(audio, "Load selected recording", "loadRecording", Keys::None, true); Item(audio, "Audio editor window", "audioWindow", Keys::None, true); Item(audio, "Play / pause", "play", Keys::F5, true); Item(audio, "Stop", "stop", Keys::Shift | Keys::F5, true);
+        Item(audio, "Load selected recording", "loadRecording", Keys::None, true); Item(audio, "Audio editor window", "audioWindow", Keys::None, true); Item(audio, "Play", "play", Keys::F5, true); Item(audio, "Pause", "pause", Keys::F6, true); Item(audio, "Stop", "stop", Keys::Shift | Keys::F5, true);
         Item(audio, "Analyse clip", "analyse", Keys::None, true); Item(audio, "Cancel loading", "cancel", Keys::Control | Keys::Shift | Keys::C, true);
         Item(audio, "Match recording to screenplay…", "matchAudio", Keys::None, true);
         auto phonetics = Menu("&Phonetics"); Item(phonetics, "Import legacy KotOR LIP…", "importLegacyLip", Keys::None, true); Item(phonetics, "Import timed phonemes…", "importPhonemes", Keys::None, true); Item(phonetics, "Export timed phonemes…", "exportPhonemes", Keys::None, true);
@@ -191,7 +200,7 @@ namespace OdysseyLipSync { namespace Forms {
         Item(window,"OdysseyDNA","metaHumanPreview",Keys::None,true);
         auto help = Menu("&Help"); Item(help, "Workflow help", "help", Keys::F1, true); Item(help, "About OdysseyLipSync", "about", Keys::None, true);
         Button("New", "new"); Button("Open", "open"); Button("Save", "save"); Button("Guided workflow", "production"); toolbar_->Items->Add(gcnew ToolStripSeparator());
-        Button("Extract dialogue", "extract"); Button("Open audio", "openAudio"); Button("Play / Pause", "play"); Button("Stop", "stop"); Button("− Frame", "previous"); Button("+ Frame", "next");
+        Button("Extract dialogue", "extract"); Button("Open audio", "openAudio"); Button("Play", "play"); Button("Pause", "pause"); Button("Stop", "stop"); Button("− Frame", "previous"); Button("+ Frame", "next");
         toolbar_->Items->Add(gcnew ToolStripSeparator());
         Button("Recording performance", "recordingPerformance"); Button("Eyes && eyebrows", "upperFace");
         Button("OdysseyDNA", "metaHumanPreview");
@@ -224,6 +233,7 @@ namespace OdysseyLipSync { namespace Forms {
         auto right = Split(Orientation::Horizontal, 240, 450, 150); right->Panel1MinSize = 90; right->Panel2MinSize = 120; inspectorSplit_->Panel2->Controls->Add(right);
         preview_ = gcnew OdysseyLipSync::Controls::FacialPreviewControl(session_);
         right->Panel1->Controls->Add(preview_); properties_ = gcnew PropertyGrid(); properties_->Dock = DockStyle::Fill; right->Panel2->Controls->Add(properties_);
+        properties_->Enter += gcnew EventHandler(this,&MainForm::CapturePropertyBaseline);
         properties_->PropertyValueChanged += gcnew PropertyValueChangedEventHandler(this, &MainForm::PropertiesChanged);
         reports_ = gcnew TabControl(); reports_->Dock = DockStyle::Fill; bottom_->Panel2->Controls->Add(reports_);
         output_ = ReportBox(); Page(reports_, "Output", output_); errors_ = gcnew ListView(); errors_->View = View::Details; errors_->Columns->Add("Error", 800); Page(reports_, "Error list", errors_);
@@ -384,7 +394,7 @@ namespace OdysseyLipSync { namespace Forms {
             finally { delete dialog; }
         }
         else if (command == "cancel") { if (worker_->IsBusy) { worker_->CancelAsync(); if (speechCancellation_ != nullptr) speechCancellation_->Cancel(); statusText_->Text = "Cancelling — result will be discarded."; } }
-        else if (command == "play") session_->PlayPause(); else if (command == "stop") session_->Stop();
+        else if (command == "play") session_->Play(); else if(command=="pause")session_->Pause(); else if (command == "stop") session_->Stop();
         else if (command == "previous" || command == "next") session_->Seek(session_->Position + (command == "previous" ? -1.0 : 1.0) / session_->Project->FramesPerSecond);
         else if (command == "start") session_->Seek(0);
         else if (command == "scriptWindow")
@@ -455,6 +465,11 @@ namespace OdysseyLipSync { namespace Forms {
         ApplyScreenplay(); if (!session_->IsDirty) return true;
         auto result = MessageBox::Show(this, "Save changes to this project?", "OdysseyLipSync", MessageBoxButtons::YesNoCancel, MessageBoxIcon::Question);
         return result == System::Windows::Forms::DialogResult::No || (result == System::Windows::Forms::DialogResult::Yes && Save(false));
+    }
+    void MainForm::CapturePropertyBaseline(Object^,EventArgs^){propertySnapshot_=session_->Snapshot();}
+    void MainForm::RefreshCurves(Object^,EventArgs^)
+    {
+        String^ title=Text;int suffix=title->LastIndexOf(" — OdysseyLipSync");if(suffix>=0){title=title->Substring(0,suffix);if(title->EndsWith(" *"))title=title->Substring(0,title->Length-2);Text=title+(session_->FastIsDirty?" *":"")+" — OdysseyLipSync";}
     }
     void MainForm::RefreshDocument(Object^, EventArgs^)
     {
@@ -615,7 +630,7 @@ namespace OdysseyLipSync { namespace Forms {
                     if (line->Phonemes != nullptr) for each (auto phone in line->Phonemes->Items) if (phone->Manual) throw gcnew InvalidOperationException("Manual phoneme corrections exist. Generate from existing phonemes to preserve them.");
                     line->Phonemes = generator->Generate(line->Text, line->Language, project->WordsPerMinute, line->PauseSeconds, System::Threading::CancellationToken::None); line->Phonemes->DialogueId = line->Id;
                 }
-                line->Animation = FacialAnimationGenerator::Generate(line->Phonemes, project->FramesPerSecond, 1, line->Animation);
+                line->Animation = FacialAnimationGenerator::Generate(line->Phonemes, project->FramesPerSecond, 1, line->Animation, project->AnticipationSeconds, project->GenerationInterpolation);
                 line->Status = DialogueStatus::Animated; worker_->ReportProgress((i-first+1)*100/(end-first));
             }
             e->Result = DialogueProjectSerializer::Serialize(project);
@@ -755,6 +770,56 @@ namespace OdysseyLipSync { namespace Forms {
         graph->GetType()->GetMethod("OnMouseDoubleClick",flags)->Invoke(graph,gcnew array<Object^>{mouse});
         if (session_->Animation->Curves[0]->Keys->Count != keys) throw gcnew InvalidOperationException("Graph key insertion failed.");
         session_->Undo(); session_->Undo(); session_->Undo();
+        // Exercise editing gestures on sparse source keys, independently of generated density.
+        auto editSession=gcnew Application::DocumentSession();auto editHost=gcnew Form();
+        try
+        {
+            editSession->AddLine();auto anim=gcnew FacialAnimation();anim->DialogueId=editSession->SelectedLine->Id;anim->Duration=4;
+            auto source=gcnew FacialCurve();source->Channel="jawOpen";
+            array<double>^ values=gcnew array<double>{.1,.3,.7,.9,.6};for(int i=0;i<5;++i){auto k=gcnew FacialKey();k->Time=i;k->Value=values[i];k->Interpolation=FacialInterpolation::Linear;source->Keys->Add(k);}anim->Curves->Add(source);editSession->SelectedLine->Animation=anim;editSession->Notify();
+            auto editGraph=gcnew OdysseyLipSync::Controls::AnimationGraphControl(editSession);editHost->ClientSize=Drawing::Size(1000,500);editHost->Controls->Add(editGraph);editHost->ShowInTaskbar=false;editHost->StartPosition=FormStartPosition::Manual;editHost->Location=Point(-30000,-30000);editHost->Show();editHost->PerformLayout();
+            auto down=editGraph->GetType()->GetMethod("OnMouseDown",flags);auto move=editGraph->GetType()->GetMethod("OnMouseMove",flags);auto up=editGraph->GetType()->GetMethod("OnMouseUp",flags);auto press=editGraph->GetType()->GetMethod("OnKeyDown",flags);
+            int px=195+static_cast<int>((editGraph->Width-200)/4.0);int py=static_cast<int>(editGraph->Height-25-.3*(editGraph->Height-95));
+            auto initial=gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,px,py,0);auto dragged=gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,px+40,py-40,0);
+            down->Invoke(editGraph,gcnew array<Object^>{initial});move->Invoke(editGraph,gcnew array<Object^>{dragged});up->Invoke(editGraph,gcnew array<Object^>{dragged});
+            if(editSession->Animation->Curves[0]->Keys[1]->Time<=1||editSession->Animation->Curves[0]->Keys[1]->Value<=.3||!editSession->CanUndo)throw gcnew InvalidOperationException("Key drag did not commit time and value on release.");
+            editSession->Undo();if(editSession->Animation->Curves[0]->Keys[1]->Time!=1)throw gcnew InvalidOperationException("Key drag undo failed.");editSession->Redo();editSession->Undo();
+            safe_cast<ToolStripButton^>(editGraph->GetType()->GetField("boxTool_",flags)->GetValue(editGraph))->Checked=true;
+            down->Invoke(editGraph,gcnew array<Object^>{gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,px-25,100,0)});
+            move->Invoke(editGraph,gcnew array<Object^>{gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,px+225,py+20,0)});
+            up->Invoke(editGraph,gcnew array<Object^>{gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,px+225,py+20,0)});
+            auto selectedKeys=safe_cast<System::Collections::Generic::HashSet<int>^>(editGraph->GetType()->GetField("selected_",flags)->GetValue(editGraph));
+            if(selectedKeys->Count!=2||!selectedKeys->Contains(1)||!selectedKeys->Contains(2))throw gcnew InvalidOperationException("Marquee must select exactly the enclosed keys.");
+            auto applyMode=editGraph->GetType()->GetMethod("ApplyMode",flags);applyMode->Invoke(editGraph,gcnew array<Object^>{FacialInterpolation::EaseInOut});
+            for(int i=1;i<=2;++i)if(editSession->Animation->Curves[0]->Keys[i]->Interpolation!=FacialInterpolation::EaseInOut)throw gcnew InvalidOperationException("Batch interpolation missed a selected key.");
+            down->Invoke(editGraph,gcnew array<Object^>{initial});move->Invoke(editGraph,gcnew array<Object^>{dragged});up->Invoke(editGraph,gcnew array<Object^>{dragged});
+            source=editSession->Animation->Curves[0];if(Math::Abs(source->Keys[2]->Time-source->Keys[1]->Time-1)>1e-10||Math::Abs(source->Keys[2]->Value-source->Keys[1]->Value-.4)>1e-10)throw gcnew InvalidOperationException("Group dragging changed key spacing.");
+            press->Invoke(editGraph,gcnew array<Object^>{gcnew KeyEventArgs(Keys::L)});applyMode->Invoke(editGraph,gcnew array<Object^>{FacialInterpolation::Constant});if(source->Keys[1]->Interpolation!=FacialInterpolation::EaseInOut)throw gcnew InvalidOperationException("Locked curve accepted edits.");press->Invoke(editGraph,gcnew array<Object^>{gcnew KeyEventArgs(Keys::L)});
+            applyMode->Invoke(editGraph,gcnew array<Object^>{FacialInterpolation::Bezier});
+            editSession->Seek(1.5);press->Invoke(editGraph,gcnew array<Object^>{gcnew KeyEventArgs(Keys::M)});if(editSession->SelectedLine->Markers->Count!=1)throw gcnew InvalidOperationException("Graph M shortcut failed.");
+            auto audioView=gcnew OdysseyLipSync::Controls::TimelineControl(editSession,"Audio - M: marker",true);audioView->Size=Drawing::Size(1000,120);
+            editSession->Seek(2.5);audioView->GetType()->GetMethod("OnKeyDown",flags)->Invoke(audioView,gcnew array<Object^>{gcnew KeyEventArgs(Keys::M)});if(editSession->SelectedLine->Markers->Count!=2)throw gcnew InvalidOperationException("Shared audio/curve markers failed.");
+            auto capture=gcnew Bitmap(editGraph->Width,editGraph->Height);editGraph->DrawToBitmap(capture,Rectangle(0,0,capture->Width,capture->Height));capture->Save(Path::Combine(evidenceDirectory,"curve-editing.png"));delete capture;
+            capture=gcnew Bitmap(1000,120);audioView->DrawToBitmap(capture,Rectangle(0,0,1000,120));capture->Save(Path::Combine(evidenceDirectory,"timeline-markers.png"));delete capture;delete audioView;
+            // Multi-track dope sheet: box-select two rows, move together, and undo as one edit.
+            auto second=FacialAnimationGenerator::Copy(editSession->Animation->Curves[0]);second->Channel="lipClose";second->Manual=false;editSession->Animation->Curves->Add(second);editSession->Notify();
+            auto dope=safe_cast<ToolStripButton^>(editGraph->GetType()->GetField("dope_",flags)->GetValue(editGraph));dope->Checked=true;
+            down->Invoke(editGraph,gcnew array<Object^>{gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,370,72,0)});move->Invoke(editGraph,gcnew array<Object^>{gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,490,115,0)});up->Invoke(editGraph,gcnew array<Object^>{gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,490,115,0)});
+            auto group=safe_cast<System::Collections::Generic::Dictionary<int,System::Collections::Generic::HashSet<int>^>^>(editGraph->GetType()->GetField("group_",flags)->GetValue(editGraph));
+            if(!group->ContainsKey(0)||!group->ContainsKey(1)||group[0]->Count!=1||group[1]->Count!=1)throw gcnew InvalidOperationException("Dope marquee did not select across tracks.");
+            double beforeTime=second->Keys[1]->Time;int keyX=195+static_cast<int>(beforeTime*200);down->Invoke(editGraph,gcnew array<Object^>{gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,keyX,82,0)});move->Invoke(editGraph,gcnew array<Object^>{gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,keyX+30,82,0)});up->Invoke(editGraph,gcnew array<Object^>{gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,keyX+30,82,0)});
+            if(second->Keys[1]->Time<=beforeTime||Math::Abs(second->Keys[1]->Time-editSession->Animation->Curves[0]->Keys[1]->Time)>1e-9)throw gcnew InvalidOperationException("Dope group movement lost synchronization.");editSession->Undo();if(editSession->Animation->Curves[1]->Keys[1]->Time!=beforeTime)throw gcnew InvalidOperationException("Dope multi-track undo failed.");
+            capture=gcnew Bitmap(editGraph->Width,editGraph->Height);editGraph->DrawToBitmap(capture,Rectangle(0,0,capture->Width,capture->Height));capture->Save(Path::Combine(evidenceDirectory,"dope-sheet.png"));delete capture;
+            auto search=safe_cast<TextBox^>(editGraph->GetType()->GetField("search_",flags)->GetValue(editGraph));search->Text="lipClose";auto ids=safe_cast<System::Collections::Generic::List<int>^>(editGraph->GetType()->GetField("channelIds_",flags)->GetValue(editGraph));if(ids->Count!=1||ids[0]!=1)throw gcnew InvalidOperationException("Filtered track identity changed.");search->Clear();dope->Checked=false;
+            auto generation=gcnew AnimationGenerationForm(gcnew Application::ProductionManifest(),editSession->Animation,nullptr);generation->ShowInTaskbar=false;generation->StartPosition=FormStartPosition::Manual;generation->Location=Point(-30000,-30000);generation->Show();
+            auto preview=safe_cast<GenerationCurvePreview^>(generation->GetType()->GetField("preview_",flags)->GetValue(generation));auto wait=System::Diagnostics::Stopwatch::StartNew();while(preview->Transition==nullptr&&wait->Elapsed.TotalSeconds<4){System::Windows::Forms::Application::DoEvents();System::Threading::Thread::Sleep(10);}if(preview->Transition==nullptr)throw gcnew InvalidOperationException("Generation curve preview did not complete asynchronously.");
+            auto generationMode=safe_cast<ComboBox^>(generation->GetType()->GetField("mode_",flags)->GetValue(generation));generationMode->SelectedIndex=static_cast<int>(FacialInterpolation::Bezier);safe_cast<CheckBox^>(generation->GetType()->GetField("custom_",flags)->GetValue(generation))->Checked=true;
+            auto weight=safe_cast<NumericUpDown^>(generation->GetType()->GetField("outWeight_",flags)->GetValue(generation));weight->Value=Decimal(.6);weight->Value=Decimal(.7);weight->Value=Decimal(.8);auto priorPreview=preview->Transition;wait->Restart();while(preview->Transition==priorPreview&&wait->Elapsed.TotalSeconds<4){System::Windows::Forms::Application::DoEvents();System::Threading::Thread::Sleep(10);}
+            if(preview->Transition==priorPreview)throw gcnew InvalidOperationException("Live custom handle preview did not update.");auto expected=gcnew FacialCurve();auto left=gcnew FacialKey();auto right=gcnew FacialKey();right->Time=1;right->Value=1;expected->Keys->Add(left);expected->Keys->Add(right);FacialAnimationGenerator::ConfigureCurve(expected,FacialInterpolation::Bezier,generation->Settings);if(Math::Abs(preview->Transition[150]-expected->Evaluate(150/599.0))>1e-8)throw gcnew InvalidOperationException("A stale worker result replaced the latest custom handle settings.");
+            capture=gcnew Bitmap(generation->Width,generation->Height);generation->DrawToBitmap(capture,Rectangle(0,0,capture->Width,capture->Height));capture->Save(Path::Combine(evidenceDirectory,"animation-generation.png"));delete capture;generation->Close();delete generation;
+            File::WriteAllText(Path::Combine(evidenceDirectory,"curve-editing.txt"),"PASS: drag/release, undo/redo, box selection, group dragging, batch interpolation, lock protection, M markers shared by waveform and curves.");
+        }
+        finally {delete editHost;delete editSession;}
         auto manualEditor = gcnew PhonemeEditorForm(session_); delete manualEditor;
         auto scriptEditor = gcnew ScreenplayForm(session_); delete scriptEditor;
         auto diagnostics = gcnew DiagnosticsForm(session_); delete diagnostics;

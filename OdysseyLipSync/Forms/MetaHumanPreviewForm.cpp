@@ -6,6 +6,8 @@ using namespace System::Diagnostics;
 using namespace System::Collections::Generic;
 using namespace System::Web::Script::Serialization;
 namespace OdysseyLipSync { namespace Forms {
+    void MetaHumanPreviewForm::PausePlayback(Object^,EventArgs^) { session_->Pause(); }
+    void MetaHumanPreviewForm::StopPlayback(Object^,EventArgs^) { session_->Stop(); }
     MetaHumanPreviewForm::MetaHumanPreviewForm(Application::DocumentSession^ session)
     {
         session_=session;bridge_=gcnew Unreal::FacePreviewBridge();
@@ -27,7 +29,9 @@ namespace OdysseyLipSync { namespace Forms {
         layout->Controls->Add(note,0,3);layout->SetColumnSpan(note,3);layout->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,80));
         auto actions=gcnew FlowLayoutPanel();actions->Dock=DockStyle::Fill;
         auto launch=gcnew Button();launch->Text="Open OdysseyDNA";launch->AutoSize=true;launch->Click+=gcnew EventHandler(this,&MetaHumanPreviewForm::Launch);actions->Controls->Add(launch);
-        auto play=gcnew Button();play->Text="Play / pause";play->AutoSize=true;play->Click+=gcnew EventHandler(this,&MetaHumanPreviewForm::Play);actions->Controls->Add(play);
+        auto play=gcnew Button();play->Text="Play";play->AutoSize=true;play->Click+=gcnew EventHandler(this,&MetaHumanPreviewForm::Play);actions->Controls->Add(play);
+        auto pause=gcnew Button();pause->Text="Pause";pause->AutoSize=true;pause->Click+=gcnew EventHandler(this,&MetaHumanPreviewForm::PausePlayback);actions->Controls->Add(pause);
+        auto stop=gcnew Button();stop->Text="Stop";stop->AutoSize=true;stop->Click+=gcnew EventHandler(this,&MetaHumanPreviewForm::StopPlayback);actions->Controls->Add(stop);
         layout->Controls->Add(actions,0,4);layout->SetColumnSpan(actions,3);layout->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,40));
         status_=gcnew Label();status_->Dock=DockStyle::Fill;layout->Controls->Add(status_,0,5);layout->SetColumnSpan(status_,3);layout->RowStyles->Add(gcnew RowStyle(SizeType::Percent,100));Controls->Add(layout);
         LoadSettings();timer_=gcnew Timer();timer_->Interval=16;timer_->Tick+=gcnew EventHandler(this,&MetaHumanPreviewForm::Tick);timer_->Start();
@@ -90,5 +94,5 @@ namespace OdysseyLipSync { namespace Forms {
         try{dialog->Filter=field==engine_?"Unreal editor|UnrealEditor.exe":"Unreal project|*.uproject";if(dialog->ShowDialog(this)==System::Windows::Forms::DialogResult::OK)field->Text=dialog->FileName;}finally{delete dialog;}
     }
     void MetaHumanPreviewForm::Tick(Object^,EventArgs^) {timer_->Interval=session_->PreviewFramesPerSecond==30?33:16;try{bridge_->Send(session_);status_->Text=PreviewStatus;}catch(Exception^ error){status_->Text=error->Message;}}
-    void MetaHumanPreviewForm::Play(Object^,EventArgs^) {try{session_->PlayPause();}catch(Exception^ error){status_->Text=error->Message;}}
+    void MetaHumanPreviewForm::Play(Object^,EventArgs^) {try{session_->Play();}catch(Exception^ error){status_->Text=error->Message;}}
 }}

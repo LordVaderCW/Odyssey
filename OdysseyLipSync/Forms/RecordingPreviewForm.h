@@ -21,6 +21,8 @@ namespace OdysseyLipSync { namespace Forms {
         event EventHandler^ UpperFaceRequested;
         ~RecordingPreviewForm();
     private:
+        void PausePlayback(Object^ sender,EventArgs^ e);
+        void StopPlayback(Object^ sender,EventArgs^ e);
         Application::DocumentSession^ session_;
         DialogueAudioMatchReport^ report_;
         String^ directory_;

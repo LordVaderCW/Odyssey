@@ -49,9 +49,9 @@ namespace Odyssey.Classes.Systems.Dialogue.Expressions
             var replacements=new List<FacialCurve>();
             foreach(var item in pose)
             {
-                var old=MetaHumanFaceMap.SourceCurve(animation,item.Key); if(old!=null && old.Locked) continue;
+                var old=MetaHumanFaceMap.SourceCurve(animation,item.Key); if(old!=null && old.Locked) continue; if(old!=null)old=ExplicitCurve(old);
                 var curve=new FacialCurve{Channel=item.Key,Manual=true,Visible=old==null || old.Visible};
-                if(old!=null) foreach(var key in old.Keys) if(key.Time<start||key.Time>end) curve.Keys.Add(new FacialKey{Time=key.Time,Value=key.Value,Interpolation=key.Interpolation,InTangent=key.InTangent,OutTangent=key.OutTangent});
+                if(old!=null) foreach(var key in old.Keys) if(key.Time<start||key.Time>end) curve.Keys.Add(new FacialKey{Time=key.Time,Value=key.Value,Interpolation=key.Interpolation,InTangent=key.InTangent,OutTangent=key.OutTangent,InWeight=key.InWeight,OutWeight=key.OutWeight});
                 // Keep neutral outside a newly authored region, including an explicit origin.
                 if(old==null && start>0) curve.Keys.Add(new FacialKey{Time=0,Value=0,Interpolation=FacialInterpolation.Constant});
                 var startKey=new FacialKey{Time=start,Value=old==null?0:old.Evaluate(start),Interpolation=FacialInterpolation.SmoothStep}; curve.Keys.Add(startKey);
@@ -81,17 +81,48 @@ namespace Odyssey.Classes.Systems.Dialogue.Expressions
                 {
                     CheckBoundary(a,b,start.Time);
                     var left=edited.Keys.Find(delegate(FacialKey key){return key.Time==a.Time;});
-                    if(a.Interpolation==FacialInterpolation.Constant) left.Interpolation=FacialInterpolation.Constant;
+                    if(a.Interpolation==FacialInterpolation.Bezier) CutBezier(a,b,left,start,start.Time,true);
+                    else if(a.Interpolation==FacialInterpolation.Constant) left.Interpolation=FacialInterpolation.Constant;
                     else { left.Interpolation=FacialInterpolation.Cubic; left.OutTangent=Slope(a,b,a.Time); start.InTangent=Slope(a,b,start.Time); }
                 }
                 if(a.Time<=end.Time && b.Time>end.Time)
                 {
                     CheckBoundary(a,b,end.Time);
                     var right=edited.Keys.Find(delegate(FacialKey key){return key.Time==b.Time;});
-                    if(a.Interpolation==FacialInterpolation.Constant) end.Interpolation=FacialInterpolation.Constant;
+                    if(a.Interpolation==FacialInterpolation.Bezier) CutBezier(a,b,end,right,end.Time,false);
+                    else if(a.Interpolation==FacialInterpolation.Constant) end.Interpolation=FacialInterpolation.Constant;
                     else { end.Interpolation=FacialInterpolation.Cubic; end.OutTangent=Slope(a,b,end.Time); right.InTangent=Slope(a,b,b.Time); }
                 }
             }
+        }
+        // Freeze automatic tangents before inserting expression keys, and split piecewise
+        // easing at its midpoint. Editing one region must not change surrounding motion.
+        private static FacialCurve ExplicitCurve(FacialCurve source)
+        {
+            var result=new FacialCurve{Channel=source.Channel,Visible=source.Visible,Manual=source.Manual};
+            foreach(var k in source.Keys)result.Keys.Add(new FacialKey{Time=k.Time,Value=k.Value,Interpolation=k.Interpolation,InTangent=k.InTangent,OutTangent=k.OutTangent,InWeight=k.InWeight,OutWeight=k.OutWeight});
+            var mids=new List<FacialKey>();
+            for(int i=0;i+1<source.Keys.Count;++i)
+            {
+                var a=result.Keys[i];var b=result.Keys[i+1];double slope=(b.Value-a.Value)/(b.Time-a.Time);var mode=a.Interpolation;
+                if(mode==FacialInterpolation.AutoClamped){a.Interpolation=FacialInterpolation.Cubic;a.OutTangent=source.AutoTangent(i);b.InTangent=source.AutoTangent(i+1);}
+                if(mode==FacialInterpolation.EaseIn||mode==FacialInterpolation.EaseOut){a.Interpolation=FacialInterpolation.Cubic;a.OutTangent=mode==FacialInterpolation.EaseIn?0:3*slope;b.InTangent=mode==FacialInterpolation.EaseIn?3*slope:0;}
+                if(mode==FacialInterpolation.EaseInOut){a.Interpolation=FacialInterpolation.Cubic;a.OutTangent=0;b.InTangent=0;mids.Add(new FacialKey{Time=(a.Time+b.Time)/2,Value=(a.Value+b.Value)/2,Interpolation=FacialInterpolation.Cubic,InTangent=3*slope,OutTangent=3*slope});}
+            }
+            result.Keys.AddRange(mids);result.Keys.Sort(delegate(FacialKey a,FacialKey b){return a.Time.CompareTo(b.Time);});return result;
+        }
+        private struct Handle { public double X,Y;public Handle(double x,double y){X=x;Y=y;} }
+        private static Handle Mix(Handle a,Handle b,double t){return new Handle(a.X+(b.X-a.X)*t,a.Y+(b.Y-a.Y)*t);}
+        private static double HandleSlope(Handle a,Handle b){return Math.Abs(b.X-a.X)<1e-15?0:(b.Y-a.Y)/(b.X-a.X);}
+        private static void CutBezier(FacialKey a,FacialKey b,FacialKey left,FacialKey right,double time,bool keepLeft)
+        {
+            double span=b.Time-a.Time,lo=0,hi=1,u=.5;var p=new Handle(a.Time,a.Value);var q=new Handle(a.Time+span*a.OutWeight,a.Value+span*a.OutWeight*a.OutTangent);var r=new Handle(b.Time-span*b.InWeight,b.Value-span*b.InWeight*b.InTangent);var s=new Handle(b.Time,b.Value);
+            for(int i=0;i<60;++i){u=(lo+hi)/2;double x=Mix(Mix(Mix(p,q,u),Mix(q,r,u),u),Mix(Mix(q,r,u),Mix(r,s,u),u),u).X;if(x<time)lo=u;else hi=u;}
+            var pq=Mix(p,q,u);var qr=Mix(q,r,u);var rs=Mix(r,s,u);var pqr=Mix(pq,qr,u);var qrs=Mix(qr,rs,u);var split=Mix(pqr,qrs,u);
+            if(split.Y < -1e-12||split.Y>1+1e-12)throw new InvalidOperationException("Expression boundary intersects a clamped Bezier overshoot. Move it to an existing key.");
+            left.Interpolation=FacialInterpolation.Bezier;
+            if(keepLeft){left.OutWeight=(pq.X-p.X)/(time-a.Time);left.OutTangent=HandleSlope(p,pq);right.InWeight=(time-pqr.X)/(time-a.Time);right.InTangent=HandleSlope(pqr,split);}
+            else{left.OutWeight=(qrs.X-time)/(b.Time-time);left.OutTangent=HandleSlope(split,qrs);right.InWeight=(s.X-rs.X)/(b.Time-time);right.InTangent=HandleSlope(rs,s);}
         }
         private static void CheckBoundary(FacialKey a,FacialKey b,double time)
         {

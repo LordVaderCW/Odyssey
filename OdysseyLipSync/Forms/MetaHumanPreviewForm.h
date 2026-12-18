@@ -18,6 +18,8 @@ namespace OdysseyLipSync { namespace Forms {
         /// <summary>Reports an editor that exited before or after opening its tab.</summary>
         property bool PreviewFailed { bool get() { return process_!=nullptr && process_->HasExited; } }
     private:
+        void PausePlayback(Object^ sender,EventArgs^ e);
+        void StopPlayback(Object^ sender,EventArgs^ e);
         Application::DocumentSession^ session_;
         Unreal::FacePreviewBridge^ bridge_;
         TextBox^ engine_;

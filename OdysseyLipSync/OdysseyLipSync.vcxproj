@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|Win32">
@@ -155,6 +155,7 @@
     <ClInclude Include="Audio\NativeMp3Decoder.h" />
     <ClInclude Include="Interoperability\AudioImporter.h" />
     <ClInclude Include="Controls\TimelineControl.h" />
+    <ClInclude Include="Forms\AnimationGenerationForm.h" />
     <ClInclude Include="Forms\MainForm.h" />
     <ClInclude Include="Forms\AudioMatchForm.h" />
     <ClInclude Include="Forms\RecordingPreviewForm.h" />
@@ -188,6 +189,7 @@
     </ClCompile>
     <ClCompile Include="Interoperability\AudioImporter.cpp" />
     <ClCompile Include="Controls\TimelineControl.cpp" />
+    <ClCompile Include="Forms\AnimationGenerationForm.cpp" />
     <ClCompile Include="Forms\MainForm.cpp" />
     <ClCompile Include="Forms\AudioMatchForm.cpp" />
     <ClCompile Include="Forms\RecordingPreviewForm.cpp" />

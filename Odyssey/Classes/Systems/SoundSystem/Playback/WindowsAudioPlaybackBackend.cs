@@ -96,4 +96,66 @@ namespace Odyssey.Classes.Systems.SoundSystem.Playback
         /// <summary>Closes playback and deletes the owned copy.</summary>
         public void Dispose() { lock (gate) { if (disposed) return; Stop(); disposed = true; initialized = false; } }
     }
+    /// <summary>Single audio-device worker with latest-position-wins seeking. UI access never waits on MCI.</summary>
+    public sealed class ResponsiveAudioTransport : IDisposable
+    {
+        private readonly object gate=new object();
+        private readonly System.Threading.AutoResetEvent wake=new System.Threading.AutoResetEvent(false);
+        private readonly System.Threading.Thread thread;
+        private Func<byte[]> audio;
+        private long revision,sourceRevision,seekRevision;
+        private bool disposed,wantPlay,ended;
+        private double requested,observed;
+        private string error;
+        /// <summary>Starts one background owner of the playback device.</summary>
+        public ResponsiveAudioTransport() { thread=new System.Threading.Thread(Run);thread.IsBackground=true;thread.Name="Odyssey audio transport";thread.SetApartmentState(System.Threading.ApartmentState.STA);thread.Start(); }
+        /// <summary>Replaces the recording without encoding or opening it on the caller thread.</summary>
+        public void SetAudio(Func<byte[]> source) { lock(gate){audio=source;++sourceRevision;++seekRevision;++revision;requested=observed=0;wantPlay=ended=false;error=null;}wake.Set(); }
+        /// <summary>Immediate requested position until the worker catches up.</summary>
+        public double Position { get { lock(gate)return observed; } }
+        /// <summary>Whether the latest playback reached its natural end.</summary>
+        public bool Ended { get { lock(gate)return ended; } }
+        /// <summary>Latest device failure, consumed once by the UI.</summary>
+        public string TakeError() { lock(gate){string result=error;error=null;return result;} }
+        /// <summary>Queues a seek, replacing any unprocessed seek.</summary>
+        public void Seek(double seconds) { if(Double.IsNaN(seconds)||Double.IsInfinity(seconds)||seconds<0)throw new ArgumentOutOfRangeException("seconds");lock(gate){requested=observed=seconds;++seekRevision;++revision;ended=false;}wake.Set(); }
+        /// <summary>Queues playing or paused state.</summary>
+        public void SetPlaying(bool value) { lock(gate){wantPlay=value;++revision;ended=false;}wake.Set(); }
+        /// <summary>Stops at zero while retaining the decoded recording for replay.</summary>
+        public void Stop() { lock(gate){wantPlay=ended=false;requested=observed=0;++seekRevision;++revision;}wake.Set(); }
+        private void Run()
+        {
+            using(var player=new WindowsAudioPlaybackBackend())
+            {
+                long source=-1,seek=-1,applied=-1;
+                while(true)
+                {
+                    Func<byte[]> factory;long version,nextSource,nextSeek;bool play;double position;
+                    lock(gate){if(disposed)return;factory=audio;version=revision;nextSource=sourceRevision;nextSeek=seekRevision;play=wantPlay;position=requested;}
+                    try
+                    {
+                        if(source!=nextSource){player.Stop();source=nextSource;seek=-1;applied=-1;}
+                        if(play&&factory!=null&&!player.HasAudio)
+                        { player.LoadBytes(factory());lock(gate){if(revision!=version)continue;} }
+                        if(player.HasAudio && applied!=version)
+                        {
+                            if(!play)player.Pause();
+                            if(seek!=nextSeek){player.PositionMilliseconds=(long)Math.Round(position*1000);seek=nextSeek;}
+                            if(play)player.Resume();applied=version;
+                        }
+                        if(player.HasAudio && play)
+                        {
+                            double at=player.PositionMilliseconds/1000.0;bool finished=!player.IsPlaying;
+                            lock(gate)if(version==revision){observed=finished?0:at;ended=finished;if(finished)wantPlay=false;}
+                        }
+                    }
+                    catch(Exception ex){lock(gate)if(version==revision){error=ex.Message;wantPlay=false;}try{player.Stop();}catch{} }
+                    wake.WaitOne(16);
+                }
+            }
+        }
+        /// <summary>Shuts down the worker and closes only its owned recording.</summary>
+        public void Dispose() { lock(gate){if(disposed)return;disposed=true;}wake.Set();thread.Join();wake.Close(); }
+    }
+
 }

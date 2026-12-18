@@ -1,3 +1,4 @@
+﻿#include "../Forms/AnimationGenerationForm.h"
 #include "ProductionWorkflowControl.h"
 #include "FacialPreviewControl.h"
 #include "AnimationGraphControl.h"
@@ -28,7 +29,7 @@ namespace OdysseyLipSync { namespace Controls {
         array<int>^ heights=gcnew array<int>{36,36,0,100,36,44};
         for(int i=0;i<heights->Length;++i) layout->RowStyles->Add(gcnew RowStyle(i==2?SizeType::Percent:SizeType::Absolute,static_cast<float>(i==2?100:heights[i])));
         navigation_=gcnew FlowLayoutPanel(); navigation_->Dock=DockStyle::Fill;
-        Action(navigation_,"New workspace","new"); Action(navigation_,"Open…","open"); Action(navigation_,"Full editor","advanced"); Action(navigation_,"Speech timing...","timing");
+        Action(navigation_,"New workspace","new"); Action(navigation_,"Open…","open"); Action(navigation_,"Full editor","advanced"); Action(navigation_,"Generation settings...","timing");
         heading_=gcnew Label(); heading_->AutoSize=true; heading_->Padding=System::Windows::Forms::Padding(12,7,0,0); heading_->Text="Speech animation workspace"; navigation_->Controls->Add(heading_); layout->Controls->Add(navigation_,0,0);
         actions_=gcnew FlowLayoutPanel(); actions_->Dock=DockStyle::Fill;
         Action(actions_,"Add script…","script"); Action(actions_,"Add audio…","audio"); Action(actions_,"Match script","match"); Action(actions_,"Create animation","generate"); Action(actions_,"Open OdysseyDNA","preview"); Action(actions_,"Import LIP…","lip"); Action(actions_,"Export to Unreal","export"); layout->Controls->Add(actions_,0,1);
@@ -52,7 +53,7 @@ namespace OdysseyLipSync { namespace Controls {
         auto outputPage=gcnew TabPage("Output"); output_=gcnew TextBox(); output_->Dock=DockStyle::Fill; output_->Multiline=true; output_->ReadOnly=true; output_->ScrollBars=ScrollBars::Both; outputPage->Controls->Add(output_); tabs->TabPages->Add(outputPage);
         workspace->Panel1->Controls->Add(tabs); layout->Controls->Add(split,0,2);
         waveform_=gcnew TimelineControl(session_,"Audio — click to scrub",true); waveform_->Dock=DockStyle::Fill; layout->Controls->Add(waveform_,0,3);
-        auto transport=gcnew FlowLayoutPanel(); transport->Dock=DockStyle::Fill; Action(transport,"Load selected","listen"); Action(transport,"Play / pause","play"); Action(transport,"Stop","stop");
+        auto transport=gcnew FlowLayoutPanel(); transport->Dock=DockStyle::Fill; Action(transport,"Load selected","listen"); Action(transport,"Play","play"); Action(transport,"Pause","pause"); Action(transport,"Stop","stop");
         time_=gcnew Label(); time_->AutoSize=true; time_->Padding=System::Windows::Forms::Padding(5,6,5,0); time_->Text="No recording loaded"; transport->Controls->Add(time_);
         followDialogue_=gcnew CheckBox(); followDialogue_->Text="Follow dialogue"; followDialogue_->AutoSize=true; followDialogue_->Checked=true; followDialogue_->Margin=System::Windows::Forms::Padding(6,6,6,0); followDialogue_->CheckedChanged+=gcnew EventHandler(this,&ProductionWorkflowControl::FollowChanged); transport->Controls->Add(followDialogue_);
         Action(transport,"Cancel","cancel"); progress_=gcnew ProgressBar(); progress_->Width=100; progress_->Style=ProgressBarStyle::Marquee; progress_->Visible=false; transport->Controls->Add(progress_); layout->Controls->Add(transport,0,4);
@@ -117,8 +118,9 @@ namespace OdysseyLipSync { namespace Controls {
             {
                 if(production_!=nullptr && Selected()!=nullptr && audioClipId_==Selected()->Id && session_->Animation!=nullptr && !production_->AnimationCurrent(Selected()))
                     throw gcnew InvalidOperationException("Create animation again for the selected character before playing its curves.");
-                if(session_->Audio!=nullptr) session_->PlayPause(); return;
+                if(session_->Audio!=nullptr) session_->Play(); return;
             }
+            if(command=="pause") { session_->Pause(); return; }
             if(command=="stop") { session_->Stop(); return; }
             if(IsBusy) return;
             if(transcriptDirty_ && command!="transcript") SavePendingEdits();
@@ -126,15 +128,13 @@ namespace OdysseyLipSync { namespace Controls {
             if(command=="timing")
             {
                 if(production_==nullptr) throw gcnew InvalidOperationException("Open a production workspace first.");
-                auto dialog=gcnew Form(); dialog->Text="Speech preparation"; dialog->ClientSize=Drawing::Size(440,210); dialog->FormBorderStyle=FormBorderStyle::FixedDialog; dialog->StartPosition=FormStartPosition::CenterParent; dialog->MaximizeBox=false; dialog->MinimizeBox=false;
-                auto label=gcnew Label(); label->Text="Prepare mouth before sound (ms)"; label->AutoSize=true; label->Location=Point(16,20); dialog->Controls->Add(label);
-                auto amount=gcnew NumericUpDown(); amount->Minimum=0; amount->Maximum=200; amount->Increment=5; amount->Value=Decimal(production_->Manifest->AnticipationSeconds*1000); amount->Location=Point(300,16); amount->Width=110; dialog->Controls->Add(amount);
-                auto help=gcnew Label(); help->Text="Default: 80 ms. Short adjacent sounds use less preparation.\nAudio, word timings and subtitles stay unchanged.\nChoose Create animation afterwards to apply to recordings.\nManual and locked curves are preserved."; help->AutoSize=true; help->Location=Point(16,50); dialog->Controls->Add(help);
-                auto rate=gcnew ComboBox(); rate->DropDownStyle=ComboBoxStyle::DropDownList; rate->Items->Add("60 FPS (default)"); rate->Items->Add("30 FPS (legacy hardware)"); rate->SelectedIndex=production_->Manifest->FramesPerSecond==30?1:0; rate->Location=Point(16,130); rate->Width=230; dialog->Controls->Add(rate);
-                auto ok=gcnew Button(); ok->Text="Save"; ok->DialogResult=DialogResult::OK; ok->Location=Point(250,170); dialog->Controls->Add(ok); dialog->AcceptButton=ok;
-                auto cancel=gcnew Button(); cancel->Text="Cancel"; cancel->DialogResult=DialogResult::Cancel; cancel->Location=Point(335,170); dialog->Controls->Add(cancel); dialog->CancelButton=cancel;
-                try { if(dialog->ShowDialog(this)==DialogResult::OK) { double previous=production_->Manifest->AnticipationSeconds; int previousRate=production_->Manifest->FramesPerSecond; production_->Manifest->FramesPerSecond=rate->SelectedIndex==1?30:60; production_->Manifest->AnticipationSeconds=Decimal::ToDouble(amount->Value)/1000; try { production_->Save(); } catch(Exception^) { production_->Manifest->AnticipationSeconds=previous; production_->Manifest->FramesPerSecond=previousRate; throw; } state_->Text="Speech timing saved. Choose Create animation to regenerate; manual and locked tracks are preserved."; } }
-                finally { delete dialog; } return;
+                auto dialog=gcnew Forms::AnimationGenerationForm(production_->Manifest,session_->Animation,session_->SelectedLine==nullptr?nullptr:session_->SelectedLine->Phonemes);
+                try { if(dialog->ShowDialog(this)==DialogResult::OK) {
+                    double previous=production_->Manifest->AnticipationSeconds;int previousRate=production_->Manifest->FramesPerSecond;auto previousInterpolation=production_->Manifest->GenerationInterpolation;auto previousSettings=production_->Manifest->GenerationSettings;
+                    production_->Manifest->AnticipationSeconds=dialog->Anticipation;production_->Manifest->FramesPerSecond=dialog->FrameRate;production_->Manifest->GenerationInterpolation=dialog->Interpolation;production_->Manifest->GenerationSettings=dialog->Settings;
+                    try { production_->Save(); } catch(Exception^) { production_->Manifest->AnticipationSeconds=previous;production_->Manifest->FramesPerSecond=previousRate;production_->Manifest->GenerationInterpolation=previousInterpolation;production_->Manifest->GenerationSettings=previousSettings;throw; }
+                    state_->Text="Generation settings saved. Choose Create animation to regenerate; manual and locked tracks are preserved.";
+                }} finally { delete dialog; }return;
             }
             if(command=="new" || (command=="script" && production_==nullptr))
             {

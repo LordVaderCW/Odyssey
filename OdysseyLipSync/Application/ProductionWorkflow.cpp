@@ -1,4 +1,4 @@
-#include "ProductionWorkflow.h"
+﻿#include "ProductionWorkflow.h"
 #include "../Interoperability/AudioImporter.h"
 using namespace System::IO;
 using namespace System::Text;
@@ -10,7 +10,7 @@ using namespace Odyssey::Classes::Systems::Dialogue::Characters;
 using namespace Odyssey::Classes::Systems::Dialogue::Animation;
 namespace OdysseyLipSync { namespace Application {
     ProductionClip::ProductionClip() { Id=Guid::NewGuid().ToString("D"); Name=""; AudioFile=""; }
-    ProductionManifest::ProductionManifest() { Format="odyssey.production"; Version=1; ScriptName=""; Character=""; AnticipationSeconds=.08; FramesPerSecond=60; Clips=gcnew List<ProductionClip^>(); }
+    ProductionManifest::ProductionManifest() { Format="odyssey.production"; Version=1; ScriptName=""; Character=""; AnticipationSeconds=.08; FramesPerSecond=60; GenerationInterpolation=FacialInterpolation::AutoClamped; GenerationSettings=gcnew CurveGenerationSettings(); Clips=gcnew List<ProductionClip^>(); }
     ProductionWorkflow^ ProductionWorkflow::Create(String^ directory)
     {
         directory=Path::GetFullPath(directory);
@@ -43,6 +43,8 @@ namespace OdysseyLipSync { namespace Application {
     void ProductionWorkflow::Validate()
     {
         if(Manifest==nullptr || Manifest->Format!="odyssey.production" || Manifest->Version!=1 || Manifest->ScriptName==nullptr || Manifest->Clips==nullptr || Manifest->Clips->Count>10000) throw gcnew FormatException("Invalid production queue.");
+        if(Manifest->GenerationSettings==nullptr)throw gcnew FormatException("Missing generation settings.");Manifest->GenerationSettings->Validate();
+        if(!Enum::IsDefined(FacialInterpolation::typeid,Manifest->GenerationInterpolation))throw gcnew FormatException("Invalid generation interpolation.");
         if(Double::IsNaN(Manifest->AnticipationSeconds) || Manifest->AnticipationSeconds<0 || Manifest->AnticipationSeconds>.2) throw gcnew FormatException("Speech preparation must be between 0 and 200 ms.");
         if(Manifest->FramesPerSecond!=30 && Manifest->FramesPerSecond!=60) throw gcnew FormatException("Animation sampling must be 60 FPS or the 30 FPS fallback.");
         auto ids=gcnew HashSet<String^>(StringComparer::OrdinalIgnoreCase);
@@ -211,17 +213,30 @@ namespace OdysseyLipSync { namespace Application {
             {
                 auto line=saved->Lines[0]; bool detailed=false;
                 for each(auto curve in line->Animation->Curves) if(curve->Channel=="upperLipDown") detailed=true;
-                if(!detailed || line->Animation->FramesPerSecond!=Manifest->FramesPerSecond || line->Animation->ArticulationVersion!=FacialAnimationGenerator::CurrentVersion || Math::Abs(line->Animation->AnticipationSeconds-Manifest->AnticipationSeconds)>0.000001)
+                if(!Manifest->GenerationSettings->Matches(line->Animation->GenerationSettings) || !detailed || line->Animation->GenerationInterpolation!=Manifest->GenerationInterpolation || line->Animation->FramesPerSecond!=Manifest->FramesPerSecond || line->Animation->ArticulationVersion!=FacialAnimationGenerator::CurrentVersion || Math::Abs(line->Animation->AnticipationSeconds-Manifest->AnticipationSeconds)>0.000001)
                 {
                     progress("Upgrading mouth articulation; preserving manual and locked tracks: "+clip->Name);
-                    auto animation=FacialAnimationGenerator::Generate(line->Phonemes,Manifest->FramesPerSecond,1.0,line->Animation,Manifest->AnticipationSeconds);
+                    auto animation=FacialAnimationGenerator::Generate(line->Phonemes,Manifest->FramesPerSecond,1.0,line->Animation,Manifest->AnticipationSeconds,Manifest->GenerationInterpolation,Manifest->GenerationSettings);
                     auto baked=MetaHumanFaceMap::BakePreview(animation,saved->Rig,cancellation);
                     for each(auto curve in baked->Curves) { bool exists=false;for each(auto retained in animation->Curves)if(retained->Channel==curve->Channel)exists=true;if(!exists)animation->Curves->Add(curve); }
-                    line->Animation=animation; saved->AnticipationSeconds=Manifest->AnticipationSeconds;saved->FramesPerSecond=Manifest->FramesPerSecond;
+                    line->Animation=animation; saved->AnticipationSeconds=Manifest->AnticipationSeconds;saved->FramesPerSecond=Manifest->FramesPerSecond;saved->GenerationInterpolation=Manifest->GenerationInterpolation;
                     String^ history=Path::Combine(ClipPath(clip,""),"History",DateTime::UtcNow.ToString("yyyyMMdd-HHmmss-fff"));Directory::CreateDirectory(history);
                     File::Copy(ClipPath(clip,"recording.json"),Path::Combine(history,"recording.json"),false);
                     cancellation.ThrowIfCancellationRequested();DialogueProjectSerializer::Save(saved,ClipPath(clip,"recording.json"));
                     Log("Upgraded mouth curves. Previous recording saved in "+history);
+                }
+            }
+            if(saved->Lines->Count==1 && saved->Lines[0]->Phonemes==nullptr && saved->Lines[0]->Animation!=nullptr)
+            {
+                auto animation=saved->Lines[0]->Animation;
+                if(!Manifest->GenerationSettings->Matches(animation->GenerationSettings)||animation->GenerationInterpolation!=Manifest->GenerationInterpolation||animation->FramesPerSecond!=Manifest->FramesPerSecond)
+                {
+                    Backup(clip);
+                    for(int i=animation->Curves->Count-1;i>=0;--i){auto curve=animation->Curves[i];if(curve->RigBaked&&!curve->Manual&&!curve->Locked)animation->Curves->RemoveAt(i);}
+                    for each(auto curve in animation->Curves)if(!curve->Manual&&!curve->Locked)FacialAnimationGenerator::ConfigureCurve(curve,Manifest->GenerationInterpolation,Manifest->GenerationSettings);
+                    animation->GenerationSettings=Manifest->GenerationSettings->Copy();animation->GenerationInterpolation=Manifest->GenerationInterpolation;animation->FramesPerSecond=Manifest->FramesPerSecond;saved->GenerationInterpolation=Manifest->GenerationInterpolation;saved->FramesPerSecond=Manifest->FramesPerSecond;
+                    auto baked=MetaHumanFaceMap::BakePreview(animation,saved->Rig,cancellation);for each(auto curve in baked->Curves){bool exists=false;for each(auto retained in animation->Curves)if(retained->Channel==curve->Channel)exists=true;if(!exists)animation->Curves->Add(curve);}
+                    cancellation.ThrowIfCancellationRequested();DialogueProjectSerializer::Save(saved,ClipPath(clip,"recording.json"));
                 }
             }
             Export(clip,cancellation); return;
@@ -246,7 +261,7 @@ namespace OdysseyLipSync { namespace Application {
             File::Delete(ClipPath(clip,"alignment-stale.txt"));
         }
         cancellation.ThrowIfCancellationRequested(); progress("5 / 6  Creating MetaHuman animation: "+clip->Name);
-        auto project=gcnew DialogueProject(); project->Name=clip->Name; project->FramesPerSecond=Manifest->FramesPerSecond; project->AnticipationSeconds=Manifest->AnticipationSeconds; project->Rig=MetaHumanFaceMap::CreatePreviewProfile();
+        auto project=gcnew DialogueProject(); project->Name=clip->Name; project->FramesPerSecond=Manifest->FramesPerSecond; project->AnticipationSeconds=Manifest->AnticipationSeconds;project->GenerationInterpolation=Manifest->GenerationInterpolation; project->Rig=MetaHumanFaceMap::CreatePreviewProfile();
         auto line=gcnew DialogueLine(); line->Id=clip->Id; line->Character=Manifest->Character; line->AudioPath=clip->AudioFile;
         line->Scene=report->Matches->Count==0?"Unmatched recording":report->Matches[0]->Scene;
         auto text=gcnew StringBuilder(); for each(auto word in aligned->Words->Words) { if(text->Length>0) text->Append(' '); text->Append(word->Text); }
@@ -257,8 +272,9 @@ namespace OdysseyLipSync { namespace Application {
         DialogueProjectSerializer::WriteAtomic(ClipPath(clip,"matches.json"),report->ToJson());
         line->Phonemes=DialogueAudioMatcher::CharacterPhonemes(aligned->Phonemes,alignedMatches); line->Phonemes->DialogueId=line->Id;
         bool sameCharacter=previous!=nullptr && previous->Lines->Count==1 && previous->Lines[0]->Character==Manifest->Character;
+        if(previous!=nullptr&&previous->Lines->Count==1)line->Markers=previous->Lines[0]->Markers;
         if(sameCharacter) project->Rig=previous->Rig;
-        auto animation=FacialAnimationGenerator::Generate(line->Phonemes,Manifest->FramesPerSecond,1.0,sameCharacter?previous->Lines[0]->Animation:nullptr,Manifest->AnticipationSeconds);
+        auto animation=FacialAnimationGenerator::Generate(line->Phonemes,Manifest->FramesPerSecond,1.0,sameCharacter?previous->Lines[0]->Animation:nullptr,Manifest->AnticipationSeconds,Manifest->GenerationInterpolation,Manifest->GenerationSettings);
         auto baked=MetaHumanFaceMap::BakePreview(animation,project->Rig,cancellation);
         // Retain abstract channels for the schematic/editor alongside the exact precomputed FDS curves.
         line->Animation=animation; for each(auto curve in baked->Curves) { bool exists=false; for each(auto retained in animation->Curves) if(retained->Channel==curve->Channel) exists=true; if(!exists) animation->Curves->Add(curve); }
@@ -281,10 +297,11 @@ namespace OdysseyLipSync { namespace Application {
         auto animation=LegacyLipReader::Load(ClipPath(clip,"source.lip"));
         auto audio=Interoperability::AudioImporter::Load(ClipPath(clip,clip->AudioFile));
         if(Math::Abs(audio->Duration-animation->Duration)>.5) throw gcnew FormatException("LIP and audio durations differ by more than 0.5 seconds. Choose the matching recording; no automatic time stretching is applied.");
-        auto project=gcnew DialogueProject(); project->Name=clip->Name; project->FramesPerSecond=Manifest->FramesPerSecond; project->AnticipationSeconds=Manifest->AnticipationSeconds; project->Rig=MetaHumanFaceMap::CreatePreviewProfile();
+        auto project=gcnew DialogueProject(); project->Name=clip->Name; project->FramesPerSecond=Manifest->FramesPerSecond; project->AnticipationSeconds=Manifest->AnticipationSeconds;project->GenerationInterpolation=Manifest->GenerationInterpolation; project->Rig=MetaHumanFaceMap::CreatePreviewProfile();
         auto line=gcnew DialogueLine(); line->Id=clip->Id; line->Character=Manifest->Character; line->AudioPath=clip->AudioFile;
+        if(File::Exists(ClipPath(clip,"recording.json"))){auto previous=DialogueProjectSerializer::Load(ClipPath(clip,"recording.json"));if(previous->Lines->Count==1)line->Markers=previous->Lines[0]->Markers;}
         line->Text=clip->Name; line->Direction="Imported KotOR LIP V1.0 timed visemes. Mouth retargeting requires review; no word or phoneme recognition inferred.";
-        animation->DialogueId=line->Id; animation->FramesPerSecond=Manifest->FramesPerSecond; line->Animation=animation;
+        animation->GenerationSettings=Manifest->GenerationSettings->Copy();animation->GenerationInterpolation=Manifest->GenerationInterpolation;animation->DialogueId=line->Id; animation->FramesPerSecond=Manifest->FramesPerSecond; line->Animation=animation;
         auto report=DialogueAudioMatchReport::FromJson(PerformanceResourceSerializer::ReadFile(ClipPath(clip,"matches.json")));
         for each(auto curve in animation->Curves)
         {
@@ -296,7 +313,7 @@ namespace OdysseyLipSync { namespace Application {
                 for each(auto match in report->Matches) if(time>=match->Start && time<match->End) { active=true; break; }
                 auto key=gcnew FacialKey(); key->Time=time; key->Value=active?animation->Evaluate(curve->Channel,time):0; key->Interpolation=FacialInterpolation::Linear; keys->Add(key);
             }
-            curve->Keys=keys;
+            curve->Keys=keys;FacialAnimationGenerator::ConfigureCurve(curve,Manifest->GenerationInterpolation,Manifest->GenerationSettings);
         }
         auto baked=MetaHumanFaceMap::BakePreview(animation,project->Rig,cancellation); for each(auto curve in baked->Curves) animation->Curves->Add(curve);
         line->Status=DialogueStatus::Animated; project->Lines->Add(line); project->Screenplay=ScreenplayParser::ToTaggedText(project->Lines);

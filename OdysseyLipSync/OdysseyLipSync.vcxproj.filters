@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
     <Filter Include="Application" />
@@ -21,6 +21,7 @@
     <ClCompile Include="Audio\NativeMp3Decoder.cpp"><Filter>Audio</Filter></ClCompile>
     <ClCompile Include="Interoperability\AudioImporter.cpp"><Filter>Interoperability</Filter></ClCompile>
     <ClInclude Include="Controls\TimelineControl.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Forms\AnimationGenerationForm.h" />
     <ClInclude Include="Forms\MainForm.h"><Filter>Forms</Filter></ClInclude>
     <ClInclude Include="Forms\AudioMatchForm.h"><Filter>Forms</Filter></ClInclude>
     <ClCompile Include="Forms\AudioMatchForm.cpp"><Filter>Forms</Filter></ClCompile>
@@ -58,6 +59,7 @@
     <ClCompile Include="OdysseyLipSync.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="Application\DocumentSession.cpp"><Filter>Application</Filter></ClCompile>
     <ClCompile Include="Controls\TimelineControl.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Forms\AnimationGenerationForm.cpp" />
     <ClCompile Include="Forms\MainForm.cpp"><Filter>Forms</Filter></ClCompile>
     <ClCompile Include="Forms\ScreenplayForm.cpp"><Filter>Forms</Filter></ClCompile>
     <ResourceCompile Include="OdysseyLipSync.rc"><Filter>Resource Files</Filter></ResourceCompile>

@@ -25,6 +25,8 @@ namespace OdysseyLipSync { namespace Application {
         /// <summary>Preparation baked into generated speech curves, in seconds.</summary>
         property double AnticipationSeconds;
         property int FramesPerSecond;
+        property Odyssey::Classes::Systems::Dialogue::Animation::FacialInterpolation GenerationInterpolation;
+        property Odyssey::Classes::Systems::Dialogue::Animation::CurveGenerationSettings^ GenerationSettings;
         property List<ProductionClip^>^ Clips;
     };
     /// <summary>UI-independent orchestration of imported scripts, queued recordings and durable processing stages.</summary>

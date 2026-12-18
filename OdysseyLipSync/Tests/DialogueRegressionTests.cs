@@ -1,4 +1,4 @@
-// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
+﻿// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 // Standalone console regression harness, never part of the Windows Forms application.
 using System;
 using System.Collections.Generic;
@@ -27,11 +27,87 @@ internal static class DialogueRegressionTests
     {
         try
         {
-            PreviewEditorDiscovery(args[0]); FrameRateDefaults(); SpeechPreparation(); MouthArticulation(); ReadableScreenplay(); LegacyLipAndUnrealCsv(args[0], args[1]); Audio(); Script(); Phonetics(); Animation(); RigsAndExpressions(); Serialization(args[0]);
+            GenerationCurveSettings(args[0]); CompactCurveHistory(args[0]); SourceCurveEditing(args[0]); PreviewEditorDiscovery(args[0]); FrameRateDefaults(); SpeechPreparation(); MouthArticulation(); ReadableScreenplay(); LegacyLipAndUnrealCsv(args[0], args[1]); Audio(); Script(); Phonetics(); Animation(); RigsAndExpressions(); Serialization(args[0]);
             AcousticAlignmentAndWorkflow(args[0]); CharacterSelection(args[0]); WordImport(args[0]); Mp3Import(args[0], args[1]); WordMatching(); WordTimedEstimates(); UpperFace(); ExternalProvider(args[0], args[1]);
             Console.WriteLine("PASS: " + assertions + " assertions"); return 0;
         }
         catch (Exception error) { Console.Error.WriteLine(error); return 1; }
+    }
+    private static void GenerationCurveSettings(string directory)
+    {
+        var settings=new CurveGenerationSettings{CustomBezier=true,OutWeight=.65,InWeight=.2,OutSlope=.15,InSlope=.4,ReductionTolerance=0};
+        var curve=new FacialCurve{Channel="jawOpen"};curve.Keys.Add(new FacialKey{Time=0,Value=.1});curve.Keys.Add(new FacialKey{Time=2,Value=.9});
+        FacialAnimationGenerator.ConfigureCurve(curve,FacialInterpolation.Bezier,settings);
+        Near(curve.Keys[0].OutWeight,.65,0,"custom outgoing weight");Near(curve.Keys[1].InWeight,.2,0,"custom incoming weight");Near(curve.Keys[0].OutTangent,.06,1e-12,"custom outgoing slope scaled by duration");Near(curve.Keys[1].InTangent,.16,1e-12,"custom incoming slope scaled by duration");
+        var copied=FacialAnimationGenerator.Copy(curve);copied.Keys[0].Value=.8;Near(curve.Keys[0].Value,.1,0,"worker copy isolated from live keys");
+        var phones=new PhonemeResource();phones.Items.Add(new TimedPhoneme{Symbol="AA",Start=.1,End=.4});phones.Items.Add(new TimedPhoneme{Symbol="SIL",Start=.4,End=.8});
+        var raw=FacialAnimationGenerator.Generate(phones,60,1,null,.08,FacialInterpolation.Bezier,settings);var fitted=settings.Copy();fitted.ReductionTolerance=.02;
+        var fit=FacialAnimationGenerator.Generate(phones,60,1,null,.08,FacialInterpolation.Bezier,fitted);Check(fit.Curves[0].Keys.Count<=raw.Curves[0].Keys.Count,"fitting tolerance reduces keys");Check(raw.GenerationSettings.Matches(settings),"animation records generation settings");
+        Check(PerformanceResourceSerializer.ReadAnimation(PerformanceResourceSerializer.WriteAnimation(raw)).GenerationSettings.Matches(settings),"generation settings round trip");
+        for(int i=0;i<raw.Curves.Count;++i){var expected=FacialAnimationGenerator.Copy(raw.Curves[i]);FacialAnimationGenerator.ConfigureCurve(expected,FacialInterpolation.Bezier,settings);for(int n=0;n<50;++n)Near(expected.Evaluate(n*.016),raw.Curves[i].Evaluate(n*.016),1e-10,"preview/generation evaluator parity");}
+        raw.Curves[0].Locked=true;var protectedCurve=FacialAnimationGenerator.Generate(phones,60,1,raw,.08,FacialInterpolation.EaseOut,fitted);Near(protectedCurve.Curves[0].Keys[0].OutWeight,raw.Curves[0].Keys[0].OutWeight,0,"custom generation protects locked tracks");
+        foreach(double invalid in new[]{double.NaN,double.PositiveInfinity,-.1,.1}){var bad=settings.Copy();bad.ReductionTolerance=invalid;Reject(bad.Validate,"invalid fitting tolerance");}
+        string workspace=Path.Combine(directory,"generation-options-"+Guid.NewGuid().ToString("N"));var workflow=OdysseyLipSync.Application.ProductionWorkflow.Create(workspace);workflow.Manifest.GenerationSettings=settings;workflow.Save();Check(OdysseyLipSync.Application.ProductionWorkflow.Open(Path.Combine(workspace,"production.json")).Manifest.GenerationSettings.Matches(settings),"workspace settings persisted");
+    }
+    private static void CompactCurveHistory(string directory)
+    {
+        using(var session=new OdysseyLipSync.Application.DocumentSession())
+        {
+            session.AddLine();var animation=new FacialAnimation{Duration=2,DialogueId=session.SelectedLine.Id};
+            foreach(string name in new[]{"jawOpen","lipClose"}){var c=new FacialCurve{Channel=name};c.Keys.Add(new FacialKey{Time=0,Value=.1});c.Keys.Add(new FacialKey{Time=1,Value=.5});animation.Curves.Add(c);}session.SelectedLine.Animation=animation;session.Notify();session.Save(Path.Combine(directory,"compact-history.json"));
+            int full=0,light=0;session.Changed+=delegate{full++;};session.CurvesChanged+=delegate{light++;};
+            var state=session.BeginCurveEdit(new[]{0,1});animation.Curves[0].Keys[1].Time=1.2;animation.Curves[1].Keys[1].Value=.8;session.CommitCurveEdit(state);
+            Check(full==0&&light==1,"curve commit skips whole document refresh");Check(session.FastIsDirty&&session.IsDirty,"compact edit marks dirty");
+            session.Undo();Near(session.Animation.Curves[0].Keys[1].Time,1,0,"compact multi-track undo");Check(!session.FastIsDirty&&!session.IsDirty,"undo to saved revision clears dirty");session.Redo();Near(session.Animation.Curves[1].Keys[1].Value,.8,0,"compact multi-track redo");
+            session.SetScreenplay("Changed screenplay");session.Undo();Check(session.Project.Screenplay=="","snapshot undo after curve edit");session.Undo();Near(session.Animation.Curves[1].Keys[1].Value,.5,0,"curve undo after snapshot restore");session.Redo();session.Redo();Check(session.Project.Screenplay=="Changed screenplay","mixed history redo ordering");
+            var cancel=session.BeginCurveEdit(new[]{0});session.Animation.Curves[0].Keys[0].Value=.7;session.CancelCurveEdit(cancel);Near(session.Animation.Curves[0].Keys[0].Value,.1,0,"cancel restores curve only");
+            var invalid=session.BeginCurveEdit(new[]{0});session.Animation.Curves[0].Keys[0].Time=2;Reject(delegate{session.CommitCurveEdit(invalid);},"invalid edit rolls back");Near(session.Animation.Curves[0].Keys[0].Time,0,0,"invalid edit rollback");
+            int events=light;var noop=session.BeginCurveEdit(new[]{0});session.CommitCurveEdit(noop);Check(light==events,"click without movement creates no transaction");
+            session.Seek(.2);session.AddMarker();session.Seek(.4);session.AddMarker();string snapshot=session.Snapshot();session.SelectedLine.Markers[0].Name="Edited marker";session.CommitProperties(snapshot);session.Undo();session.Undo();Check(session.SelectedLine.Markers.Count==1&&session.SelectedLine.Markers[0].Name!="Edited marker","marker history isolated from later property edits");session.Redo();session.Redo();Check(session.SelectedLine.Markers[0].Name=="Edited marker","mixed marker/property redo");
+            full=0;var watch=System.Diagnostics.Stopwatch.StartNew();for(int i=0;i<100;++i){var edit=session.BeginCurveEdit(new[]{0});session.Animation.Curves[0].Keys[1].Value=i%2==0?.6:.7;session.CommitCurveEdit(edit);}watch.Stop();Console.WriteLine("100 compact curve commits: "+watch.ElapsedMilliseconds+" ms");Check(full==0,"repeated curve edits never refresh whole document");
+        }
+    }
+    private static void SourceCurveEditing(string directory)
+    {
+        var curve=new FacialCurve{Channel="jawOpen"};
+        curve.Keys.Add(new FacialKey{Time=0,Value=0});curve.Keys.Add(new FacialKey{Time=1,Value=1});curve.Keys.Add(new FacialKey{Time=2,Value=.25});
+        foreach(FacialInterpolation mode in Enum.GetValues(typeof(FacialInterpolation)))
+        {
+            curve.SetInterpolation(0,mode);curve.SetInterpolation(1,mode);
+            Near(curve.Evaluate(0),0,0,"interpolation starts on key "+mode);Near(curve.Evaluate(1),1,0,"interpolation lands on key "+mode);
+            for(int i=0;i<=200;++i){double value=curve.Evaluate(i/100.0);Check(value>=0&&value<=1,"interpolation bounded "+mode);}
+        }
+        curve.SetInterpolation(0,FacialInterpolation.EaseIn);Near(curve.Evaluate(.25),.015625,1e-8,"ease in accelerates");
+        curve.SetInterpolation(0,FacialInterpolation.EaseOut);Near(curve.Evaluate(.25),.578125,1e-8,"ease out decelerates");
+        curve.SetInterpolation(0,FacialInterpolation.EaseInOut);Near(curve.Evaluate(.25),.0625,1e-8,"ease in out quarter");
+        curve.SetInterpolation(0,FacialInterpolation.AutoClamped);curve.SetInterpolation(1,FacialInterpolation.AutoClamped);
+        Near(curve.AutoTangent(1),0,0,"auto tangent flattens extrema");double prior=-1;
+        for(int i=0;i<=100;++i){double value=curve.Evaluate(i/100.0);Check(value>=prior,"auto clamped monotone");prior=value;}
+        curve.SetInterpolation(0,FacialInterpolation.Bezier);curve.Keys[0].OutTangent=0;curve.Keys[1].InTangent=0;
+        Near(curve.Evaluate(.25),.15625,1e-6,"Bezier default weights match smoothstep");
+        curve.Keys[0].OutWeight=.75;Check(Math.Abs(curve.Evaluate(.25)-.15625)>.02,"Bezier weight changes timing");
+        var animation=new FacialAnimation{Duration=2};animation.Curves.Add(curve);
+        var round=PerformanceResourceSerializer.ReadAnimation(PerformanceResourceSerializer.WriteAnimation(animation));Near(round.Curves[0].Keys[0].OutWeight,.75,0,"Bezier handles persist");
+        var phones=new PhonemeResource();phones.Items.Add(new TimedPhoneme{Symbol="AA",Start=0,End=.4});
+        var generated=FacialAnimationGenerator.Generate(phones,60,1,null,.08,FacialInterpolation.EaseInOut);
+        Check(generated.GenerationInterpolation==FacialInterpolation.EaseInOut,"generation records source interpolation");
+        foreach(var c in generated.Curves)foreach(var k in c.Keys)Check(k.Interpolation==FacialInterpolation.EaseInOut,"generation assigns mode before bake");
+        generated.Curves[0].Manual=true;generated.Curves[0].Keys[0].Interpolation=FacialInterpolation.Bezier;generated.Curves[0].Keys[0].OutWeight=.71;
+        var rebuilt=FacialAnimationGenerator.Generate(phones,60,1,generated,.08,FacialInterpolation.AutoClamped);
+        Near(rebuilt.Curves[0].Keys[0].OutWeight,.71,0,"regeneration retains manual handles");Check(rebuilt.Curves[0].Keys[0].Interpolation==FacialInterpolation.Bezier,"manual mode survives regeneration");
+        using(var session=new OdysseyLipSync.Application.DocumentSession())
+        {
+            session.AddLine();var audio=new PcmAudio(8000,1,new float[8000]);session.SetAudio(audio);
+            var report=new DialogueAudioMatchReport();report.Matches.Add(new DialogueAudioMatch{Character="VITIATE",Text="Revan.",Start=0,End=1,NeedsReview=true});session.SetMatches(report);session.Seek(.25);
+            Check(session.Subtitle=="VITIATE: Revan.","review annotation excluded from subtitle");session.AddMarker();
+            Check(session.SelectedLine.Markers.Count==1,"M adds marker");session.AddMarker();Check(session.SelectedLine.Markers.Count==1,"duplicate marker ignored");
+            string saved=Path.Combine(directory,"curve-markers.json");session.Save(saved);Near(DialogueProjectSerializer.Load(saved).Lines[0].Markers[0].Time,.25,0,"marker saved");
+            session.Undo();Check(session.SelectedLine.Markers.Count==0&&session.Audio==audio,"undo retains audio");session.Redo();Check(session.SelectedLine.Markers.Count==1&&session.Subtitle=="VITIATE: Revan.","redo retains captions");
+            var timer=System.Diagnostics.Stopwatch.StartNew();for(int i=0;i<1000;++i)session.Seek((i%100)/100.0);timer.Stop();Near(session.Position,.99,1e-12,"latest scrub wins immediately");Console.WriteLine("1000 UI seeks: "+timer.ElapsedMilliseconds+" ms");
+            session.Stop();Near(session.Position,0,0,"stop rewinds");session.Play();session.Pause();Check(!session.IsPlaying,"separate pause");
+            session.Seek(.85);session.Play();timer.Restart();while(session.IsPlaying&&timer.ElapsedMilliseconds<5000){Thread.Sleep(10);session.Tick();}
+            Check(!session.IsPlaying&&session.Position==0,"natural audio completion rewinds");session.Play();Thread.Sleep(80);session.Tick();Check(session.IsPlaying,"completed recording can replay");session.Stop();
+        }
     }
     private static void FrameRateDefaults()
     {
@@ -130,7 +206,7 @@ internal static class DialogueRegressionTests
         }
         using(var session=new OdysseyLipSync.Application.DocumentSession())
         {
-            session.AddLine();session.SelectedLine.Phonemes=phones;session.SelectedLine.Animation=FacialAnimationGenerator.Generate(phones,30,1,null);
+            session.AddLine();phones.DialogueId=session.SelectedLine.Id;session.SelectedLine.Phonemes=phones;session.SelectedLine.Animation=FacialAnimationGenerator.Generate(phones,30,1,null);
             phones.Items[0].Word="a";phones.Items[1].Word="man";
             session.SetAudio(new PcmAudio(8000,1,new float[16000]));session.Seek(.49);
             var transition=OdysseyLipSync.Unreal.FacePreviewBridge.Transition(session);Check(transition!=null&&(bool)transition["Word"],"word boundary sent to Unreal");
@@ -286,6 +362,10 @@ internal static class DialogueRegressionTests
         project=DialogueProjectSerializer.Load(model.ClipPath(clip,"recording.json"));
         Check(project.FramesPerSecond==30 && project.Lines[0].Animation.FramesPerSecond==30,"explicit legacy fallback regenerates at 30 FPS");
         Near(project.Lines[0].Animation.Evaluate("upperLipDown",.1),.37,1e-9,"rate regeneration preserves authored curve");
+        project.Lines[0].Markers.Add(new TimelineMarker{Time=.1,Name="Contact"});DialogueProjectSerializer.Save(project,model.ClipPath(clip,"recording.json"));
+        model.Manifest.GenerationInterpolation=FacialInterpolation.EaseOut;model.Save();model.Generate(clip,CancellationToken.None,delegate(string status){});
+        project=DialogueProjectSerializer.Load(model.ClipPath(clip,"recording.json"));Check(project.GenerationInterpolation==FacialInterpolation.EaseOut&&project.Lines[0].Animation.GenerationInterpolation==FacialInterpolation.EaseOut,"Create animation applies changed source interpolation");
+        Check(project.Lines[0].Markers.Count==1,"generation retains recording markers");Near(project.Lines[0].Animation.Evaluate("upperLipDown",.1),.37,1e-9,"interpolation regeneration protects manual keys");
         model.Manifest.FramesPerSecond=60;model.Save();
         string oldManifest=File.ReadAllText(Path.Combine(root,"production.json")).Replace("\"AnticipationSeconds\":0.12,","");
         File.WriteAllText(Path.Combine(root,"old-production.json"),oldManifest);

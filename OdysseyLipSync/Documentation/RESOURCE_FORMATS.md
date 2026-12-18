@@ -1,4 +1,4 @@
-# Odyssey dialogue resources — version 1
+﻿# Odyssey dialogue resources — version 1
 
 New editor resources use ordinary `.json` filenames. The internal `Format` values
 below remain stable for backward compatibility; they no longer prescribe filename
@@ -171,8 +171,16 @@ The desktop currently exports combined animations as olip; SDK callers can write
 ofac for a separate facial layer.
 
 Curve fields: unique `Channel`, `Manual`, `Visible`, `Locked`, and `Keys`.
-Key fields: `Time`, normalized `Value`, `Interpolation`, `InTangent`, `OutTangent`.
-Interpolation codes are 0 Constant, 1 Linear, 2 SmoothStep and 3 Cubic Hermite.
+Key fields: `Time`, normalized `Value`, `Interpolation`, `InTangent`, `OutTangent`,
+`InWeight`, `OutWeight`. Handle weights are fractions of the adjacent segment;
+missing weights default to one third for older files.
+Interpolation codes retain 0 Constant, 1 Linear, 2 SmoothStep, 3 Cubic Hermite;
+new codes are 4 EaseIn, 5 EaseOut, 6 EaseInOut, 7 Bezier and 8 AutoClamped.
+Bezier solves time along weighted handles. AutoClamped uses monotone harmonic
+slopes, flattening extrema. `GenerationInterpolation` records the automatic
+source mode. Older animations default to Linear.
+Dialogue lines also persist `Markers` (each has `Time` in recording seconds and
+`Name`). Missing marker lists default to empty; markers do not affect animation.
 The preceding key controls the segment; Hermite tangent units are value/second.
 Evaluation clamps endpoint values and Hermite overshoot to 0–1. Keys must be
 strictly increasing, finite, nonnegative and within Duration. Maximum 256 channels,
@@ -322,3 +330,13 @@ Generated facial animations record `AnticipationSeconds` and `ArticulationVersio
 external animation without claiming it used the new algorithm. Existing version-1
 envelopes and standard Unreal CSV/WAV exports are unchanged. Generation metadata
 is validated and used only when explicitly creating/regenerating acoustic curves.
+
+
+Optional `GenerationSettings` (2026-12-18) in production manifests and facial
+animation resources records `ReductionTolerance` (0–0.02, default 0.0025),
+`CustomBezier` (default false), `InWeight` / `OutWeight` (0.001–1, default 1/3),
+and `InSlope` / `OutSlope` (0–3, default 0). Missing objects receive compatible
+constructor defaults; explicitly null or non-finite settings are rejected.
+Weights and slopes affect Bezier only when CustomBezier is enabled. These values
+are source-generation metadata, not Unreal post-processing preferences. Changed
+settings take effect on explicit Create animation, preserving manual/locked tracks.

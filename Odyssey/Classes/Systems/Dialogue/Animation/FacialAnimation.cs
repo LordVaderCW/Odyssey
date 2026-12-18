@@ -1,4 +1,4 @@
-// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
+﻿// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 using System;
 using System.Collections.Generic;
 using Odyssey.Classes.Systems.Dialogue.Phonetics;
@@ -15,11 +15,27 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
         /// <summary>Cubic smoothstep with zero endpoint derivatives.</summary>
         SmoothStep,
         /// <summary>Cubic Hermite interpolation using explicit slopes.</summary>
-        Cubic
+        Cubic,
+        /// <summary>Accelerate from rest.</summary>
+        EaseIn,
+        /// <summary>Decelerate to rest.</summary>
+        EaseOut,
+        /// <summary>Cubic acceleration and deceleration.</summary>
+        EaseInOut,
+        /// <summary>Time-weighted Bezier handles.</summary>
+        Bezier,
+        /// <summary>Continuous monotone tangents without overshoot.</summary>
+        AutoClamped
     }
     /// <summary>One normalized animation key, using seconds and value-per-second tangents.</summary>
     public sealed class FacialKey
     {
+        /// <summary>Creates one-third-length Bezier handles.</summary>
+        public FacialKey() { InWeight = OutWeight = 1.0/3.0; }
+        /// <summary>Incoming handle length as a fraction of the preceding segment.</summary>
+        public double InWeight { get; set; }
+        /// <summary>Outgoing handle length as a fraction of the following segment.</summary>
+        public double OutWeight { get; set; }
         /// <summary>Time in double-precision seconds.</summary>
         public double Time { get; set; }
         /// <summary>Normalized value in [0,1].</summary>
@@ -56,15 +72,50 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
             int low = 0, high = Keys.Count - 1;
             while (low + 1 < high) { int middle = (low + high) / 2; if (Keys[middle].Time <= time) low = middle; else high = middle; }
             if (time >= Keys[high].Time) return Keys[high].Value;
-            FacialKey a = Keys[low], b = Keys[high]; double span = b.Time - a.Time, t = (time - a.Time) / span;
+            FacialKey a = Keys[low], b = Keys[high]; if(time==a.Time)return a.Value; double span = b.Time - a.Time, t = (time - a.Time) / span;
             if (a.Interpolation == FacialInterpolation.Constant) return a.Value;
             if (a.Interpolation == FacialInterpolation.SmoothStep) t = t * t * (3 - 2 * t);
+            if (a.Interpolation == FacialInterpolation.EaseIn) t=t*t*t;
+            if (a.Interpolation == FacialInterpolation.EaseOut) t=1-Math.Pow(1-t,3);
+            if (a.Interpolation == FacialInterpolation.EaseInOut) t=t<.5?4*t*t*t:1-Math.Pow(-2*t+2,3)/2;
+            if (a.Interpolation == FacialInterpolation.Bezier)
+            {
+                double lo=0,hi=1,u=t;
+                for(int i=0;i<48;++i) { u=(lo+hi)/2; double x=Bezier(0,a.OutWeight,1-b.InWeight,1,u); if(x<t)lo=u;else hi=u; }
+                return Clamp(Bezier(a.Value,a.Value+a.OutTangent*span*a.OutWeight,b.Value-b.InTangent*span*b.InWeight,b.Value,u));
+            }
+            if (a.Interpolation == FacialInterpolation.AutoClamped)
+            {
+                double t2=t*t,t3=t2*t;
+                return Clamp((2*t3-3*t2+1)*a.Value+(t3-2*t2+t)*span*AutoTangent(low)+(-2*t3+3*t2)*b.Value+(t3-t2)*span*AutoTangent(high));
+            }
             if (a.Interpolation == FacialInterpolation.Cubic)
             {
                 double t2 = t * t, t3 = t2 * t;
                 return Clamp((2*t3-3*t2+1)*a.Value + (t3-2*t2+t)*span*a.OutTangent + (-2*t3+3*t2)*b.Value + (t3-t2)*span*b.InTangent);
             }
             return a.Value + (b.Value - a.Value) * t;
+        }
+        private static double Bezier(double a,double b,double c,double d,double t) { double q=1-t;return q*q*q*a+3*q*q*t*b+3*q*t*t*c+t*t*t*d; }
+        /// <summary>Shape-preserving weighted harmonic tangent; extrema stay flat.</summary>
+        public double AutoTangent(int index)
+        {
+            if(Keys.Count<2)return 0;
+            if(index==0)return (Keys[1].Value-Keys[0].Value)/(Keys[1].Time-Keys[0].Time);
+            if(index==Keys.Count-1)return (Keys[index].Value-Keys[index-1].Value)/(Keys[index].Time-Keys[index-1].Time);
+            double h0=Keys[index].Time-Keys[index-1].Time,h1=Keys[index+1].Time-Keys[index].Time;
+            double d0=(Keys[index].Value-Keys[index-1].Value)/h0,d1=(Keys[index+1].Value-Keys[index].Value)/h1;
+            if(d0*d1<=0)return 0;
+            double w0=2*h1+h0,w1=h1+2*h0;return (w0+w1)/(w0/d0+w1/d1);
+        }
+        /// <summary>Assigns a segment mode and initializes editable Bezier/Hermite handles.</summary>
+        public void SetInterpolation(int index,FacialInterpolation mode)
+        {
+            if(Locked)throw new InvalidOperationException("Curve is locked.");
+            if(!Enum.IsDefined(typeof(FacialInterpolation),mode))throw new ArgumentOutOfRangeException("mode");
+            var key=Keys[index];key.Interpolation=mode;
+            if(mode==FacialInterpolation.Bezier||mode==FacialInterpolation.Cubic)
+            { key.InTangent=key.OutTangent=AutoTangent(index);key.InWeight=key.OutWeight=1.0/3.0; if(index+1<Keys.Count)Keys[index+1].InTangent=AutoTangent(index+1); }
         }
         internal void AppendSample(double time, double value)
         {
@@ -76,10 +127,44 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
         internal static double Clamp(double value) { return Math.Max(0, Math.Min(1, value)); }
     }
     /// <summary>Engine-independent version-one facial animation resource.</summary>
+    /// <summary>Source fitting and normalized Bezier handles used before rig baking.</summary>
+    public sealed class CurveGenerationSettings
+    {
+        /// <summary>Compatible defaults for existing projects.</summary>
+        public CurveGenerationSettings() { ReductionTolerance=.0025; InWeight=OutWeight=1.0/3; InSlope=OutSlope=0; }
+        /// <summary>Maximum linear fitting error, in normalized control units (0 preserves all samples).</summary>
+        public double ReductionTolerance { get; set; }
+        /// <summary>Incoming handle fraction of the segment duration.</summary>
+        public double InWeight { get; set; }
+        /// <summary>Outgoing handle fraction of the segment duration.</summary>
+        public double OutWeight { get; set; }
+        /// <summary>Incoming slope relative to each segment's value/time slope.</summary>
+        public double InSlope { get; set; }
+        /// <summary>Outgoing slope relative to each segment's value/time slope.</summary>
+        public double OutSlope { get; set; }
+        /// <summary>Use explicitly authored Bezier handles instead of automatic tangents.</summary>
+        public bool CustomBezier { get; set; }
+        /// <summary>Independent editable settings.</summary>
+        public CurveGenerationSettings Copy() { return (CurveGenerationSettings)MemberwiseClone(); }
+        /// <summary>Whether these settings produce the same source fit.</summary>
+        public bool Matches(CurveGenerationSettings other)
+        {
+            if(other==null)other=new CurveGenerationSettings();
+            return ReductionTolerance==other.ReductionTolerance && InWeight==other.InWeight && OutWeight==other.OutWeight && InSlope==other.InSlope && OutSlope==other.OutSlope && CustomBezier==other.CustomBezier;
+        }
+        /// <summary>Reject corrupt or non-finite persisted settings.</summary>
+        public void Validate()
+        {
+            double[] values={ReductionTolerance,InWeight,OutWeight,InSlope,OutSlope};
+            foreach(double v in values)if(double.IsNaN(v)||double.IsInfinity(v))throw new FormatException("Curve settings must be finite.");
+            if(ReductionTolerance<0||ReductionTolerance>.02||InWeight<.001||InWeight>1||OutWeight<.001||OutWeight>1||InSlope<0||InSlope>3||OutSlope<0||OutSlope>3)throw new FormatException("Curve fitting or Bezier handles are out of range.");
+        }
+    }
+
     public sealed class FacialAnimation
     {
         /// <summary>Initializes a 30 FPS lip-sync resource.</summary>
-        public FacialAnimation() { Format = "olip"; Version = 1; DialogueId = ""; FramesPerSecond = 60; Curves = new List<FacialCurve>(); }
+        public FacialAnimation() { GenerationSettings=new CurveGenerationSettings(); GenerationInterpolation=FacialInterpolation.Linear; Format = "olip"; Version = 1; DialogueId = ""; FramesPerSecond = 60; Curves = new List<FacialCurve>(); }
         /// <summary>olip or ofac discriminator.</summary>
         public string Format { get; set; }
         /// <summary>Schema version.</summary>
@@ -94,6 +179,10 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
         public int ArticulationVersion { get; set; }
         /// <summary>Preparation duration baked into generated curves, in seconds.</summary>
         public double AnticipationSeconds { get; set; }
+        /// <summary>Interpolation selected when automatic source keys were generated.</summary>
+        public FacialInterpolation GenerationInterpolation { get; set; }
+        /// <summary>Settings used to fit generated source curves.</summary>
+        public CurveGenerationSettings GenerationSettings { get; set; }
         /// <summary>Independent facial channels.</summary>
         public List<FacialCurve> Curves { get; set; }
         /// <summary>Returns a channel value, or neutral when absent.</summary>
@@ -103,7 +192,8 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
         {
             Guid id;
             if ((Format != "olip" && Format != "ofac") || Version != 1 || DialogueId == null || (DialogueId.Length != 0 && !Guid.TryParse(DialogueId, out id)) || !Finite(Duration) || Duration < 0 || Duration > 86400 || Curves == null || Curves.Count > 256 || Array.IndexOf(new[] {24,25,30,48,50,60,120}, FramesPerSecond) < 0) throw new FormatException("Invalid facial animation envelope.");
-            if (ArticulationVersion < 0 || !Finite(AnticipationSeconds) || AnticipationSeconds < 0 || AnticipationSeconds > .2) throw new FormatException("Invalid articulation settings.");
+            if(GenerationSettings==null)throw new FormatException("Missing generation settings."); GenerationSettings.Validate();
+            if (!Enum.IsDefined(typeof(FacialInterpolation),GenerationInterpolation) || ArticulationVersion < 0 || !Finite(AnticipationSeconds) || AnticipationSeconds < 0 || AnticipationSeconds > .2) throw new FormatException("Invalid articulation settings.");
             var channels = new HashSet<string>(StringComparer.Ordinal); long count = 0;
             foreach (var curve in Curves)
             {
@@ -111,7 +201,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
                 count += curve.Keys.Count; if (count > 2000000) throw new FormatException("Animation key limit exceeded."); double previous = -1;
                 foreach (var key in curve.Keys)
                 {
-                    if (key == null || !Finite(key.Time) || key.Time < 0 || key.Time <= previous || key.Time > Duration || !Finite(key.Value) || key.Value < 0 || key.Value > 1 || !Finite(key.InTangent) || !Finite(key.OutTangent) || !Enum.IsDefined(typeof(FacialInterpolation),key.Interpolation)) throw new FormatException("Invalid animation key.");
+                    if (key == null || !Finite(key.Time) || key.Time < 0 || key.Time <= previous || key.Time > Duration || !Finite(key.Value) || key.Value < 0 || key.Value > 1 || !Finite(key.InTangent) || !Finite(key.OutTangent) || !Finite(key.InWeight) || !Finite(key.OutWeight) || key.InWeight<.001 || key.InWeight>1 || key.OutWeight<.001 || key.OutWeight>1 || !Enum.IsDefined(typeof(FacialInterpolation),key.Interpolation)) throw new FormatException("Invalid animation key.");
                     previous = key.Time;
                 }
             }
@@ -205,12 +295,59 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
                 if (Array.IndexOf(channels, curve.Channel) < 0 && (!curve.RigBaked || curve.Manual || curve.Locked)) { result.Curves.Add(Copy(curve)); result.Duration = Math.Max(result.Duration, previous.Duration); }
             result.Validate(); return result;
         }
+        /// <summary>Generates source curves using the selected interpolation before rig baking; manual and locked tracks survive.</summary>
+        public static FacialAnimation Generate(PhonemeResource phonemes,int fps,double intensity,FacialAnimation previous,double anticipationSeconds,FacialInterpolation interpolation)
+        {
+            return Generate(phonemes,fps,intensity,previous,anticipationSeconds,interpolation,new CurveGenerationSettings());
+        }
+        /// <summary>Generates with editable fitting and Bezier settings; preserves manual and locked tracks.</summary>
+        public static FacialAnimation Generate(PhonemeResource phonemes,int fps,double intensity,FacialAnimation previous,double anticipationSeconds,FacialInterpolation interpolation,CurveGenerationSettings settings)
+        {
+            if(settings==null)throw new ArgumentNullException("settings");settings.Validate();
+            if(!Enum.IsDefined(typeof(FacialInterpolation),interpolation))throw new ArgumentOutOfRangeException("interpolation");
+            var result=Generate(phonemes,fps,intensity,previous,anticipationSeconds);result.GenerationInterpolation=interpolation;result.GenerationSettings=settings.Copy();
+            foreach(var curve in result.Curves)if(!curve.Manual&&!curve.Locked)ConfigureCurve(curve,interpolation,settings);
+            result.Validate();return result;
+        }
+        /// <summary>Fits source anchors and configures outgoing segments; shared by preview and generation.</summary>
+        public static void ConfigureCurve(FacialCurve curve,FacialInterpolation interpolation,CurveGenerationSettings settings)
+        {
+            settings.Validate();if(!Enum.IsDefined(typeof(FacialInterpolation),interpolation))throw new ArgumentOutOfRangeException("interpolation");
+            if(curve.Locked||curve.Manual)return;
+            ReduceSourceKeys(curve,settings.ReductionTolerance);
+            for(int i=0;i<curve.Keys.Count;++i)curve.SetInterpolation(i,interpolation);
+            if(interpolation==FacialInterpolation.Bezier&&settings.CustomBezier)
+                for(int i=0;i+1<curve.Keys.Count;++i)
+                {
+                    var a=curve.Keys[i];var b=curve.Keys[i+1];double slope=(b.Value-a.Value)/(b.Time-a.Time);
+                    a.OutWeight=settings.OutWeight;b.InWeight=settings.InWeight;
+                    a.OutTangent=slope*settings.OutSlope;b.InTangent=slope*settings.InSlope;
+                }
+        }
         private static bool Speech(string symbol) { return symbol != "SIL" && symbol != "UNK"; }
         private static double Smooth(double value) { value = FacialCurve.Clamp(value); return value * value * (3 - 2 * value); }
-        private static FacialCurve Copy(FacialCurve source)
+        // Fit editable source anchors before choosing interpolation and baking the rig.
+        // Retain every plateau boundary and reversal so silence/contact endpoints cannot drift.
+        // Linear reduction error is at most 0.25% of the normalized control range.
+        private static void ReduceSourceKeys(FacialCurve curve,double tolerance)
+        {
+            var keys=curve.Keys;if(keys.Count<3||tolerance==0)return;var keep=new bool[keys.Count];keep[0]=keep[keys.Count-1]=true;
+            for(int i=1;i+1<keys.Count;++i)if((keys[i].Value-keys[i-1].Value)*(keys[i+1].Value-keys[i].Value)<=0)keep[i]=true;
+            var pending=new Stack<int[]>();int first=0;
+            for(int i=1;i<keys.Count;++i)if(keep[i]){pending.Push(new[]{first,i});first=i;}
+            while(pending.Count>0)
+            {
+                var range=pending.Pop();int a=range[0],b=range[1],split=-1;double error=tolerance;
+                for(int i=a+1;i<b;++i){double t=(keys[i].Time-keys[a].Time)/(keys[b].Time-keys[a].Time);double delta=Math.Abs(keys[i].Value-(keys[a].Value+(keys[b].Value-keys[a].Value)*t));if(delta>error){error=delta;split=i;}}
+                if(split>=0){keep[split]=true;pending.Push(new[]{a,split});pending.Push(new[]{split,b});}
+            }
+            var result=new List<FacialKey>();for(int i=0;i<keys.Count;++i)if(keep[i])result.Add(keys[i]);curve.Keys=result;
+        }
+        /// <summary>Copies a curve for isolated worker sampling and compact editor history.</summary>
+        public static FacialCurve Copy(FacialCurve source)
         {
             var result = new FacialCurve { Channel = source.Channel, Locked = source.Locked, Manual = source.Manual, Visible = source.Visible, RigBaked = source.RigBaked };
-            foreach (var key in source.Keys) result.Keys.Add(new FacialKey { Time = key.Time, Value = key.Value, Interpolation = key.Interpolation, InTangent = key.InTangent, OutTangent = key.OutTangent }); return result;
+            foreach (var key in source.Keys) result.Keys.Add(new FacialKey { Time = key.Time, Value = key.Value, Interpolation = key.Interpolation, InTangent = key.InTangent, OutTangent = key.OutTangent, InWeight=key.InWeight, OutWeight=key.OutWeight }); return result;
         }
     }
 }

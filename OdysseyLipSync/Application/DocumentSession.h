@@ -7,6 +7,21 @@ using namespace Odyssey::Classes::Systems::Dialogue::Audio;
 using namespace Odyssey::Classes::Systems::SoundSystem::Playback;
 
 namespace OdysseyLipSync { namespace Application {
+    public ref class CurveEditState sealed
+    {
+    public:
+        String^ LineId;
+        Dictionary<int,Odyssey::Classes::Systems::Dialogue::Animation::FacialCurve^>^ Curves;
+    };
+    ref class SessionHistory sealed
+    {
+    public:
+        String^ Snapshot;
+        CurveEditState^ Curves;
+        long long Revision;
+        String^ MarkerLineId;
+        List<TimelineMarker^>^ Markers;
+    };
     /// <summary>Owns one project, editor history and synchronized transport; contains no Windows Forms code.</summary>
     public ref class DocumentSession sealed
     {
@@ -28,6 +43,11 @@ namespace OdysseyLipSync { namespace Application {
         property bool IsPlaying { bool get() { return playing_; } }
         property String^ Diagnostic { String^ get(); }
         event EventHandler^ Changed;
+        event EventHandler^ CurvesChanged;
+        property bool FastIsDirty { bool get(){return revision_!=savedRevision_;} }
+        CurveEditState^ BeginCurveEdit(array<int>^ indices);
+        void CommitCurveEdit(CurveEditState^ before);
+        void CancelCurveEdit(CurveEditState^ before);
         event EventHandler^ PositionChanged;
         void NewProject();
         void Open(String^ path);
@@ -40,6 +60,7 @@ namespace OdysseyLipSync { namespace Application {
         void SelectLine(int index);
         void CommitProperties(String^ before);
         void ApplySnapshot(String^ snapshot);
+        void CancelEdit(String^ snapshot) { Restore(snapshot); }
         String^ Snapshot();
         void Undo();
         void Redo();
@@ -52,7 +73,11 @@ namespace OdysseyLipSync { namespace Application {
 
         void AssociateAudio(String^ path);
         void Seek(double seconds);
+        void Play();
+        void Pause();
         void PlayPause();
+        void AddMarker();
+        property String^ EditBaseline { String^ get() { return editBaseline_==nullptr?Snapshot():editBaseline_; } }
         void Stop();
         void Tick();
         void Notify();
@@ -63,11 +88,16 @@ namespace OdysseyLipSync { namespace Application {
         DialogueProject^ project_;
         String^ path_;
         String^ baseline_;
-        List<String^>^ undo_;
-        List<String^>^ redo_;
+        String^ editBaseline_;
+        List<SessionHistory^>^ undo_;
+        List<SessionHistory^>^ redo_;
+        long long revision_,savedRevision_,nextRevision_;
+        void MoveHistory(List<SessionHistory^>^ from,List<SessionHistory^>^ to);
+        void TrimHistory();
+        void NotifyCurves();
         PcmAudio^ audio_;
         Odyssey::Classes::Systems::Dialogue::Alignment::DialogueAudioMatchReport^ matches_;
-        WindowsAudioPlaybackBackend^ player_;
+        ResponsiveAudioTransport^ player_;
         System::Diagnostics::Stopwatch^ clock_;
         double position_, startPosition_;
         bool playing_;

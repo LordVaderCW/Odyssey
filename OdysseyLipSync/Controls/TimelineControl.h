@@ -15,12 +15,21 @@ namespace OdysseyLipSync { namespace Controls {
     protected:
         virtual void OnPaint(PaintEventArgs^ e) override;
         virtual void OnMouseDown(MouseEventArgs^ e) override;
+        virtual void OnMouseUp(MouseEventArgs^ e) override;
         virtual void OnMouseMove(MouseEventArgs^ e) override;
         virtual void OnMouseWheel(MouseEventArgs^ e) override;
         virtual void OnKeyDown(KeyEventArgs^ e) override;
     private:
         Application::DocumentSession^ session_;
         bool waveform_;
+        bool closing_;
+        System::ComponentModel::BackgroundWorker^ peakWorker_;
+        void CalculatePeaks(Object^ sender,System::ComponentModel::DoWorkEventArgs^ e);
+        void PeaksReady(Object^ sender,System::ComponentModel::RunWorkerCompletedEventArgs^ e);
+
+        bool scrubbing_,selecting_,dirtyPlot_;
+        Bitmap^ plot_;
+        void DrawPlot(Graphics^ g);
         double zoom_, offset_;
         array<float>^ peaks_;
         Odyssey::Classes::Systems::Dialogue::Audio::PcmAudio^ cachedAudio_;

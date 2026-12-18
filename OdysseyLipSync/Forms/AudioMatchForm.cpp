@@ -2,6 +2,8 @@
 #include "AudioMatchForm.h"
 using namespace System::IO;
 namespace OdysseyLipSync { namespace Forms {
+    void AudioMatchForm::PausePlayback(Object^,EventArgs^) { session_->Pause(); }
+    void AudioMatchForm::StopPlayback(Object^,EventArgs^) { session_->Stop(); }
     AudioMatchForm::AudioMatchForm(Application::DocumentSession^ session, DialogueAudioMatchReport^ report)
     {
         session_ = session; report_ = report; audio_ = session->Audio;
@@ -10,7 +12,9 @@ namespace OdysseyLipSync { namespace Forms {
         summary->Text = String::Format("{0} — {1} candidate lines, {2:P1} of recognised words matched.\r\nAudition every candidate. Speaker names come from the script. These are word matches, not phoneme forced alignment.", report->RecordingName, report->Matches->Count, report->RecordingCoverage);
         auto buttons = gcnew FlowLayoutPanel(); buttons->Dock = DockStyle::Bottom; buttons->Height = 42; buttons->Padding = System::Windows::Forms::Padding(4);
         auto seek = gcnew Button(); seek->Text = "Seek to match"; seek->AutoSize = true; seek->Click += gcnew EventHandler(this, &AudioMatchForm::SeekSelected); buttons->Controls->Add(seek);
-        auto play = gcnew Button(); play->Text = "Play / pause"; play->AutoSize = true; play->Click += gcnew EventHandler(this, &AudioMatchForm::PlaySelected); buttons->Controls->Add(play);
+        auto play = gcnew Button(); play->Text = "Play"; play->AutoSize = true; play->Click += gcnew EventHandler(this, &AudioMatchForm::PlaySelected); buttons->Controls->Add(play);
+        auto pause=gcnew Button();pause->Text="Pause";pause->AutoSize=true;pause->Click+=gcnew EventHandler(this,&AudioMatchForm::PausePlayback);buttons->Controls->Add(pause);
+        auto stop=gcnew Button();stop->Text="Stop";stop->AutoSize=true;stop->Click+=gcnew EventHandler(this,&AudioMatchForm::StopPlayback);buttons->Controls->Add(stop);
         auto exportButton = gcnew Button(); exportButton->Text = "Export match report…"; exportButton->AutoSize = true; exportButton->Click += gcnew EventHandler(this, &AudioMatchForm::Export); buttons->Controls->Add(exportButton);
         grid_ = gcnew DataGridView(); grid_->Dock = DockStyle::Fill; grid_->ReadOnly = true; grid_->AllowUserToAddRows = false; grid_->AllowUserToDeleteRows = false;
         grid_->AutoGenerateColumns = false; grid_->SelectionMode = DataGridViewSelectionMode::FullRowSelect; grid_->MultiSelect = false;
@@ -34,7 +38,7 @@ namespace OdysseyLipSync { namespace Forms {
     }
     void AudioMatchForm::PlaySelected(Object^ sender, EventArgs^ e)
     {
-        try { if (!session_->IsPlaying) SeekSelected(sender, e); session_->PlayPause(); }
+        try { if (!session_->IsPlaying) SeekSelected(sender, e); session_->Play(); }
         catch (Exception^ error) { MessageBox::Show(this, error->Message, "Audio playback"); }
     }
     void AudioMatchForm::Export(Object^, EventArgs^)

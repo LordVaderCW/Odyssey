@@ -71,8 +71,15 @@ workflow, choose **Full editor** to return without replacing the shared session.
    committing. Regenerating from existing phonemes preserves those edits; script
    estimation refuses to replace manually corrected phonemes.
 8. Edit animation keys in the graph. Double-click adds a frame-snapped key; drag
-   moves it; Delete removes it; I cycles constant/linear/SmoothStep/cubic modes.
-   PgUp/PgDn selects channels, V toggles visibility, L toggles locking.
+   moves the selected keys, committing on release; Delete removes them. Ctrl+click
+   cycles a key's interpolation; I cycles the selection. Choose Box select and drag
+   a marquee, then right-click for batch interpolation. Shift adds to the selection.
+   Bezier keys show draggable gold handles; Key values opens precise time, value,
+   tangent and handle-weight controls. Shapes distinguish hold, linear, easing and
+   cubic keys. PgUp/PgDn selects channels, V toggles visibility, L toggles locking.
+   Ctrl+wheel zooms, Ctrl+Shift+wheel pans and Ctrl+middle resets the view in both
+   audio and curve timelines. M adds a shared, saved marker at the playhead.
+   Play, Pause and Stop are separate; completion and Stop rewind to zero.
    Ctrl+wheel zooms time, Shift+wheel zooms values, wheel scrolls time. Click an
    empty graph position to scrub. Edited channels are marked manual and survive
    regeneration in their entirety. Ctrl+Alt+Z/Y undo/redo committed document edits.

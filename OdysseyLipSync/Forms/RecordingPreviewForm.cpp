@@ -8,6 +8,8 @@ using namespace Odyssey::Classes::Systems::Dialogue::Serialization;
 using namespace Odyssey::Classes::Systems::Dialogue::Providers;
 using namespace Odyssey::Classes::Systems::Dialogue::Animation;
 namespace OdysseyLipSync { namespace Forms {
+    void RecordingPreviewForm::PausePlayback(Object^,EventArgs^) { session_->Pause(); }
+    void RecordingPreviewForm::StopPlayback(Object^,EventArgs^) { session_->Stop(); }
     RecordingPreviewForm::RecordingPreviewForm(DialogueAudioMatchReport^ report, Odyssey::Classes::Systems::Dialogue::Audio::PcmAudio^ audio, String^ sourceAudio, String^ directory)
     {
         report_ = report; sourceAudio_ = sourceAudio; directory_ = directory; activeMatch_ = -1;
@@ -54,7 +56,9 @@ namespace OdysseyLipSync { namespace Forms {
         body->Panel2->Controls->Add(tabs);
         caption_=gcnew Label(); caption_->Dock=DockStyle::Bottom; caption_->Height=70; caption_->Padding=System::Windows::Forms::Padding(10);
         auto buttons=gcnew FlowLayoutPanel(); buttons->Dock=DockStyle::Bottom; buttons->Height=40;
-        auto play=gcnew Button(); play->Text="Play / pause"; play->AutoSize=true; play->Click+=gcnew EventHandler(this,&RecordingPreviewForm::Play); buttons->Controls->Add(play);
+        auto play=gcnew Button(); play->Text="Play"; play->AutoSize=true; play->Click+=gcnew EventHandler(this,&RecordingPreviewForm::Play); buttons->Controls->Add(play);
+        auto pause=gcnew Button();pause->Text="Pause";pause->AutoSize=true;pause->Click+=gcnew EventHandler(this,&RecordingPreviewForm::PausePlayback);buttons->Controls->Add(pause);
+        auto stop=gcnew Button();stop->Text="Stop";stop->AutoSize=true;stop->Click+=gcnew EventHandler(this,&RecordingPreviewForm::StopPlayback);buttons->Controls->Add(stop);
         auto restart=gcnew Button(); restart->Text="Restart"; restart->Click+=gcnew EventHandler(this,&RecordingPreviewForm::Restart); buttons->Controls->Add(restart);
         auto seek=gcnew Button(); seek->Text="Audition selected line"; seek->AutoSize=true; seek->Click+=gcnew EventHandler(this,&RecordingPreviewForm::Seek); buttons->Controls->Add(seek);
         auto save=gcnew Button(); save->Text="Save corrections"; save->AutoSize=true; save->Click+=gcnew EventHandler(this,&RecordingPreviewForm::SaveCorrections); buttons->Controls->Add(save);
@@ -119,7 +123,7 @@ namespace OdysseyLipSync { namespace Forms {
         try { session_->PlayPause(); timer_->Start(); Activate(); SaveStatus("playing"); }
         catch(Exception^ error) { state_->Text=error->Message; SaveStatus("failed: "+error->Message); }
     }
-    void RecordingPreviewForm::Play(Object^,EventArgs^) { if(ready_) session_->PlayPause(); }
+    void RecordingPreviewForm::Play(Object^,EventArgs^) { if(ready_) session_->Play(); }
     void RecordingPreviewForm::Restart(Object^,EventArgs^) { if(ready_) { session_->Seek(0); if(!session_->IsPlaying) session_->PlayPause(); } }
     void RecordingPreviewForm::Seek(Object^,EventArgs^)
     { if(ready_ && grid_->CurrentRow!=nullptr) { session_->Seek(safe_cast<DialogueAudioMatch^>(grid_->CurrentRow->DataBoundItem)->Start); if(!session_->IsPlaying) session_->PlayPause(); } }
@@ -167,17 +171,17 @@ namespace OdysseyLipSync { namespace Forms {
             bool wasPlaying=session_->IsPlaying; if(ownsSession_) session_->Tick();
             if(ownsSession_ && wasPlaying && !session_->IsPlaying && loop_->Checked) { session_->Seek(0); session_->PlayPause(); }
             double time=session_->Position; int index=-1;
-            if(report_!=nullptr) for(int i=0;i<report_->Matches->Count;++i) if(time>=report_->Matches[i]->Start && time<=report_->Matches[i]->End) { index=i; break; }
+            if(report_!=nullptr) for(int i=0;i<report_->Matches->Count;++i) if(time>=report_->Matches[i]->Start && time<report_->Matches[i]->End) { index=i; break; }
             if(index!=activeMatch_)
             {
                 activeMatch_=index;
                 if(index>=0)
                 {
-                    auto match=report_->Matches[index]; caption_->Text=match->Character+": "+match->Text+(match->NeedsReview ? "  [REVIEW TIMING / TEXT]" : "");
+                    auto match=report_->Matches[index]; caption_->Text=match->Character+": "+match->Text;
                     grid_->CurrentCell=grid_->Rows[index]->Cells[0]; grid_->ClearSelection(); grid_->Rows[index]->Selected=true;
                     grid_->FirstDisplayedScrollingRowIndex=Math::Max(0,index-2);
                 }
-                else caption_->Text=report_!=nullptr ? "Between matched screenplay lines" : "Select a dialogue in the main window; load its recording to audition it here.";
+                else caption_->Text="";
             }
             if(report_==nullptr && session_->SelectedLine!=nullptr) caption_->Text=session_->SelectedLine->Character+": "+session_->SelectedLine->Text;
             detail_->Text=String::Format("{0:F2} / {1:F2} s   jaw {2:F2}   lip closure {3:F2}",time,session_->Duration,session_->Animation==nullptr ? 0 : session_->Animation->Evaluate("jawOpen",time),session_->Animation==nullptr ? 0 : session_->Animation->Evaluate("lipClose",time));

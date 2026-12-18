@@ -11,6 +11,8 @@ namespace OdysseyLipSync { namespace Forms {
     public:
         AudioMatchForm(Application::DocumentSession^ session, DialogueAudioMatchReport^ report);
     private:
+        void PausePlayback(Object^ sender,EventArgs^ e);
+        void StopPlayback(Object^ sender,EventArgs^ e);
         Application::DocumentSession^ session_;
         DialogueAudioMatchReport^ report_;
         Odyssey::Classes::Systems::Dialogue::Audio::PcmAudio^ audio_;

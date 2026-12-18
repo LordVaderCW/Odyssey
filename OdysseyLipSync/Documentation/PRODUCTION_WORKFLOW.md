@@ -1,4 +1,4 @@
-# Speech animation workspace
+﻿# Speech animation workspace
 
 The full editor remains the default. **Guided workflow** opens a simpler editor
 with recordings on the left, Screenplay / Matched lines / Words / Animation /
@@ -57,6 +57,36 @@ paragraph during playback or scrubbing. Disable it to browse independently.
    SoundWave `.uasset` files under `/Game/OdysseyLipSync`, without overwriting assets.
    Alternatively use Unreal's built-in CSV import as a CurveTable with **Linear**
    interpolation and import the WAV normally.
+
+### Editing source curves and playback
+
+**Generation settings** selects source interpolation before **Create animation**
+bakes the rig controls. AutoClamped is the default; Linear, Constant (hold),
+SmoothStep, Cubic, EaseIn, EaseOut, EaseInOut and weighted Bezier are also available.
+The generator reduces redundant source keys with a 0.0025 linear fitting tolerance,
+retaining plateau boundaries and reversals. Manual and locked curves survive
+regeneration. These are the source curves; OdysseyDNA's preview blending remains
+an additional post-process.
+
+Click a key to select it and drag to change time/value; release commits one undo
+step. Ctrl+click cycles its interpolation and changes the marker shape. **Box select**
+selects a group; Shift adds keys. Right-click or use the interpolation dropdown to
+change the selected keys together. **Key values...** provides exact numbers; Bezier
+keys have draggable gold tangent handles. **Snap frames** can be disabled for
+subframe editing. Ctrl+A selects all keys in the active curve and Delete removes
+selected keys. Locked channels reject editing.
+
+In both waveform and graph, Ctrl+wheel zooms around the pointer,
+Ctrl+Shift+wheel scrolls horizontally and Ctrl+middle resets the view. Press **M**
+with either timeline focused to place a named marker at the playhead. Markers appear
+in both timelines, participate in undo/redo, and save in the recording project.
+**Play**, **Pause** and **Stop** are separate controls. Stop and natural completion
+return to zero. Seeking updates the playhead immediately; audio-device operations
+run on one background thread and obsolete seek requests are discarded. The static
+waveform and curve plot are cached during playback.
+
+Subtitles contain only character/dialogue text. Timing confidence and review notes
+remain in Matched lines and other review controls.
 
 Changing character or matching inputs marks completed output **Rebuild animation**.
 Preview/export reject that stale output until Create animation finishes. Previous
@@ -257,3 +287,34 @@ Preparation is clamped at recording time zero; a sound at the very beginning has
 no pre-roll time available. Device/display latency has not been measured by this
 change. If a specific system still looks late, assess its end-to-end preview
 latency separately rather than moving the acoustic transcript.
+
+
+### Source curve workspace
+
+Animation generation now previews the normalized interpolation and the selected
+source track. When aligned phonemes are loaded, the recording preview regenerates
+on a worker using the proposed preparation time, frame rate, interpolation and
+fitting settings. Gray is the existing curve; gold is the proposed result.
+Manual and locked tracks remain unchanged. Without phonemes, the preview refits
+the existing source anchors; without a recording it shows a sample pulse.
+
+Bezier has optional custom incoming/outgoing weights and relative slopes. Weights
+are fractions of segment time, and slopes are multiples of the segment's secant.
+Key fitting tolerance ranges from 0 (retain samples) to 0.02; the default is 0.0025.
+Fitting keeps contact boundaries and extrema. Save settings, then Create animation
+to regenerate and bake the result. Merely previewing or saving settings does not
+replace authored recording curves.
+
+The curve editor has searchable colored tracks, source-curve overlays, numeric
+time/value entry (Enter applies), and Auto, Flat and Linear tangent actions.
+Dope sheet displays time-aligned track rows; Box select spans multiple rows and
+supports group movement, interpolation and deletion as one undo transaction.
+Locked tracks are excluded from batch edits. V and L toggle the active track's
+visibility and lock; M adds a shared waveform/curve marker. Existing zoom, pan,
+frame snapping and Ctrl-click interpolation shortcuts remain available.
+
+Curve sampling, generation previews and waveform peak calculation use background
+workers with isolated inputs and stale-result checks. Playback painting reuses a
+cached plot. Curve gestures and markers use compact history entries instead of
+serializing the whole document or rebuilding unrelated panels. GDI painting,
+selection and model publication stay on the UI thread.

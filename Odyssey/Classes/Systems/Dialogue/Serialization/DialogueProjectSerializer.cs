@@ -63,6 +63,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Serialization
             if (!Guid.TryParseExact(project.Id, "D", out id) || project.Name == null || project.Screenplay == null || project.Lines == null || project.Lines.Count > 100000)
                 throw new FormatException("Invalid project metadata or line count.");
             if (Array.IndexOf(new[] { 24, 25, 30, 48, 50, 60, 120 }, project.FramesPerSecond) < 0) throw new FormatException("Unsupported frame rate.");
+            if(!Enum.IsDefined(typeof(Animation.FacialInterpolation),project.GenerationInterpolation))throw new FormatException("Invalid generation interpolation.");
             if(project.Rig!=null)project.Rig.Validate();
             if(!Finite(project.AnticipationSeconds) || project.AnticipationSeconds<0 || project.AnticipationSeconds>.2)throw new FormatException("Speech preparation must be between 0 and 0.2 seconds.");
             if(!Finite(project.WordsPerMinute) || project.WordsPerMinute<40 || project.WordsPerMinute>400)throw new FormatException("Speaking rate must be between 40 and 400 words per minute.");
@@ -74,6 +75,8 @@ namespace Odyssey.Classes.Systems.Dialogue.Serialization
                     throw new FormatException("Null dialogue field.");
                 if (!Enum.IsDefined(typeof(DialogueStatus), line.Status) || !Finite(line.Intensity) || line.Intensity < 0 || line.Intensity > 1 || !Finite(line.PauseSeconds) || line.PauseSeconds < 0 || line.PauseSeconds > 3600)
                     throw new FormatException("Invalid dialogue status, intensity or pause.");
+                if(line.Markers==null||line.Markers.Count>10000)throw new FormatException("Invalid marker list.");
+                foreach(var marker in line.Markers) if(marker==null||marker.Name==null||marker.Name.Length>200||!Finite(marker.Time)||marker.Time<0||marker.Time>86400)throw new FormatException("Invalid timeline marker.");
                 ValidatePath(line.AudioPath); foreach (var take in line.Takes) ValidatePath(take);
                 if (line.Phonemes != null) { line.Phonemes.Validate(); if (line.Phonemes.DialogueId != line.Id) throw new FormatException("Phoneme owner does not match dialogue."); }
                 if (line.Animation != null) { line.Animation.Validate(); if (line.Animation.DialogueId != line.Id) throw new FormatException("Animation owner does not match dialogue."); }

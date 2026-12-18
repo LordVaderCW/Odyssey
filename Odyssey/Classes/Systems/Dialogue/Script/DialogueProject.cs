@@ -22,6 +22,17 @@ namespace Odyssey.Classes.Systems.Dialogue.Script
         Exported
     }
 
+    /// <summary>A named recording-time marker shared by waveform and curve editors.</summary>
+    public sealed class TimelineMarker
+    {
+        /// <summary>Creates an unnamed marker at the recording start.</summary>
+        public TimelineMarker() { Name=""; }
+        /// <summary>Position in recording seconds.</summary>
+        public double Time { get; set; }
+        /// <summary>Editor label.</summary>
+        public string Name { get; set; }
+    }
+
     /// <summary>One persistent dialogue resource. Paths are relative to the project.</summary>
     public sealed class DialogueLine
     {
@@ -30,7 +41,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Script
         {
             Id = Guid.NewGuid().ToString("D"); Chapter = ""; Scene = ""; Character = "";
             Text = ""; Direction = ""; StageDirections = ""; BranchContext = ""; Emotion = "Neutral"; Intensity = 0.5;
-            Language = "en"; AudioPath = ""; Takes = new List<string>(); Branches = new List<string>();
+            Markers = new List<TimelineMarker>(); Language = "en"; AudioPath = ""; Takes = new List<string>(); Branches = new List<string>();
         }
         /// <summary>Stable GUID retained through edits and serialization.</summary>
         [ReadOnly(true)] public string Id { get; set; }
@@ -64,6 +75,8 @@ namespace Odyssey.Classes.Systems.Dialogue.Script
         public List<string> Branches { get; set; }
         /// <summary>Last explicitly assigned production milestone.</summary>
         public DialogueStatus Status { get; set; }
+        /// <summary>Recording-time editorial markers, saved with the line.</summary>
+        [Browsable(false)] public List<TimelineMarker> Markers { get; set; }
         /// <summary>Optional timed phonetic data owned by this dialogue.</summary>
         [Browsable(false)] public Phonetics.PhonemeResource Phonemes { get; set; }
         /// <summary>Optional generated and manually corrected animation.</summary>
@@ -77,7 +90,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Script
         public DialogueProject()
         {
             Format = "odlg"; Version = 1; Id = Guid.NewGuid().ToString("D");
-            Name = "Untitled"; Screenplay = ""; Lines = new List<DialogueLine>(); FramesPerSecond = 60; WordsPerMinute = 150; AnticipationSeconds = .08;
+            Name = "Untitled"; Screenplay = ""; Lines = new List<DialogueLine>(); FramesPerSecond = 60; WordsPerMinute = 150; AnticipationSeconds = .08; GenerationInterpolation=Animation.FacialInterpolation.AutoClamped;
         }
         /// <summary>Resource discriminator.</summary>
         [ReadOnly(true)] public string Format { get; set; }
@@ -98,6 +111,8 @@ namespace Odyssey.Classes.Systems.Dialogue.Script
         /// <summary>Articulation preparation in seconds, from zero to 0.2; does not move audio or aligned word timings.</summary>
         [DisplayName("Speech preparation (seconds)"), Description("Zero to 0.2 seconds. Regenerate animation after changing; audio and aligned timestamps stay unchanged.")]
         public double AnticipationSeconds { get; set; }
+        /// <summary>Source curve interpolation used by Create animation.</summary>
+        public Animation.FacialInterpolation GenerationInterpolation { get; set; }
         /// <summary>Optional reusable character rig calibration.</summary>
         [Browsable(false)] public Characters.FacialRigProfile Rig { get; set; }
     }

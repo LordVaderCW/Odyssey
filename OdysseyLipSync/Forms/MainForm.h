@@ -109,6 +109,8 @@ namespace OdysseyLipSync { namespace Forms {
         void OpenEditor(String^ command);
         void RequestUpperFace(Object^ sender, EventArgs^ e);
         void RefreshDocument(Object^ sender, EventArgs^ e);
+        void RefreshCurves(Object^ sender,EventArgs^ e);
+        void CapturePropertyBaseline(Object^ sender,EventArgs^ e);
         void RefreshPosition(Object^ sender, EventArgs^ e);
         void SelectionChanged(Object^ sender, EventArgs^ e);
         void FilterChanged(Object^ sender, EventArgs^ e);

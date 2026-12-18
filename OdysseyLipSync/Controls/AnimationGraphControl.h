@@ -2,9 +2,10 @@
 #include "../Application/DocumentSession.h"
 using namespace System::Windows::Forms;
 using namespace System::Drawing;
+using namespace System::Collections::Generic;
 using namespace Odyssey::Classes::Systems::Dialogue::Animation;
 namespace OdysseyLipSync { namespace Controls {
-    /// <summary>Editable curve viewport. Changes are committed through the document history.</summary>
+    /// <summary>Curve editing with one undo transaction per gesture and a cached static plot.</summary>
     public ref class AnimationGraphControl sealed : public Control
     {
     public:
@@ -15,28 +16,83 @@ namespace OdysseyLipSync { namespace Controls {
         virtual void OnMouseDown(MouseEventArgs^ e) override;
         virtual void OnMouseMove(MouseEventArgs^ e) override;
         virtual void OnMouseUp(MouseEventArgs^ e) override;
+        virtual void OnMouseCaptureChanged(EventArgs^ e) override;
         virtual void OnMouseDoubleClick(MouseEventArgs^ e) override;
         virtual void OnMouseWheel(MouseEventArgs^ e) override;
         virtual void OnKeyDown(KeyEventArgs^ e) override;
         virtual bool IsInputKey(Keys keyData) override;
     private:
         Application::DocumentSession^ session_;
-        int curve_, key_;
+        int curve_,key_,handle_;
         ListBox^ channels_;
+        TextBox^ search_;
+        List<int>^ channelIds_;
+        ToolStripButton^ dope_;
+        ToolStripButton^ overlay_;
+        ToolStripTextBox^ timeBox_;
+        ToolStripTextBox^ valueBox_;
+        Dictionary<int,HashSet<int>^>^ group_;
+        Dictionary<int,Dictionary<int,Tuple<double,double>^>^>^ groupOrigins_;
+        System::ComponentModel::BackgroundWorker^ sampler_;
+        System::Windows::Forms::Timer^ sampleTimer_;
+        Dictionary<int,array<PointF>^>^ samples_;
+        int sampleVersion_,displayVersion_,plottedTop_;
+        bool closing_;
+        void FilterTracks(Object^ sender,EventArgs^ e);
+        void DrawTrack(Object^ sender,DrawItemEventArgs^ e);
+        void ViewChanged(Object^ sender,EventArgs^ e);
+        void NumericKey(Object^ sender,KeyEventArgs^ e);
+        void Tangent(Object^ sender,EventArgs^ e);
+        void StartSampling(Object^ sender,EventArgs^ e);
+        void Sample(Object^ sender,System::ComponentModel::DoWorkEventArgs^ e);
+        void Sampled(Object^ sender,System::ComponentModel::RunWorkerCompletedEventArgs^ e);
+        void ClearSelection();
+        void ActivateTrack(int index);
+        Application::CurveEditState^ BeginSelectionEdit();
+        void CaptureOrigins();
+        Color TrackColor(int index);
+        int DopeTrackAt(int y);
+        PointF TrackKeyPoint(int track,FacialKey^ key);
+
         ToolStripButton^ follow_;
-        bool listing_;
+        ToolStripButton^ boxTool_;
+        ToolStripButton^ snap_;
+        ToolStripComboBox^ mode_;
+        System::Windows::Forms::ContextMenuStrip^ menu_;
+        HashSet<int>^ selected_;
+        Dictionary<int,Tuple<double,double>^>^ origins_;
+        bool listing_,dragging_,boxing_,scrubbing_,updating_;
         String^ animationId_;
-        void SelectChannel(Object^ sender, EventArgs^ e);
-        void FitTimeline(Object^ sender, EventArgs^ e);
-        int PlotWidth();
-        bool dragging_;
-        double zoom_, offset_, vertical_;
-        String^ before_;
-        void RefreshData(Object^ sender, EventArgs^ e);
-        void RefreshPosition(Object^ sender, EventArgs^ e);
+        Application::CurveEditState^ before_;
+        double zoom_,offset_,vertical_,dragTime_,dragValue_;
+        Point boxStart_;
+        Rectangle box_;
+        Bitmap^ plot_;
+        bool dirtyPlot_;
+        void Redraw();
+        void DrawPlot(Graphics^ g);
+        void DrawKey(Graphics^ g,FacialKey^ key,PointF point,bool selected,Brush^ brush);
+        void SelectChannel(Object^ sender,EventArgs^ e);
+        void FitTimeline(Object^ sender,EventArgs^ e);
+        void ChangeMode(Object^ sender,EventArgs^ e);
+        void ApplyMode(FacialInterpolation mode);
+        void CycleSelection();
+        void DeleteSelection(Object^ sender,EventArgs^ e);
+        void SelectAll(Object^ sender,EventArgs^ e);
+        void EditKey(Object^ sender,EventArgs^ e);
+        void UpdateMode();
+        void RefreshData(Object^ sender,EventArgs^ e);
+        void RefreshPosition(Object^ sender,EventArgs^ e);
+        FacialCurve^ displayedCurve_;
         FacialCurve^ CurrentCurve();
+        int PlotWidth();
         double TimeAt(int x);
         double ValueAt(int y);
+        PointF KeyPoint(FacialKey^ key);
+        PointF HandlePoint(int direction);
+        int HitKey(Point point);
+        int FirstKey(FacialCurve^ curve,double time);
+        void DrawTrackKeys(Graphics^ g,int track,FacialCurve^ curve,Brush^ brush);
         void Commit();
     };
 }}
