@@ -30,6 +30,7 @@
 #include "OdysseyFacePoseLibrary.h"
 #include "SOdysseyFacePoseBrowser.h"
 #include "SOdysseyFacePoseTransport.h"
+#include "OdysseyDNAIcons.h"
 #include "Misc/App.h"
 #include "SOdysseyFaceInspection.h"
 #include "ImageUtils.h"
@@ -293,12 +294,12 @@ namespace
             else ViewsHost->SetContent((Value==1?ShadedPanel:WirePanel).ToSharedRef());
             Shaded->Invalidate();Wire->Invalidate();
         }
-        TSharedRef<SWidget> ViewButtons(bool Right)
+        TSharedRef<SWidget> ViewButtons()
         {
             return SNew(SBorder).Padding(2).BorderBackgroundColor(FLinearColor(0,0,0,.7f))[SNew(SHorizontalBox)
-                +SHorizontalBox::Slot().AutoWidth()[SNew(SButton).Text(FText::FromString(TEXT("Split"))).ToolTipText(FText::FromString(TEXT("Show shaded and inspection viewports side by side."))).OnClicked_Lambda([this]{SetViewLayout(0);return FReply::Handled();})]
-                +SHorizontalBox::Slot().AutoWidth()[SNew(SButton).Text(FText::FromString(TEXT("Shaded"))).ToolTipText(FText::FromString(TEXT("Expand the shaded viewport."))).OnClicked_Lambda([this]{SetViewLayout(1);return FReply::Handled();})]
-                +SHorizontalBox::Slot().AutoWidth()[SNew(SButton).Text(FText::FromString(TEXT("Mesh"))).ToolTipText(FText::FromString(TEXT("Expand the mesh inspection viewport."))).OnClicked_Lambda([this]{SetViewLayout(2);return FReply::Handled();})]];
+                +SHorizontalBox::Slot().AutoWidth()[SNew(SButton).ContentPadding(2).NormalPaddingOverride(FMargin(0)).PressedPaddingOverride(FMargin(0)).ButtonColorAndOpacity_Lambda([this]{return OdysseyDNAIcons::StateColor(ViewLayout==0);}).ToolTipText(FText::FromString(TEXT("Show shaded and inspection viewports side by side."))).OnClicked_Lambda([this]{SetViewLayout(0);return FReply::Handled();})[OdysseyDNAIcons::Content(TEXT("Split"))]]
+                +SHorizontalBox::Slot().AutoWidth()[SNew(SButton).ContentPadding(2).NormalPaddingOverride(FMargin(0)).PressedPaddingOverride(FMargin(0)).ButtonColorAndOpacity_Lambda([this]{return OdysseyDNAIcons::StateColor(ViewLayout==1);}).ToolTipText(FText::FromString(TEXT("Expand the shaded viewport."))).OnClicked_Lambda([this]{SetViewLayout(1);return FReply::Handled();})[OdysseyDNAIcons::Content(TEXT("Shaded"))]]
+                +SHorizontalBox::Slot().AutoWidth()[SNew(SButton).ContentPadding(2).NormalPaddingOverride(FMargin(0)).PressedPaddingOverride(FMargin(0)).ButtonColorAndOpacity_Lambda([this]{return OdysseyDNAIcons::StateColor(ViewLayout==2);}).ToolTipText(FText::FromString(TEXT("Expand the mesh inspection viewport."))).OnClicked_Lambda([this]{SetViewLayout(2);return FReply::Handled();})[OdysseyDNAIcons::Content(TEXT("Mesh"))]]];
         }
         bool ApplyExpressionAsset(const FString& Path)
         {
@@ -738,32 +739,36 @@ namespace
             CharacterAssembly->Synchronize(Settings.ShadedLOD,Inspector->Settings.LOD);
             ToolboxBody=Sidebar();
             ShadedPanel=SNew(SVerticalBox)
-                        +SVerticalBox::Slot().AutoHeight()[SNew(SHorizontalBox)
-                            +SHorizontalBox::Slot()[SNew(STextBlock).Text_Lambda([this]{return FText::FromString(Model->Appearance->Parts.ShowBody?TEXT("SHADED CHARACTER"):TEXT("SHADED HEAD"));})]
-                            +SHorizontalBox::Slot().AutoWidth()[SNew(SCheckBox).IsChecked_Lambda([this]{return ShowSubtitles?ECheckBoxState::Checked:ECheckBoxState::Unchecked;}).OnCheckStateChanged_Lambda([this](ECheckBoxState State){ShowSubtitles=State==ECheckBoxState::Checked;})[SNew(STextBlock).Text(FText::FromString(TEXT("Subtitles")))]]]
+                        +SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text_Lambda([this]{return FText::FromString(Model->Appearance->Parts.ShowBody?TEXT("SHADED CHARACTER"):TEXT("SHADED HEAD"));})]
                         +SVerticalBox::Slot().FillHeight(1)[SNew(SOverlay)
                             +SOverlay::Slot()[SAssignNew(Shaded,SFaceViewport,Model.ToSharedRef(),false,&Model->Scene,TSharedPtr<FOdysseyFaceInspection>())]
                             +SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(8)[Diagnostics(false)]
-                            +SOverlay::Slot().HAlign(HAlign_Fill).VAlign(VAlign_Bottom).Padding(16,12,16,44)[SNew(SBorder).Padding(10).BorderBackgroundColor(FLinearColor(0,0,0,.8f))
+                            +SOverlay::Slot().HAlign(HAlign_Fill).VAlign(VAlign_Bottom).Padding(16,12,16,32)[SNew(SBorder).Padding(10).BorderBackgroundColor(FLinearColor(0,0,0,.8f))
                                 .Visibility_Lambda([this]{return ShowSubtitles&&!Subtitle.IsEmpty()?EVisibility::HitTestInvisible:EVisibility::Collapsed;})
-                                [SNew(STextBlock).Text_Lambda([this]{return FText::FromString(Subtitle);}).AutoWrapText(true).Justification(ETextJustify::Center).ColorAndOpacity(FLinearColor::White).Font(FCoreStyle::GetDefaultFontStyle("Regular",16))]]
-                            +SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(6)[ViewButtons(false)]];
+                                [SNew(STextBlock).Text_Lambda([this]{return FText::FromString(Subtitle);}).AutoWrapText(true).Justification(ETextJustify::Center).ColorAndOpacity(FLinearColor::White).Font(FCoreStyle::GetDefaultFontStyle("Regular",16))]]];
             WirePanel=SNew(SVerticalBox)
                         +SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text(FText::FromString(TEXT("MESH / BONE WEIGHT INSPECTION")))]
                         +SVerticalBox::Slot().FillHeight(1)[SNew(SOverlay)+SOverlay::Slot()[SAssignNew(Wire,SFaceViewport,Model.ToSharedRef(),true,&Inspector->Scene,Inspector)]
-                            +SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(8)[Diagnostics(true)]
-                            +SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(6)[ViewButtons(true)]];
+                            +SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(8)[Diagnostics(true)]];
             ChildSlot[SNew(SVerticalBox)
-                +SVerticalBox::Slot().AutoHeight().Padding(8)[SNew(SHorizontalBox)
-                    +SHorizontalBox::Slot().AutoWidth().Padding(0,0,8,0)[SNew(SButton).Text(FText::FromString(TEXT("Toolbox"))).ToolTipText(FText::FromString(TEXT("Expand or collapse the OdysseyDNA toolbox."))).OnClicked_Lambda([this]{if(ToolboxDetached)DetachToolbox();else ToolboxExpanded=!ToolboxExpanded;return FReply::Handled();})]
-                    +SHorizontalBox::Slot().AutoWidth().Padding(0,0,8,0)[SNew(SButton).Text_Lambda([this]{return FText::FromString(ToolboxDetached?TEXT("Dock toolbox"):TEXT("Undock toolbox"));}).OnClicked_Lambda([this]{if(ToolboxDetached)AttachToolbox();else DetachToolbox();return FReply::Handled();})]
-                    +SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[SNew(STextBlock).Text(FText::FromString(Model->Driver.IsValid()?Model->Driver->Status:Model->Status))]]
+                +SVerticalBox::Slot().AutoHeight().Padding(8,2)[SNew(SHorizontalBox)
+                    +SHorizontalBox::Slot().AutoWidth().Padding(0,0,4,0)[SNew(SButton).ContentPadding(2).NormalPaddingOverride(FMargin(0)).PressedPaddingOverride(FMargin(0))
+                        .ButtonColorAndOpacity_Lambda([this]{return OdysseyDNAIcons::StateColor(ToolboxExpanded||ToolboxDetached);})
+                        .ToolTipText_Lambda([this]{return FText::FromString(ToolboxDetached?TEXT("Show detached toolbox"):ToolboxExpanded?TEXT("Collapse toolbox"):TEXT("Expand toolbox"));})
+                        .OnClicked_Lambda([this]{if(ToolboxDetached)DetachToolbox();else ToolboxExpanded=!ToolboxExpanded;return FReply::Handled();})[OdysseyDNAIcons::Content(TEXT("Toolbox"))]]
+                    +SHorizontalBox::Slot().AutoWidth()[SNew(SButton).ContentPadding(2).NormalPaddingOverride(FMargin(0)).PressedPaddingOverride(FMargin(0))
+                        .ButtonColorAndOpacity_Lambda([this]{return OdysseyDNAIcons::StateColor(ToolboxDetached);})
+                        .ToolTipText_Lambda([this]{return FText::FromString(ToolboxDetached?TEXT("Dock toolbox"):TEXT("Undock toolbox"));})
+                        .OnClicked_Lambda([this]{if(ToolboxDetached)AttachToolbox();else DetachToolbox();return FReply::Handled();})[OdysseyDNAIcons::Content(TEXT("Undock"))]]]
                 +SVerticalBox::Slot().FillHeight(1)[SNew(SSplitter)
                     +SSplitter::Slot().Value(.22f).MinSize_Lambda([this]{return ToolboxExpanded&&!ToolboxDetached?300.f:0.f;})
                         .SizeRule_Lambda([this]{return ToolboxExpanded&&!ToolboxDetached?SSplitter::FractionOfParent:SSplitter::SizeToContent;})
                         [SAssignNew(ToolboxHost,SBox).Visibility_Lambda([this]{return ToolboxExpanded&&!ToolboxDetached?EVisibility::Visible:EVisibility::Collapsed;})[ToolboxBody.ToSharedRef()]]
-                    +SSplitter::Slot().Value(.78f)[SAssignNew(ViewsHost,SBox)]]
-                +SVerticalBox::Slot().AutoHeight()[SNew(SOdysseyFacePoseTransport,PoseLibrary.ToSharedRef(),TFunction<double()>([this]{return Position;}),FSimpleDelegate::CreateSP(this,&SDualFacePreview::ApplyPose))]];
+                    +SSplitter::Slot().Value(.78f)[SNew(SOverlay)
+                        +SOverlay::Slot()[SAssignNew(ViewsHost,SBox)]
+                        +SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(6)[ViewButtons()]]]
+                +SVerticalBox::Slot().AutoHeight()[SNew(SOdysseyFacePoseTransport,PoseLibrary.ToSharedRef(),TFunction<double()>([this]{return Position;}),FSimpleDelegate::CreateSP(this,&SDualFacePreview::ApplyPose))
+                    .ShowSubtitles_Lambda([this]{return ShowSubtitles;}).OnToggleSubtitles_Lambda([this]{ShowSubtitles=!ShowSubtitles;})]];
             SetViewLayout(ViewLayout);
             ToolboxTabId=FName(*(TEXT("OdysseyDNAToolbox_")+FGuid::NewGuid().ToString(EGuidFormats::Digits)));
             TWeakPtr<SDualFacePreview> WeakPreview=SharedThis(this);

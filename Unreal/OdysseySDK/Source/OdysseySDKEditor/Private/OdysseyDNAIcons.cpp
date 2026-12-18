@@ -1,0 +1,105 @@
+// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
+#include "OdysseyDNAIcons.h"
+#include "Interfaces/IPluginManager.h"
+#include "Styling/SlateStyle.h"
+#include "Styling/SlateStyleRegistry.h"
+#include "Brushes/SlateImageBrush.h"
+#include "Widgets/Images/SImage.h"
+#include "Widgets/Layout/SBox.h"
+#include "Engine/Texture2D.h"
+#include "ImageUtils.h"
+#include "ImageCore.h"
+#include "TextureResource.h"
+#include "UObject/StrongObjectPtr.h"
+
+namespace OdysseyDNAIcons
+{
+    static TSharedPtr<FSlateStyleSet> Style;
+    static TArray<TStrongObjectPtr<UTexture2D>> Textures;
+    void Initialize()
+    {
+        if(Style)return;
+        Style=MakeShared<FSlateStyleSet>(TEXT("OdysseyDNAIcons"));
+        Style->SetContentRoot(IPluginManager::Get().FindPlugin(TEXT("OdysseySDK"))->GetBaseDir()/TEXT("Resources/OdysseyDNA"));
+        TMap<FString,FImage> Sheets;
+        auto Add=[&Sheets](const TCHAR* Name,const TCHAR* Sheet,float W,float H,float L,float T,float R,float B)
+        {
+            const FString Path=Style->RootToContentDir(Sheet,TEXT(".png"));
+            FImage* Source=Sheets.Find(Path);
+            if(!Source)
+            {
+                FImage Loaded;
+                if(FImageUtils::LoadImage(*Path,Loaded))
+                {
+                    FImage Converted;Loaded.CopyTo(Converted,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
+                    Source=&Sheets.Add(Path,MoveTemp(Converted));
+                }
+            }
+            if(!Source||Source->SizeX!=int32(W)||Source->SizeY!=int32(H))
+            {
+                UE_LOG(LogTemp,Warning,TEXT("OdysseyDNA icon sheet unavailable or unexpected size: %s"),*Path);
+                const float Scale=20.f/FMath::Max(R-L,B-T);
+                auto* Brush=new FSlateImageBrush(Path,FVector2D((R-L)*Scale,(B-T)*Scale));
+                Brush->SetUVRegion(FBox2f(FVector2f(L/W,T/H),FVector2f(R/W,B/H)));
+                Style->Set(Name,Brush);return;
+            }
+
+            // Isolate and pad each icon so mip filtering never samples a neighbouring
+            // sprite. Preserve aspect ratio inside the square 20 px display area.
+            const int32 Width=int32(R-L),Height=int32(B-T),Side=FMath::Max(Width,Height);
+            FImage Icon(Side,Side,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
+            FMemory::Memzero(Icon.RawData.GetData(),Icon.RawData.Num());
+            for(int32 Y=0;Y<Height;++Y)
+                FMemory::Memcpy(Icon.GetPixelPointer((Side-Width)/2,(Side-Height)/2+Y),Source->GetPixelPointer(int32(L),int32(T)+Y),Width*sizeof(FColor));
+
+            UTexture2D* Texture=UTexture2D::CreateTransient(128,128,PF_B8G8R8A8);
+            check(Texture);
+            Texture->SRGB=true;Texture->NeverStream=true;Texture->LODGroup=TEXTUREGROUP_UI;
+            Texture->Filter=TF_Trilinear;Texture->AddressX=TA_Clamp;Texture->AddressY=TA_Clamp;
+            Texture->MipGenSettings=TMGS_LeaveExistingMips;
+            // A plain PNG Slate brush has no mip chain. Bilinear sampling alone
+            // aliases when hundreds of source pixels collapse into one UI pixel.
+            // Build gamma-correct, alpha-weighted mip levels from the original;
+            // trilinear sampling selects the appropriate level at any DPI scale.
+            int32 Level=0;
+            for(int32 Size=128;Size>0;Size/=2,++Level)
+            {
+                FImage Filtered(Size,Size,ERawImageFormat::BGRA8,EGammaSpace::sRGB);
+                FImageCore::ResizeImage(Icon,Filtered,FImageCore::EResizeImageFilter::CubicMitchell|FImageCore::EResizeImageFilter::Flag_AlphaWeighted);
+                if(Level>0)Texture->GetPlatformData()->Mips.Add(new FTexture2DMipMap(Size,Size,1));
+                auto& Mip=Texture->GetPlatformData()->Mips[Level];
+                Mip.BulkData.Lock(LOCK_READ_WRITE);
+                FMemory::Memcpy(Mip.BulkData.Realloc(Filtered.RawData.Num()),Filtered.RawData.GetData(),Filtered.RawData.Num());
+                Mip.BulkData.Unlock();
+            }
+            Texture->UpdateResource();
+            Textures.Emplace(Texture);
+            Style->Set(Name,new FSlateImageBrush(Texture,FVector2D(20,20)));
+        };
+        Add(TEXT("Toolbox"),TEXT("ViewportControls"),2172,724,44,207,466,530);
+        Add(TEXT("Undock"),TEXT("ViewportControls"),2172,724,492,203,854,541);
+        Add(TEXT("Split"),TEXT("ViewportControls"),2172,724,910,215,1305,535);
+        Add(TEXT("Shaded"),TEXT("ViewportControls"),2172,724,1362,183,1694,565);
+        Add(TEXT("Mesh"),TEXT("ViewportControls"),2172,724,1765,178,2128,573);
+        Add(TEXT("Loop"),TEXT("MediaControls"),2172,724,39,149,542,588);
+        Add(TEXT("Play"),TEXT("MediaControls"),2172,724,575,149,1073,588);
+        Add(TEXT("Pause"),TEXT("MediaControls"),2172,724,1099,149,1601,589);
+        Add(TEXT("Stop"),TEXT("MediaControls"),2172,724,1632,149,2136,589);
+        Add(TEXT("CC"),TEXT("Subtitles"),1312,1199,171,252,1135,1001);
+        FSlateStyleRegistry::RegisterSlateStyle(*Style);
+    }
+    void Shutdown()
+    {
+        if(Style){FSlateStyleRegistry::UnRegisterSlateStyle(*Style);Style.Reset();}
+        Textures.Empty();
+    }
+    TSharedRef<SWidget> Content(const FName& Name)
+    {
+        return SNew(SBox).WidthOverride(20).HeightOverride(20).HAlign(HAlign_Center).VAlign(VAlign_Center)
+            [SNew(SImage).Image(Style->GetBrush(Name))];
+    }
+    FSlateColor StateColor(bool Active)
+    {
+        return FSlateColor(Active?FLinearColor(.06f,.32f,.65f):FLinearColor(.18f,.18f,.18f));
+    }
+}

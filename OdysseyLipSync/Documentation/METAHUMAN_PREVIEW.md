@@ -34,11 +34,23 @@ moving these assets to another project.
 
 **Toolbox** expands or collapses the sidebar. **Undock toolbox** opens it in a
 standard Unreal dockable tab; drag that tab to a docking target or separate window.
-**Dock toolbox**, or closing its separate tab, returns it to the sidebar. Each
-viewport's bottom-right **Split**, **Shaded**, and **Mesh** buttons switch between
+**Dock toolbox**, or closing its separate tab, returns it to the sidebar. The
+shared viewport area's bottom-right **Split**, **Shaded**, and **Mesh** buttons switch between
 the two-view layout and either expanded viewport. These layout changes retain
 the existing scenes, camera angles and animation clock. Camera distance adjusts
 around the current orbit target to preserve vertical framing as the view widens.
+
+These controls use the supplied toolbox, undock, split, shaded-cube and wire-cube
+icons at 20 px, with compact button padding, tooltips and a blue highlight for the
+active state. One shared layout selector remains visible in both split and expanded
+views. Toolbox and playback icons use the same 20 px size. The top speech
+status sentence is omitted. The bottom toolbar places **Play**, **Pause**,
+**Stop**, **Loop**, and **CC** before the seek bar and time. Loop and CC are icon
+toggles; CC controls subtitles even when no expression clip is selected. Original
+transparent icon sheets are packaged under `Resources/OdysseyDNA` and remain
+unmodified. At startup, each icon is isolated into a transient texture with a
+gamma-correct, alpha-weighted mip chain and trilinear filtering. This smooths
+downscaling at small sizes and different DPI scales without sampling adjacent icons.
 
 The main window's **OdysseyDNA** button, **Unreal Engine > OdysseyDNA**
 (Ctrl+Shift+M), and **Window > OdysseyDNA** open the same reusable launcher.

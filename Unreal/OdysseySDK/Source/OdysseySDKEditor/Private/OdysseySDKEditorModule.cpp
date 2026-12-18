@@ -9,6 +9,7 @@
 #include "ToolMenus.h"
 #include "Widgets/Docking/SDockTab.h"
 #include "OdysseyFacePreview.h"
+#include "OdysseyDNAIcons.h"
 #include "OdysseyFacePreviewRequest.h"
 #include "Misc/Paths.h"
 #include "OdysseyFacialAnimationImport.h"
@@ -25,6 +26,7 @@ public:
     virtual void StartupModule() override
     {
         if (IsRunningCommandlet()) return;
+        OdysseyDNAIcons::Initialize();
         FGlobalTabmanager::Get()->RegisterNomadTabSpawner(TEXT("OdysseySDK"), FOnSpawnTab::CreateLambda([](const FSpawnTabArgs&) {
             return SNew(SDockTab).TabRole(ETabRole::NomadTab)[ SNew(SOdysseyPanel) ];
         })).SetDisplayName(FText::FromString(TEXT("Odyssey SDK"))).SetMenuType(ETabSpawnerMenuType::Hidden);
@@ -69,6 +71,7 @@ public:
         UToolMenus::UnRegisterStartupCallback(this);
         UToolMenus::UnregisterOwner(this);
         FGlobalTabmanager::Get()->UnregisterNomadTabSpawner(TEXT("OdysseySDK"));
+        OdysseyDNAIcons::Shutdown();
     }
     /** Disables dynamic module reload; restart the editor after rebuilding the plugin. */
     virtual bool SupportsDynamicReloading() override { return false; }

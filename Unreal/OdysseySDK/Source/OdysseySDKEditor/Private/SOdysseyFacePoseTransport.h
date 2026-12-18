@@ -7,7 +7,10 @@
 class SOdysseyFacePoseTransport : public SCompoundWidget
 {
 public:
-    SLATE_BEGIN_ARGS(SOdysseyFacePoseTransport) {} SLATE_END_ARGS()
+    SLATE_BEGIN_ARGS(SOdysseyFacePoseTransport) : _ShowSubtitles(true) {}
+        SLATE_ATTRIBUTE(bool, ShowSubtitles)
+        SLATE_EVENT(FSimpleDelegate, OnToggleSubtitles)
+    SLATE_END_ARGS()
     void Construct(const FArguments&,TSharedRef<FOdysseyFacePoseLibrary> Library,TFunction<double()> SpeechSeconds,FSimpleDelegate Changed);
 private:
     TSharedPtr<FOdysseyFacePoseLibrary> Model;
