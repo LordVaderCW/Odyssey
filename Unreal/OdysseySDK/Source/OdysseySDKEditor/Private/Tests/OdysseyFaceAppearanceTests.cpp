@@ -78,6 +78,21 @@ bool FOdysseyPresetSpeechTest::RunTest(const FString&)
         auto Evaluate=[&](const TMap<FName,float>& Controls)
         {Instance->Controls=Controls;Driver.Update(Controls);Face->TickAnimation(1.f/60.f,false);Face->RefreshBoneTransforms();};
         Evaluate({});const auto Neutral=Face->GetBoneSpaceTransforms();
+        for(const TCHAR* Control:{TEXT("CTRL_expressions_eyeLookLeftL"),TEXT("CTRL_expressions_eyeLookRightR"),TEXT("CTRL_expressions_eyeLookUpL"),TEXT("CTRL_expressions_eyeLookDownR")})
+        {
+            if(!TestTrue(TEXT("Gaze control is supported"),Driver.Supported.Contains(Control)))continue;
+            Evaluate({{Control,.6f}});
+            const auto Gaze=Face->GetBoneSpaceTransforms();bool EyeMoved=false;
+            for(const TCHAR* Eye:{TEXT("FACIAL_L_Eye"),TEXT("FACIAL_R_Eye")})
+            {
+                const int32 Index=Face->GetBoneIndex(Eye);
+                if(!TestTrue(TEXT("Eye joint available"),Gaze.IsValidIndex(Index)))continue;
+                EyeMoved|=!Gaze[Index].GetRotation().Equals(Neutral[Index].GetRotation(),1.e-4);
+                TestTrue(TEXT("Gaze keeps eye center stable"),Gaze[Index].GetTranslation().Equals(Neutral[Index].GetTranslation(),.1));
+            }
+            TestTrue(TEXT("Gaze rotates an eye"),EyeMoved);
+        }
+        Evaluate({});
         const int32 Jaw=Face->GetBoneIndex(TEXT("FACIAL_C_Jaw"));
         TestTrue(TEXT("Mapped zero pose preserves selected character's jaw"),Neutral[Jaw].Equals(Custom->GetRefSkeleton().GetRefBonePose()[Jaw],1.e-4));
         FOdysseyFaceInspection Inspector(Face);const auto Vertices=Inspector.Regions.Positions;
@@ -93,5 +108,22 @@ bool FOdysseyPresetSpeechTest::RunTest(const FString&)
         Scene.RemoveComponent(Face);
         }
     }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyJointRetargetTest,"Odyssey.LipSync.JointRetarget",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FOdysseyJointRetargetTest::RunTest(const FString&)
+{
+    const FTransform Source(FRotator(15,40,-20),FVector(2,3,4));
+    const FTransform Target(FRotator(-30,10,60),FVector(4,6,8));
+    TestTrue(TEXT("Neutral preserves target anatomy"),FOdysseyFaceDriver::RetargetJoint(Source,Source,Target).Equals(Target,1.e-6));
+    for(const FVector Axis:{FVector::UpVector,FVector::RightVector,FVector::ForwardVector})
+    {
+        const FQuat Turn(Axis,.3);FTransform Animated=Source;Animated.SetRotation(Turn*Source.GetRotation());
+        const auto Result=FOdysseyFaceDriver::RetargetJoint(Animated,Source,Target);
+        TestTrue(TEXT("Different eye orientations retain the same parent-space gaze rotation"),(Result.GetRotation()*Target.GetRotation().Inverse()).Equals(Turn,1.e-6));
+    }
+    FTransform Translated=Source;Translated.AddToTranslation(FVector(.1,0,0));
+    TestTrue(TEXT("Translation stays in parent axes with proportion scaling"),FOdysseyFaceDriver::RetargetJoint(Translated,Source,Target).GetTranslation().Equals(Target.GetTranslation()+FVector(.2,0,0),1.e-6));
     return true;
 }

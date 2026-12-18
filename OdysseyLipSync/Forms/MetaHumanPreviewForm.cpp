@@ -61,15 +61,18 @@ namespace OdysseyLipSync { namespace Forms {
     }
     void MetaHumanPreviewForm::LaunchPreview()
     {
-        if(process_!=nullptr && !process_->HasExited)
-        {
-            bridge_->RequestOpen();launchStarted_=DateTime::UtcNow;
-            status_->Text="Opening the MetaHuman tab in the running Unreal editor…";return;
-        }
         if(!File::Exists(engine_->Text) || !File::Exists(project_->Text))throw gcnew FileNotFoundException("Select the UE 5.6 editor and a prepared Odyssey preview project. Run Unreal/BuildFacePreview.ps1 to prepare the local host.");
         for each(String^ value in gcnew array<String^>{project_->Text,mesh_->Text,bridge_->FramePath}) if(value->Contains("\"") || value->Contains("\r") || value->Contains("\n"))throw gcnew ArgumentException("Preview arguments contain invalid characters.");
         if(!mesh_->Text->StartsWith("/"))throw gcnew ArgumentException("Use an Unreal skeletal-mesh object path, starting with /.");
-        SaveSettings();bridge_->Send(session_);bridge_->RequestOpen();launchStarted_=DateTime::UtcNow;
+        String^ endpoint;auto running=Unreal::FacePreviewBridge::FindEditor(project_->Text,endpoint);
+        SaveSettings();launchStarted_=DateTime::UtcNow;
+        if(running!=nullptr)
+        {
+            bridge_->Connect(endpoint);delete process_;process_=running;
+            bridge_->RequestOpen();bridge_->Send(session_);
+            status_->Text="Connected to the running Unreal project. Updating its dialogue stream…";return;
+        }
+        bridge_->RequestOpen();bridge_->Send(session_);
         auto start=gcnew ProcessStartInfo(engine_->Text,"\""+project_->Text+"\" -NoLiveCoding -OdysseyFaceFrame=\""+bridge_->FramePath+"\" -OdysseyFaceMesh=\""+mesh_->Text+"\"");
         start->UseShellExecute=false;delete process_;process_=nullptr;process_=Process::Start(start);status_->Text="Starting Unreal and loading the MetaHuman head…";
     }

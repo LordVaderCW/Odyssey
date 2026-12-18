@@ -98,10 +98,19 @@ OdysseyLipSync.exe --preview-metahuman "path/to/recording.odlg"
 ```
 
 This loads associated audio asynchronously, opens the eyes/eyebrows editor and
-the launcher, then starts Unreal. Initial transport is paused. Closing the
+the launcher, then connects to Unreal. Initial transport is paused. Closing the
 launcher stops its frame stream; Unreal holds its last pose and remains open.
-Close that Unreal window/editor separately when finished. Reopening a closed
-launcher creates a new stream; launch its preview again to connect to it.
+Close that Unreal window/editor separately when finished.
+
+**Preview MetaHuman** reuses an interactive Unreal editor running the exact
+selected `.uproject`, including an editor started separately or left open after
+restarting OdysseyLipSync. It connects to that editor's existing frame endpoint
+(or its project `Saved/OdysseyPreview/frame.json` default) and opens/activates the
+preview tab. Character, clothing, lighting, cameras and animation layers stay
+loaded. The current desktop project supplies dialogue curves, timing and subtitles;
+audio remains in the desktop transport. A new editor starts only when the selected
+project is not running. Playback waits for a fresh acknowledgement of a frame from
+the newly connected stream, rather than accepting the previous stream's readiness.
 
 ## Mapping and accuracy
 
@@ -581,17 +590,47 @@ layers. Body-only joints retain their reference local transforms beneath those
 shared joints. Both viewports receive the same pose; their LOD controls remain
 independent. Frame full character fits both cameras to the assembled character.
 
+Show body with head changes visibility after the body has been prepared. The same
+body, head, groom and clothing components remain loaded; body clothing hides with
+the body while head accessories remain visible. Speech and neck animation keep
+updating while hidden. Native fitted head/body states are saved as generated
+MetaHuman Character assets under `/Game/OdysseyPreview/BodyCache`. Cache keys
+include source paths, source file revisions, body proportions and engine version.
+Loading that combination again reuses the fitted state; changing the source or
+proportions creates a new cache entry. Initial scene, material and groom setup
+still occurs when reopening Unreal. Imported custom bodies already use their
+existing mesh assets and are retained in memory during visibility changes.
+
 Clothing has ten individual collapsible categories: Headwear, Facial accessories,
 Ear accessories, Piercings, Upper body, Lower body, Belts, Feet, Capes or cloaks,
 and Additional attachments. Multiple items can be equipped, up to 32 overall.
-Choose installed clothing or select an imported native Unreal asset in the
-Content Browser. Rigged clothing from MetaTailor or another tool follows matching
+Choose installed clothing, then click **Add chosen clothing**, or select an imported
+native Unreal asset in the Content Browser. Browsing does not equip items. The Add
+button disables while that asset is equipped and becomes available after removal;
+the same choice can be added again without reselecting it. Wardrobe items use their
+authored display name or principal asset name, with source folders in the picker
+and full paths in tooltips. The bundled **Default outfit (T-shirt + shorts)** is
+one combined outfit available from each category, not a different item per category.
+Rigged clothing from MetaTailor or another tool follows matching
 bone names; import/retarget and fitting must already be complete. Rigid Static
 Mesh accessories expose an attachment bone, position, rotation and scale.
 
 Native MetaHuman wardrobe/outfit assets use Unreal's local fitting and skeletal
 mesh export for preview. Cloth is shown in its skinned pose; cloth physics is not
-simulated here. Save character setup retains body and outfit choices in the
-existing standard JSON appearance preferences. Preview bodies and fitted garments
-are temporary, and original character, clothing and mesh assets are not saved or
-modified.
+simulated here. Up to eight fitted garments are retained for the current body so
+removing and re-adding them does not repeat fitting. Changing the body invalidates
+that temporary cache. Save character setup retains body and outfit choices in the
+existing standard JSON appearance preferences. Render components and fitted garments
+are temporary. Generated native fitting cache assets are saved in the preview
+project; original character, clothing and mesh assets are not modified.
+
+The preview host uses DX12 with Shader Model 6 for Nanite environment assets.
+`Unreal/BuildFacePreview.ps1` preserves this configuration when preparing the host.
+Both animation viewports render at 100% screen resolution with spatial FXAA;
+motion blur, temporal accumulation and depth of field are disabled locally so
+lighting environments cannot blur phonetic or gaze inspection. Lighting and
+exposure still follow the selected environment; a dark preset with zero ambient
+light can conceal skin detail. Manual lighting is useful for checking that detail.
+Mapped preset/custom facial joints use parent-space reference-relative rotations,
+matching Unreal's AnimationRelative convention and preserving gaze axes when
+the target's neutral eye orientation differs from the template.

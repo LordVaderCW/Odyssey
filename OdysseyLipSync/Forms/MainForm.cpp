@@ -47,11 +47,12 @@ namespace OdysseyLipSync { namespace Forms {
         production_->PreviewRequested+=gcnew EventHandler(this,&MainForm::ProductionPreview);
         production_->BeforePreview=gcnew Func<bool>(this,&MainForm::ConfirmSave);
         production_->ProjectOpenRequested=gcnew Action<String^>(this,&MainForm::OpenProject);
+        production_->WorkspaceChanged+=gcnew EventHandler(this,&MainForm::RefreshDocument);
         Controls->Add(production_); Controls->SetChildIndex(production_,0); ShowProduction(false);
         Log("C++/CLI host connected directly to Odyssey.dll. Acoustic word matching uses the optional local speech worker.");
     }
-    void MainForm::ShowProduction(bool visible) { if(visible) production_->FollowSession(); production_->Visible=visible; outer_->Visible=!visible; menu_->Visible=true; toolbar_->Visible=!visible; }
-    void MainForm::OpenProduction(String^ path) { production_->OpenProduction(path); ShowProduction(true); }
+    void MainForm::ShowProduction(bool visible) { if(visible) production_->FollowSession(); production_->Visible=visible; outer_->Visible=!visible; menu_->Visible=true; toolbar_->Visible=!visible; RefreshDocument(this,EventArgs::Empty); }
+    void MainForm::OpenProduction(String^ path) { production_->OpenProduction(path); session_->NewProject(); production_->Visible=true; outer_->Visible=false; menu_->Visible=true; toolbar_->Visible=false; RefreshDocument(this,EventArgs::Empty); }
     void MainForm::OpenProject(String^ path)
     {
         if(worker_->IsBusy || production_->IsBusy) throw gcnew InvalidOperationException("Wait for processing to finish before opening another project.");
@@ -239,7 +240,7 @@ namespace OdysseyLipSync { namespace Forms {
         if (worker_->IsBusy && command != "cancel" && command != "diagnostics") throw gcnew InvalidOperationException("Wait for audio loading or cancel it before starting another command.");
         if(command=="preview60" || command=="preview30") { session_->PreviewFramesPerSecond=command=="preview30"?30:60; Log("Preview update target: "+session_->PreviewFramesPerSecond+" FPS"); return; }
         if (command == "production") { if(ConfirmSave()) ShowProduction(true); return; }
-        if (command == "new") { if (ConfirmSave()) { if (screenplayWindow_ != nullptr && !screenplayWindow_->IsDisposed) { screenplayWindow_->Close(); if (!screenplayWindow_->IsDisposed) return; } session_->NewProject(); } }
+        if (command == "new") { if(production_->Visible) { production_->NewWorkspace(); return; } if (ConfirmSave()) { if (screenplayWindow_ != nullptr && !screenplayWindow_->IsDisposed) { screenplayWindow_->Close(); if (!screenplayWindow_->IsDisposed) return; } session_->NewProject(); production_->ResetWorkspace(); } }
         else if (command == "open")
         {
             OpenFileDialog^ dialog = gcnew OpenFileDialog();
@@ -461,7 +462,9 @@ namespace OdysseyLipSync { namespace Forms {
         try
         {
             if (screenplay_->Text != session_->Project->Screenplay) screenplay_->Text = session_->Project->Screenplay;
-            Text = session_->Project->Name + (session_->IsDirty ? " *" : "") + " — OdysseyLipSync";
+            String^ name=production_!=nullptr && production_->Visible && production_->WorkspaceName->Length>0?production_->WorkspaceName:session_->Project->Name;
+            if(name=="Untitled" && !String::IsNullOrEmpty(session_->FilePath)) name=Path::GetFileNameWithoutExtension(session_->FilePath);
+            Text = name + (session_->IsDirty ? " *" : "") + " — OdysseyLipSync";
             propertySnapshot_ = session_->Snapshot(); properties_->SelectedObject = session_->SelectedLine == nullptr ? safe_cast<Object^>(session_->Project) : session_->SelectedLine;
             projectTree_->BeginUpdate(); sceneTree_->BeginUpdate(); characterTree_->BeginUpdate(); dialogueList_->BeginUpdate();
             try
@@ -796,7 +799,14 @@ namespace OdysseyLipSync { namespace Forms {
             bridge->RequestOpen();
             auto request=serializer->Deserialize<System::Collections::Generic::Dictionary<String^,Object^>^>(File::ReadAllText(bridge->FramePath+".open.json"));
             if(Convert::ToInt32(request["Version"])!=1 || safe_cast<String^>(request["Action"])!="Open")throw gcnew InvalidOperationException("Native tab reopen request failed.");
-            File::WriteAllText(bridge->FramePath+".status.json","{\"Status\":\"Head ready\",\"ReadyForPlayback\":true}");
+            // A fresh heartbeat from the previous stream must not start the new audio.
+            File::WriteAllText(bridge->FramePath+".status.json","{\"Status\":\"Previous stream\",\"ReadyForPlayback\":true,\"Sequence\":1}");
+            timeout->Restart();
+            while(bridge->Status!="Previous stream" && timeout->Elapsed.TotalSeconds<5)
+            {bridge->Send(session_);System::Windows::Forms::Application::DoEvents();System::Threading::Thread::Sleep(10);}
+            if(bridge->ReadyForPlayback)throw gcnew InvalidOperationException("Previous stream acknowledgement started new audio.");
+            auto current=serializer->Deserialize<System::Collections::Generic::Dictionary<String^,Object^>^>(File::ReadAllText(bridge->FramePath));
+            File::WriteAllText(bridge->FramePath+".status.json","{\"Status\":\"Head ready\",\"ReadyForPlayback\":true,\"Sequence\":"+Convert::ToInt64(current["Sequence"]).ToString(System::Globalization::CultureInfo::InvariantCulture)+"}");
             timeout->Restart();
             while(!bridge->ReadyForPlayback && timeout->Elapsed.TotalSeconds<5)
             {bridge->Send(session_);System::Windows::Forms::Application::DoEvents();System::Threading::Thread::Sleep(10);}
@@ -806,7 +816,15 @@ namespace OdysseyLipSync { namespace Forms {
             while(bridge->ReadyForPlayback && timeout->Elapsed.TotalSeconds<5)
             {bridge->Send(session_);System::Windows::Forms::Application::DoEvents();System::Threading::Thread::Sleep(10);}
             if(bridge->ReadyForPlayback)throw gcnew InvalidOperationException("Stale native readiness was accepted.");
-            File::WriteAllText(Path::Combine(evidenceDirectory,"preview-launch-protocol.txt"),"PASS: tab open request, explicit readiness, missing readiness and stale acknowledgement.");
+            String^ oldEndpoint=bridge->FramePath;String^ nextEndpoint=Path::Combine(evidenceDirectory,"reconnected-"+Guid::NewGuid().ToString("N"),"frame.json");
+            bridge->Send(session_);bridge->Connect(nextEndpoint);bridge->RequestOpen();session_->Seek(.6);
+            timeout->Restart();
+            while(!File::Exists(nextEndpoint)&&timeout->Elapsed.TotalSeconds<5)
+            {bridge->Send(session_);System::Windows::Forms::Application::DoEvents();System::Threading::Thread::Sleep(10);}
+            if(!File::Exists(nextEndpoint))throw gcnew InvalidOperationException("Reconnected endpoint received no frames.");
+            auto reconnected=serializer->Deserialize<System::Collections::Generic::Dictionary<String^,Object^>^>(File::ReadAllText(nextEndpoint));
+            if(Convert::ToDouble(reconnected["Seconds"])!=.6||bridge->ReadyForPlayback||!File::Exists(nextEndpoint+".open.json"))throw gcnew InvalidOperationException("Reconnection reused an old frame/readiness state.");
+            File::WriteAllText(Path::Combine(evidenceDirectory,"preview-launch-protocol.txt"),"PASS: reopen request, new-stream sequence acknowledgement, stale readiness rejection, and endpoint switching during an in-flight write.");
         }
         finally { delete bridge; }
         Execute("metaHumanPreview"); auto firstMetaHuman=metaHumanWindow_;
@@ -904,6 +922,7 @@ namespace OdysseyLipSync { namespace Forms {
             {
                 window->OpenProject(project);
                 if(!window->production_->Visible || window->outer_->Visible) throw gcnew InvalidOperationException("Production project did not open in the guided workspace.");
+                if(window->Text!=Path::GetFileName(directory)+" — OdysseyLipSync") throw gcnew InvalidOperationException("Guided title does not match the project root.");
             }
             for each(String^ project in gcnew array<String^>{dialoguePath,legacyPath})
             {
@@ -911,6 +930,16 @@ namespace OdysseyLipSync { namespace Forms {
                 window->production_->ProjectOpenRequested(project);
                 if(window->production_->Visible || !window->outer_->Visible || window->session_->FilePath!=project || window->session_->Project->Id!=dialogue->Id) throw gcnew InvalidOperationException("Dialogue project did not open in the full editor.");
             }
+            String^ root=Path::Combine(evidenceDirectory,"root-project-"+Guid::NewGuid().ToString("N")); Directory::CreateDirectory(root);
+            auto rootProject=gcnew DialogueProject(); rootProject->Screenplay="ALEX: Hello."; rootProject->Lines=ScreenplayParser::Parse(rootProject->Screenplay,nullptr);
+            String^ rootFile=Path::Combine(root,"Named project.json"); DialogueProjectSerializer::Save(rootProject,rootFile);
+            window->OpenProject(rootFile);
+            if(window->Text!="Named project — OdysseyLipSync") throw gcnew InvalidOperationException("Saved project filename was not shown in title.");
+            window->ShowProduction(true);
+            if(!File::Exists(Path::Combine(root,"production.json")) || !File::Exists(Path::Combine(root,"screenplay.json")) || Directory::GetDirectories(root,"Speech-*")->Length!=0 || window->production_->WorkspaceName!=Path::GetFileName(root))
+                throw gcnew InvalidOperationException("Guided workflow did not use the current project's root and screenplay.");
+            // Return to the original document for the invalid-open preservation checks below.
+            window->OpenProject(legacyPath);
             String^ malformed=Path::Combine(directory,"not-a-project.json");
             for each(String^ json in gcnew array<String^>{"{}","{\"Format\":\"animation\"}","{\"Format\":\"odlg\"}","{\"Format\":\"odyssey.production\"}"})
             {
@@ -918,7 +947,9 @@ namespace OdysseyLipSync { namespace Forms {
                 try { window->OpenProject(malformed); } catch(FormatException^) { rejected=true; }
                 if(!rejected || window->session_->FilePath!=legacyPath || !window->outer_->Visible) throw gcnew InvalidOperationException("Invalid project replaced the current editor.");
             }
-            File::WriteAllText(Path::Combine(evidenceDirectory,"project-opening.txt"),"PASS: production.json, renamed production JSON, legacy workspace, dialogue JSON and legacy ODLG routed correctly; invalid files preserved the current document.");
+            window->Execute("new");
+            if(window->production_->WorkspaceName->Length!=0 || window->session_->FilePath->Length!=0) throw gcnew InvalidOperationException("New project retained the previous guided workspace.");
+            File::WriteAllText(Path::Combine(evidenceDirectory,"project-opening.txt"),"PASS: project formats route correctly; invalid files preserve the current document; guided mode uses the saved project's root and screenplay; titles track the current project; New clears stale workspace bindings.");
         }
         finally { delete window; }
     }

@@ -21,9 +21,14 @@ workspace starts on this reading tab; matching results have their own tab.
 **Follow dialogue** selects and scrolls the active matched line and screenplay
 paragraph during playback or scrubbing. Disable it to browse independently.
 
-1. **Add script** imports DOCX, Fountain or text. Choose a parent folder; the app
-   creates a separate workspace beneath it. **New workspace** also supports starting
-   with older audio and LIP data without a screenplay.
+1. **Add script** imports DOCX, Fountain or text and stays available after adding
+   recordings. Reimport an edited script to refresh matches and subtitles while
+   preserving recorded phonemes and authored curves. Import reads the saved version
+   read-only, including documents open in Word. Choose the workspace root directly;
+   no extra timestamped folder is created. Switching from a saved full-editor project
+   to Guided workflow uses that project's root and imported screenplay. The guided
+   title shows the root folder name. **New workspace** also supports starting with
+   older audio and LIP data without a screenplay.
 2. **Add audio** copies WAV/MP3 recordings into separate take folders and starts
    recognition and script matching. A same-named `.lip` beside the audio is detected
    automatically; **Import LIP** can associate a differently named file with the
@@ -32,8 +37,9 @@ paragraph during playback or scrubbing. Disable it to browse independently.
 3. Review **Matched lines** and **Words / timing**. Character names come from the
    screenplay, not acoustic speaker identification. **Load selected** auditions
    the recording. Correct recognized words before alignment; spell numbers as spoken.
-4. **Create animation** aligns words and phonemes acoustically and generates forty
-   MetaHuman FDS controls. For legacy LIP it preserves the original viseme times and
+4. **Create animation** aligns words and phonemes acoustically and generates sixty
+   MetaHuman FDS controls. It loads the selected recording's audio and curves into
+   the Animation tab, ready for playback. For legacy LIP it preserves the original viseme times and
    retargets the mouth poses instead; it does not invent recognized words or phones.
 5. **Preview MetaHuman** opens the existing native Unreal head and starts sound when
    connected. Both editor views share playback and manual corrections.

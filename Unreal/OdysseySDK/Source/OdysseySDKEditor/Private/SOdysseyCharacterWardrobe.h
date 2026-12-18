@@ -23,7 +23,12 @@ private:
     TSharedRef<SWidget> BodyPresetRow(const FString& Path,bool Skin);
     TMap<FString,TSharedPtr<SVerticalBox>> Rows;
     TMap<FString,TSharedPtr<SExpandableArea>> Areas;
+    TMap<FString,FString> SelectedClothing;
+    TMap<FString,FText> ClothingLabels;
+    uint64 RowsRevision=0;
+    bool EditingClothing=false;
     FString Message;
+    FText ClothingLabel(const FString& Path);
     void Rebuild();
     void Add(const FString& Category,const FString& Path);
     static FString SelectedAsset();

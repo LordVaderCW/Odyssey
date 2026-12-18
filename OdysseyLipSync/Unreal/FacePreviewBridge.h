@@ -18,6 +18,12 @@ namespace OdysseyLipSync { namespace Unreal {
         property bool ReadyForPlayback { bool get() { return ready_ && acknowledged_>=requested_ && (DateTime::UtcNow-acknowledged_).TotalSeconds<=3; } }
         /// <summary>Requests opening or activating the native tab, even when its editor process already exists.</summary>
         void RequestOpen();
+        /// <summary>Reconnects to a running editor's existing endpoint without rebuilding its preview.</summary>
+        void Connect(String^ framePath);
+        /// <summary>Finds an interactive Unreal editor for this exact project, including editors started externally.</summary>
+        static System::Diagnostics::Process^ FindEditor(String^ project, String^% framePath);
+        /// <summary>Resolves the stream endpoint only when the Windows command line names this exact project.</summary>
+        static bool TryEditorEndpoint(String^ commandLine, String^ project, String^% framePath);
         /// <summary>Samples on the UI thread; file I/O runs in one background worker with no backlog.</summary>
         void Send(Application::DocumentSession^ session);
         /// <summary>Adjacent timed speech poses for deterministic native transition blending; null for gaps or absent timing.</summary>
@@ -27,6 +33,7 @@ namespace OdysseyLipSync { namespace Unreal {
         String^ id_;
         String^ status_;
         Int64 sequence_;
+        Int64 requestedSequence_;
         bool disposed_;
         bool ready_;
         DateTime acknowledged_;

@@ -74,13 +74,20 @@ void FOdysseyFaceDriver::Update(const TMap<FName,float>& Controls)
     for(const auto& Bone:Bones)
     {
         if(!Pose.IsValidIndex(Bone.Source))continue;
-        const auto& Current=Pose[Bone.Source];FTransform Result=Bone.Reference;
-        const FQuat Delta=(Bone.Neutral.GetRotation().Inverse()*Current.GetRotation()).GetNormalized();
-        Result.SetRotation((Bone.Reference.GetRotation()*Delta).GetNormalized());
-        const double SourceLength=Bone.Neutral.GetTranslation().Length();
-        const double Scale=SourceLength>UE_SMALL_NUMBER?FMath::Clamp(Bone.Reference.GetTranslation().Length()/SourceLength,.25,4.):1.;
-        const FVector Offset=Bone.Neutral.GetRotation().UnrotateVector(Current.GetTranslation()-Bone.Neutral.GetTranslation());
-        Result.AddToTranslation(Bone.Reference.GetRotation().RotateVector(Offset)*Scale);
+        const FTransform Result=RetargetJoint(Pose[Bone.Source],Bone.Neutral,Bone.Reference);
         if(!Result.ContainsNaN())Output->MappedPose.Add(Bone.Target,Result);
     }
+}
+FTransform FOdysseyFaceDriver::RetargetJoint(const FTransform& Current,const FTransform& Neutral,const FTransform& Reference)
+{
+    // Local joint changes are expressed in the parent frame, as in Unreal's
+    // AnimationRelative retargeting. Applying the delta in the child's frame
+    // rotates gaze around the wrong axes when preset eye orientations differ.
+    FTransform Result=Reference;
+    const FQuat Delta=(Current.GetRotation()*Neutral.GetRotation().Inverse()).GetNormalized();
+    Result.SetRotation((Delta*Reference.GetRotation()).GetNormalized());
+    const double SourceLength=Neutral.GetTranslation().Length();
+    const double Scale=SourceLength>UE_SMALL_NUMBER?FMath::Clamp(Reference.GetTranslation().Length()/SourceLength,.25,4.):1.;
+    Result.AddToTranslation((Current.GetTranslation()-Neutral.GetTranslation())*Scale);
+    return Result;
 }

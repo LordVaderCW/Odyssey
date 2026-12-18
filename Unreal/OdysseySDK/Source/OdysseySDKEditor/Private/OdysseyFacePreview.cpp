@@ -203,6 +203,13 @@ namespace
             if(!Wire)Camera->SetGameView(true);
             Camera->EngineShowFlags.SetGrid(false); Camera->EngineShowFlags.SetSelectionOutline(false);
             Camera->EngineShowFlags.SetEyeAdaptation(false);
+            // Animation inspection needs current-frame detail, independent of a
+            // lighting preset's cinematic effects or the project's TSR default.
+            Camera->EngineShowFlags.SetMotionBlur(false);
+            Camera->EngineShowFlags.SetDepthOfField(false);
+            Camera->EngineShowFlags.SetTemporalAA(false); // Unreal falls back to spatial FXAA.
+            Camera->SetPreviewScreenPercentage(100);
+            Camera->SetPreviewingScreenPercentage(true);
             Camera->OverrideNearClipPlane(.1f);Camera->SetCameraSpeedSetting(1);Camera->bSetListenerPosition=false; Camera->SetRealtime(true); ResetCamera(); return Camera.ToSharedRef();
         }
     };
@@ -488,7 +495,7 @@ namespace
         {
             if(ApplyingParts||ReloadQueued)return false;
             TGuardValue<bool> Guard(ApplyingParts,true);
-            if(Parts.ShowBody!=Model->Appearance->Parts.ShowBody||Parts.Body!=Model->Appearance->Parts.Body||!Parts.BodyDimensions.Equals(Model->Appearance->Parts.BodyDimensions))
+            if(Model->Appearance->NeedsBodyRebuild(Parts))
             {
                 auto Next=MakeShared<FOdysseyFaceAppearance>(Model->Appearance->HeadPath);Next->ApplyJson(Model->Appearance->ToJson());Next->Parts=Parts;
                 if(!Next->Load()){Model->Appearance->Status=Next->Status;return false;}
@@ -496,7 +503,7 @@ namespace
             }
             if(!CharacterAssembly->SetClothing(Parts.Clothing)){Model->Appearance->Status=CharacterAssembly->Status;return false;}
             if(Parts.BodySkin!=Model->Appearance->Parts.BodySkin&&!Model->Appearance->SetBodySkin(Parts.BodySkin))return false;
-            Model->Appearance->Parts=Parts;Model->Appearance->Status=CharacterAssembly->Status;ApplyPose();return true;
+            Model->Appearance->Parts=Parts;CharacterAssembly->SetBodyVisible(Parts.ShowBody);Model->Appearance->Status=CharacterAssembly->Status;ApplyPose();return true;
         }
         TSharedRef<SWidget> AppearanceControls()
         {
@@ -614,7 +621,8 @@ namespace
             }
             CharacterAssembly=MakeUnique<FOdysseyCharacterAssembly>(Model->Scene,Inspector->Scene,Model->Face);
             CharacterAssembly->ClothingFitBody=[Appearance]{return Appearance->ClothingFitBody();};
-            PartsReady=CharacterAssembly->SetBody(Appearance->Parts.ShowBody?Appearance->Body.Get():nullptr)&&CharacterAssembly->SetClothing(Appearance->Parts.Clothing);
+            PartsReady=CharacterAssembly->SetBody(Appearance->Body.Get())&&CharacterAssembly->SetClothing(Appearance->Parts.Clothing);
+            CharacterAssembly->SetBodyVisible(Appearance->Parts.ShowBody);
             CharacterAssembly->Synchronize(Settings.ShadedLOD,Inspector->Settings.LOD);
             ChildSlot[SNew(SVerticalBox)
                 +SVerticalBox::Slot().AutoHeight().Padding(8)[SNew(STextBlock).Text(FText::FromString(Model->Driver.IsValid()?Model->Driver->Status:Model->Status))]
@@ -713,7 +721,7 @@ namespace
                 IFileManager::Get().Delete(*AppearanceCommand);
                 if(Valid)
                 {
-                    if(Candidate.HeadPath!=Model->Appearance->HeadPath||Candidate.Parts.ShowBody!=Model->Appearance->Parts.ShowBody||Candidate.Parts.Body!=Model->Appearance->Parts.Body||!Candidate.Parts.BodyDimensions.Equals(Model->Appearance->Parts.BodyDimensions))
+                    if(Candidate.HeadPath!=Model->Appearance->HeadPath||Model->Appearance->NeedsBodyRebuild(Candidate.Parts))
                     {
                         TGuardValue<bool> Guard(ApplyingParts,true);auto Next=MakeShared<FOdysseyFaceAppearance>(Candidate.HeadPath);Next->ApplyJson(Candidate.ToJson());
                         if(Next->Load())ReloadAppearance(Next);else Model->Appearance->Status=Next->Status;return;
@@ -838,7 +846,7 @@ namespace
                 auto Reply=MakeShared<FJsonObject>(); Reply->SetStringField(TEXT("Status"),Status);Reply->SetNumberField(TEXT("Sequence"),LastSequence);Reply->SetNumberField(TEXT("Seconds"),Position);
                 Reply->SetBoolField(TEXT("UnrealHasFocus"),FApp::HasFocus());Reply->SetNumberField(TEXT("PreviewTicks"),static_cast<double>(PreviewTicks));
                 Reply->SetStringField(TEXT("Subtitle"),Subtitle); Reply->SetBoolField(TEXT("ShowSubtitles"),ShowSubtitles);
-                Reply->SetBoolField(TEXT("BodyEnabled"),CharacterAssembly->Body()!=nullptr);Reply->SetNumberField(TEXT("ClothingCount"),CharacterAssembly->ClothingCount());Reply->SetStringField(TEXT("AssemblyStatus"),CharacterAssembly->Status);
+                Reply->SetBoolField(TEXT("BodyEnabled"),CharacterAssembly->IsBodyVisible());Reply->SetBoolField(TEXT("BodyPrepared"),CharacterAssembly->Body()!=nullptr);Reply->SetStringField(TEXT("BodyCache"),Model->Appearance->BodyCachePath);Reply->SetBoolField(TEXT("BodyCacheHit"),Model->Appearance->BodyCacheHit);Reply->SetStringField(TEXT("BodyCacheStatus"),Model->Appearance->BodyCacheStatus);Reply->SetNumberField(TEXT("CharacterInstance"),Model->Face->GetUniqueID());Reply->SetNumberField(TEXT("ClothingCount"),CharacterAssembly->ClothingCount());Reply->SetStringField(TEXT("AssemblyStatus"),CharacterAssembly->Status);
                 if(CharacterAssembly->Body())Reply->SetNumberField(TEXT("NeckJointError"),FVector::Distance(CharacterAssembly->Body()->GetBoneLocation(TEXT("neck_01")),Model->Face->GetBoneLocation(TEXT("neck_01"))));
                 Reply->SetStringField(TEXT("Mesh"),Model->AssetPath); Reply->SetBoolField(TEXT("Rigged"),Model->Rigged); Reply->SetBoolField(TEXT("HairReady"),Model->Appearance->HairReady()); Reply->SetBoolField(TEXT("ReadyForPlayback"),Model->SpeechReady && (Model->Appearance->HairPath.IsEmpty() || Model->Appearance->HairReady())); Reply->SetBoolField(TEXT("MappedSpeech"),Model->Driver->Mapped); Reply->SetNumberField(TEXT("MappedBones"),Model->Driver->MappedBones); Reply->SetStringField(TEXT("SpeechDriver"),Model->Driver->Status); Reply->SetStringField(TEXT("Appearance"),Model->Appearance->ToJson()); Reply->SetStringField(TEXT("AppearanceStatus"),Model->Appearance->Status); Reply->SetNumberField(TEXT("Bones"),Model->Face ? Model->Face->GetNumBones() : 0);
                 Reply->SetStringField(TEXT("SceneSettings"),Settings.ToJson());Reply->SetStringField(TEXT("LightingPreset"),SelectedLighting);Reply->SetStringField(TEXT("LightingStatus"),SceneStatus);Reply->SetStringField(TEXT("KeyLight"),Environment.KeyDescription());Reply->SetNumberField(TEXT("ActualKeyIntensity"),Environment.KeyIntensity());

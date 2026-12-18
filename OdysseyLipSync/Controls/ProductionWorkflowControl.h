@@ -12,6 +12,10 @@ namespace OdysseyLipSync { namespace Controls {
         ~ProductionWorkflowControl();
         event EventHandler^ AdvancedRequested;
         event EventHandler^ PreviewRequested;
+        event EventHandler^ WorkspaceChanged;
+        property String^ WorkspaceName { String^ get(); }
+        void NewWorkspace();
+        void ResetWorkspace();
         property Func<bool>^ BeforePreview;
         /// <summary>Routes the Open action through the host's shared project loader.</summary>
         property Action<String^>^ ProjectOpenRequested;
@@ -39,6 +43,8 @@ namespace OdysseyLipSync { namespace Controls {
         ScreenplayReadingControl^ script_;
         TextBox^ output_;
         Label^ heading_;
+        ComboBox^ character_;
+        void CharacterChanged(Object^ sender,EventArgs^ e);
         Label^ state_;
         Label^ time_;
         Label^ detail_;

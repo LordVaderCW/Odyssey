@@ -10,11 +10,13 @@ using namespace Odyssey::Classes::Systems::Dialogue::Characters;
 using namespace Odyssey::Classes::Systems::Dialogue::Animation;
 namespace OdysseyLipSync { namespace Application {
     ProductionClip::ProductionClip() { Id=Guid::NewGuid().ToString("D"); Name=""; AudioFile=""; }
-    ProductionManifest::ProductionManifest() { Format="odyssey.production"; Version=1; ScriptName=""; AnticipationSeconds=.08; FramesPerSecond=60; Clips=gcnew List<ProductionClip^>(); }
+    ProductionManifest::ProductionManifest() { Format="odyssey.production"; Version=1; ScriptName=""; Character=""; AnticipationSeconds=.08; FramesPerSecond=60; Clips=gcnew List<ProductionClip^>(); }
     ProductionWorkflow^ ProductionWorkflow::Create(String^ directory)
     {
         directory=Path::GetFullPath(directory);
-        if(Directory::Exists(directory) && Directory::GetFileSystemEntries(directory)->Length!=0) throw gcnew IOException("Choose an empty folder for this production.");
+        for each(String^ name in gcnew array<String^>{"production.json","production.olwf","screenplay.json","screenplay.odlg","Clips"})
+            if(File::Exists(Path::Combine(directory,name)) || Directory::Exists(Path::Combine(directory,name)))
+                throw gcnew IOException("This folder already contains workspace data. Open its production.json instead of creating a new workspace.");
         Directory::CreateDirectory(directory); auto value=gcnew ProductionWorkflow(); value->DirectoryPath=directory; value->Manifest=gcnew ProductionManifest(); value->Save(); return value;
     }
     ProductionWorkflow^ ProductionWorkflow::Open(String^ manifestPath)
@@ -51,15 +53,63 @@ namespace OdysseyLipSync { namespace Application {
         }
     }
     void ProductionWorkflow::Save() { Validate(); auto codec=gcnew JavaScriptSerializer(); codec->MaxJsonLength=2000000; DialogueProjectSerializer::WriteAtomic(Path::Combine(DirectoryPath,"production.json"),codec->Serialize(Manifest)); }
+    array<String^>^ ProductionWorkflow::Characters()
+    {
+        auto names=gcnew SortedSet<String^>(StringComparer::OrdinalIgnoreCase);
+        String^ path=Path::Combine(DirectoryPath,"screenplay.json");
+        if(File::Exists(path)) for each(auto line in DialogueProjectSerializer::Load(path)->Lines)
+            if(!String::IsNullOrWhiteSpace(line->Character)) names->Add(line->Character);
+        auto result=gcnew array<String^>(names->Count); names->CopyTo(result); return result;
+    }
+    void ProductionWorkflow::RequireCharacter()
+    {
+        for each(String^ name in Characters()) if(String::Equals(name,Manifest->Character,StringComparison::OrdinalIgnoreCase)) return;
+        throw gcnew InvalidOperationException("Choose a character from the screenplay before matching or creating animation.");
+    }
+    void ProductionWorkflow::SelectCharacter(String^ character)
+    {
+        for each(String^ name in Characters()) if(String::Equals(name,character,StringComparison::OrdinalIgnoreCase))
+        { Manifest->Character=name; Save(); return; }
+        throw gcnew InvalidOperationException("Choose a character from the screenplay.");
+    }
+    String^ ProductionWorkflow::GenerationKey(ProductionClip^ clip)
+    {
+        String^ report=ClipPath(clip,"matches.json");
+        return (Manifest->Character==nullptr?"":Manifest->Character)+"\n"+(File::Exists(report)?Hash(report):"");
+    }
+    bool ProductionWorkflow::AnimationCurrent(ProductionClip^ clip)
+    {
+        String^ stamp=ClipPath(clip,"generation.txt");
+        return !String::IsNullOrWhiteSpace(Manifest->Character) && !File::Exists(ClipPath(clip,"alignment-stale.txt")) && File::Exists(ClipPath(clip,"recording.json")) && File::Exists(stamp) && File::ReadAllText(stamp)==GenerationKey(clip);
+    }
+    void ProductionWorkflow::Backup(ProductionClip^ clip)
+    {
+        String^ history=Path::Combine(ClipPath(clip,""),"History",Guid::NewGuid().ToString("N"));
+        Directory::CreateDirectory(history);
+        for each(String^ name in gcnew array<String^>{"matches.json","alignment.json","recording.json","phonemes.json","animation.json","rig.json","generation.txt"})
+            if(File::Exists(ClipPath(clip,name))) File::Copy(ClipPath(clip,name),Path::Combine(history,name));
+    }
     void ProductionWorkflow::ImportScript(String^ source,CancellationToken cancellation)
     {
-        if(Manifest->Clips->Count!=0) throw gcnew InvalidOperationException("Start a new production to replace a screenplay that already has recordings.");
         cancellation.ThrowIfCancellationRequested(); String^ saved=Path::Combine(DirectoryPath,"screenplay.json");
         auto project=File::Exists(saved)?DialogueProjectSerializer::Load(saved):gcnew DialogueProject(); project->Name=Path::GetFileNameWithoutExtension(source);
         project->Screenplay=ScreenplayDocumentImporter::Load(source); cancellation.ThrowIfCancellationRequested();
         project->Lines=ScreenplayParser::Parse(project->Screenplay,project->Lines);
         if(project->Lines->Count==0) throw gcnew FormatException("No dialogue was found in the screenplay.");
-        DialogueProjectSerializer::Save(project,Path::Combine(DirectoryPath,"screenplay.json")); Manifest->ScriptName=Path::GetFileName(source); Save(); Log("Imported "+project->Lines->Count+" dialogue lines from "+Manifest->ScriptName);
+        if(File::Exists(saved))
+        {
+            String^ history=Path::Combine(DirectoryPath,"History","Script-"+Guid::NewGuid().ToString("N")); Directory::CreateDirectory(history);
+            File::Copy(saved,Path::Combine(history,"screenplay.json"));
+        }
+        DialogueProjectSerializer::Save(project,Path::Combine(DirectoryPath,"screenplay.json")); Manifest->ScriptName=Path::GetFileName(source);
+        auto characters=Characters(); bool retained=false;
+        for each(String^ name in characters) if(String::Equals(name,Manifest->Character,StringComparison::OrdinalIgnoreCase)) retained=true;
+        if(!retained) Manifest->Character=characters->Length==1?characters[0]:"";
+        Save(); Log("Imported "+project->Lines->Count+" dialogue lines from "+Manifest->ScriptName);
+        // Script edits change line associations/subtitles, not the recorded phonemes or authored curves.
+        // Reuse corrected recognition; the revision hash also permits resuming after cancellation.
+        for each(auto clip in Manifest->Clips)
+            if(!String::IsNullOrEmpty(Manifest->Character) && File::Exists(ClipPath(clip,"matches.json"))) Match(clip,cancellation);
     }
     void ProductionWorkflow::AddAudio(array<String^>^ sources,CancellationToken cancellation)
     {
@@ -83,7 +133,8 @@ namespace OdysseyLipSync { namespace Application {
     }
     String^ ProductionWorkflow::Stage(ProductionClip^ clip)
     {
-        if(File::Exists(ClipPath(clip,"recording.json"))) return "Ready to preview";
+        if(String::IsNullOrWhiteSpace(Manifest->Character)) return "Choose character";
+        if(File::Exists(ClipPath(clip,"recording.json"))) return AnimationCurrent(clip)?"Ready to preview":"Rebuild animation";
         if(File::Exists(ClipPath(clip,"source.lip"))) return "Legacy LIP ready to convert";
         if(File::Exists(ClipPath(clip,"alignment.json"))) return "Phonemes aligned";
         if(File::Exists(ClipPath(clip,"matches.json"))) return "Script matched - review transcript";
@@ -97,33 +148,58 @@ namespace OdysseyLipSync { namespace Application {
     }
     DialogueAudioMatchReport^ ProductionWorkflow::Match(ProductionClip^ clip,CancellationToken cancellation)
     {
+        cancellation.ThrowIfCancellationRequested();
+        String^ screenplay=Path::Combine(DirectoryPath,"screenplay.json");
+        if(!File::Exists(screenplay)) throw gcnew InvalidOperationException("Add a script to this workspace before matching or creating speech animation. Your recordings are already saved.");
+        auto project=DialogueProjectSerializer::Load(screenplay);
+        if(project->Lines->Count==0) throw gcnew InvalidOperationException("The script contains no dialogue. Use Add script to replace it.");
+        RequireCharacter();
+        String^ scriptDigest=Hash(screenplay);
         String^ audio=ClipPath(clip,clip->AudioFile), ^reportPath=ClipPath(clip,"matches.json");
         String^ digest=Hash(audio);
+        WordRecognitionResult^ words=nullptr;
         if(File::Exists(reportPath))
         {
             auto cached=DialogueAudioMatchReport::FromJson(PerformanceResourceSerializer::ReadFile(reportPath));
             if(!String::Equals(cached->RecordingSha256,digest,StringComparison::OrdinalIgnoreCase)) throw gcnew IOException("Recording changed after matching. Add it as a new clip to preserve previous work.");
-            return cached;
+            words=cached->Recognition;
+            bool legacy=words->Provider=="faster-whisper 1.2.1 / small.en / CPU int8";
+            if(!legacy && cached->ScreenplaySha256==scriptDigest && cached->SelectedCharacter==Manifest->Character) return cached;
+            if(legacy)
+            {
+                Backup(clip);
+                DialogueProjectSerializer::WriteAtomic(ClipPath(clip,"alignment-stale.txt"),"Recognition refreshed without the speech activity filter.");
+                words=nullptr;
+            }
         }
+        if(words==nullptr)
+        {
         String^ root=Path::GetFullPath(Path::Combine(AppDomain::CurrentDomain->BaseDirectory,"../Tools/LipSyncSpeech"));
         auto provider=gcnew ExternalWordRecognitionProvider(Setting("ODYSSEY_SPEECH_PYTHON",Path::Combine(root,"Scripts/python.exe")),Setting("ODYSSEY_SPEECH_WORKER",Path::Combine(AppDomain::CurrentDomain->BaseDirectory,"Providers/recognize_words.py")),Setting("ODYSSEY_SPEECH_MODEL",Path::Combine(root,"models/small.en")));
-        auto words=provider->Recognize(audio,"en",cancellation);
-        auto project=File::Exists(Path::Combine(DirectoryPath,"screenplay.json"))?DialogueProjectSerializer::Load(Path::Combine(DirectoryPath,"screenplay.json")):gcnew DialogueProject();
-        auto report=DialogueAudioMatcher::Match(project->Lines,words,cancellation); report->RecordingName=Path::GetFileName(audio); report->RecordingSha256=digest;
+        words=provider->Recognize(audio,"en",cancellation);
+        }
+        auto report=DialogueAudioMatcher::MatchCharacter(project->Lines,words,Manifest->Character,cancellation); report->RecordingName=Path::GetFileName(audio); report->RecordingSha256=digest;
+        report->ScreenplaySha256=scriptDigest;
         DialogueProjectSerializer::WriteAtomic(reportPath,report->ToJson()); Log("Matched "+clip->Name+": "+report->Matches->Count+" candidate lines."); return report;
     }
     void ProductionWorkflow::SaveTranscript(ProductionClip^ clip,WordRecognitionResult^ words)
     {
         if(File::Exists(ClipPath(clip,"alignment.json"))) throw gcnew InvalidOperationException("This recording already has aligned animation. Add a new take to reprocess without overwriting corrections.");
-        words->Validate(); auto script=DialogueProjectSerializer::Load(Path::Combine(DirectoryPath,"screenplay.json"));
-        auto report=DialogueAudioMatcher::Match(script->Lines,words,CancellationToken::None);
+        RequireCharacter(); words->Validate(); auto script=DialogueProjectSerializer::Load(Path::Combine(DirectoryPath,"screenplay.json"));
+        words->Provider="User-reviewed transcript / "+words->Provider;
+        auto report=DialogueAudioMatcher::MatchCharacter(script->Lines,words,Manifest->Character,CancellationToken::None);
         report->RecordingName=clip->AudioFile; report->RecordingSha256=Hash(ClipPath(clip,clip->AudioFile));
+        report->ScreenplaySha256=Hash(Path::Combine(DirectoryPath,"screenplay.json"));
         DialogueProjectSerializer::WriteAtomic(ClipPath(clip,"matches.json"),report->ToJson()); Log("Saved transcript corrections for "+clip->Name);
     }
     void ProductionWorkflow::Generate(ProductionClip^ clip,CancellationToken cancellation,Action<String^>^ progress)
     {
+        RequireCharacter();
+        auto report=Match(clip,cancellation);
+        bool current=AnimationCurrent(clip);
+        DialogueProject^ previous=File::Exists(ClipPath(clip,"recording.json"))?DialogueProjectSerializer::Load(ClipPath(clip,"recording.json")):nullptr;
         // A completed project is authoritative: preserve all manual curve and phoneme edits.
-        if(File::Exists(ClipPath(clip,"recording.json")))
+        if(current)
         {
             auto saved=DialogueProjectSerializer::Load(ClipPath(clip,"recording.json"));
             if(saved->Lines->Count==1 && saved->Lines[0]->Phonemes!=nullptr && saved->Lines[0]->Animation!=nullptr)
@@ -145,10 +221,12 @@ namespace OdysseyLipSync { namespace Application {
             }
             Export(clip,cancellation); return;
         }
+        if(report->Matches->Count==0) throw gcnew InvalidOperationException("No spoken lines matched the selected character. Review the character and transcript before creating animation.");
+        if(previous!=nullptr) Backup(clip);
         if(File::Exists(ClipPath(clip,"source.lip"))) { GenerateLegacy(clip,cancellation); return; }
-        auto report=Match(clip,cancellation); auto audio=Interoperability::AudioImporter::Load(ClipPath(clip,clip->AudioFile));
+        auto audio=Interoperability::AudioImporter::Load(ClipPath(clip,clip->AudioFile));
         ForcedAlignmentResult^ aligned;
-        if(File::Exists(ClipPath(clip,"alignment.json"))) aligned=ForcedAlignmentResult::FromJson(PerformanceResourceSerializer::ReadFile(ClipPath(clip,"alignment.json")));
+        if(File::Exists(ClipPath(clip,"alignment.json")) && !File::Exists(ClipPath(clip,"alignment-stale.txt"))) aligned=ForcedAlignmentResult::FromJson(PerformanceResourceSerializer::ReadFile(ClipPath(clip,"alignment.json")));
         else
         {
             progress("4 / 6  Aligning words and phonemes: "+clip->Name);
@@ -160,23 +238,31 @@ namespace OdysseyLipSync { namespace Application {
             aligned=provider->AlignWords(audio,report->Recognition,cancellation);
             auto codec=gcnew JavaScriptSerializer(); codec->MaxJsonLength=32000000;
             DialogueProjectSerializer::WriteAtomic(ClipPath(clip,"alignment.json"),codec->Serialize(aligned));
+            File::Delete(ClipPath(clip,"alignment-stale.txt"));
         }
         cancellation.ThrowIfCancellationRequested(); progress("5 / 6  Creating MetaHuman animation: "+clip->Name);
         auto project=gcnew DialogueProject(); project->Name=clip->Name; project->FramesPerSecond=Manifest->FramesPerSecond; project->AnticipationSeconds=Manifest->AnticipationSeconds; project->Rig=MetaHumanFaceMap::CreatePreviewProfile();
-        auto line=gcnew DialogueLine(); line->Id=clip->Id; line->Character="RECORDING PERFORMANCE"; line->AudioPath=clip->AudioFile;
+        auto line=gcnew DialogueLine(); line->Id=clip->Id; line->Character=Manifest->Character; line->AudioPath=clip->AudioFile;
         line->Scene=report->Matches->Count==0?"Unmatched recording":report->Matches[0]->Scene;
         auto text=gcnew StringBuilder(); for each(auto word in aligned->Words->Words) { if(text->Length>0) text->Append(' '); text->Append(word->Text); }
         line->Text=text->ToString(); line->Direction="Acoustically aligned recording. Speaker associations remain in matches.json. Review transcript and pronunciation before final export.";
-        line->Phonemes=aligned->Phonemes; line->Phonemes->DialogueId=line->Id;
-        auto animation=FacialAnimationGenerator::Generate(line->Phonemes,Manifest->FramesPerSecond,1.0,nullptr,Manifest->AnticipationSeconds);
+        auto script=DialogueProjectSerializer::Load(Path::Combine(DirectoryPath,"screenplay.json"));
+        auto alignedMatches=DialogueAudioMatcher::MatchCharacter(script->Lines,aligned->Words,Manifest->Character,cancellation);
+        report->Matches=alignedMatches->Matches;
+        DialogueProjectSerializer::WriteAtomic(ClipPath(clip,"matches.json"),report->ToJson());
+        line->Phonemes=DialogueAudioMatcher::CharacterPhonemes(aligned->Phonemes,alignedMatches); line->Phonemes->DialogueId=line->Id;
+        bool sameCharacter=previous!=nullptr && previous->Lines->Count==1 && previous->Lines[0]->Character==Manifest->Character;
+        if(sameCharacter) project->Rig=previous->Rig;
+        auto animation=FacialAnimationGenerator::Generate(line->Phonemes,Manifest->FramesPerSecond,1.0,sameCharacter?previous->Lines[0]->Animation:nullptr,Manifest->AnticipationSeconds);
         auto baked=MetaHumanFaceMap::BakePreview(animation,project->Rig,cancellation);
         // Retain abstract channels for the schematic/editor alongside the exact precomputed FDS curves.
-        line->Animation=animation; for each(auto curve in baked->Curves) line->Animation->Curves->Add(curve);
+        line->Animation=animation; for each(auto curve in baked->Curves) { bool exists=false; for each(auto retained in animation->Curves) if(retained->Channel==curve->Channel) exists=true; if(!exists) animation->Curves->Add(curve); }
         line->Status=DialogueStatus::Animated; project->Lines->Add(line); project->Screenplay=ScreenplayParser::ToTaggedText(project->Lines);
         DialogueProjectSerializer::WriteAtomic(ClipPath(clip,"phonemes.json"),PerformanceResourceSerializer::WritePhonemes(line->Phonemes));
         DialogueProjectSerializer::WriteAtomic(ClipPath(clip,"animation.json"),PerformanceResourceSerializer::WriteAnimation(baked));
         DialogueProjectSerializer::WriteAtomic(ClipPath(clip,"rig.json"),PerformanceResourceSerializer::WriteRig(project->Rig));
         cancellation.ThrowIfCancellationRequested(); DialogueProjectSerializer::Save(project,ClipPath(clip,"recording.json"));
+        DialogueProjectSerializer::WriteAtomic(ClipPath(clip,"generation.txt"),GenerationKey(clip));
         Export(clip,cancellation);
         Log("Created "+line->Phonemes->Items->Count+" acoustic phoneme intervals and "+baked->Curves->Count+" MetaHuman control curves for "+clip->Name+"; pronunciation review: "+String::Join(", ",aligned->ReviewWords));
     }
@@ -191,16 +277,32 @@ namespace OdysseyLipSync { namespace Application {
         auto audio=Interoperability::AudioImporter::Load(ClipPath(clip,clip->AudioFile));
         if(Math::Abs(audio->Duration-animation->Duration)>.5) throw gcnew FormatException("LIP and audio durations differ by more than 0.5 seconds. Choose the matching recording; no automatic time stretching is applied.");
         auto project=gcnew DialogueProject(); project->Name=clip->Name; project->FramesPerSecond=Manifest->FramesPerSecond; project->AnticipationSeconds=Manifest->AnticipationSeconds; project->Rig=MetaHumanFaceMap::CreatePreviewProfile();
-        auto line=gcnew DialogueLine(); line->Id=clip->Id; line->Character="LEGACY RECORDING"; line->AudioPath=clip->AudioFile;
+        auto line=gcnew DialogueLine(); line->Id=clip->Id; line->Character=Manifest->Character; line->AudioPath=clip->AudioFile;
         line->Text=clip->Name; line->Direction="Imported KotOR LIP V1.0 timed visemes. Mouth retargeting requires review; no word or phoneme recognition inferred.";
         animation->DialogueId=line->Id; animation->FramesPerSecond=Manifest->FramesPerSecond; line->Animation=animation;
+        auto report=DialogueAudioMatchReport::FromJson(PerformanceResourceSerializer::ReadFile(ClipPath(clip,"matches.json")));
+        for each(auto curve in animation->Curves)
+        {
+            auto keys=gcnew List<FacialKey^>();
+            int samples=static_cast<int>(Math::Ceiling(animation->Duration*Manifest->FramesPerSecond));
+            for(int sample=0;sample<=samples;++sample)
+            {
+                double time=Math::Min(animation->Duration,sample/static_cast<double>(Manifest->FramesPerSecond)); bool active=false;
+                for each(auto match in report->Matches) if(time>=match->Start && time<match->End) { active=true; break; }
+                auto key=gcnew FacialKey(); key->Time=time; key->Value=active?animation->Evaluate(curve->Channel,time):0; keys->Add(key);
+            }
+            curve->Keys=keys;
+        }
         auto baked=MetaHumanFaceMap::BakePreview(animation,project->Rig,cancellation); for each(auto curve in baked->Curves) animation->Curves->Add(curve);
         line->Status=DialogueStatus::Animated; project->Lines->Add(line); project->Screenplay=ScreenplayParser::ToTaggedText(project->Lines);
-        cancellation.ThrowIfCancellationRequested(); DialogueProjectSerializer::Save(project,ClipPath(clip,"recording.json")); Export(clip,cancellation);
+        cancellation.ThrowIfCancellationRequested(); DialogueProjectSerializer::Save(project,ClipPath(clip,"recording.json"));
+        DialogueProjectSerializer::WriteAtomic(ClipPath(clip,"generation.txt"),GenerationKey(clip)); Export(clip,cancellation);
         Log("Converted legacy timed mouth poses to MetaHuman curves: "+clip->Name);
     }
     void ProductionWorkflow::Export(ProductionClip^ clip,CancellationToken cancellation)
     {
+        RequireCharacter();
+        if(!AnimationCurrent(clip)) throw gcnew InvalidOperationException("Create animation for the selected character before exporting.");
         auto project=DialogueProjectSerializer::Load(ClipPath(clip,"recording.json"));
         if(project->Lines->Count!=1 || project->Lines[0]->Animation==nullptr) throw gcnew FormatException("Recording has no animation to export.");
         auto baked=MetaHumanFaceMap::BakePreview(project->Lines[0]->Animation,project->Rig,cancellation);

@@ -54,11 +54,19 @@ int main(array<String^>^ arguments)
             }
             finally { Console::SetOut(originalOutput); Console::SetError(originalError); delete report; }
         }
-        if(arguments->Length==4 && arguments[0]=="--prepare-production")
+        if(arguments->Length==3 && arguments[0]=="--rebuild-production")
+        {
+            auto model=OdysseyLipSync::Application::ProductionWorkflow::Open(arguments[1]);
+            model->SelectCharacter(arguments[2]);
+            for each(auto clip in model->Manifest->Clips) model->Generate(clip,System::Threading::CancellationToken::None,gcnew Action<String^>(model,&OdysseyLipSync::Application::ProductionWorkflow::Log));
+            return 0;
+        }
+        if((arguments->Length==4 || arguments->Length==5) && arguments[0]=="--prepare-production")
         {
             auto model=OdysseyLipSync::Application::ProductionWorkflow::Create(arguments[1]);
             auto token=System::Threading::CancellationToken::None;
             model->ImportScript(arguments[2],token); model->AddAudio(gcnew array<String^>{arguments[3]},token);
+            if(arguments->Length==5) model->SelectCharacter(arguments[4]);
             model->Generate(model->Manifest->Clips[0],token,gcnew Action<String^>(model,&OdysseyLipSync::Application::ProductionWorkflow::Log)); return 0;
         }
         auto window = gcnew OdysseyLipSync::Forms::MainForm();
@@ -89,6 +97,7 @@ int main(array<String^>^ arguments)
         if (arguments->Length > 1 && (arguments[0] == "--verify-layout" || arguments[0] == "--verify-matching" || arguments[0] == "--run-regressions" || arguments[0] == "--inspect-screenplay" || arguments[0] == "--match-transcript")) System::IO::File::WriteAllText(arguments[1], error->ToString());
         else if(arguments->Length>1 && (arguments[0]=="--verify-production" || arguments[0]=="--verify-production-sources")) System::IO::File::WriteAllText(System::IO::Path::Combine(arguments[1],"failure.txt"),error->ToString());
         else if(arguments->Length>1 && arguments[0]=="--prepare-production") System::IO::File::WriteAllText(System::IO::Path::Combine(arguments[1],"failure.txt"),error->ToString());
+        else if(arguments->Length>1 && arguments[0]=="--rebuild-production") System::IO::File::WriteAllText(System::IO::Path::Combine(System::IO::Path::GetDirectoryName(arguments[1]),"rebuild-failure.txt"),error->ToString());
         else MessageBox::Show(error->ToString(), "OdysseyLipSync startup failure");
         return 1;
     }

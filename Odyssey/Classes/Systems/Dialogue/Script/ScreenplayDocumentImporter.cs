@@ -27,12 +27,23 @@ namespace Odyssey.Classes.Systems.Dialogue.Script
             if (extension == ".doc") throw new NotSupportedException("Legacy Word .doc files must first be saved as Word Document (.docx).");
             if (extension != ".docx" && extension != ".txt" && extension != ".fountain")
                 throw new NotSupportedException("Import a .docx, .txt or .fountain screenplay.");
-            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var snapshot = new MemoryStream())
             {
-                if (stream.Length > (extension == ".docx" ? 32000000 : 8000000))
+                int limit = extension == ".docx" ? 32000000 : 8000000;
+                if (stream.Length > limit)
                     throw new FormatException("Screenplay file exceeds the import size limit (32 MB Word; 8 MB text).");
-                if (extension == ".docx") return ReadWord(stream);
-                using (var reader = new StreamReader(stream, Encoding.UTF8, true))
+                // Word may retain write access or replace the file when saving. Read only the
+                // saved bytes into a bounded snapshot; package parsing never touches the source.
+                byte[] buffer = new byte[65536]; int count;
+                while ((count = stream.Read(buffer, 0, buffer.Length)) != 0)
+                {
+                    if (snapshot.Length + count > limit) throw new FormatException("Screenplay file exceeds the import size limit.");
+                    snapshot.Write(buffer, 0, count);
+                }
+                snapshot.Position = 0;
+                if (extension == ".docx") return ReadWord(snapshot);
+                using (var reader = new StreamReader(snapshot, Encoding.UTF8, true))
                 {
                     string text = reader.ReadToEnd();
                     if (text.Length > MaximumTextLength) throw new FormatException("Screenplay exceeds four million characters.");

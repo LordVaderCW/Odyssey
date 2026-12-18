@@ -24,6 +24,9 @@ public:
     explicit FOdysseyFaceAppearance(const FString& Path);
     ~FOdysseyFaceAppearance();
     bool Load();
+    bool NeedsBodyRebuild(const FOdysseyCharacterParts& Next) const;
+    FString BodyCachePath,BodyCacheStatus;
+    bool BodyCacheHit=false;
     USkeletalMesh* ClothingFitBody();
     bool HasRig() const;
     bool Rigging() const;

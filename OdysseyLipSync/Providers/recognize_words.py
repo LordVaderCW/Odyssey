@@ -27,7 +27,7 @@ def main():
     from faster_whisper import WhisperModel
     model = WhisperModel(str(model_path), device="cpu", compute_type="int8", cpu_threads=4, local_files_only=True)
     segments, info = model.transcribe(str(audio_path), language="en", beam_size=5,
-                                     word_timestamps=True, vad_filter=True,
+                                     word_timestamps=True, vad_filter=False,
                                      condition_on_previous_text=False)
     words = []
     for segment in segments:
@@ -40,7 +40,7 @@ def main():
                 raise ValueError("Recognition exceeds 100,000 words")
         print("Recognized through %.2f seconds" % segment.end, flush=True)
     result = {"Format": "odyssey.words", "Version": 1,
-              "Provider": "faster-whisper 1.2.1 / small.en / CPU int8",
+              "Provider": "faster-whisper 1.2.1 / small.en / CPU int8 / full-audio v2",
               "Language": "en", "Duration": info.duration, "Words": words}
     destination = Path(args.output)
     temporary = destination.with_suffix(destination.suffix + ".partial")

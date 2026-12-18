@@ -1,5 +1,10 @@
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 #include "FacePreviewBridge.h"
+#include <vcclr.h>
+#define WIN32_LEAN_AND_MEAN
+#include <Windows.h>
+#include <shellapi.h>
+#pragma comment(lib,"Shell32.lib")
 using namespace System::IO;
 using namespace System::Collections::Generic;
 using namespace System::Web::Script::Serialization;
@@ -8,6 +13,7 @@ namespace OdysseyLipSync { namespace Unreal {
     FacePreviewBridge::FacePreviewBridge()
     {
         id_=Guid::NewGuid().ToString("N");
+        sequence_=DateTime::UtcNow.Ticks/TimeSpan::TicksPerMillisecond;
         String^ directory=Path::Combine(Environment::GetFolderPath(Environment::SpecialFolder::LocalApplicationData),"OdysseyLipSync/Preview/"+id_);
         Directory::CreateDirectory(directory); path_=Path::Combine(directory,"frame.json");
         status_="Waiting for Unreal preview. Playback and scrubbing remain in OdysseyLipSync.";
@@ -23,10 +29,75 @@ namespace OdysseyLipSync { namespace Unreal {
     void FacePreviewBridge::RequestOpen()
     {
         if(disposed_)throw gcnew ObjectDisposedException("FacePreviewBridge");
-        ready_=false;requested_=DateTime::UtcNow;
+        ready_=false;requested_=DateTime::UtcNow;requestedSequence_=sequence_+1;
         String^ request=path_+".open.json";String^ temporary=request+".tmp";
         File::WriteAllText(temporary,"{\"Version\":1,\"Action\":\"Open\"}");
         if(File::Exists(request))File::Replace(temporary,request,nullptr);else File::Move(temporary,request);
+    }
+    void FacePreviewBridge::Connect(String^ framePath)
+    {
+        if(disposed_)throw gcnew ObjectDisposedException("FacePreviewBridge");
+        if(String::IsNullOrWhiteSpace(framePath)||!Path::IsPathRooted(framePath))throw gcnew ArgumentException("The running editor must use an absolute preview stream path.");
+        String^ next=Path::GetFullPath(framePath);
+        Directory::CreateDirectory(Path::GetDirectoryName(next));
+        path_=next;ready_=false;acknowledged_=DateTime::MinValue;
+        status_="Connecting the current recording to the running Unreal preview.";
+    }
+    bool FacePreviewBridge::TryEditorEndpoint(String^ commandLine,String^ project,String^% framePath)
+    {
+        framePath=nullptr;
+        if(String::IsNullOrWhiteSpace(commandLine)||String::IsNullOrWhiteSpace(project))return false;
+        String^ target=Path::GetFullPath(project);bool matches=false;
+        pin_ptr<const wchar_t> command=PtrToStringChars(commandLine);int count=0;
+        LPWSTR* arguments=CommandLineToArgvW(command,&count);
+        if(arguments==nullptr)return false;
+        try
+        {
+            for(int i=1;i<count;++i)
+            {
+                String^ argument=gcnew String(arguments[i]);
+                if(argument->StartsWith("-run=",StringComparison::OrdinalIgnoreCase)||argument->Equals("-game",StringComparison::OrdinalIgnoreCase))return false;
+                if(argument->StartsWith("-OdysseyFaceFrame=",StringComparison::OrdinalIgnoreCase))framePath=argument->Substring(18);
+                else
+                {
+                    String^ candidate=argument->StartsWith("-project=",StringComparison::OrdinalIgnoreCase)?argument->Substring(9):argument;
+                    if(candidate->EndsWith(".uproject",StringComparison::OrdinalIgnoreCase)&&Path::IsPathRooted(candidate)&&String::Equals(Path::GetFullPath(candidate),target,StringComparison::OrdinalIgnoreCase))matches=true;
+                }
+            }
+        }
+        finally {LocalFree(arguments);}
+        if(!matches){framePath=nullptr;return false;}
+        if(String::IsNullOrEmpty(framePath))framePath=Path::Combine(Path::GetDirectoryName(target),"Saved/OdysseyPreview/frame.json");
+        if(!Path::IsPathRooted(framePath))throw gcnew InvalidOperationException("The running preview uses a relative stream path. Reopen that editor with an absolute OdysseyFaceFrame path.");
+        framePath=Path::GetFullPath(framePath);return true;
+    }
+    System::Diagnostics::Process^ FacePreviewBridge::FindEditor(String^ project,String^% framePath)
+    {
+        framePath=nullptr;
+        auto search=gcnew System::Management::ManagementObjectSearcher("SELECT ProcessId, CommandLine FROM Win32_Process WHERE Name = 'UnrealEditor.exe'");
+        try
+        {
+            auto results=search->Get();
+            try
+            {
+                for each(System::Management::ManagementObject^ item in results)
+                {
+                    try
+                    {
+                        String^ endpoint;
+                        if(!TryEditorEndpoint(dynamic_cast<String^>(item["CommandLine"]),project,endpoint))continue;
+                        System::Diagnostics::Process^ editor=nullptr;
+                        try {editor=System::Diagnostics::Process::GetProcessById(Convert::ToInt32(item["ProcessId"]));if(editor->HasExited){delete editor;continue;}}
+                        catch(ArgumentException^){delete editor;continue;}
+                        framePath=endpoint;return editor;
+                    }
+                    finally {delete item;}
+                }
+            }
+            finally {delete results;}
+        }
+        finally {delete search;}
+        return nullptr;
     }
     Dictionary<String^,Object^>^ FacePreviewBridge::Transition(Application::DocumentSession^ session)
     {
@@ -74,16 +145,18 @@ namespace OdysseyLipSync { namespace Unreal {
         packet["Curves"]=MetaHumanFaceMap::EvaluatePreview(session->Animation,session->Position,session->UpperFacePreview,session->Project->Rig);
         auto transition=Transition(session);if(transition!=nullptr)packet["Transition"]=transition;
         auto json=gcnew JavaScriptSerializer();json->MaxJsonLength=65536;json->RecursionLimit=8;
-        worker_->RunWorkerAsync(json->Serialize(packet));
+        auto work=gcnew array<String^>{path_,json->Serialize(packet)};
+        worker_->RunWorkerAsync(work);
     }
     void FacePreviewBridge::Write(Object^,DoWorkEventArgs^ e)
     {
+        auto work=safe_cast<array<String^>^>(e->Argument);String^ endpoint=work[0];
         auto result=gcnew Dictionary<String^,Object^>();
-        result["Ready"]=false;result["Acknowledged"]=DateTime::MinValue;e->Result=result;
-        String^ temporary=path_+".tmp";
-        File::WriteAllText(temporary,safe_cast<String^>(e->Argument));
-        if(File::Exists(path_)) File::Replace(temporary,path_,nullptr); else File::Move(temporary,path_);
-        String^ reply=path_+".status.json";
+        result["Path"]=endpoint;result["Sequence"]=-1.0;result["Ready"]=false;result["Acknowledged"]=DateTime::MinValue;e->Result=result;
+        String^ temporary=endpoint+".tmp";
+        File::WriteAllText(temporary,work[1]);
+        if(File::Exists(endpoint)) File::Replace(temporary,endpoint,nullptr); else File::Move(temporary,endpoint);
+        String^ reply=endpoint+".status.json";
         if(File::Exists(reply) && (gcnew FileInfo(reply))->Length<65536)
         {
             DateTime written=File::GetLastWriteTimeUtc(reply);
@@ -94,6 +167,7 @@ namespace OdysseyLipSync { namespace Unreal {
             if(value!=nullptr && value->TryGetValue("Status",state))
             {
                 result["Status"]=safe_cast<String^>(state);result["Acknowledged"]=written;
+                Object^ sequence;if(value->TryGetValue("Sequence",sequence)&&sequence!=nullptr)result["Sequence"]=Convert::ToDouble(sequence);
                 Object^ ready;
                 if(value->TryGetValue("ReadyForPlayback",ready) && ready!=nullptr && ready->GetType()==Boolean::typeid)
                 {
@@ -115,7 +189,9 @@ namespace OdysseyLipSync { namespace Unreal {
         else if(e->Result!=nullptr)
         {
             auto result=safe_cast<Dictionary<String^,Object^>^>(e->Result);
-            ready_=safe_cast<bool>(result["Ready"]);acknowledged_=safe_cast<DateTime>(result["Acknowledged"]);
+            if(!String::Equals(safe_cast<String^>(result["Path"]),path_,StringComparison::OrdinalIgnoreCase))return;
+            double sequence=safe_cast<double>(result["Sequence"]);
+            ready_=safe_cast<bool>(result["Ready"])&&sequence>=requestedSequence_&&sequence<=sequence_;acknowledged_=safe_cast<DateTime>(result["Acknowledged"]);
             Object^ state;if(result->TryGetValue("Status",state))status_=safe_cast<String^>(state);
         }
     }

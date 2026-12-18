@@ -107,6 +107,10 @@ namespace Odyssey.Classes.Systems.Dialogue.Alignment
         public string RecordingName { get; set; }
         /// <summary>SHA-256 of the recording used for recognition.</summary>
         public string RecordingSha256 { get; set; }
+        /// <summary>Screenplay revision used for matching; absent in older reports.</summary>
+        public string ScreenplaySha256 { get; set; }
+        /// <summary>Required guided-project speaker, absent in older reports.</summary>
+        public string SelectedCharacter { get; set; }
         /// <summary>Underlying acoustic transcript and provenance.</summary>
         public WordRecognitionResult Recognition { get; set; }
         /// <summary>Recording token count used in matching.</summary>
@@ -161,6 +165,39 @@ namespace Odyssey.Classes.Systems.Dialogue.Alignment
         /// <returns>Candidate word-backed spans for audition and manual review.</returns>
         public static DialogueAudioMatchReport Match(IList<DialogueLine> lines, WordRecognitionResult recognition, CancellationToken cancellation)
         {
+            return MatchCore(lines, recognition, null, cancellation);
+        }
+
+        /// <summary>Matches with all speakers as context, resolving equal-text ambiguity toward the selected character.</summary>
+        public static DialogueAudioMatchReport MatchCharacter(IList<DialogueLine> lines, WordRecognitionResult recognition, string character, CancellationToken cancellation)
+        {
+            if (String.IsNullOrWhiteSpace(character)) throw new InvalidOperationException("Select a screenplay character before matching.");
+            bool found = false;
+            foreach (var line in lines) if (String.Equals(line.Character, character, StringComparison.OrdinalIgnoreCase)) found = true;
+            if (!found) throw new InvalidOperationException("The selected character is no longer in the screenplay. Select a character again.");
+            var report = MatchCore(lines, recognition, character, cancellation);
+            report.SelectedCharacter = character;
+            report.Matches.RemoveAll(delegate(DialogueAudioMatch match) { return !String.Equals(match.Character, character, StringComparison.OrdinalIgnoreCase); });
+            return report;
+        }
+
+        /// <summary>Retains acoustic timing, replacing other speakers and unmatched speech with rest intervals.</summary>
+        public static Phonetics.PhonemeResource CharacterPhonemes(Phonetics.PhonemeResource source, DialogueAudioMatchReport report)
+        {
+            var result = Serialization.PerformanceResourceSerializer.ReadPhonemes(Serialization.PerformanceResourceSerializer.WritePhonemes(source));
+            foreach (var phone in result.Items)
+            {
+                double middle = (phone.Start + phone.End) / 2;
+                bool selected = false;
+                foreach (var match in report.Matches)
+                    if (middle >= match.Start && middle < match.End) { selected = true; break; }
+                if (!selected) { phone.Symbol = "SIL"; phone.Word = ""; phone.Ipa = ""; }
+            }
+            return result;
+        }
+
+        private static DialogueAudioMatchReport MatchCore(IList<DialogueLine> lines, WordRecognitionResult recognition, string preferredCharacter, CancellationToken cancellation)
+        {
             if (lines == null || recognition == null) throw new ArgumentNullException();
             recognition.Validate();
             var script = new List<Token>(); var audio = new List<Token>(); var counts = new int[lines.Count];
@@ -181,7 +218,8 @@ namespace Odyssey.Classes.Systems.Dialogue.Alignment
                 for (int j = 1; j < width; ++j)
                 {
                     bool equal = audio[i-1].Text == script[j-1].Text;
-                    float best = previous[j-1] + (equal ? 3f : -2f); byte direction = 1;
+                    float preference = preferredCharacter != null && String.Equals(lines[script[j-1].Owner].Character, preferredCharacter, StringComparison.OrdinalIgnoreCase) ? .05f : 0;
+                    float best = previous[j-1] + (equal ? 3f + preference : -2f); byte direction = 1;
                     float skipScript = current[j-1] - 0.35f;
                     if (skipScript > best) { best = skipScript; direction = 2; }
                     float skipAudio = previous[j] - 1.5f;

@@ -27,8 +27,8 @@ internal static class DialogueRegressionTests
     {
         try
         {
-            FrameRateDefaults(); SpeechPreparation(); MouthArticulation(); ReadableScreenplay(); LegacyLipAndUnrealCsv(args[0], args[1]); Audio(); Script(); Phonetics(); Animation(); RigsAndExpressions(); Serialization(args[0]);
-            AcousticAlignmentAndWorkflow(args[0]); WordImport(args[0]); Mp3Import(args[0], args[1]); WordMatching(); WordTimedEstimates(); UpperFace(); ExternalProvider(args[0], args[1]);
+            PreviewEditorDiscovery(args[0]); FrameRateDefaults(); SpeechPreparation(); MouthArticulation(); ReadableScreenplay(); LegacyLipAndUnrealCsv(args[0], args[1]); Audio(); Script(); Phonetics(); Animation(); RigsAndExpressions(); Serialization(args[0]);
+            AcousticAlignmentAndWorkflow(args[0]); CharacterSelection(args[0]); WordImport(args[0]); Mp3Import(args[0], args[1]); WordMatching(); WordTimedEstimates(); UpperFace(); ExternalProvider(args[0], args[1]);
             Console.WriteLine("PASS: " + assertions + " assertions"); return 0;
         }
         catch (Exception error) { Console.Error.WriteLine(error); return 1; }
@@ -41,6 +41,20 @@ internal static class DialogueRegressionTests
         Check(DialogueProjectSerializer.Deserialize(DialogueProjectSerializer.Serialize(project)).FramesPerSecond==30,"legacy 30 FPS remains explicit and supported");
         Check(new OdysseyLipSync.Application.ProductionManifest().FramesPerSecond==60,"production defaults to 60 FPS");
         using(var session=new OdysseyLipSync.Application.DocumentSession())Check(session.PreviewFramesPerSecond==60,"preview defaults to 60 independently of source sampling");
+    }
+    private static void PreviewEditorDiscovery(string directory)
+    {
+        string project=Path.GetFullPath(Path.Combine(directory,"Preview Project/Face.uproject"));
+        string frame=Path.GetFullPath(Path.Combine(directory,"Existing stream/frame.json")),found=null;
+        string command="\"C:\\Unreal Engine\\UnrealEditor.exe\" \""+project+"\" -NoLiveCoding -OdysseyFaceFrame=\""+frame+"\"";
+        Check(OdysseyLipSync.Unreal.FacePreviewBridge.TryEditorEndpoint(command,project,ref found)&&found==frame,"existing editor endpoint with spaces");
+        Check(OdysseyLipSync.Unreal.FacePreviewBridge.TryEditorEndpoint(command.Replace("\" "+"\""+project,"\" -project=\""+project),project,ref found)&&found==frame,"explicit project argument");
+        Check(OdysseyLipSync.Unreal.FacePreviewBridge.TryEditorEndpoint(command,project.ToUpperInvariant().Replace('\\','/'),ref found),"project paths normalized case insensitively");
+        Check(!OdysseyLipSync.Unreal.FacePreviewBridge.TryEditorEndpoint(command,Path.Combine(directory,"Other/Face.uproject"),ref found)&&found==null,"different project does not reuse unrelated editor");
+        Check(!OdysseyLipSync.Unreal.FacePreviewBridge.TryEditorEndpoint(command+" -run=Automation",project,ref found),"commandlet is not an interactive editor");
+        Check(!OdysseyLipSync.Unreal.FacePreviewBridge.TryEditorEndpoint(command+" -game",project,ref found),"game session is not reused as editor");
+        Check(OdysseyLipSync.Unreal.FacePreviewBridge.TryEditorEndpoint("UnrealEditor.exe \""+project+"\"",project,ref found)&&found==Path.GetFullPath(Path.Combine(Path.GetDirectoryName(project),"Saved/OdysseyPreview/frame.json")),"externally opened project uses its default native endpoint");
+        Check(!OdysseyLipSync.Unreal.FacePreviewBridge.TryEditorEndpoint(null,project,ref found),"unavailable command line rejected");
     }
     private static void SpeechPreparation()
     {
@@ -186,6 +200,9 @@ internal static class DialogueRegressionTests
         string production=Path.Combine(root,"workspace");var model=OdysseyLipSync.Application.ProductionWorkflow.Create(production);
         string audio=Path.Combine(root,"old.wav");File.WriteAllBytes(audio,new PcmAudio(8000,1,new float[2000]).ToWave()); model.AddAudio(new[]{audio},CancellationToken.None);
         var clip=model.Manifest.Clips[0];Check(File.Exists(model.ClipPath(clip,"source.lip")),"same-stem legacy LIP auto association");
+        string legacyScript=Path.Combine(root,"legacy-script.txt");File.WriteAllText(legacyScript,"ALEX: Ah.");model.ImportScript(legacyScript,CancellationToken.None);
+        var legacyWords=new WordRecognitionResult {Provider="Reviewed legacy transcript",Language="en",Duration=.25};
+        legacyWords.Words.Add(new RecognizedWord {Text="Ah",Start=0,End=.25,Confidence=1});model.SaveTranscript(clip,legacyWords);
         model.Generate(clip,CancellationToken.None,delegate(string status){});var project=DialogueProjectSerializer.Load(model.ClipPath(clip,"recording.json"));
         Check(project.Lines[0].Phonemes==null && project.Lines[0].Animation.Curves.Count==66,"legacy bypasses recognition without fabricated phones");
         Check(File.Exists(model.ClipPath(clip,"curves.csv")) && File.Exists(model.ClipPath(clip,"unreal-audio.wav")),"standard Unreal exports created");
@@ -275,8 +292,76 @@ internal static class DialogueRegressionTests
         Near(OdysseyLipSync.Application.ProductionWorkflow.Open(Path.Combine(root,"old-production.json")).Manifest.AnticipationSeconds,.08,0,"older workspace defaults to 80ms");
         Reject(delegate{model.SaveTranscript(clip,aligned.Words);},"completed alignment protects transcript from stale edits");
         Check(DialogueProjectSerializer.Load(Path.Combine(root,"screenplay.json")).Lines[0].Id==originalId,"source screenplay identifiers preserved");
+        string animationBefore=File.ReadAllText(model.ClipPath(clip,"recording.json"));
+        string alignmentBefore=File.ReadAllText(model.ClipPath(clip,"alignment.json"));
+        File.WriteAllText(script,"[id="+originalId+"]\n[speaker] REVISED\n[speech] Ah.");
+        model.ImportScript(script,CancellationToken.None);
+        var rematched=model.Match(clip,CancellationToken.None);
+        Check(rematched.Matches.Count==1 && rematched.Matches[0].Character=="REVISED","replacement script updates existing cached matches");
+        Check(!String.IsNullOrEmpty(rematched.ScreenplaySha256),"matches identify their screenplay revision");
+        Check(File.ReadAllText(model.ClipPath(clip,"recording.json"))==animationBefore && File.ReadAllText(model.ClipPath(clip,"alignment.json"))==alignmentBefore,"script replacement preserves authored animation and acoustic alignment");
+        Check(model.Manifest.Clips.Count==2,"script replacement retains all recordings");
+        Check(Directory.GetFiles(Path.Combine(root,"History"),"screenplay.json",SearchOption.AllDirectories).Length==1,"replacement saves previous screenplay");
+        string scriptBefore=File.ReadAllText(Path.Combine(root,"screenplay.json"));
+        File.WriteAllText(script,""); Reject(delegate{model.ImportScript(script,CancellationToken.None);},"invalid replacement script rejected");
+        Check(File.ReadAllText(Path.Combine(root,"screenplay.json"))==scriptBefore,"invalid script leaves current screenplay intact");
+        var canceled=new CancellationTokenSource();canceled.Cancel();bool canceledImport=false;
+        try{model.ImportScript(script,canceled.Token);}catch(OperationCanceledException){canceledImport=true;}finally{canceled.Dispose();}
+        Check(canceledImport && File.ReadAllText(Path.Combine(root,"screenplay.json"))==scriptBefore,"cancelled script replacement preserves screenplay");
+        string existingRoot=Path.Combine(directory,"existing-root-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(existingRoot);
+        File.WriteAllText(Path.Combine(existingRoot,"script.txt"),"ALEX: Ah.");
+        var existing=OdysseyLipSync.Application.ProductionWorkflow.Create(existingRoot);
+        Check(File.Exists(Path.Combine(existingRoot,"production.json")) && File.ReadAllText(Path.Combine(existingRoot,"script.txt"))=="ALEX: Ah.","workspace uses selected root and preserves source files");
+        existing.AddAudio(new[]{audio},CancellationToken.None);
+        Reject(delegate{existing.Match(existing.Manifest.Clips[0],CancellationToken.None);},"missing script rejected before acoustic recognition");
+        existing.ImportScript(Path.Combine(existingRoot,"script.txt"),CancellationToken.None);
+        existing.SaveTranscript(existing.Manifest.Clips[0],aligned.Words);
+        Check(existing.Match(existing.Manifest.Clips[0],CancellationToken.None).Matches.Count==1,"audio-first workflow recovers after adding script");
         model.Manifest.Clips[0].AudioFile="../outside.wav";Reject(model.Save,"manifest rejects unsafe audio paths");
         string bad=Path.Combine(root,"bad.olwf");File.WriteAllText(bad,"{}");Reject(delegate{OdysseyLipSync.Application.ProductionWorkflow.Open(bad);},"missing production envelope");
+    }
+    private static void CharacterSelection(string directory)
+    {
+        var lines=ScreenplayParser.Parse("VITIATE: Revan.\nGUARD: Wait outside.\nVITIATE: No.\nGUARD: Shall I go?\nVITIATE: Yes.",null);
+        var words=new WordRecognitionResult {Provider="Acoustic fixture",Language="en",Duration=6};
+        string[] text={"Revan.","Wait","outside.","No.","Shall","I","go?","Yes."};
+        double[] start={.1,1,1.3,2,3,3.2,3.4,4.5};
+        for(int i=0;i<text.Length;++i) words.Words.Add(new RecognizedWord {Text=text[i],Start=start[i],End=start[i]+.15,Confidence=.9});
+        var report=DialogueAudioMatcher.MatchCharacter(lines,words,"VITIATE",CancellationToken.None);
+        Check(report.Matches.Count==3,"short replies recovered with other speakers retained as matching context");
+        Check(report.Matches[0].Text=="Revan." && report.Matches[1].Text=="No." && report.Matches[2].Text=="Yes.","all three Emperor replies matched");
+        foreach(var match in report.Matches) Check(match.Character=="VITIATE","report contains only selected speaker");
+        var phones=new PhonemeResource();
+        foreach(var word in words.Words) phones.Items.Add(new TimedPhoneme {Symbol="AA",Word=word.Text,Start=word.Start,End=word.End});
+        phones.Items.Add(new TimedPhoneme {Symbol="SIL",Start=5,End=6});
+        var scoped=DialogueAudioMatcher.CharacterPhonemes(phones,report);
+        var animation=FacialAnimationGenerator.Generate(scoped,60,1,null,.08);
+        Near(animation.Duration,FacialAnimationGenerator.Generate(phones,60,1,null,.08).Duration,1e-9,"character filtering retains full recording duration");
+        Near(animation.Evaluate("jawOpen",1.1),0,1e-9,"other speaker mouth remains closed");
+        Near(animation.Evaluate("jawOpen",3.3),0,1e-9,"later other speaker remains closed");
+        Check(animation.Evaluate("jawOpen",2.1)>0 && animation.Evaluate("jawOpen",4.6)>0,"selected short replies animate");
+        Check(phones.Items[1].Symbol=="AA" && scoped.Items[1].Symbol=="SIL","original alignment remains unmodified");
+        Reject(delegate{DialogueAudioMatcher.MatchCharacter(lines,words,"",CancellationToken.None);},"missing character rejected");
+        Reject(delegate{DialogueAudioMatcher.MatchCharacter(lines,words,"UNKNOWN",CancellationToken.None);},"unknown character rejected");
+        var root=Path.Combine(directory,"character-"+Guid.NewGuid().ToString("N"));
+        var model=OdysseyLipSync.Application.ProductionWorkflow.Create(root);
+        string script=Path.Combine(root,"script.txt");File.WriteAllText(script,"VITIATE: Revan.\nGUARD: Wait outside.\nVITIATE: No.\nGUARD: Shall I go?\nVITIATE: Yes.");
+        model.ImportScript(script,CancellationToken.None);
+        Check(String.IsNullOrEmpty(model.Manifest.Character) && model.Characters().Length==2,"multiple speakers require an explicit selection");
+        Reject(model.RequireCharacter,"guided processing cannot proceed without character");
+        model.SelectCharacter("vitiate");
+        model=OdysseyLipSync.Application.ProductionWorkflow.Open(Path.Combine(root,"production.json"));
+        Check(model.Manifest.Character=="VITIATE","speaker selection persists canonically");
+        string audio=Path.Combine(root,"audio.wav");File.WriteAllBytes(audio,new PcmAudio(8000,1,new float[48000]).ToWave());model.AddAudio(new[]{audio},CancellationToken.None);
+        var clip=model.Manifest.Clips[0];model.SaveTranscript(clip,words);
+        Check(model.Match(clip,CancellationToken.None).Matches.Count==3,"selected character cache matches");
+        model.SelectCharacter("GUARD");
+        var changed=model.Match(clip,CancellationToken.None);
+        Check(changed.Matches.Count==2 && changed.SelectedCharacter=="GUARD","switching character rematches cached acoustic words");
+        Check(!model.AnimationCurrent(clip),"old character animation cannot be reused");
+        File.WriteAllText(script,"OTHER: Revan.\nOTHER TWO: No.");model.ImportScript(script,CancellationToken.None);
+        Check(String.IsNullOrEmpty(model.Manifest.Character),"removed character clears selection on replacement script");
+        Reject(model.RequireCharacter,"removed speaker requires reselection");
     }
     private static void UpperFace()
     {
@@ -377,6 +462,17 @@ internal static class DialogueRegressionTests
             "<w:tbl><w:tr><w:tc><w:p><w:r><w:t>JAMIE: Goodbye.</w:t><w:br/><w:t>See you soon.</w:t><w:tab/><w:t>Okay?</w:t></w:r></w:p></w:tc></w:tr></w:tbl>";
         WordPackage(path, body, false, false, false);
         string text = ScreenplayDocumentImporter.Load(path);
+        string originalBytes=Convert.ToBase64String(File.ReadAllBytes(path));
+        DateTime originalWriteTime=File.GetLastWriteTimeUtc(path);
+        using(var wordHandle=new FileStream(path,FileMode.Open,FileAccess.ReadWrite,FileShare.ReadWrite | FileShare.Delete))
+            Check(ScreenplayDocumentImporter.Load(path)==text,"Word document remains importable while another editor holds write access");
+        Check(Convert.ToBase64String(File.ReadAllBytes(path))==originalBytes && File.GetLastWriteTimeUtc(path)==originalWriteTime,"Word import leaves source bytes and modification time unchanged");
+        foreach(string extension in new[]{".txt",".fountain"})
+        {
+            string shared=Path.Combine(directory,"shared-script"+extension);File.WriteAllText(shared,"ALEX: Saved text.");
+            using(var editor=new FileStream(shared,FileMode.Open,FileAccess.ReadWrite,FileShare.ReadWrite | FileShare.Delete))
+                Check(ScreenplayDocumentImporter.Load(shared)=="ALEX: Saved text.","shared text import "+extension);
+        }
         Check(text.Contains("Hello there. Café!"), "Word Unicode and split runs");
         Check(!text.Contains("deleted") && !text.Contains("hidden") && !text.Contains("UNSAFE FIELD"), "Word revision and field handling");
         Check(text.Contains("\nSee you soon.\tOkay?"), "Word line breaks and tabs");

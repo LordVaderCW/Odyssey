@@ -39,15 +39,21 @@ void SOdysseyCharacterWardrobe::Construct(const FArguments&,TSharedRef<FOdysseyF
             .HeaderContent()[SNew(STextBlock).Text(FText::FromString(Category))]
             .BodyContent()[SNew(SVerticalBox)
                 +SVerticalBox::Slot().AutoHeight()[SNew(SComboBox<TSharedPtr<FString>>).OptionsSource(&ClothingAssets).MaxListHeight(280)
-                    .OnGenerateWidget_Lambda([](TSharedPtr<FString> Item){return SNew(STextBlock).Text(AssetLabel(*Item)).ToolTipText(FText::FromString(*Item));})
-                    .OnSelectionChanged_Lambda([this,Category](TSharedPtr<FString> Item,ESelectInfo::Type){if(Item)Add(Category,*Item);})
-                    [SNew(STextBlock).Text(FText::FromString(TEXT("Add installed clothing...")))]]
+                    .OnGenerateWidget_Lambda([this](TSharedPtr<FString> Item){return SNew(SVerticalBox)
+                        +SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text(ClothingLabel(*Item)).ToolTipText(FText::FromString(*Item))]
+                        +SVerticalBox::Slot().AutoHeight()[SNew(STextBlock).Text(FText::FromString(FPackageName::GetLongPackagePath(*Item))).ColorAndOpacity(FSlateColor::UseSubduedForeground()).ToolTipText(FText::FromString(*Item))];})
+                    .OnSelectionChanged_Lambda([this,Category](TSharedPtr<FString> Item,ESelectInfo::Type){if(Item)SelectedClothing.Add(Category,*Item);})
+                    [SNew(STextBlock).AutoWrapText(true).Text_Lambda([this,Category]{const auto Path=SelectedClothing.FindRef(Category);return Path.IsEmpty()?FText::FromString(TEXT("Choose installed clothing...")):ClothingLabel(Path);})]]
+                +SVerticalBox::Slot().AutoHeight().Padding(0,4)[SNew(SButton).Text(FText::FromString(TEXT("Add chosen clothing")))
+                    .IsEnabled_Lambda([this,Category]{const auto Path=SelectedClothing.FindRef(Category);return !EditingClothing&&!Path.IsEmpty()&&!Model->Parts.Clothing.ContainsByPredicate([&](const FOdysseyWearable& Item){return Item.Asset==Path;});})
+                    .OnClicked_Lambda([this,Category]{Add(Category,SelectedClothing.FindRef(Category));return FReply::Handled();})]
                 +SVerticalBox::Slot().AutoHeight().Padding(0,4)[SNew(SButton).Text(FText::FromString(TEXT("Add selected Content Browser asset"))).OnClicked_Lambda([this,Category]{const FString Path=SelectedAsset();if(Path.IsEmpty())Message=TEXT("Select one rigged mesh, wardrobe/cloth asset or rigid accessory in the Content Browser.");else Add(Category,Path);return FReply::Handled();})]
                 +SVerticalBox::Slot().AutoHeight()[List]]];
         Areas.Add(Category,Area);
     }
     Layout->AddSlot().AutoHeight().Padding(3)[SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]{return FText::FromString(Message);})];
     Layout->AddSlot().AutoHeight().Padding(3)[SNew(SButton).Text(FText::FromString(TEXT("Save character setup"))).OnClicked_Lambda([this]{OnSave.ExecuteIfBound();return FReply::Handled();})];
+    Layout->AddSlot().AutoHeight().Padding(3)[SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]{return FText::FromString(Model->BodyCacheStatus);}).ToolTipText_Lambda([this]{return FText::FromString(Model->BodyCachePath);})];
     ChildSlot[Layout];Rebuild();
 }
 void SOdysseyCharacterWardrobe::RestoreCategories(const TMap<FString,bool>& State)
@@ -99,6 +105,8 @@ TSharedRef<SWidget> SOdysseyCharacterWardrobe::BodyPresetRow(const FString& Path
 }
 void SOdysseyCharacterWardrobe::Add(const FString& Category,const FString& Path)
 {
+    if(EditingClothing||Path.IsEmpty())return;
+    TGuardValue<bool> Guard(EditingClothing,true);
     auto Parts=Model->Parts;
     if(Parts.Clothing.Num()>=32){Message=TEXT("A preview supports up to 32 clothing and accessory items.");return;}
     if(Parts.Clothing.ContainsByPredicate([&](const FOdysseyWearable& Item){return Item.Asset==Path;})){Message=TEXT("That asset is already equipped. Remove it before moving it to another category.");return;}
@@ -110,19 +118,26 @@ void SOdysseyCharacterWardrobe::Add(const FString& Category,const FString& Path)
     if(FOdysseyCharacterParts::Categories().IndexOfByKey(Category)>=4)Parts.ShowBody=true;
     if(OnApply(Parts)){Message.Empty();Rebuild();}else Message=Model->Status;
 }
+FText SOdysseyCharacterWardrobe::ClothingLabel(const FString& Path)
+{
+    if(!ClothingLabels.Contains(Path))ClothingLabels.Add(Path,FOdysseyCharacterAssembly::ClothingLabel(Path));
+    return ClothingLabels.FindChecked(Path);
+}
 void SOdysseyCharacterWardrobe::Rebuild()
 {
+    // Focus-loss commits from removed rows must never edit a replacement row at the same index.
+    const uint64 Revision=++RowsRevision;
     for(auto& Pair:Rows)Pair.Value->ClearChildren();
     for(int32 I=0;I<Model->Parts.Clothing.Num();++I)
     {
         const auto& Item=Model->Parts.Clothing[I];auto List=Rows.FindRef(Item.Category);if(!List)continue;
         List->AddSlot().AutoHeight().Padding(0,5)[SNew(SHorizontalBox)
-            +SHorizontalBox::Slot().FillWidth(1)[SNew(STextBlock).AutoWrapText(true).Text(AssetLabel(Item.Asset)).ToolTipText(FText::FromString(Item.Asset))]
-            +SHorizontalBox::Slot().AutoWidth()[SNew(SButton).Text(FText::FromString(TEXT("Remove"))).OnClicked_Lambda([this,I]{auto Parts=Model->Parts;if(Parts.Clothing.IsValidIndex(I)){Parts.Clothing.RemoveAt(I);if(OnApply(Parts))Rebuild();}return FReply::Handled();})]];
+            +SHorizontalBox::Slot().FillWidth(1)[SNew(STextBlock).AutoWrapText(true).Text(ClothingLabel(Item.Asset)).ToolTipText(FText::FromString(Item.Asset))]
+            +SHorizontalBox::Slot().AutoWidth()[SNew(SButton).Text(FText::FromString(TEXT("Remove"))).OnClicked_Lambda([this,I,Revision]{if(EditingClothing||Revision!=RowsRevision)return FReply::Handled();TGuardValue<bool> Guard(EditingClothing,true);auto Parts=Model->Parts;if(Parts.Clothing.IsValidIndex(I)){Parts.Clothing.RemoveAt(I);if(OnApply(Parts)){Message.Empty();Rebuild();}else Message=Model->Status;}return FReply::Handled();})]];
         UObject* Asset=FindObject<UObject>(nullptr,*Item.Asset);if(auto* W=Cast<UMetaHumanWardrobeItem>(Asset))Asset=W->PrincipalAsset.Get();
         if(!Cast<UStaticMesh>(Asset))continue;
         List->AddSlot().AutoHeight()[SNew(SEditableTextBox).Text(FText::FromName(Item.Bone)).HintText(FText::FromString(TEXT("Rigid attachment bone"))).ToolTipText(FText::FromString(TEXT("Bone name for rigid Static Mesh accessories. Rigged clothing uses its skin weights.")))
-            .OnTextCommitted_Lambda([this,I](const FText& Value,ETextCommit::Type){auto Parts=Model->Parts;if(Parts.Clothing.IsValidIndex(I)){Parts.Clothing[I].Bone=FName(*Value.ToString());if(!OnApply(Parts))Message=Model->Status;}})];
+            .OnTextCommitted_Lambda([this,I,Revision](const FText& Value,ETextCommit::Type){if(EditingClothing||Revision!=RowsRevision)return;TGuardValue<bool> Guard(EditingClothing,true);auto Parts=Model->Parts;if(Parts.Clothing.IsValidIndex(I)){Parts.Clothing[I].Bone=FName(*Value.ToString());if(!OnApply(Parts))Message=Model->Status;}})];
         const TCHAR* Labels[]={TEXT("Offset X"),TEXT("Offset Y"),TEXT("Offset Z"),TEXT("Pitch"),TEXT("Yaw"),TEXT("Roll"),TEXT("Scale")};
         for(int32 Axis=0;Axis<7;++Axis)
         {
@@ -130,8 +145,8 @@ void SOdysseyCharacterWardrobe::Rebuild()
             List->AddSlot().AutoHeight().Padding(0,1)[SNew(SHorizontalBox)
                 +SHorizontalBox::Slot().FillWidth(1)[SNew(STextBlock).Text(FText::FromString(Labels[Axis]))]
                 +SHorizontalBox::Slot().FillWidth(1)[SNew(SSpinBox<double>).MinValue(Axis==6?.01:-1000).MaxValue(Axis==6?10:1000).Delta(Axis==6?.01:1).MaxFractionalDigits(2)
-                    .Value_Lambda([this,I,Axis,Value]{return Model->Parts.Clothing.IsValidIndex(I)?Value(Model->Parts.Clothing[I],Axis):0.;})
-                    .OnValueCommitted_Lambda([this,I,Axis](double V,ETextCommit::Type){auto Parts=Model->Parts;if(!Parts.Clothing.IsValidIndex(I)||!FMath::IsFinite(V))return;auto& W=Parts.Clothing[I];if(Axis<3)W.Offset[Axis]=V;else if(Axis==3)W.Rotation.Pitch=V;else if(Axis==4)W.Rotation.Yaw=V;else if(Axis==5)W.Rotation.Roll=V;else W.Scale=V;if(!OnApply(Parts))Message=Model->Status;})]];
+                    .Value_Lambda([this,I,Axis,Value,Revision]{return Revision==RowsRevision&&Model->Parts.Clothing.IsValidIndex(I)?Value(Model->Parts.Clothing[I],Axis):0.;})
+                    .OnValueCommitted_Lambda([this,I,Axis,Revision](double V,ETextCommit::Type){if(EditingClothing||Revision!=RowsRevision)return;TGuardValue<bool> Guard(EditingClothing,true);auto Parts=Model->Parts;if(!Parts.Clothing.IsValidIndex(I)||!FMath::IsFinite(V))return;auto& W=Parts.Clothing[I];if(Axis<3)W.Offset[Axis]=V;else if(Axis==3)W.Rotation.Pitch=V;else if(Axis==4)W.Rotation.Yaw=V;else if(Axis==5)W.Rotation.Roll=V;else W.Scale=V;if(!OnApply(Parts))Message=Model->Status;})]];
         }
     }
 }

@@ -49,5 +49,16 @@ if($configText.Contains($mapSection)){
     $configText=[regex]::Replace($configText,'(?m)^(EditorStartupMap|GameDefaultMap)=.*\r?\n?','')
     $configText=$configText.Replace($mapSection,"$mapSection`r`n$mapSettings")
 }else{$configText+="`r`n$mapSection`r`n$mapSettings`r`n"}
+# Nanite assets used by the native environments require SM6. Override the engine's
+# inherited DX12 SM5 target in this dedicated host, retaining other platform settings.
+$windowsSection='[/Script/WindowsTargetPlatform.WindowsTargetSettings]'
+$shaderSettings="DefaultGraphicsRHI=DefaultGraphicsRHI_DX12`r`n!D3D12TargetedShaderFormats=ClearArray`r`n+D3D12TargetedShaderFormats=PCD3D_SM6"
+$windowsPattern='(?ms)^\[/Script/WindowsTargetPlatform\.WindowsTargetSettings\][^\r\n]*\r?\n(?<Body>.*?)(?=^\[|\z)'
+if([regex]::IsMatch($configText,$windowsPattern)){
+    $configText=[regex]::Replace($configText,$windowsPattern,[System.Text.RegularExpressions.MatchEvaluator]{param($match)
+        $body=[regex]::Replace($match.Groups['Body'].Value,'(?m)^[ \t]*[+!\-.]?(DefaultGraphicsRHI|D3D12TargetedShaderFormats)[ \t]*=.*\r?\n?','')
+        "$windowsSection`r`n$shaderSettings`r`n$body"
+    })
+}else{$configText+="`r`n$windowsSection`r`n$shaderSettings`r`n"}
 [IO.File]::WriteAllText($engineConfig,$configText)
 Write-Output "Prepared native preview host: $hostDirectory/OdysseyFacePreview.uproject"

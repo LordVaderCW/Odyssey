@@ -25,9 +25,52 @@
 #include "Serialization/JsonSerializer.h"
 #include "Misc/PackageName.h"
 #include "Misc/ScopedSlowTask.h"
+#include "Misc/EngineVersion.h"
+#include "Misc/SecureHash.h"
+#include "UObject/SavePackage.h"
+#include "UObject/Package.h"
 #include "Editor.h"
 
+namespace
+{
+    FString PreparedBodyPath(UObject* Head,UObject* Body,const FVector& Dimensions)
+    {
+        FString Key=TEXT("OdysseyBodyFit_v1|")+FEngineVersion::Current().ToString();
+        for(auto* Source:{Head,Body?Body:Head})
+        {
+            if(!Source||Source->GetOutermost()->IsDirty())return FString();
+            const FString File=FPackageName::LongPackageNameToFilename(Source->GetOutermost()->GetName(),FPackageName::GetAssetPackageExtension());
+            const int64 Size=IFileManager::Get().FileSize(*File);if(Size<0)return FString();
+            Key+=FString::Printf(TEXT("|%s|%lld|%lld"),*Source->GetPathName(),Size,IFileManager::Get().GetTimeStamp(*File).GetTicks());
+        }
+        Key+=FString::Printf(TEXT("|%.9g|%.9g|%.9g"),Dimensions.X,Dimensions.Y,Dimensions.Z);
+        const FString Name=TEXT("Prepared_")+FMD5::HashAnsiString(*Key);
+        return TEXT("/Game/OdysseyPreview/BodyCache/")+Name+TEXT(".")+Name;
+    }
+    bool SavePreparedBody(UMetaHumanCharacter* Character,const FString& Path)
+    {
+        auto* Subsystem=UMetaHumanCharacterEditorSubsystem::Get();
+        Subsystem->CommitBodyState(Character,Subsystem->GetBodyState(Character));
+        Subsystem->CommitFaceState(Character,Subsystem->GetFaceState(Character));
+        const FString PackageName=FPackageName::ObjectPathToPackageName(Path);
+        auto* Package=CreatePackage(*PackageName);
+        auto* Cached=DuplicateObject<UMetaHumanCharacter>(Character,Package,*FPackageName::ObjectPathToObjectName(Path));
+        Cached->ClearFlags(RF_Transient);Cached->SetFlags(RF_Public|RF_Standalone);
+        const FString File=FPackageName::LongPackageNameToFilename(PackageName,FPackageName::GetAssetPackageExtension());
+        IFileManager::Get().MakeDirectory(*FPaths::GetPath(File),true);
+        FSavePackageArgs Args;Args.TopLevelFlags=RF_Public|RF_Standalone;Args.SaveFlags=SAVE_NoError;
+        const bool Saved=UPackage::SavePackage(Package,Cached,*File,Args);
+        if(Saved){FAssetRegistryModule::AssetCreated(Cached);Package->SetDirtyFlag(false);}
+        else Cached->ClearFlags(RF_Public|RF_Standalone);
+        return Saved;
+    }
+}
+
 FOdysseyFaceAppearance::FOdysseyFaceAppearance(const FString& Path):HeadPath(Path) {}
+bool FOdysseyFaceAppearance::NeedsBodyRebuild(const FOdysseyCharacterParts& Next) const
+{
+    return Next.Body!=Parts.Body||!Next.BodyDimensions.Equals(Parts.BodyDimensions)||(Next.ShowBody&&!Body.IsValid());
+}
 FOdysseyFaceAppearance::~FOdysseyFaceAppearance()
 {
     DetachHair();
@@ -42,6 +85,15 @@ bool FOdysseyFaceAppearance::Load()
     auto* Mesh=Cast<USkeletalMesh>(Source);
     TemplateHead=Mesh!=nullptr;
     if(!Preset && !Mesh) { Status=TEXT("The selected native face asset could not be loaded."); return false; }
+    UObject* BodySource=Parts.Body.IsEmpty()?nullptr:LoadObject<UObject>(nullptr,*Parts.Body);
+    if(Preset&&(Parts.Body.IsEmpty()||Cast<UMetaHumanCharacter>(BodySource)))
+    {
+        BodyCachePath=PreparedBodyPath(Preset,BodySource,Parts.BodyDimensions);
+        if(!BodyCachePath.IsEmpty()&&FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(BodyCachePath)))
+            if(auto* Cached=LoadObject<UMetaHumanCharacter>(nullptr,*BodyCachePath);Cached&&Cached->GetBodyStateData().GetSize()>0)
+            {Preset=Cached;BodyCacheHit=true;BodyCacheStatus=TEXT("Using saved head/body fit from project assets.");}
+    }
+    const bool PrepareBody=Parts.ShowBody||BodyCacheHit;
     // The template shares MetaHuman UVs, so official skin materials can be previewed
     // without replacing its rigged geometry with an unrigged character preset.
     if(!Preset && HeadPath==TEXT("/MetaHumanCharacter/Face/SKM_Face.SKM_Face")) Preset=LoadObject<UMetaHumanCharacter>(nullptr,TEXT("/MetaHumanCharacter/Optional/Presets/Ada.Ada"));
@@ -53,7 +105,7 @@ bool FOdysseyFaceAppearance::Load()
         Registered=Subsystem && Subsystem->TryAddObjectToEdit(Character.Get());
         if(Registered) Subsystem->UpdateCharacterPreviewMaterial(Character.Get(),EMetaHumanCharacterSkinPreviewMaterial::Editable);
     }
-    if(Parts.ShowBody && !Parts.Body.IsEmpty())
+    if(PrepareBody && !Parts.Body.IsEmpty()&&!BodyCacheHit)
     {
         if(auto* BodyPreset=Cast<UMetaHumanCharacter>(LoadObject<UObject>(nullptr,*Parts.Body)))
         {
@@ -71,7 +123,7 @@ bool FOdysseyFaceAppearance::Load()
             Body.Reset(DuplicateObject<USkeletalMesh>(SourceBody,GetTransientPackage()));
         }
     }
-    if(Parts.ShowBody&&!Parts.BodyDimensions.Equals(FVector::OneVector))
+    if(PrepareBody&&!Parts.BodyDimensions.Equals(FVector::OneVector)&&!BodyCacheHit)
     {
         if(!Registered||TemplateHead||Body.IsValid()){Status=TEXT("Body proportions require a native MetaHuman Character body. Custom meshes retain their imported proportions.");return false;}
         auto* Subsystem=UMetaHumanCharacterEditorSubsystem::Get();FMetaHumanCharacterPreviewAssets Assets;
@@ -86,6 +138,8 @@ bool FOdysseyFaceAppearance::Load()
         for(auto& Section:Imported->LODModels[0].Sections)for(auto& Vertex:Section.SoftVertices)Vertex.Position*=FVector3f(Parts.BodyDimensions);
         if(Subsystem->ImportFromBodyTemplate(Character.Get(),Target.Get(),EMetaHumanCharacterBodyFitOptions::FitFromMeshOnly)!=EImportErrorCode::Success){Status=TEXT("Unreal could not fit these body proportions. Previous character retained.");return false;}
     }
+    if(PrepareBody&&Registered&&!Body.IsValid()&&!BodyCacheHit&&!BodyCachePath.IsEmpty())
+        BodyCacheStatus=SavePreparedBody(Character.Get(),BodyCachePath)?TEXT("Head/body fit cached in project assets."):TEXT("Could not save body cache; prepared body remains available in this session.");
     if(Mesh)
     {
         Head.Reset(DuplicateObject<USkeletalMesh>(Mesh,GetTransientPackage()));
@@ -94,7 +148,7 @@ bool FOdysseyFaceAppearance::Load()
         ApplyMaterials();
     }
     else if(!RefreshHead()) return false;
-    if(Parts.ShowBody&&!Body.IsValid()&&Registered)
+    if(PrepareBody&&!Body.IsValid()&&Registered)
     {
         FMetaHumanCharacterPreviewAssets Assets;
         if(UMetaHumanCharacterEditorSubsystem::Get()->TryGetCharacterPreviewAssets(Character.Get(),Assets)&&Assets.BodyMesh)
@@ -103,9 +157,9 @@ bool FOdysseyFaceAppearance::Load()
             auto* Measurements=NewObject<UChaosOutfitAssetBodyUserData>(Body.Get());Measurements->Measurements=Assets.BodyMeasurements;Body->AddAssetUserData(Measurements);
         }
     }
-    if(Parts.ShowBody&&!FOdysseyCharacterAssembly::CompatibleBody(Body.Get(),Status))return false;
+    if(PrepareBody&&!FOdysseyCharacterAssembly::CompatibleBody(Body.Get(),Status))return false;
     if(!SkinPath.IsEmpty())SetSkin(SkinPath);
-    if(Parts.ShowBody&&!Parts.BodySkin.IsEmpty()&&!SetBodySkin(Parts.BodySkin))return false;
+    if(PrepareBody&&!Parts.BodySkin.IsEmpty()&&!SetBodySkin(Parts.BodySkin))return false;
     Status=HasRig()?TEXT("Rigged head: speech and expressions enabled."):TEXT("No character DNA. Compatible MetaHuman joints use mapped speech; generate a rig for character-specific corrections.");
     return Head.IsValid();
 }

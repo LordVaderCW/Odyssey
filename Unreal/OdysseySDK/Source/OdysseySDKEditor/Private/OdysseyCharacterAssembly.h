@@ -39,6 +39,8 @@ public:
     FString Status;
     TFunction<USkeletalMesh*()> ClothingFitBody;
     bool SetBody(USkeletalMesh* Mesh);
+    void SetBodyVisible(bool Visible);
+    bool IsBodyVisible() const {return BodyVisible&&BodyLeft!=nullptr;}
     bool SetClothing(const TArray<FOdysseyWearable>& Items);
     void Synchronize(int32 LeftLOD,int32 RightLOD);
     FBox Bounds(bool Right=false) const;
@@ -47,12 +49,14 @@ public:
     static bool CompatibleBody(const USkeletalMesh* Mesh,FString& Reason);
     static bool CopyPose(UPoseableMeshComponent* Target,USkinnedMeshComponent* Main,USkinnedMeshComponent* Face=nullptr);
     static TArray<FString> DiscoverClothing();
+    static FText ClothingLabel(const FString& Path);
 private:
     FPreviewScene* LeftScene;
     FPreviewScene* RightScene;
     USkeletalMeshComponent* Head;
     UPoseableMeshComponent* BodyLeft=nullptr;
     UPoseableMeshComponent* BodyRight=nullptr;
+    bool BodyVisible=true;
     struct FPiece
     {
         FOdysseyWearable Settings;
@@ -63,6 +67,8 @@ private:
         UStaticMeshComponent* StaticRight=nullptr;
     };
     TArray<TUniquePtr<FPiece>> Pieces;
+    // Keep a small set of fitted meshes across remove/re-add; never reuse on a different body.
+    TMap<FString,TStrongObjectPtr<USkeletalMesh>> FittedClothing;
     UPoseableMeshComponent* MakeMesh(FPreviewScene& Scene,USkeletalMesh* Mesh);
     void ClearClothing();
 };

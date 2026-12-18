@@ -106,10 +106,23 @@ bool FOdysseyCharacterAssembly::CompatibleBody(const USkeletalMesh* Mesh,FString
 bool FOdysseyCharacterAssembly::SetBody(USkeletalMesh* Mesh)
 {
     if(Mesh&&!CompatibleBody(Mesh,Status))return false;
+    FittedClothing.Empty();
     RemovePart(LeftScene,BodyLeft);RemovePart(RightScene,BodyRight);BodyLeft=BodyRight=nullptr;
     if(Mesh){BodyLeft=MakeMesh(*LeftScene,Mesh);BodyRight=MakeMesh(*RightScene,Mesh);InspectionMaterial(BodyRight);Status=TEXT("Body follows the head, neck and shared upper-body joints.");}
     else Status=TEXT("Head-only preview.");
+    SetBodyVisible(BodyVisible);
     return true;
+}
+void FOdysseyCharacterAssembly::SetBodyVisible(bool Visible)
+{
+    BodyVisible=Visible;
+    if(BodyLeft){BodyLeft->SetVisibility(Visible);BodyRight->SetVisibility(Visible);}
+    for(const auto& P:Pieces)
+    {
+        const bool Show=Visible||FOdysseyCharacterParts::Categories().IndexOfByKey(P->Settings.Category)<4;
+        if(P->Left){P->Left->SetVisibility(Show);P->Right->SetVisibility(Show);}
+        if(P->StaticLeft){P->StaticLeft->SetVisibility(Show);P->StaticRight->SetVisibility(Show);}
+    }
 }
 bool FOdysseyCharacterAssembly::CopyPose(UPoseableMeshComponent* Target,USkinnedMeshComponent* Main,USkinnedMeshComponent* Face)
 {
@@ -147,6 +160,7 @@ bool FOdysseyCharacterAssembly::SetClothing(const TArray<FOdysseyWearable>& Item
         if(auto* Wardrobe=Cast<UMetaHumanWardrobeItem>(Asset))Asset=Wardrobe->PrincipalAsset.LoadSynchronous();
         auto Piece=MakeUnique<FPiece>();Piece->Settings=Item;auto* Mesh=Cast<USkeletalMesh>(Asset);auto* Static=Cast<UStaticMesh>(Asset);
         for(const auto& Existing:Pieces)if(Existing->Settings.Asset==Item.Asset&&Existing->Mesh.IsValid()){Piece->Mesh.Reset(Existing->Mesh.Get());Mesh=Piece->Mesh.Get();break;}
+        if(!Mesh)if(auto* Cached=FittedClothing.Find(Item.Asset)){Piece->Mesh.Reset(Cached->Get());Mesh=Piece->Mesh.Get();}
         if(auto* Cloth=Cast<UChaosClothAssetBase>(Asset);Cloth&&!Mesh)
         {
             TStrongObjectPtr<UChaosOutfitAsset> Fitted;
@@ -190,6 +204,8 @@ bool FOdysseyCharacterAssembly::SetClothing(const TArray<FOdysseyWearable>& Item
             auto* LeaderMesh=Cast<USkeletalMesh>(BodyLeft?BodyLeft->GetSkinnedAsset():Head->GetSkinnedAsset());
             Mesh->SetSkeleton(LeaderMesh->GetSkeleton());
             FAssetCompilingManager::Get().FinishAllCompilation();
+            if(FittedClothing.Num()>=8)FittedClothing.Remove(FittedClothing.CreateConstIterator().Key());
+            FittedClothing.Add(Item.Asset,TStrongObjectPtr<USkeletalMesh>(Mesh));
         }
         if(Mesh)
         {
@@ -220,6 +236,7 @@ bool FOdysseyCharacterAssembly::SetClothing(const TArray<FOdysseyWearable>& Item
             InspectionMaterial(P->StaticRight);
         }
     }
+    SetBodyVisible(BodyVisible);
     Status=FString::Printf(TEXT("%d clothing / accessory items. Rigged clothing follows shared joints; cloth is previewed in its skinned pose."),Pieces.Num());return true;
 }
 void FOdysseyCharacterAssembly::Synchronize(int32 LeftLOD,int32 RightLOD)
@@ -245,8 +262,8 @@ void FOdysseyCharacterAssembly::Synchronize(int32 LeftLOD,int32 RightLOD)
 }
 FBox FOdysseyCharacterAssembly::Bounds(bool Right) const
 {
-    FBox Box=Head->Bounds.GetBox();if(BodyLeft)Box+=(Right?BodyRight:BodyLeft)->Bounds.GetBox();
-    for(const auto& P:Pieces){if(P->Left)Box+=(Right?P->Right:P->Left)->Bounds.GetBox();else if(P->StaticLeft)Box+=(Right?P->StaticRight:P->StaticLeft)->Bounds.GetBox();}
+    FBox Box=Head->Bounds.GetBox();if(IsBodyVisible())Box+=(Right?BodyRight:BodyLeft)->Bounds.GetBox();
+    for(const auto& P:Pieces){if(P->Left&&P->Left->IsVisible())Box+=(Right?P->Right:P->Left)->Bounds.GetBox();else if(P->StaticLeft&&P->StaticLeft->IsVisible())Box+=(Right?P->StaticRight:P->StaticLeft)->Bounds.GetBox();}
     return Box;
 }
 TArray<FString> FOdysseyCharacterAssembly::DiscoverClothing()
@@ -260,4 +277,28 @@ TArray<FString> FOdysseyCharacterAssembly::DiscoverClothing()
         if(Path.StartsWith(TEXT("/Game/"))||Path==TEXT("/MetaHumanCharacter/Optional/Clothing/WI_DefaultGarment.WI_DefaultGarment"))Paths.AddUnique(Path);
     }
     Paths.Sort();return Paths;
+}
+FText FOdysseyCharacterAssembly::ClothingLabel(const FString& Path)
+{
+    // The installed default is one combined outfit, not ten category-specific garments.
+    if(Path==TEXT("/MetaHumanCharacter/Optional/Clothing/WI_DefaultGarment.WI_DefaultGarment"))
+        return FText::FromString(TEXT("Default outfit (T-shirt + shorts)"));
+    FString Name=FPackageName::ObjectPathToObjectName(Path);
+    auto* Wardrobe=FindObject<UMetaHumanWardrobeItem>(nullptr,*Path);
+    if(!Wardrobe)
+    {
+        auto& Registry=FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
+        const auto Asset=Registry.GetAssetByObjectPath(FSoftObjectPath(Path));
+        if(Asset.AssetClassPath==UMetaHumanWardrobeItem::StaticClass()->GetClassPathName())Wardrobe=Cast<UMetaHumanWardrobeItem>(Asset.GetAsset());
+    }
+    if(Wardrobe)
+    {
+        const FString Display=Wardrobe->ThumbnailName.ToString().TrimStartAndEnd();
+        if(!Display.IsEmpty()&&!Display.Equals(Name,ESearchCase::IgnoreCase)&&!Display.Equals(TEXT("WI Garment"),ESearchCase::IgnoreCase))return FText::FromString(Display);
+        if(!Wardrobe->PrincipalAsset.IsNull())Name=Wardrobe->PrincipalAsset.ToSoftObjectPath().GetAssetName();
+    }
+    for(const TCHAR* Prefix:{TEXT("WI_"),TEXT("SK_"),TEXT("SM_"),TEXT("OA_"),TEXT("CA_")})if(Name.RemoveFromStart(Prefix))break;
+    if(Name.Equals(TEXT("Garment"),ESearchCase::IgnoreCase)||Name.Equals(TEXT("Mesh"),ESearchCase::IgnoreCase))
+        Name=FPackageName::GetShortName(FPackageName::GetLongPackagePath(Path))+TEXT(" / ")+Name;
+    return FText::FromString(FName::NameToDisplayString(Name.Replace(TEXT("_"),TEXT(" ")),false));
 }

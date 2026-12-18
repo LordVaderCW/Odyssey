@@ -1572,3 +1572,37 @@ through the same endpoint. No user recording/project was rewritten by this fix.
 - Body and skin pickers use supplied body thumbnails, 36px previews and 40px rows. All appearance fields round-trip through bounded JSON preferences; legacy files retain default behavior.
 - Native plugin build passed. Four Unreal automation tests passed (one with four existing missing factory garment reference warnings). Tests cover actual height change, independent skin materials, settings validation, neck alignment, speech, and fitted clothing.
 - Deployed matching plugin binaries to preview/import outputs, restored Grace with Lorenzo skin, S Updo hair and native garment, and visually checked the expanded Body models controls. Live preview: both views approximately 60 FPS, body/hair ready, neck joint mismatch 1.15e-13.
+
+## 2026-12-18 - SM6 preview settings and prepared body reuse
+
+- Dedicated preview host now targets DX12/SM6; BuildFacePreview preserves this setting and repeated setup is idempotent. Live renderer confirmed PCD3D_SM6.
+- Show body with head now toggles retained body and body-clothing visibility, preserving head, groom, speech and clothing components. Head accessories remain visible.
+- Native fitted head/body states are cached as MetaHuman Character assets under /Game/OdysseyPreview/BodyCache, keyed by source file revisions, body proportions, cache version and engine version. Existing custom mesh assets remain reusable in memory. Source assets are unchanged.
+- Build passed; four regression tests passed plus a fresh-process persistence test (existing factory garment reference warnings remain). Live four-toggle check retained character instance 68656, body/groom readiness and approximately 60 FPS. Current Grace/Lorenzo/S Updo/clothing and animation settings restored.
+
+## 2026-12-18 - Repeatable clothing controls and asset names
+
+- Clothing pickers now select only; Add chosen clothing explicitly equips the selection, disables for an equipped asset, and supports re-adding after removal without reselecting. Row revision checks and an edit guard prevent stale or reentrant callbacks from editing/removing another row after list changes. Failed edits retain the current outfit and report the error.
+- Clothing names use wardrobe ThumbnailName metadata, then the principal asset name, then a readable mesh name. Picker rows include source folders and path tooltips. The bundled combined outfit is labelled Default outfit (T-shirt + shorts), rather than suggesting every clothing category has a different WI Garment.
+- Keep up to eight native fitted garment meshes for the current body across removal/re-addition; invalidate on body changes.
+- Native plugin built and deployed to all four existing locations. CharacterAssembly, CharacterPartsSettings, AppearancePreferences, PresetSpeech, and WardrobeInteraction passed. The initial UI test selector was corrected for templated Slate type names and rerun successfully; four pre-existing factory outfit warnings remain in CharacterAssembly.
+- Live Bruce/Dominic preview completed three add/remove cycles with the same character instance (65462), returned to the original empty outfit, and resumed about 60 FPS. First outfit fit observed in 12.2 seconds, cached re-additions within the next one-second status update. Diagnostics: Build/Diagnostics/LipSync/WardrobeFix, with UI/Tests holding the final UI report.
+## 2026-12-18 - Preview clarity and mapped gaze axes
+
+- Both preview viewports now explicitly request 100% screen percentage and spatial FXAA (TemporalAA show flag disabled), with motion blur and depth of field disabled. These are viewport-local inspection settings; DX12/SM6 remains enabled for Nanite environments.
+- Corrected reference-relative facial retargeting to apply joint rotation deltas in parent space, matching Unreal AnimationRelative ordering. Translation offsets likewise retain parent axes with proportion scaling. Neutral character anatomy remains unchanged.
+- Added a non-commuting rotation regression and real four-direction gaze checks on Jorge, Ada and Bruce, including DNA-less custom copies. AppearancePreferences, CharacterAssembly, JointRetarget and PresetSpeech passed; CharacterAssembly retains four known missing factory garment warnings.
+- Neutral lighting comparison before deployment confirmed pores and surface detail were present under SM6. The prior Red Lantern setup had zero ambient light. Left temporary Manual lighting active for inspection; existing lighting presets are unchanged.
+- Build and four deployment hashes verified. Diagnostics: Build/Diagnostics/LipSync/PreviewClarity.
+2026-12-18 - Guided project workflow repair
+- Create animation now loads selected recording audio/curves and opens the Animation tab immediately. Missing scripts are reported before recognition; audio-first projects can recover by importing a script.
+- Add script remains available with recordings. Replacements preserve prior screenplay history, acoustic timings and authored curves; screenplay hashes refresh cached matches/subtitles using corrected recognition.
+- Guided workspaces use the selected/project root and carry the full-editor screenplay into initial setup. Titles use the workspace name; new projects detach old workspace state.
+- DOCX/text/Fountain imports use read-only shared handles and bounded snapshots, allowing Word to retain write access without modifying source bytes.
+- Validation: x86 regression suite, layout/project-title checks, shared-file import tests, and full Emperor recording acoustic pipeline. Evidence: Build/Diagnostics/LipSync/WorkspaceFix.
+- Results: 9,889 regression assertions; layout/root/title and .NET 4.0 compatibility checks passed. Fresh Emperor pipeline produced 236 acoustic phonemes, 60 FDS controls, and 9 followed dialogue matches. Restored-root preview loaded all 75 editor/FDS curves. Original nested workspace copies retained.
+
+2026-12-18 - Reuse running Unreal preview editor
+- Preview MetaHuman discovers interactive UnrealEditor processes for the exact selected .uproject, reuses their command-line/default stream endpoint, and requests the existing tab without reloading its character.
+- Stream writes bind their endpoint before dispatch; reconnects reject prior endpoints and old readiness sequences. New playback starts only after fresh new-stream acknowledgement.
+- 9,897 regression assertions plus native protocol/layout tests passed. Live reconnection retained Unreal PID 21916 and character instance 65488, one editor, unchanged appearance/scene, and new dialogue playback at 60 FPS. Evidence: Build/Diagnostics/LipSync/PreviewReuse.

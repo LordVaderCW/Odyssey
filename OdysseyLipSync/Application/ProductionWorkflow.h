@@ -21,6 +21,7 @@ namespace OdysseyLipSync { namespace Application {
         property String^ Format;
         property int Version;
         property String^ ScriptName;
+        property String^ Character;
         /// <summary>Preparation baked into generated speech curves, in seconds.</summary>
         property double AnticipationSeconds;
         property int FramesPerSecond;
@@ -35,6 +36,10 @@ namespace OdysseyLipSync { namespace Application {
         property String^ DirectoryPath;
         property ProductionManifest^ Manifest;
         void Save();
+        array<String^>^ Characters();
+        void SelectCharacter(String^ character);
+        void RequireCharacter();
+        bool AnimationCurrent(ProductionClip^ clip);
         void ImportScript(String^ source, CancellationToken cancellation);
         void AddAudio(array<String^>^ sources, CancellationToken cancellation);
         String^ ClipPath(ProductionClip^ clip, String^ file);
@@ -51,6 +56,8 @@ namespace OdysseyLipSync { namespace Application {
         static String^ Setting(String^ variable, String^ fallback);
         static String^ Hash(String^ path);
         void Validate();
+        String^ GenerationKey(ProductionClip^ clip);
+        void Backup(ProductionClip^ clip);
         void GenerateLegacy(ProductionClip^ clip, CancellationToken cancellation);
     };
 }}

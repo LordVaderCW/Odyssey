@@ -15,6 +15,7 @@ public:
     ~FOdysseyFaceDriver();
     bool Initialize(USkeletalMeshComponent* Target,FPreviewScene& Scene,bool AllowNativeDNA=true);
     void Update(const TMap<FName,float>& Controls);
+    static FTransform RetargetJoint(const FTransform& Current,const FTransform& Neutral,const FTransform& Reference);
     TSet<FName> Supported;
     bool Mapped=false;
     int32 MappedBones=0;
