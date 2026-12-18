@@ -255,88 +255,47 @@ bool FOdysseyFaceAppearance::SetSkin(const FString& Preset)
 }
 void FOdysseyFaceAppearance::DetachHair(FPreviewScene* Scene)
 {
-    if(Scene && Scene!=HairScene) return;
-    if(Hair && HairScene) { HairScene->RemoveComponent(Hair); Hair->DestroyComponent(); }
-    // A preset can be replaced while its binding builds or its old scene proxy is
-    // still queued. Retain the owned assets until both users have finished.
-    if(Binding.IsValid() && Binding->IsCompiling()) FAssetCompilingManager::Get().FinishCompilationForObjects({Binding.Get()});
-    FlushRenderingCommands();
-    Hair=nullptr; HairFace=nullptr; HairScene=nullptr; Binding.Reset(); Groom.Reset(); HairPending=false; HairBuildRequested=false;
+    if(Scene&&Scene!=HairScene)return;
+    for(auto& Groom:Grooms)Groom.Detach();HairScene=nullptr;GroomFace=nullptr;
 }
-bool FOdysseyFaceAppearance::SetHair(FPreviewScene& Scene,USkeletalMeshComponent* Face,const FString& BindingPath)
+bool FOdysseyFaceAppearance::SetHair(FPreviewScene& Scene,USkeletalMeshComponent* Face,const FString& Path)
 {
-    if(!Face || Updating) return false;
-    TGuardValue<bool> UpdateGuard(Updating,true);
-    if(BindingPath.IsEmpty()) { DetachHair(); HairPath.Empty(); return true; }
-    auto* Source=LoadObject<UGroomBindingAsset>(nullptr,*BindingPath);
-    if(!Source || !Source->GetGroom()) { Status=TEXT("The selected hair binding is unavailable."); return false; }
-    DetachHair(); Binding.Reset(DuplicateObject<UGroomBindingAsset>(Source,GetTransientPackage()));
-    Binding->ClearFlags(RF_Public|RF_Standalone);
-    Binding->SetTargetSkeletalMesh(Face->GetSkeletalMeshAsset());
-    HairScene=&Scene; HairFace=Face;
-    HairPending=true; HairStarted=FPlatformTime::Seconds(); HairPath=BindingPath;
-    Status=TEXT("Fitting native hair to the preview head locally."); return true;
+    if(!Grooms[0].Set(Scene,Face,Path,Status))return false;
+    HairScene=&Scene;GroomFace=Face;HairPath=Path;Details.Grooms[0].Asset=Path;Grooms[0].ApplyStyle(Details.Grooms[0]);return true;
 }
-bool FOdysseyFaceAppearance::HairReady() const
-{ return Hair && Binding.IsValid() && !Binding->IsCompiling() && Binding->IsValid() && Hair->SceneProxy; }
+void FOdysseyFaceAppearance::SyncGrooms(FPreviewScene& Scene,USkeletalMeshComponent* Face)
+{
+    if(Updating)return;TGuardValue<bool> Guard(Updating,true);HairScene=&Scene;GroomFace=Face;
+    Details.Grooms[0].Asset=HairPath;
+    for(int32 I=0;I<6;++I)
+    {
+        if(!Grooms[I].Set(Scene,Face,Details.Grooms[I].Asset,Status))Details.Grooms[I].Asset=Grooms[I].Path;
+        Grooms[I].ApplyStyle(Details.Grooms[I]);
+    }
+    HairPath=Details.Grooms[0].Asset;
+    UpdateGroomSections();
+}
+void FOdysseyFaceAppearance::UpdateGroomSections()
+{
+    if(!GroomFace||!Head.IsValid())return;
+    const bool ShowCards=!Grooms[2].Ready();
+    for(int32 I=0;I<Head->GetMaterials().Num();++I)if(Head->GetMaterials()[I].MaterialSlotName.ToString().Contains(TEXT("eyelash"),ESearchCase::IgnoreCase))
+        for(int32 LOD=0;LOD<Head->GetLODNum();++LOD)if(GroomFace->IsMaterialSectionShown(I,LOD)!=ShowCards)GroomFace->ShowMaterialSection(I,INDEX_NONE,ShowCards,LOD);
+}
+bool FOdysseyFaceAppearance::HairReady() const{return Grooms[0].Ready();}
+bool FOdysseyFaceAppearance::GroomsReady() const
+{for(const auto& Groom:Grooms)if(!Groom.Path.IsEmpty()&&!Groom.Ready())return false;return true;}
+int32 FOdysseyFaceAppearance::GroomCount() const
+{int32 Count=0;for(const auto& Groom:Grooms)if(Groom.Component)++Count;return Count;}
 void FOdysseyFaceAppearance::Tick(float DeltaSeconds)
 {
-    // Native asset builders pump Slate to paint their progress dialogs. That can
-    // re-enter this widget's tick while PostLoad/Build still owns incomplete
-    // resources. Never create a groom component from those partial results.
-    if(Updating) return;
-    TGuardValue<bool> UpdateGuard(Updating,true);
-    if(Registered && !TemplateHead && Character->HasFaceDNA() && !Rigging() && !HasRig()) RefreshHead();
-    if(HairScene) HairScene->GetWorld()->Tick(LEVELTICK_ViewportsOnly,FMath::Clamp(DeltaSeconds,0.f,.1f));
-    if(HairPending && Binding.IsValid() && !HairBuildRequested && Binding->GetGroom()->IsValid()
-        && !Binding->GetTargetSkeletalMesh()->IsCompiling()
-        && (!Binding->GetSourceSkeletalMesh() || !Binding->GetSourceSkeletalMesh()->IsCompiling()))
-    {
-        HairBuildRequested=true;
-        // Match UE 5.6 MetaHumanGroomEditorPipeline's production assembly path:
-        // transfer the rest groom from its legacy source head into this head,
-        // then bind the fitted groom without applying that transfer a second time.
-        // Never deform cards/meshes owned by the installed source groom.
-        UGroomAsset* SourceGroom=Binding->GetGroom();
-        for(const auto& Group:SourceGroom->GetHairGroupsInterpolation())
-            if(Group.DecimationSettings.VertexDecimation!=1.f || Group.DecimationSettings.CurveDecimation!=1.f)
-            { Status=TEXT("This groom needs its original, undecimated source to fit the head."); HairPending=false; return; }
-        // IsValid marks initialization on the game thread; the source's render
-        // commands may still be pending. Finish those before duplicating its data.
-        FlushRenderingCommands();
-        Groom.Reset(DuplicateObject<UGroomAsset>(SourceGroom,GetTransientPackage()));
-        Groom->ClearFlags(RF_Public|RF_Standalone);
-        Groom->PostLoad();
-        // RBF fitting replaces the duplicate's bulk data. Do not let its initial
-        // render-resource upload overlap that replacement in an active viewport.
-        FlushRenderingCommands();
-        for(auto& Cards:Groom->GetHairGroupsCards()) if(Cards.ImportedMesh)
-        { Cards.ImportedMesh=DuplicateObject<UStaticMesh>(Cards.ImportedMesh,GetTransientPackage()); Cards.ImportedMesh->ClearFlags(RF_Public|RF_Standalone); }
-        for(auto& Mesh:Groom->GetHairGroupsMeshes()) if(Mesh.ImportedMesh)
-        { Mesh.ImportedMesh=DuplicateObject<UStaticMesh>(Mesh.ImportedMesh,GetTransientPackage()); Mesh.ImportedMesh->ClearFlags(RF_Public|RF_Standalone); }
-        FGroomRBFDeformer().GetRBFDeformedGroomAsset(SourceGroom,Binding.Get(),nullptr,0.f,Groom.Get());
-        FPropertyChangedEvent CardsChanged(UGroomAsset::StaticClass()->FindPropertyByName(UGroomAsset::GetHairGroupsCardsMemberName()));
-        Groom->PostEditChangeProperty(CardsChanged);
-        FlushRenderingCommands();
-        Binding->SetGroom(Groom.Get());
-        Binding->SetSourceSkeletalMesh(nullptr);
-        Binding->Build();
-        UE_LOG(LogTemp,Display,TEXT("Odyssey fitted groom %s to %s using native MetaHuman RBF assembly."),*HairPath,*GetPathNameSafe(Binding->GetTargetSkeletalMesh()));
-    }
-    if(HairPending && FPlatformTime::Seconds()-HairStarted>10 && !HairBuildRequested)
-        Status=FString::Printf(TEXT("Waiting for native groom resources (%d groups)."),Binding->GetGroom()->GetNumHairGroups());
-    if(HairPending && HairBuildRequested && Binding.IsValid() && !Binding->IsCompiling())
-    {
-        if(!Hair && Binding->IsValid())
-        {
-            Hair=NewObject<UGroomComponent>(); Hair->SetupAttachment(HairFace);
-            Hair->SetForcedLOD(0); Hair->SimulationSettings.bOverrideSettings=true; Hair->SetEnableSimulation(false);
-            Hair->SetGroomAsset(Groom.Get(),Binding.Get(),false);
-            HairScene->AddComponent(Hair,FTransform::Identity);
-        }
-        if(HairReady()) { Status=TEXT("Hair ready. Native groom follows the preview head."); HairPending=false; }
-        else if(!Binding->IsValid()) { Status=TEXT("Hair binding failed. Select another compatible groom."); HairPending=false; }
-    }
+    if(Updating)return;TGuardValue<bool> Guard(Updating,true);
+    if(Registered&&!TemplateHead&&Character->HasFaceDNA()&&!Rigging()&&!HasRig())RefreshHead();
+    // One scene tick for every groom, including when there is no scalp hair.
+    bool AnyGroom=false;for(const auto& Groom:Grooms)AnyGroom|=!Groom.Path.IsEmpty();
+    if(HairScene&&AnyGroom)HairScene->GetWorld()->Tick(LEVELTICK_ViewportsOnly,FMath::Clamp(DeltaSeconds,0.f,.1f));
+    for(auto& Groom:Grooms)Groom.Tick(Status);
+    UpdateGroomSections();
 }
 void FOdysseyFaceAppearance::ApplyDimensions(USkeletalMeshComponent* Face,const FVector& Pivot) const
 {
@@ -368,6 +327,8 @@ bool FOdysseyFaceAppearance::ApplyJson(const FString& Json)
     for(int32 I=0;I<3;++I)if(Root->HasField(Axes[I]))
         if(!Root->TryGetNumberField(Axes[I],Scale[I]) || !FMath::IsFinite(Scale[I]) || Scale[I]<.75 || Scale[I]>1.25)return false;
     auto NextParts=Parts;if(!NextParts.Read(*Root))return false;
+    auto NextDetails=Details;if(!NextDetails.Read(*Root))return false;
+    if(Root->HasField(TEXT("Hair")))NextDetails.Grooms[0].Asset=NewHair;else NewHair=NextDetails.Grooms[0].Asset;
     bool NextBlinks=DefaultBlinks;if(Root->HasField(TEXT("DefaultBlinks"))&&(!Root->HasTypedField<EJson::Boolean>(TEXT("DefaultBlinks"))||!Root->TryGetBoolField(TEXT("DefaultBlinks"),NextBlinks)))return false;
     auto Scalars=MaterialScalars;auto Colors=MaterialColors;
     for(bool Color:{false,true})
@@ -390,7 +351,7 @@ bool FOdysseyFaceAppearance::ApplyJson(const FString& Json)
             else {double Value=0;if(!Pair.Value->TryGetNumber(Value)||!FMath::IsFinite(Value)||Value<Parameter->Min||Value>Parameter->Max)return false;Scalars.Add(*Pair.Key,Value);}
         }
     }
-    HeadPath=NewHead;HairPath=NewHair;SkinPath=NewSkin;Dimensions=Scale;Parts=MoveTemp(NextParts);DefaultBlinks=NextBlinks;MaterialScalars=MoveTemp(Scalars);MaterialColors=MoveTemp(Colors);return true;
+    Details=MoveTemp(NextDetails);HeadPath=NewHead;HairPath=NewHair;SkinPath=NewSkin;Dimensions=Scale;Parts=MoveTemp(NextParts);DefaultBlinks=NextBlinks;MaterialScalars=MoveTemp(Scalars);MaterialColors=MoveTemp(Colors);return true;
 }
 FString FOdysseyFaceAppearance::ToJson() const
 {
@@ -398,7 +359,7 @@ FString FOdysseyFaceAppearance::ToJson() const
     Root->SetBoolField(TEXT("DefaultBlinks"),DefaultBlinks);
     Root->SetStringField(TEXT("Head"),HeadPath);Root->SetStringField(TEXT("Hair"),HairPath);Root->SetStringField(TEXT("Skin"),SkinPath);
     Root->SetNumberField(TEXT("Width"),Dimensions.X);Root->SetNumberField(TEXT("Depth"),Dimensions.Y);Root->SetNumberField(TEXT("Height"),Dimensions.Z);
-    Parts.Write(*Root);
+    Parts.Write(*Root);auto SavedDetails=Details;SavedDetails.Grooms[0].Asset=HairPath;SavedDetails.Write(*Root);
     auto Scalars=MakeShared<FJsonObject>();auto Colors=MakeShared<FJsonObject>();
     for(const auto& Parameter:MaterialParameters())
     {

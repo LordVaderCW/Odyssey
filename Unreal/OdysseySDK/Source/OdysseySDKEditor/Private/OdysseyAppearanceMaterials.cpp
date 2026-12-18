@@ -73,6 +73,7 @@ FLinearColor FOdysseyFaceAppearance::MaterialColor(const FOdysseyAppearanceParam
 }
 void FOdysseyFaceAppearance::ApplyMaterialOverrides()
 {
+    SkinDetails.Restore(Head.Get());
     for(auto It=MaterialDefaults.CreateIterator();It;++It)if(!It.Key().IsValid())It.RemoveCurrent();
     for(auto* Mesh:{Head.Get(),Body.Get()})if(Mesh)for(auto& Slot:Mesh->GetMaterials())
     {
@@ -103,6 +104,7 @@ void FOdysseyFaceAppearance::ApplyMaterialOverrides()
             else if(const auto* Override=MaterialScalars.Find(Parameter.Name))Material->SetScalarParameterValue(Name,*Override);
         }
     }
+    SkinDetails.Apply(Head.Get(),Details,Status);
 }
 void FOdysseyFaceAppearance::ResetMaterialOverrides(bool Skin)
 {

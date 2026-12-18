@@ -703,3 +703,13 @@ light can conceal skin detail. Manual lighting is useful for checking that detai
 Mapped preset/custom facial joints use parent-space reference-relative rotations,
 matching Unreal's AnimationRelative convention and preserving gaze axes when
 the target's neutral eye orientation differs from the template.
+
+### Facial grooms and face details
+
+Character Presets includes collapsible Facial grooms and Scars / tattoos sections. Each groom category has its own collapsible controls: eyebrows, eyelashes, beards, mustaches and facial hair / peach fuzz. Installed choices have 36 px supplied thumbnails in 40 px rows. Custom assets use Unreal's groom binding picker. Bindings need their source head for fitting, or an identical target face. Each slot can be cleared independently. Scalp hair selection stays in Face models / head / hair / skin; its colour controls are in Facial grooms.
+
+Enable Custom colour for independent dye, melanin, redness and roughness controls. Disable it to restore that groom's authored materials. Colour controls target native MetaHuman groom material parameters; custom groom shaders must expose those parameters. All grooms are fitted to private copies and follow the preview face animation. Native eyelash cards are hidden only once a replacement eyelash groom is ready, and return when it is cleared.
+
+Scars and Tattoos each accept an imported Texture2D mask using the selected face's UV layout: white marks the detail, black leaves skin unchanged (sRGB off / Masks compression recommended). Each has independent colour, strength and roughness. They are surface appearance layers, not geometry sculpting or displacement. There are no bundled scar or tattoo designs in the installed MetaHuman assets. Texture masks can contain multiple marks. Face details affect head/skin material slots only, preserve the source shader hierarchy, and deform with the face. Clear both masks to restore the original skin materials. These are preview settings and do not alter source assets or animation exports.
+
+Save appearance stores all slots, masks and colour controls with the existing appearance preferences; settings also survive face preset changes. Legacy appearance JSON remains supported. The optional FacialGrooms and SkinDetails JSON objects expose the same settings to preview sidecar commands.

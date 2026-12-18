@@ -4,6 +4,7 @@
 #include "UObject/WeakObjectPtr.h"
 #include "UObject/StrongObjectPtr.h"
 #include "OdysseyCharacterAssembly.h"
+#include "OdysseyFaceDetails.h"
 class UMetaHumanCharacter;
 class USkeletalMesh;
 class USkeletalMeshComponent;
@@ -32,6 +33,11 @@ class FOdysseyFaceAppearance
 public:
     FString HeadPath, HairPath, SkinPath, Status;
     bool DefaultBlinks=true;
+    FOdysseyFaceDetails Details;
+    FOdysseySkinDetails SkinDetails;
+    void SyncGrooms(FPreviewScene& Scene,USkeletalMeshComponent* Face);
+    bool GroomsReady() const;
+    int32 GroomCount() const;
     FVector Dimensions=FVector::OneVector;
     TStrongObjectPtr<UMetaHumanCharacter> Character;
     TStrongObjectPtr<USkeletalMesh> Head;
@@ -72,13 +78,11 @@ public:
     bool ApplyJson(const FString& Json);
     FString ToJson() const;
 private:
-    bool Registered=false,TemplateHead=false,HairPending=false,HairBuildRequested=false,Updating=false,BodyFromCharacter=false;
-    double HairStarted=0;
+    bool Registered=false,TemplateHead=false,Updating=false,BodyFromCharacter=false;
     FPreviewScene* HairScene=nullptr;
-    USkeletalMeshComponent* HairFace=nullptr;
-    UGroomComponent* Hair=nullptr;
-    TStrongObjectPtr<UGroomBindingAsset> Binding;
-    TStrongObjectPtr<UGroomAsset> Groom;
+    USkeletalMeshComponent* GroomFace=nullptr;
+    void UpdateGroomSections();
+    FOdysseyPreviewGroom Grooms[6];
     TStrongObjectPtr<USkeletalMesh> FittingBody;
     TStrongObjectPtr<UMetaHumanCharacter> BodySkinCharacter;
     TMap<TWeakObjectPtr<UMaterialInstanceDynamic>,FOdysseyAppearanceDefaults> MaterialDefaults;

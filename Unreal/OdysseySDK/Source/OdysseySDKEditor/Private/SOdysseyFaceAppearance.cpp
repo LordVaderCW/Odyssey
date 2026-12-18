@@ -73,10 +73,10 @@ TSharedPtr<FDeferredCleanupSlateBrush> SOdysseyFaceAppearance::LoadThumbnail(con
     // Supplied textures and package thumbnails only: never assemble a character or groom.
     UTexture2D* Texture=nullptr;
     if(Path.IsEmpty())Texture=LoadObject<UTexture2D>(nullptr,TEXT("/MetaHumanCharacter/Optional/Grooms/Thumbnails/Hair/None_HairThumb.None_HairThumb"));
-    else if(Path.Contains(TEXT("/Bindings/Hair/")))
+    else if(Path.Contains(TEXT("/Grooms/Bindings/")))
     {
         const FString Name=TEXT("WI_")+FPackageName::ObjectPathToObjectName(Path).Replace(TEXT("_Binding"),TEXT(""));
-        const FString Asset=TEXT("/MetaHumanCharacter/Optional/Grooms/Bindings/Hair/")+Name+TEXT(".")+Name;
+        const FString Asset=FPackageName::GetLongPackagePath(Path)+TEXT("/")+Name+TEXT(".")+Name;
         if(auto* Item=LoadObject<UMetaHumanWardrobeItem>(nullptr,*Asset))Texture=Item->ThumbnailImage.LoadSynchronous();
     }
     else if(Path.Contains(TEXT("/Presets/")))

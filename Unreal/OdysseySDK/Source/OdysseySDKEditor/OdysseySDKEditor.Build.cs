@@ -18,7 +18,7 @@ public class OdysseySDKEditor : ModuleRules
         PrivateDependencyModuleNames.AddRange(new[] {
             "Core", "CoreUObject", "Engine", "OdysseySDK", "Slate", "SlateCore",
             "UnrealEd", "ToolMenus", "AssetTools", "Settings", "Projects", "DesktopPlatform",
-            "ContentBrowser", "ContentBrowserData", "Json", "InputCore", "AssetRegistry", "InterchangeCore", "InterchangeEngine", "InterchangePipelines", "RigLogicModule", "ControlRig", "MetaHumanCharacter", "MetaHumanCharacterEditor", "MetaHumanCharacterPalette", "ImageCore", "HairStrandsCore", "AppFramework", "RenderCore", "RHI", "ChaosClothAssetEngine", "ChaosOutfitAssetEngine", "DataflowEngine"
+            "ContentBrowser", "ContentBrowserData", "PropertyEditor", "Json", "InputCore", "AssetRegistry", "InterchangeCore", "InterchangeEngine", "InterchangePipelines", "RigLogicModule", "ControlRig", "MetaHumanCharacter", "MetaHumanCharacterEditor", "MetaHumanCharacterPalette", "ImageCore", "HairStrandsCore", "AppFramework", "RenderCore", "RHI", "ChaosClothAssetEngine", "ChaosOutfitAssetEngine", "DataflowEngine"
         });
     }
 }

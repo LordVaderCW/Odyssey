@@ -2,6 +2,7 @@
 #include "OdysseyFacePreview.h"
 #include "OdysseyFaceAppearance.h"
 #include "SOdysseyFaceAppearance.h"
+#include "SOdysseyFaceDetails.h"
 #include "SOdysseyCharacterWardrobe.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Widgets/Input/SComboBox.h"
@@ -94,7 +95,7 @@ namespace
             ShadedFace->SetLeaderPoseComponent(Face,false,false);Scene.AddComponent(ShadedFace,FTransform::Identity);
             Face->SetVisibility(false,false);Face->SetCastShadow(false);
             Face->RecalcRequiredBones(0);Apply({});
-            if(!Appearance->HairPath.IsEmpty())Appearance->SetHair(Scene,ShadedFace,Appearance->HairPath);
+            Appearance->SyncGrooms(Scene,ShadedFace);
             SpeechCamera.Initialize(Face); Status=Appearance->Status;
         }
         ~FFaceScene() { Appearance->DetachHair(&Scene);Driver.Reset(); if(ShadedFace){ShadedFace->SetLeaderPoseComponent(nullptr);Scene.RemoveComponent(ShadedFace);} if (Face) Scene.RemoveComponent(Face); }
@@ -472,7 +473,7 @@ namespace
             if(!Model->Face)return;
             auto Appearance=Model->Appearance;
             Appearance->ApplyDimensions(Model->Face,Model->DimensionPivot);
-            if(AppliedHair!=Appearance->HairPath && Appearance->SetHair(Model->Scene,Model->ShadedFace,Appearance->HairPath))AppliedHair=Appearance->HairPath;
+            Appearance->SyncGrooms(Model->Scene,Model->ShadedFace);AppliedHair=Appearance->HairPath;
             Model->Face->MarkRenderStateDirty();if(Model->ShadedFace)Model->ShadedFace->MarkRenderStateDirty();Model->SpeechCamera.Initialize(Model->Face);
             Model->SyncShaded();Inspector->Synchronize(Model->Face);Shaded->Invalidate();Wire->Invalidate();
             if(CharacterAssembly)CharacterAssembly->Synchronize(Settings.ShadedLOD,Inspector->Settings.LOD);
@@ -576,6 +577,8 @@ namespace
                     +SVerticalBox::Slot().AutoHeight()[SidebarGroup(TEXT("Face models / head / hair / skin"),AppearanceControls(),true)]
                     +SVerticalBox::Slot().AutoHeight()[SidebarGroup(TEXT("Eyes"),SOdysseyFaceAppearance::MaterialControls(Model->Appearance.ToSharedRef(),false,FSimpleDelegate::CreateSP(this,&SDualFacePreview::ApplyAppearance),FSimpleDelegate::CreateLambda([this]{SaveScene();})))]
                     +SVerticalBox::Slot().AutoHeight()[SidebarGroup(TEXT("Skin appearance"),SOdysseyFaceAppearance::MaterialControls(Model->Appearance.ToSharedRef(),true,FSimpleDelegate::CreateSP(this,&SDualFacePreview::ApplyAppearance),FSimpleDelegate::CreateLambda([this]{SaveScene();})))]
+                    +SVerticalBox::Slot().AutoHeight()[SidebarGroup(TEXT("Facial grooms"),SNew(SOdysseyFaceDetails,Model->Appearance.ToSharedRef(),false,FSimpleDelegate::CreateSP(this,&SDualFacePreview::ApplyAppearance),FSimpleDelegate::CreateLambda([this]{SaveScene();})))]
+                    +SVerticalBox::Slot().AutoHeight()[SidebarGroup(TEXT("Scars / tattoos"),SNew(SOdysseyFaceDetails,Model->Appearance.ToSharedRef(),true,FSimpleDelegate::CreateSP(this,&SDualFacePreview::ApplyAppearance),FSimpleDelegate::CreateLambda([this]{SaveScene();})))]
                     +SVerticalBox::Slot().AutoHeight()[SidebarGroup(TEXT("Body models"),WardrobeWidget->BodyControls())]
                     +SVerticalBox::Slot().AutoHeight()[SidebarGroup(TEXT("Clothing"),WardrobeWidget.ToSharedRef())],
                 SNew(SVerticalBox)
@@ -745,7 +748,7 @@ namespace
                     }
                     if(!ApplyParts(Candidate.Parts))return;
                     if(Candidate.SkinPath!=Model->Appearance->SkinPath)Model->Appearance->SetSkin(Candidate.SkinPath);
-                    Model->Appearance->DefaultBlinks=Candidate.DefaultBlinks;Model->Appearance->MaterialScalars=Candidate.MaterialScalars;Model->Appearance->MaterialColors=Candidate.MaterialColors;Model->Appearance->ApplyMaterialOverrides();
+                    Model->Appearance->Details=Candidate.Details;Model->Appearance->DefaultBlinks=Candidate.DefaultBlinks;Model->Appearance->MaterialScalars=Candidate.MaterialScalars;Model->Appearance->MaterialColors=Candidate.MaterialColors;Model->Appearance->ApplyMaterialOverrides();
                     Model->Appearance->Dimensions=Candidate.Dimensions;Model->Appearance->HairPath=Candidate.HairPath;ApplyAppearance();
                 }
                 else Model->Appearance->Status=TEXT("Invalid appearance settings; preview unchanged.");
@@ -869,7 +872,7 @@ namespace
                 Reply->SetStringField(TEXT("Subtitle"),Subtitle); Reply->SetBoolField(TEXT("ShowSubtitles"),ShowSubtitles);
                 Reply->SetBoolField(TEXT("BodyEnabled"),CharacterAssembly->IsBodyVisible());Reply->SetBoolField(TEXT("BodyPrepared"),CharacterAssembly->Body()!=nullptr);Reply->SetStringField(TEXT("BodyCache"),Model->Appearance->BodyCachePath);Reply->SetBoolField(TEXT("BodyCacheHit"),Model->Appearance->BodyCacheHit);Reply->SetStringField(TEXT("BodyCacheStatus"),Model->Appearance->BodyCacheStatus);Reply->SetNumberField(TEXT("CharacterInstance"),Model->Face->GetUniqueID());Reply->SetNumberField(TEXT("ClothingCount"),CharacterAssembly->ClothingCount());Reply->SetStringField(TEXT("AssemblyStatus"),CharacterAssembly->Status);
                 if(CharacterAssembly->Body())Reply->SetNumberField(TEXT("NeckJointError"),FVector::Distance(CharacterAssembly->Body()->GetBoneLocation(TEXT("neck_01")),Model->Face->GetBoneLocation(TEXT("neck_01"))));
-                Reply->SetStringField(TEXT("Mesh"),Model->AssetPath); Reply->SetBoolField(TEXT("Rigged"),Model->Rigged); Reply->SetBoolField(TEXT("HairReady"),Model->Appearance->HairReady()); Reply->SetBoolField(TEXT("ReadyForPlayback"),Model->SpeechReady && (Model->Appearance->HairPath.IsEmpty() || Model->Appearance->HairReady())); Reply->SetBoolField(TEXT("MappedSpeech"),Model->Driver->Mapped); Reply->SetNumberField(TEXT("MappedBones"),Model->Driver->MappedBones); Reply->SetStringField(TEXT("SpeechDriver"),Model->Driver->Status); Reply->SetStringField(TEXT("Appearance"),Model->Appearance->ToJson()); Reply->SetStringField(TEXT("AppearanceStatus"),Model->Appearance->Status); Reply->SetNumberField(TEXT("Bones"),Model->Face ? Model->Face->GetNumBones() : 0);
+                Reply->SetStringField(TEXT("Mesh"),Model->AssetPath); Reply->SetBoolField(TEXT("Rigged"),Model->Rigged); Reply->SetBoolField(TEXT("HairReady"),Model->Appearance->HairReady()); Reply->SetBoolField(TEXT("GroomsReady"),Model->Appearance->GroomsReady()); Reply->SetNumberField(TEXT("GroomCount"),Model->Appearance->GroomCount()); Reply->SetBoolField(TEXT("ReadyForPlayback"),Model->SpeechReady && (Model->Appearance->HairPath.IsEmpty() || Model->Appearance->HairReady())); Reply->SetBoolField(TEXT("MappedSpeech"),Model->Driver->Mapped); Reply->SetNumberField(TEXT("MappedBones"),Model->Driver->MappedBones); Reply->SetStringField(TEXT("SpeechDriver"),Model->Driver->Status); Reply->SetStringField(TEXT("Appearance"),Model->Appearance->ToJson()); Reply->SetStringField(TEXT("AppearanceStatus"),Model->Appearance->Status); Reply->SetNumberField(TEXT("Bones"),Model->Face ? Model->Face->GetNumBones() : 0);
                 Reply->SetStringField(TEXT("SceneSettings"),Settings.ToJson());Reply->SetStringField(TEXT("LightingPreset"),SelectedLighting);Reply->SetStringField(TEXT("LightingStatus"),SceneStatus);Reply->SetStringField(TEXT("KeyLight"),Environment.KeyDescription());Reply->SetNumberField(TEXT("ActualKeyIntensity"),Environment.KeyIntensity());
                 Reply->SetBoolField(TEXT("AmbientSourceReady"),Model->Scene.SkyLight&&Model->Scene.SkyLight->Cubemap!=nullptr);
                 Reply->SetNumberField(TEXT("SpeechProtection"),PoseLibrary->SpeechProtection);Reply->SetBoolField(TEXT("ProtectSpeech"),PoseLibrary->ProtectSpeech);
