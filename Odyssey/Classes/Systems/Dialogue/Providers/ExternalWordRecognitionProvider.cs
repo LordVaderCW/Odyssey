@@ -88,8 +88,11 @@ namespace Odyssey.Classes.Systems.Dialogue.Providers
             }
             finally
             {
+                // Temporary scanner/worker handles must not replace the recognition result or cancellation.
                 // Delete only the unique job directory this invocation created.
-                if (Directory.Exists(directory)) Directory.Delete(directory, true);
+                try { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
             }
         }
 
