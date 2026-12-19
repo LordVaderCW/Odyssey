@@ -1,4 +1,13 @@
 <Project>
+  <!-- Release outputs are distributable: retain runtime/configuration files and
+       SDK documentation, but do not generate or copy debugging symbols. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugSymbols>false</DebugSymbols>
+    <DebugType>none</DebugType>
+    <CopyOutputSymbolsToOutputDirectory>false</CopyOutputSymbolsToOutputDirectory>
+    <CopyDebugSymbolFilesFromPackages>false</CopyDebugSymbolFilesFromPackages>
+    <AllowedReferenceRelatedFileExtensions>.xml;.pri;.dll.config;.exe.config</AllowedReferenceRelatedFileExtensions>
+  </PropertyGroup>
   <PropertyGroup>
     <OdysseyGameSourceDirectory Condition="'$(OdysseyGameSourceDirectory)' == ''">$(MSBuildThisFileDirectory)Game\</OdysseyGameSourceDirectory>
     <_OdysseyGameSourceDirectory>$([MSBuild]::EnsureTrailingSlash('$(OdysseyGameSourceDirectory)'))</_OdysseyGameSourceDirectory>
@@ -17,5 +26,16 @@
           DestinationFolder="$(TargetDir)Game\%(_OdysseyGameFile.RecursiveDir)"
           SkipUnchangedFiles="true" Retries="3" RetryDelayMilliseconds="100"
           Condition="'$(OdysseyOverwriteGameFiles)' == 'true' or !Exists('$(TargetDir)Game\%(_OdysseyGameFile.RecursiveDir)%(_OdysseyGameFile.Filename)%(_OdysseyGameFile.Extension)')" />
+  </Target>
+  <!-- Remove only this project's obsolete generated sidecars from older builds.
+       Never sweep subdirectories: Game and other authored content must survive. -->
+  <Target Name="RemoveOdysseyReleaseBuildArtifacts" AfterTargets="Build"
+          Condition="'$(Configuration)' == 'Release' and '$(DesignTimeBuild)' != 'true' and '$(IsCrossTargetingBuild)' != 'true' and '$(TargetDir)' != '' and '$(TargetName)' != ''">
+    <ItemGroup>
+      <_OdysseyReleaseBuildArtifact Include="$(TargetDir)$(TargetName).pdb;$(TargetPath).metagen;$(TargetDir)$(TargetName).vshost.exe;$(TargetDir)$(TargetName).vshost.exe.config;$(TargetDir)$(TargetName).vshost.exe.manifest;$(TargetDir)$(TargetName).vshost.pdb" />
+      <_OdysseyReleaseBuildArtifact Include="$(TargetDir)$(TargetName).ilk;$(TargetDir)$(TargetName).exp;$(TargetDir)$(TargetName).lib;$(TargetDir)$(TargetName).ipdb;$(TargetDir)$(TargetName).iobj"
+                                    Condition="'$(MSBuildProjectExtension)' == '.vcxproj' and '$(ConfigurationType)' == 'Application'" />
+    </ItemGroup>
+    <Delete Files="@(_OdysseyReleaseBuildArtifact)" />
   </Target>
 </Project>
