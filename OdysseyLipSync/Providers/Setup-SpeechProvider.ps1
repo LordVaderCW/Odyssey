@@ -1,12 +1,15 @@
 param([string]$Python='python', [string]$Destination='')
 $ErrorActionPreference='Stop'
-$repo=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
-if(!$Destination){$Destination=Join-Path $repo 'Build/Tools/LipSyncSpeech'}
+. (Join-Path $PSScriptRoot 'ProviderSetupPaths.ps1')
+$toolsDirectory=Get-OdysseyProviderToolsDirectory -ScriptDirectory $PSScriptRoot
+if(!$Destination){$Destination=Join-Path $toolsDirectory 'LipSyncSpeech'}
 $Destination=[IO.Path]::GetFullPath($Destination)
+$requirements=Join-Path $PSScriptRoot 'requirements.lock.txt'
+if(!(Test-Path -LiteralPath $requirements -PathType Leaf)){throw "Missing speech dependency lock file: $requirements. Keep the Powershell folder contents together."}
 & $Python -m venv $Destination
 if($LASTEXITCODE -ne 0){throw 'Python 3.9+ with venv is required (validated with Python 3.13 x64).'}
 $runtime=Join-Path $Destination 'Scripts/python.exe'
-& $runtime -m pip install -r (Join-Path $PSScriptRoot 'requirements.lock.txt')
+& $runtime -m pip install -r $requirements
 if($LASTEXITCODE -ne 0){throw 'Speech worker dependency installation failed.'}
 $model=Join-Path $Destination 'models/small.en'
 # Download model weights only. The application later loads these local files with networking disabled.

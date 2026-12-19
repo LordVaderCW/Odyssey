@@ -1,9 +1,12 @@
 param([string]$Destination='')
 $ErrorActionPreference='Stop'
-$repo=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
-if(!$Destination){$Destination=Join-Path $repo 'Build/Tools/LipSyncAlignment'}
+. (Join-Path $PSScriptRoot 'ProviderSetupPaths.ps1')
+$toolsDirectory=Get-OdysseyProviderToolsDirectory -ScriptDirectory $PSScriptRoot
+if(!$Destination){$Destination=Join-Path $toolsDirectory 'LipSyncAlignment'}
 $Destination=[IO.Path]::GetFullPath($Destination)
-$bootstrap=Join-Path $repo 'Build/Tools/MfaBootstrap'
+$requirements=Join-Path $PSScriptRoot 'alignment-win64.lock.txt'
+if(!(Test-Path -LiteralPath $requirements -PathType Leaf)){throw "Missing alignment dependency lock file: $requirements. Keep the Powershell folder contents together."}
+$bootstrap=Join-Path $toolsDirectory 'MfaBootstrap'
 New-Item -ItemType Directory -Force $bootstrap | Out-Null
 function Get-VerifiedFile([string]$Url,[string]$Path,[string]$Sha256){
     if(!(Test-Path -LiteralPath $Path)){Invoke-WebRequest -Uri $Url -OutFile $Path}
@@ -14,7 +17,7 @@ Get-VerifiedFile 'https://micro.mamba.pm/api/micromamba/win-64/2.10.0' $archive 
 & tar -xjf $archive -C $bootstrap Library/bin/micromamba.exe
 if($LASTEXITCODE -ne 0){throw 'Could not extract the isolated environment installer.'}
 $mamba=Join-Path $bootstrap 'Library/bin/micromamba.exe'
-& $mamba create -y -r (Join-Path $repo 'Build/Tools/MambaRoot') -p $Destination --file (Join-Path $PSScriptRoot 'alignment-win64.lock.txt')
+& $mamba create -y -r (Join-Path $toolsDirectory 'MambaRoot') -p $Destination --file $requirements
 if($LASTEXITCODE -ne 0){throw 'MFA environment installation failed.'}
 $models=Join-Path $Destination 'models'
 New-Item -ItemType Directory -Force $models | Out-Null

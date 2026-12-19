@@ -8,10 +8,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OdysseyDeveloperTerminal", 
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Odyssey Unreal Plugin", "Odyssey Unreal Plugin", "{EF6AE932-8CED-4D4E-81C3-ECF05344D152}"
 	ProjectSection(SolutionItems) = preProject
+		Unreal\BuildPlugin.ps1 = Unreal\BuildPlugin.ps1
 		Unreal\OdysseySDK\Config\FilterPlugin.ini = Unreal\OdysseySDK\Config\FilterPlugin.ini
 		Unreal\OdysseySDK\OdysseySDK.uplugin = Unreal\OdysseySDK\OdysseySDK.uplugin
 		Unreal\OdysseySDK\README.md = Unreal\OdysseySDK\README.md
-		Unreal\BuildPlugin.ps1 = Unreal\BuildPlugin.ps1
 		Unreal\TestPlugin.ps1 = Unreal\TestPlugin.ps1
 	EndProjectSection
 EndProject
@@ -203,6 +203,17 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Resources", "Resources", "{
 		Unreal\OdysseySDK\Resources\Branding\OdysseyIconLogo.png = Unreal\OdysseySDK\Resources\Branding\OdysseyIconLogo.png
 		Unreal\OdysseySDK\Resources\Branding\OdysseyLipSyncLogo.png = Unreal\OdysseySDK\Resources\Branding\OdysseyLipSyncLogo.png
 		Unreal\OdysseySDK\Resources\Branding\OdysseySDKLogo.png = Unreal\OdysseySDK\Resources\Branding\OdysseySDKLogo.png
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Powershell", "Powershell", "{0DB8BFF5-C239-4381-9AE4-C09813E02C30}"
+	ProjectSection(SolutionItems) = preProject
+		OdysseyLipSync\Providers\Setup-SpeechProvider.ps1 = OdysseyLipSync\Providers\Setup-SpeechProvider.ps1
+		OdysseyLipSync\Providers\Setup-AlignmentProvider.ps1 = OdysseyLipSync\Providers\Setup-AlignmentProvider.ps1
+		OdysseyLipSync\Providers\ProviderSetupPaths.ps1 = OdysseyLipSync\Providers\ProviderSetupPaths.ps1
+		OdysseyLipSync\Providers\requirements.lock.txt = OdysseyLipSync\Providers\requirements.lock.txt
+		OdysseyLipSync\Providers\alignment-win64.lock.txt = OdysseyLipSync\Providers\alignment-win64.lock.txt
+		OdysseyLipSync\Providers\DEPENDENCIES.md = OdysseyLipSync\Providers\DEPENDENCIES.md
+		OdysseyLipSync\Providers\SETUP.md = OdysseyLipSync\Providers\SETUP.md
 	EndProjectSection
 EndProject
 Global

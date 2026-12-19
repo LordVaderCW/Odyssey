@@ -49,6 +49,8 @@
     <ClCompile Include="Rendering\MouthWireTopology.cpp"><Filter>Rendering</Filter></ClCompile>
     <None Include="Providers\recognize_words.py"><Filter>Providers</Filter></None>
     <None Include="Providers\Setup-SpeechProvider.ps1"><Filter>Providers</Filter></None>
+    <None Include="Providers\ProviderSetupPaths.ps1"><Filter>Providers</Filter></None>
+    <None Include="Providers\SETUP.md"><Filter>Providers</Filter></None>
     <None Include="Providers\requirements.lock.txt"><Filter>Providers</Filter></None>
     <None Include="Providers\DEPENDENCIES.md"><Filter>Providers</Filter></None>
     <None Include="Tests\Fixtures\README.md"><Filter>Tests</Filter></None>

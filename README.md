@@ -135,6 +135,8 @@ For recognition, screenplay matching, and acoustic phoneme alignment, install th
 
 Setup downloads dependencies and model weights into isolated environments under `Build/Tools`. Runtime speech processing uses local files. The supplied setup supports English with US ARPABET alignment models. See [provider setup and timing details](OdysseyLipSync/Documentation/PRODUCTION_WORKFLOW.md#word-timing-versus-phoneme-timing).
 
+Release builds also include both installers and their dependency files in `Powershell/`. From an extracted desktop release, run `./Powershell/Setup-SpeechProvider.ps1` and `./Powershell/Setup-AlignmentProvider.ps1`. Keep that folder intact and see its `SETUP.md` for prerequisites and installation paths.
+
 ### 3. Prepare the native MetaHuman preview
 
 Install **Unreal Engine 5.6.1**, its required C++ toolchain, and the MetaHuman Character/RigLogic content and plugins. Replace the example engine path with your installation:
