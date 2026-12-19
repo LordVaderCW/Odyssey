@@ -15,7 +15,11 @@
     <Filter Include="Resource Files" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Version.h"><Filter>Header Files</Filter></ClInclude>
+  </ItemGroup>
+  <ItemGroup>
     <ClInclude Include="Application\DocumentSession.h"><Filter>Application</Filter></ClInclude>
+    <ClInclude Include="Application\ProjectLoader.h"><Filter>Application</Filter></ClInclude>
     <ClInclude Include="Application\RecentProjects.h"><Filter>Application</Filter></ClInclude>
     <ClInclude Include="Audio\NativeMp3Decoder.h"><Filter>Audio</Filter></ClInclude>
     <ClInclude Include="Interoperability\AudioImporter.h"><Filter>Interoperability</Filter></ClInclude>
@@ -33,8 +37,10 @@
     <ClInclude Include="Forms\UpperFaceEditorForm.h"><Filter>Forms</Filter></ClInclude>
     <ClInclude Include="Unreal\PreviewController.h"><Filter>Forms</Filter></ClInclude>
     <ClCompile Include="Unreal\PreviewController.cpp"><Filter>Forms</Filter></ClCompile>
-    <ClInclude Include="Unreal\FacePreviewBridge.h"><Filter>Interoperability</Filter></ClInclude><ClInclude Include="Unreal\FaceFeedback.h"><Filter>Interoperability</Filter></ClInclude><ClInclude Include="Controls\UnrealFeedbackControl.h"><Filter>Controls</Filter></ClInclude>
-    <ClCompile Include="Unreal\FacePreviewBridge.cpp"><Filter>Interoperability</Filter></ClCompile><ClCompile Include="Unreal\FaceFeedback.cpp"><Filter>Interoperability</Filter></ClCompile><ClCompile Include="Controls\UnrealFeedbackControl.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClInclude Include="Unreal\FacePreviewBridge.h"><Filter>Interoperability</Filter></ClInclude><ClInclude Include="Unreal\FaceFeedback.h"><Filter>Interoperability</Filter></ClInclude><ClInclude Include="Controls\FacialSetupControl.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="Controls\UnrealFeedbackControl.h"><Filter>Controls</Filter></ClInclude>
+    <ClCompile Include="Unreal\FacePreviewBridge.cpp"><Filter>Interoperability</Filter></ClCompile><ClCompile Include="Unreal\FaceFeedback.cpp"><Filter>Interoperability</Filter></ClCompile><ClCompile Include="Controls\FacialSetupControl.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="Controls\UnrealFeedbackControl.cpp"><Filter>Controls</Filter></ClCompile>
     <ClCompile Include="Forms\UpperFaceEditorForm.cpp"><Filter>Forms</Filter></ClCompile>
     <ClInclude Include="Rendering\MetaHumanSchematicPose.h"><Filter>Rendering</Filter></ClInclude>
     <ClInclude Include="Rendering\MouthWireTopology.h"><Filter>Rendering</Filter></ClInclude>
@@ -61,6 +67,7 @@
     <ClCompile Include="Forms\PhonemeEditorForm.cpp"><Filter>Forms</Filter></ClCompile>
     <ClCompile Include="OdysseyLipSync.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="Application\DocumentSession.cpp"><Filter>Application</Filter></ClCompile>
+    <ClCompile Include="Application\ProjectLoader.cpp"><Filter>Application</Filter></ClCompile>
     <ClCompile Include="Controls\TimelineControl.cpp"><Filter>Controls</Filter></ClCompile>
     <ClCompile Include="Forms\AnimationGenerationForm.cpp" />
     <ClCompile Include="UI\OdysseyUI.cpp" />
@@ -68,8 +75,11 @@
     <ClCompile Include="Forms\ApplicationSettingsForm.cpp" /><ClCompile Include="Forms\MainForm.cpp"><Filter>Forms</Filter></ClCompile>
     <ClCompile Include="Forms\ScreenplayForm.cpp"><Filter>Forms</Filter></ClCompile>
     <ResourceCompile Include="OdysseyLipSync.rc"><Filter>Resource Files</Filter></ResourceCompile>
-    <Image Include="OdysseyLipSync.ico"><Filter>Resource Files</Filter></Image>
-    <Image Include="small.ico"><Filter>Resource Files</Filter></Image>
+    <Image Include="..\Odyssey\Resources\Branding\Odyssey.ico"><Filter>Resource Files</Filter></Image>
+    <Image Include="..\Odyssey\Resources\Branding\OdysseyIconLogo.png"><Filter>Resource Files</Filter></Image>
+    <Image Include="..\Odyssey\Resources\Branding\OdysseySDKLogo.png"><Filter>Resource Files</Filter></Image>
+    <Image Include="..\Odyssey\Resources\Branding\OdysseyLipSyncLogo.png"><Filter>Resource Files</Filter></Image>
+    <ClInclude Include="Forms\AboutForm.h"><Filter>Forms</Filter></ClInclude>
     <None Include="App.config"><Filter>Documentation</Filter></None>
     <None Include="README.md"><Filter>Documentation</Filter></None>
     <None Include="Documentation\RESOURCE_FORMATS.md"><Filter>Documentation</Filter></None>

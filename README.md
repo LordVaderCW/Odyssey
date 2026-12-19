@@ -2,6 +2,8 @@
 
 # Odyssey SDK
 
+![Odyssey SDK](Odyssey/Resources/Branding/OdysseySDKLogo.png)
+
 ### Your screenplay. Your audio. Your MetaHuman.
 
 **C# + C++ tools for local facial animation, Unreal Engine integration, and KotOR resource development.**

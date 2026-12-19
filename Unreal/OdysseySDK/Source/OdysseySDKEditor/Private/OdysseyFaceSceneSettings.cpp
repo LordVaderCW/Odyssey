@@ -1,5 +1,6 @@
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 #include "OdysseyFaceSceneSettings.h"
+#include "OdysseyCinematicCamera.h"
 #include "Serialization/JsonSerializer.h"
 namespace
 {
@@ -39,7 +40,7 @@ bool FOdysseyFaceSceneSettings::ApplyJson(const FString& Json)
         if(Pair.Key==TEXT("CameraPreset"))
         {
             FString Value;
-            if(!Pair.Value->TryGetString(Value)||(Value!=TEXT("Speech")&&Value!=TEXT("Full head")))return false;
+            if(!Pair.Value->TryGetString(Value)||(Value!=TEXT("Speech")&&Value!=TEXT("Full head")&&!OdysseyCinematicCamera::Find(Value)))return false;
             Next.CameraPreset=Value;continue;
         }
         bool Found=false;

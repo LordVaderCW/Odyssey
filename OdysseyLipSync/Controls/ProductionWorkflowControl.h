@@ -1,11 +1,13 @@
 #pragma once
 #include "../Application/ProductionWorkflow.h"
+#include "../Application/ProjectLoader.h"
 #include "TimelineControl.h"
 #include "ScreenplayReadingControl.h"
 #include "../UI/OdysseyDockManager.h"
 #include "AnimationGraphControl.h"
 #include "FacialPreviewControl.h"
 #include "UnrealFeedbackControl.h"
+#include "FacialSetupControl.h"
 using namespace System::ComponentModel;
 namespace OdysseyLipSync { namespace Controls {
     /// <summary>Guided production workspace; processing runs off the UI thread and playback shares DocumentSession.</summary>
@@ -23,7 +25,8 @@ namespace OdysseyLipSync { namespace Controls {
         void ExecuteCommand(String^ command);
         bool CanCommand(String^ command);
         void SetWorkspace(String^ name);
-        void UpdateFeedback(Unreal::FaceFeedback^ frame){feedback_->UpdateFeedback(frame);}
+        void RefreshTransport(bool busy,String^ operation);
+        void UpdateFeedback(Unreal::FaceFeedback^ frame){feedback_->UpdateFeedback(frame);face_->SetFeedback(frame);}
         void TogglePanel(String^ id);
         bool PanelVisible(String^ id){return dock_->IsPanelVisible(id);}
         property String^ WorkspaceLayout {String^ get(){return dock_->Preset;}}
@@ -40,10 +43,15 @@ namespace OdysseyLipSync { namespace Controls {
         /// <summary>Routes the Open action through the host's shared project loader.</summary>
         property Action<String^>^ ProjectOpenRequested;
         property bool IsBusy { bool get(); }
-        property bool HasBackgroundWork {bool get(){return worker_->IsBusy||catalogWorker_->IsBusy||pipelineWorker_->IsBusy;}}
-        property String^ ProcessingStatus {String^ get(){return worker_->IsBusy?state_->Text:"Loading project resources…";}}
+        property bool HasBackgroundWork {bool get(){return IsBusy||catalogWorker_->IsBusy||pipelineWorker_->IsBusy;}}
+        property String^ AlignmentStatus {String^ get(){return detail_->Text;}}
+        property String^ WorkspaceStatus {String^ get(){return state_->Text;}}
+        property String^ OperationName {String^ get(){return facialSetup_!=nullptr&&facialSetup_->IsBusy?"editing expression key":generationWorker_->IsBusy?"saving generation settings":worker_->IsBusy?job_:"operation";}}
+        property String^ ProcessingStatus {String^ get(){return facialSetup_!=nullptr&&facialSetup_->IsBusy?"Editing expression key…":generationWorker_->IsBusy?"Saving generation settings…":worker_->IsBusy?state_->Text:"Loading project resources…";}}
         void Cancel();
         void OpenProduction(String^ path);
+        void InstallProject(Application::PreparedProject^ project);
+        void SetProjectLoading(bool loading){projectLoading_=loading;dock_->Enabled=!loading;}
         void FollowSession();
         void Verify(String^ directory);
         /// <summary>Exercises the actual asynchronous import-to-preview UI path with explicit test inputs.</summary>
@@ -60,6 +68,7 @@ namespace OdysseyLipSync { namespace Controls {
         Application::DocumentSession^ session_;
         UI::OdysseyDockManager^ dock_;
         UI::OdysseyTreeView^ assets_;
+        Dictionary<String^,int>^ assetKinds_;
         UI::OdysseyPipeline^ pipeline_;
         BackgroundWorker^ catalogWorker_;array<Object^>^ catalogPending_;int catalogVersion_;
         void ReadCatalog(Object^ sender,DoWorkEventArgs^ e);void CatalogReady(Object^ sender,RunWorkerCompletedEventArgs^ e);
@@ -70,10 +79,19 @@ namespace OdysseyLipSync { namespace Controls {
 
 
         Odyssey::Classes::Systems::Dialogue::Script::DialogueProject^ screenplay_;
-        UI::OdysseyPropertyInspector^ inspector_;
-        ComboBox^ inspectorCategory_;
+        FacialSetupControl^ facialSetup_;
+        BackgroundWorker^ generationWorker_;
+        array<Object^>^ generationPending_;
+        array<Object^>^ generationActive_;
+        bool applyingGeneration_;
+        void QueueGeneration(Application::GenerationEditState^ settings,bool commit);
+        void WriteGeneration(Object^,DoWorkEventArgs^);
+        void GenerationReady(Object^,RunWorkerCompletedEventArgs^);
+        void SessionGenerationChanged(Object^,EventArgs^);
+        void GenerationEdited(Object^,EventArgs^);void ForwardSetupCommand(String^ command);
         ComboBox^ speed_;
         ToolTip^ tips_;
+        Button^ followButton_;Button^ cancelButton_;
         Button^ loopButton_; Button^ subtitleButton_;Button^ generateButton_;
         void SpeedChanged(Object^ sender,EventArgs^ e);
         AnimationGraphControl^ graph_;
@@ -91,11 +109,7 @@ namespace OdysseyLipSync { namespace Controls {
         void DragAsset(Object^ sender,DragEventArgs^ e);
         void AnimationMode(Object^ sender,EventArgs^ e);
         void OutputChanged(Object^ sender,EventArgs^ e);
-        void InspectCategory(Object^ sender,EventArgs^ e);
-        void InspectChanged(Object^ sender,EventArgs^ e);
-        void InspectEnter(Object^ sender,EventArgs^ e);
         void BuildInspector();
-        String^ inspectorBaseline_;
         void SessionChanged(Object^ sender,EventArgs^ e);
         void ViewportCommand(Object^ sender,EventArgs^ e);
         void DocumentTabChanged(Object^ sender,EventArgs^ e);
@@ -103,6 +117,7 @@ namespace OdysseyLipSync { namespace Controls {
         void UpdatePipeline(String^ message,bool failed);
 
         Application::ProductionWorkflow^ production_;
+        Application::ProductionWorkflow^ completedModel_;
         BackgroundWorker^ worker_;
         System::Threading::CancellationTokenSource^ cancellation_;
         FlowLayoutPanel^ actions_;
@@ -125,7 +140,8 @@ namespace OdysseyLipSync { namespace Controls {
         String^ job_;
         array<String^>^ paths_;
         String^ previewProject_;
-        String^ previewSnapshot_;
+        Object^ previewDocument_;
+        long long previewRevision_;
         String^ previewSessionFile_;
         String^ selectedId_;
         String^ audioClipId_;
@@ -133,6 +149,7 @@ namespace OdysseyLipSync { namespace Controls {
         CheckBox^ followDialogue_;
         int activeMatch_;
         bool refreshing_;
+        bool projectLoading_;
         bool transcriptDirty_;
         Button^ Action(FlowLayoutPanel^ parent,String^ label,String^ command);
         void Command(Object^ sender,EventArgs^ e);

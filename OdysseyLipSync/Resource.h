@@ -3,6 +3,9 @@
 // Used by OdysseyLipSync.rc
 
 #define IDS_APP_TITLE			103
+#define IDR_ODYSSEY_ICON_PNG         201
+#define IDR_ODYSSEY_SDK_LOGO         202
+#define IDR_ODYSSEY_LIPSYNC_LOGO     203
 
 #define IDR_MAINFRAME			128
 #define IDD_ODYSSEYLIPSYNC_DIALOG	102

@@ -1,9 +1,46 @@
-﻿#include "DocumentSession.h"
+#include "DocumentSession.h"
 using namespace System::IO;
 using namespace Odyssey::Classes::Systems::Dialogue::Animation;
 using namespace Odyssey::Classes::Systems::Dialogue::Serialization;
 namespace OdysseyLipSync { namespace Application {
+    Dictionary<String^,double>^ PreviewSample::Evaluate(){return Odyssey::Classes::Systems::Dialogue::Characters::MetaHumanFaceMap::EvaluatePreview(Animation,Seconds,Upper,Rig,Layers);}
+    static PreviewSample^ CopyPreview(Odyssey::Classes::Systems::Dialogue::Animation::FacialAnimation^ animation,Odyssey::Classes::Systems::Dialogue::Characters::FacialRigProfile^ rig)
+    {
+        auto next=gcnew PreviewSample();
+        if(animation!=nullptr){next->Animation=gcnew FacialAnimation();next->Animation->Duration=animation->Duration;next->Animation->FramesPerSecond=animation->FramesPerSecond;for each(auto curve in animation->Curves)next->Animation->Curves->Add(FacialAnimationGenerator::Copy(curve));}
+        if(rig!=nullptr){using namespace Odyssey::Classes::Systems::Dialogue::Characters;next->Rig=gcnew FacialRigProfile();for each(auto b in rig->Bindings){auto copy=gcnew FacialRigBinding();copy->Source=b->Source;copy->Target=b->Target;copy->Scale=b->Scale;copy->Offset=b->Offset;copy->Invert=b->Invert;copy->Minimum=b->Minimum;copy->Maximum=b->Maximum;next->Rig->Bindings->Add(copy);}}
+        return next;
+    }
+    PreparedDocument^ PreparedDocument::Create(DialogueProject^ project,String^ path,int selected)
+    {
+        if(project==nullptr)throw gcnew ArgumentNullException("project");
+        auto result=gcnew PreparedDocument();result->Project=project;result->Path=String::IsNullOrEmpty(path)?"":System::IO::Path::GetFullPath(path);result->SelectedIndex=selected;
+        result->Baseline=DialogueProjectSerializer::Serialize(project);
+        result->Preview=CopyPreview(selected>=0&&selected<project->Lines->Count?project->Lines[selected]->Animation:nullptr,project->Rig);return result;
+    }
+    void PreparedDocument::PrepareAudio(PcmAudio^ audio)
+    {Audio=audio;Peaks=audio==nullptr?nullptr:audio->Waveform(Math::Min(16000,Math::Max(1,audio->FrameCount)));}
+    PreviewSample^ DocumentSession::CapturePreview(){
+        if(previewCache_==nullptr||previewSource_!=Animation||previewRevision_!=revision_){previewCache_=CopyPreview(Animation,project_->Rig);previewSource_=Animation;previewRevision_=revision_;}
+        auto sample=gcnew PreviewSample();sample->Animation=previewCache_->Animation;sample->Rig=previewCache_->Rig;sample->Seconds=Position;sample->Upper=upperFacePreview_==nullptr?nullptr:gcnew Dictionary<String^,double>(upperFacePreview_);sample->Layers=layerPreview_==nullptr?nullptr:gcnew Dictionary<String^,double>(layerPreview_);return sample;
+    }
     static List<TimelineMarker^>^ CopyMarkers(List<TimelineMarker^>^ source){auto result=gcnew List<TimelineMarker^>();for each(auto marker in source){auto copy=gcnew TimelineMarker();copy->Time=marker->Time;copy->Name=marker->Name;result->Add(copy);}return result;}
+    void GenerationEditState::Validate()
+    {
+        if(FramesPerSecond!=30&&FramesPerSecond!=60)throw gcnew ArgumentException("Choose 30 or 60 FPS.");
+        if(Double::IsNaN(AnticipationSeconds)||Double::IsInfinity(AnticipationSeconds)||AnticipationSeconds<0||AnticipationSeconds>.2)throw gcnew ArgumentException("Speech lead must be between 0 and 200 ms.");
+        if(!Enum::IsDefined(FacialInterpolation::typeid,Interpolation)||Settings==nullptr)throw gcnew ArgumentException("Invalid interpolation settings.");
+        Settings->Validate();
+    }
+    GenerationEditState^ GenerationEditState::Copy(){auto copy=gcnew GenerationEditState();copy->FramesPerSecond=FramesPerSecond;copy->AnticipationSeconds=AnticipationSeconds;copy->Interpolation=Interpolation;copy->Settings=Settings->Copy();return copy;}
+    bool GenerationEditState::Matches(GenerationEditState^ other){return other!=nullptr&&FramesPerSecond==other->FramesPerSecond&&AnticipationSeconds==other->AnticipationSeconds&&Interpolation==other->Interpolation&&Settings->Matches(other->Settings);}
+    GenerationEditState^ DocumentSession::CaptureGenerationSettings(){auto state=gcnew GenerationEditState();state->FramesPerSecond=project_->FramesPerSecond;state->AnticipationSeconds=project_->AnticipationSeconds;state->Interpolation=project_->GenerationInterpolation;state->Settings=project_->GenerationSettings->Copy();return state;}
+    void DocumentSession::ApplyGenerationSettings(GenerationEditState^ state){project_->FramesPerSecond=state->FramesPerSecond;project_->AnticipationSeconds=state->AnticipationSeconds;project_->GenerationInterpolation=state->Interpolation;project_->GenerationSettings=state->Settings->Copy();editBaseline_=nullptr;GenerationSettingsChanged(this,EventArgs::Empty);}
+    void DocumentSession::CommitGenerationSettings(GenerationEditState^ state)
+    {
+        state->Validate();auto before=CaptureGenerationSettings();if(before->Matches(state))return;
+        auto entry=gcnew SessionHistory();entry->Generation=before;entry->Revision=revision_;undo_->Add(entry);redo_->Clear();revision_=++nextRevision_;TrimHistory();ApplyGenerationSettings(state);
+    }
     DocumentSession::DocumentSession()
     {
         PreviewFramesPerSecond=60;ShowSubtitles=true;playbackRate_=1;
@@ -30,14 +67,21 @@ namespace OdysseyLipSync { namespace Application {
     }
     void DocumentSession::NewProject()
     {
-        Stop(); audio_ = nullptr; player_->SetAudio(nullptr); matches_=nullptr; project_ = gcnew DialogueProject(); path_ = ""; SelectedIndex = -1;
+        Stop(); audio_ = nullptr; waveformPeaks_=nullptr; player_->SetAudio(nullptr); matches_=nullptr; project_ = gcnew DialogueProject(); path_ = ""; SelectedIndex = -1;
         undo_->Clear(); redo_->Clear(); baseline_ = Snapshot(); savedRevision_=revision_; Notify();
     }
     void DocumentSession::Open(String^ path)
+    { Install(PreparedDocument::Create(DialogueProjectSerializer::Load(path),path,-1)); }
+    void DocumentSession::Install(PreparedDocument^ document)
     {
-        DialogueProject^ next = DialogueProjectSerializer::Load(path); // Validate before replacing the live document.
-        Stop(); audio_ = nullptr; player_->SetAudio(nullptr); matches_=nullptr; project_ = next; path_ = Path::GetFullPath(path); SelectedIndex = -1;
-        undo_->Clear(); redo_->Clear(); baseline_ = Snapshot(); savedRevision_=revision_; Notify();
+        if(document==nullptr||document->Project==nullptr||document->Baseline==nullptr)throw gcnew ArgumentException("A prepared project is required.");
+        // Publication only: the worker has already validated and copied expensive data.
+        playing_=false;clock_->Stop();player_->Stop();position_=startPosition_=0;LoopSelection=false;
+        project_=document->Project;path_=document->Path;SelectedIndex=document->SelectedIndex;
+        audio_=document->Audio;waveformPeaks_=document->Peaks;matches_=document->Matches;player_->SetAudio(audio_==nullptr?nullptr:gcnew Func<array<Byte>^>(audio_,&PcmAudio::ToWave));
+        upperFacePreview_=nullptr;layerPreview_=nullptr;undo_->Clear();redo_->Clear();revision_=++nextRevision_;savedRevision_=revision_;
+        baseline_=editBaseline_=document->Baseline;previewCache_=document->Preview;previewSource_=Animation;previewRevision_=revision_;
+        Changed(this,EventArgs::Empty);PositionChanged(this,EventArgs::Empty);
     }
     void DocumentSession::Save(String^ path)
     {
@@ -62,15 +106,18 @@ namespace OdysseyLipSync { namespace Application {
     }
     void DocumentSession::TrimHistory()
     {
-        long long size=0;for each(auto entry in undo_){if(entry->Snapshot!=nullptr)size+=entry->Snapshot->Length*2;if(entry->Curves!=nullptr)for each(auto curve in entry->Curves->Curves->Values)size+=curve->Keys->Count*80;}
-        while(undo_->Count>1&&(undo_->Count>100||size>64000000)){auto entry=undo_[0];if(entry->Snapshot!=nullptr)size-=entry->Snapshot->Length*2;if(entry->Curves!=nullptr)for each(auto curve in entry->Curves->Curves->Values)size-=curve->Keys->Count*80;undo_->RemoveAt(0);}
+        long long size=0;for each(auto entry in undo_){if(entry->Snapshot!=nullptr)size+=entry->Snapshot->Length*2;if(entry->Curves!=nullptr)for each(auto curve in entry->Curves->Curves->Values)size+=curve->Keys->Count*80;if(entry->NamedCurves!=nullptr)for each(auto curve in entry->NamedCurves->Values)if(curve!=nullptr)size+=curve->Keys->Count*80;}
+        while(undo_->Count>1&&(undo_->Count>100||size>64000000)){auto entry=undo_[0];if(entry->Snapshot!=nullptr)size-=entry->Snapshot->Length*2;if(entry->Curves!=nullptr)for each(auto curve in entry->Curves->Curves->Values)size-=curve->Keys->Count*80;if(entry->NamedCurves!=nullptr)for each(auto curve in entry->NamedCurves->Values)if(curve!=nullptr)size-=curve->Keys->Count*80;undo_->RemoveAt(0);}
     }
+    Dictionary<String^,FacialCurve^>^ DocumentSession::CaptureNamedCurves(array<String^>^ names){auto result=gcnew Dictionary<String^,FacialCurve^>();for each(String^ name in names){FacialCurve^ found=nullptr;if(Animation!=nullptr)for each(auto curve in Animation->Curves)if(curve->Channel==name)found=curve;result[name]=found==nullptr?nullptr:FacialAnimationGenerator::Copy(found);}return result;}
+    void DocumentSession::ApplyNamedCurves(Dictionary<String^,FacialCurve^>^ curves){for each(auto pair in curves){int index=-1;for(int i=0;i<Animation->Curves->Count;++i)if(Animation->Curves[i]->Channel==pair.Key)index=i;if(pair.Value==nullptr){if(index>=0)Animation->Curves->RemoveAt(index);}else if(index>=0)Animation->Curves[index]=FacialAnimationGenerator::Copy(pair.Value);else Animation->Curves->Add(FacialAnimationGenerator::Copy(pair.Value));}NotifyCurves();}
+    void DocumentSession::CommitNamedCurves(Dictionary<String^,FacialCurve^>^ before,Dictionary<String^,FacialCurve^>^ after){if(Animation==nullptr)throw gcnew InvalidOperationException("No animation selected.");auto check=gcnew FacialAnimation();check->Duration=Animation->Duration;for each(auto c in after->Values)if(c!=nullptr)check->Curves->Add(c);check->Validate();auto entry=gcnew SessionHistory();entry->NamedLineId=SelectedLine->Id;entry->NamedCurves=before;entry->Revision=revision_;undo_->Add(entry);redo_->Clear();revision_=++nextRevision_;TrimHistory();ApplyNamedCurves(after);}
     CurveEditState^ DocumentSession::BeginCurveEdit(array<int>^ indices)
     {
         if(Animation==nullptr)throw gcnew InvalidOperationException("No animation selected.");auto state=gcnew CurveEditState();state->LineId=SelectedLine->Id;state->Curves=gcnew Dictionary<int,FacialCurve^>();
         for each(int index in indices){if(index<0||index>=Animation->Curves->Count)throw gcnew ArgumentOutOfRangeException("indices");if(!state->Curves->ContainsKey(index))state->Curves->Add(index,FacialAnimationGenerator::Copy(Animation->Curves[index]));}return state;
     }
-    void DocumentSession::NotifyCurves(){editBaseline_=nullptr;CurvesChanged(this,EventArgs::Empty);PositionChanged(this,EventArgs::Empty);}
+    void DocumentSession::NotifyCurves(){previewCache_=nullptr;editBaseline_=nullptr;CurvesChanged(this,EventArgs::Empty);PositionChanged(this,EventArgs::Empty);}
     void DocumentSession::CancelCurveEdit(CurveEditState^ state)
     {
         if(state==nullptr||SelectedLine==nullptr||SelectedLine->Id!=state->LineId)return;
@@ -110,7 +157,7 @@ namespace OdysseyLipSync { namespace Application {
         for each (DialogueLine^ line in project_->Lines) if (line->Branches->Contains(id)) throw gcnew InvalidOperationException("Remove branches targeting this line before deleting it.");
         Remember(Snapshot()); project_->Lines->RemoveAt(SelectedIndex); SelectedIndex = -1; Notify();
     }
-    void DocumentSession::SelectLine(int index) { if (index == SelectedIndex) return; Stop(); audio_ = nullptr; player_->SetAudio(nullptr); matches_=nullptr; SelectedIndex = index; Notify(); }
+    void DocumentSession::SelectLine(int index) { if (index == SelectedIndex) return; Stop(); audio_ = nullptr; waveformPeaks_=nullptr; player_->SetAudio(nullptr); matches_=nullptr; SelectedIndex = index; previewCache_=nullptr; Changed(this,EventArgs::Empty); }
     void DocumentSession::CommitProperties(String^ before)
     {
         try { DialogueProjectSerializer::Validate(project_); } catch (Exception^) { Restore(before); throw; }
@@ -133,7 +180,9 @@ namespace OdysseyLipSync { namespace Application {
     void DocumentSession::MoveHistory(List<SessionHistory^>^ from,List<SessionHistory^>^ to)
     {
         if(from->Count==0)return;auto entry=from[from->Count-1];auto reverse=gcnew SessionHistory();reverse->Revision=revision_;
-        if(entry->Markers!=nullptr){
+        if(entry->NamedCurves!=nullptr){int index=-1;for(int i=0;i<project_->Lines->Count;++i)if(project_->Lines[i]->Id==entry->NamedLineId)index=i;if(index<0)throw gcnew InvalidOperationException("Edited dialogue no longer exists.");if(SelectedIndex!=index)SelectLine(index);auto names=gcnew array<String^>(entry->NamedCurves->Count);entry->NamedCurves->Keys->CopyTo(names,0);reverse->NamedLineId=entry->NamedLineId;reverse->NamedCurves=CaptureNamedCurves(names);from->RemoveAt(from->Count-1);to->Add(reverse);revision_=entry->Revision;ApplyNamedCurves(entry->NamedCurves);}
+        else if(entry->Generation!=nullptr){reverse->Generation=CaptureGenerationSettings();from->RemoveAt(from->Count-1);to->Add(reverse);revision_=entry->Revision;ApplyGenerationSettings(entry->Generation);}
+        else if(entry->Markers!=nullptr){
             DialogueLine^ line=nullptr;for each(auto candidate in project_->Lines)if(candidate->Id==entry->MarkerLineId){line=candidate;break;}if(line==nullptr)throw gcnew InvalidOperationException("Marker dialogue no longer exists.");
             reverse->MarkerLineId=line->Id;reverse->Markers=CopyMarkers(line->Markers);line->Markers=entry->Markers;from->RemoveAt(from->Count-1);to->Add(reverse);revision_=entry->Revision;NotifyCurves();
         }
@@ -145,7 +194,7 @@ namespace OdysseyLipSync { namespace Application {
     }
     void DocumentSession::Undo(){MoveHistory(undo_,redo_);}
     void DocumentSession::Redo(){MoveHistory(redo_,undo_);}
-    void DocumentSession::SetAudio(PcmAudio^ audio) { Stop(); LoopSelection=false; matches_=nullptr; audio_ = audio; player_->SetAudio(audio==nullptr?nullptr:gcnew Func<array<Byte>^>(audio, &PcmAudio::ToWave)); Notify(); }
+    void DocumentSession::SetAudio(PcmAudio^ audio) { Stop(); LoopSelection=false; matches_=nullptr; audio_ = audio; waveformPeaks_=nullptr; player_->SetAudio(audio==nullptr?nullptr:gcnew Func<array<Byte>^>(audio, &PcmAudio::ToWave)); Changed(this,EventArgs::Empty); }
     void DocumentSession::SetMatches(Odyssey::Classes::Systems::Dialogue::Alignment::DialogueAudioMatchReport^ report) { matches_=report; }
     String^ DocumentSession::Subtitle::get()
     {
@@ -217,5 +266,5 @@ namespace OdysseyLipSync { namespace Application {
         upperFacePreview_ = pose == nullptr ? nullptr : gcnew Dictionary<String^, double>(pose);
         PositionChanged(this, EventArgs::Empty);
     }
-    void DocumentSession::Notify() { editBaseline_=Snapshot();if(editBaseline_!=baseline_&&revision_==savedRevision_)revision_=++nextRevision_; Changed(this, EventArgs::Empty); }
+    void DocumentSession::Notify() { previewCache_=nullptr; editBaseline_=Snapshot();if(editBaseline_!=baseline_&&revision_==savedRevision_)revision_=++nextRevision_; Changed(this, EventArgs::Empty); }
 }}

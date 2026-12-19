@@ -10,7 +10,7 @@ namespace OdysseyLipSync { namespace Rendering {
         g->DrawLine(pen,a,b);
     }
     float MouthWireTopology::Value(Dictionary<String^,double>^ controls,String^ stem)
-    { double value; return controls->TryGetValue("CTRL_expressions_"+stem,value)?static_cast<float>(value):0; }
+    { double value; return controls->TryGetValue("CTRL_expressions_"+stem,value)?static_cast<float>(Math::Max(0.0,Math::Min(1.0,value))):0; }
     array<PointF>^ MouthWireTopology::Lip(Dictionary<String^,double>^ c,bool upper)
     {
         auto points=gcnew array<PointF>(25*4);

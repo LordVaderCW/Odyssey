@@ -1,5 +1,6 @@
-﻿#pragma once
+#pragma once
 #include "../Application/DocumentSession.h"
+#include "../Unreal/FaceFeedback.h"
 using namespace System::Windows::Forms;
 using namespace System::Drawing;
 namespace OdysseyLipSync { namespace Controls {
@@ -13,6 +14,7 @@ namespace OdysseyLipSync { namespace Controls {
         property bool ShowBoneMap;
         property bool ShowTopology;
         property bool ShowOverlays;
+        void SetFeedback(Unreal::FaceFeedback^ frame);
         void ResetCamera(){zoom_=1;Invalidate();}
 
     protected:
@@ -21,7 +23,13 @@ namespace OdysseyLipSync { namespace Controls {
         virtual void OnMouseWheel(MouseEventArgs^ e) override;
     private:
         Application::DocumentSession^ session_;
-        double zoom_;
+        double zoom_;bool disposed_;
+        Unreal::FaceFeedback^ feedback_;
+        System::ComponentModel::BackgroundWorker^ worker_;
+        Application::PreviewSample^ pending_;
+        System::Collections::Generic::Dictionary<String^,double>^ controls_;
+        void Sample(Object^,System::ComponentModel::DoWorkEventArgs^);
+        void Sampled(Object^,System::ComponentModel::RunWorkerCompletedEventArgs^);
         Drawing2D::GraphicsPath^ guide_;
         void RefreshView(Object^ sender, EventArgs^ e);
         System::Collections::Generic::Dictionary<String^, PointF>^ screenBones_;

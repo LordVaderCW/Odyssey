@@ -1,5 +1,6 @@
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 #include "FacePreviewBridge.h"
+#include "../UI/OdysseyUI.h"
 #include <vcclr.h>
 #define WIN32_LEAN_AND_MEAN
 #include <Windows.h>
@@ -99,7 +100,7 @@ namespace OdysseyLipSync { namespace Unreal {
         finally {delete search;}
         return nullptr;
     }
-    Dictionary<String^,Object^>^ FacePreviewBridge::Transition(Application::DocumentSession^ session)
+    Dictionary<String^,Object^>^ FacePreviewBridge::TransitionHeader(Application::DocumentSession^ session)
     {
         auto line=session->SelectedLine;
         if(line==nullptr||line->Phonemes==nullptr||session->Animation==nullptr)return nullptr;
@@ -118,47 +119,51 @@ namespace OdysseyLipSync { namespace Unreal {
         if(boundary<0)return nullptr;
         auto before=phones[boundary-1];auto after=phones[boundary];
         double start=(before->Start+before->End)/2,end=(after->Start+after->End)/2;
-        auto from=MetaHumanFaceMap::EvaluatePreview(session->Animation,start,nullptr,session->Project->Rig);
-        auto to=MetaHumanFaceMap::EvaluatePreview(session->Animation,end,nullptr,session->Project->Rig);
-        auto bindings=MetaHumanFaceMap::CreatePreviewProfile()->Bindings;
-        // Native smoothing never changes authored/locked tracks or live eye/brow auditions.
-        for each(auto curve in session->Animation->Curves)if(curve->Manual||curve->Locked)
-        {
-            from->Remove(curve->Channel);to->Remove(curve->Channel);
-            for each(auto binding in bindings)if(binding->Source==curve->Channel){from->Remove(binding->Target);to->Remove(binding->Target);}
-            if(session->Project->Rig!=nullptr)for each(auto binding in session->Project->Rig->Bindings)if(binding->Source==curve->Channel){from->Remove(binding->Target);to->Remove(binding->Target);}
-        }
         auto result=gcnew Dictionary<String^,Object^>();
         result["Start"]=start;result["Boundary"]=after->Start;result["End"]=end;
         result["Word"]=!String::IsNullOrEmpty(before->Word)&&!String::IsNullOrEmpty(after->Word)&&!String::Equals(before->Word,after->Word,StringComparison::OrdinalIgnoreCase);
         int fromWord=session->RecognizedWordIndex(start),toWord=session->RecognizedWordIndex(end);
         if(fromWord>=0&&toWord>=0&&fromWord!=toWord)result["Word"]=true; // Repeated words still have distinct timing intervals.
-        result["From"]=from;result["To"]=to;return result;
+        return result;
     }
+    void FacePreviewBridge::SampleTransition(Application::PreviewSample^ sample,Dictionary<String^,Object^>^ result){if(result==nullptr||sample->Animation==nullptr)return;
+        auto from=MetaHumanFaceMap::EvaluatePreview(sample->Animation,safe_cast<double>(result["Start"]),sample->Upper,sample->Rig,sample->Layers);
+        auto to=MetaHumanFaceMap::EvaluatePreview(sample->Animation,safe_cast<double>(result["End"]),sample->Upper,sample->Rig,sample->Layers);
+        auto bindings=MetaHumanFaceMap::CreatePreviewProfile()->Bindings;
+        // Native smoothing never changes authored/locked tracks or live eye/brow auditions.
+        for each(auto curve in sample->Animation->Curves)if(curve->Manual||curve->Locked)
+        {
+            from->Remove(curve->Channel);to->Remove(curve->Channel);
+            for each(auto binding in bindings)if(binding->Source==curve->Channel){from->Remove(binding->Target);to->Remove(binding->Target);}
+            if(sample->Rig!=nullptr)for each(auto binding in sample->Rig->Bindings)if(binding->Source==curve->Channel){from->Remove(binding->Target);to->Remove(binding->Target);}
+        }
+        result["From"]=from;result["To"]=to;
+    }
+    Dictionary<String^,Object^>^ FacePreviewBridge::Transition(Application::DocumentSession^ session){session->InvalidatePreview();auto result=TransitionHeader(session);SampleTransition(session->CapturePreview(),result);return result;}
     void FacePreviewBridge::Send(Application::DocumentSession^ session)
     {
         if(disposed_ || worker_->IsBusy) return;
         auto packet=gcnew Dictionary<String^,Object^>();
         packet["Format"]="odyssey.face-frame";packet["Version"]=1;packet["Session"]=id_;
         packet["Sequence"]=++sequence_;packet["Seconds"]=session->Position;packet["Active"]=true;
+        packet["ShowSubtitles"]=session->ShowSubtitles;packet["SubtitleRevision"]=session->SubtitleRevision;
         String^ subtitle=session->Subtitle;packet["Subtitle"]=subtitle->Length>8192?subtitle->Substring(0,8189)+"...":subtitle;
-        packet["Curves"]=MetaHumanFaceMap::EvaluatePreview(session->Animation,session->Position,session->UpperFacePreview,session->Project->Rig);
-        auto transition=Transition(session);if(transition!=nullptr)packet["Transition"]=transition;
-        auto json=gcnew JavaScriptSerializer();json->MaxJsonLength=65536;json->RecursionLimit=8;
-        auto work=gcnew array<String^>{path_,json->Serialize(packet),id_};
-        worker_->RunWorkerAsync(work);
+        auto transition=TransitionHeader(session);if(transition!=nullptr)packet["Transition"]=transition;
+        auto work=gcnew array<Object^>{path_,packet,id_,session->CapturePreview()};
+        OdysseyLipSync::UI::OdysseyUiDispatcher::StartWorker(worker_,work);
     }
     void FacePreviewBridge::Write(Object^,DoWorkEventArgs^ e)
     {
-        auto work=safe_cast<array<String^>^>(e->Argument);String^ endpoint=work[0];
+        auto work=safe_cast<array<Object^>^>(e->Argument);String^ endpoint=safe_cast<String^>(work[0]);auto packet=safe_cast<Dictionary<String^,Object^>^>(work[1]);auto sample=safe_cast<Application::PreviewSample^>(work[3]);packet["Curves"]=sample->Evaluate();Object^ transition;if(packet->TryGetValue("Transition",transition))SampleTransition(sample,safe_cast<Dictionary<String^,Object^>^>(transition));auto encoder=gcnew JavaScriptSerializer();encoder->MaxJsonLength=65536;encoder->RecursionLimit=8;
         auto result=gcnew Dictionary<String^,Object^>();
         result["Path"]=endpoint;result["Sequence"]=-1.0;result["Ready"]=false;result["Acknowledged"]=DateTime::MinValue;e->Result=result;
         String^ temporary=endpoint+".tmp";
-        File::WriteAllText(temporary,work[1]);
+        File::WriteAllText(temporary,encoder->Serialize(packet));
         if(File::Exists(endpoint)) File::Replace(temporary,endpoint,nullptr); else File::Move(temporary,endpoint);
         String^ feedbackPath=endpoint+".feedback.json";
-        if(File::Exists(feedbackPath)&&(gcnew FileInfo(feedbackPath))->Length<=65536&&(DateTime::UtcNow-File::GetLastWriteTimeUtc(feedbackPath)).TotalSeconds<1)
-        {try{result["Feedback"]=FaceFeedback::Parse(File::ReadAllText(feedbackPath),work[2]);}catch(Exception^){/* A stale or malformed return must never interrupt outgoing playback. */}}
+        try{if(File::Exists(feedbackPath)&&(gcnew FileInfo(feedbackPath))->Length<=65536&&(DateTime::UtcNow-File::GetLastWriteTimeUtc(feedbackPath)).TotalSeconds<1)
+            result["Feedback"]=FaceFeedback::Parse(File::ReadAllText(feedbackPath),safe_cast<String^>(work[2]));}
+        catch(Exception^){/* Native replacement gaps or malformed feedback never interrupt outgoing playback. */}
         String^ reply=endpoint+".status.json";
         if(File::Exists(reply) && (gcnew FileInfo(reply))->Length<65536)
         {

@@ -125,3 +125,187 @@ Unmodified Space toggles the existing play/pause commands and common playback cl
 `OdysseyUiDispatcher::StartWorker` ensures background workers capture the Windows Forms synchronization context on their owning STA thread. Audio, catalog, production, curve sampling, waveform, generation preview and grid sorting use this shared entry point. This fixes completion callbacks reaching native grids from a pool thread when workers started before the normal message-loop context was installed. Verification enables illegal-cross-thread checks and propagates unhandled UI exceptions instead of showing a modal dialog.
 
 The latest staged Release build passed **12,775 regression assertions**, native interoperability, the full UI/layout/export harness and the .NET 4.0 compatibility compilation. Additional checks cover recent projects, guided routing, automatic audio loading, Space/held-key/text-input behavior, visible reader scrolling and preserved editing controls. A fresh root-document smoke run on a Vitiate copy verified 246 phoneme intervals, 77 curves and 11 matched dialogue paragraphs, with processing/edit/play commands available after reopening. Its 240 seeks averaged 2.85 ms and 60 compact curve commits averaged 3.07 ms including UI message processing. Current captures and reports are in `Build/Diagnostics/LipSync/WorkspaceRestoration`, covering 1280×720 through 3840×2160. These local timings and pixel-size captures do not establish hardware-independent performance or mixed-monitor DPI behavior.
+
+
+## Facial setup, layers and shared subtitle state
+
+`FacialSetupControl` replaces the generic guided property inspector and its duplicated section selector. It reuses themed collapsible sections and the custom `OdysseyStrengthSlider`. The character selector remains outside it. FPS and speech lead use compact editors (milliseconds in the UI, seconds in the model); the pair wraps as a unit when the sidebar narrows. Generation controls write the same validated `CurveGenerationSettings` used by both guided and advanced Create Animation. The phoneme dropdown exposes the installed English profile; it does not advertise unsupported alignment languages.
+
+`FacialLayerAuthoring` in the SDK defines expression, eye, eyelid, brow, mouth, jaw, cheek, forehead and head layers. Weight and enabled channels are ordinary manual animation curves named `ODYSSEY_layer_*` and `*_enabled`. Enabled state uses constant interpolation. Slider movement auditions a transient layer through the existing playback/preview state; release creates one undoable edit. A new layer activates on first drag; later strength edits preserve an existing layer's enabled state. Existing locked tracks reject edits. Manual layers survive regeneration and JSON round trips. The displayed intensity follows the playback cursor. Neutral attenuates facial controls; other layers add normalized strengths with clamping.
+
+Preview and export share the layer compositor. Automatic FDS bake caches are ignored while source layers are present, preventing double application. Native `ODYSSEY_head_*` channels map to reference-relative head motion: yaw ±45°, pitch ±30°, roll ±25°, and translation up to 20% of the reference head-bone length per direction. OdysseyDNA composes these with its existing head animation. The native CSV importer writes a real head bone track in the resulting UAnimSequence. The desktop schematic remains an articulation guide, not a fully posed character mesh.
+
+Application Settings > Rig and bindings edits a cloned rig through explicit binding columns, topology rows, preset selection and JSON import/export. Save validates and commits the clone; Cancel preserves the project. The duplicate export/curve collection property boxes are removed; the existing animation editor and export commands remain accessible.
+
+The transport uses the existing custom buttons for zoom, follow and cancellation as well as playback. Cancellation is an octagon with an X and an operation tooltip. Document grids receive a two-logical-pixel inset. Diagnostic text is consolidated in the bottom status bar, whose progress control stays at the left and version labels at the right. Plugin version comes from the configured project descriptor and is refreshed from the running plugin's feedback; app and SDK versions use their actual assembly metadata. `Version.h` supplies LipSync's 1.0.0.0 version to both managed assembly attributes and native Windows version resources, keeping Explorer, About and the status bar consistent. The initial status is simply Ready, and the empty alignment field is hidden until there is diagnostic data.
+
+Status messages are resolved by `MainForm::RefreshStatus` for both playback-position events and the UI timer. Active operation progress takes priority, followed by guided background work and Unreal connection/startup errors, then the current workspace message or advanced-editor summary. Unchanged text is not republished; related label changes share one layout pass. Assembly versions are read once and the plugin label changes only when its reported version changes. Playback no longer replaces the guided message with the project summary on every frame.
+
+The status regression counts actual label changes during repeated playback ticks and seeks, checks that operation percentages and Unreal errors retain priority, and verifies the advanced editor still reports play/pause transitions. The Release/x86 run passed 12,893 assertions plus layout, interoperability and .NET 4.0 API-compatibility checks.
+
+Interactive window resizing uses the reusable `OdysseyLayoutBatch`: suspend layouts and native redraw for the existing control tree, then resolve final bounds and invalidate once at the end of the drag. Programmatic resize, restore and maximize also batch their layout pass. Disposal restores redraw and releases the captured controls; hidden controls remain hidden. The playback clock and background operations continue during resizing.
+
+Settings > Unreal Engine includes the built plugin package path, installation status and an Install Odyssey SDK plugin button. Detection and installation use a background worker. The shared SDK `UnrealPluginInstaller` also backs the terminal's existing `unreal install` command. It validates dependencies and the UE 5.6 project, copies into a private staging directory, excludes top-level build-host/intermediate files, and publishes only the completed folder. Existing installations and project descriptors are preserved. After installation, enable Odyssey SDK in Unreal's Plugins window and restart Unreal. Closing Settings waits for an active install; application disposal cancels the copy and cleans its staging files.
+
+The resize/settings update passed 12,911 application assertions, layout/interoperability and .NET 4.0 checks, 322 terminal assertions, and a real packaged-plugin installation into an isolated test project. The tests verify resize layout counts and visibility, matching native/managed versions, asynchronous Settings installation, cancellation cleanup and protection of existing plugin files.
+
+Subtitle visibility travels in both directions in the existing frame/feedback protocol. `ShowSubtitles` and an integer `SubtitleRevision` use last-change ordering, preventing stale packets from undoing a newer toggle. Legacy peers without those fields remain readable, but two-way synchronization requires the updated native plugin. No new playback clock or polling thread was introduced.
+
+### Facial setup desktop validation
+
+The x86 Release build passes 12,833 assertions, native/managed interoperability, offscreen settings/layout/export checks, and the C# 4 / .NET 4.0 compatibility compilation. Tests cover actual slider press/release commits, audition clearing, undo/redo, persisted enabled keys, locked tracks, layer/bake parity, head-channel round trips, and shared subtitle revisions. Settings screenshots cover Light, Dark and Slate, including the new rig editor.
+
+The isolated Vitiate-copy workflow loads 246 acoustic phoneme intervals and 77 curves, follows all 11 matched paragraphs, and captures populated layouts from 1280×720 to 3840×2160. Local measurements during a concurrent native build were 7.82 ms average per UI seek and 3.77 ms per compact curve commit. Reports and captures are under `Build/Diagnostics/LipSync/FacialSetupFinal`; standalone facial controls are captured at 260 and 390 pixels in `Build/Diagnostics/LipSync/x86/Release`. These checks do not constitute physical mixed-monitor DPI testing.
+
+
+The UE 5.6 editor plugin builds successfully. All four native suites pass with **zero warnings**: `FrameProtocol`, `HeadMotion`, `StandardCurveImport`, and `FaceRecording`. They cover the shared subtitle envelope, normalized head-layer composition, actual native head-bone keys alongside facial float curves, and saved native recordings. The report is `Build/Diagnostics/UnrealFacialSetupFinal/index.json`. These are native automation checks, not a claim of manual viewport inspection of the new build in the user's existing editor session.
+
+The desktop binaries were installed with hash verification and rollback copies in `Build/Backups/FacialSetup-20261218-204835`. The matching native build is staged in `Build/Unreal/FacePreviewPackage/HostProject/Plugins/OdysseySDK`. `Build/Diagnostics/Install-FacialSetupPreview.ps1` checks the passing native report, refuses to overwrite a loaded plugin DLL, backs up the preview host plugin, and verifies copied files. Installation into the running preview host requires that editor session to release its DLL.
+
+
+### Generation-settings responsiveness (18 December 2026)
+
+Facial Setup interpolation, fitting/Bezier options, speech lead and FPS no longer use
+whole-project snapshots or `CommitProperties`. `DocumentSession.GenerationEditState`
+stores a small, independently copied settings history entry and raises
+`GenerationSettingsChanged`, avoiding curve validation, serialization and full editor
+rebuilds when changing or undoing these settings. Animation data remains unchanged
+until Create Animation runs through the existing background generation pipeline.
+
+`ProductionWorkflowControl` queues isolated settings requests on a dedicated
+`BackgroundWorker`. Validation, manifest loading and atomic disk writes run there;
+completion updates the live model on the Windows Forms synchronization context.
+Only the latest pending request is retained during rapid edits. Workspace-changing
+commands and closing are guarded while saving; failed saves report an error and
+leave the previous live settings intact. The Generation Settings dialog shares this
+path. Undo and redo persist through the same queue. Workers do not read UI controls
+or serialize the live animation project. Disposed controls ignore completion.
+
+Validation: Release build, 12,853 regression assertions, offscreen layout, native/SDK
+interop and .NET 4 compatibility passed. Twenty queued setting edits with 30,000
+animation keys took 3 ms in the regression fixture; this measures the UI enqueue
+path, not background disk completion. Tests cover latest-value persistence,
+settings-only and mixed snapshot history, and failed-save preservation. Evidence:
+`Build/Diagnostics/interpolation-background-tests.log` and
+`Build/Diagnostics/LipSync/x86/Release/sdk-tests.log`.
+
+
+### Master curves, explicit expression keys and native profiles (18 December 2026)
+
+The animation track tree has a Master entry. It samples every source, authored,
+layer and FDS curve together, independently of search and visibility filters.
+Sampling still uses the existing single background sampler and clipped bitmap
+cache. The master plot supports navigation and seeking; selecting a channel
+returns to key editing. No native window is created per key.
+
+Facial Setup expression rows use a full-width label and slider with compact
+strength, enable, insert-key and remove-key controls below. Enabling and dragging
+only change the transient audition dictionary; releasing a slider never writes
+animation data. Multiple enabled auditions compose together. Insert and remove
+operate at the playhead (remove tolerance: half a frame), honor locked channels,
+and retain undo/redo. A worker edits independent copies of only the two layer
+curves. Completion is marshalled to the UI, checks animation identity and document
+revision, then installs the result with compact named-curve history. Stale results
+are rejected. Key status goes through the main status bar.
+
+DocumentSession caches an independent preview snapshot per animation revision.
+Small audition dictionaries are copied per request. FacePreviewBridge evaluates
+poses, transition endpoints, serializes JSON, and performs I/O on one worker,
+without an accumulating queue. FacialPreviewControl has a separate bounded worker
+and retains only the latest pending sample. Paint only draws the prepared pose.
+Document changes invalidate snapshots; disposal releases pending state and ignores
+late completions. Small snapshot copies and UI state installation remain on the
+UI thread so workers never enumerate mutable document collections.
+
+Fresh native feedback drives the schematic viewport and recording panel. Unreal
+FName comparisons are case-insensitive, so incoming names are normalized to SDK
+spellings where known and stored in a case-insensitive dictionary. Sparse returned
+poses use neutral defaults. After one second without a fresh frame, the viewport
+falls back to authored/local preview. Returned controls never enter the outgoing
+audition dictionary, preventing a feedback loop. This remains an FDS schematic,
+not DNA geometry; unmapped facial controls and skeletal head transforms cannot
+be represented fully by that schematic.
+
+OdysseyDNA recording controls live in Animation / Editing. Native Blending Profile
+assets store regional, layer/head and speech weights; Curve Profile assets store
+interpolation shapes and handles. Each group has save/update and asset reload
+controls. Expression Profile includes both groups plus its animation sources and
+curves. Same-name saves update the original asset, including
+a selected legacy profile with an incremented object name or a different Content
+folder. Entering a different name saves under that new name. Updates reject
+other asset types and restore in-memory settings if saving fails. Character asset
+naming remains unchanged. Apply validates a complete profile before changing state.
+
+Eight camera presets cover close-up, medium close-up, eye close-up, three-quarter,
+profile, low-angle, high-angle and Dutch framing. They use face bounds/landmarks,
+viewport aspect, focal-length-derived FOV and stored scene presets. These control
+the OdysseyDNA editor viewports; they do not create CineCameraActors or Sequencer
+camera tracks in a level.
+
+Desktop validation for this stage: Release build, 12,868 assertions, offscreen
+layout, interop and .NET 4 compatibility. The 260px inspector render was inspected
+for text and button clipping. A real stream test against the existing Unreal PID
+18628 observed jaw return values 0.0018 → 0.7302 → 0.0049 for audition strengths
+0 → 0.75 → 0, with the HappyA content-pack loop still active. The local schematic
+rendered that returned pose, no authored curves were added, and the original
+stream was restored. Maximum UI enqueue time was 4.15 ms in that run (not a general
+60-FPS guarantee). Evidence: `Build/Diagnostics/LiveExpressionReturn/result.txt`,
+`return-0.75.png`, and `Build/Diagnostics/AuthoringFinal-desktop.log`.
+
+LipSync captures normalize native curve overshoot to its SDK’s 0–100% key range;
+the capture status labels this. Unreal Animation Sequence recordings retain native
+float curves and skeletal head tracks.
+
+The validated desktop files are installed in `Build/x86`, with hash-verified backup
+`Build/Backups/AuthoringFinal-Desktop-20261218-230812`. Native installation is gated
+by test results and an exclusive DLL check in
+`Build/Diagnostics/Install-AuthoringFinal.ps1 -Unreal`; it never closes an editor.
+
+Pending expression keys participate in workspace busy/close/save guards and can
+be cancelled without changing the document. Completion also preserves a newer
+slider audition made while the key was being processed.
+
+Native validation: UE 5.6.1 Development plugin build succeeded. All eight suites
+passed with zero test warnings/failures in the final 23:27:56 UTC run:
+FrameProtocol, HeadMotion, StandardCurveImport, FaceRecording, ExpressionProfiles,
+SettingsProfiles, CinematicCameras and SceneSettings. Profile tests cover fresh
+disk reloads after overwrite and preserving a selected legacy asset's exact path.
+Camera tests cover all eight presets at four viewport aspect ratios. Evidence:
+`Build/Diagnostics/UnrealAuthoringFinal/index.json` and
+`Build/Diagnostics/AuthoringFinal-native-final.log`. The staged plugin remains in
+`Build/Unreal/FacePreviewPackage/HostProject/Plugins/OdysseySDK`; it has not replaced
+the plugin loaded by the user's existing Unreal session. After saving and closing
+that editor, run `Build/Diagnostics/Install-AuthoringFinal.ps1 -Unreal` before
+reopening the preview project. The existing-session live test above validates the
+return protocol and LipSync preview, not visual inspection of the new native UI.
+
+Deployment update (19 December 2026, 00:06 UTC): after the user closed Unreal,
+`Install-AuthoringFinal.ps1 -Unreal` installed the tested plugin into
+`Build/Unreal/FacePreviewHost/Plugins/OdysseySDK` and verified all copied hashes.
+The previous files are backed up in
+`Build/Backups/AuthoringFinal-Unreal-20261219-000653`. The editor was not reopened
+by the installer.
+
+## Background project loading (19 December 2026)
+
+Interactive project opens now prepare a detached `PreparedProject` on the existing
+host worker. `ProjectLoader` handles format detection, migration, validation,
+recording/animation loading, audio decoding and preview preparation. The UI installs
+the complete result only after cancellation and document-revision checks. Failed or
+stale results preserve the previous document. Guided clip loading shares this path.
+
+The session shares bounded waveform peaks between timelines and supplies immutable
+curve snapshots to rendering workers. Catalog workers prepare screenplay RTF and
+dialogue lookup, asset availability and bounded log tails. Routine title/control
+refresh no longer serializes the full animation. Snapshot serialization now uses
+stable member ordering so concurrent reflection cannot produce false changes.
+
+The [threading and memory audit](THREADING_AND_MEMORY_AUDIT.md) records ownership,
+cancellation boundaries, cleanup tests and remaining synchronous commands. Native
+control updates stay on the UI thread. Validation includes 12,883 assertions,
+offscreen layout/export checks, interop and .NET 4 API compatibility.
+
+The final copied-Vitiate run restored its audio, 246 phonemes, 77 curves and editing
+commands, with screenplay playback following intact. The tested build is installed
+in `Build/x86`; the prior desktop files are backed up in
+`Build/Backups/ProjectLoading-Desktop-20261219-002759`.

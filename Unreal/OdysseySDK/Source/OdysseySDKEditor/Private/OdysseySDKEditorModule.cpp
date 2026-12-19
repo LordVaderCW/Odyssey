@@ -29,7 +29,7 @@ public:
         OdysseyDNAIcons::Initialize();
         FGlobalTabmanager::Get()->RegisterNomadTabSpawner(TEXT("OdysseySDK"), FOnSpawnTab::CreateLambda([](const FSpawnTabArgs&) {
             return SNew(SDockTab).TabRole(ETabRole::NomadTab)[ SNew(SOdysseyPanel) ];
-        })).SetDisplayName(FText::FromString(TEXT("Odyssey SDK"))).SetMenuType(ETabSpawnerMenuType::Hidden);
+        })).SetDisplayName(FText::FromString(TEXT("Odyssey SDK"))).SetIcon(FSlateIcon(TEXT("OdysseyDNAIcons"),TEXT("BrandIcon"))).SetMenuType(ETabSpawnerMenuType::Hidden);
         UToolMenus::RegisterStartupCallback(FSimpleMulticastDelegate::FDelegate::CreateRaw(this, &FOdysseySDKEditorModule::RegisterMenu));
         FString FrameFile;
         const bool LaunchPreview=FParse::Value(FCommandLine::Get(),TEXT("OdysseyFaceFrame="),FrameFile);
@@ -40,7 +40,7 @@ public:
         FGlobalTabmanager::Get()->RegisterNomadTabSpawner(TEXT("OdysseyFacePreview"),FOnSpawnTab::CreateLambda([this,FrameFile,MeshPath](const FSpawnTabArgs&)
         {
             auto Tab=CreateOdysseyFacePreviewTab(FrameFile,MeshPath);PreviewTab=Tab;return Tab;
-        })).SetDisplayName(FText::FromString(TEXT("OdysseyDNA"))).SetTooltipText(FText::FromString(TEXT("Dockable shaded head, topology, expression and head-motion preview.")));
+        })).SetDisplayName(FText::FromString(TEXT("OdysseyDNA"))).SetIcon(FSlateIcon(TEXT("OdysseyDNAIcons"),TEXT("BrandIcon"))).SetTooltipText(FText::FromString(TEXT("Dockable shaded head, topology, expression and head-motion preview.")));
         // Keep the command receiver alive after the user closes the tab. A viewport
         // ticker cannot receive a request to recreate that same viewport.
         PreviewStartup=FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([FrameFile,Pending=LaunchPreview](float) mutable
@@ -84,12 +84,12 @@ private:
         FToolMenuOwnerScoped Owner(this);
         UToolMenu* Menu = UToolMenus::Get()->ExtendMenu(TEXT("LevelEditor.MainMenu.Tools"));
         UToolMenus::Get()->ExtendMenu(TEXT("LevelEditor.MainMenu.Window"))->FindOrAddSection(TEXT("Odyssey")).AddMenuEntry(TEXT("OpenOdysseyFacePreview"),
-            FText::FromString(TEXT("OdysseyDNA")),FText::FromString(TEXT("Open the dockable face and head-motion preview.")),FSlateIcon(),
+            FText::FromString(TEXT("OdysseyDNA")),FText::FromString(TEXT("Open the dockable face and head-motion preview.")),FSlateIcon(TEXT("OdysseyDNAIcons"),TEXT("BrandIcon")),
             FUIAction(FExecuteAction::CreateLambda([]{FGlobalTabmanager::Get()->TryInvokeTab(FTabId(TEXT("OdysseyFacePreview")));})));
         Menu->FindOrAddSection(TEXT("Odyssey")).AddMenuEntry(TEXT("ImportOdysseyFacialAnimation"),
             FText::FromString(TEXT("Import facial animation CSV")),FText::FromString(TEXT("Create native animation, curves and audio for the selected face mesh.")),FSlateIcon(),FUIAction(FExecuteAction::CreateStatic(&OdysseyFacialAnimationImport::ShowDialog)));
         Menu->FindOrAddSection(TEXT("Odyssey")).AddMenuEntry(TEXT("OpenOdysseySDK"),
-            FText::FromString(TEXT("Odyssey SDK")), FText::FromString(TEXT("Open Odyssey game-data tools.")), FSlateIcon(),
+            FText::FromString(TEXT("Odyssey SDK")), FText::FromString(TEXT("Open Odyssey game-data tools.")), FSlateIcon(TEXT("OdysseyDNAIcons"),TEXT("BrandIcon")),
             FUIAction(FExecuteAction::CreateLambda([] { FGlobalTabmanager::Get()->TryInvokeTab(FTabId(TEXT("OdysseySDK"))); })));
     }
 };

@@ -4,6 +4,8 @@
 #include "UObject/StrongObjectPtr.h"
 #include "Animation/AnimSequence.h"
 
+struct FReferenceSkeleton;
+
 /** Reference-relative rotation and bone-local translation in source bone-length units. */
 struct FOdysseyHeadMotionDelta
 {
@@ -23,6 +25,11 @@ public:
     void Clear();
     TMap<FName,FOdysseyHeadMotionDelta> Evaluate(double Seconds) const;
     static bool IsHeadBone(FName Bone);
+    static bool IsControl(const FString& Name);
+    /** Accumulated neutral head orientation in skeletal-mesh component space. */
+    static FQuat HeadReferenceRotation(const FReferenceSkeleton& Skeleton);
+    /** Character-relative controls (+Y forward, -X right, +Z up) converted to bone-local deltas. */
+    static FOdysseyHeadMotionDelta FromControls(const TMap<FName,float>& Controls,const FQuat& HeadComponentReferenceRotation);
     static FOdysseyHeadMotionDelta Relative(const FTransform& Reference,const FTransform& Pose);
     /** Applies a shortest-arc rotational additive over the already evaluated facial pose. */
     static FTransform Apply(const FTransform& Base,const FTransform& TargetReference,const FOdysseyHeadMotionDelta& Delta,float Weight);

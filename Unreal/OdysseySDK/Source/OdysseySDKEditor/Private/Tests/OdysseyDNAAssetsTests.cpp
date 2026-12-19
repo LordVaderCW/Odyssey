@@ -1,12 +1,15 @@
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 #include "Misc/AutomationTest.h"
 #include "../OdysseyDNAAssets.h"
+#include "../OdysseyCinematicCamera.h"
+#include "../OdysseyFaceSceneSettings.h"
 #include "../OdysseyFacePoseLibrary.h"
 #include "../OdysseyFaceAppearance.h"
 #include "Serialization/ObjectWriter.h"
 #include "Serialization/ObjectReader.h"
 #include "Misc/PackageName.h"
 #include "UObject/Package.h"
+#include "UObject/Linker.h"
 #include "MetaHumanCharacter.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyDNAExpressionTest,"Odyssey.DNA.ExpressionProfiles",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
@@ -36,7 +39,18 @@ bool FOdysseyDNAExpressionTest::RunTest(const FString&)
         auto* DiskPackage=LoadPackage(CreatePackage(*(TEXT("/Temp/OdysseyDNA_")+FGuid::NewGuid().ToString(EGuidFormats::Digits))),*File,LOAD_None);auto* Disk=DiskPackage?FindObject<UOdysseyDNAExpressionProfile>(DiskPackage,*Saved->GetName()):nullptr;
         TestTrue(TEXT("Disk profile is a fresh object"),Disk&&Disk!=Saved);
         if(TestNotNull(TEXT("Expression reloads from disk"),Disk))TestTrue(TEXT("Disk profile applies"),Disk->Apply(Target,TargetSpeech,1,Status));
-        auto* Another=OdysseyDNAAssets::SaveExpression(Name,Source,Speech,false,Status);TestTrue(TEXT("Duplicate names never overwrite"),Another&&Another->GetPathName()!=Saved->GetPathName());
+        // The verification alias owns a separate loader for the same file. Release
+        // that test-only read handle before exercising normal asset overwrite.
+        if(DiskPackage)ResetLoaders(DiskPackage);
+        Source.Intensity=.31f;auto* Another=OdysseyDNAAssets::SaveExpression(Name,Source,Speech,false,Status);TestTrue(TEXT("Same name updates the original asset"),Another==Saved);TestEqual(TEXT("Updated profile values"),Saved->Expression.Weight,.31f);
+        auto* UpdatedPackage=LoadPackage(CreatePackage(*(TEXT("/Temp/OdysseyUpdated_")+FGuid::NewGuid().ToString(EGuidFormats::Digits))),*File,LOAD_None);
+        auto* Updated=UpdatedPackage?FindObject<UOdysseyDNAExpressionProfile>(UpdatedPackage,*Saved->GetName()):nullptr;
+        if(TestNotNull(TEXT("Updated asset reloads from disk"),Updated))TestEqual(TEXT("Overwrite persists the new weight"),Updated->Expression.Weight,.31f);
+        if(UpdatedPackage)ResetLoaders(UpdatedPackage);
+        const FString Identity=Saved->GetPathName();Saved->ProfileName=TEXT("Legacy display name");Source.Intensity=.42f;
+        auto* Selected=OdysseyDNAAssets::SaveExpression(Saved->ProfileName,Source,Speech,false,Status,Identity);
+        TestTrue(TEXT("Loaded profile keeps its exact asset identity"),Selected==Saved&&Selected->GetPathName()==Identity);
+        TestEqual(TEXT("Loaded legacy display name updates selected asset"),Saved->Expression.Weight,.42f);
     }
     return true;
 }
@@ -60,4 +74,28 @@ bool FOdysseyDNACharacterTest::RunTest(const FString&)
         TestTrue(TEXT("Saved character can be loaded for preview"),Target.Load());
     }
     return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyDNASettingsProfileTest,"Odyssey.DNA.SettingsProfiles",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FOdysseyDNASettingsProfileTest::RunTest(const FString&)
+{
+    FOdysseyFacePoseLibrary Source({FName(TEXT("CTRL_expressions_jawOpen"))}),Target({FName(TEXT("CTRL_expressions_jawOpen"))});FOdysseySpeechBlend Speech,Destination;
+    Source.Intensity=.47f;Source.Regions[TEXT("Eyebrows")].Weight=.63f;Source.OriginalInterpolation=false;Source.KeyInterpolation.Shape=TEXT("Bezier");Speech.Shape=TEXT("Ease In Out");Speech.Strength=.82f;Speech.WordMs=180;
+    const FString Name=TEXT("AutomationSettings_")+FGuid::NewGuid().ToString(EGuidFormats::Digits);FString Status;
+    auto* Blend=OdysseyDNAAssets::SaveBlend(Name,Source,Speech,Status);auto* Curves=OdysseyDNAAssets::SaveCurves(Name,Source,Speech,Status);
+    if(!TestNotNull(TEXT("Saved blend profile"),Blend)||!TestNotNull(TEXT("Saved curve profile"),Curves))return false;
+    const FString Shape=Destination.Shape;TestTrue(TEXT("Apply blends"),Blend->Apply(Target,Destination,Status));TestEqual(TEXT("Blend weight"),Target.Intensity,.47f);TestEqual(TEXT("Regional weight"),Target.Regions[TEXT("Eyebrows")].Weight,.63f);TestEqual(TEXT("Blend profile preserves curve shape"),Destination.Shape,Shape);
+    Destination.Strength=.24f;TestTrue(TEXT("Apply curves"),Curves->Apply(Target,Destination,Status));TestEqual(TEXT("Curve shape restored"),Destination.Shape,Speech.Shape);TestEqual(TEXT("Curve profile preserves strength"),Destination.Strength,.24f);
+    Blend->Intensity=2;const float Prior=Target.Intensity;TestFalse(TEXT("Invalid blend rejected atomically"),Blend->Apply(Target,Destination,Status));TestEqual(TEXT("Prior weight preserved"),Target.Intensity,Prior);
+    for(UObject* Asset:{static_cast<UObject*>(Blend),static_cast<UObject*>(Curves)}){const FString File=FPackageName::LongPackageNameToFilename(Asset->GetOutermost()->GetName(),FPackageName::GetAssetPackageExtension());auto* Disk=LoadPackage(CreatePackage(*(TEXT("/Temp/Settings_")+FGuid::NewGuid().ToString(EGuidFormats::Digits))),*File,LOAD_None);TestNotNull(TEXT("Settings profile reloaded from disk"),Disk?FindObject<UObject>(Disk,*Asset->GetName()):nullptr);}
+    return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyDNACinematicTest,"Odyssey.DNA.CinematicCameras",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FOdysseyDNACinematicTest::RunTest(const FString&)
+{
+    for(const auto& Preset:OdysseyCinematicCamera::Presets())for(double Aspect:{.5,1.0,1.777,3.0}){
+        const FBox Bounds(FVector(-10,-8,-14),FVector(10,8,14));const auto Shot=OdysseyCinematicCamera::Solve(Preset,Bounds,Aspect);
+        TestFalse(TEXT("Finite camera location"),Shot.Location.ContainsNaN());TestFalse(TEXT("Finite camera rotation"),Shot.Rotation.ContainsNaN());TestTrue(TEXT("Camera outside head"),FVector::Distance(Shot.Location,Shot.Target)>Bounds.GetExtent().Size());TestTrue(TEXT("Lens FOV within supported settings"),Shot.FOV>=15&&Shot.FOV<=90);
+        FOdysseyFaceSceneSettings Settings;Settings.CameraPreset=Preset.Name;FOdysseyFaceSceneSettings Restored;TestTrue(TEXT("Cinematic preset persists"),Restored.ApplyJson(Settings.ToJson()));TestEqual(TEXT("Restored preset"),Restored.CameraPreset,Settings.CameraPreset);
+    }return true;
 }

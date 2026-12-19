@@ -1,5 +1,7 @@
 # Odyssey SDK for Unreal Engine 5.6
 
+![Odyssey SDK](Resources/Branding/OdysseySDKLogo.png)
+
 See `Documentation/` in the solution for SDK API contracts and host integration.
 Copyright © 2026 LordVaderCW; GNU GPL v3 only.
 The package includes LICENSE and THIRD-PARTY-NOTICES.md; dependency provenance
@@ -16,6 +18,13 @@ The managed Odyssey.dll and 32-bit FMOD DLLs stay in that child process. They
 are never loaded into Unreal's address space. No network listener is opened.
 
 ## Install
+
+OdysseyLipSync also offers **Settings > Unreal Engine > Install Odyssey SDK plugin**.
+Select the target preview `.uproject` and a built plugin package (detected from the
+local build when available). The background installer creates a project-local
+`Plugins/OdysseySDK` folder only when it is absent. Existing installations are
+preserved. Enable Odyssey SDK in Unreal's Plugins window and restart Unreal after
+installation. The project descriptor is left unchanged.
 
 Build from the Odyssey solution checkout with:
 
@@ -37,6 +46,28 @@ plugin's runtime/editor sources, build rules, scripts and this guide. These are
 solution items for browsing and editing in VS2022. Build the native plugin using
 the script above and Unreal's VS2022 toolchain. The optional .NET 8 managed
 client and its test runner are buildable projects in the main solution.
+
+In Solution Explorer, **Odyssey Unreal Plugin / LipSync** contains the native
+OdysseyDNA preview and facial-animation integration: **Source**, **Tests**,
+**Resources**, and `Unreal/BuildFacePreview.ps1`. Shared plugin entry points and
+asset importers remain in **Editor**, shared branding is in **Resources**, and
+the SDK adapter stays in **Runtime**. These solution folders reference the
+original files under `Unreal/OdysseySDK`; Unreal module paths and packaging
+remain unchanged.
+
+The separate **OdysseyLipSync** C++/CLI project contains the desktop application,
+including its client-side preview connection and feedback handling under
+`OdysseyLipSync/Unreal`. Native Unreal sources are compiled by Unreal Build Tool,
+not by that desktop project. Add new plugin files to the appropriate solution
+folder so they remain discoverable in Visual Studio.
+
+Facial Setup head position, look and tilt controls use the character's own left
+and right. In the MetaHuman preview mesh, forward is +Y, right is -X and up is
++Z. Both live preview and CurveTable animation import convert these directions
+through the complete reference head orientation before applying bone-local
+motion. Sampled head/neck animation clips retain their existing local deltas.
+Saved LipSync control curves keep their names and values; previously baked
+Unreal animation sequences need re-exporting to use the corrected directions.
 
 The host needs .NET Framework 4.8 on the target Windows machine. It uses
 the SDK's existing FMOD dependencies for playback. The build does not require an

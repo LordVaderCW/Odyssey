@@ -1,13 +1,14 @@
-﻿#include "../UI/OdysseyUI.h"
+#include "../UI/OdysseyUI.h"
 #include "FacialPreviewControl.h"
 #include "../Rendering/MetaHumanSchematicPose.h"
 #include "../Rendering/MouthWireTopology.h"
 using namespace System::Collections::Generic;
+using namespace System::ComponentModel;
 using namespace Odyssey::Classes::Systems::Dialogue::Characters;
 namespace OdysseyLipSync { namespace Controls {
     FacialPreviewControl::FacialPreviewControl(Application::DocumentSession^ session)
     {
-        session_=session; Dock=DockStyle::Fill; BackColor=UI::OdysseyThemeManager::Palette->Viewport; ShowBoneMap=true;ShowTopology=true;ShowOverlays=true;zoom_=1;
+        controls_=gcnew Dictionary<String^,double>();worker_=gcnew BackgroundWorker();worker_->DoWork+=gcnew DoWorkEventHandler(this,&FacialPreviewControl::Sample);worker_->RunWorkerCompleted+=gcnew RunWorkerCompletedEventHandler(this,&FacialPreviewControl::Sampled);session_=session; Dock=DockStyle::Fill; BackColor=UI::OdysseyThemeManager::Palette->Viewport; ShowBoneMap=true;ShowTopology=true;ShowOverlays=true;zoom_=1;
         // A cached schematic guide surface, never presented as imported character geometry.
         guide_=gcnew Drawing2D::GraphicsPath();
         for(int direction=0;direction<2;++direction)for(int line=1;line<24;++line){auto points=gcnew array<PointF>(49);for(int step=0;step<=48;++step){double latitude=(direction==0?line/24.0:step/48.0)*Math::PI-Math::PI/2;double longitude=(direction==0?step/48.0:line/24.0)*Math::PI-Math::PI/2;double vertical=Math::Sin(latitude);double radius=.35*Math::Cos(latitude)*(1-.12*Math::Max(0.0,vertical));points[step]=PointF(static_cast<float>(radius*Math::Sin(longitude)),static_cast<float>(.45*vertical+.018*Math::Cos(longitude)*Math::Cos(latitude)));}guide_->StartFigure();guide_->AddLines(points);}
@@ -16,8 +17,11 @@ namespace OdysseyLipSync { namespace Controls {
         session_->Changed+=gcnew EventHandler(this,&FacialPreviewControl::RefreshView); session_->PositionChanged+=gcnew EventHandler(this,&FacialPreviewControl::RefreshView);
     }
     FacialPreviewControl::~FacialPreviewControl()
-    { session_->Changed-=gcnew EventHandler(this,&FacialPreviewControl::RefreshView); session_->PositionChanged-=gcnew EventHandler(this,&FacialPreviewControl::RefreshView); delete boneTip_;delete guide_; }
-    void FacialPreviewControl::RefreshView(Object^,EventArgs^) { Invalidate(); }
+    { disposed_=true;pending_=nullptr;feedback_=nullptr;controls_=nullptr;if(!worker_->IsBusy)delete worker_;session_->Changed-=gcnew EventHandler(this,&FacialPreviewControl::RefreshView); session_->PositionChanged-=gcnew EventHandler(this,&FacialPreviewControl::RefreshView); delete boneTip_;delete guide_; }
+    void FacialPreviewControl::RefreshView(Object^,EventArgs^) {if(disposed_)return;pending_=session_->CapturePreview();if(!worker_->IsBusy){auto next=pending_;pending_=nullptr;OdysseyLipSync::UI::OdysseyUiDispatcher::StartWorker(worker_,next);}Invalidate();}
+    void FacialPreviewControl::Sample(Object^,DoWorkEventArgs^ e){auto sample=safe_cast<Application::PreviewSample^>(e->Argument);e->Result=gcnew array<Object^>{sample->Animation,sample->Evaluate()};}
+    void FacialPreviewControl::Sampled(Object^,RunWorkerCompletedEventArgs^ e){if(!disposed_&&IsHandleCreated&&InvokeRequired){BeginInvoke(gcnew RunWorkerCompletedEventHandler(this,&FacialPreviewControl::Sampled),gcnew array<Object^>{nullptr,e});return;}if(disposed_){delete worker_;return;}if(e->Error==nullptr){auto result=safe_cast<array<Object^>^>(e->Result);if(result[0]==session_->CapturePreview()->Animation)controls_=safe_cast<Dictionary<String^,double>^>(result[1]);}if(pending_!=nullptr){auto next=pending_;pending_=nullptr;OdysseyLipSync::UI::OdysseyUiDispatcher::StartWorker(worker_,next);}Invalidate();}
+    void FacialPreviewControl::SetFeedback(Unreal::FaceFeedback^ frame){feedback_=frame;Invalidate();}
     void FacialPreviewControl::OnMouseMove(MouseEventArgs^ e)
     {
         Control::OnMouseMove(e); String^ name=""; double closest=100;
@@ -28,7 +32,7 @@ namespace OdysseyLipSync { namespace Controls {
     void FacialPreviewControl::OnPaint(PaintEventArgs^ e)
     {
         Control::OnPaint(e);e->Graphics->Clear(UI::OdysseyThemeManager::Palette->Viewport); auto animation=session_->Animation; double time=session_->Position;
-        auto controls=MetaHumanFaceMap::EvaluatePreview(animation,time,session_->UpperFacePreview,session_->Project->Rig);
+        bool returned=feedback_!=nullptr&&(DateTime::UtcNow-feedback_->Received).TotalSeconds<1;auto controls=returned?feedback_->Curves:controls_;
         auto pose=OdysseyLipSync::Rendering::MetaHumanSchematicPose::Sample(controls);
         float size=static_cast<float>(zoom_*Math::Max(20.0,Math::Min((Width-16)/.7,(Height-44)/.9))), x=Width/2.0f, y=22+size*.46f;
         screenBones_->Clear(); for each(auto bone in pose) screenBones_[bone.Key]=PointF(x+bone.Value.X*size,y+bone.Value.Y*size);
@@ -57,7 +61,7 @@ namespace OdysseyLipSync { namespace Controls {
             g->DrawLines(face,gcnew array<PointF>{PointF(x,y-size*.08f),PointF(x-size*.025f,y+size*.06f),PointF(x+size*.025f,y+size*.06f)});
             if(ShowTopology)OdysseyLipSync::Rendering::MouthWireTopology::Draw(g,controls,x,y,size);
             if(ShowBoneMap) for each(auto bone in screenBones_) g->FillEllipse(UI::OdysseyDrawing::Brush(UI::OdysseyThemeManager::Palette->Accent),bone.Value.X-2,bone.Value.Y-2,4.0f,4.0f);
-            if(ShowOverlays)g->DrawString(session_->UpperFacePreview==nullptr?"Playing authored curves":"Auditioning unsaved eye / brow pose",Font,UI::OdysseyDrawing::Brush(UI::OdysseyThemeManager::Palette->ViewportText),4.0f,static_cast<float>(Height-23));
+            if(ShowOverlays)g->DrawString(returned?"Live Unreal return • "+feedback_->Pose:session_->LayerPreview!=nullptr?"Auditioning expression layers":session_->UpperFacePreview==nullptr?"Playing authored curves":"Auditioning unsaved eye / brow pose",Font,UI::OdysseyDrawing::Brush(UI::OdysseyThemeManager::Palette->ViewportText),4.0f,static_cast<float>(Height-23));
         }
         finally { delete face; delete brow; delete lid; }
     }

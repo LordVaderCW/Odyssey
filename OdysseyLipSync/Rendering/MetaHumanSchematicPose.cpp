@@ -1,7 +1,7 @@
 #include "MetaHumanSchematicPose.h"
 namespace OdysseyLipSync { namespace Rendering {
     namespace {
-        float Value(Dictionary<String^,double>^ values,String^ stem,String^ side) { return static_cast<float>(values["CTRL_expressions_"+stem+side]); }
+        float Value(Dictionary<String^,double>^ values,String^ stem,String^ side) { double value;return values->TryGetValue("CTRL_expressions_"+stem+side,value)?static_cast<float>(Math::Max(0.0,Math::Min(1.0,value))):0; }
     }
     Dictionary<String^,PointF>^ MetaHumanSchematicPose::Sample(Dictionary<String^,double>^ controls)
     {

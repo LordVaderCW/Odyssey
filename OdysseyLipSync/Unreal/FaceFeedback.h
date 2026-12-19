@@ -6,6 +6,7 @@ namespace OdysseyLipSync { namespace Unreal {
         String^ Stream;String^ Character;String^ Pose;long long Sequence;double EngineSeconds;double PlaybackSeconds;
         System::Collections::Generic::Dictionary<String^,double>^ Curves;
         DateTime Received;
+        bool HasSubtitleState,ShowSubtitles;long long SubtitleRevision;String^ PluginVersion;
         static FaceFeedback^ Parse(String^ json,String^ session);
     };
     /// <summary>Separate capture buffer. Never feeds returned curves into the outgoing preview stream.</summary>

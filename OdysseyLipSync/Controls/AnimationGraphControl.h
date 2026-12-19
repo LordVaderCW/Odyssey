@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "../Application/DocumentSession.h"
 using namespace System::Windows::Forms;
 using namespace System::Drawing;
@@ -27,7 +27,7 @@ namespace OdysseyLipSync { namespace Controls {
     private:
         Application::DocumentSession^ session_;
         int curve_,key_,handle_;
-        bool compact_;
+        bool compact_,master_;
         ToolStrip^ mainBar_;ToolStrip^ valuesBar_;Label^ trackHeading_;
         int PlotTop(){return 70;}
         ListBox^ channels_;

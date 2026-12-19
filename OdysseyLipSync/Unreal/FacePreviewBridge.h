@@ -25,12 +25,14 @@ namespace OdysseyLipSync { namespace Unreal {
         static System::Diagnostics::Process^ FindEditor(String^ project, String^% framePath);
         /// <summary>Resolves the stream endpoint only when the Windows command line names this exact project.</summary>
         static bool TryEditorEndpoint(String^ commandLine, String^ project, String^% framePath);
-        /// <summary>Samples on the UI thread; file I/O runs in one background worker with no backlog.</summary>
+        /// <summary>Captures immutable inputs; evaluation, serialization and I/O share one bounded worker.</summary>
         void Send(Application::DocumentSession^ session);
         property FaceFeedback^ Feedback {FaceFeedback^ get(){return feedback_;}}
         /// <summary>Adjacent timed speech poses for deterministic native transition blending; null for gaps or absent timing.</summary>
         static System::Collections::Generic::Dictionary<String^,Object^>^ Transition(Application::DocumentSession^ session);
     private:
+        static System::Collections::Generic::Dictionary<String^,Object^>^ TransitionHeader(Application::DocumentSession^ session);
+        static void SampleTransition(Application::PreviewSample^ sample,System::Collections::Generic::Dictionary<String^,Object^>^ transition);
         String^ path_;
         String^ id_;
         String^ status_;

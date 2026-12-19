@@ -4,6 +4,7 @@
 #include "OdysseyFacialAnimationImport.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/Skeleton.h"
+#include "AnimationRuntime.h"
 #include "Engine/SkeletalMesh.h"
 #include "Animation/AnimData/IAnimationDataModel.h"
 #include "Animation/AnimData/CurveIdentifier.h"
@@ -26,6 +27,22 @@ bool FOdysseyFacialImportTest::RunTest(const FString&)
         TestFalse(TEXT("Reject malformed CSV"),OdysseyFacialAnimationImport::Populate(Sequence.Get(),Skeleton,Bad,Error));
     TestFalse(TEXT("Empty skeleton rejected before compression"),OdysseyFacialAnimationImport::Populate(Sequence.Get(),NewObject<USkeleton>(),Csv,Error));
     TestEqual(TEXT("Rejected input leaves prior animation intact"),Sequence->GetDataModel()->GetFloatCurves().Num(),2);
+    TStrongObjectPtr<UAnimSequence> HeadSequence(NewObject<UAnimSequence>());
+    const FString HeadCsv=Csv+TEXT("ODYSSEY_head_HeadDirection_Lookleft,0,1,0\nODYSSEY_head_HeadPosition_Up,0,1,0\n");
+    TestTrue(TEXT("Import authored head layer"),OdysseyFacialAnimationImport::Populate(HeadSequence.Get(),Skeleton,HeadCsv,Error));
+    TestTrue(TEXT("Authored head produces a native bone track"),HeadSequence->GetDataModel()->IsValidBoneTrackName(TEXT("head")));
+    TArray<FTransform> Head;HeadSequence->GetDataModel()->GetBoneTrackTransforms(TEXT("head"),Head);
+    TestEqual(TEXT("Head bone sample count"),Head.Num(),3);
+    if(Head.Num()==3)
+    {
+        const auto& Ref=Skeleton->GetReferenceSkeleton();const int32 Index=Ref.FindBoneIndex(TEXT("head"));
+        const FTransform Parent=FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref,Ref.GetParentIndex(Index));
+        const FTransform Neutral=Head[0]*Parent,Key=Head[1]*Parent;
+        const FVector Facing=(Key.GetRotation()*Neutral.GetRotation().Inverse()).RotateVector(FVector(0,1,0));
+        TestTrue(TEXT("Imported look-left turns toward character left"),Facing.Equals(FVector(FMath::Sqrt(.5),FMath::Sqrt(.5),0),1.e-4));
+        TestTrue(TEXT("Imported head-up translates vertically"),(Key.GetTranslation()-Neutral.GetTranslation()).Equals(FVector(0,0,Ref.GetRefBonePose()[Index].GetTranslation().Length()*.2),1.e-4));
+        TestTrue(TEXT("Imported neutral key restores the reference pose"),Head[2].Equals(Head[0],1.e-4));
+    }
     return true;
 }
 #endif

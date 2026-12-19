@@ -1,4 +1,4 @@
-﻿#include "OdysseyDockManager.h"
+#include "OdysseyDockManager.h"
 using namespace System::IO;
 namespace OdysseyLipSync
 {
@@ -367,8 +367,8 @@ void OdysseyDockManager::ResizeLayout(Object ^, EventArgs ^)
             if (stack->Height > 180 && !stack->Panel1Collapsed && !stack->Panel2Collapsed &&
                 (stack->SplitterDistance > stack->Height * .75 || stack->SplitterDistance < stack->Height * .25))
                 SetDistance(stack, stack->Height * 55 / 100);
-        if (!right_->Panel2Collapsed && right_->Width > 600 && right_->Panel2->Width < 180)
-            SetDistance(right_, right_->Width - OdysseyThemeManager::Scale(this, 190));
+        if (!right_->Panel2Collapsed && right_->Width > 600 && right_->Panel2->Width < 260)
+            SetDistance(right_, right_->Width - OdysseyThemeManager::Scale(this, 270));
         int h = center_->Height;
         if (!center_->Panel1Collapsed && !center_->Panel2Collapsed && h > 120)
         {
@@ -399,7 +399,7 @@ void OdysseyDockManager::SetLayout(String ^ name)
     center_->Panel2Collapsed = false;
     topWorkspace_->Panel1Collapsed = false;
     int left = Math::Min(OdysseyThemeManager::Scale(this, 280), Math::Max(210, Width * 18 / 100));
-    int inspector = Math::Min(OdysseyThemeManager::Scale(this, 235), Math::Max(180, Width * 14 / 100));
+    int inspector = Math::Min(OdysseyThemeManager::Scale(this, 370), Math::Max(270, Width * 22 / 100));
     SetDistance(root_, Math::Min(left, Math::Max(25, root_->Width - 500)));
     root_->PerformLayout();
     root_->Panel2->PerformLayout();
@@ -552,7 +552,7 @@ void OdysseyDockManager::RestoreLayout()
             }
         SetDistance(root_, Math::Max(100, Math::Min(root_->Width - 400, layout->LeftWidth)));
         SetDistance(right_,
-                    Math::Max(100, right_->Width - Math::Max(180, Math::Min(right_->Width / 2, layout->RightWidth))));
+                    Math::Max(100, right_->Width - Math::Max(270, Math::Min(right_->Width / 2, layout->RightWidth))));
         SetDistance(center_, static_cast<int>(center_->Height * Math::Max(.2, Math::Min(.8, layout->DocumentRatio))));
         if (layout->ActiveTabs != nullptr)
             for each (auto pair in layout->ActiveTabs)

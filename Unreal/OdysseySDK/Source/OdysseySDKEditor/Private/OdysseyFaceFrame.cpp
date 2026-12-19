@@ -1,5 +1,6 @@
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 #include "OdysseyFaceFrame.h"
+#include "OdysseyHeadMotion.h"
 #include "Serialization/JsonSerializer.h"
 namespace
 {
@@ -9,7 +10,7 @@ namespace
         for(const auto& Pair:Object->Values)
         {
             double Value=0;
-            if(Pair.Key.Len()>128||!Pair.Key.StartsWith(TEXT("CTRL_expressions_"))||Pair.Value->Type!=EJson::Number||!Pair.Value->TryGetNumber(Value)||!FMath::IsFinite(Value)||Value<0||Value>1)return false;
+            if(Pair.Key.Len()>128||(!Pair.Key.StartsWith(TEXT("CTRL_expressions_"))&&!FOdysseyHeadMotion::IsControl(Pair.Key))||Pair.Value->Type!=EJson::Number||!Pair.Value->TryGetNumber(Value)||!FMath::IsFinite(Value)||Value<0||Value>1)return false;
             Result.Add(FName(*Pair.Key),static_cast<float>(Value));
         }
         return true;
@@ -37,5 +38,6 @@ bool FOdysseyFaceFrame::Parse(const FString& Json,FOdysseyFaceFrame& Out)
         if(!FMath::IsFinite(B.Start)||!FMath::IsFinite(B.Boundary)||!FMath::IsFinite(B.End)||B.Start<0||B.Start>=B.Boundary||B.Boundary>=B.End||B.End>86400||!ReadCurves(*From,B.From)||!ReadCurves(*To,B.To))return false;
         B.Valid=true;
     }
+    if(Root->HasField(TEXT("ShowSubtitles"))){if(!Root->TryGetBoolField(TEXT("ShowSubtitles"),Frame.ShowSubtitles)||!Root->TryGetNumberField(TEXT("SubtitleRevision"),Frame.SubtitleRevision)||!FMath::IsFinite(Frame.SubtitleRevision)||Frame.SubtitleRevision<0||Frame.SubtitleRevision>9007199254740991.||Frame.SubtitleRevision!=FMath::FloorToDouble(Frame.SubtitleRevision))return false;Frame.HasSubtitleState=true;}
     Out=MoveTemp(Frame);return true;
 }

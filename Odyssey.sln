@@ -11,6 +11,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Odyssey Unreal Plugin", "Od
 		Unreal\OdysseySDK\Config\FilterPlugin.ini = Unreal\OdysseySDK\Config\FilterPlugin.ini
 		Unreal\OdysseySDK\OdysseySDK.uplugin = Unreal\OdysseySDK\OdysseySDK.uplugin
 		Unreal\OdysseySDK\README.md = Unreal\OdysseySDK\README.md
+		Unreal\BuildPlugin.ps1 = Unreal\BuildPlugin.ps1
+		Unreal\TestPlugin.ps1 = Unreal\TestPlugin.ps1
 	EndProjectSection
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Runtime", "Runtime", "{3C47FBDB-F290-48C8-9875-C34C6675BF69}"
@@ -92,6 +94,116 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OdysseyDesktop", "OdysseyDesktop\OdysseyDesktop.csproj", "{FD927CC3-43DA-41B6-8580-DC075279B0FA}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "OdysseyLipSync", "OdysseyLipSync\OdysseyLipSync.vcxproj", "{30F7EFDC-765D-4F4F-9C18-EABB4637AE45}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "LipSync", "LipSync", "{02EA681E-C7D8-13C7-8484-4AC65E1B71E8}"
+	ProjectSection(SolutionItems) = preProject
+		Unreal\BuildFacePreview.ps1 = Unreal\BuildFacePreview.ps1
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Source", "Source", "{C1464B4D-ABB8-45D2-BF8B-722114E87C20}"
+	ProjectSection(SolutionItems) = preProject
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyAppearanceMaterials.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyAppearanceMaterials.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyCharacterAssembly.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyCharacterAssembly.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyCharacterAssembly.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyCharacterAssembly.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyCinematicCamera.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyCinematicCamera.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyDNAAssets.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyDNAAssets.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyDNAAssets.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyDNAAssets.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyDNAIcons.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyDNAIcons.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyDNAIcons.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyDNAIcons.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyEyelidGuard.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyEyelidGuard.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyEyelidGuard.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyEyelidGuard.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceAnimInstance.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceAnimInstance.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceAnimInstance.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceAnimInstance.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceAppearance.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceAppearance.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceAppearance.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceAppearance.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceCamera.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceCamera.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceCamera.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceCamera.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceDetails.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceDetails.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceDetails.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceDetails.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceDriver.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceDriver.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceDriver.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceDriver.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceEnvironment.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceEnvironment.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceEnvironment.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceEnvironment.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceFeedback.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceFeedback.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceFrame.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceFrame.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceFrame.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceFrame.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceInspection.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceInspection.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceInspection.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceInspection.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceInspectionComponent.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceInspectionComponent.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceInspectionComponent.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceInspectionComponent.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFacePlaybackPolicy.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFacePlaybackPolicy.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFacePlaybackPolicy.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFacePlaybackPolicy.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFacePoseLibrary.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFacePoseLibrary.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFacePoseLibrary.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFacePoseLibrary.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFacePreview.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFacePreview.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFacePreview.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFacePreview.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFacePreviewRequest.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFacePreviewRequest.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFacePreviewRequest.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFacePreviewRequest.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceRecorder.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceRecorder.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceRecorder.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceRecorder.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceRegionMaterial.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceRegionMaterial.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceRegionMaterial.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceRegionMaterial.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceRegions.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceRegions.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceRegions.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceRegions.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceSceneSettings.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceSceneSettings.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceSceneSettings.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFaceSceneSettings.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFacialAnimationImport.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFacialAnimationImport.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFacialAnimationImport.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyFacialAnimationImport.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyHeadMotion.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyHeadMotion.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyHeadMotion.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyHeadMotion.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyImportFaceCommandlet.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyImportFaceCommandlet.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyImportFaceCommandlet.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyImportFaceCommandlet.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyLightingPresets.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyLightingPresets.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyLightingPresets.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseyLightingPresets.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseySkinDetails.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseySkinDetails.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseySpeechBlend.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseySpeechBlend.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseySpeechBlend.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\OdysseySpeechBlend.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\SOdysseyCharacterWardrobe.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\SOdysseyCharacterWardrobe.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\SOdysseyCharacterWardrobe.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\SOdysseyCharacterWardrobe.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\SOdysseyFaceAppearance.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\SOdysseyFaceAppearance.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\SOdysseyFaceAppearance.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\SOdysseyFaceAppearance.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\SOdysseyFaceDetails.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\SOdysseyFaceDetails.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\SOdysseyFaceDetails.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\SOdysseyFaceDetails.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\SOdysseyFaceInspection.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\SOdysseyFaceInspection.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\SOdysseyFaceInspection.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\SOdysseyFaceInspection.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\SOdysseyFacePoseBrowser.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\SOdysseyFacePoseBrowser.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\SOdysseyFacePoseBrowser.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\SOdysseyFacePoseBrowser.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\SOdysseyFacePoseTransport.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\SOdysseyFacePoseTransport.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\SOdysseyFacePoseTransport.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\SOdysseyFacePoseTransport.h
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\SOdysseySpeechBlend.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\SOdysseySpeechBlend.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\SOdysseySpeechBlend.h = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\SOdysseySpeechBlend.h
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Tests", "Tests", "{68011D86-1479-4921-8C9A-7B9DCF77C3A8}"
+	ProjectSection(SolutionItems) = preProject
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyCharacterAssemblyTests.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyCharacterAssemblyTests.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyDNAAssetsTests.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyDNAAssetsTests.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyEyelidTests.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyEyelidTests.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyFaceAppearanceTests.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyFaceAppearanceTests.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyFaceDetailsTests.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyFaceDetailsTests.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyFacePreviewRequestTests.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyFacePreviewRequestTests.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyFacePreviewTests.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyFacePreviewTests.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyFaceRecordingTests.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyFaceRecordingTests.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyFacialImportTests.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyFacialImportTests.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyHeadMotionTests.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyHeadMotionTests.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyPreviewEditingTests.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyPreviewEditingTests.cpp
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Resources", "Resources", "{9DAE7A21-C0C8-4D82-9256-DC8C62717CD7}"
+	ProjectSection(SolutionItems) = preProject
+		Unreal\OdysseySDK\Resources\OdysseyDNA\MediaControls.png = Unreal\OdysseySDK\Resources\OdysseyDNA\MediaControls.png
+		Unreal\OdysseySDK\Resources\OdysseyDNA\Subtitles.png = Unreal\OdysseySDK\Resources\OdysseyDNA\Subtitles.png
+		Unreal\OdysseySDK\Resources\OdysseyDNA\ViewportControls.png = Unreal\OdysseySDK\Resources\OdysseyDNA\ViewportControls.png
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Resources", "Resources", "{9E1EE67A-B769-4918-AF2D-381F41217E16}"
+	ProjectSection(SolutionItems) = preProject
+		Unreal\OdysseySDK\Resources\Icon128.png = Unreal\OdysseySDK\Resources\Icon128.png
+		Unreal\OdysseySDK\Resources\Branding\Odyssey.ico = Unreal\OdysseySDK\Resources\Branding\Odyssey.ico
+		Unreal\OdysseySDK\Resources\Branding\OdysseyIconLogo.png = Unreal\OdysseySDK\Resources\Branding\OdysseyIconLogo.png
+		Unreal\OdysseySDK\Resources\Branding\OdysseyLipSyncLogo.png = Unreal\OdysseySDK\Resources\Branding\OdysseyLipSyncLogo.png
+		Unreal\OdysseySDK\Resources\Branding\OdysseySDKLogo.png = Unreal\OdysseySDK\Resources\Branding\OdysseySDKLogo.png
+	EndProjectSection
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -187,6 +299,11 @@ Global
 		{309D556D-C1AF-4E98-A113-521D264C87B3} = {FA2DD5B5-94E0-4E31-8631-777C831C22F1}
 		{D3E2A0C7-573D-4608-B264-8A8F44EC6DA2} = {A91CE1D6-B137-439D-A698-7D6496CF21DA}
 		{6243F0AB-FB07-4A18-9D1B-19158E1645E6} = {A91CE1D6-B137-439D-A698-7D6496CF21DA}
+		{02EA681E-C7D8-13C7-8484-4AC65E1B71E8} = {EF6AE932-8CED-4D4E-81C3-ECF05344D152}
+		{C1464B4D-ABB8-45D2-BF8B-722114E87C20} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
+		{68011D86-1479-4921-8C9A-7B9DCF77C3A8} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
+		{9DAE7A21-C0C8-4D82-9256-DC8C62717CD7} = {02EA681E-C7D8-13C7-8484-4AC65E1B71E8}
+		{9E1EE67A-B769-4918-AF2D-381F41217E16} = {EF6AE932-8CED-4D4E-81C3-ECF05344D152}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {885BD489-7505-4716-9388-7966156A478E}

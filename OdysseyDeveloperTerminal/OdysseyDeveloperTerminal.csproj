@@ -9,6 +9,7 @@
     <AppDesignerFolder>Properties</AppDesignerFolder>
     <RootNamespace>OdysseyDeveloperTerminal</RootNamespace>
     <AssemblyName>OdysseyDeveloperTerminal</AssemblyName>
+    <ApplicationIcon>..\Odyssey\Resources\Branding\Odyssey.ico</ApplicationIcon>
     <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
     <LangVersion>4</LangVersion>
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
@@ -144,6 +145,14 @@
     </Content>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <ItemGroup>
+    <EmbeddedResource Include="Properties\Resources.resx"><Generator>ResXFileCodeGenerator</Generator><LastGenOutput>Resources.Designer.cs</LastGenOutput></EmbeddedResource>
+    <Compile Include="Properties\Resources.Designer.cs"><AutoGen>True</AutoGen><DesignTime>True</DesignTime><DependentUpon>Resources.resx</DependentUpon></Compile>
+    <None Include="..\Odyssey\Resources\Branding\Odyssey.ico"><Link>Resources\Odyssey.ico</Link></None>
+    <None Include="..\Odyssey\Resources\Branding\OdysseyIconLogo.png"><Link>Resources\OdysseyIconLogo.png</Link></None>
+    <None Include="..\Odyssey\Resources\Branding\OdysseySDKLogo.png"><Link>Resources\OdysseySDKLogo.png</Link></None>
+    <None Include="..\Odyssey\Resources\Branding\OdysseyLipSyncLogo.png"><Link>Resources\OdysseyLipSyncLogo.png</Link></None>
+  </ItemGroup>
   <!-- Seed once so rebuilds and Clean preserve the user's output palette. -->
   <Target Name="SeedTerminalTheme" AfterTargets="Build" Condition="!Exists('$(TargetDir)TerminalTheme.xml')">
     <Copy SourceFiles="$(MSBuildProjectDirectory)\TerminalTheme.xml" DestinationFiles="$(TargetDir)TerminalTheme.xml" />

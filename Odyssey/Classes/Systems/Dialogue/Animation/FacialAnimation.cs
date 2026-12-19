@@ -126,7 +126,6 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
         }
         internal static double Clamp(double value) { return Math.Max(0, Math.Min(1, value)); }
     }
-    /// <summary>Engine-independent version-one facial animation resource.</summary>
     /// <summary>Source fitting and normalized Bezier handles used before rig baking.</summary>
     public sealed class CurveGenerationSettings
     {
@@ -161,9 +160,10 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
         }
     }
 
+    /// <summary>Engine-independent version-one facial animation resource.</summary>
     public sealed class FacialAnimation
     {
-        /// <summary>Initializes a 30 FPS lip-sync resource.</summary>
+        /// <summary>Initializes a 60 FPS lip-sync resource.</summary>
         public FacialAnimation() { GenerationSettings=new CurveGenerationSettings(); GenerationInterpolation=FacialInterpolation.Linear; Format = "olip"; Version = 1; DialogueId = ""; FramesPerSecond = 60; Curves = new List<FacialCurve>(); }
         /// <summary>olip or ofac discriminator.</summary>
         public string Format { get; set; }

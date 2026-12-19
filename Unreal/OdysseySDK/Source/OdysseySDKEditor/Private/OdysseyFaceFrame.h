@@ -16,6 +16,7 @@ struct FOdysseyFaceFrame
     FString Subtitle;
     double Sequence=0, Seconds=0;
     bool Active=false;
+    bool HasSubtitleState=false,ShowSubtitles=true;double SubtitleRevision=0;
     TMap<FName,float> Curves;
     FOdysseySpeechTransition Transition;
     /** Rejects oversized, malformed or unsupported frames without changing Out. */

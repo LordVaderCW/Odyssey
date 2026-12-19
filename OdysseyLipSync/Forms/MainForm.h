@@ -42,11 +42,20 @@ namespace OdysseyLipSync { namespace Forms {
         /// <summary>Exercises the real background recognition and match-review window on explicitly supplied fixtures.</summary>
         Odyssey::Classes::Systems::Dialogue::Alignment::DialogueAudioMatchReport^ VerifyMatching(String^ projectPath, String^ audioPath);
     protected:
+        virtual void OnResizeBegin(EventArgs^ e) override;
+        virtual void OnResizeEnd(EventArgs^ e) override;
+        virtual void OnResize(EventArgs^ e) override;
         virtual void OnKeyDown(KeyEventArgs^ e) override;
         virtual void OnKeyUp(KeyEventArgs^ e) override;
         virtual void OnDeactivate(EventArgs^ e) override;
     private:
-        bool spaceHeld_;
+        bool spaceHeld_;bool disposing_;
+        UI::OdysseyLayoutBatch^ resizeBatch_;
+        Object^ loadingProject_;
+        long long loadingRevision_;
+        Exception^ lastProjectError_;
+        void ProjectLoaded(RunWorkerCompletedEventArgs^ e);
+        void WaitForProjectLoad();
         Application::DocumentSession^ session_;
         OdysseyLipSync::Controls::ProductionWorkflowControl^ production_;
         void ShowProduction(bool visible);
@@ -71,7 +80,8 @@ namespace OdysseyLipSync { namespace Forms {
         void RestoreWorkspace(Object^ sender,EventArgs^ e);
 
         StatusStrip^ status_;
-        ToolStripStatusLabel^ statusText_;
+        ToolStripStatusLabel^ statusText_;ToolStripStatusLabel^ alignmentStatus_;ToolStripStatusLabel^ versions_;String^ pluginVersion_;
+        String^ versionPrefix_;String^ displayedPluginVersion_;
         ToolStripProgressBar^ progress_;
         SplitContainer^ outer_;
         SplitContainer^ bottom_;
@@ -99,7 +109,6 @@ namespace OdysseyLipSync { namespace Forms {
         UpperFaceEditorForm^ upperFaceWindow_;
         Unreal::PreviewController^ unrealPreview_;
         String^ lastPreviewStatus_;
-        bool guidedProgress_;
         bool launchMetaHuman_;
         Odyssey::Classes::Systems::Dialogue::Audio::PcmAudio^ lastMatchAudio_;
         String^ lastMatchProject_;
@@ -135,6 +144,7 @@ namespace OdysseyLipSync { namespace Forms {
         void RefreshCurves(Object^ sender,EventArgs^ e);
         void CapturePropertyBaseline(Object^ sender,EventArgs^ e);
         void RefreshPosition(Object^ sender, EventArgs^ e);
+        void RefreshStatus();
         void SelectionChanged(Object^ sender, EventArgs^ e);
         void FilterChanged(Object^ sender, EventArgs^ e);
         void PropertiesChanged(Object^ sender, PropertyValueChangedEventArgs^ e);

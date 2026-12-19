@@ -1,5 +1,7 @@
 ﻿# OdysseyLipSync
 
+![Odyssey LipSync](../Odyssey/Resources/Branding/OdysseyLipSyncLogo.png)
+
 C++/CLI Windows Forms screenplay and facial-animation authoring application in
 the original OdysseyLipSync project. The professional workspace uses a reusable flat
 UI layer, dock panels, shared commands and a single playback session. Architecture,
@@ -13,6 +15,12 @@ C++/CLI support for v143, .NET desktop development and the .NET 4.8 targeting pa
 Select Debug/Release and x64/x86. The existing project GUID and v143 toolset remain
 unchanged; solution x86 and Any CPU map to the C++ project's Win32 configuration.
 There is no additional C# Forms project or Forms library.
+
+The **OdysseyLipSync** project contains the desktop application and its client-side
+Unreal connection. The native OdysseyDNA/LipSync plugin implementation, tests,
+resources and preview-host build script are grouped separately under
+**Odyssey Unreal Plugin / LipSync** in Solution Explorer. Their files remain under
+`../Unreal`, with the existing Unreal build and packaging paths.
 
 The executable is `../Build/x64/Debug/OdysseyLipSync.exe` for Debug x64, alongside
 the directly referenced SDK assembly. Release and x86 have corresponding paths.

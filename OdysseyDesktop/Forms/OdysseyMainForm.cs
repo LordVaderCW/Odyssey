@@ -40,6 +40,13 @@ namespace OdysseyDesktop
         public OdysseyMainForm(DesktopSession session)
         {
             InitializeComponent();
+            var brandIcon = Odyssey.Classes.Global.Application.SdkBranding.CreateIcon();
+            Icon = brandIcon;
+            var brandLogo = Odyssey.Classes.Global.Application.SdkBranding.CreateImage(Odyssey.Classes.Global.Application.OdysseyBrandAsset.SdkLogo);
+            var brandView = new PictureBox { Name = "OdysseySdkLogo", Image = brandLogo, SizeMode = PictureBoxSizeMode.Zoom,
+                Location = lblApplicationTitle.Location, Size = new System.Drawing.Size(240,44), AccessibleName = "Odyssey SDK" };
+            lblApplicationTitle.Visible = false; pnlStartPage.Controls.Add(brandView); brandView.BringToFront();
+            Disposed += delegate { brandView.Image = null; brandLogo.Dispose(); brandIcon.Dispose(); };
 
             InitializeMenuEvents();
             InitializeToolbarEvents();

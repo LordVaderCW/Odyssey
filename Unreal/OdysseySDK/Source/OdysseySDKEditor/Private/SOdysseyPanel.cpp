@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Licensed under GNU GPL version 3 only; see LICENSE. No warranty.
 #include "SOdysseyPanel.h"
+#include "OdysseyDNAIcons.h"
 #include "OdysseySettings.h"
 #include "OdysseySubsystem.h"
 #include "OdysseyAssetImporter.h"
@@ -37,7 +38,8 @@ void SOdysseyPanel::Construct(const FArguments& Arguments)
       [ SNew(SVerticalBox)
         + SVerticalBox::Slot().AutoHeight().Padding(0,0,0,8)
         [ SNew(SHorizontalBox)
-          + SHorizontalBox::Slot().FillWidth(1)[SNew(STextBlock).Text(FText::FromString(TEXT("Odyssey Asset Browser"))).Font(FCoreStyle::GetDefaultFontStyle("Bold",18))]
+          + SHorizontalBox::Slot().AutoWidth().Padding(0,0,12,0)[OdysseyDNAIcons::SdkLogo()]
+          + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[SNew(STextBlock).Text(FText::FromString(TEXT("Asset Browser"))).Font(FCoreStyle::GetDefaultFontStyle("Bold",18))]
           + SHorizontalBox::Slot().AutoWidth()[Button(TEXT("Settings"),[this]{return ShowSettings();})] ]
         + SVerticalBox::Slot().AutoHeight().Padding(0,0,0,8)
         [ SNew(SExpandableArea).InitiallyCollapsed(false).HeaderContent()[Label(TEXT("1  Game connection"))]

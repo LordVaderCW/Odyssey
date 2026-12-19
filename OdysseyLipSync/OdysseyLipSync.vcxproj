@@ -150,6 +150,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="Application\DocumentSession.h" />
+    <ClInclude Include="Application\ProjectLoader.h" />
     <ClInclude Include="Application\RecentProjects.h" />
     <ClInclude Include="Application\ProductionWorkflow.h" />
     <ClInclude Include="Controls\ProductionWorkflowControl.h" />
@@ -165,7 +166,7 @@
     <ClInclude Include="Forms\RecordingPreviewForm.h" />
     <ClInclude Include="Forms\UpperFaceEditorForm.h" />
     <ClInclude Include="Unreal\PreviewController.h" />
-    <ClInclude Include="Unreal\FacePreviewBridge.h" /><ClInclude Include="Unreal\FaceFeedback.h" /><ClInclude Include="Controls\UnrealFeedbackControl.h" />
+    <ClInclude Include="Unreal\FacePreviewBridge.h" /><ClInclude Include="Unreal\FaceFeedback.h" /><ClInclude Include="Controls\UnrealFeedbackControl.h" /><ClInclude Include="Controls\FacialSetupControl.h" />
     <ClInclude Include="Rendering\MetaHumanSchematicPose.h" />
     <ClInclude Include="Rendering\MouthWireTopology.h" />
     <ClInclude Include="Forms\ScreenplayForm.h" />
@@ -176,6 +177,7 @@
     <ClInclude Include="framework.h" />
     <ClInclude Include="OdysseyLipSync.h" />
     <ClInclude Include="Resource.h" />
+    <ClInclude Include="Version.h" />
     <ClInclude Include="targetver.h" />
   </ItemGroup>
   <ItemGroup>
@@ -184,6 +186,7 @@
     <ClCompile Include="Forms\PhonemeEditorForm.cpp" />
     <ClCompile Include="OdysseyLipSync.cpp" />
     <ClCompile Include="Application\DocumentSession.cpp" />
+    <ClCompile Include="Application\ProjectLoader.cpp" />
     <ClCompile Include="Application\ProductionWorkflow.cpp" />
     <ClCompile Include="Controls\ProductionWorkflowControl.cpp" />
     <ClCompile Include="Controls\ScreenplayReadingControl.cpp" />
@@ -201,7 +204,7 @@
     <ClCompile Include="Forms\RecordingPreviewForm.cpp" />
     <ClCompile Include="Forms\UpperFaceEditorForm.cpp" />
     <ClCompile Include="Unreal\PreviewController.cpp" />
-    <ClCompile Include="Unreal\FacePreviewBridge.cpp" /><ClCompile Include="Unreal\FaceFeedback.cpp" /><ClCompile Include="Controls\UnrealFeedbackControl.cpp" />
+    <ClCompile Include="Unreal\FacePreviewBridge.cpp" /><ClCompile Include="Unreal\FaceFeedback.cpp" /><ClCompile Include="Controls\UnrealFeedbackControl.cpp" /><ClCompile Include="Controls\FacialSetupControl.cpp" />
     <ClCompile Include="Rendering\MetaHumanSchematicPose.cpp" />
     <ClCompile Include="Rendering\MouthWireTopology.cpp" />
     <ClCompile Include="Forms\ScreenplayForm.cpp" />
@@ -210,8 +213,11 @@
     <ResourceCompile Include="OdysseyLipSync.rc" />
   </ItemGroup>
   <ItemGroup>
-    <Image Include="OdysseyLipSync.ico" />
-    <Image Include="small.ico" />
+    <Image Include="..\Odyssey\Resources\Branding\Odyssey.ico" />
+    <Image Include="..\Odyssey\Resources\Branding\OdysseyIconLogo.png" />
+    <Image Include="..\Odyssey\Resources\Branding\OdysseySDKLogo.png" />
+    <Image Include="..\Odyssey\Resources\Branding\OdysseyLipSyncLogo.png" />
+    <ClInclude Include="Forms\AboutForm.h" />
   </ItemGroup>
   <PropertyGroup>
     <OdysseyManagedPlatform Condition="'$(Platform)' == 'Win32'">x86</OdysseyManagedPlatform>

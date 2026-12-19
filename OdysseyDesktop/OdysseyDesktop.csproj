@@ -8,6 +8,7 @@
     <OutputType>WinExe</OutputType>
     <RootNamespace>OdysseyDesktop</RootNamespace>
     <AssemblyName>OdysseyDesktop</AssemblyName>
+    <ApplicationIcon>..\Odyssey\Resources\Branding\Odyssey.ico</ApplicationIcon>
     <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
     <FileAlignment>512</FileAlignment>
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
@@ -775,4 +776,10 @@
     </Content>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <ItemGroup>
+    <None Include="..\Odyssey\Resources\Branding\Odyssey.ico"><Link>Resources\Odyssey.ico</Link></None>
+    <None Include="..\Odyssey\Resources\Branding\OdysseyIconLogo.png"><Link>Resources\OdysseyIconLogo.png</Link></None>
+    <None Include="..\Odyssey\Resources\Branding\OdysseySDKLogo.png"><Link>Resources\OdysseySDKLogo.png</Link></None>
+    <None Include="..\Odyssey\Resources\Branding\OdysseyLipSyncLogo.png"><Link>Resources\OdysseyLipSyncLogo.png</Link></None>
+  </ItemGroup>
 </Project>

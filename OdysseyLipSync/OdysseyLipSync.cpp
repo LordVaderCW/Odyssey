@@ -1,7 +1,13 @@
 #include "Forms/MainForm.h"
+#include "Version.h"
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 using namespace System;
 using namespace System::Windows::Forms;
+[assembly: System::Reflection::AssemblyTitleAttribute("Odyssey LipSync")];
+[assembly: System::Reflection::AssemblyProductAttribute("Odyssey LipSync")];
+[assembly: System::Reflection::AssemblyVersionAttribute(ODYSSEY_LIPSYNC_VERSION_TEXT)];
+[assembly: System::Reflection::AssemblyFileVersionAttribute(ODYSSEY_LIPSYNC_VERSION_TEXT)];
+[assembly: System::Reflection::AssemblyInformationalVersionAttribute(ODYSSEY_LIPSYNC_VERSION_TEXT)];
 ref class VerificationFailureLog abstract sealed
 {
 public:

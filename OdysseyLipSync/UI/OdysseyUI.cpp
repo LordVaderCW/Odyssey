@@ -4,6 +4,43 @@ namespace OdysseyLipSync
 {
 namespace UI
 {
+OdysseyLayoutBatch::OdysseyLayoutBatch(Control^ root)
+{
+    root_=root;controls_=gcnew List<Control^>();windows_=gcnew List<KeyValuePair<Control^,IntPtr>>();
+    Collect(root);
+    for each(auto control in controls_)control->SuspendLayout();
+    // Capture visible handles first: WM_SETREDRAW changes native visibility.
+    for each(auto window in windows_)SendMessage(window.Value,0x000B,IntPtr::Zero,IntPtr::Zero);
+}
+void OdysseyLayoutBatch::Collect(Control^ control)
+{
+    if(control==nullptr||control->IsDisposed)return;
+    controls_->Add(control);
+    if(control->Visible&&control->IsHandleCreated)windows_->Add(KeyValuePair<Control^,IntPtr>(control,control->Handle));
+    for each(Control^ child in control->Controls)Collect(child);
+}
+OdysseyLayoutBatch::~OdysseyLayoutBatch()
+{
+    if(root_==nullptr)return;
+    try
+    {
+        for(int i=controls_->Count-1;i>=0;--i)if(!controls_[i]->IsDisposed)controls_[i]->ResumeLayout(false);
+        // Resolve final bounds from parents down while intermediate paints remain suppressed.
+        for each(auto control in controls_)if(!control->IsDisposed)control->PerformLayout();
+    }
+    finally
+    {
+        for each(auto window in windows_)
+            if(!window.Key->IsDisposed&&window.Key->IsHandleCreated&&window.Key->Handle==window.Value)
+            {
+                bool visible=window.Key->Visible;
+                SendMessage(window.Value,0x000B,IntPtr(1),IntPtr::Zero);
+                if(!visible)ShowWindow(window.Value,0);
+            }
+        if(!root_->IsDisposed&&root_->IsHandleCreated)RedrawWindow(root_->Handle,IntPtr::Zero,IntPtr::Zero,0x0485);
+        controls_->Clear();windows_->Clear();root_=nullptr;
+    }
+}
 void OdysseyUiDispatcher::StartWorker(BackgroundWorker^ worker,Object^ input)
 {
     if(System::Threading::Thread::CurrentThread->GetApartmentState()!=System::Threading::ApartmentState::STA)
@@ -280,14 +317,25 @@ void OdysseyToolBar::OnPaint(PaintEventArgs ^ e)
                                                       "Tools"})[Math::Min(4, groupIndex)],
                                Font, Rectangle(start, Height - 20, end - start, 18), p->Muted,
                                TextFormatFlags::HorizontalCenter | TextFormatFlags::VerticalCenter);
-    if (Width - end > 210)
+    if (brandLogo_!=nullptr && Width - end > OdysseyThemeManager::Scale(this,210))
     {
-        auto brand = gcnew Drawing::Font("Segoe UI", 19, FontStyle::Bold);
-        TextRenderer::DrawText(e->Graphics, "OdysseySDK", brand, Rectangle(end + 20, 8, Width - end - 32, Height - 20),
-                               p->Text, TextFormatFlags::Right | TextFormatFlags::VerticalCenter);
-        delete brand;
+        int inset=OdysseyThemeManager::Scale(this,12);
+        int width=Math::Min(Width-end-inset*2,OdysseyThemeManager::Scale(this,310));
+        int height=Math::Min(Height-inset*2,width*brandLogo_->Height/brandLogo_->Width);
+        width=height*brandLogo_->Width/brandLogo_->Height;
+        auto previous=e->Graphics->InterpolationMode;
+        e->Graphics->InterpolationMode=System::Drawing::Drawing2D::InterpolationMode::HighQualityBicubic;
+        e->Graphics->DrawImage(brandLogo_,Rectangle(Width-inset-width,(Height-height)/2,width,height));
+        e->Graphics->InterpolationMode=previous;
     }
 }
+void OdysseyToolBar::CommandRibbon::set(bool value)
+{
+    commandRibbon_=value;
+    if(value&&brandLogo_==nullptr)brandLogo_=Odyssey::Classes::Global::Application::SdkBranding::CreateImage(Odyssey::Classes::Global::Application::OdysseyBrandAsset::LipSyncLogo);
+    Invalidate();
+}
+OdysseyToolBar::~OdysseyToolBar(){delete brandLogo_;brandLogo_=nullptr;}
 OdysseyToolBar::OdysseyToolBar()
 {
     GripStyle = ToolStripGripStyle::Hidden;
@@ -1119,6 +1167,8 @@ Image ^ OdysseyIconRegistry::Get(String ^ command, int size)
         g->DrawEllipse(pen, 17, 9, 6, 6);
         g->DrawLine(pen, 8, 12, 16, 12);
     }
+    else if(id=="cancel") { g->DrawPolygon(pen,gcnew array<Point>{Point(8,2),Point(16,2),Point(22,8),Point(22,16),Point(16,22),Point(8,22),Point(2,16),Point(2,8)});g->DrawLine(pen,8,8,16,16);g->DrawLine(pen,16,8,8,16); }
+    else if(id=="zoomin"||id=="zoomout") {g->DrawEllipse(pen,3,3,13,13);g->DrawLine(pen,14,14,21,21);g->DrawLine(pen,6,9,13,9);if(id=="zoomin")g->DrawLine(pen,9,6,9,13);}
     else if (id == "subtitles")
     {
         g->DrawRectangle(pen, 2, 5, 20, 14);

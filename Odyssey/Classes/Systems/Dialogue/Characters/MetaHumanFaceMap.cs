@@ -75,6 +75,16 @@ namespace Odyssey.Classes.Systems.Dialogue.Characters
         }
         /// <summary>Samples the preview profile, upper-face audition and optional character calibration into named FDS controls. A native RigLogic host performs deformation.</summary>
         public static Dictionary<string, double> EvaluatePreview(FacialAnimation animation, double seconds, IDictionary<string, double> audition, FacialRigProfile calibration)
+        {return EvaluatePreview(animation,seconds,audition,calibration,null);}
+        /// <summary>Samples facial and head controls with character calibration, authored expression layers and optional transient preview overrides.</summary>
+        /// <param name="animation">Animation to sample, or null to preview controls without an animation.</param>
+        /// <param name="seconds">Playback position in seconds.</param>
+        /// <param name="audition">Optional normalized upper-face overrides keyed by abstract control name.</param>
+        /// <param name="calibration">Optional character-specific rig mapping.</param>
+        /// <param name="layerPreview">Optional normalized expression strengths keyed by layer weight-channel name; supplied entries enable their layers for this preview.</param>
+        /// <returns>A new dictionary of named FDS and head controls with values in [0,1].</returns>
+        /// <remarks>Preview overrides do not modify animation keys. A native RigLogic host performs facial deformation.</remarks>
+        public static Dictionary<string, double> EvaluatePreview(FacialAnimation animation, double seconds, IDictionary<string, double> audition, FacialRigProfile calibration,IDictionary<string,double> layerPreview)
         {
             var result = new Dictionary<string, double>(StringComparer.Ordinal);
             if (animation != null) result = CreatePreviewProfile().Evaluate(animation, seconds);
@@ -86,9 +96,12 @@ namespace Odyssey.Classes.Systems.Dialogue.Characters
             if (animation != null)
             {
                 var bindings = CreatePreviewProfile().Bindings;
+                bool authoredLayers=Expressions.FacialLayerAuthoring.HasLayers(animation);
                 foreach (var curve in animation.Curves)
                 {
+                    if(curve.Channel.StartsWith("ODYSSEY_head_",StringComparison.Ordinal)) {if(!curve.RigBaked||curve.Manual||!authoredLayers) result[curve.Channel]=Math.Max(0,Math.Min(1,curve.Evaluate(seconds)));continue;}
                     if (!curve.Channel.StartsWith("CTRL_expressions_", StringComparison.Ordinal)) continue;
+                    if(curve.RigBaked&&!curve.Manual&&authoredLayers)continue;
                     bool authoredSource = false;
                     foreach (var binding in bindings) if (binding.Target == curve.Channel)
                     {
@@ -101,6 +114,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Characters
                 }
             }
             if (audition != null) foreach (var value in Evaluate(null, seconds, audition)) result[value.Key] = value.Value;
+            Expressions.FacialLayerAuthoring.Apply(animation,seconds,result,layerPreview);
             foreach (var value in result)
                 if (Double.IsNaN(value.Value) || Double.IsInfinity(value.Value) || value.Value < 0 || value.Value > 1) throw new ArgumentException("Preview controls must be finite and within [0,1].");
             return result;

@@ -27,6 +27,33 @@ bool FOdysseyHeadMotion::Load(const FString& AssetPath,const FString& Label)
     Status=FString::Printf(TEXT("%s | %d head/neck tracks | %.3f s"),*Name,Reference.Num(),Duration);
     return true;
 }
+bool FOdysseyHeadMotion::IsControl(const FString& Name)
+{
+    static const TSet<FString> Names={TEXT("HeadPosition_Left"),TEXT("HeadPosition_Right"),TEXT("HeadPosition_Up"),TEXT("HeadPosition_Down"),TEXT("HeadPosition_Forward"),TEXT("HeadPosition_Back"),TEXT("HeadDirection_Lookleft"),TEXT("HeadDirection_Lookright"),TEXT("HeadDirection_Lookup"),TEXT("HeadDirection_Lookdown"),TEXT("HeadAngle_Tiltleft"),TEXT("HeadAngle_Tiltright")};
+    return Name.StartsWith(TEXT("ODYSSEY_head_"))&&Names.Contains(Name.Mid(13));
+}
+FQuat FOdysseyHeadMotion::HeadReferenceRotation(const FReferenceSkeleton& Skeleton)
+{
+    FQuat Rotation=FQuat::Identity;
+    for(int32 Index=Skeleton.FindBoneIndex(TEXT("head"));Index!=INDEX_NONE;Index=Skeleton.GetParentIndex(Index))
+        Rotation=Skeleton.GetRefBonePose()[Index].GetRotation()*Rotation;
+    return Rotation.GetNormalized();
+}
+FOdysseyHeadMotionDelta FOdysseyHeadMotion::FromControls(const TMap<FName,float>& Controls,const FQuat& HeadComponentReferenceRotation)
+{
+    const auto Value=[&](const TCHAR* Name){return FMath::Clamp(Controls.FindRef(FName(*(FString(TEXT("ODYSSEY_head_"))+Name))),0.f,1.f);};
+    // MetaHuman faces +Y in mesh space. Its head bone axes are not the character's
+    // forward/right/up axes: convert the authored pose before layering it locally.
+    // Include the complete reference chain, not just the head's parent-local pose.
+    const FQuat CharacterToComponent=FRotator(0,90,0).Quaternion();
+    const FQuat CharacterToBone=HeadComponentReferenceRotation.Inverse()*CharacterToComponent;
+    const FQuat Rotation=FRotator((Value(TEXT("HeadDirection_Lookup"))-Value(TEXT("HeadDirection_Lookdown")))*30,(Value(TEXT("HeadDirection_Lookright"))-Value(TEXT("HeadDirection_Lookleft")))*45,(Value(TEXT("HeadAngle_Tiltright"))-Value(TEXT("HeadAngle_Tiltleft")))*25).Quaternion();
+    const FVector Translation=FVector(Value(TEXT("HeadPosition_Forward"))-Value(TEXT("HeadPosition_Back")),Value(TEXT("HeadPosition_Right"))-Value(TEXT("HeadPosition_Left")),Value(TEXT("HeadPosition_Up"))-Value(TEXT("HeadPosition_Down")))*.2;
+    FOdysseyHeadMotionDelta Result;
+    Result.Rotation=(CharacterToBone*Rotation*CharacterToBone.Inverse()).GetNormalized();
+    Result.Translation=CharacterToBone.RotateVector(Translation);
+    return Result;
+}
 void FOdysseyHeadMotion::Clear()
 { Sequence.Reset();Reference.Empty();Name.Empty();Path.Empty();Duration=0;Status=TEXT("No head motion selected."); }
 

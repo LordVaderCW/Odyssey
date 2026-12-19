@@ -1,5 +1,6 @@
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 #include "OdysseyFacialAnimationImport.h"
+#include "OdysseyHeadMotion.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/Skeleton.h"
 #include "Animation/AnimData/IAnimationDataController.h"
@@ -48,7 +49,7 @@ namespace
         {
             if(Rows[Row].Num()!=Rows[0].Num()) { Error=TEXT("Inconsistent CSV row width."); return false; }
             FString Name=Rows[Row][0];
-            if(Rows[Row].Num()!=Rows[0].Num() || !Name.StartsWith(TEXT("CTRL_expressions_")) || Names.Contains(FName(*Name)))
+            if(Rows[Row].Num()!=Rows[0].Num() || (!Name.StartsWith(TEXT("CTRL_expressions_"))&&!FOdysseyHeadMotion::IsControl(Name)) || Names.Contains(FName(*Name)))
             { Error=TEXT("Each unique MetaHuman CTRL_expressions_ control needs one value per time column."); return false; }
             for(TCHAR Char:Name) if(!FChar::IsAlnum(Char) && Char!=TEXT('_')) { Error=TEXT("Invalid control name."); return false; }
             Names.Add(FName(*Name));
@@ -81,6 +82,9 @@ bool OdysseyFacialAnimationImport::Populate(UAnimSequence* Sequence,USkeleton* S
     TStrongObjectPtr<UCurveTable> Table(NewObject<UCurveTable>());
     const auto Problems=Table->CreateTableFromCSVString(Csv,RCIM_Linear);
     if(Problems.Num()) { Error=FString::Join(Problems,TEXT("; ")); return false; }
+    bool HasHead=false;for(const auto& Pair:Table->GetSimpleCurveRowMap())HasHead|=FOdysseyHeadMotion::IsControl(Pair.Key.ToString());
+    const int32 HeadIndex=Skeleton->GetReferenceSkeleton().FindBoneIndex(TEXT("head"));
+    if(HasHead&&HeadIndex==INDEX_NONE){Error=TEXT("Authored head motion requires a head bone.");return false;}
     Sequence->SetSkeleton(Skeleton);
     auto& Controller=Sequence->GetController(); Controller.InitializeModel(); Controller.OpenBracket(FText::FromString(TEXT("Import facial controls")),false);
     Controller.SetFrameRate(FFrameRate(Fps,1),false); Controller.SetNumberOfFrames(FFrameNumber(Times.Num()-1),false);
@@ -91,6 +95,19 @@ bool OdysseyFacialAnimationImport::Populate(UAnimSequence* Sequence,USkeleton* S
         for(float Time:Times) { FRichCurveKey Key(Time,Pair.Value->Eval(Time)); Key.InterpMode=RCIM_Linear; Keys.Add(Key); }
         if(!Controller.AddCurve(Id,AACF_DefaultCurve,false) || !Controller.SetCurveKeys(Id,Keys,false))
         { Controller.CloseBracket(false); Error=TEXT("Unreal rejected a facial curve."); return false; }
+    }
+    if(HasHead){
+        const FTransform Ref=Skeleton->GetReferenceSkeleton().GetRefBonePose()[HeadIndex];TArray<FVector3f> Positions,Scales;TArray<FQuat4f> Rotations;
+        const FQuat HeadReferenceRotation=FOdysseyHeadMotion::HeadReferenceRotation(Skeleton->GetReferenceSkeleton());
+        for(float Time:Times)
+        {
+            TMap<FName,float> Values;
+            for(const auto& Pair:Table->GetSimpleCurveRowMap())
+                if(FOdysseyHeadMotion::IsControl(Pair.Key.ToString()))Values.Add(Pair.Key,Pair.Value->Eval(Time));
+            const auto Pose=FOdysseyHeadMotion::Apply(Ref,Ref,FOdysseyHeadMotion::FromControls(Values,HeadReferenceRotation),1);
+            Positions.Add(FVector3f(Pose.GetTranslation()));Scales.Add(FVector3f(Pose.GetScale3D()));Rotations.Add(FQuat4f(Pose.GetRotation()));
+        }
+        if(!Controller.AddBoneCurve(TEXT("head"),false)||!Controller.SetBoneTrackKeys(TEXT("head"),Positions,Rotations,Scales,false)){Controller.CloseBracket(false);Error=TEXT("Unable to import head track.");return false;}
     }
     Controller.NotifyPopulated(); Controller.CloseBracket(false); Sequence->PostEditChange(); Sequence->WaitOnExistingCompression(); return true;
 }

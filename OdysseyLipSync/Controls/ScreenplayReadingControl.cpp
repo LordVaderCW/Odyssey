@@ -30,13 +30,12 @@ namespace OdysseyLipSync { namespace Controls {
         }
         return result->ToString();
     }
-    void ScreenplayReadingControl::LoadScreenplay(String^ source)
+    PreparedScreenplay^ ScreenplayReadingControl::Prepare(String^ source,array<Color>^ paletteColors)
     {
         if(source==nullptr) throw gcnew ArgumentNullException("source");
         if(source->Length>4000000) throw gcnew ArgumentException("Screenplay exceeds four million characters.","source");
-        if(String::Equals(source_,source,StringComparison::Ordinal)) return;
-        speech_->Clear(); dialogue_->Clear(); highlight_=nullptr;
-        auto palette=UI::OdysseyThemeManager::Palette;String^ colors="";for each(Color c in gcnew array<Color>{palette->Text,palette->Accent,palette->Muted})colors+="\\red"+c.R+"\\green"+c.G+"\\blue"+c.B+";";
+        auto prepared=gcnew PreparedScreenplay();prepared->Source=source;prepared->Speech=gcnew List<Tuple<String^,String^,int,int>^>();
+        String^ colors="";for each(Color c in paletteColors)colors+="\\red"+c.R+"\\green"+c.G+"\\blue"+c.B+";";
         auto rtf=gcnew StringBuilder("{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 Segoe UI;}{\\f1 Courier New;}}{\\colortbl;"+colors+"}\\viewkind4\\uc1 ");
         bool speaker=false; String^ character=""; int offset=0;
         for each(String^ raw in source->Replace("\r\n","\n")->Replace("\r","\n")->Split('\n'))
@@ -58,7 +57,7 @@ namespace OdysseyLipSync { namespace Controls {
             else if(speaker) role="speech";
             if(text->Length==0) continue;
             if(role=="speaker") character=text;
-            if(role=="speech") speech_->Add(gcnew Tuple<String^,String^,int,int>(character,text,offset,text->Length));
+            if(role=="speech") prepared->Speech->Add(gcnew Tuple<String^,String^,int,int>(character,text,offset,text->Length));
             String^ style="\\f0\\fs22\\cf1\\li240\\ri240\\sb40\\sa140 ";
             if(role=="section" || role=="location" || role=="branch" || role=="branch-choice")
                 style="\\f0\\fs26\\b\\cf2\\li240\\ri240\\sb240\\sa180 ";
@@ -72,13 +71,25 @@ namespace OdysseyLipSync { namespace Controls {
             if(role=="speaker") speaker=true;
             else if(role!="speech" && role!="delivery" && role!="stage") speaker=false;
         }
-        rtf->Append("}"); Rtf=rtf->ToString(); source_=source; marginHeight_=0;Select(0,0); ScrollToCaret(); ClearUndo();
+        rtf->Append("}");prepared->Rtf=rtf->ToString();return prepared;
     }
-    void ScreenplayReadingControl::BindDialogue(IList<Odyssey::Classes::Systems::Dialogue::Script::DialogueLine^>^ lines)
+    void ScreenplayReadingControl::LoadScreenplay(String^ source)
     {
-        dialogue_->Clear();
+        if(String::Equals(source_,source,StringComparison::Ordinal))return;
+        auto colors=UI::OdysseyThemeManager::Palette;
+        Install(Prepare(source,gcnew array<Color>{colors->Text,colors->Accent,colors->Muted}));
+    }
+    void ScreenplayReadingControl::Install(PreparedScreenplay^ prepared)
+    {
+        if(prepared==nullptr)throw gcnew ArgumentNullException("prepared");
+        speech_=prepared->Speech;dialogue_=prepared->Dialogue==nullptr?gcnew Dictionary<String^,Tuple<int,int>^>():prepared->Dialogue;highlight_=nullptr;Rtf=prepared->Rtf;source_=prepared->Source;
+        marginHeight_=0;Select(0,0);ScrollToCaret();ClearUndo();
+    }
+    void ScreenplayReadingControl::PrepareDialogue(PreparedScreenplay^ prepared,IList<Odyssey::Classes::Systems::Dialogue::Script::DialogueLine^>^ lines)
+    {
+        prepared->Dialogue=gcnew Dictionary<String^,Tuple<int,int>^>();
         auto occurrences=gcnew Dictionary<Tuple<String^,String^>^,Queue<Tuple<int,int>^>^>();
-        for each(auto paragraph in speech_)
+        for each(auto paragraph in prepared->Speech)
         {
             String^ spoken=Regex::Replace(Regex::Replace(paragraph->Item2,"\\[([^\\]\\r\\n]{1,160})\\]",""),"[ \\t]{2,}"," ")->Trim();
             auto key=gcnew Tuple<String^,String^>(paragraph->Item1,spoken);
@@ -90,9 +101,11 @@ namespace OdysseyLipSync { namespace Controls {
         {
             Queue<Tuple<int,int>^>^ ranges;
             if(occurrences->TryGetValue(gcnew Tuple<String^,String^>(line->Character,line->Text),ranges) && ranges->Count>0)
-                dialogue_[line->Id]=ranges->Dequeue();
+                prepared->Dialogue[line->Id]=ranges->Dequeue();
         }
     }
+    void ScreenplayReadingControl::BindDialogue(IList<Odyssey::Classes::Systems::Dialogue::Script::DialogueLine^>^ lines)
+    {auto prepared=gcnew PreparedScreenplay();prepared->Speech=speech_;PrepareDialogue(prepared,lines);dialogue_=prepared->Dialogue;}
     void ScreenplayReadingControl::OnVisibleChanged(EventArgs^ e)
     {
         RichTextBox::OnVisibleChanged(e);

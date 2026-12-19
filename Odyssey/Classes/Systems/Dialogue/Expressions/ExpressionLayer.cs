@@ -5,6 +5,80 @@ using Odyssey.Classes.Systems.Dialogue.Animation;
 
 namespace Odyssey.Classes.Systems.Dialogue.Expressions
 {
+    /// <summary>One keyable authoring layer. Strength and enabled state are ordinary manual curves.</summary>
+    public sealed class FacialLayerDefinition
+    {
+        /// <summary>Stable layer identifier.</summary>
+        public string Id { get; set; }
+        /// <summary>Display name for the layer.</summary>
+        public string Name { get; set; }
+        /// <summary>Authoring section containing the layer.</summary>
+        public string Group { get; set; }
+        /// <summary>Normalized target-control contributions at full strength.</summary>
+        public Dictionary<string,double> Pose { get; set; }
+        /// <summary>Manual curve storing layer intensity.</summary>
+        public string WeightChannel { get { return "ODYSSEY_layer_"+Id; } }
+        /// <summary>Constant curve storing the enabled state.</summary>
+        public string EnabledChannel { get { return WeightChannel+"_enabled"; } }
+    }
+    /// <summary>Reusable layer vocabulary and composition shared by generation, preview and export.</summary>
+    public static class FacialLayerAuthoring
+    {
+        private static readonly List<FacialLayerDefinition> definitions=Build();
+        private static readonly System.Collections.ObjectModel.ReadOnlyCollection<FacialLayerDefinition> readOnlyDefinitions=definitions.AsReadOnly();
+        /// <summary>Installed layer definitions shared by authoring and evaluation.</summary>
+        public static System.Collections.ObjectModel.ReadOnlyCollection<FacialLayerDefinition> Definitions { get {return readOnlyDefinitions;} }
+        /// <summary>Whether the animation contains authored layer controls.</summary>
+        public static bool HasLayers(FacialAnimation animation) {return animation!=null&&animation.Curves.Exists(delegate(FacialCurve c){return c.Channel.StartsWith("ODYSSEY_layer_",StringComparison.Ordinal);});}
+        /// <summary>Samples the layer intensity at the supplied time.</summary>
+        public static double Strength(FacialAnimation animation,FacialLayerDefinition definition,double time) {return animation==null?0:animation.Evaluate(definition.WeightChannel,time);}
+        /// <summary>Samples the layer enabled state at the supplied time.</summary>
+        public static bool Enabled(FacialAnimation animation,FacialLayerDefinition definition,double time) {return animation!=null&&animation.Evaluate(definition.EnabledChannel,time)>=.5;}
+        /// <summary>Writes validated manual intensity and enabled keys, preserving locked tracks.</summary>
+        public static void SetKey(FacialAnimation animation,FacialLayerDefinition definition,double time,double strength,bool enabled,FacialInterpolation interpolation)
+        {
+            if(!Enum.IsDefined(typeof(FacialInterpolation),interpolation)||animation==null||definition==null||!definitions.Contains(definition)||double.IsNaN(time)||double.IsInfinity(time)||time<0||time>animation.Duration||double.IsNaN(strength)||double.IsInfinity(strength)||strength<0||strength>1)throw new ArgumentException("Invalid expression key.");
+            foreach(string name in new[]{definition.WeightChannel,definition.EnabledChannel}){var existing=animation.Curves.Find(delegate(FacialCurve c){return c.Channel==name;});if(existing!=null&&existing.Locked)throw new InvalidOperationException("This expression track is locked.");}
+            Insert(animation,definition.WeightChannel,time,strength,interpolation);Insert(animation,definition.EnabledChannel,time,enabled?1:0,FacialInterpolation.Constant);
+        }
+        private static void Insert(FacialAnimation animation,string channel,double time,double value,FacialInterpolation mode)
+        {
+            var curve=animation.Curves.Find(delegate(FacialCurve c){return c.Channel==channel;});
+            if(curve==null){curve=new FacialCurve{Channel=channel,Manual=true};animation.Curves.Add(curve);if(time>0)curve.Keys.Add(new FacialKey{Time=0,Value=0,Interpolation=FacialInterpolation.Constant});}
+            curve.Manual=true;var key=curve.Keys.Find(delegate(FacialKey k){return Math.Abs(k.Time-time)<1e-8;});
+            if(key==null){key=new FacialKey{Time=time};curve.Keys.Add(key);curve.Keys.Sort(delegate(FacialKey a,FacialKey b){return a.Time.CompareTo(b.Time);});}
+            key.Value=value;key.Interpolation=mode;
+        }
+        /// <summary>Composes keyed layers and optional transient audition into evaluated controls.</summary>
+        public static void Apply(FacialAnimation animation,double time,Dictionary<string,double> controls,IDictionary<string,double> preview)
+        {
+            double neutral=0;
+            foreach(var definition in definitions)
+            {
+                if((animation!=null&&animation.Curves.Exists(delegate(FacialCurve c){return c.Channel==definition.WeightChannel;}))||(preview!=null&&preview.ContainsKey(definition.WeightChannel)))
+                    foreach(var pose in definition.Pose)if(!controls.ContainsKey(pose.Key))controls.Add(pose.Key,0);
+                double strength=Strength(animation,definition,time),audition;
+                bool enabled=Enabled(animation,definition,time);
+                if(preview!=null&&preview.TryGetValue(definition.WeightChannel,out audition)){strength=audition;enabled=true;}
+                if(!enabled||strength<=0)continue;
+                if(definition.Id=="Neutral"){neutral=strength;continue;}
+                foreach(var pose in definition.Pose){double current;controls.TryGetValue(pose.Key,out current);controls[pose.Key]=Math.Max(0,Math.Min(1,current+pose.Value*strength));}
+            }
+            if(neutral>0)foreach(string key in new List<string>(controls.Keys))if(key.StartsWith("CTRL_expressions_",StringComparison.Ordinal))controls[key]*=1-neutral;
+        }
+        private static List<FacialLayerDefinition> Build()
+        {
+            var result=new List<FacialLayerDefinition>();
+            foreach(FacialEmotion emotion in Enum.GetValues(typeof(FacialEmotion))){var pose=new Dictionary<string,double>();foreach(var p in UpperFaceAuthoring.Preset(emotion,1))if(p.Value!=0)pose.Add("CTRL_expressions_"+p.Key,p.Value);result.Add(new FacialLayerDefinition{Id=emotion.ToString(),Name=emotion.ToString(),Group="Face",Pose=pose});}
+            string[] groups={"Eyes","Eyelids","Brows","Mouth","Jaw","Cheek","Forehead"};
+            string[][] stems={new[]{"eyeLookLeft","eyeLookRight","eyeLookUp","eyeLookDown"},new[]{"eyeBlink","eyeWiden","eyeSquintInner","eyeRelax"},new[]{"browRaiseIn","browRaiseOuter","browDown","browLateral"},new[]{"mouthCornerPull","mouthCornerDepress","mouthUpperLipRaise","mouthLowerLipDepress","mouthStretch","mouthLipsPress","mouthUpperLipRollIn","mouthLowerLipRollIn"},new[]{"jawOpen"},new[]{"eyeCheekRaise"},new[]{"browRaiseIn","browRaiseOuter"}};
+            for(int i=0;i<groups.Length;++i)foreach(string stem in stems[i])foreach(string side in stem=="jawOpen"?new[]{""}:new[]{"L","R"})result.Add(new FacialLayerDefinition{Id=groups[i]+"_"+stem+side,Name=Label(stem)+(side==""?"":side=="L"?" left":" right"),Group=groups[i],Pose=new Dictionary<string,double>{{"CTRL_expressions_"+stem+side,1}}});
+            foreach(string group in new[]{"Head Position","Head Direction","Head Angle"})foreach(string name in group=="Head Position"?new[]{"Left","Right","Up","Down","Forward","Back"}:group=="Head Direction"?new[]{"Look left","Look right","Look up","Look down"}:new[]{"Tilt left","Tilt right"})
+            {string id=group.Replace(" ","")+"_"+name.Replace(" ","");result.Add(new FacialLayerDefinition{Id=id,Name=name,Group=group,Pose=new Dictionary<string,double>{{"ODYSSEY_head_"+id,1}}});}
+            return result;
+        }
+        private static string Label(string value){var text=System.Text.RegularExpressions.Regex.Replace(value,"([a-z])([A-Z])","$1 $2");return char.ToUpperInvariant(text[0])+text.Substring(1);}
+    }
     /// <summary>Emotion vocabulary, deliberately separate from vocal delivery.</summary>
     public enum FacialEmotion
     {

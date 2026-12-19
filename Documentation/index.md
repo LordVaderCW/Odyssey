@@ -1,5 +1,9 @@
 # Odyssey SDK
 
+![Odyssey SDK](../Odyssey/Resources/Branding/OdysseySDKLogo.png)
+
+Logos and executable icons are available through the [SDK branding resources](guides/branding.md).
+
 Odyssey is a standalone C# library for working with Knights of the Old Republic
 and Knights of the Old Republic II resources. It includes resource catalogues,
 binary readers and writers, typed editors, model and image conversion, map

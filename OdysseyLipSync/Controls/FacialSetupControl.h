@@ -1,0 +1,41 @@
+// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
+#pragma once
+#include "../Application/DocumentSession.h"
+#include "../UI/OdysseyUI.h"
+using namespace System::Windows::Forms;
+using namespace System::Drawing;
+using namespace Odyssey::Classes::Systems::Dialogue::Animation;
+using namespace Odyssey::Classes::Systems::Dialogue::Expressions;
+namespace OdysseyLipSync { namespace Controls {
+    public ref class OdysseyStrengthSlider sealed : public Control {
+    public: OdysseyStrengthSlider();property int Value {int get(){return value_;}void set(int value){value_=Math::Max(0,Math::Min(100,value));Invalidate();}}
+        event EventHandler^ ValueChanged;event EventHandler^ Committed;
+    protected: virtual void OnPaint(PaintEventArgs^ e) override;virtual void OnMouseDown(MouseEventArgs^ e) override;virtual void OnMouseMove(MouseEventArgs^ e) override;virtual void OnMouseUp(MouseEventArgs^ e) override;virtual void OnKeyDown(KeyEventArgs^ e) override;virtual void OnMouseCaptureChanged(EventArgs^ e) override;
+    private:int value_;bool dragging_;void MoveValue(int x);
+    };
+    ref class FacialLayerRow sealed {
+    public:FacialLayerDefinition^ Definition;OdysseyStrengthSlider^ Slider;CheckBox^ Enabled;Label^ Value;Button^ Key;Button^ Remove;bool Audition;long long PreviewRevision;
+    };
+    public ref class FacialSetupControl sealed : public UserControl {
+    public: FacialSetupControl(Application::DocumentSession^ session);~FacialSetupControl();
+        property bool IsBusy {bool get(){return keyWorker_->IsBusy;}}
+        void CancelPendingKey(){keyCancelled_=true;}
+        event EventHandler^ GenerationChanged;
+        event Action<String^>^ StatusChanged;
+        event Action<String^>^ Command;
+        void BindGeneration(int fps,double seconds,FacialInterpolation mode,CurveGenerationSettings^ settings);
+        property int FrameRate {int get(){return Decimal::ToInt32(fps_->Value);}}
+        property double LeadSeconds {double get(){return Decimal::ToDouble(lead_->Value)/1000;}}
+        property FacialInterpolation Interpolation {FacialInterpolation get(){return static_cast<FacialInterpolation>(mode_->SelectedIndex);}}
+        property CurveGenerationSettings^ GenerationSettings {CurveGenerationSettings^ get();}
+    protected:virtual void OnResize(EventArgs^ e) override;
+    private:Application::DocumentSession^ session_;FlowLayoutPanel^ sections_;Label^ hint_;ToolTip^ tips_;bool refreshing_,editing_,disposed_,keyCancelled_;
+        System::ComponentModel::BackgroundWorker^ keyWorker_;FacialAnimation^ boundAnimation_;
+        void EditKey(Object^,System::ComponentModel::DoWorkEventArgs^);void KeyEdited(Object^,System::ComponentModel::RunWorkerCompletedEventArgs^);void RemoveLayer(Object^,EventArgs^);void PublishPreview();
+        System::Collections::Generic::List<FacialLayerRow^>^ rows_;
+        NumericUpDown^ fps_;NumericUpDown^ lead_;ComboBox^ mode_;ComboBox^ language_;NumericUpDown^ reduction_;NumericUpDown^ inWeight_;NumericUpDown^ outWeight_;NumericUpDown^ inSlope_;NumericUpDown^ outSlope_;CheckBox^ custom_;
+        Panel^ Section(String^ title,int height,bool expanded);void Toggle(Object^,EventArgs^);void Changed(Object^,EventArgs^);void RefreshSession(Object^,EventArgs^);void RefreshPosition(Object^,EventArgs^);
+        void PreviewLayer(Object^,EventArgs^);void CommitLayer(Object^,EventArgs^);void LayerEnabled(Object^,EventArgs^);void KeyLayer(Object^,EventArgs^);void WriteLayer(FacialLayerRow^ row,bool remove);void InvokeCommand(Object^,EventArgs^);
+        NumericUpDown^ Number(Control^ parent,String^ label,double value,double min,double max,int decimals,int top);
+    };
+}}

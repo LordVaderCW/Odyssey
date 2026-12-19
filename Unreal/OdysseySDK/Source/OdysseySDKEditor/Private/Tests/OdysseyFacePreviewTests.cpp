@@ -77,6 +77,13 @@ bool FOdysseyFaceFrameTest::RunTest(const FString&)
     FOdysseyFaceFrame Frame;
     TestTrue(TEXT("Typed frame"),FOdysseyFaceFrame::Parse(Json,Frame));
     TestEqual(TEXT("Double seconds"),Frame.Seconds,2.25);
+    const FString SubtitleState=Json.Replace(TEXT("\"Active\":true"),TEXT("\"Active\":true,\"ShowSubtitles\":false,\"SubtitleRevision\":123456"));
+    TestTrue(TEXT("Subtitle state accepted"),FOdysseyFaceFrame::Parse(SubtitleState,Frame));
+    TestTrue(TEXT("Subtitle state is explicit"),Frame.HasSubtitleState);TestFalse(TEXT("Subtitle visibility off"),Frame.ShowSubtitles);TestEqual(TEXT("Subtitle revision retained"),Frame.SubtitleRevision,123456.);
+    TestFalse(TEXT("Invalid subtitle revision rejected"),FOdysseyFaceFrame::Parse(SubtitleState.Replace(TEXT(":123456"),TEXT(":-1")),Frame));
+    TestTrue(TEXT("Authored head layer accepted"),FOdysseyFaceFrame::Parse(Json.Replace(TEXT("CTRL_expressions_jawOpen"),TEXT("ODYSSEY_head_HeadDirection_Lookleft")),Frame));
+    TestFalse(TEXT("Unknown head control rejected"),FOdysseyFaceFrame::Parse(Json.Replace(TEXT("CTRL_expressions_jawOpen"),TEXT("ODYSSEY_head_unknown")),Frame));
+
     TestTrue(TEXT("Optional caption"),FOdysseyFaceFrame::Parse(Json.Replace(TEXT("\"Active\":true"),TEXT("\"Subtitle\":\"MEETRA: I was wrong.\",\"Active\":true")),Frame));
     TestEqual(TEXT("Caption retains speaker and dialogue"),Frame.Subtitle,FString(TEXT("MEETRA: I was wrong.")));
     TestFalse(TEXT("Non-text subtitle rejected"),FOdysseyFaceFrame::Parse(Json.Replace(TEXT("\"Active\":true"),TEXT("\"Subtitle\":42,\"Active\":true")),Frame));

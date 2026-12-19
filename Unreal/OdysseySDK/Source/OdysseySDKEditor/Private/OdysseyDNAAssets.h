@@ -41,6 +41,7 @@ public:
     UPROPERTY() int32 BlendMode=0;
     UPROPERTY() bool ProtectSpeech=true;
     UPROPERTY() float SpeechProtection=1;
+    UPROPERTY() bool ExpressionActive=false;
     UPROPERTY() bool FollowSpeech=false;
     UPROPERTY() bool Loop=true;
     UPROPERTY() bool OriginalInterpolation=true;
@@ -49,6 +50,41 @@ public:
     UPROPERTY() FString SpeechTransitions;
     void Capture(const FOdysseyFacePoseLibrary& Poses,const FOdysseySpeechBlend& Speech,bool Blinks);
     bool Apply(FOdysseyFacePoseLibrary& Poses,FOdysseySpeechBlend& Speech,double Seconds,FString& Error) const;
+};
+
+/** Reusable layer, regional and speech weights, independent of animation sources. */
+UCLASS(BlueprintType, meta=(DisplayName="OdysseyDNA Blending Profile"))
+class UOdysseyDNABlendProfile : public UDataAsset
+{
+    GENERATED_BODY()
+public:
+    UPROPERTY(VisibleAnywhere, Category="Blending Profile") FString ProfileName;
+    UPROPERTY() int32 Version=1;
+    UPROPERTY() float Intensity=1;
+    UPROPERTY() TMap<FString,float> Regions;
+    UPROPERTY() float HeadWeight=1;
+    UPROPERTY() bool HeadEnabled=true;
+    UPROPERTY() bool AutoHeadMotion=true;
+    UPROPERTY() int32 BlendMode=0;
+    UPROPERTY() bool ProtectSpeech=true;
+    UPROPERTY() float SpeechProtection=1;
+    UPROPERTY() FString SpeechTransitions;
+    void Capture(const FOdysseyFacePoseLibrary& Poses,const FOdysseySpeechBlend& Speech);
+    bool Apply(FOdysseyFacePoseLibrary& Poses,FOdysseySpeechBlend& Speech,FString& Status) const;
+};
+/** Interpolation shapes and custom handles, independent of blend strengths. */
+UCLASS(BlueprintType, meta=(DisplayName="OdysseyDNA Curve Profile"))
+class UOdysseyDNACurveProfile : public UDataAsset
+{
+    GENERATED_BODY()
+public:
+    UPROPERTY(VisibleAnywhere, Category="Curve Profile") FString ProfileName;
+    UPROPERTY() int32 Version=1;
+    UPROPERTY() bool OriginalInterpolation=true;
+    UPROPERTY() FString KeyInterpolation;
+    UPROPERTY() FString SpeechTransitions;
+    void Capture(const FOdysseyFacePoseLibrary& Poses,const FOdysseySpeechBlend& Speech);
+    bool Apply(FOdysseyFacePoseLibrary& Poses,FOdysseySpeechBlend& Speech,FString& Status) const;
 };
 
 /** Named appearance plus an optional native MetaHuman Character snapshot. */
@@ -67,7 +103,9 @@ public:
 
 namespace OdysseyDNAAssets
 {
+    UOdysseyDNABlendProfile* SaveBlend(const FString& Name,const FOdysseyFacePoseLibrary& Poses,const FOdysseySpeechBlend& Speech,FString& Status,const FString& ExistingPath=FString());
+    UOdysseyDNACurveProfile* SaveCurves(const FString& Name,const FOdysseyFacePoseLibrary& Poses,const FOdysseySpeechBlend& Speech,FString& Status,const FString& ExistingPath=FString());
     bool ValidName(const FString& Name,FString& Error);
-    UOdysseyDNAExpressionProfile* SaveExpression(const FString& Name,const FOdysseyFacePoseLibrary& Poses,const FOdysseySpeechBlend& Speech,bool Blinks,FString& Status);
+    UOdysseyDNAExpressionProfile* SaveExpression(const FString& Name,const FOdysseyFacePoseLibrary& Poses,const FOdysseySpeechBlend& Speech,bool Blinks,FString& Status,const FString& ExistingPath=FString());
     UOdysseyDNACharacter* SaveCharacter(const FString& Name,FOdysseyFaceAppearance& Appearance,FString& Status);
 }

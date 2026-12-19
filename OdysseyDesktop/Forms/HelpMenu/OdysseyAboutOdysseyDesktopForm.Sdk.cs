@@ -37,9 +37,15 @@ namespace OdysseyDesktop.Forms.HelpMenu
             cboLicense.SelectedIndexChanged += delegate { ShowNotice(); }; lnkThirdPartyNotices.LinkClicked += delegate { ShowThirdPartyNotices(); };
             lvwContributors.DoubleClick += delegate { ShowThirdPartyNotices(); }; lnkViewContributors.LinkClicked += delegate { Run(() => Open(SdkProjectInfo.RepositoryUrl+"/graphs/contributors")); }; lnkRepository.LinkClicked += delegate { Run(() => Open(SdkProjectInfo.RepositoryUrl)); };
             lnkDocumentation.LinkClicked += delegate { Run(() => { if (OpenDocumentation != null) OpenDocumentation(); else if (session != null) { var form = new OdysseyDocumentationForm(); form.BindSession(session); form.Show(this); } }); };
-            // Reuse the executable's own icon when one exists; do not invent a separate brand asset.
-            try { using (var icon = Icon.ExtractAssociatedIcon(typeof(OdysseyAboutOdysseyDesktopForm).Assembly.Location)) if (icon != null) picApplicationLogo.Image = icon.ToBitmap(); } catch (ArgumentException) { picApplicationLogo.Visible = false; }
-            Disposed += delegate { var image = picApplicationLogo.Image; picApplicationLogo.Image = null; image?.Dispose(); };
+            var brandIcon = SdkBranding.CreateIcon(); Icon = brandIcon;
+            picApplicationLogo.Image = SdkBranding.CreateImage(OdysseyBrandAsset.Icon);
+            picApplicationLogo.BorderStyle = BorderStyle.None; picApplicationLogo.BackColor = Color.White;
+            var sdkLogo = new PictureBox { Name = "OdysseySdkLogo", Image = SdkBranding.CreateImage(OdysseyBrandAsset.SdkLogo),
+                SizeMode = PictureBoxSizeMode.Zoom, Size = new Size(220,52), Location = new Point(pnlHeader.ClientSize.Width-236,12),
+                Anchor = AnchorStyles.Top | AnchorStyles.Right, AccessibleName = "Odyssey SDK" };
+            pnlHeader.Controls.Add(sdkLogo);
+            Disposed += delegate { var image = picApplicationLogo.Image; picApplicationLogo.Image = null; image?.Dispose();
+                image = sdkLogo.Image; sdkLogo.Image = null; image?.Dispose(); brandIcon.Dispose(); };
             Shown += delegate { if (Information == null) Run(RefreshInformation); }; UpdateState();
         }
         public void BindSession(DesktopSession value) { session = value ?? throw new ArgumentNullException(nameof(value)); UpdateState(); }

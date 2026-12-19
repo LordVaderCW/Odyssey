@@ -90,7 +90,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Script
         public DialogueProject()
         {
             Format = "odlg"; Version = 1; Id = Guid.NewGuid().ToString("D");
-            Name = "Untitled"; Screenplay = ""; Lines = new List<DialogueLine>(); FramesPerSecond = 60; WordsPerMinute = 150; AnticipationSeconds = .08; GenerationInterpolation=Animation.FacialInterpolation.AutoClamped;
+            Name = "Untitled"; Screenplay = ""; Lines = new List<DialogueLine>(); FramesPerSecond = 60; WordsPerMinute = 150; AnticipationSeconds = .08; GenerationInterpolation=Animation.FacialInterpolation.AutoClamped; GenerationSettings=new Animation.CurveGenerationSettings();
         }
         /// <summary>Resource discriminator.</summary>
         [ReadOnly(true)] public string Format { get; set; }
@@ -113,6 +113,8 @@ namespace Odyssey.Classes.Systems.Dialogue.Script
         public double AnticipationSeconds { get; set; }
         /// <summary>Source curve interpolation used by Create animation.</summary>
         public Animation.FacialInterpolation GenerationInterpolation { get; set; }
+        /// <summary>Source fitting and tangent options used before animation baking.</summary>
+        public Animation.CurveGenerationSettings GenerationSettings {get;set;}
         /// <summary>Optional reusable character rig calibration.</summary>
         [Browsable(false)] public Characters.FacialRigProfile Rig { get; set; }
     }

@@ -13,7 +13,46 @@ namespace Odyssey.Classes.Systems.Dialogue.Serialization
     {
         private const int MaximumLength = 32000000;
         /// <summary>Validates and encodes a project as version-one JSON.</summary>
-        public static string Serialize(DialogueProject project) { Validate(project); return Codec().Serialize(project); }
+        public static string Serialize(DialogueProject project)
+        {
+            Validate(project);
+            var codec=Codec();codec.RegisterConverters(new JavaScriptConverter[]{StableProperties.Instance});
+            return codec.Serialize(project);
+        }
+        // Reflection's cached property enumeration order can change after another
+        // thread looks up one property. Snapshot equality must not depend on that
+        // cache state. Keep the schema and values, but emit DTO members consistently.
+        private sealed class StableProperties : JavaScriptConverter
+        {
+            internal static readonly StableProperties Instance=new StableProperties();
+            private static readonly Type[] Types={typeof(DialogueProject),typeof(DialogueLine),typeof(TimelineMarker),
+                typeof(Animation.FacialAnimation),typeof(Animation.FacialCurve),typeof(Animation.FacialKey),typeof(Animation.CurveGenerationSettings),
+                typeof(Phonetics.PhonemeResource),typeof(Phonetics.TimedPhoneme),typeof(Characters.FacialRigProfile),typeof(Characters.FacialRigBinding),typeof(Characters.FacialBoneReference)};
+            private static readonly Dictionary<Type,System.Reflection.PropertyInfo[]> Properties=BuildProperties();
+            private static Dictionary<Type,System.Reflection.PropertyInfo[]> BuildProperties()
+            {
+                var result=new Dictionary<Type,System.Reflection.PropertyInfo[]>();
+                foreach(var type in Types){var properties=type.GetProperties(System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.Public);
+                    Array.Sort(properties,delegate(System.Reflection.PropertyInfo a,System.Reflection.PropertyInfo b){return StringComparer.Ordinal.Compare(a.Name,b.Name);});result.Add(type,properties);}
+                return result;
+            }
+            public override IEnumerable<Type> SupportedTypes {get{return Types;}}
+            public override IDictionary<string,object> Serialize(object value,JavaScriptSerializer serializer)
+            {
+                // Keys dominate large projects; avoid reflection for each numeric
+                // member while retaining the same alphabetical member order.
+                var key=value as Animation.FacialKey;
+                if(key!=null)return new Dictionary<string,object>(7){
+                    {"InTangent",key.InTangent},{"InWeight",key.InWeight},{"Interpolation",key.Interpolation},
+                    {"OutTangent",key.OutTangent},{"OutWeight",key.OutWeight},{"Time",key.Time},{"Value",key.Value}};
+                var result=new Dictionary<string,object>();
+                foreach(var property in Properties[value.GetType()])
+                    if(property.CanRead&&property.GetIndexParameters().Length==0&&!Attribute.IsDefined(property,typeof(ScriptIgnoreAttribute)))result.Add(property.Name,property.GetValue(value,null));
+                return result;
+            }
+            public override object Deserialize(IDictionary<string,object> dictionary,Type type,JavaScriptSerializer serializer)
+            {throw new NotSupportedException("The stable member converter is only registered for writing.");}
+        }
         /// <summary>Decodes a bounded project, rejecting unsupported schemas and invalid references.</summary>
         public static DialogueProject Deserialize(string json)
         {
@@ -64,6 +103,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Serialization
                 throw new FormatException("Invalid project metadata or line count.");
             if (Array.IndexOf(new[] { 24, 25, 30, 48, 50, 60, 120 }, project.FramesPerSecond) < 0) throw new FormatException("Unsupported frame rate.");
             if(!Enum.IsDefined(typeof(Animation.FacialInterpolation),project.GenerationInterpolation))throw new FormatException("Invalid generation interpolation.");
+            if(project.GenerationSettings==null)project.GenerationSettings=new Animation.CurveGenerationSettings();project.GenerationSettings.Validate();
             if(project.Rig!=null)project.Rig.Validate();
             if(!Finite(project.AnticipationSeconds) || project.AnticipationSeconds<0 || project.AnticipationSeconds>.2)throw new FormatException("Speech preparation must be between 0 and 0.2 seconds.");
             if(!Finite(project.WordsPerMinute) || project.WordsPerMinute<40 || project.WordsPerMinute>400)throw new FormatException("Speaking rate must be between 40 and 400 words per minute.");

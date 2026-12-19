@@ -1,4 +1,4 @@
-﻿// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 // Standalone console regression harness, never part of the Windows Forms application.
 using System;
 using System.Collections.Generic;
@@ -27,11 +27,203 @@ internal static class DialogueRegressionTests
     {
         try
         {
-            FeedbackRecording(args[0]);DesktopFramework(args[0]); GenerationCurveSettings(args[0]); CompactCurveHistory(args[0]); SourceCurveEditing(args[0]); PreviewEditorDiscovery(args[0]); FrameRateDefaults(); SpeechPreparation(); MouthArticulation(); ReadableScreenplay(); LegacyLipAndUnrealCsv(args[0], args[1]); Audio(); Script(); Phonetics(); Animation(); RigsAndExpressions(); Serialization(args[0]);
+            StatusBarUpdates();PluginInstallation(args[0]);
+            BackgroundProjectLoading(args[0]);GenerationSettingsResponsiveness(args[0]);FacialSetupLayers(args[0]);FeedbackRecording(args[0]);DesktopFramework(args[0]); GenerationCurveSettings(args[0]); CompactCurveHistory(args[0]); SourceCurveEditing(args[0]); PreviewEditorDiscovery(args[0]); FrameRateDefaults(); SpeechPreparation(); MouthArticulation(); ReadableScreenplay(); LegacyLipAndUnrealCsv(args[0], args[1]); Audio(); Script(); Phonetics(); Animation(); RigsAndExpressions(); Serialization(args[0]);
             AcousticAlignmentAndWorkflow(args[0]); CharacterSelection(args[0]); WordImport(args[0]); Mp3Import(args[0], args[1]); WordMatching(); WordTimedEstimates(); UpperFace(); ExternalProvider(args[0], args[1]);
             Console.WriteLine("PASS: " + assertions + " assertions"); return 0;
         }
         catch (Exception error) { Console.Error.WriteLine(error); return 1; }
+    }
+    private static void StatusBarUpdates()
+    {
+        var flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;
+        using(var form=new OdysseyLipSync.Forms.MainForm())
+        {
+            var type=form.GetType();type.GetField("verificationMode_",flags).SetValue(form,true);
+            form.ShowInTaskbar=false;form.StartPosition=System.Windows.Forms.FormStartPosition.Manual;form.Location=new System.Drawing.Point(-30000,-30000);form.Show();
+            ((System.Windows.Forms.Timer)type.GetField("timer_",flags).GetValue(form)).Stop();
+            var session=(OdysseyLipSync.Application.DocumentSession)type.GetField("session_",flags).GetValue(form);
+            var workflow=(OdysseyLipSync.Controls.ProductionWorkflowControl)type.GetField("production_",flags).GetValue(form);
+            var label=(System.Windows.Forms.ToolStripStatusLabel)type.GetField("statusText_",flags).GetValue(form);
+            var versions=(System.Windows.Forms.ToolStripStatusLabel)type.GetField("versions_",flags).GetValue(form);
+            var progress=(System.Windows.Forms.ToolStripProgressBar)type.GetField("progress_",flags).GetValue(form);
+            var tick=type.GetMethod("Tick",flags);var position=type.GetMethod("RefreshPosition",flags);
+            Action frame=delegate{tick.Invoke(form,new object[]{null,EventArgs.Empty});};
+            var deadline=System.Diagnostics.Stopwatch.StartNew();
+            while(workflow.HasBackgroundWork&&deadline.ElapsedMilliseconds<5000){System.Windows.Forms.Application.DoEvents();Thread.Sleep(5);}
+            Check(!workflow.HasBackgroundWork,"status test starts after workflow resources are ready");
+            string message="Matched recordings. Review the spoken transcript, then create animation.";
+            frame();
+            Check(workflow.WorkspaceStatus=="Ready"&&workflow.AlignmentStatus=="","initial status contains no onboarding instructions");
+            Check(!((System.Windows.Forms.ToolStripStatusLabel)type.GetField("alignmentStatus_",flags).GetValue(form)).Available,"empty right-side status reserves no space");
+            var assembly=typeof(OdysseyLipSync.Forms.MainForm).Assembly;
+            var version=assembly.GetName().Version.ToString();var fileVersion=System.Diagnostics.FileVersionInfo.GetVersionInfo(assembly.Location);
+            Check(version=="1.0.0.0"&&fileVersion.FileVersion==version&&fileVersion.ProductVersion==version&&versions.Text.Contains("App "+version),"native, managed and displayed application versions agree");
+            workflow.SetPreviewStatus(message);frame();
+            int changes=0,versionChanges=0;label.TextChanged+=delegate{changes++;};versions.TextChanged+=delegate{versionChanges++;};
+            session.Play();
+            for(int i=0;i<60;i++){session.Seek(i*.01);frame();}
+            session.Pause();
+            Check(changes==0&&label.Text==message,"guided status does not alternate with project text during playback or scrubbing");
+            Check(versionChanges==0,"unchanged versions are not republished on playback frames");
+            workflow.SetPreviewStatus("Keyed Neutral at 0.50 s.");frame();
+            Check(changes==1&&label.Text==workflow.WorkspaceStatus&&label.ToolTipText==label.Text,"a new workflow status is published once with its tooltip");
+            var preview=type.GetField("unrealPreview_",flags).GetValue(form);var previewType=preview.GetType();
+            previewType.GetField("active_",flags).SetValue(preview,true);previewType.GetField("failure_",flags).SetValue(preview,"Preview disconnected.");
+            frame();changes=0;
+            for(int i=0;i<20;i++){session.Seek(i*.01);frame();}
+            Check(changes==0&&label.Text=="Preview disconnected.","Unreal connection errors remain stable across workflow updates");
+            previewType.GetField("failure_",flags).SetValue(preview,null);previewType.GetField("active_",flags).SetValue(preview,false);frame();
+            var workerField=type.GetField("worker_",flags);var originalWorker=workerField.GetValue(form);
+            using(var release=new ManualResetEvent(false))using(var busyWorker=new System.ComponentModel.BackgroundWorker())
+            {
+                busyWorker.DoWork+=delegate{release.WaitOne();};workerField.SetValue(form,busyWorker);
+                try
+                {
+                    OdysseyLipSync.UI.OdysseyUiDispatcher.StartWorker(busyWorker,null);
+                    progress.Style=System.Windows.Forms.ProgressBarStyle.Continuous;
+                    type.GetMethod("ProcessingProgress",flags).Invoke(form,new object[]{null,new System.ComponentModel.ProgressChangedEventArgs(37,null)});changes=0;
+                    for(int i=0;i<20;i++){session.Seek(i*.01);frame();}
+                    Check(changes==0&&label.Text=="Generating animation: 37%"&&progress.Value==37,"background operation progress retains priority over playback and workflow messages");
+                }
+                finally
+                {
+                    release.Set();deadline.Restart();
+                    while(busyWorker.IsBusy&&deadline.ElapsedMilliseconds<5000){System.Windows.Forms.Application.DoEvents();Thread.Sleep(5);}
+                    workerField.SetValue(form,originalWorker);
+                }
+            }
+            frame();Check(label.Text==workflow.WorkspaceStatus&&progress.Value==0,"workflow status resumes when processing completes");
+            type.GetMethod("ShowProduction",flags).Invoke(form,new object[]{false});frame();changes=0;
+            for(int i=0;i<20;i++){session.Seek(i*.01);frame();}
+            Check(changes==0&&label.Text.Contains("Project:")&&label.Text.EndsWith("Ready"),"advanced editor summary stays stable while scrubbing");
+            session.Play();position.Invoke(form,new object[]{null,EventArgs.Empty});Check(label.Text.EndsWith("Playing"),"advanced status still reflects playback start");
+            session.Pause();Check(label.Text.EndsWith("Ready"),"advanced status still reflects pause");
+            type.GetMethod("ShowProduction",flags).Invoke(form,new object[]{true});frame();
+            int layouts=0;workflow.Layout+=delegate{layouts++;};
+            var before=workflow.Bounds;var begin=type.GetMethod("OnResizeBegin",flags);var end=type.GetMethod("OnResizeEnd",flags);
+            using(var visibility=new System.Windows.Forms.Panel())
+            {
+                form.Controls.Add(visibility);visibility.BringToFront();visibility.CreateControl();
+                layouts=0;session.Play();begin.Invoke(form,new object[]{EventArgs.Empty});
+                try
+                {
+                    for(int i=0;i<12;i++){form.Size=new System.Drawing.Size(1280+i*8,720+i*5);session.Tick();}
+                    visibility.Visible=false;
+                    Check(layouts==0&&workflow.Bounds==before,"interactive resize defers repeated child layouts");
+                    Check(session.IsPlaying,"resize batching leaves the shared playback clock running");
+                }
+                finally{end.Invoke(form,new object[]{EventArgs.Empty});session.Pause();}
+                Check(workflow.Width==form.ClientSize.Width&&layouts>0,"resize end applies the final workspace bounds");
+                Check(!visibility.Visible&&!IsWindowVisible(visibility.Handle),"redraw restoration does not reveal a panel hidden during resize");
+                Check(type.GetField("resizeBatch_",flags).GetValue(form)==null,"resize completion releases the layout batch");
+            }
+            form.Size=new System.Drawing.Size(1280,720);
+            Check(workflow.Width==form.ClientSize.Width,"programmatic resize also completes its layout batch");
+        }
+    }
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool IsWindowVisible(IntPtr window);
+    private static void PluginInstallation(string directory)
+    {
+        string root=Path.Combine(directory,"plugin-install-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);
+        string package=Path.Combine(root,"package"),project=Path.Combine(root,"Project.uproject");Directory.CreateDirectory(package);
+        string projectText="{\"FileVersion\":3,\"EngineAssociation\":\"5.6\",\"Description\":\"Keep my settings\"}";File.WriteAllText(project,projectText);
+        foreach(string file in Odyssey.Classes.Global.Application.UnrealPluginInstaller.MissingPackageFiles(package))
+        {string path=Path.Combine(package,file);Directory.CreateDirectory(Path.GetDirectoryName(path));File.WriteAllText(path,file.EndsWith(".uplugin")?"{\"FileVersion\":3,\"EngineVersion\":\"5.6.0\"}":"file-copy fixture; never executed");}
+        string generated=Path.Combine(package,"HostProject/Intermediate");Directory.CreateDirectory(generated);File.WriteAllText(Path.Combine(generated,"skip.txt"),"Do not install build intermediates");
+        string destination=Odyssey.Classes.Global.Application.UnrealPluginInstaller.Destination(project);
+        using(var cancel=new CancellationTokenSource())
+        {
+            bool cancelled=false;
+            try{Odyssey.Classes.Global.Application.UnrealPluginInstaller.Install(project,package,cancel.Token,delegate{cancel.Cancel();});}catch(OperationCanceledException){cancelled=true;}
+            Check(cancelled&&!Directory.Exists(destination)&&Directory.GetDirectories(Path.GetDirectoryName(destination)).Length==0,"cancelled installation removes staging and publishes no partial plugin");
+        }
+        string invalid=Path.Combine(root,"WrongEngine.uproject");File.WriteAllText(invalid,"{\"EngineAssociation\":\"5.7\"}");
+        Reject(delegate{Odyssey.Classes.Global.Application.UnrealPluginInstaller.Destination(invalid);},"plugin install rejects an incompatible engine project");
+        var flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;
+        using(var session=new OdysseyLipSync.Application.DocumentSession())
+        using(var settings=new OdysseyLipSync.Forms.ApplicationSettingsForm(session,new OdysseyLipSync.Unreal.PreviewSettings(Path.Combine(root,"settings.json"))))
+        {
+            var type=settings.GetType();settings.ShowInTaskbar=false;settings.StartPosition=System.Windows.Forms.FormStartPosition.Manual;settings.Location=new System.Drawing.Point(-30000,-30000);settings.Show();settings.ShowGroup("Unreal Engine");
+            var projectField=(System.Windows.Forms.TextBox)type.GetField("project_",flags).GetValue(settings);
+            var packageField=(System.Windows.Forms.TextBox)type.GetField("pluginPackage_",flags).GetValue(settings);
+            var install=(System.Windows.Forms.Button)type.GetField("installPlugin_",flags).GetValue(settings);
+            var status=(System.Windows.Forms.Label)type.GetField("pluginStatus_",flags).GetValue(settings);
+            var worker=(System.ComponentModel.BackgroundWorker)type.GetField("pluginWorker_",flags).GetValue(settings);
+            projectField.Text=project;packageField.Text=package;
+            var clock=System.Diagnostics.Stopwatch.StartNew();
+            while(!install.Enabled&&clock.ElapsedMilliseconds<5000){System.Windows.Forms.Application.DoEvents();Thread.Sleep(5);}
+            Check(install.Enabled&&status.Text.Contains("not installed"),"settings enables installation for a missing project plugin and complete package");
+            install.PerformClick();Check(worker.IsBusy,"settings delegates installation to its background worker");
+            clock.Restart();while(worker.IsBusy&&clock.ElapsedMilliseconds<5000){System.Windows.Forms.Application.DoEvents();Thread.Sleep(5);}System.Windows.Forms.Application.DoEvents();
+            Check(!worker.IsBusy&&Directory.Exists(destination)&&!install.Enabled&&status.Text.StartsWith("Installed."),"settings installs the plugin and disables repeat installation");
+            Check(Odyssey.Classes.Global.Application.UnrealPluginInstaller.MissingPackageFiles(destination).Length==0&&!Directory.Exists(Path.Combine(destination,"HostProject")),"installed package includes dependencies without build host artifacts");
+            Check(File.ReadAllText(project)==projectText,"installation preserves the project descriptor");
+            bool protectedExisting=false;
+            try{Odyssey.Classes.Global.Application.UnrealPluginInstaller.Install(project,package,CancellationToken.None,null);}catch(IOException){protectedExisting=true;}
+            Check(protectedExisting,"repeat installation cannot overwrite an existing plugin");
+            string installed=Path.Combine(destination,"OdysseySDK.uplugin");File.WriteAllText(installed,"Keep existing custom installation");
+            type.GetMethod("QueuePluginProbe",flags).Invoke(settings,new object[]{null,EventArgs.Empty});
+            clock.Restart();while(clock.ElapsedMilliseconds<600||worker.IsBusy){System.Windows.Forms.Application.DoEvents();Thread.Sleep(5);if(clock.ElapsedMilliseconds>5000)throw new TimeoutException("Plugin probe did not finish.");}
+            Check(!install.Enabled&&File.ReadAllText(installed)=="Keep existing custom installation","existing plugin detection cannot replace user files");
+        }
+    }
+    private static void BackgroundProjectLoading(string directory)
+    {
+        string root=Path.Combine(directory,"background-open-"+Guid.NewGuid().ToString("N"));
+        OdysseyLipSync.Application.ProductionWorkflow.Create(root);
+        var source=new DialogueProject();source.Name="Background load";source.Screenplay="ALEX: Loading.";source.Lines=ScreenplayParser.Parse(source.Screenplay,null);
+        var line=source.Lines[0];line.AudioPath="voice.wav";line.Animation=new FacialAnimation{DialogueId=line.Id,Duration=100,FramesPerSecond=60};
+        foreach(string name in new[]{"jawOpen","lipClose","lipRound","lipStretch","tongueUp"}){
+            var curve=new FacialCurve{Channel=name,Manual=true};
+            for(int i=0;i<6000;i++)curve.Keys.Add(new FacialKey{Time=i/60.0,Value=(i%30)/30.0,Interpolation=FacialInterpolation.AutoClamped});
+            line.Animation.Curves.Add(curve);
+        }
+        string stable=DialogueProjectSerializer.Serialize(source);
+        typeof(FacialKey).GetProperty("OutWeight");typeof(DialogueProject).GetProperty("Name");
+        string fromWorker=null;var serializeThread=new Thread(delegate(){fromWorker=DialogueProjectSerializer.Serialize(source);});serializeThread.Start();serializeThread.Join();
+        Check(stable==fromWorker&&stable==DialogueProjectSerializer.Serialize(source),"snapshot order is stable across reflection lookup and worker threads");
+        string path=Path.Combine(root,"large.json"),small=Path.Combine(root,"small.json");DialogueProjectSerializer.Save(source,path);DialogueProjectSerializer.Save(new DialogueProject(),small);
+        File.WriteAllBytes(Path.Combine(root,"voice.wav"),new PcmAudio(8000,1,new float[8000]).ToWave());
+        var flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;
+        bool checking=System.Windows.Forms.Control.CheckForIllegalCrossThreadCalls;System.Windows.Forms.Control.CheckForIllegalCrossThreadCalls=true;
+        try{using(var form=new OdysseyLipSync.Forms.MainForm()){
+            form.GetType().GetField("verificationMode_",flags).SetValue(form,true);form.ShowInTaskbar=false;form.StartPosition=System.Windows.Forms.FormStartPosition.Manual;form.Location=new System.Drawing.Point(-30000,-30000);form.Show();
+            var session=(OdysseyLipSync.Application.DocumentSession)form.GetType().GetField("session_",flags).GetValue(form);
+            var worker=(System.ComponentModel.BackgroundWorker)form.GetType().GetField("worker_",flags).GetValue(form);
+            var wait=form.GetType().GetMethod("WaitForProjectLoad",flags);var execute=form.GetType().GetMethod("Execute",flags);
+            int ticks=0;long maxGap=0,last=0;var clock=System.Diagnostics.Stopwatch.StartNew();
+            using(var pulse=new System.Windows.Forms.Timer()){
+                pulse.Interval=10;pulse.Tick+=delegate{long now=clock.ElapsedMilliseconds;maxGap=Math.Max(maxGap,now-last);last=now;ticks++;};pulse.Start();
+                var request=System.Diagnostics.Stopwatch.StartNew();form.OpenProject(path);long enqueue=request.ElapsedMilliseconds;
+                Check(worker.IsBusy,"Open starts a background project worker");Check(session.Project.Id!=source.Id,"background Open does not publish partial project state");
+                wait.Invoke(form,null);pulse.Stop();
+                Check(enqueue<150,"large project Open returns promptly: "+enqueue+" ms");Check(ticks>0,"UI timer continues while a large project is parsed");
+                Check(maxGap<750,"project load UI heartbeat remains responsive: "+maxGap+" ms");
+                Console.WriteLine("30,000-key project: Open enqueue "+enqueue+" ms; max UI heartbeat gap "+maxGap+" ms; "+ticks+" ticks");
+            }
+            Check(session.Project.Id==source.Id&&session.Animation.Curves[0].Keys.Count==6000,"prepared project preserves manual animation keys");
+            Check(session.Audio!=null&&session.WaveformPeaks!=null&&session.WaveformPeaks.Length<=16000,"audio and bounded shared waveform cache restored together");
+            Check(!session.FastIsDirty&&!session.IsDirty,"loaded project has a clean saved baseline");
+            var original=session.Project;
+            form.OpenProject(path);execute.Invoke(form,new object[]{"cancel"});bool cancelled=false;
+            try{wait.Invoke(form,null);}catch(System.Reflection.TargetInvocationException error){cancelled=error.InnerException is OperationCanceledException;}
+            Check(cancelled&&object.ReferenceEquals(original,session.Project),"cancelled load preserves the previous project");
+            string invalid=Path.Combine(root,"invalid.json");File.WriteAllText(invalid,"{\"Format\":\"odlg\"}");form.OpenProject(invalid);bool rejected=false;
+            try{wait.Invoke(form,null);}catch(System.Reflection.TargetInvocationException error){rejected=error.InnerException is FormatException;}
+            Check(rejected&&object.ReferenceEquals(original,session.Project),"failed background load preserves the previous project");
+            form.OpenProject(path);session.AddMarker();bool stale=false;
+            try{wait.Invoke(form,null);}catch(System.Reflection.TargetInvocationException error){stale=error.InnerException is InvalidOperationException;}
+            Check(stale&&object.ReferenceEquals(original,session.Project),"stale completion cannot overwrite a newer document edit");session.Undo();
+            var retained=new WeakReference(session.Audio);form.OpenProject(small);wait.Invoke(form,null);
+            Check(session.Audio==null&&session.WaveformPeaks==null,"switching projects clears PCM and waveform caches");
+            for(int i=0;i<10&&retained.IsAlive;i++){System.Windows.Forms.Application.DoEvents();Thread.Sleep(20);GC.Collect();GC.WaitForPendingFinalizers();}
+            Check(!retained.IsAlive,"previous audio is collectable after project switch");
+            form.OpenProject(path);form.Dispose();
+            var drain=System.Diagnostics.Stopwatch.StartNew();while(worker.IsBusy&&drain.ElapsedMilliseconds<5000){System.Windows.Forms.Application.DoEvents();Thread.Sleep(5);}System.Windows.Forms.Application.DoEvents();
+            Check(!worker.IsBusy,"disposing during project load cancels and drains the worker safely");
+        }}finally{System.Windows.Forms.Control.CheckForIllegalCrossThreadCalls=checking;}
     }
     private static void DesktopFramework(string directory)
     {
@@ -114,6 +306,12 @@ internal static class DialogueRegressionTests
                 down.Invoke(graph,new object[]{new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.Left,1,x,y,0)});move.Invoke(graph,new object[]{new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.Left,1,x+60,y-20,0)});up.Invoke(graph,new object[]{new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.Left,1,x+60,y-20,0)});
                 Check(session.Animation.Curves[0].Keys[0].Time>.5&&session.Animation.Curves[0].Keys[0].Value>.5,"compact curve coordinates preserve drag editing");session.Undo();Near(session.Animation.Curves[0].Keys[0].Time,.5,0,"compact curve drag undo");
                 graph.SetView(true,false,"");var track=graph.GetType().GetMethod("TrackKeyPoint",flags);var key=(System.Drawing.PointF)track.Invoke(graph,new object[]{0,session.Animation.Curves[0].Keys[0]});int hit=(int)graph.GetType().GetMethod("DopeTrackAt",flags).Invoke(graph,new object[]{(int)key.Y});Check(hit==0,"compact dope keys agree with row hit testing");
+                var extra=new FacialCurve{Channel="CTRL_expressions_eyeBlinkL",Visible=false,RigBaked=true};extra.Keys.Add(new FacialKey{Time=0,Value=.3});animation=session.Animation;animation.Curves.Add(extra);session.Notify();graph.SetView(false,false,"jaw");
+                var tree=(System.Windows.Forms.TreeView)graph.GetType().GetField("trackTree_",flags).GetValue(graph);graph.GetType().GetMethod("TrackSelected",flags).Invoke(graph,new object[]{tree,new System.Windows.Forms.TreeViewEventArgs(tree.Nodes[0])});
+                Check((bool)graph.GetType().GetField("master_",flags).GetValue(graph),"master root selects overlay mode");graph.GetType().GetMethod("StartSampling",flags).Invoke(graph,new object[]{null,EventArgs.Empty});var sampler=(System.ComponentModel.BackgroundWorker)graph.GetType().GetField("sampler_",flags).GetValue(graph);var wait=System.Diagnostics.Stopwatch.StartNew();while(sampler.IsBusy&&wait.ElapsedMilliseconds<2000){System.Windows.Forms.Application.DoEvents();Thread.Sleep(2);}System.Windows.Forms.Application.DoEvents();
+                var samples=(System.Collections.IDictionary)graph.GetType().GetField("samples_",flags).GetValue(graph);Check(samples!=null&&samples.Count==2,"master overlays hidden and filtered FDS channels too");
+                string original=session.Snapshot();graph.GetType().GetMethod("OnMouseDoubleClick",flags).Invoke(graph,new object[]{new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.Left,2,400,180,0)});Check(session.Snapshot()==original,"master cannot accidentally insert keys");
+
             }
         }
         using(var output=new OdysseyLipSync.UI.OdysseyOutputView())using(var host=new System.Windows.Forms.Form()){
@@ -155,6 +353,43 @@ internal static class DialogueRegressionTests
         raw.Curves[0].Locked=true;var protectedCurve=FacialAnimationGenerator.Generate(phones,60,1,raw,.08,FacialInterpolation.EaseOut,fitted);Near(protectedCurve.Curves[0].Keys[0].OutWeight,raw.Curves[0].Keys[0].OutWeight,0,"custom generation protects locked tracks");
         foreach(double invalid in new[]{double.NaN,double.PositiveInfinity,-.1,.1}){var bad=settings.Copy();bad.ReductionTolerance=invalid;Reject(bad.Validate,"invalid fitting tolerance");}
         string workspace=Path.Combine(directory,"generation-options-"+Guid.NewGuid().ToString("N"));var workflow=OdysseyLipSync.Application.ProductionWorkflow.Create(workspace);workflow.Manifest.GenerationSettings=settings;workflow.Save();Check(OdysseyLipSync.Application.ProductionWorkflow.Open(Path.Combine(workspace,"production.json")).Manifest.GenerationSettings.Matches(settings),"workspace settings persisted");
+    }
+    private static void GenerationSettingsResponsiveness(string directory)
+    {
+        using(var session=new OdysseyLipSync.Application.DocumentSession())
+        {
+            session.AddLine();var animation=new FacialAnimation{Duration=100,DialogueId=session.SelectedLine.Id};
+            var curve=new FacialCurve{Channel="jawOpen"};for(int i=0;i<2;i++)curve.Keys.Add(new FacialKey{Time=i,Value=.5});animation.Curves.Add(curve);session.SelectedLine.Animation=animation;session.Notify();
+            var original=session.CaptureGenerationSettings();int full=0,changed=0;session.Changed+=delegate{full++;};session.GenerationSettingsChanged+=delegate{changed++;};
+            var next=original.Copy();next.Interpolation=FacialInterpolation.Bezier;next.Settings.CustomBezier=true;next.Settings.OutWeight=.6;
+            session.CommitGenerationSettings(next);next.Settings.OutWeight=.8;
+            Check(full==0&&changed==1,"generation edit does not refresh or serialize the whole document");Near(session.Project.GenerationSettings.OutWeight,.6,0,"generation settings history owns its values");
+            session.Undo();Check(session.CaptureGenerationSettings().Matches(original),"generation undo restores all settings");session.Redo();Near(session.Project.GenerationSettings.OutWeight,.6,0,"generation redo restores handles");Check(Object.ReferenceEquals(animation,session.Animation),"generation history preserves animation object and keys");
+            int count=changed;session.CommitGenerationSettings(session.CaptureGenerationSettings());Check(count==changed,"generation no-op creates no history");var invalid=original.Copy();invalid.AnticipationSeconds=double.NaN;Reject(delegate{session.CommitGenerationSettings(invalid);},"invalid generation settings rejected without changing live state");
+            session.SetScreenplay("settings history");session.Undo();session.Undo();Check(session.CaptureGenerationSettings().Matches(original),"generation undo works after full snapshot restore");session.Redo();session.Redo();Check(session.Project.Screenplay=="settings history"&&session.Project.GenerationSettings.CustomBezier,"mixed settings and snapshot redo");
+            using(var host=new System.Windows.Forms.Form())using(var workflow=new OdysseyLipSync.Controls.ProductionWorkflowControl(session))
+            {
+                host.ShowInTaskbar=false;host.StartPosition=System.Windows.Forms.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.Controls.Add(workflow);host.Show();
+                string folder=Path.Combine(directory,"async-generation-"+Guid.NewGuid().ToString("N"));var model=OdysseyLipSync.Application.ProductionWorkflow.Create(folder);string path=Path.Combine(folder,"production.json");workflow.OpenProduction(path);
+                // Populate after constructing the UI: measure the settings path, not document loading.
+                var dense=session.Animation.Curves[0];dense.Keys.Clear();for(int i=0;i<30000;i++)dense.Keys.Add(new FacialKey{Time=i/300.0,Value=(i%100)/100.0});
+                var flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;
+                var setup=(OdysseyLipSync.Controls.FacialSetupControl)workflow.GetType().GetField("facialSetup_",flags).GetValue(workflow);
+                var edited=workflow.GetType().GetMethod("GenerationEdited",flags);
+                var watch=System.Diagnostics.Stopwatch.StartNew();full=0;
+                for(int i=0;i<20;i++){setup.BindGeneration(60,.09,FacialInterpolation.AutoClamped,new CurveGenerationSettings{ReductionTolerance=.001*i});edited.Invoke(workflow,new object[]{null,EventArgs.Empty});}
+                watch.Stop();Console.WriteLine("20 queued interpolation changes with 30,000 keys: "+watch.ElapsedMilliseconds+" ms");
+                Check(workflow.IsBusy,"interpolation edit returns while background work is pending");Check(full==0,"queued interpolation edits never refresh whole project");
+                var timeout=System.Diagnostics.Stopwatch.StartNew();while(workflow.HasBackgroundWork&&timeout.Elapsed.TotalSeconds<10){System.Windows.Forms.Application.DoEvents();System.Threading.Thread.Sleep(5);}
+                Check(!workflow.HasBackgroundWork,"queued generation settings finish");Near(session.Project.GenerationSettings.ReductionTolerance,.019,1e-9,"latest rapid edit wins in live project");Near(OdysseyLipSync.Application.ProductionWorkflow.Open(path).Manifest.GenerationSettings.ReductionTolerance,.019,1e-9,"latest rapid edit wins on disk");Check(full==0,"worker completion does not refresh whole document");
+                session.Undo();timeout.Restart();while(workflow.HasBackgroundWork&&timeout.Elapsed.TotalSeconds<10){System.Windows.Forms.Application.DoEvents();System.Threading.Thread.Sleep(5);}Check(OdysseyLipSync.Application.ProductionWorkflow.Open(path).Manifest.GenerationSettings.Matches(session.Project.GenerationSettings),"generation undo persists asynchronously");
+                session.Redo();timeout.Restart();while(workflow.HasBackgroundWork&&timeout.Elapsed.TotalSeconds<10){System.Windows.Forms.Application.DoEvents();System.Threading.Thread.Sleep(5);}Near(OdysseyLipSync.Application.ProductionWorkflow.Open(path).Manifest.GenerationSettings.ReductionTolerance,.019,1e-9,"generation redo persists asynchronously");
+                string valid=File.ReadAllText(path);File.WriteAllText(path,"{}");setup.BindGeneration(30,.05,FacialInterpolation.Linear,new CurveGenerationSettings());edited.Invoke(workflow,new object[]{null,EventArgs.Empty});
+                timeout.Restart();while(workflow.HasBackgroundWork&&timeout.Elapsed.TotalSeconds<10){System.Windows.Forms.Application.DoEvents();System.Threading.Thread.Sleep(5);}
+                Check(workflow.WorkspaceStatus.Contains("could not be saved"),"worker failure is reported on UI thread");Near(session.Project.GenerationSettings.ReductionTolerance,.019,1e-9,"failed save preserves live settings");Check(session.Project.FramesPerSecond==60,"failed save preserves frame rate");File.WriteAllText(path,valid);
+                host.Close();
+            }
+        }
     }
     private static void CompactCurveHistory(string directory)
     {
@@ -317,6 +552,8 @@ internal static class DialogueRegressionTests
             phones.Items[0].Word="a";phones.Items[1].Word="man";
             session.SetAudio(new PcmAudio(8000,1,new float[16000]));session.Seek(.49);
             var transition=OdysseyLipSync.Unreal.FacePreviewBridge.Transition(session);Check(transition!=null&&(bool)transition["Word"],"word boundary sent to Unreal");
+            session.LayerPreview=new Dictionary<string,double>{{"ODYSSEY_layer_Eyelids_eyeBlinkL",.8}};var liveTransition=OdysseyLipSync.Unreal.FacePreviewBridge.Transition(session);Near(((Dictionary<string,double>)liveTransition["From"])["CTRL_expressions_eyeBlinkL"],.8,1e-8,"live layer retained in transition start");Near(((Dictionary<string,double>)liveTransition["To"])["CTRL_expressions_eyeBlinkL"],.8,1e-8,"live layer retained in transition end");session.LayerPreview=null;
+
             var jaw=session.Animation.Curves.Find(delegate(FacialCurve c){return c.Channel=="jawOpen";});jaw.Locked=true;
             transition=OdysseyLipSync.Unreal.FacePreviewBridge.Transition(session);Check(!((Dictionary<string,double>)transition["From"]).ContainsKey("CTRL_expressions_jawOpen"),"locked source excluded from native smoothing");
             session.Seek(1);Check(OdysseyLipSync.Unreal.FacePreviewBridge.Transition(session)==null,"no blend across silence");session.Seek(.49);Check(OdysseyLipSync.Unreal.FacePreviewBridge.Transition(session)!=null,"backward scrub restores deterministic transition");
@@ -374,12 +611,55 @@ internal static class DialogueRegressionTests
             }
         }
     }
+    private static void FacialSetupLayers(string directory)
+    {
+        var defs=new List<FacialLayerDefinition>(FacialLayerAuthoring.Definitions);var jaw=defs.Find(delegate(FacialLayerDefinition d){return d.Id=="Jaw_jawOpen";});var blink=defs.Find(delegate(FacialLayerDefinition d){return d.Id=="Eyelids_eyeBlinkL";});var head=defs.Find(delegate(FacialLayerDefinition d){return d.Id=="HeadDirection_Lookleft";});
+        var animation=new FacialAnimation{Duration=1};animation.Curves.Add(new FacialCurve{Channel="jawOpen",Keys=new List<FacialKey>{new FacialKey{Time=0,Value=.2}}});
+        FacialLayerAuthoring.SetKey(animation,jaw,0,.4,true,FacialInterpolation.Linear);FacialLayerAuthoring.SetKey(animation,blink,0,0,true,FacialInterpolation.Linear);FacialLayerAuthoring.SetKey(animation,blink,.5,.8,true,FacialInterpolation.Linear);FacialLayerAuthoring.SetKey(animation,blink,.8,.8,false,FacialInterpolation.Linear);FacialLayerAuthoring.SetKey(animation,head,.5,.6,true,FacialInterpolation.Linear);
+        var evaluated=MetaHumanFaceMap.EvaluatePreview(animation,.5,null,null);Near(evaluated["CTRL_expressions_jawOpen"],.6,1e-8,"keyable jaw layer combines with speech");Near(evaluated["CTRL_expressions_eyeBlinkL"],.8,1e-8,"independent eyelid intensity");Near(evaluated["ODYSSEY_head_HeadDirection_Lookleft"],.6,1e-8,"keyable head direction reaches preview/export");Near(MetaHumanFaceMap.EvaluatePreview(animation,.9,null,null)["CTRL_expressions_eyeBlinkL"],0,1e-8,"keyed enabled state switches off");
+        var baked=MetaHumanFaceMap.BakePreview(animation,null,CancellationToken.None);Near(baked.Evaluate("ODYSSEY_head_HeadDirection_Lookleft",0),0,1e-8,"head bake retains initial neutral interval");Near(MetaHumanFaceMap.EvaluatePreview(baked,.5,null,null)["ODYSSEY_head_HeadDirection_Lookleft"],.6,1e-8,"baked animation retains head motion on reload");animation.Curves.AddRange(baked.Curves);Near(MetaHumanFaceMap.EvaluatePreview(animation,.5,null,null)["CTRL_expressions_jawOpen"],.6,1e-8,"cached FDS bake does not apply layers twice");
+        var round=PerformanceResourceSerializer.ReadAnimation(PerformanceResourceSerializer.WriteAnimation(animation));Check(FacialLayerAuthoring.Enabled(round,jaw,.5),"enabled keys persist");var weight=round.Curves.Find(delegate(FacialCurve c){return c.Channel==jaw.WeightChannel;});weight.Locked=true;Reject(delegate{FacialLayerAuthoring.SetKey(round,jaw,.3,.1,true,FacialInterpolation.Linear);},"locked expression layer protected");
+        using(var session=new OdysseyLipSync.Application.DocumentSession()){
+            session.AddLine();animation.DialogueId=session.SelectedLine.Id;session.SelectedLine.Animation=animation;string before=session.Snapshot();FacialLayerAuthoring.SetKey(animation,jaw,.3,.9,true,FacialInterpolation.Linear);session.CommitProperties(before);session.Undo();Near(FacialLayerAuthoring.Strength(session.Animation,jaw,.3),.4,1e-8,"expression key undo uses real session history");session.Redo();Near(FacialLayerAuthoring.Strength(session.Animation,jaw,.3),.9,1e-8,"expression key redo");
+            long revision=session.SubtitleRevision;session.AcceptSubtitleState(false,revision+5);Check(!session.ShowSubtitles,"Unreal subtitle toggle accepted");session.AcceptSubtitleState(true,revision+4);Check(!session.ShowSubtitles,"stale subtitle echo ignored");session.ShowSubtitles=true;Check(session.SubtitleRevision>revision+5,"desktop subtitle toggle advances shared revision");
+            using(var host=new System.Windows.Forms.Form())using(var setup=new OdysseyLipSync.Controls.FacialSetupControl(session)){
+                host.ShowInTaskbar=false;host.StartPosition=System.Windows.Forms.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.Controls.Add(setup);host.ClientSize=new System.Drawing.Size(390,740);host.Show();setup.BindGeneration(60,.09,FacialInterpolation.Bezier,new CurveGenerationSettings{CustomBezier=true,InWeight=.2,OutWeight=.7});Near(setup.LeadSeconds,.09,1e-9,"speech lead shows milliseconds but keeps seconds in data");Near(setup.GenerationSettings.OutWeight,.7,1e-9,"generation handle settings bind actual model");
+                var flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;var sections=(System.Windows.Forms.FlowLayoutPanel)setup.GetType().GetField("sections_",flags).GetValue(setup);
+                foreach(System.Windows.Forms.Control group in sections.Controls)foreach(System.Windows.Forms.Control control in group.Controls){var button=control as System.Windows.Forms.Button;if(button!=null&&(button.Text.EndsWith("Eyelids")||button.Text.EndsWith("Interpolation Settings")))button.PerformClick();}
+                var layerRows=(System.Collections.IEnumerable)setup.GetType().GetField("rows_",flags).GetValue(setup);
+                foreach(object row in layerRows){
+                    var definition=(FacialLayerDefinition)row.GetType().GetField("Definition").GetValue(row);if(definition.Id!=blink.Id)continue;
+                    var slider=(OdysseyLipSync.Controls.OdysseyStrengthSlider)row.GetType().GetField("Slider").GetValue(row);
+                    var enabled=(System.Windows.Forms.CheckBox)row.GetType().GetField("Enabled").GetValue(row);
+                    var key=(System.Windows.Forms.Button)row.GetType().GetField("Key").GetValue(row);
+                    var remove=(System.Windows.Forms.Button)row.GetType().GetField("Remove").GetValue(row);
+                    var worker=(System.ComponentModel.BackgroundWorker)setup.GetType().GetField("keyWorker_",flags).GetValue(setup);
+                    session.Seek(.5);string untouched=session.Snapshot();enabled.Checked=false;Check(session.Snapshot()==untouched,"enabling expressions never creates keys");enabled.Checked=true;
+                    var mouse=new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.Left,1,slider.Width-6,12,0);slider.GetType().GetMethod("OnMouseDown",flags).Invoke(slider,new object[]{mouse});
+                    Near(session.LayerPreview[blink.WeightChannel],1,1e-8,"drag previews full expression strength without reset");slider.GetType().GetMethod("OnMouseUp",flags).Invoke(slider,new object[]{mouse});
+                    Check(session.Snapshot()==untouched,"slider release never creates keys");key.PerformClick();var deadline=System.Diagnostics.Stopwatch.StartNew();while(worker.IsBusy&&deadline.ElapsedMilliseconds<3000){System.Windows.Forms.Application.DoEvents();Thread.Sleep(2);}System.Windows.Forms.Application.DoEvents();
+                    Near(FacialLayerAuthoring.Strength(session.Animation,blink,.5),1,1e-8,"explicit button asynchronously commits key");Check(session.LayerPreview==null,"keyed audition cleared");
+                    session.Undo();Near(FacialLayerAuthoring.Strength(session.Animation,blink,.5),.8,1e-8,"named curve undo restores intensity");session.Redo();
+                    remove.PerformClick();deadline.Restart();while(worker.IsBusy&&deadline.ElapsedMilliseconds<3000){System.Windows.Forms.Application.DoEvents();Thread.Sleep(2);}System.Windows.Forms.Application.DoEvents();
+                    Check(!session.Animation.Curves.Find(c=>c.Channel==blink.WeightChannel).Keys.Exists(k=>Math.Abs(k.Time-.5)<1e-8),"remove button removes playhead key");session.Undo();Near(FacialLayerAuthoring.Strength(session.Animation,blink,.5),1,1e-8,"remove undo restores key");
+                    string status="";setup.StatusChanged+=delegate(string message){status=message;};session.Seek(.6);key.PerformClick();var settings=session.CaptureGenerationSettings();settings.AnticipationSeconds=.1;session.CommitGenerationSettings(settings);deadline.Restart();while(worker.IsBusy&&deadline.ElapsedMilliseconds<3000){System.Windows.Forms.Application.DoEvents();Thread.Sleep(2);}System.Windows.Forms.Application.DoEvents();Check(status.Contains("changed during key editing"),"stale worker reports document change");Check(!session.Animation.Curves.Find(c=>c.Channel==blink.WeightChannel).Keys.Exists(k=>Math.Abs(k.Time-.6)<1e-8),"stale worker cannot overwrite newer document");
+                    key.PerformClick();setup.CancelPendingKey();deadline.Restart();while(worker.IsBusy&&deadline.ElapsedMilliseconds<3000){System.Windows.Forms.Application.DoEvents();Thread.Sleep(2);}System.Windows.Forms.Application.DoEvents();Check(status.Contains("cancelled")&&!session.Animation.Curves.Find(c=>c.Channel==blink.WeightChannel).Keys.Exists(k=>Math.Abs(k.Time-.6)<1e-8),"cancelled expression key leaves data unchanged");break;
+                }
+                foreach(int width in new[]{260,390}){host.ClientSize=new System.Drawing.Size(width,740);System.Windows.Forms.Application.DoEvents();using(var image=new System.Drawing.Bitmap(host.Width,host.Height)){host.DrawToBitmap(image,new System.Drawing.Rectangle(0,0,image.Width,image.Height));image.Save(Path.Combine(directory,"facial-setup-"+width+".png"));}}
+            }
+        }
+    }
     private static void FeedbackRecording(string directory)
     {
         string json="{\"Format\":\"odyssey.face-feedback\",\"Version\":1,\"Session\":\"desktop\",\"Stream\":\"native\",\"Character\":\"face\",\"Pose\":\"Content pack\",\"Sequence\":1,\"EngineSeconds\":10,\"PlaybackSeconds\":0,\"Curves\":{\"CTRL_expressions_jawOpen\":0.2}}";
-        var frame=OdysseyLipSync.Unreal.FaceFeedback.Parse(json,"desktop");Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated control");
+        var shared=json.Replace("\"Sequence\":1", "\"Sequence\":1,\"ShowSubtitles\":false,\"SubtitleRevision\":1234,\"PluginVersion\":\"test-version\"");var state=OdysseyLipSync.Unreal.FaceFeedback.Parse(shared,"desktop");Check(state.HasSubtitleState&&!state.ShowSubtitles&&state.SubtitleRevision==1234&&state.PluginVersion=="test-version","native subtitle state and version parsed");
+        var frame=OdysseyLipSync.Unreal.FaceFeedback.Parse(json,"desktop");
+        using(var previewSession=new OdysseyLipSync.Application.DocumentSession())using(var face=new OdysseyLipSync.Controls.FacialPreviewControl(previewSession))using(var image=new System.Drawing.Bitmap(300,400)){
+            face.Size=image.Size;face.SetFeedback(frame);face.DrawToBitmap(image,new System.Drawing.Rectangle(0,0,300,400));var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;Check(object.ReferenceEquals(face.GetType().GetField("feedback_",flags).GetValue(face),frame),"character preview accepts actual Unreal feedback");Check(previewSession.LayerPreview==null,"returned pose never feeds outgoing live layers");
+        }
+Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated control");Near(OdysseyLipSync.Unreal.FaceFeedback.Parse(json.Replace("CTRL_expressions_jawOpen","ctrl_expressions_jawopen"),"desktop").Curves["CTRL_expressions_jawOpen"],.2,1e-9,"Unreal FName casing accepted and canonicalized");
         Reject(delegate{OdysseyLipSync.Unreal.FaceFeedback.Parse(json,"other");},"return session isolation");Reject(delegate{OdysseyLipSync.Unreal.FaceFeedback.Parse(json.Replace("0.2}","999}"),"desktop");},"unbounded return value rejected");
-        var capture=new OdysseyLipSync.Unreal.FeedbackCapture();capture.Start();capture.Append(frame);capture.Append(frame);Check(capture.Animation.Curves[0].Keys.Count==1,"duplicate return sample ignored");
+        var capture=new OdysseyLipSync.Unreal.FeedbackCapture();capture.Start();var overshoot=OdysseyLipSync.Unreal.FaceFeedback.Parse(json.Replace("0.2}","-0.01}"),"desktop");capture.Append(overshoot);capture.Stop();capture.Animation.Validate();Near(capture.Animation.Curves[0].Keys[0].Value,0,0,"native overshoot captured within normalized SDK range");capture.Start();capture.Append(frame);capture.Append(frame);Check(capture.Animation.Curves[0].Keys.Count==1,"duplicate return sample ignored");
         var next=OdysseyLipSync.Unreal.FaceFeedback.Parse(json.Replace("\"Sequence\":1","\"Sequence\":2").Replace("\"EngineSeconds\":10","\"EngineSeconds\":10.1").Replace("0.2}","0.8}"),"desktop");capture.Append(next);capture.Stop();
         Near(capture.Animation.Curves[0].Keys[1].Time,.1,1e-9,"capture uses native elapsed time independently of paused desktop clock");Check(capture.Animation.Curves[0].Manual,"returned take is editable");
         string path=Path.Combine(directory,"captured-return.json");File.WriteAllText(path,PerformanceResourceSerializer.WriteAnimation(capture.Animation));var loaded=PerformanceResourceSerializer.ReadAnimation(File.ReadAllText(path));Near(loaded.Evaluate("CTRL_expressions_jawOpen",.05),.5,1e-8,"capture round trip and interpolation");

@@ -7,16 +7,53 @@ using namespace Odyssey::Classes::Systems::Dialogue::Audio;
 using namespace Odyssey::Classes::Systems::SoundSystem::Playback;
 
 namespace OdysseyLipSync { namespace Application {
+    /// <summary>Read-only worker input. Shared geometry/curves are replaced on document edits.</summary>
+    public ref class PreviewSample sealed {
+    public:
+        Odyssey::Classes::Systems::Dialogue::Animation::FacialAnimation^ Animation;
+        Odyssey::Classes::Systems::Dialogue::Characters::FacialRigProfile^ Rig;
+        Dictionary<String^,double>^ Upper;Dictionary<String^,double>^ Layers;double Seconds;
+        Dictionary<String^,double>^ Evaluate();
+    };
+    /// <summary>Worker-owned until published; contains no controls or live session references.</summary>
+    public ref class PreparedDocument sealed {
+    public:
+        DialogueProject^ Project;
+        String^ Path;
+        String^ Baseline;
+        int SelectedIndex;
+        PcmAudio^ Audio;
+        array<float>^ Peaks;
+        void PrepareAudio(PcmAudio^ audio);
+        Odyssey::Classes::Systems::Dialogue::Alignment::DialogueAudioMatchReport^ Matches;
+        PreviewSample^ Preview;
+        static PreparedDocument^ Create(DialogueProject^ project,String^ path,int selected);
+    };
     public ref class CurveEditState sealed
     {
     public:
         String^ LineId;
         Dictionary<int,Odyssey::Classes::Systems::Dialogue::Animation::FacialCurve^>^ Curves;
     };
+    /// <summary>Small, independent generation settings; never copies animation keys.</summary>
+    public ref class GenerationEditState sealed
+    {
+    public:
+        int FramesPerSecond;
+        double AnticipationSeconds;
+        Odyssey::Classes::Systems::Dialogue::Animation::FacialInterpolation Interpolation;
+        Odyssey::Classes::Systems::Dialogue::Animation::CurveGenerationSettings^ Settings;
+        void Validate();
+        GenerationEditState^ Copy();
+        bool Matches(GenerationEditState^ other);
+    };
     ref class SessionHistory sealed
     {
     public:
         String^ Snapshot;
+        GenerationEditState^ Generation;
+        String^ NamedLineId;
+        Dictionary<String^,Odyssey::Classes::Systems::Dialogue::Animation::FacialCurve^>^ NamedCurves;
         CurveEditState^ Curves;
         long long Revision;
         String^ MarkerLineId;
@@ -27,6 +64,8 @@ namespace OdysseyLipSync { namespace Application {
     {
     public:
         DocumentSession();
+        PreviewSample^ CapturePreview();
+        void InvalidatePreview(){previewCache_=nullptr;}
         property int PreviewFramesPerSecond;
         ~DocumentSession();
         property DialogueProject^ Project { DialogueProject^ get() { return project_; } }
@@ -36,6 +75,8 @@ namespace OdysseyLipSync { namespace Application {
         property bool CanRedo { bool get() { return redo_->Count > 0; } }
         property int SelectedIndex;
         property DialogueLine^ SelectedLine { DialogueLine^ get(); }
+        property array<float>^ WaveformPeaks {array<float>^ get(){return waveformPeaks_;}}
+        void CacheWaveform(PcmAudio^ audio,array<float>^ peaks){if(audio_==audio)waveformPeaks_=peaks;}
         property PcmAudio^ Audio { PcmAudio^ get() { return audio_; } }
         property double Position { double get() { return position_; } }
         property double Duration { double get(); }
@@ -44,13 +85,20 @@ namespace OdysseyLipSync { namespace Application {
         property String^ Diagnostic { String^ get(); }
         event EventHandler^ Changed;
         event EventHandler^ CurvesChanged;
+        event EventHandler^ GenerationSettingsChanged;
+        GenerationEditState^ CaptureGenerationSettings();
+        void CommitGenerationSettings(GenerationEditState^ settings);
         property bool FastIsDirty { bool get(){return revision_!=savedRevision_;} }
+        property long long EditRevision {long long get(){return revision_;}}
+        Dictionary<String^,Odyssey::Classes::Systems::Dialogue::Animation::FacialCurve^>^ CaptureNamedCurves(array<String^>^ names);
+        void CommitNamedCurves(Dictionary<String^,Odyssey::Classes::Systems::Dialogue::Animation::FacialCurve^>^ before,Dictionary<String^,Odyssey::Classes::Systems::Dialogue::Animation::FacialCurve^>^ after);
         CurveEditState^ BeginCurveEdit(array<int>^ indices);
         void CommitCurveEdit(CurveEditState^ before);
         void CancelCurveEdit(CurveEditState^ before);
         event EventHandler^ PositionChanged;
         void NewProject();
         void Open(String^ path);
+        void Install(PreparedDocument^ document);
         void Save(String^ path);
         void SetScreenplay(String^ text);
         void ExtractDialogue();
@@ -74,7 +122,9 @@ namespace OdysseyLipSync { namespace Application {
         void AssociateAudio(String^ path);
         void Seek(double seconds);
         property bool LoopPlayback;
-        property bool ShowSubtitles;
+        property bool ShowSubtitles {bool get(){return showSubtitles_;}void set(bool value){if(showSubtitles_==value)return;showSubtitles_=value;subtitleRevision_=Math::Max(subtitleRevision_+1,static_cast<long long>((DateTime::UtcNow-DateTime(1970,1,1)).TotalMilliseconds));}}
+        property long long SubtitleRevision {long long get(){return subtitleRevision_;}}
+        void AcceptSubtitleState(bool value,long long revision){if(revision>subtitleRevision_){showSubtitles_=value;subtitleRevision_=revision;}}
         property bool LoopSelection;
         property double LoopStart;
         property double LoopEnd;
@@ -85,6 +135,7 @@ namespace OdysseyLipSync { namespace Application {
         void Pause();
         void PlayPause();
         void AddMarker();
+        property String^ CachedEditBaseline {String^ get(){return editBaseline_;}}
         property String^ EditBaseline { String^ get() { return editBaseline_==nullptr?Snapshot():editBaseline_; } }
         void Stop();
         void Tick();
@@ -92,7 +143,9 @@ namespace OdysseyLipSync { namespace Application {
         /// <summary>Transient eye/brow pose; only authored curves are saved.</summary>
         property Dictionary<String^, double>^ UpperFacePreview { Dictionary<String^, double>^ get() { return upperFacePreview_; } }
         void SetUpperFacePreview(Dictionary<String^, double>^ pose);
+        property Dictionary<String^,double>^ LayerPreview {Dictionary<String^,double>^ get(){return layerPreview_;}void set(Dictionary<String^,double>^ value){layerPreview_=value;PositionChanged(this,EventArgs::Empty);}}
     private:
+        PreviewSample^ previewCache_;Object^ previewSource_;long long previewRevision_;
         DialogueProject^ project_;
         String^ path_;
         String^ baseline_;
@@ -103,13 +156,18 @@ namespace OdysseyLipSync { namespace Application {
         void MoveHistory(List<SessionHistory^>^ from,List<SessionHistory^>^ to);
         void TrimHistory();
         void NotifyCurves();
+        void ApplyNamedCurves(Dictionary<String^,Odyssey::Classes::Systems::Dialogue::Animation::FacialCurve^>^ curves);
+        void ApplyGenerationSettings(GenerationEditState^ settings);
         PcmAudio^ audio_;
+        array<float>^ waveformPeaks_;
         Odyssey::Classes::Systems::Dialogue::Alignment::DialogueAudioMatchReport^ matches_;
         ResponsiveAudioTransport^ player_;
         System::Diagnostics::Stopwatch^ clock_;
         double position_, startPosition_,playbackRate_;
         bool playing_;
+        bool showSubtitles_;long long subtitleRevision_;
         Dictionary<String^, double>^ upperFacePreview_;
+        Dictionary<String^,double>^ layerPreview_;
         void Remember(String^ snapshot);
         void Restore(String^ snapshot);
     };

@@ -7,6 +7,24 @@ namespace OdysseyLipSync
 {
 namespace UI
 {
+/// <summary>Batches a control tree's layout and native redraw until resizing completes.</summary>
+public ref class OdysseyLayoutBatch sealed
+{
+public:
+    OdysseyLayoutBatch(Control^ root);
+    ~OdysseyLayoutBatch();
+private:
+    Control^ root_;
+    List<Control^>^ controls_;
+    List<KeyValuePair<Control^,IntPtr>>^ windows_;
+    void Collect(Control^ control);
+    [System::Runtime::InteropServices::DllImport("user32.dll",EntryPoint="SendMessageW")]
+    static IntPtr SendMessage(IntPtr window,int message,IntPtr parameter,IntPtr data);
+    [System::Runtime::InteropServices::DllImport("user32.dll")]
+    static bool RedrawWindow(IntPtr window,IntPtr rectangle,IntPtr region,unsigned int flags);
+    [System::Runtime::InteropServices::DllImport("user32.dll")]
+    static bool ShowWindow(IntPtr window,int command);
+};
 public ref class OdysseyUiDispatcher abstract sealed
 {
 public:
@@ -82,10 +100,14 @@ ref class OdysseyToolBar : ToolStrip
 {
   public:
     OdysseyToolBar();
-    property bool CommandRibbon;
+    ~OdysseyToolBar();
+    property bool CommandRibbon {bool get(){return commandRibbon_;} void set(bool value);}
 
   protected:
     virtual void OnPaint(PaintEventArgs ^ e) override;
+  private:
+    bool commandRibbon_;
+    Image^ brandLogo_;
 };
 public
 ref class OdysseyMenuBar : MenuStrip

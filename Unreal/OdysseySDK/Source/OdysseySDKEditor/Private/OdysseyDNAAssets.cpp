@@ -15,6 +15,8 @@
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
 #include "Serialization/JsonSerializer.h"
+#include "Serialization/ObjectWriter.h"
+#include "Serialization/ObjectReader.h"
 
 namespace
 {
@@ -35,19 +37,40 @@ namespace
         }
         return true;
     }
-    bool SaveAsset(UObject* Asset,FString& Status)
+    bool SaveAsset(UObject* Asset,FString& Status,bool Created=true)
     {
         auto* Package=Asset->GetOutermost();const FString File=FPackageName::LongPackageNameToFilename(Package->GetName(),FPackageName::GetAssetPackageExtension());
         IFileManager::Get().MakeDirectory(*FPaths::GetPath(File),true);
         FSavePackageArgs Args;Args.TopLevelFlags=RF_Public|RF_Standalone;Args.SaveFlags=SAVE_NoError;
-        if(!UPackage::SavePackage(Package,Asset,*File,Args)){Status=TEXT("Could not save asset: ")+File;Asset->ClearFlags(RF_Public|RF_Standalone);return false;}
-        FAssetRegistryModule::AssetCreated(Asset);Package->SetDirtyFlag(false);Status=TEXT("Saved ")+Asset->GetPathName();return true;
+        if(!UPackage::SavePackage(Package,Asset,*File,Args)){Status=TEXT("Could not save asset: ")+File;if(Created)Asset->ClearFlags(RF_Public|RF_Standalone);return false;}
+        if(Created)FAssetRegistryModule::AssetCreated(Asset);Package->SetDirtyFlag(false);Status=TEXT("Saved ")+Asset->GetPathName();return true;
     }
     template<class T> T* NewAsset(const FString& Folder,const FString& Name)
     {
         FString Package,AssetName;
         FModuleManager::LoadModuleChecked<FAssetToolsModule>(TEXT("AssetTools")).Get().CreateUniqueAssetName(Folder/ObjectTools::SanitizeObjectName(Name),TEXT(""),Package,AssetName);
         return NewObject<T>(CreatePackage(*Package),*AssetName,RF_Public|RF_Standalone);
+    }
+    template<class T> T* ProfileAsset(const FString& Folder,const FString& Name,bool& Created,FString& Status,const FString& ExistingPath)
+    {
+        // A loaded legacy profile may have an incremented object name or live in
+        // another Content folder. Updating it must retain that exact identity.
+        if(!ExistingPath.IsEmpty())
+        {
+            auto* Selected=LoadObject<T>(nullptr,*ExistingPath);
+            if(!Selected){Status=TEXT("The selected profile could not be loaded.");return nullptr;}
+            const FString Trimmed=Name.TrimStartAndEnd();
+            if(Selected->ProfileName.Equals(Trimmed,ESearchCase::IgnoreCase)||Selected->GetName().Equals(Trimmed,ESearchCase::IgnoreCase))
+            {Created=false;Selected->Modify();return Selected;}
+        }
+        const FString AssetName=ObjectTools::SanitizeObjectName(Name.TrimStartAndEnd()),PackageName=Folder/AssetName;
+        const FString Path=PackageName+TEXT(".")+AssetName;
+        UObject* Existing=FindObject<UObject>(nullptr,*Path);
+        if(!Existing&&FPackageName::DoesPackageExist(PackageName))Existing=LoadObject<UObject>(nullptr,*Path);
+        Created=Existing==nullptr;
+        if(Existing){auto* Typed=Cast<T>(Existing);if(!Typed)Status=TEXT("An asset of another type already uses this name.");else Typed->Modify();return Typed;}
+        if(FPackageName::DoesPackageExist(PackageName)){Status=TEXT("Existing package could not be loaded; it was not overwritten.");return nullptr;}
+        return NewObject<T>(CreatePackage(*PackageName),*AssetName,RF_Public|RF_Standalone|RF_Transactional);
     }
     void CollectReferences(const TSharedPtr<FJsonValue>& Value,TArray<TSoftObjectPtr<UObject>>& References)
     {
@@ -62,7 +85,7 @@ void UOdysseyDNAExpressionProfile::Capture(const FOdysseyFacePoseLibrary& P,cons
     Regions.Empty();for(const auto& Pair:P.Regions){auto& Layer=Regions.Add(Pair.Key);Layer.Name=Pair.Value.Name;Layer.SourcePath=Pair.Value.Path;Layer.Curves=Pair.Value.Curves;Layer.Duration=Pair.Value.Duration;Layer.Weight=Pair.Value.Weight;}
     AnimatedBlinks=P.AnimatedBlinks;HeadMotion=TSoftObjectPtr<UAnimSequence>(FSoftObjectPath(P.HeadMotion.Path));HeadName=P.HeadMotion.Name;
     HeadWeight=P.HeadWeight;HeadEnabled=P.HeadEnabled;AutoHeadMotion=P.AutoHeadMotion;BlendMode=int32(P.BlendMode);
-    ProtectSpeech=P.ProtectSpeech;SpeechProtection=P.SpeechProtection;FollowSpeech=P.FollowSpeech;Loop=P.Loop;OriginalInterpolation=P.OriginalInterpolation;DefaultBlinks=Blinks;
+    ExpressionActive=P.Active;ProtectSpeech=P.ProtectSpeech;SpeechProtection=P.SpeechProtection;FollowSpeech=P.FollowSpeech;Loop=P.Loop;OriginalInterpolation=P.OriginalInterpolation;DefaultBlinks=Blinks;
     KeyInterpolation=P.KeyInterpolation.ToJson();SpeechTransitions=Speech.ToJson();
 }
 bool UOdysseyDNAExpressionProfile::Apply(FOdysseyFacePoseLibrary& P,FOdysseySpeechBlend& Speech,double Seconds,FString& Error) const
@@ -80,7 +103,7 @@ bool UOdysseyDNAExpressionProfile::Apply(FOdysseyFacePoseLibrary& P,FOdysseySpee
     P.AnimatedBlinks=AnimatedBlinks;P.HeadMotion=MoveTemp(NextHead);P.HeadWeight=HeadWeight;P.HeadEnabled=HeadEnabled;P.AutoHeadMotion=AutoHeadMotion;
     P.BlendMode=EOdysseyFaceBlendMode(BlendMode);P.ProtectSpeech=ProtectSpeech;P.SpeechProtection=SpeechProtection;P.FollowSpeech=FollowSpeech;P.Loop=Loop;
     P.OriginalInterpolation=OriginalInterpolation;P.KeyInterpolation=Keys;P.DefaultBlinks=DefaultBlinks;Speech=Transitions;
-    P.UpdateDuration();P.Seek(FollowSpeech?Seconds:0,Seconds);P.SetPlaying(P.Active,Seconds);P.Status=TEXT("Expression profile: ")+ProfileName;
+    P.Active=ExpressionActive;P.UpdateDuration();P.Seek(FollowSpeech?Seconds:0,Seconds);P.SetPlaying(P.Active,Seconds);P.Status=TEXT("Expression profile: ")+ProfileName;
     Error=P.Status;return true;
 }
 bool OdysseyDNAAssets::ValidName(const FString& Name,FString& Error)
@@ -90,12 +113,44 @@ bool OdysseyDNAAssets::ValidName(const FString& Name,FString& Error)
     {Error=TEXT("Enter a name (1-80 characters, without paths).");return false;}
     for(TCHAR C:Trimmed)if(C<32){Error=TEXT("Names cannot contain control characters.");return false;}return true;
 }
-UOdysseyDNAExpressionProfile* OdysseyDNAAssets::SaveExpression(const FString& Name,const FOdysseyFacePoseLibrary& P,const FOdysseySpeechBlend& Speech,bool Blinks,FString& Status)
+UOdysseyDNAExpressionProfile* OdysseyDNAAssets::SaveExpression(const FString& Name,const FOdysseyFacePoseLibrary& P,const FOdysseySpeechBlend& Speech,bool Blinks,FString& Status,const FString& ExistingPath)
 {
     if(!ValidName(Name,Status))return nullptr;
-    auto* Asset=NewAsset<UOdysseyDNAExpressionProfile>(TEXT("/Game/OdysseyDNA/Expressions"),Name.TrimStartAndEnd());Asset->ProfileName=Name.TrimStartAndEnd();Asset->Capture(P,Speech,Blinks);
-    return SaveAsset(Asset,Status)?Asset:nullptr;
+    bool Created;auto* Asset=ProfileAsset<UOdysseyDNAExpressionProfile>(TEXT("/Game/OdysseyDNA/Expressions"),Name,Created,Status,ExistingPath);if(!Asset)return nullptr;
+    auto* Backup=DuplicateObject<UOdysseyDNAExpressionProfile>(Asset,GetTransientPackage());Asset->ProfileName=Name.TrimStartAndEnd();Asset->Capture(P,Speech,Blinks);
+    if(SaveAsset(Asset,Status,Created))return Asset;
+    // Restore the previous in-memory profile if disk persistence failed.
+    if(!Created){TArray<uint8> Bytes;FObjectWriter Writer(Backup,Bytes);FObjectReader Reader(Asset,Bytes);}return nullptr;
 }
+void UOdysseyDNABlendProfile::Capture(const FOdysseyFacePoseLibrary& P,const FOdysseySpeechBlend& Speech)
+{
+    Intensity=P.Intensity;Regions.Empty();for(const auto& Pair:P.Regions)Regions.Add(Pair.Key,Pair.Value.Weight);
+    HeadWeight=P.HeadWeight;HeadEnabled=P.HeadEnabled;AutoHeadMotion=P.AutoHeadMotion;BlendMode=int32(P.BlendMode);ProtectSpeech=P.ProtectSpeech;SpeechProtection=P.SpeechProtection;SpeechTransitions=Speech.ToJson();
+}
+bool UOdysseyDNABlendProfile::Apply(FOdysseyFacePoseLibrary& P,FOdysseySpeechBlend& Speech,FString& Status) const
+{
+    FOdysseySpeechBlend Next;if(Version!=1||!Unit(Intensity)||!Unit(HeadWeight)||!Unit(SpeechProtection)||BlendMode<0||BlendMode>2||Regions.Num()!=P.Regions.Num()||!Next.ApplyJson(SpeechTransitions)){Status=TEXT("Invalid blending profile; settings unchanged.");return false;}
+    for(const auto& Pair:Regions)if(!P.Regions.Contains(Pair.Key)||!Unit(Pair.Value)){Status=TEXT("Invalid regional blend weight.");return false;}
+    P.Intensity=Intensity;for(const auto& Pair:Regions)P.Regions[Pair.Key].Weight=Pair.Value;
+    P.HeadWeight=HeadWeight;P.HeadEnabled=HeadEnabled;P.AutoHeadMotion=AutoHeadMotion;P.BlendMode=EOdysseyFaceBlendMode(BlendMode);P.ProtectSpeech=ProtectSpeech;P.SpeechProtection=SpeechProtection;
+    Speech.Enabled=Next.Enabled;Speech.PhonemeMs=Next.PhonemeMs;Speech.WordMs=Next.WordMs;Speech.Strength=Next.Strength;Status=TEXT("Applied blending profile: ")+ProfileName;return true;
+}
+void UOdysseyDNACurveProfile::Capture(const FOdysseyFacePoseLibrary& P,const FOdysseySpeechBlend& Speech){OriginalInterpolation=P.OriginalInterpolation;KeyInterpolation=P.KeyInterpolation.ToJson();SpeechTransitions=Speech.ToJson();}
+bool UOdysseyDNACurveProfile::Apply(FOdysseyFacePoseLibrary& P,FOdysseySpeechBlend& Speech,FString& Status) const
+{
+    FOdysseySpeechBlend Keys,Next;if(Version!=1||!Keys.ApplyJson(KeyInterpolation)||!Next.ApplyJson(SpeechTransitions)){Status=TEXT("Invalid curve profile; settings unchanged.");return false;}
+    P.OriginalInterpolation=OriginalInterpolation;P.KeyInterpolation=Keys;Speech.Shape=Next.Shape;Speech.BezierX1=Next.BezierX1;Speech.BezierY1=Next.BezierY1;Speech.BezierX2=Next.BezierX2;Speech.BezierY2=Next.BezierY2;Status=TEXT("Applied curve profile: ")+ProfileName;return true;
+}
+namespace {
+    template<class T> T* SaveSettingsProfile(const FString& Folder,const FString& Name,const FOdysseyFacePoseLibrary& P,const FOdysseySpeechBlend& Speech,FString& Status,const FString& ExistingPath)
+    {
+        if(!OdysseyDNAAssets::ValidName(Name,Status))return nullptr;bool Created;auto* Asset=ProfileAsset<T>(Folder,Name,Created,Status,ExistingPath);if(!Asset)return nullptr;
+        TArray<uint8> Before;FObjectWriter Writer(Asset,Before);Asset->ProfileName=Name.TrimStartAndEnd();Asset->Capture(P,Speech);
+        if(SaveAsset(Asset,Status,Created))return Asset;if(!Created){FObjectReader Reader(Asset,Before);}return nullptr;
+    }
+}
+UOdysseyDNABlendProfile* OdysseyDNAAssets::SaveBlend(const FString& Name,const FOdysseyFacePoseLibrary& P,const FOdysseySpeechBlend& Speech,FString& Status,const FString& ExistingPath){return SaveSettingsProfile<UOdysseyDNABlendProfile>(TEXT("/Game/OdysseyDNA/Blends"),Name,P,Speech,Status,ExistingPath);}
+UOdysseyDNACurveProfile* OdysseyDNAAssets::SaveCurves(const FString& Name,const FOdysseyFacePoseLibrary& P,const FOdysseySpeechBlend& Speech,FString& Status,const FString& ExistingPath){return SaveSettingsProfile<UOdysseyDNACurveProfile>(TEXT("/Game/OdysseyDNA/Curves"),Name,P,Speech,Status,ExistingPath);}
 UOdysseyDNACharacter* OdysseyDNAAssets::SaveCharacter(const FString& Name,FOdysseyFaceAppearance& Appearance,FString& Status)
 {
     if(!ValidName(Name,Status))return nullptr;

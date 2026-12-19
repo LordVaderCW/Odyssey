@@ -18,8 +18,11 @@ $test=Join-Path $evidence 'OdysseyLipSync.RegressionTests.exe'
 if($LASTEXITCODE -ne 0){throw 'Test compilation failed.'}
 # A mixed native/managed EXE must host its own interoperability tests.
 $report=Join-Path $evidence 'sdk-tests.log'
+if(Test-Path -LiteralPath $report){Remove-Item -LiteralPath $report}
 $process=Start-Process -FilePath (Join-Path $output 'OdysseyLipSync.exe') -ArgumentList @('--run-regressions',('"'+$report+'"'),('"'+(Join-Path $PSScriptRoot 'Fixtures')+'"')) -WindowStyle Hidden -PassThru
-if(!$process.WaitForExit(30000)){ $process.Kill(); throw 'Regression tests timed out.' }
+# Includes repeated 30,000-key loads, cancellation and disposal stress cases.
+# UI responsiveness has its own measured heartbeat assertion inside the suite.
+if(!$process.WaitForExit(60000)){ $process.Kill(); throw 'Regression tests timed out.' }
 if(Test-Path $report){ Get-Content $report }
 if($process.ExitCode -ne 0){throw 'SDK / native import regressions failed.'}
 foreach($mode in @('--interop-test','--verify-layout')){

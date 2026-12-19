@@ -207,28 +207,6 @@ namespace OdysseyDeveloperTerminal
             if (!found) TerminalOutput.Note("No explicit OdysseySDK entry. Check Edit > Plugins in Unreal; engine-wide or additional plugin paths may also provide it.");
         }
 
-        /// <summary>Performs the reject link operation.</summary>
-        /// <param name="path">The file-system path used by this operation.</param>
-        /// <exception cref="IOException">An explicit validation or operation check in this member fails.</exception>
-        private static void RejectLink(string path)
-        {
-            if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
-                throw new IOException("Plugin installation does not follow links or junctions: " + path);
-        }
-
-        /// <summary>Copies tree.</summary>
-        /// <param name="source">The source value.</param>
-        /// <param name="destination">The destination value.</param>
-        private static void CopyTree(string source, string destination)
-        {
-            RejectLink(source);
-            Directory.CreateDirectory(destination);
-            foreach (string file in Directory.GetFiles(source))
-            { RejectLink(file); File.Copy(file, Path.Combine(destination, Path.GetFileName(file)), false); }
-            foreach (string directory in Directory.GetDirectories(source))
-                CopyTree(directory, Path.Combine(destination, Path.GetFileName(directory)));
-        }
-
         /// <summary>Installs the current object.</summary>
         /// <param name="projectPath">The project path value.</param>
         /// <param name="pluginPath">The plugin path value.</param>
@@ -237,30 +215,7 @@ namespace OdysseyDeveloperTerminal
         /// <exception cref="IOException">An explicit check fails: Unexpected plugin installation path.; Installation staging path already exists..</exception>
         private static void Install(string projectPath, string pluginPath)
         {
-            string project = Path.GetFullPath(projectPath), source = Path.GetFullPath(pluginPath);
-            var descriptor = ReadDescriptor(project, ".uproject");
-            string engine = Field(descriptor, "EngineAssociation");
-            if (engine.Length > 1 && Char.IsDigit(engine[0]) && engine[1] == '.' && engine != "5.6" && !engine.StartsWith("5.6.", StringComparison.Ordinal))
-                throw new ArgumentException("This plugin targets UE 5.6. The selected project specifies " + engine + ".");
-            ReadDescriptor(Path.Combine(source, "OdysseySDK.uplugin"), ".uplugin");
-            string[] missing = MissingFiles(source);
-            if (missing.Length != 0) throw new InvalidOperationException("Build the plugin first. Missing: " + String.Join(", ", missing));
-            string projectDirectory = Path.GetDirectoryName(project);
-            string plugins = Path.GetFullPath(Path.Combine(projectDirectory, "Plugins"));
-            string destination = Path.GetFullPath(Path.Combine(plugins, "OdysseySDK"));
-            if (File.Exists(destination) || Directory.Exists(destination)) throw new IOException("The destination already exists; no files were replaced: " + destination);
-            if (destination.StartsWith(source.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-                throw new ArgumentException("The destination cannot be inside the source plugin.");
-            RejectLink(projectDirectory);
-            if (Directory.Exists(plugins)) RejectLink(plugins);
-            Directory.CreateDirectory(plugins);
-            string temporary = Path.GetFullPath(Path.Combine(plugins, ".odyssey-install-" + Guid.NewGuid().ToString("N")));
-            // Both the publish path and the owned staging directory must remain direct children of Plugins.
-            if (Path.GetDirectoryName(temporary) != plugins || Path.GetDirectoryName(destination) != plugins)
-                throw new IOException("Unexpected plugin installation path.");
-            if (Directory.Exists(temporary) || File.Exists(temporary)) throw new IOException("Installation staging path already exists.");
-            try { CopyTree(source, temporary); Directory.Move(temporary, destination); }
-            finally { if (Directory.Exists(temporary)) Directory.Delete(temporary, true); }
+            string destination = Odyssey.Classes.Global.Application.UnrealPluginInstaller.Install(projectPath, pluginPath, System.Threading.CancellationToken.None, null);
             TerminalOutput.Success("Installed plugin files: " + destination);
             TerminalOutput.Note("The project descriptor was not changed. Enable Odyssey SDK in Edit > Plugins, restart Unreal, then open Tools > Odyssey SDK.");
             TerminalOutput.Note("The installed binaries are copies of the selected package. Rebuild the package first when source files have changed.");

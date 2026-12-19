@@ -483,6 +483,14 @@
     <Compile Include="Classes\Systems\Repositories\GithubRepositoryClient.Download.cs" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <ItemGroup>
+    <Compile Include="Classes\Global\Application\SdkBranding.cs" />
+    <Compile Include="Classes\Global\Application\UnrealPluginInstaller.cs" />
+    <EmbeddedResource Include="Resources\Branding\OdysseyIconLogo.png"><LogicalName>Odyssey.Branding.OdysseyIconLogo.png</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="Resources\Branding\OdysseySDKLogo.png"><LogicalName>Odyssey.Branding.OdysseySDKLogo.png</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="Resources\Branding\OdysseyLipSyncLogo.png"><LogicalName>Odyssey.Branding.OdysseyLipSyncLogo.png</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="Resources\Branding\Odyssey.ico"><LogicalName>Odyssey.Branding.Odyssey.ico</LogicalName></EmbeddedResource>
+  </ItemGroup>
   <!-- To modify your build process, add your task inside one of the targets below and uncomment it. 
        Other similar extension points exist, see Microsoft.Common.targets.
   <Target Name="BeforeBuild">
