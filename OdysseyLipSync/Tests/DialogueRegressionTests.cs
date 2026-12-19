@@ -27,12 +27,23 @@ internal static class DialogueRegressionTests
     {
         try
         {
-            StatusBarUpdates();PluginInstallation(args[0]);
+            BuildOutputPaths(args[0]);StatusBarUpdates();PluginInstallation(args[0]);
             BackgroundProjectLoading(args[0]);GenerationSettingsResponsiveness(args[0]);FacialSetupLayers(args[0]);FeedbackRecording(args[0]);DesktopFramework(args[0]); GenerationCurveSettings(args[0]); CompactCurveHistory(args[0]); SourceCurveEditing(args[0]); PreviewEditorDiscovery(args[0]); FrameRateDefaults(); SpeechPreparation(); MouthArticulation(); ReadableScreenplay(); LegacyLipAndUnrealCsv(args[0], args[1]); Audio(); Script(); Phonetics(); Animation(); RigsAndExpressions(); Serialization(args[0]);
             AcousticAlignmentAndWorkflow(args[0]); CharacterSelection(args[0]); WordImport(args[0]); Mp3Import(args[0], args[1]); WordMatching(); WordTimedEstimates(); UpperFace(); ExternalProvider(args[0], args[1]);
             Console.WriteLine("PASS: " + assertions + " assertions"); return 0;
         }
         catch (Exception error) { Console.Error.WriteLine(error); return 1; }
+    }
+    private static void BuildOutputPaths(string temporary)
+    {
+        string build=Path.GetFullPath(Path.Combine(temporary,"Build"));
+        foreach(string layout in new[]{"x86","x86/Release/","x86/release","x64","x64/Release","x86/Debug","Win32/Release","SettingsStage"})
+            foreach(string dependency in new[]{"Tools/LipSyncSpeech","Tools/LipSyncAlignment","Unreal/FacePreviewHost/OdysseyFacePreview.uproject"})
+                Check(OdysseyLipSync.Application.ApplicationPaths.SharedPath(Path.Combine(build,layout),dependency)==Path.GetFullPath(Path.Combine(build,dependency)),"shared dependency path from "+layout+": "+dependency);
+        Check(OdysseyLipSync.Application.ApplicationPaths.SharedPath(Path.Combine(temporary,"Release"),"Tools")==Path.Combine(temporary,"Tools"),"standalone Release-named installation retains sibling lookup");
+        string missing=Path.Combine(temporary,Guid.NewGuid().ToString("N")+".json");
+        var settings=new OdysseyLipSync.Unreal.PreviewSettings(missing);
+        Check(settings.Project==OdysseyLipSync.Application.ApplicationPaths.SharedPath("Unreal/FacePreviewHost/OdysseyFacePreview.uproject"),"Unreal default uses shared build root from the running application");
     }
     private static void StatusBarUpdates()
     {
@@ -750,7 +761,7 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
         Near(MetaHumanFaceMap.EvaluatePreview(abstractAnimation,.1,null,null)["CTRL_expressions_jawOpen"],.456,1e-12,"manual FDS override remains authoritative");
         Check(PerformanceResourceSerializer.ReadAnimation(PerformanceResourceSerializer.WriteAnimation(raw)).Curves[0].RigBaked,"optional bake provenance roundtrip");
         using(var cancelled=new CancellationTokenSource()) { cancelled.Cancel(); bool caught=false;try{MetaHumanFaceMap.BakePreview(abstractAnimation,null,cancelled.Token);}catch(OperationCanceledException){caught=true;}Check(caught,"bake cancellation"); }
-        string installed=Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"../Tools/LipSyncAlignment"));
+        string installed=OdysseyLipSync.Application.ApplicationPaths.SharedPath("Tools/LipSyncAlignment");
         if(File.Exists(Path.Combine(installed,"python.exe")))
         {
             var provider=new ExternalForcedAlignmentProvider(installed,Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Providers/align_phonemes.py"),Path.Combine(installed,"models"));

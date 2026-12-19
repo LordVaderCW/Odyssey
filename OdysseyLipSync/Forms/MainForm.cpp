@@ -1,6 +1,7 @@
 #include "AnimationGenerationForm.h"
 #include "MainForm.h"
 #include "../Application/ProjectLoader.h"
+#include "../Application/ApplicationPaths.h"
 #include "ApplicationSettingsForm.h"
 #include "DiagnosticsForm.h"
 #include "AboutForm.h"
@@ -835,7 +836,7 @@ namespace OdysseyLipSync { namespace Forms {
         {
             try
             {
-                String^ root = Path::GetFullPath(Path::Combine(AppDomain::CurrentDomain->BaseDirectory, "../Tools/LipSyncSpeech"));
+                String^ root = Application::ApplicationPaths::SharedPath("Tools/LipSyncSpeech");
                 String^ python = Environment::GetEnvironmentVariable("ODYSSEY_SPEECH_PYTHON");
                 String^ script = Environment::GetEnvironmentVariable("ODYSSEY_SPEECH_WORKER");
                 String^ model = Environment::GetEnvironmentVariable("ODYSSEY_SPEECH_MODEL");

@@ -5,7 +5,7 @@ $locator=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/v
 $msbuild=& $locator -latest -products '*' -version '[17.0,18.0)' -requires Microsoft.Component.MSBuild -find 'MSBuild/Current/Bin/MSBuild.exe' | Select-Object -First 1
 if(!$msbuild){throw 'Visual Studio 2022 MSBuild is required.'}
 $cppPlatform=if($Platform -eq 'x86'){'Win32'}else{'x64'}
-$output=if($OutputDirectory){[IO.Path]::GetFullPath($OutputDirectory)}else{Join-Path $repo "Build/$Platform"}
+$output=if($OutputDirectory){[IO.Path]::GetFullPath($OutputDirectory)}elseif($Configuration -eq 'Release' -and $Platform -eq 'x86'){Join-Path $repo 'Build/x86/Release'}else{Join-Path $repo "Build/$Platform"}
 $buildOptions=@('/t:Build',"/p:Configuration=$Configuration","/p:Platform=$cppPlatform",'/p:OdysseyCopyGameContent=false','/nologo','/v:minimal')
 if($OutputDirectory){$buildOptions+=@("/p:OutDir=$output/","/p:OutputPath=$output/")}
 & $msbuild (Join-Path $repo 'OdysseyLipSync/OdysseyLipSync.vcxproj') @buildOptions

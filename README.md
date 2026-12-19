@@ -117,10 +117,10 @@ From the repository root:
 
 ```powershell
 ./Build.ps1
-./Build/x86/OdysseyLipSync.exe
+./Build/x86/Release/OdysseyLipSync.exe
 ```
 
-The default build is **Release / x86**. You can also open `Odyssey.sln` and select **x86** in Visual Studio. `Build/x86/` contains `Odyssey.dll`, `OdysseyLipSync.exe`, `OdysseyDesktop.exe`, and `OdysseyDeveloperTerminal.exe`. Debug shares the application directory, while compiler state stays separate under `Build/obj/`. The bundled FMOD playback backend requires x86; other platforms remain explicitly selectable.
+The default build is **Release / x86**. You can also open `Odyssey.sln` and select **Release / x86** in Visual Studio. `Build/x86/Release/` contains `Odyssey.dll`, `OdysseyLipSync.exe`, `OdysseyDesktop.exe`, and `OdysseyDeveloperTerminal.exe`, together with their runtime dependencies. Debug x86 continues to use `Build/x86/`; compiler state stays separate under `Build/obj/`. The bundled FMOD playback backend requires x86; other platforms remain explicitly selectable.
 
 ### 2. Enable local speech processing
 

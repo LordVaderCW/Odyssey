@@ -1,5 +1,6 @@
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 #include "PreviewController.h"
+#include "../Application/ApplicationPaths.h"
 #include "../UI/OdysseyUI.h"
 using namespace System::IO;
 using namespace System::Diagnostics;
@@ -18,7 +19,7 @@ namespace OdysseyLipSync { namespace Unreal {
             try {if(key!=nullptr)root=dynamic_cast<String^>(key->GetValue("InstalledDirectory"));} finally {delete key;delete registry;}
         }
         Editor=String::IsNullOrEmpty(root)?"":Path::Combine(root,"Engine/Binaries/Win64/UnrealEditor.exe");
-        Project=Path::GetFullPath(Path::Combine(AppDomain::CurrentDomain->BaseDirectory,"../Unreal/FacePreviewHost/OdysseyFacePreview.uproject"));
+        Project=Application::ApplicationPaths::SharedPath("Unreal/FacePreviewHost/OdysseyFacePreview.uproject");
         Mesh="/MetaHumanCharacter/Face/SKM_Face.SKM_Face";
         try
         {

@@ -151,6 +151,7 @@
   <ItemGroup>
     <ClInclude Include="Application\DocumentSession.h" />
     <ClInclude Include="Application\ProjectLoader.h" />
+    <ClInclude Include="Application\ApplicationPaths.h" />
     <ClInclude Include="Application\RecentProjects.h" />
     <ClInclude Include="Application\ProductionWorkflow.h" />
     <ClInclude Include="Controls\ProductionWorkflowControl.h" />
@@ -222,7 +223,7 @@
   <PropertyGroup>
     <OdysseyManagedPlatform Condition="'$(Platform)' == 'Win32'">x86</OdysseyManagedPlatform>
     <OdysseyManagedPlatform Condition="'$(Platform)' == 'x64'">x64</OdysseyManagedPlatform>
-    <OutDir>$(MSBuildProjectDirectory)\..\Build\$(OdysseyManagedPlatform)\</OutDir>
+    <OutDir>$(OutputPath)</OutDir>
     <IntDir>$(MSBuildProjectDirectory)\..\Build\obj\OdysseyLipSync\$(Platform)\$(Configuration)\</IntDir>
   </PropertyGroup>
   <ItemGroup>

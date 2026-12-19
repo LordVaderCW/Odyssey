@@ -1,4 +1,5 @@
 #include "ProductionWorkflow.h"
+#include "ApplicationPaths.h"
 #include "../Interoperability/AudioImporter.h"
 using namespace System::IO;
 using namespace System::Text;
@@ -181,7 +182,7 @@ namespace OdysseyLipSync { namespace Application {
         }
         if(words==nullptr)
         {
-        String^ root=Path::GetFullPath(Path::Combine(AppDomain::CurrentDomain->BaseDirectory,"../Tools/LipSyncSpeech"));
+        String^ root=ApplicationPaths::SharedPath("Tools/LipSyncSpeech");
         auto provider=gcnew ExternalWordRecognitionProvider(Setting("ODYSSEY_SPEECH_PYTHON",Path::Combine(root,"Scripts/python.exe")),Setting("ODYSSEY_SPEECH_WORKER",Path::Combine(AppDomain::CurrentDomain->BaseDirectory,"Providers/recognize_words.py")),Setting("ODYSSEY_SPEECH_MODEL",Path::Combine(root,"models/small.en")));
         words=provider->Recognize(audio,"en",cancellation);
         }
@@ -285,7 +286,7 @@ namespace OdysseyLipSync { namespace Application {
         else
         {
             progress("4 / 6  Aligning words and phonemes: "+clip->Name);
-            String^ root=Setting("ODYSSEY_ALIGNMENT_ROOT",Path::Combine(AppDomain::CurrentDomain->BaseDirectory,"../Tools/LipSyncAlignment"));
+            String^ root=Setting("ODYSSEY_ALIGNMENT_ROOT",ApplicationPaths::SharedPath("Tools/LipSyncAlignment"));
             auto provider=gcnew ExternalForcedAlignmentProvider(root,Setting("ODYSSEY_ALIGNMENT_WORKER",Path::Combine(AppDomain::CurrentDomain->BaseDirectory,"Providers/align_phonemes.py")),Path::Combine(root,"models"));
             // Decoder padding may differ slightly from the recognizer; PCM duration is authoritative.
             if(Math::Abs(report->Recognition->Duration-audio->Duration)>.5) throw gcnew FormatException("Recognition and decoded recording duration differ.");

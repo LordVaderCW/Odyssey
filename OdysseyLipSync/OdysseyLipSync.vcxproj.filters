@@ -20,6 +20,7 @@
   <ItemGroup>
     <ClInclude Include="Application\DocumentSession.h"><Filter>Application</Filter></ClInclude>
     <ClInclude Include="Application\ProjectLoader.h"><Filter>Application</Filter></ClInclude>
+    <ClInclude Include="Application\ApplicationPaths.h"><Filter>Application</Filter></ClInclude>
     <ClInclude Include="Application\RecentProjects.h"><Filter>Application</Filter></ClInclude>
     <ClInclude Include="Audio\NativeMp3Decoder.h"><Filter>Audio</Filter></ClInclude>
     <ClInclude Include="Interoperability\AudioImporter.h"><Filter>Interoperability</Filter></ClInclude>
