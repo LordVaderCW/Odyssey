@@ -11,6 +11,7 @@
 #include "../OdysseyFaceInspection.h"
 #include "Animation/DebugSkelMeshComponent.h"
 #include "DNAAsset.h"
+#include "AnimationRuntime.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInstanceConstant.h"
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAppearanceAssetsTest,"Odyssey.LipSync.AppearanceAssets",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
@@ -164,7 +165,8 @@ bool FOdysseyPresetSpeechTest::RunTest(const FString&)
         auto* Instance=CastChecked<UOdysseyFaceAnimInstance>(Face->GetAnimInstance());
         auto Evaluate=[&](const TMap<FName,float>& Controls)
         {Instance->Controls=Controls;Driver.Update(Controls);Face->TickAnimation(1.f/60.f,false);Face->RefreshBoneTransforms();};
-        Evaluate({});const auto Neutral=Face->GetBoneSpaceTransforms();
+        Evaluate({});const auto Neutral=Face->GetBoneSpaceTransforms();const auto NeutralWorld=Face->GetComponentSpaceTransforms();
+        TArray<FTransform> Bind;FAnimationRuntime::FillUpComponentSpaceTransforms(Custom->GetRefSkeleton(),Custom->GetRefSkeleton().GetRefBonePose(),Bind);
         for(const TCHAR* Control:{TEXT("CTRL_expressions_eyeLookLeftL"),TEXT("CTRL_expressions_eyeLookRightR"),TEXT("CTRL_expressions_eyeLookUpL"),TEXT("CTRL_expressions_eyeLookDownR")})
         {
             if(!TestTrue(TEXT("Gaze control is supported"),Driver.Supported.Contains(Control)))continue;
@@ -175,7 +177,11 @@ bool FOdysseyPresetSpeechTest::RunTest(const FString&)
                 const int32 Index=Face->GetBoneIndex(Eye);
                 if(!TestTrue(TEXT("Eye joint available"),Gaze.IsValidIndex(Index)))continue;
                 EyeMoved|=!Gaze[Index].GetRotation().Equals(Neutral[Index].GetRotation(),1.e-4);
-                TestTrue(TEXT("Gaze keeps eye center stable"),Gaze[Index].GetTranslation().Equals(Neutral[Index].GetTranslation(),.1));
+                // Pivot fitting moves the unfitted joint origin while keeping
+                // the actual eyeball center fixed. Measure that physical pivot.
+                const FVector Center=Bind[Index].GetTranslation()+Driver.Eyelids.PivotOffset(FString(Eye)==TEXT("FACIAL_L_Eye")?0:1);
+                const FVector LocalCenter=Bind[Index].InverseTransformPosition(Center);
+                TestTrue(TEXT("Gaze keeps the fitted eyeball center stable"),Face->GetComponentSpaceTransforms()[Index].TransformPosition(LocalCenter).Equals(NeutralWorld[Index].TransformPosition(LocalCenter),.001));
             }
             TestTrue(TEXT("Gaze rotates an eye"),EyeMoved);
         }

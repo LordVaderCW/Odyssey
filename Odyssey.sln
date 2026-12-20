@@ -179,6 +179,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Tests", "Tests", "{68011D86
 		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyCharacterAssemblyTests.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyCharacterAssemblyTests.cpp
 		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyDNAAssetsTests.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyDNAAssetsTests.cpp
 		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyEyelidTests.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyEyelidTests.cpp
+		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyPairedControlTests.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyPairedControlTests.cpp
 		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyFaceAppearanceTests.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyFaceAppearanceTests.cpp
 		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyFaceDetailsTests.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyFaceDetailsTests.cpp
 		Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyFacePreviewRequestTests.cpp = Unreal\OdysseySDK\Source\OdysseySDKEditor\Private\Tests\OdysseyFacePreviewRequestTests.cpp

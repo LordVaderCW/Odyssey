@@ -69,6 +69,17 @@ motion. Sampled head/neck animation clips retain their existing local deltas.
 Saved LipSync control curves keep their names and values; previously baked
 Unreal animation sequences need re-exporting to use the corrected directions.
 
+For unrigged MetaHuman presets, mapped eye motion fits both the eyeball pivot
+and its optical forward direction from the shared eye geometry, keeping the
+measured eyeball center anchored to the facial root during gaze. The fallback
+measures the template DNA's left/right gaze ranges once when loading a head,
+then uses their shared angular range so equal slider strengths turn both eyes
+equally without exceeding either rig limit. Independent eye controls remain
+independent. The calibrated neutral changes only eyeball aiming; eyelid contact
+limits and the character's other facial joints retain their existing behavior.
+Native character DNA and meshes without the verified shared eye topology retain
+their own rig behavior. Saved control values and the frame format are unchanged.
+
 The host needs .NET Framework 4.8 on the target Windows machine. It uses
 the SDK's existing FMOD dependencies for playback. The build does not require an
 x64 build of Odyssey or FMOD. Build the native plugin with the toolchain required
