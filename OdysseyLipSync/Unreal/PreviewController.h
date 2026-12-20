@@ -45,7 +45,9 @@ namespace OdysseyLipSync { namespace Unreal {
         String^ project_;
         bool disposed_,active_;
         DateTime started_;
+        long long lastUpdateTick_;
         void Launch(Object^ sender,DoWorkEventArgs^ e);
         void Launched(Object^ sender,RunWorkerCompletedEventArgs^ e);
+        void PositionChanged(Object^ sender,EventArgs^ e);
     };
 }}

@@ -54,8 +54,10 @@ namespace OdysseyLipSync { namespace Unreal {
         session_=session;Settings=settings;bridge_=gcnew FacePreviewBridge();worker_=gcnew BackgroundWorker();
         worker_->DoWork+=gcnew DoWorkEventHandler(this,&PreviewController::Launch);
         worker_->RunWorkerCompleted+=gcnew RunWorkerCompletedEventHandler(this,&PreviewController::Launched);
+        session_->PositionChanged+=gcnew EventHandler(this,&PreviewController::PositionChanged);
     }
-    PreviewController::~PreviewController() {disposed_=true;delete bridge_;delete process_;if(!worker_->IsBusy)delete worker_;}
+    PreviewController::~PreviewController() {disposed_=true;session_->PositionChanged-=gcnew EventHandler(this,&PreviewController::PositionChanged);delete bridge_;delete process_;if(!worker_->IsBusy)delete worker_;}
+    void PreviewController::PositionChanged(Object^,EventArgs^) {lastUpdateTick_=0;Update();}
     void PreviewController::LaunchPreview()
     {
         if(disposed_)throw gcnew ObjectDisposedException("PreviewController");
@@ -92,7 +94,13 @@ namespace OdysseyLipSync { namespace Unreal {
         }
         catch(Exception^ error){failure_=error->Message;}
     }
-    void PreviewController::Update() {if(!disposed_&&active_&&!Busy&&!PreviewFailed)try{bridge_->Send(session_);}catch(Exception^ error){failure_=error->Message;}}
+    void PreviewController::Update() {
+        if(disposed_||!active_||Busy||PreviewFailed)return;
+        // Pose events are immediate. The heartbeat must not serialize that same
+        // pose again when the application's playback timer follows the event.
+        long long now=Stopwatch::GetTimestamp();if(lastUpdateTick_!=0&&now-lastUpdateTick_<Stopwatch::Frequency*15/1000)return;
+        try{bridge_->Send(session_);lastUpdateTick_=now;}catch(Exception^ error){failure_=error->Message;}
+    }
     String^ PreviewController::PreviewStatus::get()
     {
         if(failure_!=nullptr)return failure_;

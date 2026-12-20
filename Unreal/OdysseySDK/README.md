@@ -61,7 +61,7 @@ including its client-side preview connection and feedback handling under
 not by that desktop project. Add new plugin files to the appropriate solution
 folder so they remain discoverable in Visual Studio.
 
-Facial Setup head position, look and tilt controls use the character's own left
+Facial Expression Control head position, look and tilt controls use the character's own left
 and right. In the MetaHuman preview mesh, forward is +Y, right is -X and up is
 +Z. Both live preview and CurveTable animation import convert these directions
 through the complete reference head orientation before applying bone-local

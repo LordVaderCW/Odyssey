@@ -27,12 +27,79 @@ internal static class DialogueRegressionTests
     {
         try
         {
-            BuildOutputPaths(args[0]);StatusBarUpdates();PluginInstallation(args[0]);
+            SpeechEnvelopeControls(args[0]);LinkedExpressionControls();LiveSliderTransport();BuildOutputPaths(args[0]);StatusBarUpdates();PluginInstallation(args[0]);
             BackgroundProjectLoading(args[0]);GenerationSettingsResponsiveness(args[0]);FacialSetupLayers(args[0]);FeedbackRecording(args[0]);DesktopFramework(args[0]); GenerationCurveSettings(args[0]); CompactCurveHistory(args[0]); SourceCurveEditing(args[0]); PreviewEditorDiscovery(args[0]); FrameRateDefaults(); SpeechPreparation(); MouthArticulation(); ReadableScreenplay(); LegacyLipAndUnrealCsv(args[0], args[1]); Audio(); Script(); Phonetics(); Animation(); RigsAndExpressions(); Serialization(args[0]);
             AcousticAlignmentAndWorkflow(args[0]); CharacterSelection(args[0]); WordImport(args[0]); Mp3Import(args[0], args[1]); WordMatching(); WordTimedEstimates(); UpperFace(); ExternalProvider(args[0], args[1]);
             Console.WriteLine("PASS: " + assertions + " assertions"); return 0;
         }
         catch (Exception error) { Console.Error.WriteLine(error); return 1; }
+    }
+    private static void SpeechEnvelopeControls(string directory)
+    {
+        var settings=new CurveGenerationSettings{InWeight=.2,OutWeight=.4};settings.Vowels.InWeight=settings.Consonants.InWeight=.2;settings.Vowels.OutWeight=settings.Consonants.OutWeight=.4;settings.Vowels.Mode=FacialInterpolation.EaseIn;settings.Consonants.Mode=FacialInterpolation.EaseOut;
+        Near(settings.Vowels.CreateCurve().Evaluate(.25),.015625,1e-12,"vowel curve uses generator evaluator");Near(settings.Consonants.CreateCurve().Evaluate(.25),.578125,1e-12,"consonant curve independent");
+        var copy=settings.Copy();copy.Vowels.Mode=FacialInterpolation.Bezier;Check(settings.Vowels.Mode==FacialInterpolation.EaseIn&&!copy.Matches(settings),"nested speech settings deep copy and equality");
+        copy.Vowels.OutSlope=double.NaN;Reject(delegate{copy.Validate();},"invalid vowel handle rejected");copy=settings.Copy();copy.Consonants.Mode=(FacialInterpolation)900;Reject(delegate{copy.Validate();},"invalid consonant mode rejected");
+        Check(FacialAnimationGenerator.IsVowel("AH1")&&!FacialAnimationGenerator.IsVowel("SH"),"ARPABET classification includes stress");
+        foreach(string symbol in new[]{"AA","F"}){
+            var phones=new PhonemeResource();phones.Items.Add(new TimedPhoneme{Symbol=symbol,Start=.2,End=.5});
+            var baseline=FacialAnimationGenerator.Generate(phones,60,1,null,.08,FacialInterpolation.Linear,new CurveGenerationSettings());
+            var changed=FacialAnimationGenerator.Generate(phones,60,1,null,.08,FacialInterpolation.Linear,settings);
+            string channel=symbol=="AA"?"jawOpen":"lowerLipBite";
+            Check(Math.Abs(baseline.Evaluate(channel,.15)-changed.Evaluate(channel,.15))>.001,"speech envelope reaches actual generated "+symbol+" curve");
+            var unrelated=new CurveGenerationSettings();if(symbol=="AA")unrelated.Consonants.Mode=FacialInterpolation.Constant;else unrelated.Vowels.Mode=FacialInterpolation.Constant;
+            var isolated=FacialAnimationGenerator.Generate(phones,60,1,null,.08,FacialInterpolation.Linear,unrelated);Near(isolated.Evaluate(channel,.15),baseline.Evaluate(channel,.15),1e-12,"other phoneme class does not alter "+symbol);
+            var round=PerformanceResourceSerializer.ReadAnimation(PerformanceResourceSerializer.WriteAnimation(changed));Check(round.GenerationSettings.Matches(settings),"animation speech curves round trip");
+        }
+        using(var session=new OdysseyLipSync.Application.DocumentSession()){
+            session.AddLine();var state=session.CaptureGenerationSettings();state.Settings=settings;session.CommitGenerationSettings(state);session.Save(Path.Combine(directory,"speech-curves.json"));Check(DialogueProjectSerializer.Load(Path.Combine(directory,"speech-curves.json")).GenerationSettings.Matches(settings),"project speech curves round trip");session.Undo();Check(session.Project.GenerationSettings.Vowels.Mode==FacialInterpolation.SmoothStep,"speech envelope undo");session.Redo();Check(session.Project.GenerationSettings.Matches(settings),"speech envelope redo");
+            using(var setup=new OdysseyLipSync.Controls.FacialSetupControl(session)){
+                setup.BindGeneration(60,.08,FacialInterpolation.Bezier,settings);Check(setup.GenerationSettings.Matches(settings),"all speech controls bind without losing data");
+                var vowels=(OdysseyLipSync.Controls.SpeechCurveEditor)Field(setup,"vowels_");var consonants=(OdysseyLipSync.Controls.SpeechCurveEditor)Field(setup,"consonants_");int edits=0;setup.GenerationChanged+=delegate{edits++;};
+                ((System.Windows.Forms.ComboBox)Field(vowels,"mode_")).SelectedIndex=(int)FacialInterpolation.EaseOut;Check(edits==1&&setup.GenerationSettings.Vowels.Mode==FacialInterpolation.EaseOut,"vowel control publishes generation change immediately");Near(((OdysseyLipSync.Controls.InterpolationPreview)Field(vowels,"preview_")).Curve.Evaluate(.25),.578125,1e-12,"visible vowel graph refreshes on edit");
+                using(var host=new System.Windows.Forms.Form()){
+                    host.ShowInTaskbar=false;host.StartPosition=System.Windows.Forms.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.ClientSize=new System.Drawing.Size(390,350);host.Controls.Add(vowels);host.Show();OdysseyLipSync.UI.OdysseyThemeManager.Apply(host);
+                    foreach(var control in new[]{vowels,consonants}){host.Controls.Clear();host.Controls.Add(control);System.Windows.Forms.Application.DoEvents();using(var bitmap=new System.Drawing.Bitmap(host.Width,host.Height)){host.DrawToBitmap(bitmap,new System.Drawing.Rectangle(0,0,bitmap.Width,bitmap.Height));bitmap.Save(Path.Combine(directory,control==vowels?"vowel-curve.png":"consonant-curve.png"));}host.Controls.Remove(control);}
+                }
+                vowels.Dispose();consonants.Dispose();
+            }
+            var manifest=new OdysseyLipSync.Application.ProductionManifest();manifest.GenerationSettings=settings;using(var dialog=new OdysseyLipSync.Forms.AnimationGenerationForm(manifest,null,null))Check(dialog.Settings.Matches(settings),"generation dialog preserves speech controls");
+        }
+        var legacy=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<CurveGenerationSettings>("{\"ReductionTolerance\":0.0025}");Check(legacy.Vowels.Mode==FacialInterpolation.SmoothStep&&legacy.Consonants.Mode==FacialInterpolation.SmoothStep,"older files retain default speech envelopes");
+    }
+    private static object Field(object target,string name){return target.GetType().GetField(name,System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Public).GetValue(target);}
+    private static void WaitForKey(OdysseyLipSync.Controls.FacialSetupControl setup){var clock=System.Diagnostics.Stopwatch.StartNew();while(setup.IsBusy&&clock.ElapsedMilliseconds<3000){System.Windows.Forms.Application.DoEvents();Thread.Sleep(2);}System.Windows.Forms.Application.DoEvents();Check(!setup.IsBusy,"paired key worker completes");}
+    private static void LinkedExpressionControls()
+    {
+        using(var session=new OdysseyLipSync.Application.DocumentSession())using(var host=new System.Windows.Forms.Form()){
+            session.AddLine();session.SelectedLine.Animation=new FacialAnimation{Duration=1,DialogueId=session.SelectedLine.Id};session.SetAudio(new PcmAudio(8000,1,new float[8000]));session.Notify();session.Seek(.5);
+            using(var setup=new OdysseyLipSync.Controls.FacialSetupControl(session)){
+                host.ShowInTaskbar=false;host.StartPosition=System.Windows.Forms.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.Size=new System.Drawing.Size(400,800);host.Controls.Add(setup);host.Show();
+                var sections=(System.Windows.Forms.FlowLayoutPanel)Field(setup,"sections_");foreach(System.Windows.Forms.Control group in sections.Controls)foreach(System.Windows.Forms.Control control in group.Controls){var b=control as System.Windows.Forms.Button;if(b!=null&&b.Text.EndsWith("Eyelids"))b.PerformClick();}
+                object left=null;foreach(object row in (System.Collections.IEnumerable)Field(setup,"rows_"))if(((FacialLayerDefinition)Field(row,"Definition")).Id=="Eyelids_eyeBlinkL")left=row;
+                var right=Field(left,"Pair");var l=(FacialLayerDefinition)Field(left,"Definition");var r=(FacialLayerDefinition)Field(right,"Definition");var link=(System.Windows.Forms.CheckBox)Field(left,"Link");var enabled=(System.Windows.Forms.CheckBox)Field(left,"Enabled");var slider=(OdysseyLipSync.Controls.OdysseyStrengthSlider)Field(left,"Slider");var other=(OdysseyLipSync.Controls.OdysseyStrengthSlider)Field(right,"Slider");
+                enabled.Checked=true;link.Checked=true;slider.Value=65;var preview=setup.GetType().GetMethod("PreviewLayer",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);preview.Invoke(setup,new object[]{slider,EventArgs.Empty});Near(session.LayerPreview[l.WeightChannel],.65,0,"linked left strength");Near(session.LayerPreview[r.WeightChannel],.65,0,"linked right strength");Check(session.Animation.Curves.Count==0,"linked audition never writes keys");
+                other.Value=42;preview.Invoke(setup,new object[]{other,EventArgs.Empty});Check(slider.Value==42,"either side drives linked pair");
+                ((System.Windows.Forms.Button)Field(left,"Key")).PerformClick();WaitForKey(setup);Near(FacialLayerAuthoring.Strength(session.Animation,l,.5),.42,0,"paired left key");Near(FacialLayerAuthoring.Strength(session.Animation,r,.5),.42,0,"paired right key");Check(session.LayerPreview==null,"both auditions clear after paired key");session.Undo();Check(session.Animation.Curves.Count==0,"paired insertion undone as one operation");session.Redo();
+                ((System.Windows.Forms.Button)Field(left,"Remove")).PerformClick();WaitForKey(setup);Check(!session.Animation.Curves.Find(c=>c.Channel==l.WeightChannel).Keys.Exists(k=>Math.Abs(k.Time-.5)<1e-8)&&!session.Animation.Curves.Find(c=>c.Channel==r.WeightChannel).Keys.Exists(k=>Math.Abs(k.Time-.5)<1e-8),"paired removal removes both sides");session.Undo();
+                link.Checked=false;slider.Value=90;preview.Invoke(setup,new object[]{slider,EventArgs.Empty});Check(other.Value==42&&!session.LayerPreview.ContainsKey(r.WeightChannel),"unlink permits independent movement");link.Checked=true;
+                session.Animation.Curves.Find(c=>c.Channel==r.WeightChannel).Locked=true;((System.Windows.Forms.Button)Field(left,"Key")).PerformClick();WaitForKey(setup);Near(FacialLayerAuthoring.Strength(session.Animation,l,.5),.42,0,"locked opposite side rejects entire paired edit");
+            }
+        }
+    }
+    private static void LiveSliderTransport()
+    {
+        using(var session=new OdysseyLipSync.Application.DocumentSession())using(var controller=new OdysseyLipSync.Unreal.PreviewController(session,new OdysseyLipSync.Unreal.PreviewSettings(Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N")+".json")))){
+            session.AddLine();session.SelectedLine.Animation=new FacialAnimation{Duration=1,DialogueId=session.SelectedLine.Id};session.Notify();
+            controller.GetType().GetField("active_",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).SetValue(controller,true);
+            var bridge=(OdysseyLipSync.Unreal.FacePreviewBridge)Field(controller,"bridge_");long sequence=(long)Field(bridge,"sequence_");
+            for(int i=0;i<=100;++i){session.LayerPreview=new Dictionary<string,double>{{"ODYSSEY_layer_Jaw_jawOpen",i/100.0}};controller.Update();}
+            Check((long)Field(bridge,"sequence_")-sequence==101,"pose events send immediately without duplicate timer packets");
+            Check(Field(bridge,"pending_")!=null,"busy writer retains newest slider snapshot");
+            var worker=(System.ComponentModel.BackgroundWorker)Field(bridge,"worker_");var clock=System.Diagnostics.Stopwatch.StartNew();while(worker.IsBusy&&clock.ElapsedMilliseconds<3000){System.Windows.Forms.Application.DoEvents();Thread.Sleep(2);}System.Windows.Forms.Application.DoEvents();
+            Check(!worker.IsBusy&&Field(bridge,"pending_")==null,"latest slider is sent without another timer tick");
+            var packet=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<Dictionary<string,object>>(File.ReadAllText(bridge.FramePath));Check((bool)packet["LivePreview"]&&!packet.ContainsKey("Transition"),"direct slider packet bypasses speech sampling");var curves=(Dictionary<string,object>)packet["Curves"];Near(Convert.ToDouble(curves["CTRL_expressions_jawOpen"]),1,1e-8,"final rapid slider value reaches stream");
+        }
     }
     private static void BuildOutputPaths(string temporary)
     {

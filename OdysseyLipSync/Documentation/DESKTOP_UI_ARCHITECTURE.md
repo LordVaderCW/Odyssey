@@ -309,3 +309,40 @@ The final copied-Vitiate run restored its audio, 246 phonemes, 77 curves and edi
 commands, with screenplay playback following intact. The tested build is installed
 in `Build/x86`; the prior desktop files are backed up in
 `Build/Backups/ProjectLoading-Desktop-20261219-002759`.
+
+
+## Facial Expression Control (20 December 2026)
+
+The guided workspace replaces Facial Setup with Facial Expression Control. A
+separate Screenplay Character Selection panel sits above it at a compact fixed
+height. The duplicate left Output and Generation Pipeline panels are removed;
+Output remains a document tab. Animation stays in the lower workspace when
+switching documents or invoking Edit animation / Create animation. Layout version
+3 migrates the previous panel arrangement once. The Light palette uses #ffffff
+for backgrounds, panels and idle control headers, retaining selection accents.
+
+Each bilateral expression pair has a Link L/R checkbox. Either slider drives both
+sides while linked, including enabled state. Insert/remove key applies to both
+tracks as one asynchronous undoable transaction; a locked counterpart rejects the
+whole edit. Unlinked rows remain independent. Dragging and releasing sliders still
+only auditions the pose and does not author animation keys.
+
+PreviewController observes session position/pose changes directly and
+suppresses duplicate timer sends immediately after a pose event. FacePreviewBridge
+captures the latest immutable request even while its writer is busy, replaces any
+older pending request, and starts that request as soon as the current write
+finishes. There is one active worker and at most one pending snapshot. Live pose
+packets set LivePreview and omit extra adjacent-speech samples. The Unreal plugin
+validates this optional boolean and bypasses speech-transition blending for live
+poses. Its viewport reads each rendered tick, with the existing playback policy
+providing the frame-rate cap instead of a second polling gate.
+
+Interpolation Settings renders the exact SDK normalized transition evaluator.
+Independent Vowel curve and Consonant curve sections expose interpolation and
+Bezier/Hermite handles, with graphs evaluated by the same SpeechCurveSettings
+segments used for phoneme attack/release generation. SmoothStep is the compatible
+default for both classes; ARPABET vowel classification accepts stress suffixes.
+Settings participate in deep snapshots, equality, undo/redo, project/animation
+serialization and production regeneration. Native playback and CSV export receive
+the generated curves. The separate generation dialog preserves these envelope
+settings when editing other generation fields.

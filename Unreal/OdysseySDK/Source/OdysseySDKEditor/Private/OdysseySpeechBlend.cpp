@@ -37,7 +37,7 @@ float FOdysseySpeechBlend::GraphValue(float Milliseconds,int32 Curve) const
 void FOdysseySpeechBlend::Apply(const FOdysseyFaceFrame& Frame,TMap<FName,float>& Controls) const
 {
     const auto& B=Frame.Transition;
-    if(!Enabled||Strength<=0||!B.Valid)return;
+    if(Frame.LivePreview||!Enabled||Strength<=0||!B.Valid)return;
     const double Half=FMath::Min((B.Word?WordMs:PhonemeMs)*.0005,FMath::Min(B.Boundary-B.Start,B.End-B.Boundary));
     if(Half<=0||Frame.Seconds<=B.Boundary-Half||Frame.Seconds>=B.Boundary+Half)return;
     const float T=static_cast<float>(.5+.5*(Frame.Seconds-B.Boundary)/Half);

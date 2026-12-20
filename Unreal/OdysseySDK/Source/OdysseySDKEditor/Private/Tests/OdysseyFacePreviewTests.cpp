@@ -398,6 +398,7 @@ bool FOdysseySpeechBlendTest::RunTest(const FString&)
     Frame.Curves.Add(Jaw,.8f);Frame.Curves.Add(Seal,0);Frame.Curves.Add(Eye,.8f);
     auto Pose=Frame.Curves;Blend.Apply(Frame,Pose);TestTrue(TEXT("Boundary shape affects speech"),FMath::IsNearlyEqual(Pose[Jaw],.65f));TestEqual(TEXT("Eyes excluded"),Pose[Eye],.8f);
     auto Repeat=Frame.Curves;Blend.Apply(Frame,Repeat);TestEqual(TEXT("No playback history or seek dependence"),Repeat[Jaw],Pose[Jaw]);
+    Frame.LivePreview=true;Pose=Frame.Curves;Blend.Apply(Frame,Pose);TestEqual(TEXT("Live slider values bypass speech smoothing"),Pose[Jaw],.8f);Frame.LivePreview=false;
     Blend.Enabled=false;Pose=Frame.Curves;Blend.Apply(Frame,Pose);TestEqual(TEXT("Bypass exact"),Pose[Jaw],.8f);Blend.Enabled=true;
     Frame.Curves[Seal]=1;Frame.Curves[Jaw]=0;Pose=Frame.Curves;Blend.Apply(Frame,Pose);TestEqual(TEXT("Bilabial contact holds"),Pose[Jaw],0.f);TestEqual(TEXT("Seal unchanged"),Pose[Seal],1.f);
     Frame.Curves[Seal]=0;Frame.Curves[Jaw]=.8f;B.From.Remove(Jaw);Pose=Frame.Curves;Blend.Apply(Frame,Pose);TestEqual(TEXT("Authored control omitted from context stays exact"),Pose[Jaw],.8f);B.From.Add(Jaw,0);
@@ -411,6 +412,9 @@ bool FOdysseySpeechBlendTest::RunTest(const FString&)
     Blend.Shape=TEXT("Linear");TestEqual(TEXT("Linear easing"),Blend.Ease(.25f),.25f);Blend.Shape=TEXT("SmoothStep");TestTrue(TEXT("Cubic easing"),Blend.Ease(.25f)<.25f);Blend.Shape=TEXT("SmootherStep");TestTrue(TEXT("Quintic easing"),Blend.Ease(.25f)<.15f);
     const FString Json=TEXT("{\"Format\":\"odyssey.face-frame\",\"Version\":1,\"Session\":\"123456781234123412341234567890ab\",\"Sequence\":1,\"Seconds\":1,\"Active\":true,\"Curves\":{},\"Transition\":{\"Start\":0.8,\"Boundary\":1,\"End\":1.2,\"Word\":true,\"From\":{\"CTRL_expressions_jawOpen\":0},\"To\":{\"CTRL_expressions_jawOpen\":1}}}");
     TestTrue(TEXT("Optional transition parses"),FOdysseyFaceFrame::Parse(Json,Frame));TestTrue(TEXT("Transition marked available"),Frame.Transition.Valid);
+    TestFalse(TEXT("Old senders default to ordinary playback"),Frame.LivePreview);
+    TestTrue(TEXT("Live slider flag parses"),FOdysseyFaceFrame::Parse(Json.Replace(TEXT("\"Active\":true"),TEXT("\"Active\":true,\"LivePreview\":true")),Frame));TestTrue(TEXT("Live slider flag retained"),Frame.LivePreview);
+    TestFalse(TEXT("Malformed live flag rejected"),FOdysseyFaceFrame::Parse(Json.Replace(TEXT("\"Active\":true"),TEXT("\"Active\":true,\"LivePreview\":1")),Frame));
     TestFalse(TEXT("Reversed boundary rejected"),FOdysseyFaceFrame::Parse(Json.Replace(TEXT("\"Boundary\":1"),TEXT("\"Boundary\":2")),Frame));
     TestFalse(TEXT("Invalid endpoint value rejected"),FOdysseyFaceFrame::Parse(Json.Replace(TEXT("jawOpen\":1"),TEXT("jawOpen\":3")),Frame));
     return true;

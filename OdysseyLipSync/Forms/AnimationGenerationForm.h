@@ -30,6 +30,7 @@ namespace OdysseyLipSync { namespace Forms {
     protected:
         virtual void OnFormClosed(FormClosedEventArgs^ e) override;
     private:
+        CurveGenerationSettings^ sourceSettings_;
         NumericUpDown^ lead_;
         NumericUpDown^ reduction_;
         NumericUpDown^ inWeight_;

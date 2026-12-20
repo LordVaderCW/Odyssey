@@ -126,11 +126,49 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
         }
         internal static double Clamp(double value) { return Math.Max(0, Math.Min(1, value)); }
     }
+    /// <summary>Normalized phoneme attack/release shape, shared by generation and its graph.</summary>
+    public sealed class SpeechCurveSettings
+    {
+        /// <summary>Preserves the original smoothstep envelope for existing projects.</summary>
+        public SpeechCurveSettings() { Mode=FacialInterpolation.SmoothStep; InWeight=OutWeight=1.0/3; }
+        /// <summary>Attack and release interpolation.</summary>
+        public FacialInterpolation Mode { get; set; }
+        /// <summary>Incoming Bezier handle duration fraction.</summary>
+        public double InWeight { get; set; }
+        /// <summary>Outgoing Bezier handle duration fraction.</summary>
+        public double OutWeight { get; set; }
+        /// <summary>Incoming normalized slope.</summary>
+        public double InSlope { get; set; }
+        /// <summary>Outgoing normalized slope.</summary>
+        public double OutSlope { get; set; }
+        /// <summary>Independent settings for history and worker snapshots.</summary>
+        public SpeechCurveSettings Copy() { return (SpeechCurveSettings)MemberwiseClone(); }
+        /// <summary>Compares the complete envelope.</summary>
+        public bool Matches(SpeechCurveSettings other) { return other!=null&&Mode==other.Mode&&InWeight==other.InWeight&&OutWeight==other.OutWeight&&InSlope==other.InSlope&&OutSlope==other.OutSlope; }
+        /// <summary>Reject invalid persisted interpolation and handles.</summary>
+        public void Validate()
+        {
+            if(!Enum.IsDefined(typeof(FacialInterpolation),Mode))throw new FormatException("Invalid speech curve interpolation.");
+            foreach(double v in new[]{InWeight,OutWeight,InSlope,OutSlope})if(double.IsNaN(v)||double.IsInfinity(v))throw new FormatException("Speech curve handles must be finite.");
+            if(InWeight<.001||InWeight>1||OutWeight<.001||OutWeight>1||InSlope<0||InSlope>3||OutSlope<0||OutSlope>3)throw new FormatException("Speech curve handles are out of range.");
+        }
+        /// <summary>Builds the exact normalized segment used for both the graph and sampled articulation.</summary>
+        public FacialCurve CreateCurve()
+        {
+            Validate();var curve=new FacialCurve();
+            curve.Keys.Add(new FacialKey{Time=0,Value=0,Interpolation=Mode,OutWeight=OutWeight,OutTangent=OutSlope});
+            curve.Keys.Add(new FacialKey{Time=1,Value=1,InWeight=InWeight,InTangent=InSlope});return curve;
+        }
+    }
     /// <summary>Source fitting and normalized Bezier handles used before rig baking.</summary>
     public sealed class CurveGenerationSettings
     {
         /// <summary>Compatible defaults for existing projects.</summary>
-        public CurveGenerationSettings() { ReductionTolerance=.0025; InWeight=OutWeight=1.0/3; InSlope=OutSlope=0; }
+        public CurveGenerationSettings() { ReductionTolerance=.0025; InWeight=OutWeight=1.0/3; InSlope=OutSlope=0; Vowels=new SpeechCurveSettings();Consonants=new SpeechCurveSettings(); }
+        /// <summary>Vowel attack/release shape.</summary>
+        public SpeechCurveSettings Vowels { get; set; }
+        /// <summary>Consonant attack/release shape.</summary>
+        public SpeechCurveSettings Consonants { get; set; }
         /// <summary>Maximum linear fitting error, in normalized control units (0 preserves all samples).</summary>
         public double ReductionTolerance { get; set; }
         /// <summary>Incoming handle fraction of the segment duration.</summary>
@@ -144,16 +182,17 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
         /// <summary>Use explicitly authored Bezier handles instead of automatic tangents.</summary>
         public bool CustomBezier { get; set; }
         /// <summary>Independent editable settings.</summary>
-        public CurveGenerationSettings Copy() { return (CurveGenerationSettings)MemberwiseClone(); }
+        public CurveGenerationSettings Copy() { var copy=(CurveGenerationSettings)MemberwiseClone();copy.Vowels=Vowels.Copy();copy.Consonants=Consonants.Copy();return copy; }
         /// <summary>Whether these settings produce the same source fit.</summary>
         public bool Matches(CurveGenerationSettings other)
         {
             if(other==null)other=new CurveGenerationSettings();
-            return ReductionTolerance==other.ReductionTolerance && InWeight==other.InWeight && OutWeight==other.OutWeight && InSlope==other.InSlope && OutSlope==other.OutSlope && CustomBezier==other.CustomBezier;
+            return ReductionTolerance==other.ReductionTolerance && InWeight==other.InWeight && OutWeight==other.OutWeight && InSlope==other.InSlope && OutSlope==other.OutSlope && CustomBezier==other.CustomBezier && Vowels.Matches(other.Vowels) && Consonants.Matches(other.Consonants);
         }
         /// <summary>Reject corrupt or non-finite persisted settings.</summary>
         public void Validate()
         {
+            if(Vowels==null||Consonants==null)throw new FormatException("Missing speech curve settings.");Vowels.Validate();Consonants.Validate();
             double[] values={ReductionTolerance,InWeight,OutWeight,InSlope,OutSlope};
             foreach(double v in values)if(double.IsNaN(v)||double.IsInfinity(v))throw new FormatException("Curve settings must be finite.");
             if(ReductionTolerance<0||ReductionTolerance>.02||InWeight<.001||InWeight>1||OutWeight<.001||OutWeight>1||InSlope<0||InSlope>3||OutSlope<0||OutSlope>3)throw new FormatException("Curve fitting or Bezier handles are out of range.");
@@ -212,9 +251,10 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
     public static class FacialAnimationGenerator
     {
         /// <summary>Current articulation algorithm revision.</summary>
-        public const int CurrentVersion = 3;
+        public const int CurrentVersion = 4;
         /// <summary>Default preparation time in seconds; tune to the recording.</summary>
         public const double DefaultAnticipationSeconds = .08;
+        private static readonly HashSet<string> VowelSymbols=new HashSet<string>(new[]{"AA","AE","AH","AO","AW","AY","EH","ER","EY","IH","IY","OW","OY","UH","UW","AX","AXR","IX","UX"},StringComparer.OrdinalIgnoreCase);
         /// <summary>Samples anticipatory viseme envelopes. Preserves manually edited or locked previous channels.</summary>
         public static FacialAnimation Generate(PhonemeResource phonemes, int fps, double intensity, FacialAnimation previous)
         { return Generate(phonemes, fps, intensity, previous, Visemes.VisemeProfile.CreateEnglish()); }
@@ -226,6 +266,8 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
         { return Generate(phonemes, fps, intensity, previous, Visemes.VisemeProfile.CreateEnglish(), anticipationSeconds); }
         /// <summary>Generates articulation using a custom profile and configurable preparation duration.</summary>
         public static FacialAnimation Generate(PhonemeResource phonemes, int fps, double intensity, FacialAnimation previous, Visemes.VisemeProfile profile, double anticipationSeconds)
+        { return GenerateEnvelopes(phonemes,fps,intensity,previous,profile,anticipationSeconds,new CurveGenerationSettings()); }
+        private static FacialAnimation GenerateEnvelopes(PhonemeResource phonemes, int fps, double intensity, FacialAnimation previous, Visemes.VisemeProfile profile, double anticipationSeconds,CurveGenerationSettings settings)
         {
             if (Double.IsNaN(anticipationSeconds) || anticipationSeconds < 0 || anticipationSeconds > .2) throw new ArgumentOutOfRangeException("anticipationSeconds");
             if (phonemes == null) throw new ArgumentNullException("phonemes"); phonemes.Validate();
@@ -244,7 +286,9 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
             }
             // Segment bounds keep preparation active before speech, but close the mouth after it.
             // Precompute once: a long uninterrupted recording must not be rescanned for every frame.
+            var vowelCurve=settings.Vowels.CreateCurve();var consonantCurve=settings.Consonants.CreateCurve();
             int count = phonemes.Items.Count;
+            var envelopes=new FacialCurve[count];for(int i=0;i<count;++i)envelopes[i]=IsVowel(phonemes.Items[i].Symbol)?vowelCurve:consonantCurve;
             var starts = new double[count]; var ends = new double[count]; var leads = new double[count];
             for (int i = 0; i < count; ++i)
             {
@@ -267,15 +311,16 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
                 {
                     var phone = phonemes.Items[i]; if (!Speech(phone.Symbol)) continue;
                     double lead = leads[i];
-                    double attack = lead > 0 ? Smooth((time-phone.Start+lead)/(lead*.75)) : (time >= phone.Start ? 1 : 0);
-                    double release = Smooth((phone.End+.04-time)/.06), weight = Math.Min(attack, release);
+                    var envelope=envelopes[i];
+                    double attack = lead > 0 ? envelope.Evaluate((time-phone.Start+lead)/(lead*.75)) : (time >= phone.Start ? 1 : 0);
+                    double release = envelope.Evaluate((phone.End+.04-time)/.06), weight = Math.Min(attack, release);
                     totalWeight += weight;
                     for (int c = 0; c < channels.Length; ++c) values[c] += profile.Weight(phone.Symbol, channels[c]) * weight;
-                    double gateAttack = anticipationSeconds > 0 ? Smooth((time-starts[i]+anticipationSeconds)/(anticipationSeconds*.75)) : (time >= starts[i] ? 1 : 0);
-                    speechGate = Math.Max(speechGate, Math.Min(gateAttack, Smooth((ends[i]-time)/.04)));
+                    double gateAttack = anticipationSeconds > 0 ? envelope.Evaluate((time-starts[i]+anticipationSeconds)/(anticipationSeconds*.75)) : (time >= starts[i] ? 1 : 0);
+                    speechGate = Math.Max(speechGate, Math.Min(gateAttack, envelope.Evaluate((ends[i]-time)/.04)));
                     // Prepare contact before acoustic onset and retain it throughout the consonant.
                     // Do not force an upcoming contact more than halfway through a short preceding phone.
-                    double contact = attack * (time < phone.End ? 1 : Smooth((phone.End+.025-time)/.025));
+                    double contact = attack * (time < phone.End ? 1 : envelope.Evaluate((phone.End+.025-time)/.025));
                     closure = Math.Max(closure, profile.Weight(phone.Symbol, "lipClose") * contact);
                     double biteContact = profile.Weight(phone.Symbol, "lowerLipBite") * contact;
                     bite = Math.Max(bite, biteContact);
@@ -305,7 +350,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
         {
             if(settings==null)throw new ArgumentNullException("settings");settings.Validate();
             if(!Enum.IsDefined(typeof(FacialInterpolation),interpolation))throw new ArgumentOutOfRangeException("interpolation");
-            var result=Generate(phonemes,fps,intensity,previous,anticipationSeconds);result.GenerationInterpolation=interpolation;result.GenerationSettings=settings.Copy();
+            var result=GenerateEnvelopes(phonemes,fps,intensity,previous,Visemes.VisemeProfile.CreateEnglish(),anticipationSeconds,settings);result.GenerationInterpolation=interpolation;result.GenerationSettings=settings.Copy();
             foreach(var curve in result.Curves)if(!curve.Manual&&!curve.Locked)ConfigureCurve(curve,interpolation,settings);
             result.Validate();return result;
         }
@@ -325,7 +370,8 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
                 }
         }
         private static bool Speech(string symbol) { return symbol != "SIL" && symbol != "UNK"; }
-        private static double Smooth(double value) { value = FacialCurve.Clamp(value); return value * value * (3 - 2 * value); }
+        /// <summary>ARPABET vowels, including optional stress suffixes.</summary>
+        public static bool IsVowel(string symbol) { return symbol!=null&&VowelSymbols.Contains(symbol.TrimEnd('0','1','2')); }
         // Fit editable source anchors before choosing interpolation and baking the rig.
         // Retain every plateau boundary and reversal so silence/contact endpoints cannot drift.
         // Linear reduction error is at most 0.25% of the normalized control range.

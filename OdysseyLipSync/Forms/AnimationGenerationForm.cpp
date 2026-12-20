@@ -42,6 +42,7 @@ namespace OdysseyLipSync { namespace Forms {
         auto body=gcnew SplitContainer();body->Dock=DockStyle::Fill;body->FixedPanel=FixedPanel::Panel1;body->Size=Drawing::Size(1000,524);body->SplitterDistance=370;body->Panel1MinSize=350;body->Panel2MinSize=400;Controls->Add(body);body->BringToFront();body->Panel1->Padding=System::Windows::Forms::Padding(14,0,14,0);body->Panel1->AutoScroll=true;
         auto grid=gcnew TableLayoutPanel();grid->Dock=DockStyle::Top;grid->AutoSize=true;grid->ColumnCount=2;grid->RowCount=0;grid->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Percent,55));grid->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Percent,45));body->Panel1->Controls->Add(grid);
         auto settings=manifest->GenerationSettings==nullptr?gcnew CurveGenerationSettings():manifest->GenerationSettings;
+        sourceSettings_=settings->Copy();
         lead_=Number(grid,"Mouth preparation (ms)",manifest->AnticipationSeconds*1000,0,200,0);
         rate_=Choice(grid,"Frame rate",gcnew array<String^>{"60 FPS","30 FPS"},manifest->FramesPerSecond==30?1:0);
         mode_=Choice(grid,"Interpolation",Enum::GetNames(FacialInterpolation::typeid),static_cast<int>(manifest->GenerationInterpolation));
@@ -56,7 +57,7 @@ namespace OdysseyLipSync { namespace Forms {
         worker_=gcnew BackgroundWorker();worker_->DoWork+=gcnew DoWorkEventHandler(this,&AnimationGenerationForm::Sample);worker_->RunWorkerCompleted+=gcnew RunWorkerCompletedEventHandler(this,&AnimationGenerationForm::Sampled);
         debounce_=gcnew System::Windows::Forms::Timer();debounce_->Interval=60;debounce_->Tick+=gcnew EventHandler(this,&AnimationGenerationForm::StartPreview);ready_=true;Changed(nullptr,EventArgs::Empty);
     }
-    CurveGenerationSettings^ AnimationGenerationForm::Settings::get(){auto s=gcnew CurveGenerationSettings();s->ReductionTolerance=Decimal::ToDouble(reduction_->Value);s->InWeight=Decimal::ToDouble(inWeight_->Value);s->OutWeight=Decimal::ToDouble(outWeight_->Value);s->InSlope=Decimal::ToDouble(inSlope_->Value);s->OutSlope=Decimal::ToDouble(outSlope_->Value);s->CustomBezier=custom_->Checked;return s;}
+    CurveGenerationSettings^ AnimationGenerationForm::Settings::get(){auto s=sourceSettings_->Copy();s->ReductionTolerance=Decimal::ToDouble(reduction_->Value);s->InWeight=Decimal::ToDouble(inWeight_->Value);s->OutWeight=Decimal::ToDouble(outWeight_->Value);s->InSlope=Decimal::ToDouble(inSlope_->Value);s->OutSlope=Decimal::ToDouble(outSlope_->Value);s->CustomBezier=custom_->Checked;return s;}
     void AnimationGenerationForm::Changed(Object^,EventArgs^){if(!ready_)return;++revision_;pending_=true;bool bezier=Interpolation==FacialInterpolation::Bezier;custom_->Enabled=bezier;for each(Control^ n in gcnew array<Control^>{inWeight_,outWeight_,inSlope_,outSlope_})n->Enabled=bezier&&custom_->Checked;state_->Text="Updating preview...";debounce_->Stop();debounce_->Start();}
     void AnimationGenerationForm::StartPreview(Object^,EventArgs^)
     {
@@ -79,7 +80,7 @@ namespace OdysseyLipSync { namespace Forms {
     {
         if(closed_||IsDisposed)return;if(e->Error!=nullptr)state_->Text="Preview failed: "+e->Error->Message;else{auto r=safe_cast<array<Object^>^>(e->Result);if(safe_cast<int>(r[0])==revision_){preview_->Transition=safe_cast<array<double>^>(r[1]);preview_->Source=safe_cast<array<double>^>(r[2]);preview_->Original=safe_cast<array<double>^>(r[3]);preview_->Caption=String::Format("{0}  /  0–{1:F2} s",track_->Text,r[6]);state_->Text=String::Format("{0} → {1} source keys{2}",r[4],r[5],safe_cast<bool>(r[7])?"  •  manual / locked track preserved":"");preview_->Invalidate();}}StartPreview(nullptr,EventArgs::Empty);
     }
-    void AnimationGenerationForm::Reset(Object^,EventArgs^){ready_=false;lead_->Value=80;rate_->SelectedIndex=0;mode_->SelectedIndex=static_cast<int>(FacialInterpolation::AutoClamped);reduction_->Value=Decimal(.0025);custom_->Checked=false;inWeight_->Value=Decimal(1.0/3);outWeight_->Value=Decimal(1.0/3);inSlope_->Value=0;outSlope_->Value=0;ready_=true;Changed(nullptr,EventArgs::Empty);}
+    void AnimationGenerationForm::Reset(Object^,EventArgs^){ready_=false;sourceSettings_=gcnew CurveGenerationSettings();lead_->Value=80;rate_->SelectedIndex=0;mode_->SelectedIndex=static_cast<int>(FacialInterpolation::AutoClamped);reduction_->Value=Decimal(.0025);custom_->Checked=false;inWeight_->Value=Decimal(1.0/3);outWeight_->Value=Decimal(1.0/3);inSlope_->Value=0;outSlope_->Value=0;ready_=true;Changed(nullptr,EventArgs::Empty);}
     void AnimationGenerationForm::OnFormClosed(FormClosedEventArgs^ e){closed_=true;debounce_->Stop();Form::OnFormClosed(e);}
     AnimationGenerationForm::~AnimationGenerationForm(){closed_=true;if(debounce_!=nullptr){debounce_->Stop();delete debounce_;debounce_=nullptr;}}
 }}

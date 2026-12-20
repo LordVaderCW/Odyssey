@@ -113,7 +113,6 @@ namespace OdysseyLipSync { namespace Controls {
         void SessionChanged(Object^ sender,EventArgs^ e);
         void ViewportCommand(Object^ sender,EventArgs^ e);
         void DocumentTabChanged(Object^ sender,EventArgs^ e);
-        bool animationExpanded_,previousAnimationCollapsed_;
         void UpdatePipeline(String^ message,bool failed);
 
         Application::ProductionWorkflow^ production_;

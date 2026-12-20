@@ -54,10 +54,10 @@ OdysseyPalette ^ OdysseyThemeManager::Palette::get()
     if (palette_ == nullptr)
     {
         auto p = gcnew OdysseyPalette();
-        p->Background = ColorTranslator::FromHtml("#F0F1F3");
+        p->Background = Color::White;
         p->Panel = Color::White;
-        p->Secondary = ColorTranslator::FromHtml("#E8EAED");
-        p->Header = ColorTranslator::FromHtml("#E1E4E8");
+        p->Secondary = Color::White;
+        p->Header = Color::White;
         p->Border = ColorTranslator::FromHtml("#B8BEC6");
         p->Text = ColorTranslator::FromHtml("#20252B");
         p->Muted = ColorTranslator::FromHtml("#606873");

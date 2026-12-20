@@ -43,6 +43,7 @@ namespace OdysseyLipSync { namespace Unreal {
         DateTime acknowledged_;
         DateTime requested_;
         BackgroundWorker^ worker_;
+        array<Object^>^ pending_;
         FaceFeedback^ feedback_;
         void Write(Object^ sender, DoWorkEventArgs^ e);
         void Written(Object^ sender, RunWorkerCompletedEventArgs^ e);

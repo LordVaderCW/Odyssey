@@ -284,7 +284,7 @@ namespace
             if(Shaded.IsValid())Shaded->Invalidate();if(Wire.IsValid())Wire->Invalidate();
         }
         FString FrameFile, Session, Status, SceneStatus;
-        double LastSequence=-1, LastFrame=0, LastPoll=0, LastStatus=0, Position=0;
+        double LastSequence=-1, LastFrame=0, LastStatus=0, Position=0;
         bool LinkCameras=false,InitialCameraFit=false;
         FOdysseyFaceSceneSettings Settings;
         FOdysseyFaceEnvironment Environment;
@@ -890,7 +890,8 @@ namespace
                 Wire->Camera->SetViewRotation(Shaded->Camera->GetViewRotation());
                 Wire->Camera->SetLookAtLocation(Shaded->Camera->GetLookAtLocation());
             }
-            if(Now-LastPoll<.9/Settings.TargetFPS) return; LastPoll=Now;
+            // The playback policy already caps the editor to TargetFPS. A second
+            // wall-clock gate drops otherwise renderable frames during slider drags.
             // FPreviewScene does not tick captures itself. Populate the manual
             // skylight and process dirty captures from native lighting presets.
             Model->Scene.UpdateCaptureContents();

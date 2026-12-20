@@ -26,7 +26,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Serialization
         {
             internal static readonly StableProperties Instance=new StableProperties();
             private static readonly Type[] Types={typeof(DialogueProject),typeof(DialogueLine),typeof(TimelineMarker),
-                typeof(Animation.FacialAnimation),typeof(Animation.FacialCurve),typeof(Animation.FacialKey),typeof(Animation.CurveGenerationSettings),
+                typeof(Animation.FacialAnimation),typeof(Animation.FacialCurve),typeof(Animation.FacialKey),typeof(Animation.CurveGenerationSettings),typeof(Animation.SpeechCurveSettings),
                 typeof(Phonetics.PhonemeResource),typeof(Phonetics.TimedPhoneme),typeof(Characters.FacialRigProfile),typeof(Characters.FacialRigBinding),typeof(Characters.FacialBoneReference)};
             private static readonly Dictionary<Type,System.Reflection.PropertyInfo[]> Properties=BuildProperties();
             private static Dictionary<Type,System.Reflection.PropertyInfo[]> BuildProperties()

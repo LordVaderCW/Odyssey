@@ -340,3 +340,18 @@ constructor defaults; explicitly null or non-finite settings are rejected.
 Weights and slopes affect Bezier only when CustomBezier is enabled. These values
 are source-generation metadata, not Unreal post-processing preferences. Changed
 settings take effect on explicit Create animation, preserving manual/locked tracks.
+
+
+### Speech envelope settings (articulation revision 4)
+
+`CurveGenerationSettings.Vowels` and `.Consonants` each contain `Mode`, `InWeight`,
+`OutWeight`, `InSlope` and `OutSlope`. Missing properties in older files use
+SmoothStep, one-third handle weights and zero slopes. Explicit null envelopes,
+invalid interpolation values, nonfinite numbers, weights outside [0.001, 1], or
+slopes outside [0, 3] are rejected. These shapes affect source articulation before
+fitting and rig baking; manual and locked tracks remain protected.
+
+Version-one `odyssey.face-frame` packets optionally contain boolean `LivePreview`.
+Absent means ordinary playback. True identifies direct desktop pose audition;
+the plugin applies current controls without its speech-transition filter. Sequence
+ordering and the atomic frame-file transport are unchanged.

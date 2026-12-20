@@ -7,6 +7,14 @@ using namespace System::Drawing;
 using namespace Odyssey::Classes::Systems::Dialogue::Animation;
 using namespace Odyssey::Classes::Systems::Dialogue::Expressions;
 namespace OdysseyLipSync { namespace Controls {
+    public ref class InterpolationPreview sealed : public Control {
+    public: InterpolationPreview();FacialCurve^ Curve;
+    protected: virtual void OnPaint(PaintEventArgs^ e) override;
+    };
+    public ref class SpeechCurveEditor sealed : public UserControl {
+    public: SpeechCurveEditor();void Bind(SpeechCurveSettings^ settings);property SpeechCurveSettings^ Settings {SpeechCurveSettings^ get();}event EventHandler^ Changed;
+    private: ComboBox^ mode_;array<NumericUpDown^>^ handles_;InterpolationPreview^ preview_;bool binding_;void Edited(Object^,EventArgs^);
+    };
     public ref class OdysseyStrengthSlider sealed : public Control {
     public: OdysseyStrengthSlider();property int Value {int get(){return value_;}void set(int value){value_=Math::Max(0,Math::Min(100,value));Invalidate();}}
         event EventHandler^ ValueChanged;event EventHandler^ Committed;
@@ -14,7 +22,7 @@ namespace OdysseyLipSync { namespace Controls {
     private:int value_;bool dragging_;void MoveValue(int x);
     };
     ref class FacialLayerRow sealed {
-    public:FacialLayerDefinition^ Definition;OdysseyStrengthSlider^ Slider;CheckBox^ Enabled;Label^ Value;Button^ Key;Button^ Remove;bool Audition;long long PreviewRevision;
+    public:FacialLayerDefinition^ Definition;OdysseyStrengthSlider^ Slider;CheckBox^ Enabled;CheckBox^ Link;FacialLayerRow^ Pair;Label^ Value;Button^ Key;Button^ Remove;bool Audition;long long PreviewRevision;
     };
     public ref class FacialSetupControl sealed : public UserControl {
     public: FacialSetupControl(Application::DocumentSession^ session);~FacialSetupControl();
@@ -29,7 +37,8 @@ namespace OdysseyLipSync { namespace Controls {
         property FacialInterpolation Interpolation {FacialInterpolation get(){return static_cast<FacialInterpolation>(mode_->SelectedIndex);}}
         property CurveGenerationSettings^ GenerationSettings {CurveGenerationSettings^ get();}
     protected:virtual void OnResize(EventArgs^ e) override;
-    private:Application::DocumentSession^ session_;FlowLayoutPanel^ sections_;Label^ hint_;ToolTip^ tips_;bool refreshing_,editing_,disposed_,keyCancelled_;
+    private:Application::DocumentSession^ session_;FlowLayoutPanel^ sections_;ToolTip^ tips_;bool refreshing_,editing_,disposed_,keyCancelled_;
+        InterpolationPreview^ interpolationPreview_;SpeechCurveEditor^ vowels_;SpeechCurveEditor^ consonants_;void UpdateCurve();void LinkChanged(Object^,EventArgs^);
         System::ComponentModel::BackgroundWorker^ keyWorker_;FacialAnimation^ boundAnimation_;
         void EditKey(Object^,System::ComponentModel::DoWorkEventArgs^);void KeyEdited(Object^,System::ComponentModel::RunWorkerCompletedEventArgs^);void RemoveLayer(Object^,EventArgs^);void PublishPreview();
         System::Collections::Generic::List<FacialLayerRow^>^ rows_;

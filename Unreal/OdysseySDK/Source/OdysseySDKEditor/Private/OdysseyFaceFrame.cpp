@@ -30,6 +30,7 @@ bool FOdysseyFaceFrame::Parse(const FString& Json,FOdysseyFaceFrame& Out)
         !Root->TryGetBoolField(TEXT("Active"),Frame.Active) || !Root->TryGetObjectField(TEXT("Curves"),Values) || (*Values)->Values.Num()>512)return false;
     if(Root->HasField(TEXT("Subtitle")) && (!Root->HasTypedField<EJson::String>(TEXT("Subtitle")) || !Root->TryGetStringField(TEXT("Subtitle"),Frame.Subtitle) || Frame.Subtitle.Len()>8192))return false;
     if(!ReadCurves(*Values,Frame.Curves))return false;
+    if(Root->HasField(TEXT("LivePreview"))&&(!Root->HasTypedField<EJson::Boolean>(TEXT("LivePreview"))||!Root->TryGetBoolField(TEXT("LivePreview"),Frame.LivePreview)))return false;
     if(Root->HasField(TEXT("Transition")))
     {
         const TSharedPtr<FJsonObject>* Context=nullptr;const TSharedPtr<FJsonObject>* From=nullptr;const TSharedPtr<FJsonObject>* To=nullptr;

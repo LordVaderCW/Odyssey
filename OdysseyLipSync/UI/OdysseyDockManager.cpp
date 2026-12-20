@@ -22,7 +22,7 @@ static SplitContainer ^ DockSplit(Orientation orientation, int width, int height
 }
 DockLayout::DockLayout()
 {
-    Version = 2;
+    Version = 3;
     OutputRatio = .63;
     PreviewWidth = 300;
     LeftRatio = .55;
@@ -177,7 +177,7 @@ OdysseyDockManager::OdysseyDockManager(Control ^ documents, Control ^ animation)
     center_->Panel1->Controls->Add(topWorkspace_);
     topWorkspace_->Panel1->Controls->Add(documents);
     center_->Panel2->Controls->Add(animation);
-    for each (String ^ key in gcnew array<String ^>{"Left", "LowerLeft", "BottomLeft", "Right", "LowerRight"})
+    for each (String ^ key in gcnew array<String ^>{"Left", "LowerLeft", "BottomLeft", "Right", "LowerRight", "Character"})
     {
         auto tabs = gcnew OdysseyTabControl();
         tabs->Tag = key;
@@ -194,6 +194,8 @@ OdysseyDockManager::OdysseyDockManager(Control ^ documents, Control ^ animation)
     topWorkspace_->Panel2->Controls->Add(groups_["Right"]);
     topWorkspace_->FixedPanel = FixedPanel::Panel2;
     rightStack_->Panel1Collapsed = true;
+    rightStack_->FixedPanel = FixedPanel::Panel1;
+    rightStack_->Panel1->Controls->Add(groups_["Character"]);
     rightStack_->Panel2->Controls->Add(groups_["LowerRight"]);
     Controls->Add(root_);
     Resize += gcnew EventHandler(this, &OdysseyDockManager::ResizeLayout);
@@ -312,7 +314,10 @@ void OdysseyDockManager::Visibility()
     leftStack_->Panel2Collapsed = b && c && !a;
     lowerLeft_->Panel1Collapsed = b && !c;
     lowerLeft_->Panel2Collapsed = c && !b;
-    right_->Panel2Collapsed = groups_["LowerRight"]->TabCount == 0;
+    bool characterEmpty=groups_["Character"]->TabCount==0, inspectorEmpty=groups_["LowerRight"]->TabCount==0;
+    right_->Panel2Collapsed = characterEmpty&&inspectorEmpty;
+    rightStack_->Panel1Collapsed=characterEmpty&&!inspectorEmpty;
+    rightStack_->Panel2Collapsed=inspectorEmpty&&!characterEmpty;
     topWorkspace_->Panel2Collapsed = groups_["Right"]->TabCount == 0;
     for each (auto tabs in groups_->Values)
         tabs->PerformLayout();
@@ -369,6 +374,8 @@ void OdysseyDockManager::ResizeLayout(Object ^, EventArgs ^)
                 SetDistance(stack, stack->Height * 55 / 100);
         if (!right_->Panel2Collapsed && right_->Width > 600 && right_->Panel2->Width < 260)
             SetDistance(right_, right_->Width - OdysseyThemeManager::Scale(this, 270));
+        if(groups_["Character"]->TabCount>0&&!rightStack_->Panel1Collapsed&&!rightStack_->Panel2Collapsed)
+            SetDistance(rightStack_,OdysseyThemeManager::Scale(this,100));
         int h = center_->Height;
         if (!center_->Panel1Collapsed && !center_->Panel2Collapsed && h > 120)
         {
@@ -409,6 +416,7 @@ void OdysseyDockManager::SetLayout(String ^ name)
     center_->PerformLayout();
     center_->Panel1->PerformLayout();
     SetDistance(center_, Math::Max(40, center_->Height * 48 / 100));
+    SetDistance(rightStack_,OdysseyThemeManager::Scale(this,100));
     SetDistance(leftStack_, Math::Max(40, leftStack_->Height * 37 / 100));
     SetDistance(lowerLeft_, Math::Max(40, lowerLeft_->Height * 63 / 100));
     SetDistance(topWorkspace_,
@@ -526,7 +534,7 @@ void OdysseyDockManager::RestoreLayout()
         auto layout = serializer->Deserialize<DockLayout ^>(File::ReadAllText(SettingsPath()));
         if (layout == nullptr || layout->Panels == nullptr)
             return;
-        if (layout->Version != 2)
+        if (layout->Version != 3)
         {
             SetLayout("Default");
             return;
@@ -566,7 +574,7 @@ void OdysseyDockManager::RestoreLayout()
         SetDistance(topWorkspace_,
                     topWorkspace_->Width - Math::Max(140, Math::Min(topWorkspace_->Width / 2, layout->PreviewWidth)));
         SetDistance(rightStack_,
-                    static_cast<int>(rightStack_->Height * Math::Max(.2, Math::Min(.8, layout->RightRatio))));
+                    OdysseyThemeManager::Scale(this,100));
     }
     catch (Exception ^)
     {

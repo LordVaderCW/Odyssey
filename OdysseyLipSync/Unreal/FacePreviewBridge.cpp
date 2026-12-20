@@ -24,7 +24,7 @@ namespace OdysseyLipSync { namespace Unreal {
     }
     FacePreviewBridge::~FacePreviewBridge()
     {
-        disposed_=true;
+        disposed_=true;pending_=nullptr;
         if(worker_!=nullptr && !worker_->IsBusy) { delete worker_;worker_=nullptr; }
     }
     void FacePreviewBridge::RequestOpen()
@@ -41,7 +41,7 @@ namespace OdysseyLipSync { namespace Unreal {
         if(String::IsNullOrWhiteSpace(framePath)||!Path::IsPathRooted(framePath))throw gcnew ArgumentException("The running editor must use an absolute preview stream path.");
         String^ next=Path::GetFullPath(framePath);
         Directory::CreateDirectory(Path::GetDirectoryName(next));
-        path_=next;ready_=false;feedback_=nullptr;acknowledged_=DateTime::MinValue;
+        path_=next;pending_=nullptr;ready_=false;feedback_=nullptr;acknowledged_=DateTime::MinValue;
         status_="Connecting the current recording to the running Unreal preview.";
     }
     bool FacePreviewBridge::TryEditorEndpoint(String^ commandLine,String^ project,String^% framePath)
@@ -142,14 +142,17 @@ namespace OdysseyLipSync { namespace Unreal {
     Dictionary<String^,Object^>^ FacePreviewBridge::Transition(Application::DocumentSession^ session){session->InvalidatePreview();auto result=TransitionHeader(session);SampleTransition(session->CapturePreview(),result);return result;}
     void FacePreviewBridge::Send(Application::DocumentSession^ session)
     {
-        if(disposed_ || worker_->IsBusy) return;
+        if(disposed_) return;
         auto packet=gcnew Dictionary<String^,Object^>();
         packet["Format"]="odyssey.face-frame";packet["Version"]=1;packet["Session"]=id_;
         packet["Sequence"]=++sequence_;packet["Seconds"]=session->Position;packet["Active"]=true;
         packet["ShowSubtitles"]=session->ShowSubtitles;packet["SubtitleRevision"]=session->SubtitleRevision;
         String^ subtitle=session->Subtitle;packet["Subtitle"]=subtitle->Length>8192?subtitle->Substring(0,8189)+"...":subtitle;
-        auto transition=TransitionHeader(session);if(transition!=nullptr)packet["Transition"]=transition;
+        bool live=session->LayerPreview!=nullptr||session->UpperFacePreview!=nullptr;packet["LivePreview"]=live;
+        // Direct manipulation needs only the current pose, never two extra speech samples.
+        auto transition=live?nullptr:TransitionHeader(session);if(transition!=nullptr)packet["Transition"]=transition;
         auto work=gcnew array<Object^>{path_,packet,id_,session->CapturePreview()};
+        if(worker_->IsBusy){pending_=work;return;} // Bounded latest-value mailbox; never queue stale drags.
         OdysseyLipSync::UI::OdysseyUiDispatcher::StartWorker(worker_,work);
     }
     void FacePreviewBridge::Write(Object^,DoWorkEventArgs^ e)
@@ -197,11 +200,13 @@ namespace OdysseyLipSync { namespace Unreal {
         else if(e->Result!=nullptr)
         {
             auto result=safe_cast<Dictionary<String^,Object^>^>(e->Result);
-            if(!String::Equals(safe_cast<String^>(result["Path"]),path_,StringComparison::OrdinalIgnoreCase))return;
+            if(String::Equals(safe_cast<String^>(result["Path"]),path_,StringComparison::OrdinalIgnoreCase)){
             double sequence=safe_cast<double>(result["Sequence"]);
             ready_=safe_cast<bool>(result["Ready"])&&sequence>=requestedSequence_&&sequence<=sequence_;acknowledged_=safe_cast<DateTime>(result["Acknowledged"]);
             Object^ state;if(result->TryGetValue("Status",state))status_=safe_cast<String^>(state);
             Object^ returned;if(result->TryGetValue("Feedback",returned)){auto next=safe_cast<FaceFeedback^>(returned);if(feedback_==nullptr||next->Stream!=feedback_->Stream||next->Sequence>feedback_->Sequence)feedback_=next;}
+            }
         }
+        if(pending_!=nullptr){auto next=pending_;pending_=nullptr;OdysseyLipSync::UI::OdysseyUiDispatcher::StartWorker(worker_,next);}
     }
 }}
