@@ -23,6 +23,7 @@ void FOdysseyEyelidGuard::Initialize(USkeletalMesh* Template,USkeletalMesh* Targ
     FAnimationRuntime::FillUpComponentSpaceTransforms(SearchRef,SearchRef.GetRefBonePose(),SearchWorld);
     FAnimationRuntime::FillUpComponentSpaceTransforms(Ref,Reference,TargetWorld);
     ReferenceWorld=TargetWorld;
+    FaceRoot=Ref.FindBoneIndex(TEXT("FACIAL_C_FacialRoot"));
     for(int32 I=0;I<Ref.GetNum();++I)Parents.Add(Ref.GetParentIndex(I));
     TSet<int32> Needed;
     auto Probe=[&](int32 Vertex)->FProbe
@@ -85,10 +86,37 @@ void FOdysseyEyelidGuard::Initialize(USkeletalMesh* Template,USkeletalMesh* Targ
                 {
                     FVector Center=Bounds.GetCenter();Center.Z=Bounds.Min.Z+Radius;
                     EyeOffsets[Side]=TargetWorld[Eye].TransformVector(Center);
+                    EyeJoints[Side]=Eye;TSet<int32> Eyeball;
+                    for(int32 I=0;I<Ref.GetNum();++I)if(I==Eye||Eyeball.Contains(Parents[I])){Eyeball.Add(I);EyeballBones[Side].Add(I);}
                     TSet<int32> Affected;
                     for(int32 I=0;I<Ref.GetNum();++I)
                         if(Ref.GetBoneName(I).ToString().StartsWith(Prefix+TEXT("Eye"))||Affected.Contains(Parents[I]))
                         {EyeBones[Side].Add(I);Affected.Add(I);}
+                    // Shared topology identifies the corneal apex independently
+                    // of the preset's unfitted archetype joints. Fit optical aim
+                    // as well as the pivot; otherwise equal joint rotations can
+                    // leave the two visible irises pointing different ways.
+                    const int32 SearchEye=SearchRef.FindBoneIndex(FName(*(Prefix+TEXT("Eye"))));
+                    if(SearchEye!=INDEX_NONE)
+                    {
+                        double Front=-DBL_MAX;
+                        for(const auto& Section:Search.RenderSections)
+                            if(Template->GetMaterials()[Section.MaterialIndex].MaterialSlotName.ToString().Contains(Slot))
+                                for(uint32 V=Section.BaseVertexIndex;V<Section.BaseVertexIndex+Section.NumVertices;++V)
+                                    Front=FMath::Max(Front,SearchWorld[SearchEye].InverseTransformPosition(FVector(Search.StaticVertexBuffers.PositionVertexBuffer.VertexPosition(V))).Z);
+                        FVector Apex=FVector::ZeroVector;int32 Count=0;
+                        for(const auto& Section:Search.RenderSections)
+                            if(Template->GetMaterials()[Section.MaterialIndex].MaterialSlotName.ToString().Contains(Slot))
+                                for(uint32 V=Section.BaseVertexIndex;V<Section.BaseVertexIndex+Section.NumVertices;++V)
+                                    if(SearchWorld[SearchEye].InverseTransformPosition(FVector(Search.StaticVertexBuffers.PositionVertexBuffer.VertexPosition(V))).Z>Front-.01)
+                                    {Apex+=FVector(Data.StaticVertexBuffers.PositionVertexBuffer.VertexPosition(V));++Count;}
+                        const FVector Optical=Count>0?Apex/Count-TargetWorld[Eye].TransformPosition(Center):FVector::ZeroVector;
+                        const FVector Forward=TargetWorld[Eye].GetRotation().RotateVector(FVector::UpVector);
+                        if(Optical.Length()>Radius*.5&&Optical.Length()<Radius*1.5&&FVector::DotProduct(Optical.GetSafeNormal(),Forward)>FMath::Cos(FMath::DegreesToRadians(20.)))
+                        {
+                            EyeAlignment[Side]=FQuat::FindBetweenNormals(Optical.GetSafeNormal(),Forward);
+                        }
+                    }
                 }
             }
         }
@@ -107,7 +135,7 @@ void FOdysseyEyelidGuard::Initialize(USkeletalMesh* Template,USkeletalMesh* Targ
     Required=Needed.Array();Required.Sort();
 }
 
-void FOdysseyEyelidGuard::FitEyePivots(TMap<int32,FTransform>& Pose) const
+void FOdysseyEyelidGuard::FitEyeGeometry(TMap<int32,FTransform>& Pose) const
 {
     if(EyeBones[0].IsEmpty()&&EyeBones[1].IsEmpty())return;
     TArray<FTransform> World;World.SetNum(Reference.Num());
@@ -120,6 +148,26 @@ void FOdysseyEyelidGuard::FitEyePivots(TMap<int32,FTransform>& Pose) const
         // or moving neutral vertices. Includes descendants such as pupil joints.
         const FQuat Rotation=Original[Bone].GetRotation()*ReferenceWorld[Bone].GetRotation().Inverse();
         World[Bone].AddToTranslation(EyeOffsets[Side]-Rotation.RotateVector(EyeOffsets[Side]));
+    }
+    for(int32 Side=0;Side<2;++Side)if(EyeJoints[Side]!=INDEX_NONE)
+    {
+        const int32 Eye=EyeJoints[Side];
+        const FQuat Delta=Original[Eye].GetRotation()*ReferenceWorld[Eye].GetRotation().Inverse();
+        const FQuat Alignment=(Delta*EyeAlignment[Side]*Delta.Inverse()).GetNormalized();
+        const FVector ReferenceCenter=ReferenceWorld[Eye].GetTranslation()+EyeOffsets[Side];
+        const FVector Center=World[Eye].TransformPosition(ReferenceWorld[Eye].InverseTransformPosition(ReferenceCenter));
+        // DNA also translates the template eye joint during gaze. Retargeting
+        // that corrective translation can move a preset's already fitted eye
+        // center and create unequal apparent travel despite equal rotation.
+        // Anchor the eyeball to its measured center in the facial-root frame.
+        const FVector FittedCenter=FaceRoot==INDEX_NONE?Center:World[FaceRoot].TransformPosition(ReferenceWorld[FaceRoot].InverseTransformPosition(ReferenceCenter));
+        // Only the eyeball and its children (including the pupil) are aligned.
+        // Lid, brow and cheek geometry retains its character-specific rest shape.
+        for(int32 Bone:EyeballBones[Side])
+        {
+            World[Bone].SetTranslation(FittedCenter+Alignment.RotateVector(World[Bone].GetTranslation()-Center));
+            World[Bone].SetRotation((Alignment*World[Bone].GetRotation()).GetNormalized());
+        }
     }
     for(auto& Bone:Pose)
         Bone.Value=Parents[Bone.Key]==INDEX_NONE?World[Bone.Key]:World[Bone.Key].GetRelativeTransform(World[Parents[Bone.Key]]);

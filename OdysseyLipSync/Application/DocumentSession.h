@@ -96,6 +96,8 @@ namespace OdysseyLipSync { namespace Application {
         void CommitCurveEdit(CurveEditState^ before);
         void CancelCurveEdit(CurveEditState^ before);
         event EventHandler^ PositionChanged;
+        event EventHandler^ PreviewChanged;
+        event EventHandler^ PlayheadChanged;
         void NewProject();
         void Open(String^ path);
         void Install(PreparedDocument^ document);
@@ -143,7 +145,7 @@ namespace OdysseyLipSync { namespace Application {
         /// <summary>Transient eye/brow pose; only authored curves are saved.</summary>
         property Dictionary<String^, double>^ UpperFacePreview { Dictionary<String^, double>^ get() { return upperFacePreview_; } }
         void SetUpperFacePreview(Dictionary<String^, double>^ pose);
-        property Dictionary<String^,double>^ LayerPreview {Dictionary<String^,double>^ get(){return layerPreview_;}void set(Dictionary<String^,double>^ value){layerPreview_=value;PositionChanged(this,EventArgs::Empty);}}
+        property Dictionary<String^,double>^ LayerPreview {Dictionary<String^,double>^ get(){return layerPreview_;}void set(Dictionary<String^,double>^ value){layerPreview_=value;PreviewChanged(this,EventArgs::Empty);}}
     private:
         PreviewSample^ previewCache_;Object^ previewSource_;long long previewRevision_;
         DialogueProject^ project_;

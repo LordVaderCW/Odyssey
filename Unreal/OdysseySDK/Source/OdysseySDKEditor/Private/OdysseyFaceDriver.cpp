@@ -55,6 +55,23 @@ bool FOdysseyFaceDriver::Initialize(USkeletalMeshComponent* InTarget,FPreviewSce
         if(MappedBones<50||!Bones.ContainsByPredicate([&Ref](const FBone& Bone){return Ref.GetBoneName(Bone.Target)==TEXT("FACIAL_C_Jaw");}))
         {Status=TEXT("This mesh needs a MetaHuman facial rig or compatible FACIAL bone mapping. The current animated head is retained.");return false;}
         Eyelids.Initialize(Template.Get(),Mesh);
+        if(Eyelids.HasPivotFit(0)&&Eyelids.HasPivotFit(1))
+        {
+            // FDS full-strength gaze has different angular ranges on each eye.
+            // Measure this rig once and use the shared range for mapped eyes,
+            // keeping every input inside its supported [0,1] interval.
+            const int32 Eyes[]={SourceRef.FindBoneIndex(TEXT("FACIAL_L_Eye")),SourceRef.FindBoneIndex(TEXT("FACIAL_R_Eye"))};
+            auto* Instance=CastChecked<UOdysseyFaceAnimInstance>(Source->GetAnimInstance());
+            if(Neutral.IsValidIndex(Eyes[0])&&Neutral.IsValidIndex(Eyes[1]))for(const TCHAR* Direction:{TEXT("Left"),TEXT("Right"),TEXT("Up"),TEXT("Down")})
+            {
+                const FName Left(*FString::Printf(TEXT("CTRL_expressions_eyeLook%sL"),Direction)),Right(*FString::Printf(TEXT("CTRL_expressions_eyeLook%sR"),Direction));
+                Instance->Controls={{Left,1.f},{Right,1.f}};Source->TickAnimation(1.f/60.f,false);Source->RefreshBoneTransforms();
+                const auto& Pose=Source->GetBoneSpaceTransforms();
+                const double L=Pose[Eyes[0]].GetRotation().AngularDistance(Neutral[Eyes[0]].GetRotation()),R=Pose[Eyes[1]].GetRotation().AngularDistance(Neutral[Eyes[1]].GetRotation());
+                if(L>UE_SMALL_NUMBER&&R>UE_SMALL_NUMBER){const double Common=FMath::Min(L,R);GazeScales.Add(Left,Common/L);GazeScales.Add(Right,Common/R);}
+            }
+            Instance->Controls.Reset();Source->TickAnimation(1.f/60.f,false);Source->RefreshBoneTransforms();
+        }
         Mapped=true;
     }
     const auto Reader=DNA->GetBehaviorReader();
@@ -70,7 +87,8 @@ void FOdysseyFaceDriver::Update(const TMap<FName,float>& Controls)
     auto* Driver=Cast<UOdysseyFaceAnimInstance>(Source->GetAnimInstance());
     auto* Output=Cast<UOdysseyFaceAnimInstance>(Target->GetAnimInstance());
     if(!Driver||!Output)return;
-    Driver->Controls=Controls;Source->TickAnimation(1.f/60.f,false);Source->RefreshBoneTransforms();
+    auto EvaluatedControls=Controls;for(const auto& Scale:GazeScales)if(float* Value=EvaluatedControls.Find(Scale.Key))*Value*=Scale.Value;
+    Driver->Controls=EvaluatedControls;Source->TickAnimation(1.f/60.f,false);Source->RefreshBoneTransforms();
     const auto Pose=Source->GetBoneSpaceTransformsView();Output->MappedPose.Reset();
     for(const auto& Bone:Bones)
     {
@@ -78,7 +96,7 @@ void FOdysseyFaceDriver::Update(const TMap<FName,float>& Controls)
         const FTransform Result=RetargetJoint(Pose[Bone.Source],Bone.Neutral,Bone.Reference);
         if(!Result.ContainsNaN())Output->MappedPose.Add(Bone.Target,Result);
     }
-    Eyelids.FitEyePivots(Output->MappedPose);
+    Eyelids.FitEyeGeometry(Output->MappedPose);
     EyelidBlend=FVector2f(1,1);
     const bool CorrectL=Controls.FindRef(TEXT("CTRL_expressions_eyeBlinkL"))>0&&Eyelids.NeedsCorrection(Output->MappedPose,0);
     const bool CorrectR=Controls.FindRef(TEXT("CTRL_expressions_eyeBlinkR"))>0&&Eyelids.NeedsCorrection(Output->MappedPose,1);
@@ -86,13 +104,13 @@ void FOdysseyFaceDriver::Update(const TMap<FName,float>& Controls)
     {
         // Only evaluate the open counterpart when the real skin rims would cross.
         // Preserve gaze, brows and mouth; constrain just each affected eyelid chain.
-        auto OpenControls=Controls;
+        auto OpenControls=EvaluatedControls;
         if(CorrectL)OpenControls.Add(TEXT("CTRL_expressions_eyeBlinkL"),0);
         if(CorrectR)OpenControls.Add(TEXT("CTRL_expressions_eyeBlinkR"),0);
         Driver->Controls=OpenControls;Source->TickAnimation(1.f/60.f,false);Source->RefreshBoneTransforms();
         const auto OpenPose=Source->GetBoneSpaceTransformsView();TMap<int32,FTransform> Open;
         for(const auto& Bone:Bones)if(OpenPose.IsValidIndex(Bone.Source))Open.Add(Bone.Target,RetargetJoint(OpenPose[Bone.Source],Bone.Neutral,Bone.Reference));
-        Eyelids.FitEyePivots(Open);
+        Eyelids.FitEyeGeometry(Open);
         if(CorrectL)EyelidBlend.X=Eyelids.Constrain(Output->MappedPose,Open,0);
         if(CorrectR)EyelidBlend.Y=Eyelids.Constrain(Output->MappedPose,Open,1);
     }

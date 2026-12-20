@@ -283,7 +283,8 @@ void OdysseyButton::OnPaint(PaintEventArgs ^ e)
                            (TextAlign == ContentAlignment::MiddleLeft
                                 ? TextFormatFlags::Left | TextFormatFlags::LeftAndRightPadding
                                 : TextFormatFlags::HorizontalCenter) |
-                               TextFormatFlags::VerticalCenter | TextFormatFlags::EndEllipsis);
+                               TextFormatFlags::VerticalCenter | TextFormatFlags::EndEllipsis |
+                               (Text->Length == 1 && Width < Height ? TextFormatFlags::NoPadding : TextFormatFlags::Default));
     if (Focused && ShowFocusCues)
         ControlPaint::DrawFocusRectangle(g, Rectangle(3, 3, Width - 6, Height - 6), p->Text, fill);
 }

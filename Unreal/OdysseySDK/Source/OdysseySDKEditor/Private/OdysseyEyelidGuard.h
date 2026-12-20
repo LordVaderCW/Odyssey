@@ -10,7 +10,7 @@ class FOdysseyEyelidGuard
 {
 public:
     void Initialize(USkeletalMesh* Template,USkeletalMesh* Target);
-    void FitEyePivots(TMap<int32,FTransform>& Pose) const;
+    void FitEyeGeometry(TMap<int32,FTransform>& Pose) const;
     bool HasPivotFit(int32 Side) const {return EyeBones[Side].Num()>0;}
     FVector PivotOffset(int32 Side) const {return EyeOffsets[Side];}
     bool NeedsCorrection(const TMap<int32,FTransform>& Pose,int32 Side) const;
@@ -24,6 +24,10 @@ private:
     TArray<FPair> Pairs[2];
     TArray<int32> LidBones[2],Required,Parents;
     TArray<int32> EyeBones[2];
+    TArray<int32> EyeballBones[2];
+    int32 EyeJoints[2]={INDEX_NONE,INDEX_NONE};
+    int32 FaceRoot=INDEX_NONE;
+    FQuat EyeAlignment[2]={FQuat::Identity,FQuat::Identity};
     FVector EyeOffsets[2]={FVector::ZeroVector,FVector::ZeroVector};
     TArray<FTransform> Reference,ReferenceWorld;
     double Measure(const TMap<int32,FTransform>& Pose,int32 Side,bool SubtractClearance) const;

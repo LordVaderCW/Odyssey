@@ -355,3 +355,20 @@ Version-one `odyssey.face-frame` packets optionally contain boolean `LivePreview
 Absent means ordinary playback. True identifies direct desktop pose audition;
 the plugin applies current controls without its speech-transition filter. Sequence
 ordering and the atomic frame-file transport are unchanged.
+
+
+Centered expression authoring retains existing ODYSSEY_layer_* intensity/enabled
+curves. An ordinary constant manual curve named ODYSSEY_axis_<positive-layer-id>
+marks a pair as one centered axis. Its presence makes evaluation subtract opposing
+strengths before applying them, so crossing the midpoint is neutral. Legacy
+animations without the marker retain their original layer mixtures.
+
+Directed influence strengths use ordinary manual curves named
+ODYSSEY_influence_<source-layer-id>__<target-layer-id>. Values are in [0,1].
+Reversed polarity is represented by swapping target endpoint IDs, keeping the
+existing normalized-curve format. The UI stores a constant key at time zero;
+the evaluator samples at playback time. Disabling removes that influence's
+channels. Only installed layer IDs participate, and contributions use original
+source weights once, with bounded results and no recursive chains. These authoring
+channels remain in project/animation resources; native preview and baked export
+receive the evaluated standard facial and head controls.

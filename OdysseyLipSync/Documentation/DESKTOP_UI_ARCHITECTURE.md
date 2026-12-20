@@ -346,3 +346,37 @@ Settings participate in deep snapshots, equality, undo/redo, project/animation
 serialization and production regeneration. Native playback and CSV export receive
 the generated curves. The separate generation dialog preserves these envelope
 settings when editing other generation fields.
+
+
+## Centered expression controls and immediate drag feedback (20 December 2026)
+
+FacialControlDefinition presents supported opposing layers as one axis: 0% is
+the negative endpoint, 50% neutral and 100% the positive endpoint. Gaze, eyelids,
+inner brow height, mouth-corner height and head/neck axes use this representation.
+One-way expressions retain their intensity range. Anatomical left/right linking
+remains independent of the axis direction. Enable and key buttons sit on the
+left below the slider; its percentage is on the right. Head Position is displayed
+as Neck Position while its established channels remain compatible with Unreal.
+
+Both endpoints and their axis marker are keyed in one undo transaction. Axis
+markers make interpolation across opposing endpoints pass through neutral; older
+animations without markers retain their separately mixed layer behavior. Home
+returns a centered slider to neutral. Dragging only auditions until the key button
+is used.
+
+Each row opens an Influence dialog. Select a target, enable the influence and
+apply its strength; repeat for additional targets. Negative strengths reverse a
+bipolar target. Influences are ordinary manual curves in the selected animation,
+with undo/redo and lock protection. Evaluation reads original source strengths
+once, adds bounded target contributions, and never recursively follows cycles.
+Preview and native baking share that evaluator. No additional unsupported neck
+channels or guessed bone deformation are introduced.
+
+DocumentSession separates PreviewChanged from PositionChanged so slider auditions
+do not refresh screenplay, timeline and all expression rows. Slider thumbs and
+value labels call Update on the UI thread during input. PlayheadChanged is raised
+before general position observers; waveform and animation controls paint their
+cached plots immediately. Master-track dragging now captures the mouse throughout
+the gesture. Audio device work and Unreal sampling retain their existing latest
+request mailboxes. Position sampling uses one channel lookup table rather than
+repeated full animation scans.

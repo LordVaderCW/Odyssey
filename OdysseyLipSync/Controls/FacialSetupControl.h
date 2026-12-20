@@ -16,13 +16,13 @@ namespace OdysseyLipSync { namespace Controls {
     private: ComboBox^ mode_;array<NumericUpDown^>^ handles_;InterpolationPreview^ preview_;bool binding_;void Edited(Object^,EventArgs^);
     };
     public ref class OdysseyStrengthSlider sealed : public Control {
-    public: OdysseyStrengthSlider();property int Value {int get(){return value_;}void set(int value){value_=Math::Max(0,Math::Min(100,value));Invalidate();}}
+    public: OdysseyStrengthSlider();property bool Centered;property int Value {int get(){return value_;}void set(int value){int next=Math::Max(0,Math::Min(100,value));if(next==value_)return;value_=next;Invalidate();}}
         event EventHandler^ ValueChanged;event EventHandler^ Committed;
-    protected: virtual void OnPaint(PaintEventArgs^ e) override;virtual void OnMouseDown(MouseEventArgs^ e) override;virtual void OnMouseMove(MouseEventArgs^ e) override;virtual void OnMouseUp(MouseEventArgs^ e) override;virtual void OnKeyDown(KeyEventArgs^ e) override;virtual void OnMouseCaptureChanged(EventArgs^ e) override;
+    protected: virtual bool IsInputKey(Keys keyData) override;virtual void OnPaint(PaintEventArgs^ e) override;virtual void OnMouseDown(MouseEventArgs^ e) override;virtual void OnMouseMove(MouseEventArgs^ e) override;virtual void OnMouseUp(MouseEventArgs^ e) override;virtual void OnKeyDown(KeyEventArgs^ e) override;virtual void OnMouseCaptureChanged(EventArgs^ e) override;
     private:int value_;bool dragging_;void MoveValue(int x);
     };
     ref class FacialLayerRow sealed {
-    public:FacialLayerDefinition^ Definition;OdysseyStrengthSlider^ Slider;CheckBox^ Enabled;CheckBox^ Link;FacialLayerRow^ Pair;Label^ Value;Button^ Key;Button^ Remove;bool Audition;long long PreviewRevision;
+    public:FacialLayerDefinition^ Definition;FacialControlDefinition^ Control;OdysseyStrengthSlider^ Slider;CheckBox^ Enabled;CheckBox^ Link;FacialLayerRow^ Pair;Label^ Value;Button^ Key;Button^ Remove;bool Audition;long long PreviewRevision;
     };
     public ref class FacialSetupControl sealed : public UserControl {
     public: FacialSetupControl(Application::DocumentSession^ session);~FacialSetupControl();
@@ -42,6 +42,8 @@ namespace OdysseyLipSync { namespace Controls {
         System::ComponentModel::BackgroundWorker^ keyWorker_;FacialAnimation^ boundAnimation_;
         void EditKey(Object^,System::ComponentModel::DoWorkEventArgs^);void KeyEdited(Object^,System::ComponentModel::RunWorkerCompletedEventArgs^);void RemoveLayer(Object^,EventArgs^);void PublishPreview();
         System::Collections::Generic::List<FacialLayerRow^>^ rows_;
+        FacialLayerRow^ influenceSource_;ComboBox^ influenceTarget_;NumericUpDown^ influenceAmount_;CheckBox^ influenceEnabled_;
+        void ShowInfluence(Object^,EventArgs^);void LoadInfluence(Object^,EventArgs^);void SaveInfluence(Object^,EventArgs^);
         NumericUpDown^ fps_;NumericUpDown^ lead_;ComboBox^ mode_;ComboBox^ language_;NumericUpDown^ reduction_;NumericUpDown^ inWeight_;NumericUpDown^ outWeight_;NumericUpDown^ inSlope_;NumericUpDown^ outSlope_;CheckBox^ custom_;
         Panel^ Section(String^ title,int height,bool expanded);void Toggle(Object^,EventArgs^);void Changed(Object^,EventArgs^);void RefreshSession(Object^,EventArgs^);void RefreshPosition(Object^,EventArgs^);
         void PreviewLayer(Object^,EventArgs^);void CommitLayer(Object^,EventArgs^);void LayerEnabled(Object^,EventArgs^);void KeyLayer(Object^,EventArgs^);void WriteLayer(FacialLayerRow^ row,bool remove);void InvokeCommand(Object^,EventArgs^);

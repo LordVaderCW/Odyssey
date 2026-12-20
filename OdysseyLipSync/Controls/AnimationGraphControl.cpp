@@ -36,12 +36,12 @@ namespace OdysseyLipSync { namespace Controls {
         for each(String^ name in Enum::GetNames(FacialInterpolation::typeid)){auto item=gcnew ToolStripMenuItem(name);item->Tag=Enum::Parse(FacialInterpolation::typeid,name);item->Click+=gcnew EventHandler(this,&AnimationGraphControl::ChangeMode);interpolation->DropDownItems->Add(item);}menu_->Items->Add(interpolation);
         menu_->Items->Add("Key values / Bezier handles...",nullptr,gcnew EventHandler(this,&AnimationGraphControl::EditKey));
         menu_->Items->Add("Select all keys",nullptr,gcnew EventHandler(this,&AnimationGraphControl::SelectAll));menu_->Items->Add("Delete selected keys",nullptr,gcnew EventHandler(this,&AnimationGraphControl::DeleteSelection));
-        session_->CurvesChanged+=gcnew EventHandler(this,&AnimationGraphControl::RefreshData);session_->Changed+=gcnew EventHandler(this,&AnimationGraphControl::RefreshData);session_->PositionChanged+=gcnew EventHandler(this,&AnimationGraphControl::RefreshPosition);RefreshData(this,EventArgs::Empty);
+        session_->CurvesChanged+=gcnew EventHandler(this,&AnimationGraphControl::RefreshData);session_->Changed+=gcnew EventHandler(this,&AnimationGraphControl::RefreshData);session_->PlayheadChanged+=gcnew EventHandler(this,&AnimationGraphControl::RefreshPosition);RefreshData(this,EventArgs::Empty);
     }
     void AnimationGraphControl::UseWorkspaceTabs(){if(compact_)return;compact_=true;dope_->Visible=false;overlay_->Visible=false;valuesBar_->Visible=true;trackHeading_->Visible=true;Redraw();}
     void AnimationGraphControl::OnDpiChangedAfterParent(EventArgs^ e){Control::OnDpiChangedAfterParent(e);channels_->ItemHeight=UI::OdysseyThemeManager::Scale(this,24);Redraw();}
     void AnimationGraphControl::SetView(bool dope,bool overlay,String^ filter){master_=false;dope_->Checked=dope;overlay_->Checked=overlay;search_->Text=filter;Redraw();}
-    AnimationGraphControl::~AnimationGraphControl(){closing_=true;samples_=nullptr;before_=nullptr;if(!sampler_->IsBusy)delete sampler_;sampleTimer_->Stop();delete sampleTimer_;session_->CurvesChanged-=gcnew EventHandler(this,&AnimationGraphControl::RefreshData);session_->Changed-=gcnew EventHandler(this,&AnimationGraphControl::RefreshData);session_->PositionChanged-=gcnew EventHandler(this,&AnimationGraphControl::RefreshPosition);delete plot_;delete menu_;}
+    AnimationGraphControl::~AnimationGraphControl(){closing_=true;samples_=nullptr;before_=nullptr;if(!sampler_->IsBusy)delete sampler_;sampleTimer_->Stop();delete sampleTimer_;session_->CurvesChanged-=gcnew EventHandler(this,&AnimationGraphControl::RefreshData);session_->Changed-=gcnew EventHandler(this,&AnimationGraphControl::RefreshData);session_->PlayheadChanged-=gcnew EventHandler(this,&AnimationGraphControl::RefreshPosition);delete plot_;delete menu_;}
     int AnimationGraphControl::PlotWidth(){return Math::Max(1,CanvasWidth()-200);}
     void AnimationGraphControl::Redraw(){dirtyPlot_=true;++sampleVersion_;if(sampleTimer_!=nullptr&&!closing_)sampleTimer_->Start();Invalidate();}
     void AnimationGraphControl::ClearSelection(){group_->Clear();selected_=gcnew HashSet<int>();key_=-1;}
@@ -69,7 +69,7 @@ namespace OdysseyLipSync { namespace Controls {
 
     void AnimationGraphControl::RefreshPosition(Object^,EventArgs^)
     {
-        if(follow_->Checked&&!dragging_&&!boxing_&&!scrubbing_){double span=session_->Duration/zoom_;if(session_->Position<offset_||session_->Position>offset_+span*.9){double next=Math::Max(0.0,Math::Min(session_->Duration-span,session_->Position-span*.15));if(next!=offset_){offset_=next;Redraw();}}}Invalidate();
+        if(follow_->Checked&&!dragging_&&!boxing_&&!scrubbing_){double span=session_->Duration/zoom_;if(session_->Position<offset_||session_->Position>offset_+span*.9){double next=Math::Max(0.0,Math::Min(session_->Duration-span,session_->Position-span*.15));if(next!=offset_){offset_=next;Redraw();}}}Invalidate();if(Visible&&IsHandleCreated)Update();
     }
     FacialCurve^ AnimationGraphControl::CurrentCurve(){return session_->Animation!=nullptr&&curve_>=0&&curve_<session_->Animation->Curves->Count?session_->Animation->Curves[curve_]:nullptr;}
     double AnimationGraphControl::TimeAt(int x){double t=Math::Max(0.0,Math::Min(session_->Duration,offset_+(x-195)*session_->Duration/(PlotWidth()*zoom_)));return timeSnap_->Checked?Math::Round(t*10)/10:snap_->Checked?Math::Round(t*session_->Project->FramesPerSecond)/session_->Project->FramesPerSecond:t;}
@@ -131,7 +131,7 @@ namespace OdysseyLipSync { namespace Controls {
     void AnimationGraphControl::OnMouseDown(MouseEventArgs^ e)
     {
         Control::OnMouseDown(e);e=LogicalMouse(e);Focus();if(e->Button==System::Windows::Forms::MouseButtons::Middle&&(ModifierKeys&Keys::Control)==Keys::Control){FitTimeline(nullptr,EventArgs::Empty);return;}
-        if(e->X<195||e->Y<PlotTop())return;if(master_){if(e->Button==System::Windows::Forms::MouseButtons::Left)session_->Seek(TimeAt(e->X));return;}auto c=CurrentCurve();if(c==nullptr)return;
+        if(e->X<195||e->Y<PlotTop())return;if(master_){if(e->Button==System::Windows::Forms::MouseButtons::Left){scrubbing_=true;Capture=true;session_->Seek(TimeAt(e->X));}return;}auto c=CurrentCurve();if(c==nullptr)return;
         if(dope_->Checked){int index=DopeTrackAt(e->Y);if(index<0)return;ActivateTrack(index);c=CurrentCurve();listing_=true;channels_->SelectedIndex=channelIds_->IndexOf(index);listing_=false;}
         int hit=HitKey(e->Location);
         if(e->Button==System::Windows::Forms::MouseButtons::Right){if(hit>=0&&!selected_->Contains(hit)){selected_->Clear();selected_->Add(hit);key_=hit;}UpdateMode();Redraw();menu_->Show(this,Point(e->X*DeviceDpi/96,e->Y*DeviceDpi/96));return;}

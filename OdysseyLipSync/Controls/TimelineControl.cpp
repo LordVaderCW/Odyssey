@@ -10,7 +10,7 @@ namespace OdysseyLipSync { namespace Controls {
         peakWorker_=gcnew BackgroundWorker();peakWorker_->DoWork+=gcnew DoWorkEventHandler(this,&TimelineControl::CalculatePeaks);peakWorker_->RunWorkerCompleted+=gcnew RunWorkerCompletedEventHandler(this,&TimelineControl::PeaksReady);
         session_->CurvesChanged+=gcnew EventHandler(this,&TimelineControl::RefreshData);
         session_->Changed += gcnew EventHandler(this, &TimelineControl::RefreshData);
-        session_->PositionChanged += gcnew EventHandler(this, &TimelineControl::RefreshPosition);
+        session_->PlayheadChanged += gcnew EventHandler(this, &TimelineControl::RefreshPosition);
         auto menu=gcnew System::Windows::Forms::ContextMenuStrip();menu->Renderer=gcnew UI::OdysseyFlatRenderer();menu->Items->Add("Loop selected range",nullptr,gcnew EventHandler(this,&TimelineControl::LoopRange));menu->Items->Add("Clear selection / loop region",nullptr,gcnew EventHandler(this,&TimelineControl::ClearRange));ContextMenuStrip=menu;
         RefreshData(this, EventArgs::Empty);
     }
@@ -19,7 +19,7 @@ namespace OdysseyLipSync { namespace Controls {
         closing_=true;cachedAudio_=nullptr;peaks_=nullptr;if(!peakWorker_->IsBusy)delete peakWorker_;session_->CurvesChanged-=gcnew EventHandler(this,&TimelineControl::RefreshData);
         delete plot_;
         session_->Changed -= gcnew EventHandler(this, &TimelineControl::RefreshData);
-        session_->PositionChanged -= gcnew EventHandler(this, &TimelineControl::RefreshPosition);
+        session_->PlayheadChanged -= gcnew EventHandler(this, &TimelineControl::RefreshPosition);
     }
     void TimelineControl::RefreshData(Object^, EventArgs^)
     {
@@ -28,7 +28,7 @@ namespace OdysseyLipSync { namespace Controls {
     }
     void TimelineControl::CalculatePeaks(Object^,DoWorkEventArgs^ e){auto audio=safe_cast<Odyssey::Classes::Systems::Dialogue::Audio::PcmAudio^>(e->Argument);e->Result=gcnew array<Object^>{audio,audio->Waveform(Math::Min(16000,Math::Max(1,audio->FrameCount)))};}
     void TimelineControl::PeaksReady(Object^,RunWorkerCompletedEventArgs^ e){if(closing_||IsDisposed){delete peakWorker_;return;}if(e->Error!=nullptr)return;auto result=safe_cast<array<Object^>^>(e->Result);if(result[0]==cachedAudio_){peaks_=safe_cast<array<float>^>(result[1]);session_->CacheWaveform(cachedAudio_,peaks_);dirtyPlot_=true;Invalidate();}else if(cachedAudio_!=nullptr)UI::OdysseyUiDispatcher::StartWorker(peakWorker_,cachedAudio_);}
-    void TimelineControl::RefreshPosition(Object^, EventArgs^) { Invalidate(); }
+    void TimelineControl::RefreshPosition(Object^, EventArgs^) { Invalidate();if(Visible&&IsHandleCreated)Update(); }
     void TimelineControl::ResetView() { zoom_ = 1; offset_ = 0; dirtyPlot_=true;Invalidate(); }
     void TimelineControl::ZoomBy(double factor){zoom_=Math::Max(1.0,Math::Min(256.0,zoom_*factor));offset_=Math::Max(0.0,Math::Min(session_->Duration-session_->Duration/zoom_,session_->Position-session_->Duration/zoom_*.25));dirtyPlot_=true;Invalidate();}
     void TimelineControl::LoopRange(Object^,EventArgs^){if(SelectionEnd<=SelectionStart)return;session_->LoopStart=SelectionStart;session_->LoopEnd=SelectionEnd;session_->LoopSelection=true;session_->LoopPlayback=true;Invalidate();}

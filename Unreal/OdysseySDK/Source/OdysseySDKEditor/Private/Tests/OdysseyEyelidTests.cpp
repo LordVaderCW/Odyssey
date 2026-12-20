@@ -29,6 +29,7 @@ bool FOdysseyEyelidTest::RunTest(const FString&)
         Face->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
         FOdysseyFaceDriver Driver;if(!TestTrue(TEXT("Initialize head driver"),Driver.Initialize(Face,Scene,Appearance.HasRig())))return false;
         auto* Instance=CastChecked<UOdysseyFaceAnimInstance>(Face->GetAnimInstance());
+        Driver.Update({});const auto FittedNeutral=Instance->MappedPose;
         const auto Guard=Driver.Eyelids;
         if(!Template)TestTrue(TEXT("Fallback head has usable skin rim probes"),Guard.Available(0)&&Guard.Available(1));
         else TestFalse(TEXT("Native DNA bypasses fallback contact correction"),Guard.Available(0));
@@ -74,7 +75,7 @@ bool FOdysseyEyelidTest::RunTest(const FString&)
             Library.Seek(Time,0);TMap<FName,float> Controls{{TEXT("CTRL_expressions_jawOpen"),.37f}};
             if(Manual)Controls.Add(TEXT("CTRL_expressions_eyeBlinkL"),1);
             Library.Blend(Controls,0);
-            Driver.Eyelids=FOdysseyEyelidGuard();Driver.Update(Controls);const auto Unfitted=Instance->MappedPose;auto Raw=Unfitted;Guard.FitEyePivots(Raw);
+            Driver.Eyelids=FOdysseyEyelidGuard();Driver.Update(Controls);const auto Unfitted=Instance->MappedPose;auto Raw=Unfitted;Guard.FitEyeGeometry(Raw);
             if(Driver.Mapped)for(const auto& Bone:Unfitted)
             {
                 const auto Region=FOdysseyFaceRegions::ClassifyBone(Appearance.Head->GetRefSkeleton().GetBoneName(Bone.Key).ToString());
@@ -107,7 +108,7 @@ bool FOdysseyEyelidTest::RunTest(const FString&)
                 TestTrue(TEXT("Contact correction preserves gaze, eyebrows, speech and the other eye exactly"),Overlap.FindChecked(Bone.Key).Equals(Bone.Value,1.e-8));
         }
         if(Driver.Mapped)for(const auto& Bone:Instance->MappedPose)
-            if(!TestTrue(TEXT("Returning to neutral has no accumulated correction"),Bone.Value.Equals(Appearance.Head->GetRefSkeleton().GetRefBonePose()[Bone.Key],1.e-4)))break;
+            if(!TestTrue(TEXT("Returning to fitted neutral has no accumulated correction"),Bone.Value.Equals(FittedNeutral.FindChecked(Bone.Key),1.e-4)))break;
         AddInfo(FString::Printf(TEXT("%s: %d mixed-loop frames; mean driver update %.3f ms"),Name,Frames,UpdateSeconds*1000/Frames));
         Scene.RemoveComponent(Face);
     }

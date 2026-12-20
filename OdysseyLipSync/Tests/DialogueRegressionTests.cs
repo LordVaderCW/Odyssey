@@ -1,4 +1,4 @@
-// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
+﻿// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 // Standalone console regression harness, never part of the Windows Forms application.
 using System;
 using System.Collections.Generic;
@@ -27,7 +27,7 @@ internal static class DialogueRegressionTests
     {
         try
         {
-            SpeechEnvelopeControls(args[0]);LinkedExpressionControls();LiveSliderTransport();BuildOutputPaths(args[0]);StatusBarUpdates();PluginInstallation(args[0]);
+            SpeechEnvelopeControls(args[0]);LinkedExpressionControls();AllPairedExpressionControls();CenteredExpressionControls(args[0]);ImmediateDragFeedback(args[0]);LiveSliderTransport();BuildOutputPaths(args[0]);StatusBarUpdates();PluginInstallation(args[0]);
             BackgroundProjectLoading(args[0]);GenerationSettingsResponsiveness(args[0]);FacialSetupLayers(args[0]);FeedbackRecording(args[0]);DesktopFramework(args[0]); GenerationCurveSettings(args[0]); CompactCurveHistory(args[0]); SourceCurveEditing(args[0]); PreviewEditorDiscovery(args[0]); FrameRateDefaults(); SpeechPreparation(); MouthArticulation(); ReadableScreenplay(); LegacyLipAndUnrealCsv(args[0], args[1]); Audio(); Script(); Phonetics(); Animation(); RigsAndExpressions(); Serialization(args[0]);
             AcousticAlignmentAndWorkflow(args[0]); CharacterSelection(args[0]); WordImport(args[0]); Mp3Import(args[0], args[1]); WordMatching(); WordTimedEstimates(); UpperFace(); ExternalProvider(args[0], args[1]);
             Console.WriteLine("PASS: " + assertions + " assertions"); return 0;
@@ -78,12 +78,102 @@ internal static class DialogueRegressionTests
                 var sections=(System.Windows.Forms.FlowLayoutPanel)Field(setup,"sections_");foreach(System.Windows.Forms.Control group in sections.Controls)foreach(System.Windows.Forms.Control control in group.Controls){var b=control as System.Windows.Forms.Button;if(b!=null&&b.Text.EndsWith("Eyelids"))b.PerformClick();}
                 object left=null;foreach(object row in (System.Collections.IEnumerable)Field(setup,"rows_"))if(((FacialLayerDefinition)Field(row,"Definition")).Id=="Eyelids_eyeBlinkL")left=row;
                 var right=Field(left,"Pair");var l=(FacialLayerDefinition)Field(left,"Definition");var r=(FacialLayerDefinition)Field(right,"Definition");var link=(System.Windows.Forms.CheckBox)Field(left,"Link");var enabled=(System.Windows.Forms.CheckBox)Field(left,"Enabled");var slider=(OdysseyLipSync.Controls.OdysseyStrengthSlider)Field(left,"Slider");var other=(OdysseyLipSync.Controls.OdysseyStrengthSlider)Field(right,"Slider");
-                enabled.Checked=true;link.Checked=true;slider.Value=65;var preview=setup.GetType().GetMethod("PreviewLayer",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);preview.Invoke(setup,new object[]{slider,EventArgs.Empty});Near(session.LayerPreview[l.WeightChannel],.65,0,"linked left strength");Near(session.LayerPreview[r.WeightChannel],.65,0,"linked right strength");Check(session.Animation.Curves.Count==0,"linked audition never writes keys");
+                enabled.Checked=true;link.Checked=true;slider.Value=65;var preview=setup.GetType().GetMethod("PreviewLayer",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);preview.Invoke(setup,new object[]{slider,EventArgs.Empty});Near(session.LayerPreview[l.WeightChannel],.3,1e-12,"linked left strength");Near(session.LayerPreview[r.WeightChannel],.3,1e-12,"linked right strength");Check(session.Animation.Curves.Count==0,"linked audition never writes keys");
                 other.Value=42;preview.Invoke(setup,new object[]{other,EventArgs.Empty});Check(slider.Value==42,"either side drives linked pair");
-                ((System.Windows.Forms.Button)Field(left,"Key")).PerformClick();WaitForKey(setup);Near(FacialLayerAuthoring.Strength(session.Animation,l,.5),.42,0,"paired left key");Near(FacialLayerAuthoring.Strength(session.Animation,r,.5),.42,0,"paired right key");Check(session.LayerPreview==null,"both auditions clear after paired key");session.Undo();Check(session.Animation.Curves.Count==0,"paired insertion undone as one operation");session.Redo();
+                ((System.Windows.Forms.Button)Field(left,"Key")).PerformClick();WaitForKey(setup);Near(FacialLayerAuthoring.Strength(session.Animation,l,.5),0,0,"paired left key");Near(FacialLayerAuthoring.Strength(session.Animation,r,.5),0,0,"paired right key");Check(session.LayerPreview==null,"both auditions clear after paired key");session.Undo();Check(session.Animation.Curves.Count==0,"paired insertion undone as one operation");session.Redo();
                 ((System.Windows.Forms.Button)Field(left,"Remove")).PerformClick();WaitForKey(setup);Check(!session.Animation.Curves.Find(c=>c.Channel==l.WeightChannel).Keys.Exists(k=>Math.Abs(k.Time-.5)<1e-8)&&!session.Animation.Curves.Find(c=>c.Channel==r.WeightChannel).Keys.Exists(k=>Math.Abs(k.Time-.5)<1e-8),"paired removal removes both sides");session.Undo();
                 link.Checked=false;slider.Value=90;preview.Invoke(setup,new object[]{slider,EventArgs.Empty});Check(other.Value==42&&!session.LayerPreview.ContainsKey(r.WeightChannel),"unlink permits independent movement");link.Checked=true;
-                session.Animation.Curves.Find(c=>c.Channel==r.WeightChannel).Locked=true;((System.Windows.Forms.Button)Field(left,"Key")).PerformClick();WaitForKey(setup);Near(FacialLayerAuthoring.Strength(session.Animation,l,.5),.42,0,"locked opposite side rejects entire paired edit");
+                session.Animation.Curves.Find(c=>c.Channel==r.WeightChannel).Locked=true;((System.Windows.Forms.Button)Field(left,"Key")).PerformClick();WaitForKey(setup);Near(FacialLayerAuthoring.Strength(session.Animation,l,.5),0,0,"locked opposite side rejects entire paired edit");
+            }
+        }
+    }
+    private static void AllPairedExpressionControls()
+    {
+        using(var session=new OdysseyLipSync.Application.DocumentSession()){
+            session.AddLine();session.SelectedLine.Animation=new FacialAnimation{Duration=1,DialogueId=session.SelectedLine.Id};session.Notify();
+            using(var setup=new OdysseyLipSync.Controls.FacialSetupControl(session)){
+                var rows=(System.Collections.IEnumerable)Field(setup,"rows_");var groups=new HashSet<string>();int pairs=0;
+                var preview=setup.GetType().GetMethod("PreviewLayer",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);
+                foreach(object left in rows){
+                    var definition=(FacialLayerDefinition)Field(left,"Definition");var right=Field(left,"Pair");if(right==null||!definition.Id.EndsWith("L",StringComparison.Ordinal))continue;
+                    ++pairs;groups.Add(definition.Group);
+                    foreach(object row in rows)row.GetType().GetField("Audition").SetValue(row,false);
+                    var axis=(FacialControlDefinition)Field(left,"Control");var otherAxis=(FacialControlDefinition)Field(right,"Control");
+                    var link=(System.Windows.Forms.CheckBox)Field(left,"Link");var enabled=(System.Windows.Forms.CheckBox)Field(left,"Enabled");
+                    var slider=(OdysseyLipSync.Controls.OdysseyStrengthSlider)Field(left,"Slider");var other=(OdysseyLipSync.Controls.OdysseyStrengthSlider)Field(right,"Slider");
+                    enabled.Checked=true;link.Checked=true;
+                    foreach(int position in new[]{0,25,50,75,100})foreach(bool driveRight in new[]{false,true}){
+                        var source=driveRight?other:slider;source.Value=position;preview.Invoke(setup,new object[]{source,EventArgs.Empty});
+                        Check(slider.Value==position&&other.Value==position,definition.Id+" linked UI follows either side");
+                        var values=MetaHumanFaceMap.EvaluatePreview(session.Animation,0,null,null,session.LayerPreview);
+                        foreach(var endpoint in new[]{axis.Positive,axis.Negative})if(endpoint!=null)foreach(var pose in endpoint.Pose){
+                            double expected=endpoint==axis.Positive?axis.PositiveStrength(position/100.0):axis.NegativeStrength(position/100.0);
+                            string opposite=pose.Key.Substring(0,pose.Key.Length-1)+"R";
+                            Near(values[pose.Key],expected,1e-8,definition.Id+" requested endpoint strength");Near(values[opposite],expected,1e-8,definition.Id+" equal paired FDS strength");
+                        }
+                    }
+                    enabled.Checked=false;Near(session.LayerPreview[axis.Positive.WeightChannel],0,0,"paired disable left");Near(session.LayerPreview[otherAxis.Positive.WeightChannel],0,0,"paired disable right");
+                    link.Checked=false;enabled.Checked=true;slider.Value=25;preview.Invoke(setup,new object[]{slider,EventArgs.Empty});Check(other.Value==100,"unlinked opposite slider stays independent");
+                }
+                Check(pairs>=15,"all paired expression rows audited");foreach(string group in new[]{"Eyes","Eyelids","Brows","Mouth","Cheek","Forehead"})Check(groups.Contains(group),group+" paired controls covered");
+                Check(session.Animation.Curves.Count==0,"audition audit creates no animation keys");
+            }
+        }
+    }
+    private static void CenteredExpressionControls(string directory)
+    {
+        var controls=new List<FacialControlDefinition>(FacialLayerAuthoring.Controls);
+        var covered=new HashSet<string>();
+        foreach(var control in controls){Check(covered.Add(control.Positive.Id),"positive endpoint occurs once");if(control.Negative==null)continue;Check(covered.Add(control.Negative.Id),"negative endpoint occurs once");
+            Near(control.PositiveStrength(.5),0,0,"center has no positive motion");Near(control.NegativeStrength(.5),0,0,"center has no negative motion");Near(control.NegativeStrength(0),1,0,"left endpoint full strength");Near(control.PositiveStrength(1),1,0,"right endpoint full strength");
+            var sample=new FacialAnimation{Duration=1};FacialLayerAuthoring.SetControlKey(sample,control,0,0,true,FacialInterpolation.Linear);FacialLayerAuthoring.SetControlKey(sample,control,1,1,true,FacialInterpolation.Linear);
+            var midpoint=MetaHumanFaceMap.EvaluatePreview(sample,.5,null,null);foreach(var pose in control.Positive.Pose)Near(midpoint[pose.Key],0,1e-8,"interpolation through center is neutral");foreach(var pose in control.Negative.Pose)Near(midpoint[pose.Key],0,1e-8,"opposing endpoint cancels through center");
+        }
+        Check(covered.Count==FacialLayerAuthoring.Definitions.Count,"every existing expression remains available");
+        var head=controls.Find(c=>c.Positive.Id=="HeadDirection_Lookright");var neck=controls.Find(c=>c.Positive.Id=="HeadPosition_Right");var eye=controls.Find(c=>c.Positive.Id=="Eyes_eyeLookRightL");var jaw=controls.Find(c=>c.Positive.Id=="Jaw_jawOpen");
+        var animation=new FacialAnimation{Duration=1};FacialLayerAuthoring.SetControlKey(animation,head,0,.9,true,FacialInterpolation.Linear);
+        foreach(var curve in FacialLayerAuthoring.InfluenceCurves(head,neck,.25).Values)if(curve!=null)animation.Curves.Add(curve);
+        foreach(var curve in FacialLayerAuthoring.InfluenceCurves(neck,eye,1).Values)if(curve!=null)animation.Curves.Add(curve);
+        foreach(var curve in FacialLayerAuthoring.InfluenceCurves(neck,head,1).Values)if(curve!=null)animation.Curves.Add(curve);
+        var values=MetaHumanFaceMap.EvaluatePreview(animation,0,null,null);Near(values["ODYSSEY_head_HeadPosition_Right"],.2,1e-8,"head drives neck by selected strength");Near(values["ODYSSEY_head_HeadDirection_Lookright"],.8,1e-8,"cycle cannot amplify head");Near(values["CTRL_expressions_eyeLookRightL"],0,0,"influence chains do not recursively propagate");
+        var preview=new Dictionary<string,double>{{head.Positive.WeightChannel,0},{head.Negative.WeightChannel,1}};values=MetaHumanFaceMap.EvaluatePreview(animation,0,null,null,preview);Near(values["ODYSSEY_head_HeadPosition_Left"],.25,1e-8,"negative direction influences matching endpoint");
+        var inverse=FacialLayerAuthoring.InfluenceCurves(head,neck,-.5);animation.Curves.RemoveAll(c=>inverse.ContainsKey(c.Channel));foreach(var curve in inverse.Values)if(curve!=null)animation.Curves.Add(curve);values=MetaHumanFaceMap.EvaluatePreview(animation,0,null,null);Near(values["ODYSSEY_head_HeadPosition_Left"],.4,1e-8,"negative strength reverses influence");
+        var round=PerformanceResourceSerializer.ReadAnimation(PerformanceResourceSerializer.WriteAnimation(animation));var baked=MetaHumanFaceMap.BakePreview(round,null,CancellationToken.None);Near(baked.Evaluate("ODYSSEY_head_HeadPosition_Left",0),.4,1e-8,"saved influence survives native animation baking");
+        Check(Odyssey.Classes.Systems.Dialogue.Export.UnrealCurveTableExporter.Write(baked,CancellationToken.None).Contains("ODYSSEY_head_HeadPosition_Left"),"influenced controls reach Unreal export");
+        foreach(double invalid in new[]{double.NaN,double.PositiveInfinity,1.1})Reject(delegate{FacialLayerAuthoring.InfluenceCurves(head,neck,invalid);},"invalid influence rejected");Reject(delegate{FacialLayerAuthoring.InfluenceCurves(head,jaw,-.5);},"cannot reverse a one-way target");Reject(delegate{FacialLayerAuthoring.InfluenceCurves(head,head,1);},"self influence rejected");
+        using(var session=new OdysseyLipSync.Application.DocumentSession()){
+            session.AddLine();animation.DialogueId=session.SelectedLine.Id;session.SelectedLine.Animation=animation;session.Notify();var before=session.CaptureNamedCurves(FacialLayerAuthoring.InfluenceChannels(head,neck));session.CommitNamedCurves(before,FacialLayerAuthoring.InfluenceCurves(head,neck,0));Check(!session.Animation.Curves.Exists(c=>before.ContainsKey(c.Channel)),"disabling removes the selected influence");session.Undo();Near(MetaHumanFaceMap.EvaluatePreview(session.Animation,0,null,null)["ODYSSEY_head_HeadPosition_Left"],.4,1e-8,"influence undo");session.Redo();Check(!session.Animation.Curves.Exists(c=>before.ContainsKey(c.Channel)),"influence redo");
+        }
+    }
+    private static void ImmediateDragFeedback(string directory)
+    {
+        var flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;
+        using(var session=new OdysseyLipSync.Application.DocumentSession())using(var host=new System.Windows.Forms.Form()){
+            session.AddLine();session.SelectedLine.Animation=new FacialAnimation{Duration=10,DialogueId=session.SelectedLine.Id};session.Notify();host.ShowInTaskbar=false;host.StartPosition=System.Windows.Forms.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.ClientSize=new System.Drawing.Size(900,600);host.Show();
+            using(var setup=new OdysseyLipSync.Controls.FacialSetupControl(session)){
+                host.Controls.Add(setup);var sections=(System.Windows.Forms.FlowLayoutPanel)Field(setup,"sections_");bool neck=false;foreach(System.Windows.Forms.Control group in sections.Controls)foreach(System.Windows.Forms.Control child in group.Controls){var button=child as System.Windows.Forms.Button;if(button==null)continue;if(button.Text.EndsWith("Neck Position"))neck=true;if(button.Text.EndsWith("Eyes"))button.PerformClick();}Check(neck,"neck position has the corrected visible label");
+                object eye=null;foreach(object row in (System.Collections.IEnumerable)Field(setup,"rows_"))if(((FacialLayerDefinition)Field(row,"Definition")).Id=="Eyes_eyeLookRightL")eye=row;
+                var slider=(OdysseyLipSync.Controls.OdysseyStrengthSlider)Field(eye,"Slider");var enabled=(System.Windows.Forms.CheckBox)Field(eye,"Enabled");var value=(System.Windows.Forms.Label)Field(eye,"Value");var area=(System.Windows.Forms.TableLayoutPanel)slider.Parent;
+                Check(slider.Value==50&&slider.Centered,"directional slider starts centered");Check(area.GetColumn(value)>area.GetColumn(slider)&&area.GetRow(value)==area.GetRow(slider),"percentage sits on slider right");Check(area.GetColumn(enabled)==0&&area.GetColumn((System.Windows.Forms.Control)Field(eye,"Key"))==1,"enable and keys aligned at left");enabled.Checked=true;
+                sections.ScrollControlIntoView(area.Parent.Parent);System.Windows.Forms.Application.DoEvents();int positions=0,previews=0,paints=0;EventHandler position=delegate{positions++;};EventHandler preview=delegate{previews++;};session.PositionChanged+=position;session.PreviewChanged+=preview;slider.Invalidated+=delegate{paints++;};
+                var move=slider.GetType().GetMethod("MoveValue",flags);int initial=paints;move.Invoke(slider,new object[]{6});Check(paints>initial&&slider.Value==0&&value.Text=="0%","thumb and percentage update synchronously during drag");Near(session.LayerPreview["ODYSSEY_layer_Eyes_eyeLookLeftL"],1,0,"left endpoint drives left gaze");move.Invoke(slider,new object[]{slider.Width-6});Near(session.LayerPreview["ODYSSEY_layer_Eyes_eyeLookRightL"],1,0,"right endpoint drives right gaze");Check(positions==0&&previews==2,"slider audition does not refresh playback UI");session.PositionChanged-=position;session.PreviewChanged-=preview;
+                slider.GetType().GetMethod("OnKeyDown",flags).Invoke(slider,new object[]{new System.Windows.Forms.KeyEventArgs(System.Windows.Forms.Keys.Home)});Check(slider.Value==50&&value.Text=="50%","Home restores neutral on a centered axis");
+                using(var bitmap=new System.Drawing.Bitmap(setup.Width,setup.Height)){setup.DrawToBitmap(bitmap,setup.ClientRectangle);bitmap.Save(Path.Combine(directory,"centered-expression-controls.png"));}
+                Exception dialogError=null;using(var timer=new System.Windows.Forms.Timer()){
+                    timer.Interval=40;timer.Tick+=delegate{timer.Stop();System.Windows.Forms.Form dialog=null;try{
+                        var targets=(System.Windows.Forms.ComboBox)Field(setup,"influenceTarget_");dialog=targets.FindForm();var options=(List<FacialControlDefinition>)targets.Tag;int index=options.FindIndex(c=>c.Positive.Id=="HeadPosition_Right");targets.SelectedIndex=index;
+                        var amount=(System.Windows.Forms.NumericUpDown)Field(setup,"influenceAmount_");var active=(System.Windows.Forms.CheckBox)Field(setup,"influenceEnabled_");amount.Value=35;active.Checked=true;setup.GetType().GetMethod("SaveInfluence",flags).Invoke(setup,new object[]{null,EventArgs.Empty});
+                        var source=(FacialControlDefinition)Field(eye,"Control");Near(session.Animation.Evaluate(FacialLayerAuthoring.InfluenceChannel(source.Positive,options[index].Positive),0),.35,1e-8,"influence dialog commits chosen amount");
+                        using(var bitmap=new System.Drawing.Bitmap(dialog.Width,dialog.Height)){dialog.DrawToBitmap(bitmap,new System.Drawing.Rectangle(0,0,bitmap.Width,bitmap.Height));bitmap.Save(Path.Combine(directory,"expression-influence.png"));}
+                        targets.SelectedIndex=index==0?1:0;targets.SelectedIndex=index;Check(active.Checked&&amount.Value==35,"selecting a saved influence restores controls");active.Checked=false;setup.GetType().GetMethod("SaveInfluence",flags).Invoke(setup,new object[]{null,EventArgs.Empty});Near(session.Animation.Evaluate(FacialLayerAuthoring.InfluenceChannel(source.Positive,options[index].Positive),0),0,0,"dialog disables influence");
+                    }catch(Exception error){dialogError=error;}finally{if(dialog!=null)dialog.Close();}};
+                    timer.Start();setup.GetType().GetMethod("ShowInfluence",flags).Invoke(setup,new object[]{slider,EventArgs.Empty});if(dialogError!=null)throw dialogError;
+                }host.Controls.Remove(setup);
+            }
+            using(var timeline=new OdysseyLipSync.Controls.TimelineControl(session,"Audio",true))using(var graph=new OdysseyLipSync.Controls.AnimationGraphControl(session)){
+                timeline.Dock=System.Windows.Forms.DockStyle.Top;timeline.Height=100;host.Controls.Add(graph);host.Controls.Add(timeline);timeline.BringToFront();System.Windows.Forms.Application.DoEvents();int wavePaints=0,graphPaints=0;timeline.Invalidated+=delegate{wavePaints++;};graph.Invalidated+=delegate{graphPaints++;};
+                int w=wavePaints,g=graphPaints;session.Seek(2);Check(wavePaints>w&&graphPaints>g,"both playheads invalidate before seek returns");
+                graph.GetType().GetField("master_",flags).SetValue(graph,true);var down=graph.GetType().GetMethod("OnMouseDown",flags);var move=graph.GetType().GetMethod("OnMouseMove",flags);var up=graph.GetType().GetMethod("OnMouseUp",flags);down.Invoke(graph,new object[]{new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.Left,1,300,150,0)});double first=session.Position;move.Invoke(graph,new object[]{new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.Left,0,500,150,0)});Check(session.Position>first,"master track keeps scrubbing while dragging");up.Invoke(graph,new object[]{new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.Left,1,500,150,0)});Check(!graph.Capture,"scrub releases mouse capture");host.Controls.Remove(graph);host.Controls.Remove(timeline);
             }
         }
     }
@@ -92,9 +182,8 @@ internal static class DialogueRegressionTests
         using(var session=new OdysseyLipSync.Application.DocumentSession())using(var controller=new OdysseyLipSync.Unreal.PreviewController(session,new OdysseyLipSync.Unreal.PreviewSettings(Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N")+".json")))){
             session.AddLine();session.SelectedLine.Animation=new FacialAnimation{Duration=1,DialogueId=session.SelectedLine.Id};session.Notify();
             controller.GetType().GetField("active_",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).SetValue(controller,true);
-            var bridge=(OdysseyLipSync.Unreal.FacePreviewBridge)Field(controller,"bridge_");long sequence=(long)Field(bridge,"sequence_");
-            for(int i=0;i<=100;++i){session.LayerPreview=new Dictionary<string,double>{{"ODYSSEY_layer_Jaw_jawOpen",i/100.0}};controller.Update();}
-            Check((long)Field(bridge,"sequence_")-sequence==101,"pose events send immediately without duplicate timer packets");
+            var bridge=(OdysseyLipSync.Unreal.FacePreviewBridge)Field(controller,"bridge_");
+            for(int i=0;i<=100;++i){long sequence=(long)Field(bridge,"sequence_");session.LayerPreview=new Dictionary<string,double>{{"ODYSSEY_layer_Jaw_jawOpen",i/100.0}};Check((long)Field(bridge,"sequence_")==sequence+1,"each pose event sends immediately");long sent=System.Diagnostics.Stopwatch.GetTimestamp();controller.Update();if(System.Diagnostics.Stopwatch.GetTimestamp()-sent<System.Diagnostics.Stopwatch.Frequency*15/1000)Check((long)Field(bridge,"sequence_")==sequence+1,"immediate heartbeat does not duplicate pose");}
             Check(Field(bridge,"pending_")!=null,"busy writer retains newest slider snapshot");
             var worker=(System.ComponentModel.BackgroundWorker)Field(bridge,"worker_");var clock=System.Diagnostics.Stopwatch.StartNew();while(worker.IsBusy&&clock.ElapsedMilliseconds<3000){System.Windows.Forms.Application.DoEvents();Thread.Sleep(2);}System.Windows.Forms.Application.DoEvents();
             Check(!worker.IsBusy&&Field(bridge,"pending_")==null,"latest slider is sent without another timer tick");

@@ -26,6 +26,7 @@ public:
 private:
     struct FBone {int32 Source,Target;FTransform Neutral,Reference;};
     TArray<FBone> Bones;
+    TMap<FName,float> GazeScales;
     TStrongObjectPtr<USkeletalMesh> Template;
     USkeletalMeshComponent* Source=nullptr;
     USkeletalMeshComponent* Target=nullptr;
