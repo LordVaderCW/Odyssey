@@ -253,7 +253,13 @@ Existing response-based profiles preserve their original output.
 
 **MetaHuman camera**, between Loops and Record animation, accepts solved FDS
 subjects from Epic's Live Link Face (phone) or MetaHuman Video (webcam) source.
-Connect and select the subject, then enable its contribution. Independent facial
+**Desktop webcam** provides device and format selection, Start/Stop and neutral
+head calibration directly in Animation Suite. Logitech BRIO is supported through
+Epic's video solver, including discovery of usable formats on later video tracks.
+1080p/30 is preferred; other supported formats remain selectable. Start creates
+and selects the tracking subject without opening a microphone. See the
+[desktop webcam guide](Documentation/DesktopWebcam.md).
+For externally configured sources, select the subject and enable its contribution. Independent facial
 region, Head rotation and Head position switches select the captured components;
 Camera blend mixes them over existing animation. Head movement uses the selected
 character's skeletal basis and is saved as a native head-bone track. Head-only
@@ -270,11 +276,12 @@ Recorded-animation playback supplies the base face and head motion. Selected pos
 
 New recordings retain the selected character's reference pose for native head/neck retargeting. Playback reads the animation's authored reference pose, preventing offsets caused by differences between a MetaHuman mesh and its shared skeleton.
 
-Both **Shaded Viewport** and **Inspection Viewport** are native dockable tabs in
-the same workspace as the four toolboxes. Drag their tab headers to rearrange or
-float them. Their toolbar icons reopen or focus them; the split-layout icon resets
-the workspace to Animation Suite with both viewports side by side. Hide toolboxes
-leaves the viewports available. Layouts persist, and changing character replaces
-the viewport content without resetting its docking position. This expanded
-workspace uses a new layout version, so its first launch starts with the default
-arrangement.
+The shaded and inspection views share **one dockable Viewports tab** in the same
+workspace as the four toolboxes. Drag that tab to move or float both views together.
+The bottom-right split, shaded and mesh icons switch between the paired view and
+either expanded viewport inside that tab. The top workspace-reset button restores
+Animation Suite and the paired Viewports tab. Hide toolboxes leaves the viewports
+available. Layouts persist, and changing character replaces the combined content
+without resetting its docking position. This corrected workspace uses layout v3,
+so its first launch replaces the former separate-viewport layout with the default
+paired arrangement.

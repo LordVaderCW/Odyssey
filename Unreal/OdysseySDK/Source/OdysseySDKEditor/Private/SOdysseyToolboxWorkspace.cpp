@@ -7,24 +7,23 @@
 
 const TCHAR* SOdysseyToolboxWorkspace::Label(int32 Index)
 {
-    static const TCHAR* Names[]={TEXT("Character Design"),TEXT("Lighting & Camera Control"),TEXT("Animation Suite"),TEXT("Expression Control"),TEXT("Shaded Viewport"),TEXT("Inspection Viewport")};
+    static const TCHAR* Names[]={TEXT("Character Design"),TEXT("Lighting & Camera Control"),TEXT("Animation Suite"),TEXT("Expression Control"),TEXT("Viewports")};
     return Index>=0&&Index<Count?Names[Index]:TEXT("Toolbox");
 }
 FName SOdysseyToolboxWorkspace::TabId(int32 Index)
 {
-    static const FName Names[]={TEXT("OdysseyDNA.CharacterDesign"),TEXT("OdysseyDNA.LightingCamera"),TEXT("OdysseyDNA.Animation"),TEXT("OdysseyDNA.Expression"),TEXT("OdysseyDNA.ShadedViewport"),TEXT("OdysseyDNA.InspectionViewport")};
+    static const FName Names[]={TEXT("OdysseyDNA.CharacterDesign"),TEXT("OdysseyDNA.LightingCamera"),TEXT("OdysseyDNA.Animation"),TEXT("OdysseyDNA.Expression"),TEXT("OdysseyDNA.Viewports")};
     return Index>=0&&Index<Count?Names[Index]:NAME_None;
 }
 TSharedRef<FTabManager::FLayout> SOdysseyToolboxWorkspace::DefaultLayout()
 {
-    return FTabManager::NewLayout(TEXT("OdysseyDNA_Workspace_v2"))->AddArea(
+    return FTabManager::NewLayout(TEXT("OdysseyDNA_Workspace_v3"))->AddArea(
         FTabManager::NewPrimaryArea()->SetOrientation(Orient_Horizontal)
         ->Split(FTabManager::NewStack()->SetSizeCoefficient(.24f)->SetHideTabWell(false)
             ->AddTab(TabId(Character),ETabState::ClosedTab)->AddTab(TabId(Lighting),ETabState::ClosedTab)
             ->AddTab(TabId(Animation),ETabState::OpenedTab)->AddTab(TabId(Expression),ETabState::ClosedTab)
             ->SetForegroundTab(TabId(Animation)))
-        ->Split(FTabManager::NewStack()->SetSizeCoefficient(.38f)->SetHideTabWell(false)->AddTab(TabId(Shaded),ETabState::OpenedTab))
-        ->Split(FTabManager::NewStack()->SetSizeCoefficient(.38f)->SetHideTabWell(false)->AddTab(TabId(Inspection),ETabState::OpenedTab)));
+        ->Split(FTabManager::NewStack()->SetSizeCoefficient(.76f)->SetHideTabWell(false)->AddTab(TabId(Viewports),ETabState::OpenedTab)));
 }
 void SOdysseyToolboxWorkspace::Construct(const FArguments&,TSharedRef<SDockTab> Owner,const TArray<TSharedRef<SWidget>>& Bodies,const FString& LayoutConfig)
 {

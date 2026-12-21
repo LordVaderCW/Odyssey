@@ -42,7 +42,7 @@ bool FOdysseyCameraCapture::Extract(const FLiveLinkBaseStaticData& Static,const 
 void FOdysseyCameraCapture::Poll(const TSet<FName>& Supported)
 {
     Ready=false;Values.Empty();Head=FOdysseyCameraHeadPose();
-    if(!Enabled){Status=TEXT("Camera contribution off. Manage the device in Live Link.");return;}
+    if(!Enabled){Status=TEXT("Camera contribution off. Use Stop webcam or manage external sources in Live Link to release the device.");return;}
     auto* C=Client();if(!C||Subject.IsNone()){Status=TEXT("Select a Live Link Face or MetaHuman Video subject.");return;}
     FLiveLinkSubjectFrameData Frame;
     if(!C->IsSubjectValid(FLiveLinkSubjectName(Subject))||!C->EvaluateFrame_AnyThread(FLiveLinkSubjectName(Subject),ULiveLinkBasicRole::StaticClass(),Frame)){Status=TEXT("Waiting for camera tracking. Check the source in Live Link.");return;}

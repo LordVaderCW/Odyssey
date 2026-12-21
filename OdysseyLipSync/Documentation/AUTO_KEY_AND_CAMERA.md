@@ -59,19 +59,25 @@ tuning profiles store these curves and handles.
 
 Animation Suite > MetaHuman camera sits between Loops and Record animation:
 
-1. Choose **Configure camera / Live Link**. In Epic's Live Link panel add a
-   **Live Link Face** source for an iPhone, or a **MetaHuman Video** source
-   for a webcam. Connect the subject, then configure tracking and neutral calibration. An ARKit-only source is not compatible with
+1. For a USB webcam, open **Desktop webcam**, select the device (for example,
+   Logitech BRIO), choose a video format and press **Start webcam**. Odyssey
+   creates the MetaHuman Video source and selects its tracking subject. The
+   default preference is 1080p at 30 fps. See the
+   [desktop webcam guide](../../Unreal/OdysseySDK/Documentation/DesktopWebcam.md).
+   For an iPhone, choose **Configure camera / Live Link**, add a **Live Link Face**
+   source and connect its subject. An ARKit-only source is not compatible with
    this FDS capture path.
-2. Select that subject in the camera group and enable **Use camera performance**.
+2. For an externally configured source, select its subject and enable **Use camera
+   performance**. **Start webcam** does this automatically for its own source.
 3. Choose the facial regions to contribute: eyes, eyelids, brows, nose, mouth,
    jaw, cheeks, ears, tongue and other face controls. Unchecked regions retain
    the incoming animation. Camera blend mixes selected regions over the final
    facial performance. **Head rotation** captures turning, nodding and tilting;
    **Head position** captures calibrated translation. Both are independently
    selectable and use Camera blend. Unselected components retain existing motion.
-   In Live Link, enable **Head Orientation** and **Head Translation** as required,
-   then use the subject's neutral capture before testing head position. Without
+   Desktop webcam enables both tracking components; use **Capture neutral head
+   position** before testing translation. For external sources, enable **Head
+   Orientation** and **Head Translation** in Live Link and capture neutral there. Without
    neutral calibration Epic may output zero translation.
 4. **Record expression loop**, stop, name it, and **Save camera expression loop**.
    The saved Animation Sequence contains selected facial curves and a native head
@@ -83,8 +89,10 @@ Animation Suite > MetaHuman camera sits between Loops and Record animation:
 Region and subject selection are fixed while a camera take is recording. A lost
 or stale stream, or loss of a head component included when recording began,
 stops recording and retains the partial take. Disabling camera
-performance removes its contribution; stop or remove the actual device source
-in Live Link when finished. The plugin never opens a camera automatically.
+performance removes its contribution; use **Stop webcam** to release a webcam
+started here, or stop an external source in Live Link. The plugin never opens a
+camera automatically. Selecting a webcam briefly opens video to discover formats;
+it does not open a microphone or start tracking until **Start webcam** is pressed.
 
 This uses Epic's [MetaHuman real-time Live Link pipeline](https://dev.epicgames.com/documentation/en-us/metahuman/realtime-animation)
 for UE 5.6 or later. The MetaHuman Live Link plugin is enabled as an editor
