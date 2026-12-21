@@ -21,6 +21,8 @@ bool FOdysseyToolboxTest::RunTest(const FString&)
     }
     TSharedPtr<SOdysseyToolboxWorkspace> Workspace=SNew(SOdysseyToolboxWorkspace,Owner,Bodies,FString());
     TestTrue(TEXT("Animation Suite opens by default"),Workspace->IsOpen(SOdysseyToolboxWorkspace::Animation));
+    TestTrue(TEXT("Shaded viewport opens by default"),Workspace->IsOpen(SOdysseyToolboxWorkspace::Shaded));
+    TestTrue(TEXT("Inspection viewport opens by default"),Workspace->IsOpen(SOdysseyToolboxWorkspace::Inspection));
     TArray<TSharedPtr<SDockTab>> Tabs;
     for(int32 I=0;I<SOdysseyToolboxWorkspace::Count;++I)
     {
@@ -40,7 +42,13 @@ bool FOdysseyToolboxTest::RunTest(const FString&)
     TestFalse(TEXT("Lighting toolbox can close independently"),Workspace->IsOpen(SOdysseyToolboxWorkspace::Lighting));
     TestTrue(TEXT("Closing lighting leaves animation available"),Workspace->IsOpen(SOdysseyToolboxWorkspace::Animation));
     TestTrue(TEXT("Closed toolbox reopens"),Workspace->Open(SOdysseyToolboxWorkspace::Lighting).IsValid());
+    Workspace->Close(SOdysseyToolboxWorkspace::Shaded);
+    TestFalse(TEXT("Shaded viewport can close independently"),Workspace->IsOpen(SOdysseyToolboxWorkspace::Shaded));
+    TestTrue(TEXT("Inspection remains open when shaded closes"),Workspace->IsOpen(SOdysseyToolboxWorkspace::Inspection));
+    auto Reopened=Workspace->Open(SOdysseyToolboxWorkspace::Shaded);
+    TestTrue(TEXT("Reopened viewport retains its character content"),Reopened->GetContent()->GetChildren()->GetChildAt(0)==Replacement[SOdysseyToolboxWorkspace::Shaded]);
     Workspace->ResetLayout();
+    TestTrue(TEXT("Reset restores both viewports"),Workspace->IsOpen(SOdysseyToolboxWorkspace::Shaded)&&Workspace->IsOpen(SOdysseyToolboxWorkspace::Inspection));
     TestTrue(TEXT("Reset restores Animation Suite"),Workspace->IsOpen(SOdysseyToolboxWorkspace::Animation));
     TestFalse(TEXT("Reset closes other tools without losing content"),Workspace->IsOpen(SOdysseyToolboxWorkspace::Character));
     Workspace.Reset();
@@ -50,10 +58,17 @@ bool FOdysseyToolboxTest::RunTest(const FString&)
     Workspace=SNew(SOdysseyToolboxWorkspace,Owner,Bodies,LayoutFile);
     Workspace->Open(SOdysseyToolboxWorkspace::Character);
     Workspace->Close(SOdysseyToolboxWorkspace::Animation);
+    Workspace->Close(SOdysseyToolboxWorkspace::Inspection);
     Workspace.Reset();
     Workspace=SNew(SOdysseyToolboxWorkspace,Owner,Replacement,LayoutFile);
     TestTrue(TEXT("Saved layout restores the open character toolbox"),Workspace->IsOpen(SOdysseyToolboxWorkspace::Character));
     TestFalse(TEXT("Saved layout retains a closed animation toolbox"),Workspace->IsOpen(SOdysseyToolboxWorkspace::Animation));
+    TestFalse(TEXT("Saved layout retains a closed inspection viewport"),Workspace->IsOpen(SOdysseyToolboxWorkspace::Inspection));
+    TestTrue(TEXT("Saved layout retains the shaded viewport"),Workspace->IsOpen(SOdysseyToolboxWorkspace::Shaded));
+    for(int32 I=0;I<SOdysseyToolboxWorkspace::Count;++I)Workspace->Close(I);
+    Workspace.Reset();
+    Workspace=SNew(SOdysseyToolboxWorkspace,Owner,Replacement,LayoutFile);
+    TestTrue(TEXT("A workspace with every tab closed can reopen a viewport"),Workspace->Open(SOdysseyToolboxWorkspace::Shaded).IsValid());
     Workspace.Reset();
     GConfig->UnloadFile(LayoutFile);
     IFileManager::Get().Delete(*LayoutFile);

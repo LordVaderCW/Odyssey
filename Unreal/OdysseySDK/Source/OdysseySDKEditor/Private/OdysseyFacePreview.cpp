@@ -1,7 +1,9 @@
-// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
+﻿// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 #include "OdysseyFacePreview.h"
 #include "OdysseyFaceAppearance.h"
 #include "OdysseyDNAAssets.h"
+#include "OdysseyDNAAnimationGraph.h"
+#include "Animation/AnimBlueprint.h"
 #include "OdysseyCinematicCamera.h"
 #include "SOdysseyCameraGuides.h"
 #include "SOdysseyIncomingCurve.h"
@@ -269,6 +271,7 @@ namespace
         TSharedPtr<FOdysseyFacePoseLibrary> AnimationPlayback;
         FString AnimationPath,AnimationStatus,LoopName;
         bool PreviewAnimation=false;
+        TSharedPtr<FOdysseyDNAAnimationGraph> AnimationGraph=MakeShared<FOdysseyDNAAnimationGraph>();
         TMap<FName,float> SpeechControls;
         TMap<FName,float> ReturnedControls;
         TSharedPtr<FOdysseyFaceRecorder> Recorder=MakeShared<FOdysseyFaceRecorder>();
@@ -294,6 +297,47 @@ namespace
             const auto AuthoredHead=FOdysseyHeadMotion::FromControls(PreviewAnimation?TMap<FName,float>():IncomingHead,Model->HeadReferenceRotation);auto& Combined=Head.FindOrAdd(TEXT("head"));Combined.Rotation=(Combined.Rotation*AuthoredHead.Rotation).GetNormalized();Combined.Translation+=AuthoredHead.Translation;
             CameraCapture.Apply(Controls);
             CameraCapture.ApplyHead(Head,Model->Mesh->GetRefSkeleton());
+            if(AnimationGraph->Enabled)
+            {
+                const auto OriginalControls=Controls;const auto OriginalHead=Head;
+                FOdysseyDNAInputs Inputs;Inputs.Seconds=PreviewAnimation&&AnimationPlayback?AnimationPlayback->PoseTime:SpeechFrame.Active?Position:PoseLibrary->PoseTime;
+                Inputs.Character=SpeechFrame.Character;Inputs.HasSeparatedDirections=SpeechFrame.HasLayers;
+                const auto& Ref=Model->Mesh->GetRefSkeleton();
+                // Graph evaluation has one recording clock. Do not advance temporal filters
+                // or idle blinks by wall time when seeking or evaluating the same frame twice.
+                auto TimedLayers=*PoseLibrary;TimedLayers.Playing=false;TimedLayers.BlinkStartWall=0;
+                TimedLayers.Seek(TimedLayers.Loop&&TimedLayers.Duration>0?FMath::Fmod(Inputs.Seconds,TimedLayers.Duration):Inputs.Seconds,Inputs.Seconds,Inputs.Seconds);
+                Controls=SpeechControls;SpeechBlend->Apply(SpeechFrame,Controls);PoseLibrary->Incoming.Apply(Controls);
+                if(PreviewAnimation&&AnimationPlayback){auto TimedClip=*AnimationPlayback;TimedClip.Playing=false;TimedClip.Seek(Inputs.Seconds,Inputs.Seconds,Inputs.Seconds);Head=TimedLayers.BlendPreview(Controls,&TimedClip,Inputs.Seconds,Inputs.Seconds);}
+                else {Head=TimedLayers.BlendPreview(Controls,nullptr,Inputs.Seconds,Inputs.Seconds);auto& H=Head.FindOrAdd(TEXT("head"));H.Rotation=(H.Rotation*AuthoredHead.Rotation).GetNormalized();H.Translation+=AuthoredHead.Translation;}
+                CameraCapture.Apply(Controls);CameraCapture.ApplyHead(Head,Ref);
+                auto Pack=[&](const TMap<FName,float>& Curves,const TMap<FName,FOdysseyHeadMotionDelta>& Bones)
+                {
+                    FOdysseyDNAPerformance P;P.Curves=Curves;
+                    for(const auto& Pair:Bones){int32 I=Ref.FindBoneIndex(Pair.Key);if(I!=INDEX_NONE){const auto& R=Ref.GetRefBonePose()[I];P.BoneDeltas.Add(Pair.Key,FTransform(Pair.Value.Rotation,R.GetRotation().RotateVector(Pair.Value.Translation)*R.GetTranslation().Length()));}}
+                    return P;
+                };
+                auto Raw=[&](const TMap<FName,float>& Curves)
+                {TMap<FName,FOdysseyHeadMotionDelta> H;H.Add(TEXT("head"),FOdysseyHeadMotion::FromControls(Curves,Model->HeadReferenceRotation));return Pack(Curves,H);};
+                Inputs.DirectionCue=SpeechFrame.DirectionCue;
+                if(Inputs.DirectionCue.Valid){Inputs.DirectionCue.From=Raw(SpeechFrame.DirectionCue.From.Curves);Inputs.DirectionCue.Pose=Raw(SpeechFrame.DirectionCue.Pose.Curves);}
+                Inputs.Sources.Add(EOdysseyDNASource::CurrentPerformance,Pack(Controls,Head));
+                Inputs.Sources.Add(EOdysseyDNASource::LipSync,Raw(SpeechFrame.Curves));
+                if(SpeechFrame.HasLayers){Inputs.Sources.Add(EOdysseyDNASource::Speech,Raw(SpeechFrame.Speech));Inputs.Sources.Add(EOdysseyDNASource::Directions,Raw(SpeechFrame.Directions));}
+                auto Layers=TimedLayers;
+                TMap<FName,float> LayerValues;Layers.Blend(LayerValues,Inputs.Seconds,Inputs.Seconds);
+                Inputs.Sources.Add(EOdysseyDNASource::PosesAndLoops,Pack(LayerValues,Layers.EvaluateHead()));
+                if(AnimationPlayback){auto Clip=*AnimationPlayback;Clip.Playing=false;Clip.AnchorPoseTime=AnimationPlayback->PoseTime;TMap<FName,float> Values;Clip.Blend(Values,Inputs.Seconds,Inputs.Seconds);Inputs.Sources.Add(EOdysseyDNASource::RecordedAnimation,Pack(Values,Clip.EvaluateHead()));}
+                auto Camera=CameraCapture;Camera.Blend=1;TMap<FName,FOdysseyHeadMotionDelta> CameraHead;Camera.ApplyHead(CameraHead,Ref,1);
+                Inputs.Sources.Add(EOdysseyDNASource::Camera,Pack(Camera.SelectedValues(),CameraHead));
+                FOdysseyDNAPerformance Result;
+                if(AnimationGraph->Evaluate(Model->Mesh.Get(),Inputs,Result,&SpeechFrame))
+                {
+                    Controls=MoveTemp(Result.Curves);Head.Empty();
+                    for(const auto& Pair:Result.BoneDeltas){int32 I=Ref.FindBoneIndex(Pair.Key);if(I==INDEX_NONE)continue;const auto& R=Ref.GetRefBonePose()[I];auto& D=Head.Add(Pair.Key);D.Rotation=Pair.Value.GetRotation();D.Translation=R.GetRotation().UnrotateVector(Pair.Value.GetTranslation())/FMath::Max(R.GetTranslation().Length(),SMALL_NUMBER);}
+                }
+                else {Controls=OriginalControls;Head=OriginalHead;}
+            }
             Model->Apply(Controls,Head,1);Inspector->Synchronize(Model->Face);
             ReturnedControls=Controls;
             // Publish neutral values too, so ending a pose cannot leave a captured control held.
@@ -309,11 +353,12 @@ namespace
         FString AppliedEnvironment;bool AppliedBackground=false;
         FString ProfileName,ProfilePath,ProfileStatus,CharacterName,CharacterPath,CharacterStatus;
         TSharedPtr<SWidget> ShadedPanel,WirePanel;
-        TSharedPtr<SBox> ToolboxHost,ViewsHost;
+        TSharedPtr<SBox> ToolboxHost;
         TSharedPtr<SOdysseyToolboxWorkspace> Toolboxes;
         TArray<TSharedRef<SWidget>> ToolboxBodies;
         TWeakPtr<SDockTab> OwnerTab;
         bool ToolboxExpanded=true;
+        bool HiddenTools[4]={false,false,true,false};
         double ViewAspects[2]={0,0};
         int32 ViewLayout=0; // split, shaded, inspection
         ~SDualFacePreview()
@@ -322,7 +367,17 @@ namespace
         }
         void OpenToolbox(int32 Index)
         {
-            ToolboxExpanded=true;if(Toolboxes)Toolboxes->Open(Index);
+            if(Index<SOdysseyToolboxWorkspace::Shaded)ToolboxExpanded=true;if(Toolboxes)Toolboxes->Open(Index);
+        }
+        void SetToolboxExpanded(bool Expanded)
+        {
+            if(!Toolboxes||ToolboxExpanded==Expanded)return;
+            ToolboxExpanded=Expanded;
+            for(int32 I=0;I<SOdysseyToolboxWorkspace::Shaded;++I)
+            {
+                if(!Expanded){HiddenTools[I]=Toolboxes->IsOpen(I);Toolboxes->Close(I);}
+                else if(HiddenTools[I])Toolboxes->Open(I);
+            }
         }
         void AdoptToolboxes(const TSharedRef<SDualFacePreview>& Previous)
         {
@@ -335,7 +390,7 @@ namespace
         TSharedRef<SWidget> ToolboxButtons()
         {
             auto Buttons=SNew(SHorizontalBox);
-            const FName Icons[]={TEXT("CharacterDesign"),TEXT("LightingCamera"),TEXT("AnimationSuite"),TEXT("ExpressionControl")};
+            const FName Icons[]={TEXT("CharacterDesign"),TEXT("LightingCamera"),TEXT("AnimationSuite"),TEXT("ExpressionControl"),TEXT("Shaded"),TEXT("Mesh")};
             for(int32 I=0;I<SOdysseyToolboxWorkspace::Count;++I)Buttons->AddSlot().AutoWidth().Padding(0,0,4,0)
                 [SNew(SButton).ContentPadding(2).NormalPaddingOverride(FMargin(0)).PressedPaddingOverride(FMargin(0))
                 .ButtonColorAndOpacity_Lambda([this,I]{return OdysseyDNAIcons::StateColor(Toolboxes&&Toolboxes->IsOpen(I));})
@@ -345,30 +400,27 @@ namespace
         }
         void SetViewLayout(int32 Value)
         {
-            if(Value<0||Value>2||!ViewsHost||!ShadedPanel||!WirePanel)return;
-            ViewLayout=Value;ViewsHost->SetContent(SNullWidget::NullWidget);
-            if(Value==0)ViewsHost->SetContent(SNew(SSplitter)+SSplitter::Slot().Value(.5f)[ShadedPanel.ToSharedRef()]+SSplitter::Slot().Value(.5f)[WirePanel.ToSharedRef()]);
-            else ViewsHost->SetContent((Value==1?ShadedPanel:WirePanel).ToSharedRef());
+            if(Value<0||Value>2||!Toolboxes)return;
+            ViewLayout=Value;
+            if(Value==2)Toolboxes->Close(SOdysseyToolboxWorkspace::Shaded);else Toolboxes->Open(SOdysseyToolboxWorkspace::Shaded);
+            if(Value==1)Toolboxes->Close(SOdysseyToolboxWorkspace::Inspection);else Toolboxes->Open(SOdysseyToolboxWorkspace::Inspection);
             Shaded->Invalidate();Wire->Invalidate();
-        }
-        TSharedRef<SWidget> ViewButtons()
-        {
-            return SNew(SBorder).Padding(2).BorderBackgroundColor(FLinearColor(0,0,0,.7f))[SNew(SHorizontalBox)
-                +SHorizontalBox::Slot().AutoWidth()[SNew(SButton).ContentPadding(2).NormalPaddingOverride(FMargin(0)).PressedPaddingOverride(FMargin(0)).ButtonColorAndOpacity_Lambda([this]{return OdysseyDNAIcons::StateColor(ViewLayout==0);}).ToolTipText(FText::FromString(TEXT("Show shaded and inspection viewports side by side."))).OnClicked_Lambda([this]{SetViewLayout(0);return FReply::Handled();})[OdysseyDNAIcons::Content(TEXT("Split"))]]
-                +SHorizontalBox::Slot().AutoWidth()[SNew(SButton).ContentPadding(2).NormalPaddingOverride(FMargin(0)).PressedPaddingOverride(FMargin(0)).ButtonColorAndOpacity_Lambda([this]{return OdysseyDNAIcons::StateColor(ViewLayout==1);}).ToolTipText(FText::FromString(TEXT("Expand the shaded viewport."))).OnClicked_Lambda([this]{SetViewLayout(1);return FReply::Handled();})[OdysseyDNAIcons::Content(TEXT("Shaded"))]]
-                +SHorizontalBox::Slot().AutoWidth()[SNew(SButton).ContentPadding(2).NormalPaddingOverride(FMargin(0)).PressedPaddingOverride(FMargin(0)).ButtonColorAndOpacity_Lambda([this]{return OdysseyDNAIcons::StateColor(ViewLayout==2);}).ToolTipText(FText::FromString(TEXT("Expand the mesh inspection viewport."))).OnClicked_Lambda([this]{SetViewLayout(2);return FReply::Handled();})[OdysseyDNAIcons::Content(TEXT("Mesh"))]]];
         }
         bool ApplyExpressionAsset(const FString& Path)
         {
             auto* Asset=LoadObject<UOdysseyDNAExpressionProfile>(nullptr,*Path);
             if(!Asset){ProfileStatus=TEXT("Select a valid expression profile asset.");return false;}
+            auto CandidateGraph=MakeShared<FOdysseyDNAAnimationGraph>();
+            if(!CandidateGraph->Select(Asset->AnimationGraphPath)){ProfileStatus=CandidateGraph->Status;return false;}
             if(!Asset->Apply(*PoseLibrary,*SpeechBlend,Position,ProfileStatus))return false;
+            AnimationGraph->Select(Asset->AnimationGraphPath);AnimationGraph->Enabled=Asset->AnimationGraphEnabled;
+            AnimationGraph->Parameters=Asset->AnimationGraphParameters;
             BlendName.Empty();BlendPath.Empty();BlendStatus.Empty();CurveName.Empty();CurvePath.Empty();CurveStatus.Empty();IncomingName.Empty();IncomingPath.Empty();IncomingStatus.Empty();
             ProfilePath=Path;ProfileName=Asset->ProfileName;Model->Appearance->DefaultBlinks=Asset->DefaultBlinks;ApplyPose();return true;
         }
         void SaveExpressionAsset()
         {
-            if(auto* Asset=OdysseyDNAAssets::SaveExpression(ProfileName,*PoseLibrary,*SpeechBlend,Model->Appearance->DefaultBlinks,ProfileStatus,ProfilePath))ProfilePath=Asset->GetPathName();
+            if(auto* Asset=OdysseyDNAAssets::SaveExpression(ProfileName,*PoseLibrary,*SpeechBlend,Model->Appearance->DefaultBlinks,ProfileStatus,ProfilePath,AnimationGraph->Path,AnimationGraph->Enabled,AnimationGraph->Parameters))ProfilePath=Asset->GetPathName();
         }
         void SaveCharacterAsset()
         {
@@ -893,6 +945,9 @@ namespace
                     +SVerticalBox::Slot().AutoHeight()[SidebarGroup(TEXT("Camera Control"),CameraControls())]
                     +SVerticalBox::Slot().AutoHeight().Padding(6)[SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]{return FText::FromString(Status+(SceneStatus.IsEmpty()?TEXT(""):TEXT(" | ")+SceneStatus));})],
                 SNew(SVerticalBox)
+                    +SVerticalBox::Slot().AutoHeight()[SidebarGroup(TEXT("Animation graph"),SNew(SVerticalBox)
+                        +SVerticalBox::Slot().AutoHeight()[AnimationGraph->Controls([this]{return Model->Mesh.Get();},FSimpleDelegate::CreateSP(this,&SDualFacePreview::ApplyPose))]
+                        +SVerticalBox::Slot().AutoHeight().Padding(2)[SNew(SButton).Text(FText::FromString(TEXT("Bake selected recording (30 fps)"))).IsEnabled_Lambda([this]{return AnimationGraph->Enabled&&AnimationPlayback.IsValid();}).OnClicked_Lambda([this]{if(AnimationPlayback)AnimationGraph->BakeRecording(Model->Mesh.Get(),SpeechFrame.Character,*AnimationPlayback,*PoseLibrary,AnimationGraph->Name+TEXT("_Baked"));return FReply::Handled();})],true)]
                     +SVerticalBox::Slot().AutoHeight()[SidebarGroup(TEXT("Poses"),SNew(SVerticalBox)
                         +SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(220)[PoseBrowser.ToSharedRef()]]
                         +SVerticalBox::Slot().AutoHeight()[PoseBrowser->SelectionControls()],true)]
@@ -934,6 +989,9 @@ namespace
                 BlendName=Previous->BlendName;BlendPath=Previous->BlendPath;BlendStatus=Previous->BlendStatus;CurveName=Previous->CurveName;CurvePath=Previous->CurvePath;CurveStatus=Previous->CurveStatus;ProfileName=Previous->ProfileName;ProfilePath=Previous->ProfilePath;ProfileStatus=Previous->ProfileStatus;
                 CharacterName=Previous->CharacterName;CharacterPath=Previous->CharacterPath;CharacterStatus=Previous->CharacterStatus;
                 ViewLayout=Previous->ViewLayout;ToolboxExpanded=Previous->ToolboxExpanded;
+                for(int32 I=0;I<4;++I)HiddenTools[I]=Previous->HiddenTools[I];
+                AnimationGraph->Select(Previous->AnimationGraph->Path);AnimationGraph->Enabled=Previous->AnimationGraph->Enabled;
+                AnimationGraph->Parameters=Previous->AnimationGraph->Parameters;
             }
             if(!Appearance.IsValid())
             {
@@ -984,24 +1042,21 @@ namespace
                         +SVerticalBox::Slot().FillHeight(1)[SNew(SOverlay)+SOverlay::Slot()[SAssignNew(Wire,SFaceViewport,Model.ToSharedRef(),true,&Inspector->Scene,Inspector)]
                             +SOverlay::Slot()[SNew(SOdysseyCameraGuides).Bars_Lambda([this]{return Settings.CinematicBars;}).Grids_Lambda([this]{return Settings.SafeGrids;})]
                             +SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(8)[Diagnostics(true)]];
+            ToolboxBodies.Add(ShadedPanel.ToSharedRef());ToolboxBodies.Add(WirePanel.ToSharedRef());
             ChildSlot[SNew(SVerticalBox)
                 +SVerticalBox::Slot().AutoHeight().Padding(8,2)[SNew(SHorizontalBox)
                     +SHorizontalBox::Slot().AutoWidth().Padding(0,0,4,0)[SNew(SButton).ContentPadding(2).NormalPaddingOverride(FMargin(0)).PressedPaddingOverride(FMargin(0))
                         .ButtonColorAndOpacity_Lambda([this]{return OdysseyDNAIcons::StateColor(ToolboxExpanded);})
-                        .ToolTipText_Lambda([this]{return FText::FromString(ToolboxExpanded?TEXT("Collapse docked toolboxes"):TEXT("Expand docked toolboxes"));})
-                        .OnClicked_Lambda([this]{ToolboxExpanded=!ToolboxExpanded;return FReply::Handled();})[OdysseyDNAIcons::Content(TEXT("Toolbox"))]]
+                        .ToolTipText_Lambda([this]{return FText::FromString(ToolboxExpanded?TEXT("Hide toolboxes"):TEXT("Restore toolboxes"));})
+                        .OnClicked_Lambda([this]{SetToolboxExpanded(!ToolboxExpanded);return FReply::Handled();})[OdysseyDNAIcons::Content(TEXT("Toolbox"))]]
                     +SHorizontalBox::Slot().AutoWidth()[ToolboxButtons()]
+                    +SHorizontalBox::Slot().AutoWidth()[SNew(SButton).ContentPadding(2).NormalPaddingOverride(FMargin(0)).PressedPaddingOverride(FMargin(0))
+                        .ToolTipText(FText::FromString(TEXT("Reset workspace: Animation Suite and both viewports side by side.")))
+                        .OnClicked_Lambda([this]{if(Toolboxes){ToolboxExpanded=true;ViewLayout=0;Toolboxes->ResetLayout();}return FReply::Handled();})[OdysseyDNAIcons::Content(TEXT("Split"))]]
                     +SHorizontalBox::Slot().FillWidth(1).HAlign(HAlign_Right).VAlign(VAlign_Center).Padding(10,0,0,0)[OdysseyDNAIcons::SdkLogo(28.f)]]
-                +SVerticalBox::Slot().FillHeight(1)[SNew(SSplitter)
-                    +SSplitter::Slot().Value(.22f).MinSize_Lambda([this]{return ToolboxExpanded?300.f:0.f;})
-                        .SizeRule_Lambda([this]{return ToolboxExpanded?SSplitter::FractionOfParent:SSplitter::SizeToContent;})
-                        [SAssignNew(ToolboxHost,SBox).Visibility_Lambda([this]{return ToolboxExpanded?EVisibility::Visible:EVisibility::Collapsed;})[SNullWidget::NullWidget]]
-                    +SSplitter::Slot().Value(.78f)[SNew(SOverlay)
-                        +SOverlay::Slot()[SAssignNew(ViewsHost,SBox)]
-                        +SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(6)[ViewButtons()]]]
+                +SVerticalBox::Slot().FillHeight(1)[SAssignNew(ToolboxHost,SBox)]
                 +SVerticalBox::Slot().AutoHeight()[SNew(SOdysseyFacePoseTransport,PoseLibrary.ToSharedRef(),TFunction<double()>([this]{return PreviewAnimation&&AnimationPlayback?AnimationPlayback->PoseTime:Position;}),FSimpleDelegate::CreateSP(this,&SDualFacePreview::ApplyPose))
                     .ShowSubtitles_Lambda([this]{return ShowSubtitles;}).OnToggleSubtitles_Lambda([this]{ShowSubtitles=!ShowSubtitles;const auto Date=FDateTime::UtcNow();SubtitleRevision=FMath::Max(SubtitleRevision+1,double(Date.ToUnixTimestamp())*1000+Date.GetMillisecond());})]];
-            SetViewLayout(ViewLayout);
             if(!Previous.IsValid())if(auto Owner=OwnerTab.Pin())
             {
                 SAssignNew(Toolboxes,SOdysseyToolboxWorkspace,Owner.ToSharedRef(),ToolboxBodies);
@@ -1036,7 +1091,7 @@ namespace
             // vertical framing around the existing orbit target across layouts.
             for(int32 I=0;I<2;++I)
             {
-                if((ViewLayout==1&&I==1)||(ViewLayout==2&&I==0))continue;
+                if(Toolboxes&&!Toolboxes->IsOpen(I==0?SOdysseyToolboxWorkspace::Shaded:SOdysseyToolboxWorkspace::Inspection))continue;
                 auto Camera=(I==0?Shaded:Wire)->Camera;
                 const FIntPoint Size=Camera->Viewport?Camera->Viewport->GetSizeXY():FIntPoint::ZeroValue;
                 if(Size.X<=0||Size.Y<=0)continue;
@@ -1093,6 +1148,12 @@ namespace
                     else if(Action==TEXT("playAnimation")){AnimationPath=Path;LoadAnimation();}
                     else if(Action==TEXT("stopAnimation")){PreviewAnimation=false;AnimationPlayback.Reset();AnimationStatus=TEXT("Desktop preview restored.");ApplyPose();}
                     else if(Action==TEXT("saveLoop")){LoopName=Name;SaveLoop();}
+                    else if(Action==TEXT("createAnimationGraph")){if(auto* BP=FOdysseyDNAAnimationGraph::Create(Model->Mesh.Get(),Name,AnimationGraph->Status)){AnimationGraph->Select(BP->GetPathName());AnimationGraph->Enabled=true;ApplyPose();}}
+                    else if(Action==TEXT("selectAnimationGraph")){if(AnimationGraph->Select(Path)){AnimationGraph->Enabled=true;ApplyPose();}}
+                    else if(Action==TEXT("openAnimationGraph"))AnimationGraph->OpenEditor();
+                    else if(Action==TEXT("bypassAnimationGraph")){AnimationGraph->Enabled=false;ApplyPose();}
+                    else if(Action==TEXT("graphParameter")){double V=0;if(!Name.IsEmpty()&&Name.Len()<=128&&Root->TryGetNumberField(TEXT("Value"),V)&&FMath::IsFinite(V)&&V>=0&&V<=4){AnimationGraph->Parameters.Add(FName(*Name),V);ApplyPose();}}
+                    else if(Action==TEXT("bakeAnimationGraph")&&AnimationPlayback)AnimationGraph->BakeRecording(Model->Mesh.Get(),SpeechFrame.Character,*AnimationPlayback,*PoseLibrary,Name);
                     else if(Action==TEXT("saveCharacter")){CharacterName=Name;SaveCharacterAsset();}
                     else if(Action==TEXT("applyCharacter")){if(ApplyCharacterAsset(Path))return;}
                     else if(Action==TEXT("openToolbox")||Action==TEXT("closeToolbox"))
@@ -1101,8 +1162,8 @@ namespace
                         {if(Action==TEXT("openToolbox"))OpenToolbox(I);else if(Toolboxes)Toolboxes->Close(I);}
                     }
                     else if(Action==TEXT("resetToolboxes")&&Toolboxes){ToolboxExpanded=true;Toolboxes->ResetLayout();}
-                    else if(Action==TEXT("collapseToolbox"))ToolboxExpanded=false;
-                    else if(Action==TEXT("expandToolbox"))ToolboxExpanded=true;
+                    else if(Action==TEXT("collapseToolbox"))SetToolboxExpanded(false);
+                    else if(Action==TEXT("expandToolbox"))SetToolboxExpanded(true);
                     else if(Action==TEXT("split"))SetViewLayout(0);
                     else if(Action==TEXT("shaded"))SetViewLayout(1);
                     else if(Action==TEXT("mesh"))SetViewLayout(2);
@@ -1176,7 +1237,7 @@ namespace
             }
             if(!Model->Face) Status=Model->Status;
             FString Json;bool FrameChanged=false;
-            if(Model->Face && IFileManager::Get().FileSize(*FrameFile)<=65536 && FFileHelper::LoadFileToString(Json,*FrameFile))
+            if(Model->Face && IFileManager::Get().FileSize(*FrameFile)<=262144 && FFileHelper::LoadFileToString(Json,*FrameFile))
             {
                 FOdysseyFaceFrame Frame;
                 if(FOdysseyFaceFrame::Parse(Json,Frame))
@@ -1261,8 +1322,13 @@ namespace
             }
             if(IFileManager::Get().FileExists(*(FrameFile+TEXT(".capture"))))
             {
+                FString CaptureTarget;if(IFileManager::Get().FileSize(*(FrameFile+TEXT(".capture")))<=128)FFileHelper::LoadFileToString(CaptureTarget,*(FrameFile+TEXT(".capture")));
                 IFileManager::Get().Delete(*(FrameFile+TEXT(".capture")));
                 auto Window=FSlateApplication::Get().FindWidgetWindow(AsShared());
+                if(CaptureTarget.TrimStartAndEnd()==TEXT("AnimationGraph"))
+                {
+                    Window=AnimationGraph->EditorWindow();
+                }
                 TArray<FColor> Pixels;FIntVector Size(0,0,0);
                 if(Window.IsValid() && FSlateApplication::Get().TakeScreenshot(Window.ToSharedRef(),Pixels,Size) && Size.X>0 && Size.Y>0)
                 {
@@ -1271,7 +1337,7 @@ namespace
                 }
             }
             const bool WasCameraReady=CameraCapture.Ready;CameraCapture.Poll(Model->SupportedControls);
-            if(CameraCapture.Ready||WasCameraReady)ApplyPose();
+            if(CameraCapture.Ready||WasCameraReady||(AnimationGraph->Enabled&&!(FrameChanged||PreviewAnimation||PoseLibrary->Active||(Model->Appearance->DefaultBlinks&&PoseLibrary->DefaultBlinkDuration>0))))ApplyPose();
             if(CameraRecorder.Recording){
                 if(!CameraCapture.Ready||(CameraRecordingRotation&&!CameraCapture.HasHeadRotation())||(CameraRecordingPosition&&!CameraCapture.HasHeadPosition())){CameraRecorder.Stop();CameraRecorder.Status=TEXT("Camera face or head tracking stopped; partial take retained.");}
                 else CameraRecorder.Append(FPlatformTime::Seconds(),Model->AssetPath,CameraCapture.SelectedValues(),CameraCapture.SelectedHead(Model->Mesh->GetRefSkeleton()));
@@ -1324,6 +1390,7 @@ namespace
                 if(Toolboxes)for(int32 I=0;I<SOdysseyToolboxWorkspace::Count;++I)
                 {ToolboxState->SetBoolField(SOdysseyToolboxWorkspace::Label(I),Toolboxes->IsOpen(I));FloatingToolbox|=Toolboxes->IsFloating(I);}
                 Reply->SetObjectField(TEXT("Toolboxes"),ToolboxState);
+                Reply->SetStringField(TEXT("AnimationGraph"),AnimationGraph->Path);Reply->SetBoolField(TEXT("AnimationGraphEnabled"),AnimationGraph->Enabled);Reply->SetStringField(TEXT("AnimationGraphStatus"),AnimationGraph->Status);
                 Reply->SetBoolField(TEXT("ToolboxDetached"),FloatingToolbox);Reply->SetBoolField(TEXT("ToolboxExpanded"),ToolboxExpanded);Reply->SetNumberField(TEXT("ViewLayout"),ViewLayout);
                 Reply->SetStringField(TEXT("PoseBlendMode"),PoseLibrary->BlendMode==EOdysseyFaceBlendMode::Add?TEXT("Add"):PoseLibrary->BlendMode==EOdysseyFaceBlendMode::Multiply?TEXT("Multiply"):TEXT("Blend"));Reply->SetNumberField(TEXT("PoseWeight"),PoseLibrary->Intensity);
                 Reply->SetNumberField(TEXT("PoseDuration"),PoseLibrary->Duration);Reply->SetBoolField(TEXT("PosePlaying"),PoseLibrary->Playing);Reply->SetBoolField(TEXT("PoseFollowSpeech"),PoseLibrary->FollowSpeech);

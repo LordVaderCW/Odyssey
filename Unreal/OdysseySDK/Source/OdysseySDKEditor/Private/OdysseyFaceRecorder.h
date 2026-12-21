@@ -9,6 +9,7 @@ class FOdysseyFaceRecorder
 {
 public:
     bool Recording=false;
+    int32 FramesPerSecond=60;
     FString Status;
     bool Start(USkeleton* Skeleton,const FString& Character);
     void Append(double Seconds,const FString& Character,const TMap<FName,float>& Controls,const TMap<FName,FTransform>& Head);

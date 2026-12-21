@@ -115,11 +115,13 @@ bool OdysseyDNAAssets::ValidName(const FString& Name,FString& Error)
     {Error=TEXT("Enter a name (1-80 characters, without paths).");return false;}
     for(TCHAR C:Trimmed)if(C<32){Error=TEXT("Names cannot contain control characters.");return false;}return true;
 }
-UOdysseyDNAExpressionProfile* OdysseyDNAAssets::SaveExpression(const FString& Name,const FOdysseyFacePoseLibrary& P,const FOdysseySpeechBlend& Speech,bool Blinks,FString& Status,const FString& ExistingPath)
+UOdysseyDNAExpressionProfile* OdysseyDNAAssets::SaveExpression(const FString& Name,const FOdysseyFacePoseLibrary& P,const FOdysseySpeechBlend& Speech,bool Blinks,FString& Status,const FString& ExistingPath,const FString& GraphPath,bool GraphEnabled,const TMap<FName,float>& GraphParameters)
 {
     if(!ValidName(Name,Status))return nullptr;
     bool Created;auto* Asset=ProfileAsset<UOdysseyDNAExpressionProfile>(TEXT("/Game/OdysseyDNA/Expressions"),Name,Created,Status,ExistingPath);if(!Asset)return nullptr;
     auto* Backup=DuplicateObject<UOdysseyDNAExpressionProfile>(Asset,GetTransientPackage());Asset->ProfileName=Name.TrimStartAndEnd();Asset->Capture(P,Speech,Blinks);
+    Asset->AnimationGraphPath=GraphPath;Asset->AnimationGraphEnabled=GraphEnabled;
+    Asset->AnimationGraphParameters=GraphParameters;
     if(SaveAsset(Asset,Status,Created))return Asset;
     // Restore the previous in-memory profile if disk persistence failed.
     if(!Created){TArray<uint8> Bytes;FObjectWriter Writer(Backup,Bytes);FObjectReader Reader(Asset,Bytes);}return nullptr;

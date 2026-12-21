@@ -1194,6 +1194,17 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
         var down=MetaHumanFaceMap.EvaluatePreview(animation,1,null,rig);
         Near(down["CTRL_expressions_eyeLookDownL"],.2,1e-9,"explicit down gaze held for two seconds");
         Near(down["CTRL_expressions_eyeLookDownR"],down["CTRL_expressions_eyeLookDownL"],1e-9,"directed eyes stay linked");
+        string partitionBefore=PerformanceResourceSerializer.WriteAnimation(animation);
+        var graphLayers=MetaHumanFaceMap.EvaluateGraphLayers(animation,1,null,rig,null);
+        Near(graphLayers["Directions"]["CTRL_expressions_eyeLookDownL"],.2,1e-9,"graph receives separate generated gaze");
+        double speechGaze;graphLayers["Speech"].TryGetValue("CTRL_expressions_eyeLookDownL",out speechGaze);
+        Near(speechGaze,0,1e-9,"graph speech source excludes generated gaze");
+        Check(PerformanceResourceSerializer.WriteAnimation(animation)==partitionBefore,"graph partition does not modify recording");
+        var liveOverride=new Dictionary<string,double>{{"ODYSSEY_layer_Eyes_eyeLookDownL",.6}};
+        var liveLayers=MetaHumanFaceMap.EvaluateGraphLayers(animation,1,null,rig,liveOverride);
+        Near(liveLayers["Speech"]["CTRL_expressions_eyeLookDownL"],.6,1e-9,"live slider remains in manual source");
+        double duplicate;liveLayers["Directions"].TryGetValue("CTRL_expressions_eyeLookDownL",out duplicate);
+        Near(duplicate,0,1e-9,"live override does not double apply generated direction");
         var right=MetaHumanFaceMap.EvaluatePreview(animation,4,null,rig);
         Near(right["CTRL_expressions_eyeLookRightL"],.25,1e-9,"snap reaches right gaze after neutral transition");
         Check(right["CTRL_expressions_browDownL"]>0&&right["CTRL_expressions_eyeSquintInnerL"]>0,"angry stare creates a restrained face pose");
@@ -1229,6 +1240,15 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
         report.Matches.Add(new DialogueAudioMatch{DialogueId="other",Character="SITH LORD",Text="Next line",Start=7,End=8});
         var animation=new FacialAnimation{Duration=8,FramesPerSecond=60};var warnings=LipSyncDirectionAuthoring.Apply(animation,lines,report,CancellationToken.None);
         Check(warnings.Count==0,"seconds-based A/B/C parsed from screenplay");
+        Check(animation.DirectionCues.Count==1,"generated pose retains a structured direction cue");
+        var cueRoundTrip=PerformanceResourceSerializer.ReadAnimation(PerformanceResourceSerializer.WriteAnimation(animation));
+        Near(cueRoundTrip.DirectionCues[0].Transition,.6,1e-12,"cue transition survives recording serialization");
+        Near(cueRoundTrip.DirectionCues[0].Hold,1.2,1e-12,"cue hold survives recording serialization");
+        Near(cueRoundTrip.DirectionCues[0].Release,.8,1e-12,"cue release survives recording serialization");
+        var cuePacket=MetaHumanFaceMap.CurrentDirectionCue(animation,1.3,null);
+        Check(cuePacket!=null&&(string)cuePacket["Character"]=="VITIATE","cue carries screenplay character");
+        Near(((Dictionary<string,double>)cuePacket["Pose"])["ODYSSEY_head_HeadDirection_Lookleft"],.3,1e-9,"cue exposes target head turn before envelope sampling");
+        Check(MetaHumanFaceMap.CurrentDirectionCue(animation,.5,null)==null,"future cue not applied early");
         string head="ODYSSEY_layer_HeadDirection_Lookleft";
         Near(animation.Evaluate(head,1),0,1e-9,"A starts at line time");Near(animation.Evaluate(head,1.3),.15,1e-9,"A half-duration uses smooth easing");Near(animation.Evaluate(head,1.6),.3,1e-9,"A reaches requested strength at exact duration");Near(animation.Evaluate(head,2.79),.3,1e-9,"B holds full strength");Near(animation.Evaluate(head,3.2),.15,1e-9,"C smoothly returns over its own duration");Near(animation.Evaluate(head,3.6),0,1e-9,"C ends at neutral instead of holding until line end");Near(animation.Evaluate(head,6),0,1e-9,"timed pose remains neutral afterward");
         for(int i=0;i<=160;++i){double t=i/20.0;Near(animation.Evaluate("ODYSSEY_layer_Eyes_eyeLookLeftL",t),animation.Evaluate("ODYSSEY_layer_Eyes_eyeLookLeftR",t),1e-9,"both-eye A/B/C timing stays synchronized");}

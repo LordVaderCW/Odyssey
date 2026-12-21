@@ -1,4 +1,4 @@
-#include "../UI/OdysseyUI.h"
+﻿#include "../UI/OdysseyUI.h"
 #include "AnimationGraphControl.h"
 using namespace System::ComponentModel;
 namespace OdysseyLipSync { namespace Controls {
@@ -43,7 +43,7 @@ namespace OdysseyLipSync { namespace Controls {
     void AnimationGraphControl::SetView(bool dope,bool overlay,String^ filter){master_=false;dope_->Checked=dope;overlay_->Checked=overlay;search_->Text=filter;Redraw();}
     AnimationGraphControl::~AnimationGraphControl(){closing_=true;samples_=nullptr;before_=nullptr;if(!sampler_->IsBusy)delete sampler_;sampleTimer_->Stop();delete sampleTimer_;session_->CurvesChanged-=gcnew EventHandler(this,&AnimationGraphControl::RefreshData);session_->Changed-=gcnew EventHandler(this,&AnimationGraphControl::RefreshData);session_->PlayheadChanged-=gcnew EventHandler(this,&AnimationGraphControl::RefreshPosition);delete plot_;delete menu_;}
     int AnimationGraphControl::PlotWidth(){return Math::Max(1,CanvasWidth()-200);}
-    void AnimationGraphControl::Redraw(){dirtyPlot_=true;++sampleVersion_;if(sampleTimer_!=nullptr&&!closing_)sampleTimer_->Start();Invalidate();}
+    void AnimationGraphControl::Redraw(){translatedSamples_=false;dirtyPlot_=true;++sampleVersion_;if(sampleTimer_!=nullptr&&!closing_)sampleTimer_->Start();Invalidate();}
     void AnimationGraphControl::ClearSelection(){group_->Clear();selected_=gcnew HashSet<int>();key_=-1;}
     void AnimationGraphControl::ActivateTrack(int index){curve_=index;if(!group_->ContainsKey(index))group_->Add(index,gcnew HashSet<int>());selected_=group_[index];key_=-1;for each(int i in selected_){key_=i;break;}}
     void AnimationGraphControl::SelectChannel(Object^,EventArgs^){if(listing_||channels_->SelectedIndex<0)return;master_=false;Commit();ClearSelection();ActivateTrack(channelIds_[channels_->SelectedIndex]);UpdateMode();Redraw();}
@@ -55,26 +55,26 @@ namespace OdysseyLipSync { namespace Controls {
     PointF AnimationGraphControl::TrackKeyPoint(int track,FacialKey^ key){PointF p=KeyPoint(key);if(dope_->Checked)p.Y=static_cast<float>(PlotTop()+12+(channelIds_->IndexOf(track)-channels_->TopIndex)*24);return p;}
     Application::CurveEditState^ AnimationGraphControl::BeginSelectionEdit(){auto indices=gcnew List<int>();for each(auto pair in group_)if(pair.Value->Count>0&&!session_->Animation->Curves[pair.Key]->Locked)indices->Add(pair.Key);return session_->BeginCurveEdit(indices->ToArray());}
     void AnimationGraphControl::CaptureOrigins(){groupOrigins_->Clear();for each(auto pair in group_)if(!session_->Animation->Curves[pair.Key]->Locked){auto times=gcnew Dictionary<int,Tuple<double,double>^>();for each(int i in pair.Value){auto k=session_->Animation->Curves[pair.Key]->Keys[i];times->Add(i,gcnew Tuple<double,double>(k->Time,k->Value));}groupOrigins_->Add(pair.Key,times);}}
-    void AnimationGraphControl::FitTimeline(Object^ sender,EventArgs^){auto button=dynamic_cast<ToolStripButton^>(sender);zoom_=button!=nullptr&&button->Tag!=nullptr?Math::Max(1.0,session_->Duration/8.0):1;vertical_=1;offset_=Math::Max(0.0,Math::Min(session_->Position,session_->Duration-session_->Duration/zoom_));Redraw();}
+    void AnimationGraphControl::FitTimeline(Object^ sender,EventArgs^){auto button=dynamic_cast<ToolStripButton^>(sender);zoom_=button!=nullptr&&button->Tag!=nullptr?Math::Max(1.0,session_->Duration/8.0):1;vertical_=1;valueOffset_=0;offset_=Math::Max(0.0,Math::Min(session_->Position,session_->Duration-session_->Duration/zoom_));Redraw();}
     void AnimationGraphControl::TrackSelected(Object^,TreeViewEventArgs^ e){if(listing_||e->Node->Tag==nullptr)return;int index=safe_cast<int>(e->Node->Tag);bool wasMaster=master_;master_=index<0;if(master_){ClearSelection();dope_->Checked=false;UpdateMode();Redraw();}else{channels_->SelectedIndex=channelIds_->IndexOf(index);if(wasMaster){ActivateTrack(index);UpdateMode();}Redraw();}}
     void AnimationGraphControl::TrackChecked(Object^,TreeViewEventArgs^ e){if(listing_)return;if(e->Node->Tag!=nullptr&&safe_cast<int>(e->Node->Tag)<0){listing_=true;e->Node->Checked=true;listing_=false;return;}auto indices=gcnew List<int>();if(e->Node->Tag!=nullptr)indices->Add(safe_cast<int>(e->Node->Tag));else for each(TreeNode^ child in e->Node->Nodes)if(child->Tag!=nullptr)indices->Add(safe_cast<int>(child->Tag));auto edit=session_->BeginCurveEdit(indices->ToArray());for each(int index in indices)session_->Animation->Curves[index]->Visible=e->Node->Checked;session_->CommitCurveEdit(edit);}
     void AnimationGraphControl::TrackAction(Object^ sender,EventArgs^){if(master_)return;if(CurrentCurve()==nullptr)return;String^ command=safe_cast<ToolStripItem^>(sender)->Text;auto indices=gcnew List<int>();if(command=="Toggle lock")indices->Add(curve_);else for(int i=0;i<session_->Animation->Curves->Count;++i)indices->Add(i);auto edit=session_->BeginCurveEdit(indices->ToArray());for each(int i in indices){auto curve=session_->Animation->Curves[i];if(command=="Toggle lock")curve->Locked=!curve->Locked;else curve->Visible=command=="Show all channels"||i==curve_;}session_->CommitCurveEdit(edit);}
-    void AnimationGraphControl::FitSelected(Object^,EventArgs^){if(master_){FitTimeline(nullptr,EventArgs::Empty);return;}auto c=CurrentCurve();if(c==nullptr)return;double start=session_->Duration,end=0,maxValue=.1;bool any=false;for each(auto pair in group_)for each(int i in pair.Value){auto k=session_->Animation->Curves[pair.Key]->Keys[i];start=Math::Min(start,k->Time);end=Math::Max(end,k->Time);maxValue=Math::Max(maxValue,k->Value);any=true;}if(!any)for each(auto k in c->Keys){start=Math::Min(start,k->Time);end=Math::Max(end,k->Time);maxValue=Math::Max(maxValue,k->Value);any=true;}if(!any)return;double span=Math::Max(.1,(end-start)*1.15);zoom_=Math::Max(1.0,Math::Min(256.0,session_->Duration/span));offset_=Math::Max(0.0,Math::Min(session_->Duration-session_->Duration/zoom_,start-span*.075));vertical_=Math::Min(8.0,.9/maxValue);follow_->Checked=false;Redraw();}
+    void AnimationGraphControl::FitSelected(Object^,EventArgs^){if(master_){FitTimeline(nullptr,EventArgs::Empty);return;}auto c=CurrentCurve();if(c==nullptr)return;double start=session_->Duration,end=0,maxValue=.1;bool any=false;for each(auto pair in group_)for each(int i in pair.Value){auto k=session_->Animation->Curves[pair.Key]->Keys[i];start=Math::Min(start,k->Time);end=Math::Max(end,k->Time);maxValue=Math::Max(maxValue,k->Value);any=true;}if(!any)for each(auto k in c->Keys){start=Math::Min(start,k->Time);end=Math::Max(end,k->Time);maxValue=Math::Max(maxValue,k->Value);any=true;}if(!any)return;double span=Math::Max(.1,(end-start)*1.15);zoom_=Math::Max(1.0,Math::Min(256.0,session_->Duration/span));offset_=Math::Max(0.0,Math::Min(session_->Duration-session_->Duration/zoom_,start-span*.075));vertical_=Math::Min(8.0,.9/maxValue);valueOffset_=0;follow_->Checked=false;Redraw();}
     void AnimationGraphControl::RefreshData(Object^,EventArgs^)
     {
         if(CurrentCurve()!=displayedCurve_)ClearSelection();dragging_=boxing_=false;Capture=false;auto a=session_->Animation;
-        if(a!=nullptr){curve_=Math::Max(0,Math::Min(curve_,a->Curves->Count-1));if(animationId_!=a->DialogueId){animationId_=a->DialogueId;zoom_=Math::Max(1.0,session_->Duration/8);offset_=0;}}
+        if(a!=nullptr){curve_=Math::Max(0,Math::Min(curve_,a->Curves->Count-1));if(animationId_!=a->DialogueId){animationId_=a->DialogueId;zoom_=Math::Max(1.0,session_->Duration/8);offset_=0;valueOffset_=0;}}
         ActivateTrack(curve_);FilterTracks(nullptr,EventArgs::Empty);displayedCurve_=CurrentCurve();UpdateMode();Redraw();
     }
 
     void AnimationGraphControl::RefreshPosition(Object^,EventArgs^)
     {
-        if(follow_->Checked&&!dragging_&&!boxing_&&!scrubbing_){double span=session_->Duration/zoom_;if(session_->Position<offset_||session_->Position>offset_+span*.9){double next=Math::Max(0.0,Math::Min(session_->Duration-span,session_->Position-span*.15));if(next!=offset_){offset_=next;Redraw();}}}Invalidate();if(Visible&&IsHandleCreated)Update();
+        if(follow_->Checked&&!dragging_&&!boxing_&&!scrubbing_&&!panning_){double span=session_->Duration/zoom_;if(session_->Position<offset_||session_->Position>offset_+span*.9){double next=Math::Max(0.0,Math::Min(session_->Duration-span,session_->Position-span*.15));if(next!=offset_){offset_=next;Redraw();}}}Invalidate();if(Visible&&IsHandleCreated)Update();
     }
     FacialCurve^ AnimationGraphControl::CurrentCurve(){return session_->Animation!=nullptr&&curve_>=0&&curve_<session_->Animation->Curves->Count?session_->Animation->Curves[curve_]:nullptr;}
     double AnimationGraphControl::TimeAt(int x){double t=Math::Max(0.0,Math::Min(session_->Duration,offset_+(x-195)*session_->Duration/(PlotWidth()*zoom_)));return timeSnap_->Checked?Math::Round(t*10)/10:snap_->Checked?Math::Round(t*session_->Project->FramesPerSecond)/session_->Project->FramesPerSecond:t;}
-    double AnimationGraphControl::ValueAt(int y){return Math::Max(0.0,Math::Min(1.0,(CanvasHeight()-25.0-y)/(Math::Max(1,CanvasHeight()-PlotTop()-25)*vertical_)));}
-    PointF AnimationGraphControl::KeyPoint(FacialKey^ key){return PointF(static_cast<float>(195+(key->Time-offset_)*PlotWidth()*zoom_/session_->Duration),static_cast<float>(CanvasHeight()-25-key->Value*Math::Max(1,CanvasHeight()-PlotTop()-25)*vertical_));}
+    double AnimationGraphControl::ValueAt(int y){return Math::Max(0.0,Math::Min(1.0,valueOffset_+(CanvasHeight()-25.0-y)/(Math::Max(1,CanvasHeight()-PlotTop()-25)*vertical_)));}
+    PointF AnimationGraphControl::KeyPoint(FacialKey^ key){return PointF(static_cast<float>(195+(key->Time-offset_)*PlotWidth()*zoom_/session_->Duration),static_cast<float>(CanvasHeight()-25-(key->Value-valueOffset_)*Math::Max(1,CanvasHeight()-PlotTop()-25)*vertical_));}
     PointF AnimationGraphControl::HandlePoint(int direction)
     {
         auto c=CurrentCurve();auto k=c->Keys[key_];double span=direction<0?(key_>0?k->Time-c->Keys[key_-1]->Time:0):(key_+1<c->Keys->Count?c->Keys[key_+1]->Time-k->Time:0);
@@ -103,7 +103,7 @@ namespace OdysseyLipSync { namespace Controls {
         float gh=static_cast<float>(Math::Max(1,CanvasHeight()-PlotTop()-25)*vertical_);double scale=PlotWidth()*zoom_/session_->Duration;
         for(int i=0;i<=32;++i){float x=195+i*PlotWidth()/32.0f;g->DrawLine(UI::OdysseyDrawing::Pen(UI::OdysseyThemeManager::Palette->Background),x,static_cast<float>(PlotTop()),x,static_cast<float>(CanvasHeight()-25));}
         for(int i=0;i<=8;++i){float x=195+i*PlotWidth()/8.0f;g->DrawLine(UI::OdysseyDrawing::Pen(UI::OdysseyThemeManager::Palette->Grid),x,static_cast<float>(PlotTop()),x,static_cast<float>(CanvasHeight()-25));g->DrawString((offset_+i*session_->Duration/zoom_/8).ToString("F2"),Font,UI::OdysseyDrawing::Brush(UI::OdysseyThemeManager::Palette->Muted),x,static_cast<float>(CanvasHeight()-22));}
-        if(!dope_->Checked)for(int i=0;i<=4;++i){float y=CanvasHeight()-25-i*.25f*gh;if(y>=PlotTop()){g->DrawLine(UI::OdysseyDrawing::Pen(UI::OdysseyThemeManager::Palette->Grid),195.0f,y,static_cast<float>(CanvasWidth()),y);g->DrawString((i*.25).ToString("F2"),Font,UI::OdysseyDrawing::Brush(UI::OdysseyThemeManager::Palette->Muted),196.0f,i==0?y-14:y);}}
+        if(!dope_->Checked)for(int i=0;i<=4;++i){float y=CanvasHeight()-25-static_cast<float>(i*.25-valueOffset_)*gh;if(y>=PlotTop()&&y<=CanvasHeight()-25){g->DrawLine(UI::OdysseyDrawing::Pen(UI::OdysseyThemeManager::Palette->Grid),195.0f,y,static_cast<float>(CanvasWidth()),y);g->DrawString((i*.25).ToString("F2"),Font,UI::OdysseyDrawing::Brush(UI::OdysseyThemeManager::Palette->Muted),196.0f,i==0?y-14:y);}}
         auto saved=g->Save();g->SetClip(Rectangle(195,PlotTop(),PlotWidth()+5,Math::Max(1,CanvasHeight()-PlotTop()-25)));
         if(dope_->Checked)
         {
@@ -111,7 +111,7 @@ namespace OdysseyLipSync { namespace Controls {
         }
         else
         {
-            if(samples_!=nullptr&&displayVersion_==sampleVersion_)for each(auto pair in samples_){if(!master_&&pair.Key==curve_&&pair.Value->Length>1){auto fill=gcnew array<PointF>(pair.Value->Length+2);Array::Copy(pair.Value,fill,pair.Value->Length);fill[fill->Length-2]=PointF(pair.Value[pair.Value->Length-1].X,static_cast<float>(CanvasHeight()-25));fill[fill->Length-1]=PointF(pair.Value[0].X,static_cast<float>(CanvasHeight()-25));g->FillPolygon(UI::OdysseyDrawing::Brush(Color::FromArgb(36,TrackColor(pair.Key))),fill);}auto pen=gcnew Pen(TrackColor(pair.Key),pair.Key==curve_?2.0f:1.0f);g->DrawLines(pen,pair.Value);delete pen;}
+            if(samples_!=nullptr&&(displayVersion_==sampleVersion_||translatedSamples_))for each(auto pair in samples_){if(!master_&&pair.Key==curve_&&pair.Value->Length>1){auto fill=gcnew array<PointF>(pair.Value->Length+2);Array::Copy(pair.Value,fill,pair.Value->Length);fill[fill->Length-2]=PointF(pair.Value[pair.Value->Length-1].X,static_cast<float>(CanvasHeight()-25+valueOffset_*gh));fill[fill->Length-1]=PointF(pair.Value[0].X,static_cast<float>(CanvasHeight()-25+valueOffset_*gh));g->FillPolygon(UI::OdysseyDrawing::Brush(Color::FromArgb(36,TrackColor(pair.Key))),fill);}auto pen=gcnew Pen(TrackColor(pair.Key),pair.Key==curve_?2.0f:1.0f);g->DrawLines(pen,pair.Value);delete pen;}
             if(!master_&&c->Visible){auto brush=gcnew SolidBrush(TrackColor(curve_));DrawTrackKeys(g,curve_,c,brush);delete brush;
                 if(key_>=0&&key_<c->Keys->Count&&(c->Keys[key_]->Interpolation==FacialInterpolation::Bezier||c->Keys[key_]->Interpolation==FacialInterpolation::Cubic))for(int dir=-1;dir<=1;dir+=2){PointF h=HandlePoint(dir),k=KeyPoint(c->Keys[key_]);g->DrawLine(UI::OdysseyDrawing::Pen(UI::OdysseyThemeManager::Palette->Warning),k,h);g->FillEllipse(UI::OdysseyDrawing::Brush(UI::OdysseyThemeManager::Palette->Warning),h.X-4,h.Y-4,8.0f,8.0f);}}
         }
@@ -131,7 +131,9 @@ namespace OdysseyLipSync { namespace Controls {
     void AnimationGraphControl::OnMouseDown(MouseEventArgs^ e)
     {
         Control::OnMouseDown(e);e=LogicalMouse(e);Focus();if(e->Button==System::Windows::Forms::MouseButtons::Middle&&(ModifierKeys&Keys::Control)==Keys::Control){FitTimeline(nullptr,EventArgs::Empty);return;}
-        if(e->X<195||e->Y<PlotTop())return;if(master_){if(e->Button==System::Windows::Forms::MouseButtons::Left){scrubbing_=true;Capture=true;session_->Seek(TimeAt(e->X));}return;}auto c=CurrentCurve();if(c==nullptr)return;
+        if(e->X<195||e->Y<PlotTop())return;
+        if(e->Button==System::Windows::Forms::MouseButtons::Middle){Commit();boxing_=false;panning_=true;panStart_=e->Location;panOffset_=offset_;panValueOffset_=valueOffset_;panTop_=channels_->TopIndex;follow_->Checked=false;Cursor=Cursors::SizeAll;Capture=true;return;}
+        if(panning_)return;if(master_){if(e->Button==System::Windows::Forms::MouseButtons::Left){scrubbing_=true;Capture=true;session_->Seek(TimeAt(e->X));}return;}auto c=CurrentCurve();if(c==nullptr)return;
         if(dope_->Checked){int index=DopeTrackAt(e->Y);if(index<0)return;ActivateTrack(index);c=CurrentCurve();listing_=true;channels_->SelectedIndex=channelIds_->IndexOf(index);listing_=false;}
         int hit=HitKey(e->Location);
         if(e->Button==System::Windows::Forms::MouseButtons::Right){if(hit>=0&&!selected_->Contains(hit)){selected_->Clear();selected_->Add(hit);key_=hit;}UpdateMode();Redraw();menu_->Show(this,Point(e->X*DeviceDpi/96,e->Y*DeviceDpi/96));return;}
@@ -151,13 +153,25 @@ namespace OdysseyLipSync { namespace Controls {
     }
     void AnimationGraphControl::OnMouseMove(MouseEventArgs^ e)
     {
-        Control::OnMouseMove(e);e=LogicalMouse(e);if(boxing_){box_=Rectangle(Math::Min(boxStart_.X,e->X),Math::Min(boxStart_.Y,e->Y),Math::Abs(e->X-boxStart_.X),Math::Abs(e->Y-boxStart_.Y));Invalidate();return;}if(scrubbing_){session_->Seek(TimeAt(e->X));return;}
+        Control::OnMouseMove(e);e=LogicalMouse(e);
+        if(panning_)
+        {
+            double oldOffset=offset_,oldValue=valueOffset_;
+            offset_=Math::Max(0.0,Math::Min(session_->Duration-session_->Duration/zoom_,panOffset_-(e->X-panStart_.X)*session_->Duration/(PlotWidth()*zoom_)));
+            if(dope_->Checked){if(channelIds_->Count>0)channels_->TopIndex=Math::Max(0,Math::Min(channelIds_->Count-1,panTop_-(e->Y-panStart_.Y)/24));}
+            else valueOffset_=panValueOffset_+(e->Y-panStart_.Y)/(Math::Max(1,CanvasHeight()-PlotTop()-25)*vertical_);
+            // Keep cached curves attached to the pointer while the new visible range samples in the worker.
+            bool translated=samples_!=nullptr&&(displayVersion_==sampleVersion_||translatedSamples_);
+            if(translated){float dx=static_cast<float>((oldOffset-offset_)*PlotWidth()*zoom_/session_->Duration),dy=static_cast<float>((valueOffset_-oldValue)*Math::Max(1,CanvasHeight()-PlotTop()-25)*vertical_);for each(auto pair in samples_)for(int i=0;i<pair.Value->Length;++i)pair.Value[i]=PointF(pair.Value[i].X+dx,pair.Value[i].Y+dy);}
+            Redraw();translatedSamples_=translated;return;
+        }
+        if(boxing_){box_=Rectangle(Math::Min(boxStart_.X,e->X),Math::Min(boxStart_.Y,e->Y),Math::Abs(e->X-boxStart_.X),Math::Abs(e->Y-boxStart_.Y));Invalidate();return;}if(scrubbing_){session_->Seek(TimeAt(e->X));return;}
         auto c=CurrentCurve();if(!dragging_||c==nullptr||c->Locked||key_<0)return;
         if(handle_!=0)
         {
             auto k=c->Keys[key_];double span=handle_<0?k->Time-c->Keys[key_-1]->Time:c->Keys[key_+1]->Time-k->Time;
             double raw=offset_+(e->X-195)*session_->Duration/(PlotWidth()*zoom_);double dt=handle_*Math::Max(span*.001,Math::Min(span,handle_*(raw-k->Time)));
-            double value=(CanvasHeight()-25.0-e->Y)/(Math::Max(1,CanvasHeight()-PlotTop()-25)*vertical_);double slope=(value-k->Value)/dt;
+            double value=valueOffset_+(CanvasHeight()-25.0-e->Y)/(Math::Max(1,CanvasHeight()-PlotTop()-25)*vertical_);double slope=(value-k->Value)/dt;
             if(handle_<0){k->InWeight=-dt/span;k->InTangent=slope;if(key_>0)c->Keys[key_-1]->Interpolation=FacialInterpolation::Bezier;}else{k->OutWeight=dt/span;k->OutTangent=slope;k->Interpolation=FacialInterpolation::Bezier;}
         }
         else
@@ -170,15 +184,15 @@ namespace OdysseyLipSync { namespace Controls {
     }
     void AnimationGraphControl::Commit()
     {
-        dragging_=false;scrubbing_=false;handle_=0;Capture=false;
+        dragging_=false;scrubbing_=false;panning_=false;Cursor=Cursors::Default;handle_=0;Capture=false;
         if(before_!=nullptr){auto selection=gcnew List<int>(selected_);int active=key_;auto before=before_;before_=nullptr;session_->CommitCurveEdit(before);auto c=CurrentCurve();if(c!=nullptr){for each(int i in selection)if(i<c->Keys->Count)selected_->Add(i);key_=active<c->Keys->Count?active:-1;}UpdateMode();Redraw();}
     }
     void AnimationGraphControl::OnMouseUp(MouseEventArgs^ e)
     {
-        Control::OnMouseUp(e);e=LogicalMouse(e);if(boxing_){auto c=CurrentCurve();if(c!=nullptr){auto indices=dope_->Checked?channelIds_:gcnew List<int>(gcnew array<int>{curve_});for each(int index in indices){auto curve=session_->Animation->Curves[index];if(!curve->Visible)continue;if(!group_->ContainsKey(index))group_->Add(index,gcnew HashSet<int>());for(int i=0;i<curve->Keys->Count;++i)if(box_.Contains(Point::Round(TrackKeyPoint(index,curve->Keys[i]))))group_[index]->Add(i);}ActivateTrack(curve_);}boxing_=false;UpdateMode();Redraw();}Commit();
+        Control::OnMouseUp(e);e=LogicalMouse(e);if(panning_){if(e->Button==System::Windows::Forms::MouseButtons::Middle)Commit();return;}if(boxing_){auto c=CurrentCurve();if(c!=nullptr){auto indices=dope_->Checked?channelIds_:gcnew List<int>(gcnew array<int>{curve_});for each(int index in indices){auto curve=session_->Animation->Curves[index];if(!curve->Visible)continue;if(!group_->ContainsKey(index))group_->Add(index,gcnew HashSet<int>());for(int i=0;i<curve->Keys->Count;++i)if(box_.Contains(Point::Round(TrackKeyPoint(index,curve->Keys[i]))))group_[index]->Add(i);}ActivateTrack(curve_);}boxing_=false;UpdateMode();Redraw();}Commit();
     }
 
-    void AnimationGraphControl::OnMouseCaptureChanged(EventArgs^ e){Control::OnMouseCaptureChanged(e);if(!Capture){boxing_=false;if(dragging_||scrubbing_)Commit();}}
+    void AnimationGraphControl::OnMouseCaptureChanged(EventArgs^ e){Control::OnMouseCaptureChanged(e);if(!Capture){boxing_=false;if(dragging_||scrubbing_||panning_)Commit();}}
     void AnimationGraphControl::OnMouseDoubleClick(MouseEventArgs^ e)
     {
         Control::OnMouseDoubleClick(e);if(master_)return;e=LogicalMouse(e);Commit();auto c=CurrentCurve();if(e->Button!=System::Windows::Forms::MouseButtons::Left||c==nullptr||c->Locked||e->Y<PlotTop()||e->X<195)return;
@@ -228,15 +242,15 @@ namespace OdysseyLipSync { namespace Controls {
     {
         sampleTimer_->Stop();if(closing_||sampler_->IsBusy||dope_->Checked||CurrentCurve()==nullptr||displayVersion_==sampleVersion_)return;
         auto snapshot=session_->CapturePreview()->Animation;auto curves=gcnew Dictionary<int,FacialCurve^>();for(int index=0;index<session_->Animation->Curves->Count;++index){auto c=session_->Animation->Curves[index];if(master_||(channelIds_->Contains(index)&&c->Visible&&(index==curve_||(overlay_->Checked&&!c->RigBaked))))curves->Add(index,snapshot->Curves[index]);}
-        UI::OdysseyUiDispatcher::StartWorker(sampler_,gcnew array<Object^>{sampleVersion_,curves,PlotWidth(),CanvasHeight(),offset_,zoom_,vertical_,session_->Duration,PlotTop()});
+        UI::OdysseyUiDispatcher::StartWorker(sampler_,gcnew array<Object^>{sampleVersion_,curves,PlotWidth(),CanvasHeight(),offset_,zoom_,vertical_,session_->Duration,PlotTop(),valueOffset_});
     }
     void AnimationGraphControl::Sample(Object^,DoWorkEventArgs^ e)
     {
         auto args=safe_cast<array<Object^>^>(e->Argument);auto curves=safe_cast<Dictionary<int,FacialCurve^>^>(args[1]);int width=safe_cast<int>(args[2]),height=safe_cast<int>(args[3]);double offset=safe_cast<double>(args[4]),zoom=safe_cast<double>(args[5]),vertical=safe_cast<double>(args[6]),duration=safe_cast<double>(args[7]);auto result=gcnew Dictionary<int,array<PointF>^>();
-        for each(auto pair in curves){auto points=gcnew array<PointF>(Math::Max(2,width));for(int x=0;x<points->Length;++x)points[x]=PointF(static_cast<float>(195+x),static_cast<float>(height-25-pair.Value->Evaluate(offset+x*duration/(width*zoom))*Math::Max(1,height-safe_cast<int>(args[8])-25)*vertical));result->Add(pair.Key,points);}e->Result=gcnew array<Object^>{args[0],result};
+        for each(auto pair in curves){auto points=gcnew array<PointF>(Math::Max(2,width));for(int x=0;x<points->Length;++x)points[x]=PointF(static_cast<float>(195+x),static_cast<float>(height-25-(pair.Value->Evaluate(offset+x*duration/(width*zoom))-safe_cast<double>(args[9]))*Math::Max(1,height-safe_cast<int>(args[8])-25)*vertical));result->Add(pair.Key,points);}e->Result=gcnew array<Object^>{args[0],result};
     }
     void AnimationGraphControl::Sampled(Object^,RunWorkerCompletedEventArgs^ e)
     {
-        if(closing_||IsDisposed){delete sampler_;return;}if(e->Error==nullptr){auto r=safe_cast<array<Object^>^>(e->Result);if(safe_cast<int>(r[0])==sampleVersion_){samples_=safe_cast<Dictionary<int,array<PointF>^>^>(r[1]);displayVersion_=sampleVersion_;dirtyPlot_=true;Invalidate();}}else{displayVersion_=sampleVersion_;}StartSampling(nullptr,EventArgs::Empty);
+        if(closing_||IsDisposed){delete sampler_;return;}if(e->Error==nullptr){auto r=safe_cast<array<Object^>^>(e->Result);if(safe_cast<int>(r[0])==sampleVersion_){samples_=safe_cast<Dictionary<int,array<PointF>^>^>(r[1]);displayVersion_=sampleVersion_;translatedSamples_=false;dirtyPlot_=true;Invalidate();}}else{displayVersion_=sampleVersion_;}StartSampling(nullptr,EventArgs::Empty);
     }
 }}

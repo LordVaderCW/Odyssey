@@ -7,21 +7,24 @@
 
 const TCHAR* SOdysseyToolboxWorkspace::Label(int32 Index)
 {
-    static const TCHAR* Names[]={TEXT("Character Design"),TEXT("Lighting & Camera Control"),TEXT("Animation Suite"),TEXT("Expression Control")};
+    static const TCHAR* Names[]={TEXT("Character Design"),TEXT("Lighting & Camera Control"),TEXT("Animation Suite"),TEXT("Expression Control"),TEXT("Shaded Viewport"),TEXT("Inspection Viewport")};
     return Index>=0&&Index<Count?Names[Index]:TEXT("Toolbox");
 }
 FName SOdysseyToolboxWorkspace::TabId(int32 Index)
 {
-    static const FName Names[]={TEXT("OdysseyDNA.CharacterDesign"),TEXT("OdysseyDNA.LightingCamera"),TEXT("OdysseyDNA.Animation"),TEXT("OdysseyDNA.Expression")};
+    static const FName Names[]={TEXT("OdysseyDNA.CharacterDesign"),TEXT("OdysseyDNA.LightingCamera"),TEXT("OdysseyDNA.Animation"),TEXT("OdysseyDNA.Expression"),TEXT("OdysseyDNA.ShadedViewport"),TEXT("OdysseyDNA.InspectionViewport")};
     return Index>=0&&Index<Count?Names[Index]:NAME_None;
 }
 TSharedRef<FTabManager::FLayout> SOdysseyToolboxWorkspace::DefaultLayout()
 {
-    return FTabManager::NewLayout(TEXT("OdysseyDNA_Toolboxes_v1"))->AddArea(
-        FTabManager::NewPrimaryArea()->Split(FTabManager::NewStack()->SetHideTabWell(false)
+    return FTabManager::NewLayout(TEXT("OdysseyDNA_Workspace_v2"))->AddArea(
+        FTabManager::NewPrimaryArea()->SetOrientation(Orient_Horizontal)
+        ->Split(FTabManager::NewStack()->SetSizeCoefficient(.24f)->SetHideTabWell(false)
             ->AddTab(TabId(Character),ETabState::ClosedTab)->AddTab(TabId(Lighting),ETabState::ClosedTab)
             ->AddTab(TabId(Animation),ETabState::OpenedTab)->AddTab(TabId(Expression),ETabState::ClosedTab)
-            ->SetForegroundTab(TabId(Animation))));
+            ->SetForegroundTab(TabId(Animation)))
+        ->Split(FTabManager::NewStack()->SetSizeCoefficient(.38f)->SetHideTabWell(false)->AddTab(TabId(Shaded),ETabState::OpenedTab))
+        ->Split(FTabManager::NewStack()->SetSizeCoefficient(.38f)->SetHideTabWell(false)->AddTab(TabId(Inspection),ETabState::OpenedTab)));
 }
 void SOdysseyToolboxWorkspace::Construct(const FArguments&,TSharedRef<SDockTab> Owner,const TArray<TSharedRef<SWidget>>& Bodies,const FString& LayoutConfig)
 {
@@ -36,7 +39,8 @@ void SOdysseyToolboxWorkspace::Construct(const FArguments&,TSharedRef<SDockTab> 
     Manager->SetOnPersistLayout(FTabManager::FOnPersistLayout::CreateLambda([Path=Config](const TSharedRef<FTabManager::FLayout>& Layout)
     {if(!Path.IsEmpty())FLayoutSaveRestore::SaveToConfig(Path,Layout);}));
     const auto Layout=Config.IsEmpty()?DefaultLayout():FLayoutSaveRestore::LoadFromConfig(Config,DefaultLayout());
-    ChildSlot[Manager->RestoreFrom(Layout,Owner->GetParentWindow()).ToSharedRef()];
+    auto Restored=Manager->RestoreFrom(Layout,Owner->GetParentWindow());
+    ChildSlot[Restored.IsValid()?Restored.ToSharedRef():SNullWidget::NullWidget];
 }
 SOdysseyToolboxWorkspace::~SOdysseyToolboxWorkspace()
 {
@@ -87,7 +91,8 @@ void SOdysseyToolboxWorkspace::ResetLayout()
         Manager->RegisterTabSpawner(TabId(I),FOnSpawnTab::CreateSP(this,&SOdysseyToolboxWorkspace::Spawn,I))
             .SetDisplayName(FText::FromString(Label(I))).SetTooltipText(FText::FromString(TEXT("Drag this tab to float or dock its toolbox.")));
     }
-    auto Owner=OwnerTab.Pin();ChildSlot[Manager->RestoreFrom(DefaultLayout(),Owner?Owner->GetParentWindow():nullptr).ToSharedRef()];
+    auto Owner=OwnerTab.Pin();auto Restored=Manager->RestoreFrom(DefaultLayout(),Owner?Owner->GetParentWindow():nullptr);
+    ChildSlot[Restored.IsValid()?Restored.ToSharedRef():SNullWidget::NullWidget];
     Manager->SetOnPersistLayout(FTabManager::FOnPersistLayout::CreateLambda([Path=Config](const TSharedRef<FTabManager::FLayout>& Layout)
     {if(!Path.IsEmpty())FLayoutSaveRestore::SaveToConfig(Path,Layout);}));
     Manager->SavePersistentLayout();

@@ -147,6 +147,7 @@ namespace OdysseyLipSync { namespace Unreal {
         packet["Format"]="odyssey.face-frame";packet["Version"]=1;packet["Session"]=id_;
         packet["Sequence"]=++sequence_;packet["Seconds"]=session->Position;packet["Active"]=true;
         packet["ShowSubtitles"]=session->ShowSubtitles;packet["SubtitleRevision"]=session->SubtitleRevision;
+        packet["Character"]=session->Matches==nullptr?"":session->Matches->SelectedCharacter;
         String^ subtitle=session->Subtitle;packet["Subtitle"]=subtitle->Length>8192?subtitle->Substring(0,8189)+"...":subtitle;
         bool live=session->LayerPreview!=nullptr||session->UpperFacePreview!=nullptr;packet["LivePreview"]=live;
         // Direct manipulation needs only the current pose, never two extra speech samples.
@@ -157,7 +158,10 @@ namespace OdysseyLipSync { namespace Unreal {
     }
     void FacePreviewBridge::Write(Object^,DoWorkEventArgs^ e)
     {
-        auto work=safe_cast<array<Object^>^>(e->Argument);String^ endpoint=safe_cast<String^>(work[0]);auto packet=safe_cast<Dictionary<String^,Object^>^>(work[1]);auto sample=safe_cast<Application::PreviewSample^>(work[3]);packet["Curves"]=sample->Evaluate();Object^ transition;if(packet->TryGetValue("Transition",transition))SampleTransition(sample,safe_cast<Dictionary<String^,Object^>^>(transition));auto encoder=gcnew JavaScriptSerializer();encoder->MaxJsonLength=65536;encoder->RecursionLimit=8;
+        auto work=safe_cast<array<Object^>^>(e->Argument);String^ endpoint=safe_cast<String^>(work[0]);auto packet=safe_cast<Dictionary<String^,Object^>^>(work[1]);auto sample=safe_cast<Application::PreviewSample^>(work[3]);packet["Curves"]=sample->Evaluate();
+        packet["Layers"]=MetaHumanFaceMap::EvaluateGraphLayers(sample->Animation,sample->Seconds,sample->Upper,sample->Rig,sample->Layers);
+        auto cue=MetaHumanFaceMap::CurrentDirectionCue(sample->Animation,sample->Seconds,sample->Layers);if(cue!=nullptr)packet["DirectionCue"]=cue;
+        Object^ transition;if(packet->TryGetValue("Transition",transition))SampleTransition(sample,safe_cast<Dictionary<String^,Object^>^>(transition));auto encoder=gcnew JavaScriptSerializer();encoder->MaxJsonLength=262144;encoder->RecursionLimit=8;
         auto result=gcnew Dictionary<String^,Object^>();
         result["Path"]=endpoint;result["Sequence"]=-1.0;result["Ready"]=false;result["Acknowledged"]=DateTime::MinValue;e->Result=result;
         String^ temporary=endpoint+".tmp";

@@ -77,6 +77,21 @@ bool FOdysseyFaceFrameTest::RunTest(const FString&)
     FOdysseyFaceFrame Frame;
     TestTrue(TEXT("Typed frame"),FOdysseyFaceFrame::Parse(Json,Frame));
     TestEqual(TEXT("Double seconds"),Frame.Seconds,2.25);
+    const FString Layered=Json.Replace(TEXT("\"Active\":true"),TEXT("\"Active\":true,\"Character\":\"VITIATE\",\"Layers\":{\"Speech\":{\"CTRL_expressions_jawOpen\":0.7},\"Directions\":{\"CTRL_expressions_eyeLookDownL\":0.4}}"));
+    TestTrue(TEXT("Separate graph source layers accepted"),FOdysseyFaceFrame::Parse(Layered,Frame));
+    TestTrue(TEXT("Layer availability explicit"),Frame.HasLayers);TestEqual(TEXT("Character routing metadata"),Frame.Character,FString(TEXT("VITIATE")));
+    TestEqual(TEXT("Generated direction strength retained"),Frame.Directions.FindRef(TEXT("CTRL_expressions_eyeLookDownL")),.4f);
+    TestFalse(TEXT("Invalid direction layer rejected atomically"),FOdysseyFaceFrame::Parse(Layered.Replace(TEXT(":0.4"),TEXT(":4.0")),Frame));
+    TestEqual(TEXT("Rejected layer preserves prior data"),Frame.Directions.FindRef(TEXT("CTRL_expressions_eyeLookDownL")),.4f);
+    const FString Cue=Layered.Replace(TEXT("\"Active\":true"),TEXT("\"Active\":true,\"DirectionCue\":{\"Character\":\"VITIATE\",\"DialogueId\":\"line-1\",\"Start\":1,\"A\":0.8,\"B\":2,\"C\":1.2,\"Controls\":{\"eye\":\"EYES EYE LOOK BOTH DOWN\"},\"From\":{},\"Pose\":{\"CTRL_expressions_eyeLookDownL\":0.6}}"));
+    TestTrue(TEXT("Original direction cue accepted"),FOdysseyFaceFrame::Parse(Cue,Frame));
+    TestTrue(TEXT("Direction cue availability explicit"),Frame.DirectionCue.Valid);
+    TestEqual(TEXT("Transition seconds retained"),Frame.DirectionCue.Transition,.8);
+    TestEqual(TEXT("Unenveloped direction target retained"),Frame.DirectionCue.Pose.Curves.FindRef(TEXT("CTRL_expressions_eyeLookDownL")),.6f);
+    TestFalse(TEXT("Negative cue duration rejected"),FOdysseyFaceFrame::Parse(Cue.Replace(TEXT("\"A\":0.8"),TEXT("\"A\":-1")),Frame));
+    TestEqual(TEXT("Rejected cue preserves prior snapshot"),Frame.DirectionCue.Transition,.8);
+    TestTrue(TEXT("Legacy frame still accepted"),FOdysseyFaceFrame::Parse(Json,Frame));TestFalse(TEXT("Legacy frame clears stale layers"),Frame.HasLayers);TestTrue(TEXT("Legacy frame clears stale directions"),Frame.Directions.IsEmpty());
+    TestFalse(TEXT("Legacy frame clears stale cue"),Frame.DirectionCue.Valid);
     const FString SubtitleState=Json.Replace(TEXT("\"Active\":true"),TEXT("\"Active\":true,\"ShowSubtitles\":false,\"SubtitleRevision\":123456"));
     TestTrue(TEXT("Subtitle state accepted"),FOdysseyFaceFrame::Parse(SubtitleState,Frame));
     TestTrue(TEXT("Subtitle state is explicit"),Frame.HasSubtitleState);TestFalse(TEXT("Subtitle visibility off"),Frame.ShowSubtitles);TestEqual(TEXT("Subtitle revision retained"),Frame.SubtitleRevision,123456.);
@@ -94,7 +109,7 @@ bool FOdysseyFaceFrameTest::RunTest(const FString&)
     TestFalse(TEXT("Out-of-range control"),FOdysseyFaceFrame::Parse(Json.Replace(TEXT(":0.7"),TEXT(":1.7")),Frame));
     TestFalse(TEXT("Negative time"),FOdysseyFaceFrame::Parse(Json.Replace(TEXT(":2.25"),TEXT(":-2.25")),Frame));
     TestFalse(TEXT("Invalid session"),FOdysseyFaceFrame::Parse(Json.Replace(TEXT("123456781234123412341234567890ab"),TEXT("bad")),Frame));
-    TestFalse(TEXT("Unbounded input"),FOdysseyFaceFrame::Parse(FString::ChrN(65537,TCHAR('x')),Frame));
+    TestFalse(TEXT("Unbounded input"),FOdysseyFaceFrame::Parse(FString::ChrN(262145,TCHAR('x')),Frame));
     TestEqual(TEXT("Invalid frames preserve previous snapshot"),Frame.Seconds,2.25);
     return true;
 }

@@ -2,6 +2,12 @@
 
 ## LipSync
 
+In the Curve Editor, hold the middle mouse button and drag to pan time and values.
+Horizontal movement stays within the recording range (zoom in to move through
+time); vertical movement shifts the value view. The Dope Sheet pans time and
+scrolls track rows. Panning turns Follow off without changing the playhead,
+selection or animation. **Ctrl + middle click** or **Fit** restores the view.
+
 AutoKey sits immediately after Cancel in the playback controls. Green means off;
 red means armed. Enable the desired facial controls, turn on AutoKey, move the
 playhead, and adjust a slider. Each completed drag or keyboard adjustment writes

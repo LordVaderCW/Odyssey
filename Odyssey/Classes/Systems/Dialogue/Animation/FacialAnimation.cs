@@ -199,11 +199,43 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
         }
     }
 
+    /// <summary>Original generated direction pose and its effective A/B/C timing, before curve sampling.</summary>
+    public sealed class FacialDirectionCue
+    {
+        /// <summary>Initializes bounded empty cue metadata.</summary>
+        public FacialDirectionCue(){Character=DialogueId="";From=new Dictionary<string,double>();Pose=new Dictionary<string,double>();}
+        /// <summary>Screenplay character.</summary>
+        public string Character {get;set;}
+        /// <summary>Matched screenplay line ID.</summary>
+        public string DialogueId {get;set;}
+        /// <summary>Recording-relative start in seconds.</summary>
+        public double Start {get;set;}
+        /// <summary>Move into pose, seconds.</summary>
+        public double Transition {get;set;}
+        /// <summary>Hold at pose, seconds.</summary>
+        public double Hold {get;set;}
+        /// <summary>Return to neutral, seconds.</summary>
+        public double Release {get;set;}
+        /// <summary>Initial signed values keyed by Facial Expression Control identifier.</summary>
+        public Dictionary<string,double> From {get;set;}
+        /// <summary>Target signed values keyed by Facial Expression Control identifier.</summary>
+        public Dictionary<string,double> Pose {get;set;}
+        /// <summary>Independent snapshot for workers and baking.</summary>
+        public FacialDirectionCue Copy(){return new FacialDirectionCue{Character=Character,DialogueId=DialogueId,Start=Start,Transition=Transition,Hold=Hold,Release=Release,From=new Dictionary<string,double>(From),Pose=new Dictionary<string,double>(Pose)};}
+        /// <summary>Checks bounded finite cue metadata.</summary>
+        public void Validate(double duration)
+        {
+            if(Character==null||Character.Length>256||DialogueId==null||DialogueId.Length>128||From==null||Pose==null||From.Count>256||Pose.Count>256)throw new FormatException("Invalid direction cue.");
+            foreach(double v in new[]{Start,Transition,Hold,Release})if(double.IsNaN(v)||double.IsInfinity(v)||v<0)throw new FormatException("Invalid direction cue timing.");
+            if(Transition>60||Hold>60||Release>60||Start+Transition+Hold+Release>duration+1e-6)throw new FormatException("Direction cue exceeds recording.");
+            foreach(var values in new[]{From,Pose})foreach(var p in values)if(string.IsNullOrEmpty(p.Key)||p.Key.Length>128||double.IsNaN(p.Value)||double.IsInfinity(p.Value)||p.Value< -1||p.Value>1)throw new FormatException("Invalid direction cue control.");
+        }
+    }
     /// <summary>Engine-independent version-one facial animation resource.</summary>
     public sealed class FacialAnimation
     {
         /// <summary>Initializes a 60 FPS lip-sync resource.</summary>
-        public FacialAnimation() { GenerationSettings=new CurveGenerationSettings(); GenerationInterpolation=FacialInterpolation.Linear; Format = "olip"; Version = 1; DialogueId = ""; FramesPerSecond = 60; Curves = new List<FacialCurve>(); }
+        public FacialAnimation() { DirectionCues=new List<FacialDirectionCue>(); GenerationSettings=new CurveGenerationSettings(); GenerationInterpolation=FacialInterpolation.Linear; Format = "olip"; Version = 1; DialogueId = ""; FramesPerSecond = 60; Curves = new List<FacialCurve>(); }
         /// <summary>olip or ofac discriminator.</summary>
         public string Format { get; set; }
         /// <summary>Schema version.</summary>
@@ -224,6 +256,8 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
         public CurveGenerationSettings GenerationSettings { get; set; }
         /// <summary>Independent facial channels.</summary>
         public List<FacialCurve> Curves { get; set; }
+        /// <summary>Optional original generated direction cues; empty for legacy recordings.</summary>
+        public List<FacialDirectionCue> DirectionCues {get;set;}
         /// <summary>Returns a channel value, or neutral when absent.</summary>
         public double Evaluate(string channel, double seconds) { foreach (var curve in Curves) if (curve.Channel == channel) return curve.Evaluate(seconds); return 0; }
         /// <summary>Checks envelope, channel uniqueness, key ordering, finite ranges and interpolation.</summary>
@@ -232,6 +266,8 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
             Guid id;
             if ((Format != "olip" && Format != "ofac") || Version != 1 || DialogueId == null || (DialogueId.Length != 0 && !Guid.TryParse(DialogueId, out id)) || !Finite(Duration) || Duration < 0 || Duration > 86400 || Curves == null || Curves.Count > 256 || Array.IndexOf(new[] {24,25,30,48,50,60,120}, FramesPerSecond) < 0) throw new FormatException("Invalid facial animation envelope.");
             if(GenerationSettings==null)throw new FormatException("Missing generation settings."); GenerationSettings.Validate();
+            if(DirectionCues==null||DirectionCues.Count>10000)throw new FormatException("Invalid direction cue collection.");
+            foreach(var cue in DirectionCues){if(cue==null)throw new FormatException("Missing direction cue.");cue.Validate(Duration);}
             if (!Enum.IsDefined(typeof(FacialInterpolation),GenerationInterpolation) || ArticulationVersion < 0 || !Finite(AnticipationSeconds) || AnticipationSeconds < 0 || AnticipationSeconds > .2) throw new FormatException("Invalid articulation settings.");
             var channels = new HashSet<string>(StringComparer.Ordinal); long count = 0;
             foreach (var curve in Curves)
@@ -338,6 +374,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
             }
             if (previous != null) foreach (var curve in previous.Curves)
                 if (Array.IndexOf(channels, curve.Channel) < 0 && (!curve.RigBaked || curve.Manual || curve.Locked)) { result.Curves.Add(Copy(curve)); result.Duration = Math.Max(result.Duration, previous.Duration); }
+            if(previous!=null)foreach(var cue in previous.DirectionCues)if(cue.Start+cue.Transition+cue.Hold+cue.Release<=result.Duration+1e-6)result.DirectionCues.Add(cue.Copy());
             result.Validate(); return result;
         }
         /// <summary>Generates source curves using the selected interpolation before rig baking; manual and locked tracks survive.</summary>

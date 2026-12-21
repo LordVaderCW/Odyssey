@@ -32,7 +32,7 @@ namespace OdysseyLipSync { namespace Application {
     static PreviewSample^ CopyPreview(Odyssey::Classes::Systems::Dialogue::Animation::FacialAnimation^ animation,Odyssey::Classes::Systems::Dialogue::Characters::FacialRigProfile^ rig)
     {
         auto next=gcnew PreviewSample();
-        if(animation!=nullptr){next->Animation=gcnew FacialAnimation();next->Animation->Duration=animation->Duration;next->Animation->FramesPerSecond=animation->FramesPerSecond;for each(auto curve in animation->Curves)next->Animation->Curves->Add(FacialAnimationGenerator::Copy(curve));}
+        if(animation!=nullptr){next->Animation=gcnew FacialAnimation();next->Animation->Duration=animation->Duration;next->Animation->FramesPerSecond=animation->FramesPerSecond;for each(auto curve in animation->Curves)next->Animation->Curves->Add(FacialAnimationGenerator::Copy(curve));for each(auto cue in animation->DirectionCues)next->Animation->DirectionCues->Add(cue->Copy());}
         if(rig!=nullptr){using namespace Odyssey::Classes::Systems::Dialogue::Characters;next->Rig=gcnew FacialRigProfile();for each(auto b in rig->Bindings){auto copy=gcnew FacialRigBinding();copy->Source=b->Source;copy->Target=b->Target;copy->Scale=b->Scale;copy->Offset=b->Offset;copy->Invert=b->Invert;copy->Minimum=b->Minimum;copy->Maximum=b->Maximum;next->Rig->Bindings->Add(copy);}}
         return next;
     }

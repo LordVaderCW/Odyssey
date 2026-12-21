@@ -233,6 +233,8 @@ and [process pipes](https://dev.epicgames.com/documentation/unreal-engine/API/Ru
 
 ### Animation Suite and incoming expression tuning
 
+**Animation Suite > Animation graph** creates and opens native Unreal Animation Blueprints with OdysseyDNA source, region-mask, strength, response-curve, clamp, blend, A/B/C timing, gaze, head/neck and character-filter nodes. The default graph preserves the existing performance. Graph selection and scene parameter overrides are stored with expression profiles. Record animation captures the evaluated output; Bake selected recording samples a saved take through the graph at 30 fps. See [Animation Blueprints](Documentation/AnimationBlueprints.md) for sources, masks, deterministic timing, runtime integration and current limits.
+
 The preview toolbar has four dedicated icon buttons for **Character Design**, **Lighting & Camera Control**, **Animation Suite**, and **Expression Control**. Each button opens or focuses its own native dockable tab. Drag a tab to float it or dock it alongside another toolbox; close it with its tab close button and reopen it from the toolbar. Animation Suite opens by default in a fresh layout. Toolbox layouts are saved in the editor layout configuration, and changing character keeps the existing tabs and docking positions while replacing their controls.
 
 **LOD Manager** is inside Lighting & Camera Control. Animation Suite keeps its shared audition controls at the bottom, below all animation groups. The separate Animation Suite workspace provides room for future animation authoring tools.
@@ -267,3 +269,12 @@ Shared audition controls (head motion, speech protection, timeline following and
 Recorded-animation playback supplies the base face and head motion. Selected poses, expression loops and regional loops blend over that base with their existing weights and speech protection. Head motion weight crossfades the head loop over recorded head tracks. Follow speech playback time follows the active recording during playback, including pause and seek; otherwise loops keep their independent clock. Stop restores desktop speech with the selected layers intact.
 
 New recordings retain the selected character's reference pose for native head/neck retargeting. Playback reads the animation's authored reference pose, preventing offsets caused by differences between a MetaHuman mesh and its shared skeleton.
+
+Both **Shaded Viewport** and **Inspection Viewport** are native dockable tabs in
+the same workspace as the four toolboxes. Drag their tab headers to rearrange or
+float them. Their toolbar icons reopen or focus them; the split-layout icon resets
+the workspace to Animation Suite with both viewports side by side. Hide toolboxes
+leaves the viewports available. Layouts persist, and changing character replaces
+the viewport content without resetting its docking position. This expanded
+workspace uses a new layout version, so its first launch starts with the default
+arrangement.

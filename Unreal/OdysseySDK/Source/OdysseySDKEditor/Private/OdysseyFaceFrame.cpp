@@ -18,7 +18,7 @@ namespace
 }
 bool FOdysseyFaceFrame::Parse(const FString& Json,FOdysseyFaceFrame& Out)
 {
-    if(Json.Len()>65536)return false;
+    if(Json.Len()>262144)return false;
     TSharedPtr<FJsonObject> Root;
     if(!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json),Root) || !Root.IsValid())return false;
     FOdysseyFaceFrame Frame;FString Format;double Version=0;FGuid Id;
@@ -30,6 +30,23 @@ bool FOdysseyFaceFrame::Parse(const FString& Json,FOdysseyFaceFrame& Out)
         !Root->TryGetBoolField(TEXT("Active"),Frame.Active) || !Root->TryGetObjectField(TEXT("Curves"),Values) || (*Values)->Values.Num()>512)return false;
     if(Root->HasField(TEXT("Subtitle")) && (!Root->HasTypedField<EJson::String>(TEXT("Subtitle")) || !Root->TryGetStringField(TEXT("Subtitle"),Frame.Subtitle) || Frame.Subtitle.Len()>8192))return false;
     if(!ReadCurves(*Values,Frame.Curves))return false;
+    if(Root->HasField(TEXT("Character"))&&(!Root->TryGetStringField(TEXT("Character"),Frame.Character)||Frame.Character.Len()>256))return false;
+    if(Root->HasField(TEXT("Layers")))
+    {
+        const TSharedPtr<FJsonObject>* Layers=nullptr;const TSharedPtr<FJsonObject>* Speech=nullptr;const TSharedPtr<FJsonObject>* Directions=nullptr;
+        if(!Root->TryGetObjectField(TEXT("Layers"),Layers)||!(*Layers)->TryGetObjectField(TEXT("Speech"),Speech)||!(*Layers)->TryGetObjectField(TEXT("Directions"),Directions)||!ReadCurves(*Speech,Frame.Speech)||!ReadCurves(*Directions,Frame.Directions))return false;
+        Frame.HasLayers=true;
+    }
+    if(Root->HasField(TEXT("DirectionCue")))
+    {
+        const TSharedPtr<FJsonObject>* Cue=nullptr;const TSharedPtr<FJsonObject>* From=nullptr;const TSharedPtr<FJsonObject>* Pose=nullptr;const TSharedPtr<FJsonObject>* Controls=nullptr;auto& C=Frame.DirectionCue;
+        if(!Root->TryGetObjectField(TEXT("DirectionCue"),Cue)||!(*Cue)->TryGetStringField(TEXT("Character"),C.Character)||C.Character.Len()>256||!(*Cue)->TryGetStringField(TEXT("DialogueId"),C.DialogueId)||C.DialogueId.Len()>128||!(*Cue)->TryGetNumberField(TEXT("Start"),C.Start)||!(*Cue)->TryGetNumberField(TEXT("A"),C.Transition)||!(*Cue)->TryGetNumberField(TEXT("B"),C.Hold)||!(*Cue)->TryGetNumberField(TEXT("C"),C.Release)||!(*Cue)->TryGetObjectField(TEXT("From"),From)||!(*Cue)->TryGetObjectField(TEXT("Pose"),Pose)||!(*Cue)->TryGetObjectField(TEXT("Controls"),Controls)||(*Controls)->Values.Num()>256)return false;
+        if(!FMath::IsFinite(C.Start)||C.Start<0||C.Start>86400)return false;
+        for(double V:{C.Transition,C.Hold,C.Release})if(!FMath::IsFinite(V)||V<0||V>60)return false;
+        if(!ReadCurves(*From,C.From.Curves)||!ReadCurves(*Pose,C.Pose.Curves))return false;
+        for(const auto& Pair:(*Controls)->Values){FString Label;if(Pair.Key.Len()>128||!Pair.Value->TryGetString(Label)||Label.Len()>256)return false;C.Controls.Add(FName(*Pair.Key),Label);}
+        C.Valid=true;
+    }
     if(Root->HasField(TEXT("LivePreview"))&&(!Root->HasTypedField<EJson::Boolean>(TEXT("LivePreview"))||!Root->TryGetBoolField(TEXT("LivePreview"),Frame.LivePreview)))return false;
     if(Root->HasField(TEXT("Transition")))
     {

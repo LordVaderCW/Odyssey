@@ -73,7 +73,10 @@ namespace OdysseyLipSync { namespace Controls {
         System::Windows::Forms::ContextMenuStrip^ menu_;
         HashSet<int>^ selected_;
         Dictionary<int,Tuple<double,double>^>^ origins_;
-        bool listing_,dragging_,boxing_,scrubbing_,updating_;
+        bool listing_,dragging_,boxing_,scrubbing_,updating_,panning_,translatedSamples_;
+        Point panStart_;
+        double panOffset_,panValueOffset_,valueOffset_;
+        int panTop_;
         String^ animationId_;
         String^ trackSignature_;
         Application::CurveEditState^ before_;

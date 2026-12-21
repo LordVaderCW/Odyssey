@@ -33,6 +33,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Characters
             if (source == null) throw new ArgumentNullException("source"); source.Validate();
             if (calibration != null) calibration.Validate();
             var result = new FacialAnimation { Format = "ofac", DialogueId = source.DialogueId, Duration = source.Duration, FramesPerSecond = source.FramesPerSecond };
+            foreach(var cue in source.DirectionCues)result.DirectionCues.Add(cue.Copy());
             var channels = new Dictionary<string, FacialCurve>(StringComparer.Ordinal);
             int frames = (int)Math.Ceiling(source.Duration * source.FramesPerSecond);
             if (frames > 2000000) throw new ArgumentException("Animation exceeds the baking frame limit.");
@@ -76,6 +77,44 @@ namespace Odyssey.Classes.Systems.Dialogue.Characters
         /// <summary>Samples the preview profile, upper-face audition and optional character calibration into named FDS controls. A native RigLogic host performs deformation.</summary>
         public static Dictionary<string, double> EvaluatePreview(FacialAnimation animation, double seconds, IDictionary<string, double> audition, FacialRigProfile calibration)
         {return EvaluatePreview(animation,seconds,audition,calibration,null);}
+
+        /// <summary>Samples independent speech/manual and generated-direction sources for OdysseyDNA graphs. Existing combined preview remains authoritative for legacy playback.</summary>
+        public static Dictionary<string,Dictionary<string,double>> EvaluateGraphLayers(FacialAnimation animation,double seconds,IDictionary<string,double> audition,FacialRigProfile calibration,IDictionary<string,double> preview)
+        {
+            var result=new Dictionary<string,Dictionary<string,double>>();
+            result["Speech"]=EvaluatePreview(Expressions.LipSyncDirectionAuthoring.Partition(animation,false,preview),seconds,audition,calibration,preview);
+            var directions=Expressions.LipSyncDirectionAuthoring.Partition(animation,true,preview);
+            result["Directions"]=new Dictionary<string,double>();
+            if(Expressions.LipSyncDirectionAuthoring.Enabled(animation)) Expressions.FacialLayerAuthoring.Apply(directions,seconds,result["Directions"],null);
+            return result;
+        }
+        /// <summary>Returns the most recently started structured direction cue. Legacy recordings remain available through sampled direction curves.</summary>
+        public static Dictionary<string,object> CurrentDirectionCue(FacialAnimation animation,double seconds,IDictionary<string,double> preview)
+        {
+            if(animation==null||!Expressions.LipSyncDirectionAuthoring.Enabled(animation))return null;
+            FacialDirectionCue selected=null;
+            foreach(var cue in animation.DirectionCues)if(cue.Start<=seconds&&(selected==null||cue.Start>=selected.Start))selected=cue;
+            if(selected==null)return null;
+            var from=new FacialAnimation{Duration=animation.Duration};var pose=new FacialAnimation{Duration=animation.Duration};
+            var labels=new Dictionary<string,string>();
+            foreach(var control in Expressions.FacialLayerAuthoring.Controls)
+            {
+                double target;if(!selected.Pose.TryGetValue(control.Positive.Id,out target))continue;
+                string[] names=Expressions.FacialLayerAuthoring.ControlChannels(control);
+                if(!animation.Curves.Exists(delegate(FacialCurve c){return c.Channel=="ODYSSEY_direction_"+control.Positive.Id;}))continue;
+                if(animation.Curves.Exists(delegate(FacialCurve c){return Array.IndexOf(names,c.Channel)>=0&&(c.Manual||c.Locked);}))continue;
+                if(preview!=null&&(preview.ContainsKey(control.Positive.WeightChannel)||(control.Negative!=null&&preview.ContainsKey(control.Negative.WeightChannel))))continue;
+                double initial;selected.From.TryGetValue(control.Positive.Id,out initial);
+                Expressions.FacialLayerAuthoring.SetControlKey(from,control,0,control.Negative==null?initial:(initial+1)/2,true,FacialInterpolation.Constant);
+                Expressions.FacialLayerAuthoring.SetControlKey(pose,control,0,control.Negative==null?target:(target+1)/2,true,FacialInterpolation.Constant);
+                labels[control.Positive.Id]=control.Name;
+            }
+            if(labels.Count==0)return null;
+            foreach(var curve in animation.Curves)if(curve.Channel.StartsWith("ODYSSEY_influence_",StringComparison.Ordinal)){from.Curves.Add(curve);pose.Curves.Add(curve);}
+            var initialValues=new Dictionary<string,double>();var targetValues=new Dictionary<string,double>();
+            Expressions.FacialLayerAuthoring.Apply(from,seconds,initialValues,null);Expressions.FacialLayerAuthoring.Apply(pose,seconds,targetValues,null);
+            return new Dictionary<string,object>{{"Character",selected.Character},{"DialogueId",selected.DialogueId},{"Start",selected.Start},{"A",selected.Transition},{"B",selected.Hold},{"C",selected.Release},{"Controls",labels},{"From",initialValues},{"Pose",targetValues}};
+        }
         /// <summary>Samples facial and head controls with character calibration, authored expression layers and optional transient preview overrides.</summary>
         /// <param name="animation">Animation to sample, or null to preview controls without an animation.</param>
         /// <param name="seconds">Playback position in seconds.</param>

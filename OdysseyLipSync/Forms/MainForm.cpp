@@ -1,4 +1,4 @@
-#include "AnimationGenerationForm.h"
+﻿#include "AnimationGenerationForm.h"
 #include "MainForm.h"
 #include "../Application/ProjectLoader.h"
 #include "../Application/ApplicationPaths.h"
@@ -1032,6 +1032,22 @@ namespace OdysseyLipSync { namespace Forms {
             array<double>^ values=gcnew array<double>{.1,.3,.7,.9,.6};for(int i=0;i<5;++i){auto k=gcnew FacialKey();k->Time=i;k->Value=values[i];k->Interpolation=FacialInterpolation::Linear;source->Keys->Add(k);}anim->Curves->Add(source);editSession->SelectedLine->Animation=anim;editSession->Notify();
             auto editGraph=gcnew OdysseyLipSync::Controls::AnimationGraphControl(editSession);editHost->ClientSize=Drawing::Size(1000,500);editHost->Controls->Add(editGraph);editHost->ShowInTaskbar=false;editHost->StartPosition=FormStartPosition::Manual;editHost->Location=Point(-30000,-30000);editHost->Show();editHost->PerformLayout();
             auto down=editGraph->GetType()->GetMethod("OnMouseDown",flags);auto move=editGraph->GetType()->GetMethod("OnMouseMove",flags);auto up=editGraph->GetType()->GetMethod("OnMouseUp",flags);auto press=editGraph->GetType()->GetMethod("OnKeyDown",flags);
+            // Middle drag moves the view in both axes without authoring animation or seeking.
+            auto graphType=editGraph->GetType();String^ beforePan=editSession->Snapshot();double panPosition=editSession->Position;bool panUndo=editSession->CanUndo;
+            graphType->GetField("zoom_",flags)->SetValue(editGraph,2.0);
+            double dpiScale=editGraph->DeviceDpi/96.0;
+            down->Invoke(editGraph,gcnew array<Object^>{gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Middle,1,static_cast<int>(500*dpiScale),static_cast<int>(200*dpiScale),0)});
+            move->Invoke(editGraph,gcnew array<Object^>{gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Middle,1,static_cast<int>(420*dpiScale),static_cast<int>(240*dpiScale),0)});
+            if(safe_cast<double>(graphType->GetField("offset_",flags)->GetValue(editGraph))<=0||safe_cast<double>(graphType->GetField("valueOffset_",flags)->GetValue(editGraph))<=0)throw gcnew InvalidOperationException("Middle drag must pan both curve axes.");
+            auto pannedKey=safe_cast<PointF>(graphType->GetMethod("KeyPoint",flags)->Invoke(editGraph,gcnew array<Object^>{source->Keys[1]}));
+            double hitValue=safe_cast<double>(graphType->GetMethod("ValueAt",flags)->Invoke(editGraph,gcnew array<Object^>{static_cast<int>(Math::Round(pannedKey.Y))}));
+            if(Math::Abs(hitValue-.3)>.005)throw gcnew InvalidOperationException("Panned key hit coordinates do not match the rendered value.");
+            up->Invoke(editGraph,gcnew array<Object^>{gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Middle,1,420,240,0)});
+            if(editGraph->Capture||safe_cast<bool>(graphType->GetField("panning_",flags)->GetValue(editGraph))||editSession->Position!=panPosition||editSession->Snapshot()!=beforePan||editSession->CanUndo!=panUndo)throw gcnew InvalidOperationException("Panning edited animation, moved time, or retained mouse capture.");
+            down->Invoke(editGraph,gcnew array<Object^>{gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Middle,1,500,200,0)});editGraph->Capture=false;
+            if(safe_cast<bool>(graphType->GetField("panning_",flags)->GetValue(editGraph))||editGraph->Cursor!=Cursors::Default)throw gcnew InvalidOperationException("Losing mouse capture must end panning.");
+            graphType->GetMethod("FitTimeline",flags)->Invoke(editGraph,gcnew array<Object^>{nullptr,EventArgs::Empty});
+            if(safe_cast<double>(graphType->GetField("valueOffset_",flags)->GetValue(editGraph))!=0)throw gcnew InvalidOperationException("Fit must restore the curve value range after panning.");
             int px=195+static_cast<int>((editGraph->Width-200)/4.0);int py=static_cast<int>(editGraph->Height-25-.3*(editGraph->Height-95));
             auto initial=gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,px,py,0);auto dragged=gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,px+40,py-40,0);
             down->Invoke(editGraph,gcnew array<Object^>{initial});move->Invoke(editGraph,gcnew array<Object^>{dragged});up->Invoke(editGraph,gcnew array<Object^>{dragged});
@@ -1070,7 +1086,7 @@ namespace OdysseyLipSync { namespace Forms {
             auto weight=safe_cast<NumericUpDown^>(generation->GetType()->GetField("outWeight_",flags)->GetValue(generation));weight->Value=Decimal(.6);weight->Value=Decimal(.7);weight->Value=Decimal(.8);auto priorPreview=preview->Transition;wait->Restart();while(preview->Transition==priorPreview&&wait->Elapsed.TotalSeconds<4){System::Windows::Forms::Application::DoEvents();System::Threading::Thread::Sleep(10);}
             if(preview->Transition==priorPreview)throw gcnew InvalidOperationException("Live custom handle preview did not update.");auto expected=gcnew FacialCurve();auto left=gcnew FacialKey();auto right=gcnew FacialKey();right->Time=1;right->Value=1;expected->Keys->Add(left);expected->Keys->Add(right);FacialAnimationGenerator::ConfigureCurve(expected,FacialInterpolation::Bezier,generation->Settings);if(Math::Abs(preview->Transition[150]-expected->Evaluate(150/599.0))>1e-8)throw gcnew InvalidOperationException("A stale worker result replaced the latest custom handle settings.");
             capture=gcnew Bitmap(generation->Width,generation->Height);generation->DrawToBitmap(capture,Rectangle(0,0,capture->Width,capture->Height));capture->Save(Path::Combine(evidenceDirectory,"animation-generation.png"));delete capture;generation->Close();delete generation;
-            File::WriteAllText(Path::Combine(evidenceDirectory,"curve-editing.txt"),"PASS: drag/release, undo/redo, box selection, group dragging, batch interpolation, lock protection, M markers shared by waveform and curves.");
+            File::WriteAllText(Path::Combine(evidenceDirectory,"curve-editing.txt"),"PASS: middle-mouse pan, capture loss, coordinate round trip, drag/release, undo/redo, box selection, group dragging, batch interpolation, lock protection, M markers shared by waveform and curves.");
         }
         finally {delete editHost;delete editSession;}
         auto manualEditor = gcnew PhonemeEditorForm(session_); delete manualEditor;

@@ -36,6 +36,29 @@ namespace Odyssey.Classes.Systems.Dialogue.Expressions
     public static class LipSyncDirectionAuthoring
     {
         private const string OwnerPrefix = "ODYSSEY_direction_";
+
+        /// <summary>Returns a read-only sampling view separating generated directions from speech/manual performance. The source animation is never modified.</summary>
+        public static FacialAnimation Partition(FacialAnimation animation, bool directions, IDictionary<string,double> preview)
+        {
+            if (animation == null) return null;
+            var owned = new HashSet<string>();
+            foreach (var control in FacialLayerAuthoring.Controls)
+            {
+                if (!animation.Curves.Exists(delegate(FacialCurve c) { return c.Channel == OwnerPrefix + control.Positive.Id; })) continue;
+                string[] names = FacialLayerAuthoring.ControlChannels(control);
+                bool edited = animation.Curves.Exists(delegate(FacialCurve c) { return Array.IndexOf(names,c.Channel)>=0 && (c.Manual || c.Locked); });
+                if (preview != null && (preview.ContainsKey(control.Positive.WeightChannel) || (control.Negative != null && preview.ContainsKey(control.Negative.WeightChannel)))) edited=true;
+                if (!edited) foreach(string name in names) owned.Add(name);
+            }
+            var result=new FacialAnimation { Duration=animation.Duration, FramesPerSecond=animation.FramesPerSecond };
+            bool hasLayers=FacialLayerAuthoring.HasLayers(animation);
+            foreach(var curve in animation.Curves)
+            {
+                bool configuration=curve.Channel.StartsWith("ODYSSEY_influence_",StringComparison.Ordinal)||curve.Channel==DisabledChannel;
+                if(configuration || (owned.Contains(curve.Channel)==directions && !(hasLayers&&curve.RigBaked&&!curve.Manual))) result.Curves.Add(curve);
+            }
+            return result;
+        }
         private const double DefaultTransition = .45, DefaultSnap = .25, DefaultRelease = .45;
         /// <summary>Metadata tracks stored with the recording; values use normalized seconds.</summary>
         public static string[] TimingChannels { get { return new[] { "ODYSSEY_direction_timing_enabled", "ODYSSEY_direction_timing_A", "ODYSSEY_direction_timing_B", "ODYSSEY_direction_timing_C" }; } }
@@ -200,6 +223,9 @@ namespace Odyssey.Classes.Systems.Dialogue.Expressions
                             }
                             if (attack + hold + release > available + 1e-9)
                             { hold = Math.Max(0, available - attack - release); warnings.Add("Direction hold shortened to fit A/B/C timing in the matched line: " + match.Text); }
+                            var cue=new FacialDirectionCue{Character=match.Character,DialogueId=match.DialogueId,Start=cursor,Transition=attack,Hold=hold,Release=release};
+                            foreach(int k in lineTouched){cue.From[controls[k].Positive.Id]=pose[k];cue.Pose[controls[k].Positive.Id]=next[k];}
+                            draft.DirectionCues.Add(cue);
                             foreach (int k in lineTouched)
                                 if (!touched.Contains(k)) { Key(draft, controls[k], 0, 0); Key(draft, controls[k], animation.Duration, 0); touched.Add(k); }
                             Write(draft, controls, lineTouched, pose, cursor);
@@ -243,6 +269,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Expressions
                 marker.Keys.Add(new FacialKey { Time = 0, Value = 1, Interpolation = FacialInterpolation.Constant });
                 animation.Curves.Add(marker);
             }
+            animation.DirectionCues=draft.DirectionCues;
             animation.Validate(); return warnings;
         }
         private static bool Timing(string token, out double[] timing)

@@ -48,7 +48,7 @@ bool FOdysseyFaceRecorder::Populate(UAnimSequence* Sequence,FString& Error) cons
         Sequence->SetRetargetSourceAsset(Mesh);Sequence->UpdateRetargetSourceAssetData();
     }
     auto& Controller=Sequence->GetController();Controller.InitializeModel();Controller.OpenBracket(FText::FromString(TEXT("Recorded OdysseyDNA performance")),false);
-    constexpr int32 Fps=60;const int32 Frames=FMath::Max(1,FMath::CeilToInt(Times.Last()*Fps));Controller.SetFrameRate(FFrameRate(Fps,1),false);Controller.SetNumberOfFrames(FFrameNumber(Frames),false);
+    const int32 Fps=FramesPerSecond==30?30:60;const int32 Frames=FMath::Max(1,FMath::CeilToInt(Times.Last()*Fps));Controller.SetFrameRate(FFrameRate(Fps,1),false);Controller.SetNumberOfFrames(FFrameNumber(Frames),false);
     bool Good=true;
     for(const auto& Pair:Curves)
     {

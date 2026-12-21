@@ -29,6 +29,9 @@ class UOdysseyDNAExpressionProfile : public UDataAsset
     GENERATED_BODY()
 public:
     UPROPERTY(VisibleAnywhere, Category="Expression Profile") FString ProfileName;
+    UPROPERTY(EditAnywhere, Category="Animation Graph") FString AnimationGraphPath;
+    UPROPERTY(EditAnywhere, Category="Animation Graph") bool AnimationGraphEnabled=false;
+    UPROPERTY(EditAnywhere, Category="Animation Graph") TMap<FName,float> AnimationGraphParameters;
     UPROPERTY() int32 Version=1;
     UPROPERTY() FOdysseyDNAExpressionLayer Expression;
     UPROPERTY() FOdysseyDNAExpressionLayer Pose;
@@ -121,6 +124,6 @@ namespace OdysseyDNAAssets
     UOdysseyDNACurveProfile* SaveCurves(const FString& Name,const FOdysseyFacePoseLibrary& Poses,const FOdysseySpeechBlend& Speech,FString& Status,const FString& ExistingPath=FString());
     UOdysseyDNAIncomingProfile* SaveIncoming(const FString& Name,const FOdysseyFacePoseLibrary& Poses,FString& Status,const FString& ExistingPath=FString());
     bool ValidName(const FString& Name,FString& Error);
-    UOdysseyDNAExpressionProfile* SaveExpression(const FString& Name,const FOdysseyFacePoseLibrary& Poses,const FOdysseySpeechBlend& Speech,bool Blinks,FString& Status,const FString& ExistingPath=FString());
+    UOdysseyDNAExpressionProfile* SaveExpression(const FString& Name,const FOdysseyFacePoseLibrary& Poses,const FOdysseySpeechBlend& Speech,bool Blinks,FString& Status,const FString& ExistingPath=FString(),const FString& GraphPath=FString(),bool GraphEnabled=false,const TMap<FName,float>& GraphParameters={});
     UOdysseyDNACharacter* SaveCharacter(const FString& Name,FOdysseyFaceAppearance& Appearance,FString& Status);
 }
