@@ -35,7 +35,10 @@ namespace OdysseyLipSync { namespace Controls {
         if(source==nullptr) throw gcnew ArgumentNullException("source");
         if(source->Length>4000000) throw gcnew ArgumentException("Screenplay exceeds four million characters.","source");
         auto prepared=gcnew PreparedScreenplay();prepared->Source=source;prepared->Speech=gcnew List<Tuple<String^,String^,int,int>^>();
-        String^ colors="";for each(Color c in paletteColors)colors+="\\red"+c.R+"\\green"+c.G+"\\blue"+c.B+";";
+        auto background=paletteColors->Length>3?paletteColors[3]:Color::White;
+        auto accent=paletteColors[1];
+        auto cueBackground=Color::FromArgb((background.R*9+accent.R)/10,(background.G*9+accent.G)/10,(background.B*9+accent.B)/10);
+        String^ colors="";for each(Color c in gcnew array<Color>{paletteColors[0],accent,paletteColors[2],cueBackground})colors+="\\red"+c.R+"\\green"+c.G+"\\blue"+c.B+";";
         auto rtf=gcnew StringBuilder("{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 Segoe UI;}{\\f1 Courier New;}}{\\colortbl;"+colors+"}\\viewkind4\\uc1 ");
         bool speaker=false; String^ character=""; int offset=0;
         for each(String^ raw in source->Replace("\r\n","\n")->Replace("\r","\n")->Split('\n'))
@@ -55,6 +58,12 @@ namespace OdysseyLipSync { namespace Controls {
             else if(text->StartsWith("(") && text->EndsWith(")")) role="delivery";
             else if(text->Length<=80 && Regex::IsMatch(text,"^\\p{Lu}[\\p{Lu}\\p{N} ._'’()—–-]*$")) role="speaker";
             else if(speaker) role="speech";
+            // Animation metadata has its own typography and must never enter speech ranges.
+            // Normalize the tagged spelling for display only; keep Source unchanged.
+            if(text->StartsWith("[lipsync] ",StringComparison::OrdinalIgnoreCase))
+            { role="lipsync";text="LipSync Directions: "+text->Substring(10)->Trim(); }
+            else if(text->StartsWith("LipSync Directions:",StringComparison::OrdinalIgnoreCase))
+            { role="lipsync";text="LipSync Directions:"+text->Substring(19); }
             if(text->Length==0) continue;
             if(role=="speaker") character=text;
             if(role=="speech") prepared->Speech->Add(gcnew Tuple<String^,String^,int,int>(character,text,offset,text->Length));
@@ -66,10 +75,14 @@ namespace OdysseyLipSync { namespace Controls {
             else if(role=="delivery") style="\\f0\\fs21\\i\\cf3\\li600\\ri600\\sb0\\sa80 ";
             else if(role=="stage" || role=="action") style="\\f0\\fs22\\i\\cf3\\li240\\ri240\\sb100\\sa160 ";
             else if(role=="note" || role=="unassigned") style="\\f0\\fs21\\cf3\\li240\\ri240\\sb40\\sa160 ";
-            rtf->Append("\\pard\\plain ")->Append(style)->Append(Escape(text))->Append("\\par\n");
+            else if(role=="lipsync") style="\\f0\\fs20\\cf1\\highlight4\\li600\\ri600\\sb80\\sa120\\keepn ";
+            rtf->Append("\\pard\\plain ")->Append(style);
+            if(role=="lipsync")rtf->Append("{\\b\\cf2 ")->Append(Escape("LipSync Directions:"))->Append("}")->Append(Escape(text->Substring(19)));
+            else rtf->Append(Escape(text));
+            rtf->Append("\\par\n");
             offset+=text->Length+1; // RichEdit represents each RTF paragraph break as one LF.
             if(role=="speaker") speaker=true;
-            else if(role!="speech" && role!="delivery" && role!="stage") speaker=false;
+            else if(role!="speech" && role!="delivery" && role!="stage" && role!="lipsync") speaker=false;
         }
         rtf->Append("}");prepared->Rtf=rtf->ToString();return prepared;
     }
@@ -77,7 +90,7 @@ namespace OdysseyLipSync { namespace Controls {
     {
         if(String::Equals(source_,source,StringComparison::Ordinal))return;
         auto colors=UI::OdysseyThemeManager::Palette;
-        Install(Prepare(source,gcnew array<Color>{colors->Text,colors->Accent,colors->Muted}));
+        Install(Prepare(source,gcnew array<Color>{colors->Text,colors->Accent,colors->Muted,colors->Panel}));
     }
     void ScreenplayReadingControl::Install(PreparedScreenplay^ prepared)
     {

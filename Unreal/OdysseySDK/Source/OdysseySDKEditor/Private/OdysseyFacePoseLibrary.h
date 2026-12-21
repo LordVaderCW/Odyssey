@@ -4,6 +4,7 @@
 #include "Curves/RichCurve.h"
 #include "OdysseyHeadMotion.h"
 #include "OdysseySpeechBlend.h"
+#include "OdysseyIncomingTuning.h"
 
 /** Tree node: a mounted asset, a named pose in an asset, or a custom pose file. */
 struct FOdysseyFacePoseEntry
@@ -31,6 +32,11 @@ public:
     TSet<FName> Supported;
     TMap<FName,FRichCurve> Curves;
     TMap<FName,float> LastEvaluated;
+    TMap<FName,FRichCurve> PoseCurves;
+    FString PoseName;
+    FOdysseyIncomingTuning Incoming;
+    void ClearPose();
+    void ClearLoops();
     TMap<FString,FOdysseyFaceRegionLoop> Regions;
     TArray<TSharedPtr<FOdysseyFacePoseEntry>> RegionCandidates;
     TMap<FString,TSet<FString>> RegionAvailability;
@@ -47,7 +53,7 @@ public:
     bool HeadEnabled=true,AutoHeadMotion=true;
     double ExpressionDuration=0;
     FString CustomDirectory,ActiveName,Status;
-    float Intensity=1;
+    float Intensity=1,PoseIntensity=1;
     float SpeechProtection=1;
     bool OriginalInterpolation=true;
     FOdysseySpeechBlend KeyInterpolation;

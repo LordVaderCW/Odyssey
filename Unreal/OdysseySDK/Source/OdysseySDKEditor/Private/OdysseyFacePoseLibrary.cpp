@@ -31,7 +31,7 @@ void FOdysseyFacePoseLibrary::UpdateDuration()
 {
     Duration=FMath::Max(ExpressionDuration,HeadMotion.Duration);
     for(const auto& Pair:Regions)Duration=FMath::Max(Duration,Pair.Value.Duration);
-    Active=!Curves.IsEmpty()||Duration>0;
+    Active=!PoseCurves.IsEmpty()||!Curves.IsEmpty()||Duration>0;
     if(!Active)Playing=false;
 }
 void FOdysseyFacePoseLibrary::ClearRegion(const FString& Region)
@@ -135,7 +135,7 @@ bool FOdysseyFacePoseLibrary::Select(const FOdysseyFacePoseEntry& Entry,double S
         if(auto* Sequence=Cast<UAnimSequence>(Asset))
         {
             if(const auto* Model=Sequence->GetDataModel())for(const auto& Curve:Model->GetFloatCurves())if(Supported.Contains(Curve.GetName()))Next.Add(Curve.GetName(),Curve.FloatCurve);
-            NextDuration=Sequence->GetPlayLength();
+            NextDuration=Entry.Path.Contains(TEXT("Facial_Poses"))?0:Sequence->GetPlayLength();
         }
         else if(auto* Pose=Cast<UPoseAsset>(Asset))
         {
@@ -156,11 +156,14 @@ bool FOdysseyFacePoseLibrary::Select(const FOdysseyFacePoseEntry& Entry,double S
         UpdateDuration();if(!WasActive){Seek(0,Seconds);Playing=true;}
         Status=Entry.Region+TEXT(": ")+Entry.Label;return true;
     }
+    if(NextDuration<=0)
+    {PoseCurves.Empty();for(const auto& Pair:Next)PoseCurves.FindOrAdd(Pair.Key).AddKey(0,Pair.Value.Eval(0));PoseName=Entry.Label;UpdateDuration();Status=TEXT("Pose: ")+PoseName;return true;}
     if(AutoHeadMotion)
     {
         HeadMotion.Clear();
         const FString Companion=Entry.Path.Replace(TEXT("_fmn_f_"),TEXT("_fmn_b_"));
         if(Companion!=Entry.Path&&NextDuration>0&&FPackageName::DoesPackageExist(FSoftObjectPath(Companion).GetLongPackageName()))HeadMotion.Load(Companion,Entry.Label+TEXT(" head motion"));
+        else if(NextDuration>0)HeadMotion.Load(Entry.Path,Entry.Label+TEXT(" head motion"));
     }
     AnimatedBlinks.Empty();
     if(NextDuration>0)for(const TCHAR* Name:{TEXT("CTRL_expressions_eyeBlinkL"),TEXT("CTRL_expressions_eyeBlinkR")})
@@ -168,7 +171,13 @@ bool FOdysseyFacePoseLibrary::Select(const FOdysseyFacePoseEntry& Entry,double S
     Curves=MoveTemp(Next);ExpressionDuration=NextDuration;UpdateDuration();StartSeconds=Seconds;StartWall=FPlatformTime::Seconds();PoseTime=0;AnchorPoseTime=0;Playing=Duration>0;ActiveName=Entry.Label;Active=true;
     Status=FString::Printf(TEXT("Audition: %s (%d controls)"),*ActiveName,Curves.Num());return true;
 }
-void FOdysseyFacePoseLibrary::Clear(){Active=false;Playing=false;PoseTime=0;Duration=0;ExpressionDuration=0;AnchorPoseTime=0;Curves.Empty();AnimatedBlinks.Empty();HeadMotion.Clear();for(auto& Pair:Regions){const float Weight=Pair.Value.Weight;Pair.Value=FOdysseyFaceRegionLoop();Pair.Value.Weight=Weight;}ActiveName.Empty();Status=TEXT("Playing desktop speech and expression curves.");}
+void FOdysseyFacePoseLibrary::ClearPose(){PoseCurves.Empty();PoseName.Empty();if(ExpressionDuration<=0){Curves.Empty();ActiveName.Empty();}UpdateDuration();}
+void FOdysseyFacePoseLibrary::ClearLoops(){
+    if(ExpressionDuration>0){Curves.Empty();ActiveName.Empty();ExpressionDuration=0;}
+    AnimatedBlinks.Empty();HeadMotion.Clear();for(auto& Pair:Regions){const float W=Pair.Value.Weight;Pair.Value=FOdysseyFaceRegionLoop();Pair.Value.Weight=W;}
+    UpdateDuration();PoseTime=0;AnchorPoseTime=0;Playing=false;
+}
+void FOdysseyFacePoseLibrary::Clear(){PoseCurves.Empty();PoseName.Empty();Active=false;Playing=false;PoseTime=0;Duration=0;ExpressionDuration=0;AnchorPoseTime=0;Curves.Empty();AnimatedBlinks.Empty();HeadMotion.Clear();for(auto& Pair:Regions){const float Weight=Pair.Value.Weight;Pair.Value=FOdysseyFaceRegionLoop();Pair.Value.Weight=Weight;}ActiveName.Empty();Status=TEXT("Playing desktop speech and expression curves.");}
 void FOdysseyFacePoseLibrary::ClearHead(){HeadMotion.Clear();UpdateDuration();PoseTime=FMath::Min(PoseTime,Duration);AnchorPoseTime=FMath::Min(AnchorPoseTime,Duration);}
 bool FOdysseyFacePoseLibrary::SelectHead(const FOdysseyFacePoseEntry& Entry,double Seconds)
 {
@@ -256,6 +265,12 @@ void FOdysseyFacePoseLibrary::Blend(TMap<FName,float>& Controls,double Seconds,d
     {
         const double Clock=EvaluateTime(Seconds,WallSeconds);
         const float Time=static_cast<float>(Loop&&ExpressionDuration>0?FMath::Fmod(Clock,ExpressionDuration):Clock);
+        for(const auto& Pair:PoseCurves)
+        {
+            if(!Supported.Contains(Pair.Key))continue;
+            const float W=PoseIntensity*(ProtectSpeech&&!IsSpeechSafe(Pair.Key)?1-FMath::Clamp(SpeechProtection,0.f,1.f):1.f);
+            Controls.Add(Pair.Key,Compose(Controls.FindRef(Pair.Key),Pair.Value.Eval(0),W,BlendMode));
+        }
         for(const auto& Pair:Curves)
         {
             if(!Supported.Contains(Pair.Key))continue;

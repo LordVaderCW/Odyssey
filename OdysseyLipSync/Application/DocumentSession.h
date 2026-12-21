@@ -82,6 +82,11 @@ namespace OdysseyLipSync { namespace Application {
         property double Duration { double get(); }
         property Odyssey::Classes::Systems::Dialogue::Animation::FacialAnimation^ Animation { Odyssey::Classes::Systems::Dialogue::Animation::FacialAnimation^ get() { return SelectedLine == nullptr ? nullptr : SelectedLine->Animation; } }
         property bool IsPlaying { bool get() { return playing_; } }
+        /// <summary>Session-only authoring mode; opening a recording always disarms Auto Key.</summary>
+        property bool AutoKey;
+        property bool UseDetectedDirections {bool get();void set(bool value);}
+        void SetDirectionTiming(Odyssey::Classes::Systems::Dialogue::Expressions::DirectionTimingSettings^ settings);
+        void AutoKeyControls(array<Odyssey::Classes::Systems::Dialogue::Expressions::FacialControlDefinition^>^ controls,double time,double value,bool enabled,Odyssey::Classes::Systems::Dialogue::Animation::FacialInterpolation mode);
         property String^ Diagnostic { String^ get(); }
         event EventHandler^ Changed;
         event EventHandler^ CurvesChanged;

@@ -9,6 +9,7 @@ struct FOdysseyFaceSceneSettings
     float LightPitch=-40.f, Background=.02f, FieldOfView=45.f, ViewAngle=0.f;
     FString CameraPreset=TEXT("Speech"), Environment=TEXT("Manual");
     int32 ShadedLOD=0, TargetFPS=60;
+    bool CinematicBars=false,SafeGrids=false;
     bool EnvironmentBackground=true;
     bool EnvironmentValues=false;
     /** Applies a bounded JSON patch atomically. Unknown fields and invalid values are rejected. */

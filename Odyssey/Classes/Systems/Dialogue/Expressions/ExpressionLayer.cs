@@ -58,6 +58,23 @@ namespace Odyssey.Classes.Systems.Dialogue.Expressions
             SetKey(animation,control.Positive,time,control.PositiveStrength(position),enabled,mode);
             if(control.Negative!=null){SetKey(animation,control.Negative,time,control.NegativeStrength(position),enabled,mode);Insert(animation,AxisChannel(control),0,1,FacialInterpolation.Constant);}
         }
+        /// <summary>Auto Key preserves existing animation and establishes neutral frame-zero values for new tracks.</summary>
+        public static void SetAutoKey(FacialAnimation animation,FacialControlDefinition control,double time,double position,bool enabled,FacialInterpolation mode)
+        {
+            if(animation==null||control==null||!controls.Contains(control)||double.IsNaN(time)||double.IsInfinity(time)||time<0||time>animation.Duration||animation.FramesPerSecond<=0||double.IsNaN(position)||double.IsInfinity(position)||position<0||position>1||!Enum.IsDefined(typeof(FacialInterpolation),mode))throw new ArgumentException("Invalid Auto Key time, value or control.");
+            foreach(string name in ControlChannels(control)){var curve=animation.Curves.Find(delegate(FacialCurve c){return c.Channel==name;});if(curve!=null&&curve.Locked)throw new InvalidOperationException("This expression track is locked.");}
+            time=Math.Min(animation.Duration,Math.Round(time*animation.FramesPerSecond)/animation.FramesPerSecond);
+            foreach(var definition in new[]{control.Positive,control.Negative})if(definition!=null)
+                foreach(string name in new[]{definition.WeightChannel,definition.EnabledChannel})
+                {
+                    var curve=animation.Curves.Find(delegate(FacialCurve c){return c.Channel==name;});
+                    if(curve==null){curve=new FacialCurve{Channel=name,Manual=true};animation.Curves.Add(curve);}
+                    if(curve.Keys.Count==0&&time>0)curve.Keys.Add(new FacialKey{Time=0,Value=name==definition.EnabledChannel&&enabled?1:0,Interpolation=name==definition.EnabledChannel?FacialInterpolation.Constant:mode});
+                    // Replace a key in the selected frame rather than creating almost coincident keys.
+                    curve.Keys.RemoveAll(delegate(FacialKey key){return Math.Abs(key.Time-time)<.5/animation.FramesPerSecond+1e-9;});
+                }
+            SetControlKey(animation,control,time,position,enabled,mode);
+        }
         /// <summary>Stable, ordinary manual curve containing an influence strength.</summary>
         public static string InfluenceChannel(FacialLayerDefinition source,FacialLayerDefinition target) {return "ODYSSEY_influence_"+source.Id+"__"+target.Id;}
         /// <summary>All channels owned by a directed control influence, including reverse polarity.</summary>
@@ -103,10 +120,12 @@ namespace Odyssey.Classes.Systems.Dialogue.Expressions
         {
             double neutral=0;var weights=new Dictionary<string,double>();var affected=new HashSet<string>();
             var curves=new Dictionary<string,FacialCurve>();if(animation!=null)foreach(var curve in animation.Curves)curves[curve.Channel]=curve;
+            var muted=LipSyncDirectionAuthoring.MutedChannels(animation);
             foreach(var definition in definitions)
             {
                 FacialCurve weight,enabled;double audition;
                 double strength=curves.TryGetValue(definition.WeightChannel,out weight)&&curves.TryGetValue(definition.EnabledChannel,out enabled)&&enabled.Evaluate(time)>=.5?weight.Evaluate(time):0;
+                if(muted.Contains(definition.WeightChannel))strength=0;
                 if(preview!=null&&preview.TryGetValue(definition.WeightChannel,out audition))strength=audition;
                 weights[definition.Id]=strength;if(weight!=null||(preview!=null&&preview.ContainsKey(definition.WeightChannel)))affected.Add(definition.Id);
             }

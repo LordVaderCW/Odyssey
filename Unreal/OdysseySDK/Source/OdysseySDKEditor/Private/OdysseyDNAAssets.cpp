@@ -81,6 +81,7 @@ namespace
 }
 void UOdysseyDNAExpressionProfile::Capture(const FOdysseyFacePoseLibrary& P,const FOdysseySpeechBlend& Speech,bool Blinks)
 {
+    Pose.Weight=P.PoseIntensity;Pose.Name=P.PoseName;Pose.Curves=P.PoseCurves;IncomingTuning=P.Incoming.ToJson();
     Expression.Name=P.ActiveName;Expression.Curves=P.Curves;Expression.Duration=P.ExpressionDuration;Expression.Weight=P.Intensity;
     Regions.Empty();for(const auto& Pair:P.Regions){auto& Layer=Regions.Add(Pair.Key);Layer.Name=Pair.Value.Name;Layer.SourcePath=Pair.Value.Path;Layer.Curves=Pair.Value.Curves;Layer.Duration=Pair.Value.Duration;Layer.Weight=Pair.Value.Weight;}
     AnimatedBlinks=P.AnimatedBlinks;HeadMotion=TSoftObjectPtr<UAnimSequence>(FSoftObjectPath(P.HeadMotion.Path));HeadName=P.HeadMotion.Name;
@@ -90,14 +91,15 @@ void UOdysseyDNAExpressionProfile::Capture(const FOdysseyFacePoseLibrary& P,cons
 }
 bool UOdysseyDNAExpressionProfile::Apply(FOdysseyFacePoseLibrary& P,FOdysseySpeechBlend& Speech,double Seconds,FString& Error) const
 {
-    FOdysseySpeechBlend Keys,Transitions;
-    if(Version!=1||!ValidLayer(Expression)||Regions.Num()!=4||!Unit(HeadWeight)||!Unit(SpeechProtection)||BlendMode<0||BlendMode>2||!Keys.ApplyJson(KeyInterpolation)||!Transitions.ApplyJson(SpeechTransitions))
+    FOdysseySpeechBlend Keys,Transitions;FOdysseyIncomingTuning Tuning;
+    if(Version!=1||!ValidLayer(Pose)||!Tuning.ApplyJson(IncomingTuning)||!ValidLayer(Expression)||Regions.Num()!=4||!Unit(HeadWeight)||!Unit(SpeechProtection)||BlendMode<0||BlendMode>2||!Keys.ApplyJson(KeyInterpolation)||!Transitions.ApplyJson(SpeechTransitions))
     {Error=TEXT("Invalid expression profile; current expression is unchanged.");return false;}
     for(const auto& Pair:Regions)if(!P.Regions.Contains(Pair.Key)||!ValidLayer(Pair.Value)){Error=TEXT("Invalid regional expression layer.");return false;}
     FOdysseyHeadMotion NextHead;
     if(!HeadMotion.IsNull()&&!NextHead.Load(HeadMotion.ToSoftObjectPath().ToString(),HeadName)){Error=TEXT("The profile's head animation is missing or incompatible. Current expression is unchanged.");return false;}
     // Validate everything before changing the active preview. Embedded curves retain
     // authored tangents and work without loading the source character or pose asset.
+    P.PoseIntensity=Pose.Weight;P.PoseCurves=Pose.Curves;P.PoseName=Pose.Name;P.Incoming=Tuning;
     P.Curves=Expression.Curves;P.ExpressionDuration=Expression.Duration;P.ActiveName=Expression.Name;P.Intensity=Expression.Weight;
     for(const auto& Pair:Regions){auto& Layer=P.Regions.FindChecked(Pair.Key);Layer.Name=Pair.Value.Name;Layer.Path=Pair.Value.SourcePath;Layer.Curves=Pair.Value.Curves;Layer.Duration=Pair.Value.Duration;Layer.Weight=Pair.Value.Weight;}
     P.AnimatedBlinks=AnimatedBlinks;P.HeadMotion=MoveTemp(NextHead);P.HeadWeight=HeadWeight;P.HeadEnabled=HeadEnabled;P.AutoHeadMotion=AutoHeadMotion;
@@ -124,14 +126,14 @@ UOdysseyDNAExpressionProfile* OdysseyDNAAssets::SaveExpression(const FString& Na
 }
 void UOdysseyDNABlendProfile::Capture(const FOdysseyFacePoseLibrary& P,const FOdysseySpeechBlend& Speech)
 {
-    Intensity=P.Intensity;Regions.Empty();for(const auto& Pair:P.Regions)Regions.Add(Pair.Key,Pair.Value.Weight);
+    PoseWeight=P.PoseIntensity;Intensity=P.Intensity;Regions.Empty();for(const auto& Pair:P.Regions)Regions.Add(Pair.Key,Pair.Value.Weight);
     HeadWeight=P.HeadWeight;HeadEnabled=P.HeadEnabled;AutoHeadMotion=P.AutoHeadMotion;BlendMode=int32(P.BlendMode);ProtectSpeech=P.ProtectSpeech;SpeechProtection=P.SpeechProtection;SpeechTransitions=Speech.ToJson();
 }
 bool UOdysseyDNABlendProfile::Apply(FOdysseyFacePoseLibrary& P,FOdysseySpeechBlend& Speech,FString& Status) const
 {
-    FOdysseySpeechBlend Next;if(Version!=1||!Unit(Intensity)||!Unit(HeadWeight)||!Unit(SpeechProtection)||BlendMode<0||BlendMode>2||Regions.Num()!=P.Regions.Num()||!Next.ApplyJson(SpeechTransitions)){Status=TEXT("Invalid blending profile; settings unchanged.");return false;}
+    FOdysseySpeechBlend Next;if(Version!=1||!Unit(PoseWeight)||!Unit(Intensity)||!Unit(HeadWeight)||!Unit(SpeechProtection)||BlendMode<0||BlendMode>2||Regions.Num()!=P.Regions.Num()||!Next.ApplyJson(SpeechTransitions)){Status=TEXT("Invalid blending profile; settings unchanged.");return false;}
     for(const auto& Pair:Regions)if(!P.Regions.Contains(Pair.Key)||!Unit(Pair.Value)){Status=TEXT("Invalid regional blend weight.");return false;}
-    P.Intensity=Intensity;for(const auto& Pair:Regions)P.Regions[Pair.Key].Weight=Pair.Value;
+    P.PoseIntensity=PoseWeight;P.Intensity=Intensity;for(const auto& Pair:Regions)P.Regions[Pair.Key].Weight=Pair.Value;
     P.HeadWeight=HeadWeight;P.HeadEnabled=HeadEnabled;P.AutoHeadMotion=AutoHeadMotion;P.BlendMode=EOdysseyFaceBlendMode(BlendMode);P.ProtectSpeech=ProtectSpeech;P.SpeechProtection=SpeechProtection;
     Speech.Enabled=Next.Enabled;Speech.PhonemeMs=Next.PhonemeMs;Speech.WordMs=Next.WordMs;Speech.Strength=Next.Strength;Status=TEXT("Applied blending profile: ")+ProfileName;return true;
 }
@@ -176,4 +178,17 @@ UOdysseyDNACharacter* OdysseyDNAAssets::SaveCharacter(const FString& Name,FOdyss
     if(!SaveAsset(Asset,Status))return nullptr;
     if(auto* Native=Asset->MetaHuman.Get())FAssetRegistryModule::AssetCreated(Native);
     return Asset;
+}
+
+void UOdysseyDNAIncomingProfile::Capture(const FOdysseyFacePoseLibrary& P){Settings=P.Incoming.ToJson();}
+bool UOdysseyDNAIncomingProfile::Apply(FOdysseyFacePoseLibrary& P,FString& Status) const
+{
+    FOdysseyIncomingTuning Next;if(!Next.ApplyJson(Settings)){Status=TEXT("Invalid incoming tuning profile; settings unchanged.");return false;}
+    P.Incoming=Next;Status=TEXT("Applied incoming tuning: ")+ProfileName;return true;
+}
+UOdysseyDNAIncomingProfile* OdysseyDNAAssets::SaveIncoming(const FString& Name,const FOdysseyFacePoseLibrary& P,FString& Status,const FString& ExistingPath)
+{
+    if(!ValidName(Name,Status))return nullptr;bool Created;auto* Asset=ProfileAsset<UOdysseyDNAIncomingProfile>(TEXT("/Game/OdysseyDNA/Incoming"),Name,Created,Status,ExistingPath);if(!Asset)return nullptr;
+    TArray<uint8> Before;FObjectWriter Writer(Asset,Before);Asset->ProfileName=Name.TrimStartAndEnd();Asset->Capture(P);
+    if(SaveAsset(Asset,Status,Created))return Asset;if(!Created){FObjectReader Reader(Asset,Before);}return nullptr;
 }

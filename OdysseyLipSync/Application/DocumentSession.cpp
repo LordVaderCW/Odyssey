@@ -3,6 +3,31 @@ using namespace System::IO;
 using namespace Odyssey::Classes::Systems::Dialogue::Animation;
 using namespace Odyssey::Classes::Systems::Dialogue::Serialization;
 namespace OdysseyLipSync { namespace Application {
+    bool DocumentSession::UseDetectedDirections::get(){return Odyssey::Classes::Systems::Dialogue::Expressions::LipSyncDirectionAuthoring::Enabled(Animation);}
+    void DocumentSession::UseDetectedDirections::set(bool value){
+        if(Animation==nullptr||UseDetectedDirections==value)return;
+        String^ name=Odyssey::Classes::Systems::Dialogue::Expressions::LipSyncDirectionAuthoring::DisabledChannel;
+        auto before=CaptureNamedCurves(gcnew array<String^>{name});auto after=gcnew Dictionary<String^,FacialCurve^>();
+        if(before[name]!=nullptr&&before[name]->Locked)throw gcnew InvalidOperationException("The directions setting track is locked.");
+        auto curve=gcnew FacialCurve();curve->Channel=name;curve->Manual=true;auto key=gcnew FacialKey();key->Value=value?0:1;curve->Keys->Add(key);after[name]=curve;CommitNamedCurves(before,after);
+    }
+    void DocumentSession::SetDirectionTiming(Odyssey::Classes::Systems::Dialogue::Expressions::DirectionTimingSettings^ settings){
+        using namespace Odyssey::Classes::Systems::Dialogue::Expressions;
+        if(Animation==nullptr)throw gcnew InvalidOperationException("Load a recording before changing direction timing.");
+        auto values=LipSyncDirectionAuthoring::TimingCurves(settings);auto before=CaptureNamedCurves(LipSyncDirectionAuthoring::TimingChannels);auto after=gcnew Dictionary<String^,FacialCurve^>();
+        for each(auto curve in before->Values)if(curve!=nullptr&&curve->Locked)throw gcnew InvalidOperationException("Direction timing settings are locked.");
+        for each(auto curve in values)after[curve->Channel]=curve;CommitNamedCurves(before,after);
+    }
+    void DocumentSession::AutoKeyControls(array<Odyssey::Classes::Systems::Dialogue::Expressions::FacialControlDefinition^>^ controls,double time,double value,bool enabled,FacialInterpolation mode){
+        using namespace Odyssey::Classes::Systems::Dialogue::Expressions;
+        if(!AutoKey||Animation==nullptr)return;
+        auto names=gcnew List<String^>();for each(auto control in controls)for each(String^ name in FacialLayerAuthoring::ControlChannels(control))if(!names->Contains(name))names->Add(name);
+        auto before=CaptureNamedCurves(names->ToArray());auto candidate=gcnew FacialAnimation();candidate->Duration=Animation->Duration;candidate->FramesPerSecond=Animation->FramesPerSecond;
+        auto muted=LipSyncDirectionAuthoring::MutedChannels(Animation);
+        for each(auto curve in before->Values)if(curve!=nullptr&&!muted->Contains(curve->Channel))candidate->Curves->Add(FacialAnimationGenerator::Copy(curve));
+        for each(auto control in controls)FacialLayerAuthoring::SetAutoKey(candidate,control,time,value,enabled,mode);
+        candidate->Validate();auto after=gcnew Dictionary<String^,FacialCurve^>();for each(auto curve in candidate->Curves)after[curve->Channel]=curve;CommitNamedCurves(before,after);
+    }
     Dictionary<String^,double>^ PreviewSample::Evaluate(){return Odyssey::Classes::Systems::Dialogue::Characters::MetaHumanFaceMap::EvaluatePreview(Animation,Seconds,Upper,Rig,Layers);}
     static PreviewSample^ CopyPreview(Odyssey::Classes::Systems::Dialogue::Animation::FacialAnimation^ animation,Odyssey::Classes::Systems::Dialogue::Characters::FacialRigProfile^ rig)
     {
@@ -67,6 +92,7 @@ namespace OdysseyLipSync { namespace Application {
     }
     void DocumentSession::NewProject()
     {
+        AutoKey=false;
         Stop(); audio_ = nullptr; waveformPeaks_=nullptr; player_->SetAudio(nullptr); matches_=nullptr; project_ = gcnew DialogueProject(); path_ = ""; SelectedIndex = -1;
         undo_->Clear(); redo_->Clear(); baseline_ = Snapshot(); savedRevision_=revision_; Notify();
     }
@@ -74,6 +100,7 @@ namespace OdysseyLipSync { namespace Application {
     { Install(PreparedDocument::Create(DialogueProjectSerializer::Load(path),path,-1)); }
     void DocumentSession::Install(PreparedDocument^ document)
     {
+        AutoKey=false;
         if(document==nullptr||document->Project==nullptr||document->Baseline==nullptr)throw gcnew ArgumentException("A prepared project is required.");
         // Publication only: the worker has already validated and copied expensive data.
         playing_=false;clock_->Stop();player_->Stop();position_=startPosition_=0;LoopSelection=false;

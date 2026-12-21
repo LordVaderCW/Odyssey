@@ -1,8 +1,8 @@
 ﻿# Speech animation workspace
 
 The full editor remains the default. **Guided workflow** opens a simpler editor
-with recordings on the left, Screenplay / Matched lines / Words / Animation /
-Output tabs in the centre, a schematic preview on the right, and a shared waveform
+with recordings on the left, Screenplay / Matched lines / Detected directions /
+Words / timing / Output tabs in the centre, a schematic preview on the right, and a shared waveform
 and transport below. **Full editor** returns to all existing editing tools.
 The actual MetaHuman remains in the native shaded/topology preview window.
 
@@ -15,6 +15,9 @@ or older `.odlg` files open the full editor. Keep the `Clips` folder and
 
 The Screenplay tab is a read-only, word-wrapped reading view: scene headings and
 character cues are distinct, dialogue is indented, and stage directions are italic.
+LipSync Directions use compact Segoe UI text, a bold accent-colored label, and
+subtle shading. Both `LipSync Directions:` and `[lipsync]` use this style; playback
+highlights the following spoken dialogue, never the animation instructions.
 Editorial notes and branches remain readable; internal tags and persistent IDs are
 hidden. The original source is retained for parsing and the full editor. Opening a
 workspace starts on this reading tab; matching results have their own tab.
@@ -36,17 +39,33 @@ paragraph during playback or scrubbing. Disable it to browse independently.
    recognition and script matching once a character is selected. A same-named `.lip` beside the audio is detected
    automatically; **Import LIP** can associate a differently named file with the
    selected recording. Older wrapped KotOR WAV/MP3 audio uses the existing SDK
-   format inspector before decoding.
-3. Review **Matched lines** and **Words / timing**. Character names come from the
+   format inspector before decoding. The newest take becomes selected.
+   **Audio > Remove recording** or the recording context menu removes the selected
+   take from the project. Audio and generated files remain in its take folder;
+   removing the loaded take also clears its playback and animation from the editor.
+   Right-click a recording and choose **Reload recording** to refresh its saved
+   audio, animation, matches, and directions after external regeneration. Existing
+   unsaved-edit handling runs first; reloading leaves playback stopped at the start.
+3. Review **Matched lines**, **Detected directions**, and **Words / timing**. Matched lines displays every
+   speaker matched in the recording, regardless of the selected animation character.
+   Character names come from the
    screenplay, not acoustic speaker identification. **Load selected** auditions
    the recording. Correct recognized words before alignment; spell numbers as spoken.
+   **Detected directions** lists explicit `LipSync Directions:` metadata for the
+   recording's matched dialogue across all speakers. It shows the direction text,
+   associated dialogue, and matched-line start/end times (not individual motion-key
+   timings). Double-click a row to seek in the loaded recording; **Follow dialogue**
+   highlights active directions. Ordinary stage prose is not treated as an animation
+   command. If the tab is empty, add directions to the screenplay, reimport it, and
+   match the recording again. Detection does not mean curves have been generated;
+   **Create animation** applies supported directions only to the selected character.
 4. **Create animation** aligns words and phonemes acoustically and generates sixty
    MetaHuman FDS controls. It loads the selected recording's audio and curves into
-   the Animation tab, ready for playback. For legacy LIP it preserves the original viseme times and
+   the lower animation workspace, ready for playback. For legacy LIP it preserves the original viseme times and
    retargets the mouth poses instead of generating phonemes. Both paths animate only
    the selected character's matched sections. Other speakers and unmatched speech
    leave the mouth at rest; the full recording and its timing remain unchanged.
-   Matching retains other screenplay speakers as context; this is not acoustic
+   Matching retains other screenplay speakers in the review report; this is not acoustic
    speaker diarization, so review ambiguous or repeated short replies in Matched lines.
 5. **Preview MetaHuman** opens the existing native Unreal head and starts sound when
    connected. Both editor views share playback and manual corrections.
@@ -318,3 +337,17 @@ workers with isolated inputs and stale-result checks. Playback painting reuses a
 cached plot. Curve gestures and markers use compact history entries instead of
 serializing the whole document or rebuilding unrelated panels. GDI painting,
 selection and model publication stay on the UI thread.
+
+Writer-authored performance briefs use `[lipsync]` or `LipSync Directions:` after
+a speaker cue and before dialogue. They are stored as non-spoken delivery metadata.
+See [the authoring guide](LIPSYNC_DIRECTIONS.md) and the bundled
+[agent speech research](../AgenticTools/speech_research.md). Basic Looks/Eyes/Face sequences, holds and Snap transitions generate expression
+controls for the selected character. Unsupported prose and unresolved targets are
+reported for directed authoring; see the supported vocabulary in the guide.
+
+The transport's **AutoKey** button records manual Facial Expression Control
+adjustments at the current animation frame; red is armed and green is off.
+**Directions: On/Off** controls generated screenplay acting without deleting it.
+The switch is saved with the recording and applies to preview and export.
+See [AutoKey and camera performance](AUTO_KEY_AND_CAMERA.md) for linked controls,
+undo, tuning curves, and MetaHuman camera recording in the Unreal plugin.

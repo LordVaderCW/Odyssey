@@ -2,6 +2,7 @@
 #include "Misc/AutomationTest.h"
 #include "OdysseyFaceAppearance.h"
 #include "OdysseyFaceDriver.h"
+#include "OdysseyFaceCamera.h"
 #include "OdysseyFaceAnimInstance.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -35,6 +36,9 @@ bool FOdysseyPairedControlTest::RunTest(const FString&)
         FAnimationRuntime::FillUpComponentSpaceTransforms(TemplateMesh->GetRefSkeleton(),TemplateMesh->GetRefSkeleton().GetRefBonePose(),SearchWorld);
         TArray<int32> Tips[2];TArray<FTransform> Bind;
         FAnimationRuntime::FillUpComponentSpaceTransforms(Appearance.Head->GetRefSkeleton(),Appearance.Head->GetRefSkeleton().GetRefBonePose(),Bind);
+        FOdysseyFaceCamera Framing;TestTrue(TEXT("Fitted eye landmarks support camera framing"),Framing.Initialize(Face,&Driver.Eyelids));
+        const FVector EyeCenter=((Driver.Mapped?Bind:NeutralWorld)[Eyes[0]].GetTranslation()+Driver.Eyelids.PivotOffset(0)+(Driver.Mapped?Bind:NeutralWorld)[Eyes[1]].GetTranslation()+Driver.Eyelids.PivotOffset(1))*.5;
+        TestTrue(TEXT("Camera eye close-up targets the physical fitted eyes"),Framing.EyeCenter.Equals(EyeCenter,.01));
         for(int32 Side=0;Side<2;++Side)
         {
             const FString Slot=Side==0?TEXT("eyeLeft"):TEXT("eyeRight");const auto& Eye=SearchWorld[TemplateMesh->GetRefSkeleton().FindBoneIndex(Side==0?TEXT("FACIAL_L_Eye"):TEXT("FACIAL_R_Eye"))];

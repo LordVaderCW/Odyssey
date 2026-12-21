@@ -229,3 +229,27 @@ Unicode, error recovery, timeout/cancellation and installed game reads.
 
 References: [Unreal plugins](https://dev.epicgames.com/documentation/en-us/unreal-engine/plugins-in-unreal-engine)
 and [process pipes](https://dev.epicgames.com/documentation/unreal-engine/API/Runtime/Core/FGenericPlatformProcess/CreateProc).
+
+
+### Animation Suite and incoming expression tuning
+
+The preview toolbox separates **Poses**, **Loops**, **Record animation**, and **Play animation**. Poses are held independently of the loop transport; each selection group has its own empty/reset action. Custom poses remain in the user pose folder. Saving a custom loop bakes its facial/regional and head/neck layers (without desktop speech or the held pose) to an Animation Sequence in `Content/Odyssey/Animations`. Loop export is limited to five minutes and the recorder's two-million-key budget; oversized takes are rejected. Saved recordings and loops can be selected for playback, paused, scrubbed, or stopped to restore the current desktop/expression preview. Playback does not alter the active expression profile.
+
+**Lighting & Camera Control** contains **Scene Lighting** and **Camera Control**. Shot presets use standard full-width buttons. Each fresh viewer opens with the 65 mm portrait on the left and independent speech framing on the right; camera adjustments remain available afterward. Portraits use eye/chin landmarks plus forehead space; the eye close-up targets the measured eye midpoint. Optional 2.39:1 black bars and 90% action / 80% title-safe rectangles with thirds are preview guides. The guides are saved with scene settings and do not change exported animation. **LOD Manager** retains independent shaded and inspection LODs. The Epic facial-rig request remains explicit via the compact Generate button at the bottom of Character Presets. The OdysseySDK logo sits at the top right of the viewer.
+
+**Incoming LipSync tuning** provides strength, response and a shared blend amount for gaze, eyelids, brows, ears, mouth, jaw, other facial controls, head rotation and neck position. Each response has a visible input/output graph. Unity defaults preserve existing animation; linked sides and opposing directions share the same response. Tuning is stateless and applied before local pose/loop composition, including live slider previews. Desktop vowel/consonant interpolation, authored bipolar controls and influence chains arrive evaluated and are not applied a second time.
+
+Main expression profiles capture held poses, loop sources, layer weights, blending, interpolation, automatic blinking and incoming tuning as a complete snapshot. Existing profiles load with unity incoming tuning. Apply a main profile first, then independently apply blend, curve or incoming-tuning profiles for a scene. Applying/saving a subsidiary profile does not mutate the main asset; save the main expression profile explicitly to retain the combined settings. Incoming-tuning assets are saved in `Content/OdysseyDNA/Incoming`.
+
+Incoming tuning uses the same named curve shapes and normalized Bezier handles
+as the speech curve editor. Its graph includes response, strength, and blend.
+Existing response-based profiles preserve their original output.
+
+**MetaHuman camera**, between Loops and Record animation, accepts solved FDS
+subjects from Epic's MetaHuman Video Live Link source. Configure a webcam in
+Live Link, select the subject, then enable its contribution. Independent facial
+region switches and camera blend combine selected regions with the animation.
+Capture selected regions to an expression loop, or use Record animation to
+capture the combined result. Sources never start automatically, and stale or
+disconnected tracking releases the camera contribution and retains partial takes.
+See [the authoring guide](../../OdysseyLipSync/Documentation/AUTO_KEY_AND_CAMERA.md).

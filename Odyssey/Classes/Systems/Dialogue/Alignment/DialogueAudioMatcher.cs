@@ -111,6 +111,8 @@ namespace Odyssey.Classes.Systems.Dialogue.Alignment
         public string ScreenplaySha256 { get; set; }
         /// <summary>Required guided-project speaker, absent in older reports.</summary>
         public string SelectedCharacter { get; set; }
+        /// <summary>True when the report retains every screenplay speaker, including non-animated dialogue.</summary>
+        public bool IncludesAllSpeakers { get; set; }
         /// <summary>Underlying acoustic transcript and provenance.</summary>
         public WordRecognitionResult Recognition { get; set; }
         /// <summary>Recording token count used in matching.</summary>
@@ -171,26 +173,37 @@ namespace Odyssey.Classes.Systems.Dialogue.Alignment
         /// <summary>Matches with all speakers as context, resolving equal-text ambiguity toward the selected character.</summary>
         public static DialogueAudioMatchReport MatchCharacter(IList<DialogueLine> lines, WordRecognitionResult recognition, string character, CancellationToken cancellation)
         {
+            var report = MatchRecording(lines, recognition, character, cancellation);
+            report.Matches.RemoveAll(delegate(DialogueAudioMatch match) { return !String.Equals(match.Character, character, StringComparison.OrdinalIgnoreCase); });
+            report.IncludesAllSpeakers = false;
+            return report;
+        }
+
+        /// <summary>Matches all screenplay speakers while identifying which character supplies animation.</summary>
+        public static DialogueAudioMatchReport MatchRecording(IList<DialogueLine> lines, WordRecognitionResult recognition, string character, CancellationToken cancellation)
+        {
+            if (lines == null) throw new ArgumentNullException("lines");
             if (String.IsNullOrWhiteSpace(character)) throw new InvalidOperationException("Select a screenplay character before matching.");
             bool found = false;
             foreach (var line in lines) if (String.Equals(line.Character, character, StringComparison.OrdinalIgnoreCase)) found = true;
             if (!found) throw new InvalidOperationException("The selected character is no longer in the screenplay. Select a character again.");
             var report = MatchCore(lines, recognition, character, cancellation);
             report.SelectedCharacter = character;
-            report.Matches.RemoveAll(delegate(DialogueAudioMatch match) { return !String.Equals(match.Character, character, StringComparison.OrdinalIgnoreCase); });
+            report.IncludesAllSpeakers = true;
             return report;
         }
 
         /// <summary>Retains acoustic timing, replacing other speakers and unmatched speech with rest intervals.</summary>
         public static Phonetics.PhonemeResource CharacterPhonemes(Phonetics.PhonemeResource source, DialogueAudioMatchReport report)
         {
+            if (report == null || String.IsNullOrWhiteSpace(report.SelectedCharacter)) throw new InvalidOperationException("Select a screenplay character before generating animation.");
             var result = Serialization.PerformanceResourceSerializer.ReadPhonemes(Serialization.PerformanceResourceSerializer.WritePhonemes(source));
             foreach (var phone in result.Items)
             {
                 double middle = (phone.Start + phone.End) / 2;
                 bool selected = false;
                 foreach (var match in report.Matches)
-                    if (middle >= match.Start && middle < match.End) { selected = true; break; }
+                    if (String.Equals(match.Character, report.SelectedCharacter, StringComparison.OrdinalIgnoreCase) && middle >= match.Start && middle < match.End) { selected = true; break; }
                 if (!selected) { phone.Symbol = "SIL"; phone.Word = ""; phone.Ipa = ""; }
             }
             return result;

@@ -11,6 +11,8 @@
   "IsBetaVersion": true,
   "SupportedTargetPlatforms": ["Win64"],
   "Plugins": [
+    { "Name": "LiveLink", "Enabled": true, "TargetAllowList": ["Editor"] },
+    { "Name": "MetaHumanLiveLink", "Enabled": true, "TargetAllowList": ["Editor"] },
     { "Name": "InterchangeEditor", "Enabled": true, "TargetAllowList": ["Editor"] },
     { "Name": "ControlRig", "Enabled": true, "TargetAllowList": ["Editor"] },
     { "Name": "MetaHumanCharacter", "Enabled": true, "TargetAllowList": ["Editor"] },

@@ -8,7 +8,7 @@ namespace OdysseyCinematicCamera
     inline const TArray<FPreset>& Presets(){static const TArray<FPreset> Values={
         {TEXT("Portrait close-up · 65 mm"),65,0,0,0,1.18f,.02f},
         {TEXT("Medium close-up · 50 mm"),50,0,0,0,1.9f,-.25f},
-        {TEXT("Eyes extreme close-up · 85 mm"),85,0,0,0,.48f,.23f},
+        {TEXT("Eyes extreme close-up · 85 mm"),85,0,0,0,.24f,.23f},
         {TEXT("Three-quarter portrait · 65 mm"),65,35,0,0,1.25f,.02f},
         {TEXT("Profile portrait · 85 mm"),85,90,0,0,1.25f,.02f},
         {TEXT("Low-angle portrait · 50 mm"),50,20,-15,0,1.35f,0},
@@ -22,7 +22,7 @@ namespace OdysseyCinematicCamera
         Aspect=FMath::Clamp(Aspect,.25,4.0);FShot Shot;Shot.FOV=FMath::RadiansToDegrees(2*FMath::Atan(18.0/P.Lens));
         const double TanH=FMath::Tan(FMath::DegreesToRadians(Shot.FOV/2)),TanV=TanH/Aspect;
         // Portrait-safe framing fits both axes; extreme close-up intentionally crops the head.
-        const double HalfHeight=Height*P.Height/2,HalfWidth=Width*FMath::Min(1.15f,P.Height)/2;
+        const double HalfHeight=Height*P.Height/2,HalfWidth=Width*(P.Height<1? .85f:1.15f)/2;
         const double Distance=FMath::Max(HalfHeight/TanV,HalfWidth/TanH)+Extent.Y*.3;
         Shot.Target=Bounds.GetCenter()+FVector(0,0,Height*P.TargetZ);
         FVector Direction(0,FMath::Cos(FMath::DegreesToRadians(P.Pitch)),FMath::Sin(FMath::DegreesToRadians(P.Pitch)));Direction=Direction.RotateAngleAxis(P.Yaw,FVector::UpVector);

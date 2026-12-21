@@ -31,6 +31,8 @@ public:
     UPROPERTY(VisibleAnywhere, Category="Expression Profile") FString ProfileName;
     UPROPERTY() int32 Version=1;
     UPROPERTY() FOdysseyDNAExpressionLayer Expression;
+    UPROPERTY() FOdysseyDNAExpressionLayer Pose;
+    UPROPERTY() FString IncomingTuning;
     UPROPERTY() TMap<FString,FOdysseyDNAExpressionLayer> Regions;
     UPROPERTY() TSet<FName> AnimatedBlinks;
     UPROPERTY(VisibleAnywhere, Category="Expression Profile") TSoftObjectPtr<UAnimSequence> HeadMotion;
@@ -61,6 +63,7 @@ public:
     UPROPERTY(VisibleAnywhere, Category="Blending Profile") FString ProfileName;
     UPROPERTY() int32 Version=1;
     UPROPERTY() float Intensity=1;
+    UPROPERTY() float PoseWeight=1;
     UPROPERTY() TMap<FString,float> Regions;
     UPROPERTY() float HeadWeight=1;
     UPROPERTY() bool HeadEnabled=true;
@@ -87,6 +90,17 @@ public:
     bool Apply(FOdysseyFacePoseLibrary& Poses,FOdysseySpeechBlend& Speech,FString& Status) const;
 };
 
+/** Reusable incoming response, independent of pose sources, blend and interpolation profiles. */
+UCLASS(BlueprintType, meta=(DisplayName="OdysseyDNA Incoming Tuning Profile"))
+class UOdysseyDNAIncomingProfile : public UDataAsset
+{
+    GENERATED_BODY()
+public:
+    UPROPERTY(VisibleAnywhere, Category="Incoming Tuning") FString ProfileName;
+    UPROPERTY() FString Settings;
+    void Capture(const FOdysseyFacePoseLibrary& Poses);
+    bool Apply(FOdysseyFacePoseLibrary& Poses,FString& Status) const;
+};
 /** Named appearance plus an optional native MetaHuman Character snapshot. */
 UCLASS(BlueprintType, meta=(DisplayName="OdysseyDNA Character"))
 class UOdysseyDNACharacter : public UDataAsset
@@ -105,6 +119,7 @@ namespace OdysseyDNAAssets
 {
     UOdysseyDNABlendProfile* SaveBlend(const FString& Name,const FOdysseyFacePoseLibrary& Poses,const FOdysseySpeechBlend& Speech,FString& Status,const FString& ExistingPath=FString());
     UOdysseyDNACurveProfile* SaveCurves(const FString& Name,const FOdysseyFacePoseLibrary& Poses,const FOdysseySpeechBlend& Speech,FString& Status,const FString& ExistingPath=FString());
+    UOdysseyDNAIncomingProfile* SaveIncoming(const FString& Name,const FOdysseyFacePoseLibrary& Poses,FString& Status,const FString& ExistingPath=FString());
     bool ValidName(const FString& Name,FString& Error);
     UOdysseyDNAExpressionProfile* SaveExpression(const FString& Name,const FOdysseyFacePoseLibrary& Poses,const FOdysseySpeechBlend& Speech,bool Blinks,FString& Status,const FString& ExistingPath=FString());
     UOdysseyDNACharacter* SaveCharacter(const FString& Name,FOdysseyFaceAppearance& Appearance,FString& Status);

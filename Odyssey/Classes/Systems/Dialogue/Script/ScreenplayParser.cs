@@ -36,10 +36,26 @@ namespace Odyssey.Classes.Systems.Dialogue.Script
                 string text = raw.Trim();
                 if (text.Length == 0) { current = null; if (!explicitSpeaker) { speaker = ""; direction = ""; } continue; }
                 if (text.StartsWith("[speaker] ", StringComparison.Ordinal)) { speaker = text.Substring(10).Trim(); direction = ""; current = null; explicitSpeaker = true; continue; }
+                bool lipSyncTag = text.StartsWith("[lipsync] ", StringComparison.OrdinalIgnoreCase);
+                bool lipSyncLabel = text.StartsWith("LipSync Directions:", StringComparison.OrdinalIgnoreCase);
+                if (lipSyncTag || lipSyncLabel)
+                {
+                    if (speaker.Length == 0) throw new FormatException("LipSync Directions must follow a speaker cue.");
+                    string brief = text.Substring(lipSyncTag ? 10 : 19).Trim();
+                    string[] parts = brief.Split('|');
+                    if (parts.Length < 2 || (parts.Length == 2 && !parts[1].Contains("%")) || Array.Exists(parts, delegate(string part) { return String.IsNullOrWhiteSpace(part); }))
+                        throw new FormatException("Use LipSync Directions: CHARACTER | FACIAL CONTROL NAME STRENGTH%, followed by optional controls and holds.");
+                    if (!String.Equals(parts[0].Trim(), speaker, StringComparison.OrdinalIgnoreCase))
+                        throw new FormatException("The LipSync Directions character must match the current speaker: " + speaker + ".");
+                    for (int part = 0; part < parts.Length; ++part) parts[part] = parts[part].Trim();
+                    parts[0] = speaker; brief = String.Join(" | ", parts);
+                    direction += (direction.Length == 0 ? "" : " | ") + "LipSync Directions: " + brief;
+                    current = null; continue;
+                }
                 if (text.StartsWith("[delivery] ", StringComparison.Ordinal)) { direction = text.Substring(11).Trim(); continue; }
                 if (text.StartsWith("[stage] ", StringComparison.Ordinal)) { stage += (stage.Length == 0 ? "" : "\n") + text.Substring(8); current = null; continue; }
                 if (text == "[branch]" || text.StartsWith("[branch] ", StringComparison.Ordinal)) { branch = text.Length > 8 ? text.Substring(9) : ""; speaker = ""; direction = ""; stage = ""; current = null; explicitSpeaker = false; continue; }
-                if (text.StartsWith("[branch-choice] ", StringComparison.Ordinal)) { branch = text.Substring(16); stage = ""; current = null; continue; }
+                if (text.StartsWith("[branch-choice] ", StringComparison.Ordinal)) { branch = text.Substring(16); direction = ""; stage = ""; current = null; continue; }
                 if (text.StartsWith("[location] ", StringComparison.Ordinal)) { scene = scene.Length == 0 ? text.Substring(11) : scene + " | " + text.Substring(11); speaker = ""; direction = ""; current = null; explicitSpeaker = false; continue; }
                 if (text.StartsWith("[note] ", StringComparison.Ordinal) || text.StartsWith("[section] ", StringComparison.Ordinal) || text.StartsWith("[unassigned] ", StringComparison.Ordinal))
                 { speaker = ""; direction = ""; stage = ""; current = null; explicitSpeaker = false; continue; }
@@ -53,10 +69,10 @@ namespace Odyssey.Classes.Systems.Dialogue.Script
                 if (tag.Success) { pendingId = tag.Groups[1].Value; text = text.Substring(tag.Length); current = null; }
                 if (text.Length == 0) continue;
                 var colon = Regex.Match(text, @"^([\p{L}\p{N}_ .'-]{1,80}):\s*(.+)$");
-                if (!explicitSpeech && colon.Success) { speaker = colon.Groups[1].Value.Trim(); text = colon.Groups[2].Value; current = null; }
+                if (!explicitSpeech && colon.Success) { speaker = colon.Groups[1].Value.Trim(); direction = ""; text = colon.Groups[2].Value; current = null; }
                 else if (!explicitSpeech && text.StartsWith("(") && text.EndsWith(")")) { direction = text.Substring(1, text.Length - 2); continue; }
                 else if (!explicitSpeech && text.Length <= 80 && Regex.IsMatch(text, @"^[\p{Lu}][\p{Lu}\p{N} ._'()-]*$"))
-                { speaker = text; current = null; continue; }
+                { speaker = text; direction = ""; current = null; continue; }
                 else if (speaker.Length == 0) continue; // Action prose is not spoken dialogue.
                 if (current != null) { current.Text += " " + text; continue; }
                 string lineDirection = direction;

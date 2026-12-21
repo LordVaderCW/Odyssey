@@ -34,6 +34,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Script
                     string next = paragraphs[j].Text.Trim();
                     if (next.Length == 0) continue;
                     if (Quoted(next)) { cues.Add(cue); ++evidence; break; }
+                    if (LipSyncDirection(next)) continue;
                     if (!paragraphs[j].Italic || Structural.IsMatch(next)) break;
                 }
             }
@@ -47,6 +48,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Script
                 string clean = CleanCue(text);
                 if (text.Length == 0) { output.Add(String.Empty); continue; }
                 if (paragraph.InTable) { output.Add("[note] Table: " + OneLine(text)); speaker = false; openQuote = false; continue; }
+                if (LipSyncDirection(text)) { output.Add(text); openQuote = false; continue; }
                 if (Regex.IsMatch(text, @"^\[id=[0-9a-fA-F-]{36}\]$")) { output.Add(text); continue; }
                 if (Regex.IsMatch(text, @"^\[(LIGHT SIDE|DARK SIDE|ALTERNATIVE)\]$", RegexOptions.IgnoreCase))
                 { output.Add("[branch-choice] " + text.Substring(1, text.Length - 2)); openQuote = false; continue; }
@@ -105,6 +107,9 @@ namespace Odyssey.Classes.Systems.Dialogue.Script
                 if (Char.GetUnicodeCategory(character) != UnicodeCategory.Format) result.Append(character);
             return result.ToString();
         }
+
+        private static bool LipSyncDirection(string text)
+        { return text.StartsWith("[lipsync] ", StringComparison.OrdinalIgnoreCase) || text.StartsWith("LipSync Directions:", StringComparison.OrdinalIgnoreCase); }
 
         private static string SplitCue(string cue, out string delivery)
         {

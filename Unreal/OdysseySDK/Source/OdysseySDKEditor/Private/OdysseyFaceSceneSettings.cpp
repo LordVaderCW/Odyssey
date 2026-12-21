@@ -29,6 +29,8 @@ bool FOdysseyFaceSceneSettings::ApplyJson(const FString& Json)
             if(Pair.Key==TEXT("ShadedLOD")){if(Value<0||Value>7)return false;Next.ShadedLOD=static_cast<int32>(Value);}
             else {if(Value!=30&&Value!=60)return false;Next.TargetFPS=static_cast<int32>(Value);}continue;
         }
+        if(Pair.Key==TEXT("CinematicBars")){if(Pair.Value->Type!=EJson::Boolean||!Pair.Value->TryGetBool(Next.CinematicBars))return false;continue;}
+        if(Pair.Key==TEXT("SafeGrids")){if(Pair.Value->Type!=EJson::Boolean||!Pair.Value->TryGetBool(Next.SafeGrids))return false;continue;}
         if(Pair.Key==TEXT("EnvironmentBackground")){if(!Pair.Value->TryGetBool(Next.EnvironmentBackground))return false;continue;}
         if(Pair.Key==TEXT("EnvironmentValues")){if(!Pair.Value->TryGetBool(Next.EnvironmentValues))return false;continue;}
         if(Pair.Key==TEXT("Environment"))
@@ -57,6 +59,7 @@ bool FOdysseyFaceSceneSettings::ApplyJson(const FString& Json)
 FString FOdysseyFaceSceneSettings::ToJson() const
 {
     auto Root=MakeShared<FJsonObject>();
+    Root->SetBoolField(TEXT("CinematicBars"),CinematicBars);Root->SetBoolField(TEXT("SafeGrids"),SafeGrids);
     Root->SetStringField(TEXT("CameraPreset"),CameraPreset);
     Root->SetStringField(TEXT("Environment"),Environment);Root->SetBoolField(TEXT("EnvironmentBackground"),EnvironmentBackground);
     Root->SetBoolField(TEXT("EnvironmentValues"),EnvironmentValues);

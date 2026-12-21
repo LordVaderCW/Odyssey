@@ -22,7 +22,7 @@ Window provides Default, Screenplay Editing, Phonetic Analysis, Animation Author
 
 The revised default layout stacks Project Explorer, Generation Pipeline and Output on the left; places the preview beside the document grid; spans the animation editor below both; and gives Facial Setup a full-height right column. Dock tabs are custom-painted and hidden for single-panel groups, leaving one panel header. Layout version 2 migrates the older geometry to the default once; later arrangements persist, including preview width and the output split. Panel identity comparisons use ordinal string value equality so deserialized IDs cannot duplicate pages.
 
-The main document tabs are Screenplay, Matched lines, Words / timing, Animation and Output. The lower workspace has Dope Sheet, Curve Editor, Phonemes, Visemes, FDS Controls, Overlay and Timeline. Existing controls are reparented into the shell, preserving their actual session and edit handlers. The former guided layout is retained privately only while its command handlers are migrated; it is disposed with the workspace.
+The main document tabs are Screenplay, Matched lines, Detected directions, Words / timing and Output. The lower workspace has Dope Sheet, Curve Editor, Phonemes, Visemes, FDS Controls, Overlay and Timeline. Existing controls are reparented into the shell, preserving their actual session and edit handlers. The former guided layout is retained privately only while its command handlers are migrated; it is disposed with the workspace.
 
 ## Data and properties
 
@@ -226,11 +226,13 @@ audition dictionary, preventing a feedback loop. This remains an FDS schematic,
 not DNA geometry; unmapped facial controls and skeletal head transforms cannot
 be represented fully by that schematic.
 
-OdysseyDNA recording controls live in Animation / Editing. Native Blending Profile
+OdysseyDNA recording and saved-animation playback controls live in Animation Suite. Native Blending Profile
 assets store regional, layer/head and speech weights; Curve Profile assets store
 interpolation shapes and handles. Each group has save/update and asset reload
-controls. Expression Profile includes both groups plus its animation sources and
-curves. Same-name saves update the original asset, including
+controls. Incoming Tuning Profile assets separately store stateless regional strength,
+response and blend settings for already-evaluated desktop controls, including head
+rotation and neck position. Expression Profile includes all three groups plus its
+independent held-pose and loop sources, weights and curves. Same-name saves update the original asset, including
 a selected legacy profile with an incremented object name or a different Content
 folder. Entering a different name saves under that new name. Updates reject
 other asset types and restore in-memory settings if saving fails. Character asset
@@ -238,7 +240,10 @@ naming remains unchanged. Apply validates a complete profile before changing sta
 
 Eight camera presets cover close-up, medium close-up, eye close-up, three-quarter,
 profile, low-angle, high-angle and Dutch framing. They use face bounds/landmarks,
-viewport aspect, focal-length-derived FOV and stored scene presets. These control
+viewport aspect, focal-length-derived FOV and stored scene presets. Direct shot
+buttons live in Lighting & Camera Control. Optional 2.39:1 black bars, 90%/80%
+safe rectangles and thirds use the visible picture area; eye close-ups target
+physical fitted eye centers on mapped presets. These control
 the OdysseyDNA editor viewports; they do not create CineCameraActors or Sequencer
 camera tracks in a level.
 

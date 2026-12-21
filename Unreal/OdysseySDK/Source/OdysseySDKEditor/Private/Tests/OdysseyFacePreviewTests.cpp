@@ -378,14 +378,14 @@ bool FOdysseyFacePoseLibraryTest::RunTest(const FString&)
     if(Library.Custom.Num()==1)
     {
         TestTrue(TEXT("Saved pose loads through library selection"),Library.Select(*Library.Custom[0],0));
-        TestFalse(TEXT("Protected custom pose excludes jaw"),Library.Curves.Contains(Jaw));
+        TestFalse(TEXT("Protected custom pose excludes jaw"),Library.PoseCurves.Contains(Jaw));
         IFileManager::Get().Delete(*Library.Custom[0]->Path);
     }
     IFileManager::Get().DeleteDirectory(*Library.CustomDirectory,false,false);
     FOdysseyFacePoseEntry Entry;Entry.Label=TEXT("Installed happy pose");Entry.Kind=TEXT("AnimSequence");Entry.Path=TEXT("/MetaHumanCharacter/Optional/Animation/TemplateAnimations/Facial_Poses/Happy/mhc_mh002_fmn_f_gpf_happy_s001.mhc_mh002_fmn_f_gpf_happy_s001");
     TestTrue(TEXT("Installed MetaHuman pose has matching actual animation curves"),Library.Select(Entry,0));
-    TestTrue(TEXT("Installed animation duration available"),Library.Duration>0);
-    AddInfo(FString::Printf(TEXT("Installed pose: %d supported curves, %.3f seconds"),Library.Curves.Num(),Library.Duration));
+    TestTrue(TEXT("Installed facial pose is held independently of loop transport"),Library.Duration==0&&!Library.PoseCurves.IsEmpty());
+    AddInfo(FString::Printf(TEXT("Installed pose: %d supported curves, %.3f seconds"),Library.PoseCurves.Num(),Library.Duration));
     return true;
 }
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseySpeechBlendTest,"Odyssey.LipSync.SpeechTransitionBlend",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)

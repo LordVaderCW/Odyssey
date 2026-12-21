@@ -7,9 +7,10 @@
 class SOdysseyFacePoseBrowser : public SCompoundWidget
 {
 public:
-    SLATE_BEGIN_ARGS(SOdysseyFacePoseBrowser){}SLATE_END_ARGS()
+    SLATE_BEGIN_ARGS(SOdysseyFacePoseBrowser):_Loops(false){} SLATE_ARGUMENT(bool,Loops) SLATE_END_ARGS()
     void Construct(const FArguments&,TSharedRef<FOdysseyFacePoseLibrary> Library,TFunction<double()> Playhead,FSimpleDelegate Changed);
     void Refresh();
+    TSharedRef<SWidget> SelectionControls();
     /** Builds controls for the animation-editing section using this browser's shared model. */
     TSharedRef<SWidget> EditingControls();
     TSharedRef<SWidget> BlendingControls();
@@ -20,6 +21,8 @@ private:
     TSharedPtr<FOdysseyFacePoseLibrary> Model;
     TArray<TSharedPtr<STreeView<FEntry>>> Trees;
     FString Filter,CustomName;
+    bool Loops=false;
+    TArray<FEntry> Standard,Packs,Custom;
     int32 SelectedLibrary=0;
     TArray<TSharedPtr<FString>> BlendModes,InterpolationModes;
     TFunction<double()> Seconds;

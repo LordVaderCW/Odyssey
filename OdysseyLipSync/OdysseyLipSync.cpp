@@ -83,11 +83,13 @@ int main(array<String^>^ arguments)
             }
             finally { Console::SetOut(originalOutput); Console::SetError(originalError); delete report; }
         }
-        if(arguments->Length==3 && arguments[0]=="--rebuild-production")
+        if((arguments->Length==3 || arguments->Length==4) && arguments[0]=="--rebuild-production")
         {
             auto model=OdysseyLipSync::Application::ProductionWorkflow::Open(arguments[1]);
             model->SelectCharacter(arguments[2]);
-            for each(auto clip in model->Manifest->Clips) model->Generate(clip,System::Threading::CancellationToken::None,gcnew Action<String^>(model,&OdysseyLipSync::Application::ProductionWorkflow::Log));
+            bool found=false;
+            for each(auto clip in model->Manifest->Clips) if(arguments->Length==3 || clip->Id==arguments[3]) { found=true; model->Generate(clip,System::Threading::CancellationToken::None,gcnew Action<String^>(model,&OdysseyLipSync::Application::ProductionWorkflow::Log)); }
+            if(!found)throw gcnew ArgumentException("The requested recording is not in this project.");
             return 0;
         }
         if((arguments->Length==4 || arguments->Length==5) && arguments[0]=="--prepare-production")

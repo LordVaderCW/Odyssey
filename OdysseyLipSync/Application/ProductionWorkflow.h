@@ -44,10 +44,14 @@ namespace OdysseyLipSync { namespace Application {
         bool AnimationCurrent(ProductionClip^ clip);
         void ImportScript(String^ source, CancellationToken cancellation);
         void AddAudio(array<String^>^ sources, CancellationToken cancellation);
+        /// <summary>Removes a take from the project, retaining its audio and generated files.</summary>
+        void RemoveClip(ProductionClip^ clip);
         String^ ClipPath(ProductionClip^ clip, String^ file);
         String^ Stage(ProductionClip^ clip);
         DialogueAudioMatchReport^ Match(ProductionClip^ clip, CancellationToken cancellation);
         void Generate(ProductionClip^ clip, CancellationToken cancellation, Action<String^>^ progress);
+        /// <summary>Rebuilds only screenplay directions and their rig bake, preserving speech and artist edits.</summary>
+        void RetimeDirections(ProductionClip^ clip, CancellationToken cancellation);
         /// <summary>Associates validated original KotOR LIP timed mouth poses with a recording.</summary>
         void ImportLegacyLip(ProductionClip^ clip, String^ source);
         /// <summary>Exports standard Unreal CurveTable CSV and PCM WAV from saved editor data.</summary>
@@ -62,5 +66,6 @@ namespace OdysseyLipSync { namespace Application {
         String^ GenerationKey(ProductionClip^ clip);
         void Backup(ProductionClip^ clip);
         void GenerateLegacy(ProductionClip^ clip, CancellationToken cancellation);
+        void ApplyDirections(Odyssey::Classes::Systems::Dialogue::Animation::FacialAnimation^ animation,DialogueAudioMatchReport^ report,CancellationToken cancellation);
     };
 }}

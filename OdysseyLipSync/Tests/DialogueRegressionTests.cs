@@ -27,9 +27,14 @@ internal static class DialogueRegressionTests
     {
         try
         {
+            if(args.Length>1&&args[1]=="--authoring"){AutoKeyAndDirections(args[0]);Console.WriteLine("PASS: "+assertions+" authoring assertions");return 0;}
+            if(args.Length>1&&args[1]=="--directiontiming"){DirectionTiming(args[0]);BasicDirectionAnimation();NamedDirectionControls();Console.WriteLine("PASS: "+assertions+" direction timing assertions");return 0;}
             SpeechEnvelopeControls(args[0]);LinkedExpressionControls();AllPairedExpressionControls();CenteredExpressionControls(args[0]);ImmediateDragFeedback(args[0]);LiveSliderTransport();BuildOutputPaths(args[0]);StatusBarUpdates();PluginInstallation(args[0]);
             BackgroundProjectLoading(args[0]);GenerationSettingsResponsiveness(args[0]);FacialSetupLayers(args[0]);FeedbackRecording(args[0]);DesktopFramework(args[0]); GenerationCurveSettings(args[0]); CompactCurveHistory(args[0]); SourceCurveEditing(args[0]); PreviewEditorDiscovery(args[0]); FrameRateDefaults(); SpeechPreparation(); MouthArticulation(); ReadableScreenplay(); LegacyLipAndUnrealCsv(args[0], args[1]); Audio(); Script(); Phonetics(); Animation(); RigsAndExpressions(); Serialization(args[0]);
-            AcousticAlignmentAndWorkflow(args[0]); CharacterSelection(args[0]); WordImport(args[0]); Mp3Import(args[0], args[1]); WordMatching(); WordTimedEstimates(); UpperFace(); ExternalProvider(args[0], args[1]);
+            AcousticAlignmentAndWorkflow(args[0]); CharacterSelection(args[0]); RecordingRemoval(args[0]); WriterDirections(); DirectionTiming(args[0]); BasicDirectionAnimation(); NamedDirectionControls(); WordImport(args[0]); Mp3Import(args[0], args[1]); WordMatching(); WordTimedEstimates(); UpperFace(); ExternalProvider(args[0], args[1]);
+            DetectedDirectionsTab(args[0]);
+            DirectionReaderFormatting(args[0]);
+            AutoKeyAndDirections(args[0]);
             Console.WriteLine("PASS: " + assertions + " assertions"); return 0;
         }
         catch (Exception error) { Console.Error.WriteLine(error); return 1; }
@@ -355,6 +360,10 @@ internal static class DialogueRegressionTests
         File.WriteAllBytes(Path.Combine(root,"voice.wav"),new PcmAudio(8000,1,new float[8000]).ToWave());
         var flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;
         bool checking=System.Windows.Forms.Control.CheckForIllegalCrossThreadCalls;System.Windows.Forms.Control.CheckForIllegalCrossThreadCalls=true;
+        // Keep a test dispatcher alive while the application window is deliberately disposed.
+        // Otherwise WinForms can destroy its last marshaling window before the completion callback.
+        using(var dispatcherHost=new System.Windows.Forms.Form()){
+        dispatcherHost.ShowInTaskbar=false;dispatcherHost.StartPosition=System.Windows.Forms.FormStartPosition.Manual;dispatcherHost.Location=new System.Drawing.Point(-30000,-30000);dispatcherHost.Show();
         try{using(var form=new OdysseyLipSync.Forms.MainForm()){
             form.GetType().GetField("verificationMode_",flags).SetValue(form,true);form.ShowInTaskbar=false;form.StartPosition=System.Windows.Forms.FormStartPosition.Manual;form.Location=new System.Drawing.Point(-30000,-30000);form.Show();
             var session=(OdysseyLipSync.Application.DocumentSession)form.GetType().GetField("session_",flags).GetValue(form);
@@ -390,7 +399,7 @@ internal static class DialogueRegressionTests
             form.OpenProject(path);form.Dispose();
             var drain=System.Diagnostics.Stopwatch.StartNew();while(worker.IsBusy&&drain.ElapsedMilliseconds<5000){System.Windows.Forms.Application.DoEvents();Thread.Sleep(5);}System.Windows.Forms.Application.DoEvents();
             Check(!worker.IsBusy,"disposing during project load cancels and drains the worker safely");
-        }}finally{System.Windows.Forms.Control.CheckForIllegalCrossThreadCalls=checking;}
+        }}finally{System.Windows.Forms.Control.CheckForIllegalCrossThreadCalls=checking;}}
     }
     private static void DesktopFramework(string directory)
     {
@@ -729,6 +738,89 @@ internal static class DialogueRegressionTests
             session.Seek(.3);Check(session.Subtitle=="MEETRA: Hello.","matched subtitle");session.Seek(.5);Check(session.Subtitle=="ATTON: Yes.","half-open speaker boundary");session.Seek(.9);Check(session.Subtitle=="","gap clears subtitle");session.Seek(.3);Check(session.Subtitle=="MEETRA: Hello.","backward subtitle scrub");session.SetAudio(new PcmAudio(8000,1,new float[8000]));Check(session.Subtitle=="","changing audio clears stale subtitles");
         }
     }
+    private static void DirectionReaderFormatting(string directory)
+    {
+        string source="[stage] Quiet. Deep. Entirely without urgency.\n[speaker] VITIATE\nLipSync Directions: VITIATE | FACE CALM 5% | EYES EYE LOOK BOTH DOWN 6%\n[speech] Revan.\n[stage] The kneeling Sith lowers his head.\n[speaker] SITH LORD\n[lipsync] SITH LORD | HEAD DIRECTION LOOK DOWN 8% | EYES EYE LOOK BOTH DOWN 10%\nShall I order his destruction?";
+        var palette=OdysseyLipSync.UI.OdysseyThemeManager.Palette;
+        var prepared=OdysseyLipSync.Controls.ScreenplayReadingControl.Prepare(source,new[]{palette.Text,palette.Accent,palette.Muted,palette.Panel});
+        var lines=ScreenplayParser.Parse(source,null);
+        Check(prepared.Source==source&&prepared.Speech.Count==2,"direction formatting preserves source and excludes metadata from speech ranges");
+        Check(lines.Count==2,"styled directions remain non-spoken parser metadata");
+        using(var reader=new OdysseyLipSync.Controls.ScreenplayReadingControl())
+        using(var host=new System.Windows.Forms.Form())
+        {
+            host.ShowInTaskbar=false;host.StartPosition=System.Windows.Forms.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.ClientSize=new System.Drawing.Size(700,370);
+            reader.Install(prepared);reader.BindDialogue(lines);host.Controls.Add(reader);host.Show();System.Windows.Forms.Application.DoEvents();
+            int label=reader.Text.IndexOf("LipSync Directions:");reader.Select(label,19);
+            Check(reader.SelectionFont.Bold&&reader.SelectionFont.Name=="Segoe UI"&&reader.SelectionColor==palette.Accent,"directions have a bold accent label in a distinct font");
+            var tint=reader.SelectionBackColor;
+            Check(tint!=reader.BackColor,"directions have a shaded background");
+            reader.Select(reader.Text.IndexOf("FACE CALM"),9);
+            Check(!reader.SelectionFont.Bold&&!reader.SelectionFont.Italic&&reader.SelectionFont.Size==10&&reader.SelectionBackColor==tint,"direction commands use compact regular text with consistent shading");
+            Check(!reader.Text.Contains("[lipsync]")&&reader.Text.IndexOf("LipSync Directions:",label+1)>label,"tagged and label syntax share reader formatting");
+            foreach(var line in lines)Check(reader.HighlightDialogue(line.Id)&&reader.SelectedText==line.Text,"styled cue preserves following speech identity and highlight offsets");
+            reader.HighlightDialogue(null);reader.Select(reader.Text.IndexOf("Revan."),6);
+            Check(reader.SelectionFont.Name=="Courier New"&&reader.SelectionBackColor==reader.BackColor,"cue formatting does not bleed into dialogue");
+            reader.Select(label,19);Check(reader.SelectionBackColor==tint,"scrubbing preserves direction shading");
+            reader.Install(prepared);reader.Select(0,0);reader.ScrollToCaret();
+            using(var bitmap=new System.Drawing.Bitmap(reader.Width,reader.Height)){reader.DrawToBitmap(bitmap,new System.Drawing.Rectangle(0,0,reader.Width,reader.Height));bitmap.Save(Path.Combine(directory,"screenplay-direction-formatting.png"));}
+            var dark=System.Drawing.Color.FromArgb(30,30,30);
+            var themed=OdysseyLipSync.Controls.ScreenplayReadingControl.Prepare(source,new[]{System.Drawing.Color.White,System.Drawing.Color.Cyan,System.Drawing.Color.Gray,dark});
+            reader.BackColor=dark;reader.Install(themed);reader.Select(reader.Text.IndexOf("LipSync Directions:"),19);
+            Check(reader.SelectionBackColor.R<50&&reader.SelectionBackColor.G<60&&reader.SelectionColor.ToArgb()==System.Drawing.Color.Cyan.ToArgb(),"direction shading adapts to dark reader colors");
+        }
+    }
+    private static void AutoKeyAndDirections(string directory)
+    {
+        var controls=new List<FacialControlDefinition>(FacialLayerAuthoring.Controls);
+        var left=controls.Find(c=>c.Positive.Id=="Eyes_eyeLookRightL");var right=controls.Find(c=>c.Positive.Id=="Eyes_eyeLookRightR");
+        var invalid=new FacialAnimation{Duration=4};Reject(delegate{FacialLayerAuthoring.SetAutoKey(invalid,left,1,double.NaN,true,FacialInterpolation.Linear);},"invalid AutoKey value rejected");Check(invalid.Curves.Count==0,"invalid AutoKey leaves tracks unchanged");
+        using(var session=new OdysseyLipSync.Application.DocumentSession()){
+            session.AddLine();session.SelectedLine.Animation=new FacialAnimation{Duration=4,FramesPerSecond=60,DialogueId=session.SelectedLine.Id};session.Notify();
+            session.AutoKeyControls(new[]{left,right},2,.9,true,FacialInterpolation.Linear);Check(session.Animation.Curves.Count==0,"AutoKey off never authors keys");
+            session.AutoKey=true;session.AutoKeyControls(new[]{left,right},2,.9,true,FacialInterpolation.Linear);
+            Near(session.Animation.Evaluate(left.Positive.WeightChannel,0),0,0,"AutoKey establishes frame zero");
+            Near(MetaHumanFaceMap.EvaluatePreview(session.Animation,1,null,null)["CTRL_expressions_eyeLookRightL"],.4,1e-8,"AutoKey interpolates from the initial neutral pose");
+            Near(session.Animation.Evaluate(right.Positive.WeightChannel,2),.8,1e-8,"AutoKey keys the linked side");
+            session.Undo();Check(session.Animation.Curves.Count==0,"AutoKey linked edit is one undo");session.Redo();
+            session.AutoKeyControls(new[]{left,right},2.001,.7,true,FacialInterpolation.Linear);Check(session.Animation.Curves.Find(c=>c.Channel==left.Positive.WeightChannel).Keys.Count==2,"same frame replaces its key");
+            session.Seek(3);Near(session.Animation.Evaluate(left.Positive.WeightChannel,2),.4,1e-8,"scrubbing creates no key");
+            session.Animation.Curves.Find(c=>c.Channel==right.Positive.WeightChannel).Locked=true;
+            Reject(delegate{session.AutoKeyControls(new[]{left,right},3,1,true,FacialInterpolation.Linear);},"locked linked track rejects whole AutoKey operation");
+            Check(!session.Animation.Curves.Find(c=>c.Channel==left.Positive.WeightChannel).Keys.Exists(k=>k.Time==3),"failed paired key leaves the other side unchanged");
+            session.NewProject();Check(!session.AutoKey,"new document disarms AutoKey");
+            session.AddLine();session.SelectedLine.Animation=new FacialAnimation{Duration=4,FramesPerSecond=60,DialogueId=session.SelectedLine.Id};session.Notify();
+            var lines=ScreenplayParser.Parse("[speaker] VITIATE\n[lipsync] VITIATE | EYES EYE LOOK BOTH LEFT 40%\n[speech] Revan.",null);
+            var report=new DialogueAudioMatchReport{SelectedCharacter="VITIATE"};report.Matches.Add(new DialogueAudioMatch{DialogueId=lines[0].Id,Character="VITIATE",Text="Revan.",Start=.2,End=3});
+            LipSyncDirectionAuthoring.Apply(session.Animation,lines,report,CancellationToken.None);
+            var baked=MetaHumanFaceMap.BakePreview(session.Animation,null,CancellationToken.None);session.Animation.Curves.AddRange(baked.Curves);session.InvalidatePreview();
+            Near(session.CapturePreview().Evaluate()["CTRL_expressions_eyeLookLeftL"],0,1e-8,"direction starts neutral");session.Seek(1);
+            Near(session.CapturePreview().Evaluate()["CTRL_expressions_eyeLookLeftL"],.4,1e-8,"directions on");session.UseDetectedDirections=false;
+            Near(session.CapturePreview().Evaluate()["CTRL_expressions_eyeLookLeftL"],0,1e-8,"directions off also supersedes cached baked controls");
+            Near(MetaHumanFaceMap.BakePreview(session.Animation,null,CancellationToken.None).Evaluate("CTRL_expressions_eyeLookLeftL",1),0,1e-8,"export respects direction toggle");
+            var phones=new PhonemeResource();phones.Items.Add(new TimedPhoneme{Symbol="AA",Start=.2,End=.6});var regenerated=FacialAnimationGenerator.Generate(phones,60,1,session.Animation,.08,FacialInterpolation.Linear,new CurveGenerationSettings());LipSyncDirectionAuthoring.Apply(regenerated,lines,report,CancellationToken.None);Check(!LipSyncDirectionAuthoring.Enabled(regenerated),"regeneration preserves directions off");Near(MetaHumanFaceMap.EvaluatePreview(regenerated,1,null,null)["CTRL_expressions_eyeLookLeftL"],0,1e-8,"regenerated directions stay muted");
+            session.Undo();Check(session.UseDetectedDirections,"direction switch undo");session.Redo();Check(!session.UseDetectedDirections,"direction switch redo");
+            session.AutoKey=true;session.AutoKeyControls(new[]{left},1,.8,true,FacialInterpolation.Linear);
+            Near(session.CapturePreview().Evaluate()["CTRL_expressions_eyeLookRightL"],.6,1e-8,"manual correction stays active with directions muted");
+            Check(session.Animation.Curves.Find(c=>c.Channel==left.Positive.WeightChannel).Keys.Count==2,"editing muted directions creates an independent manual track without reviving generated keys");
+            session.Save(Path.Combine(directory,"autokey-directions.json"));session.Open(Path.Combine(directory,"autokey-directions.json"));session.SelectLine(0);Check(!session.UseDetectedDirections&&!session.AutoKey,"reload preserves directions preference and disarms AutoKey");
+            using(var setup=new OdysseyLipSync.Controls.FacialSetupControl(session)){
+                object row=null;foreach(object item in (System.Collections.IEnumerable)Field(setup,"rows_"))if(((FacialLayerDefinition)Field(item,"Definition")).Id==left.Positive.Id)row=item;
+                var slider=(OdysseyLipSync.Controls.OdysseyStrengthSlider)Field(row,"Slider");session.Seek(2);session.AutoKey=true;slider.Value=95;
+                setup.GetType().GetMethod("PreviewLayer",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).Invoke(setup,new object[]{slider,EventArgs.Empty});
+                setup.GetType().GetMethod("CommitLayer",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).Invoke(setup,new object[]{slider,EventArgs.Empty});
+                Near(session.Animation.Evaluate(left.Positive.WeightChannel,2),.9,1e-8,"slider release commits AutoKey");Check(session.LayerPreview==null,"keyed audition releases to the animation");session.Seek(1);Check(slider.Value==80,"scrubbing displays the keyed pose");
+            }
+            using(var workspace=new OdysseyLipSync.Controls.ProductionWorkflowControl(session))using(var host=new System.Windows.Forms.Form()){
+                host.ShowInTaskbar=false;host.StartPosition=System.Windows.Forms.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.ClientSize=new System.Drawing.Size(1400,900);host.Controls.Add(workspace);host.Show();System.Windows.Forms.Application.DoEvents();workspace.RefreshTransport(false,"");
+                var auto=(System.Windows.Forms.Button)Field(workspace,"autoKeyButton_");var directions=(System.Windows.Forms.Button)Field(workspace,"directionsButton_");var cancel=(System.Windows.Forms.Button)Field(workspace,"cancelButton_");
+                Check(auto.Left>=cancel.Right&&directions.Left>=auto.Right&&auto.Top==cancel.Top,"authoring buttons sit immediately after Cancel");
+                Check(auto.BackColor.R>auto.BackColor.G,"armed AutoKey is red");auto.PerformClick();Check(!session.AutoKey&&auto.BackColor.G>auto.BackColor.R,"AutoKey off is mellow green");
+                directions.PerformClick();Check(session.UseDetectedDirections&&directions.Text=="Directions: On","direction button restores authored directions");
+                using(var bitmap=new System.Drawing.Bitmap(auto.Parent.Width,auto.Parent.Height)){auto.Parent.DrawToBitmap(bitmap,new System.Drawing.Rectangle(0,0,bitmap.Width,bitmap.Height));bitmap.Save(Path.Combine(directory,"autokey-transport.png"));}
+            }
+        }
+    }
     private static void ReadableScreenplay()
     {
         string source="[section] STAR WARS\n[note] Production notes {draft} \\ revised\n## SCENE 003 – THOSE WHO REMAIN\n[id=11111111-2222-3333-4444-555555555555]\n[speaker] MEETRA\n[delivery] quietly\n[speech] I was wrong. [pause]\n[stage] She looks away.\n[unassigned] Unassigned words\n[branch-choice] LIGHT SIDE";
@@ -1019,7 +1111,11 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
         var phones=new PhonemeResource();
         foreach(var word in words.Words) phones.Items.Add(new TimedPhoneme {Symbol="AA",Word=word.Text,Start=word.Start,End=word.End});
         phones.Items.Add(new TimedPhoneme {Symbol="SIL",Start=5,End=6});
-        var scoped=DialogueAudioMatcher.CharacterPhonemes(phones,report);
+        var complete=DialogueAudioMatcher.MatchRecording(lines,words,"VITIATE",CancellationToken.None);
+        Check(complete.IncludesAllSpeakers && complete.Matches.Count==5 && complete.Matches[1].Character=="GUARD","recording review retains both screenplay speakers");
+        complete=DialogueAudioMatchReport.FromJson(complete.ToJson());
+        Check(complete.IncludesAllSpeakers && complete.SelectedCharacter=="VITIATE","complete report round trips animation selection");
+        var scoped=DialogueAudioMatcher.CharacterPhonemes(phones,complete);
         var animation=FacialAnimationGenerator.Generate(scoped,60,1,null,.08);
         Near(animation.Duration,FacialAnimationGenerator.Generate(phones,60,1,null,.08).Duration,1e-9,"character filtering retains full recording duration");
         Near(animation.Evaluate("jawOpen",1.1),0,1e-9,"other speaker mouth remains closed");
@@ -1030,7 +1126,7 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
         Reject(delegate{DialogueAudioMatcher.MatchCharacter(lines,words,"UNKNOWN",CancellationToken.None);},"unknown character rejected");
         var root=Path.Combine(directory,"character-"+Guid.NewGuid().ToString("N"));
         var model=OdysseyLipSync.Application.ProductionWorkflow.Create(root);
-        string script=Path.Combine(root,"script.txt");File.WriteAllText(script,"VITIATE: Revan.\nGUARD: Wait outside.\nVITIATE: No.\nGUARD: Shall I go?\nVITIATE: Yes.");
+        string script=Path.Combine(root,"script.txt");File.WriteAllText(script,"[speaker] VITIATE\n[lipsync] VITIATE | Eyes | Down\n[speech] Revan.\nGUARD: Wait outside.\nVITIATE: No.\nGUARD: Shall I go?\nVITIATE: Yes.");
         model.ImportScript(script,CancellationToken.None);
         Check(String.IsNullOrEmpty(model.Manifest.Character) && model.Characters().Length==2,"multiple speakers require an explicit selection");
         Reject(model.RequireCharacter,"guided processing cannot proceed without character");
@@ -1039,18 +1135,281 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
         Check(model.Manifest.Character=="VITIATE","speaker selection persists canonically");
         string audio=Path.Combine(root,"audio.wav");File.WriteAllBytes(audio,new PcmAudio(8000,1,new float[48000]).ToWave());model.AddAudio(new[]{audio},CancellationToken.None);
         var clip=model.Manifest.Clips[0];model.SaveTranscript(clip,words);
-        Check(model.Match(clip,CancellationToken.None).Matches.Count==3,"selected character cache matches");
+        Check(model.Match(clip,CancellationToken.None).Matches.Count==5,"all speakers retained in selected character cache");
         string cachedPath=model.ClipPath(clip,"matches.json");
+        var oldCache=model.Match(clip,CancellationToken.None);oldCache.IncludesAllSpeakers=false;oldCache.Matches.RemoveAll(delegate(DialogueAudioMatch match){return match.Character!="VITIATE";});File.WriteAllText(cachedPath,oldCache.ToJson());
+        Check(model.Match(clip,CancellationToken.None).Matches.Count==5,"old selected-only cache upgrades using existing transcript");
+        var alignment=new ForcedAlignmentResult{Words=words,Phonemes=phones};
+        File.WriteAllText(model.ClipPath(clip,"alignment.json"),new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(alignment));
+        model.Generate(clip,CancellationToken.None,delegate(string message){});
+        var generated=DialogueProjectSerializer.Load(model.ClipPath(clip,"recording.json"));
+        Near(generated.Lines[0].Animation.Evaluate("jawOpen",1.1),0,1e-9,"complete report generation excludes guard speech");
+        Check(generated.Lines[0].Animation.Evaluate("jawOpen",2.1)>0,"complete report generation animates selected speech");
+        Check(model.Match(clip,CancellationToken.None).Matches.Count==5,"forced alignment preserves all matched speakers");
+        Check(generated.Lines[0].Animation.Curves.Exists(delegate(FacialCurve c){return c.Channel=="ODYSSEY_direction_Eyes_eyeLookUpL";}),"production generation applies screenplay directions before native baking");
         File.WriteAllText(cachedPath,File.ReadAllText(cachedPath).Replace("User-reviewed transcript / Acoustic fixture","faster-whisper 1.2.1 / small.en / CPU int8"));
         var reviewed=model.Match(clip,CancellationToken.None);
         Check(reviewed.Recognition.Provider.StartsWith("User-reviewed transcript") && reviewed.Recognition.Words.Count==8,"legacy manually reviewed words are retained without rerunning recognition");
         model.SelectCharacter("GUARD");
         var changed=model.Match(clip,CancellationToken.None);
-        Check(changed.Matches.Count==2 && changed.SelectedCharacter=="GUARD","switching character rematches cached acoustic words");
+        Check(changed.Matches.Count==5 && changed.SelectedCharacter=="GUARD","switching character rematches cached acoustic words");
         Check(!model.AnimationCurrent(clip),"old character animation cannot be reused");
+        model.Generate(clip,CancellationToken.None,delegate(string message){});
+        generated=DialogueProjectSerializer.Load(model.ClipPath(clip,"recording.json"));
+        Near(generated.Lines[0].Animation.Evaluate("jawOpen",2.1),0,1e-9,"switching speaker excludes previous character speech");
+        Check(generated.Lines[0].Animation.Evaluate("jawOpen",1.1)>0,"switching speaker animates guard speech");
         File.WriteAllText(script,"OTHER: Revan.\nOTHER TWO: No.");model.ImportScript(script,CancellationToken.None);
         Check(String.IsNullOrEmpty(model.Manifest.Character),"removed character clears selection on replacement script");
         Reject(model.RequireCharacter,"removed speaker requires reselection");
+    }
+    private static void WriterDirections()
+    {
+        var lines=ScreenplayParser.Parse("## SCENE 005\n[stage] Quiet. Deep. Entirely without urgency.\n[speaker] VITIATE\n[lipsync] VITIATE | Controlled anger | STARES at SITH LORD; restrained jaw.\n[speech] Revan.\n[speaker] SITH LORD\n[speech] Shall I order his destruction?",null);
+        Check(lines.Count==2&&lines[0].Text=="Revan.","LipSync Directions never become spoken or matched words");
+        Check(lines[0].Direction.Contains("restrained jaw")&&lines[0].StageDirections.Contains("without urgency"),"writer brief and stage context survive together");
+        Check(lines[1].Direction=="","writer direction does not leak to another character");
+        var restored=ScreenplayParser.Parse(ScreenplayParser.ToTaggedText(lines),lines);
+        Check(restored[0].Direction==lines[0].Direction&&restored[0].Id==lines[0].Id,"writer brief retains stable dialogue identity through save and reimport");
+        var plain=ScreenplayParser.Parse("VITIATE\nLipSync Directions: VITIATE | Calm | LOOKS forward; small jaw movement.\nRevan.\nSITH LORD\nMy Emperor.",null);
+        Check(plain.Count==2&&plain[0].Direction.Contains("small jaw")&&plain[1].Direction=="","writer-friendly label scopes to current speaker cue");
+        var branched=ScreenplayParser.Parse("[speaker] VITIATE\n[lipsync] VITIATE | Calm | STARES at SITH LORD.\n[speech] Revan.\n[branch-choice] DARK SIDE\n[speech] No.",null);
+        Check(branched[1].Direction=="","writer direction clears at a branch choice");
+        Reject(delegate{ScreenplayParser.Parse("[lipsync] Quiet.\nVITIATE: Revan.",null);},"direction before speaker rejected clearly");
+        Reject(delegate{ScreenplayParser.Parse("VITIATE\nLipSync Directions:\nRevan.",null);},"empty writer direction rejected");
+        Reject(delegate{ScreenplayParser.Parse("[speaker] VITIATE\n[lipsync] SITH LORD | Anger | STARES forward\n[speech] Revan.",null);},"writer direction cannot silently target another character");
+        Reject(delegate{ScreenplayParser.Parse("[speaker] VITIATE\n[lipsync] VITIATE | Anger\n[speech] Revan.",null);},"writer direction requires character type and action");
+        var custom=ScreenplayParser.Parse("[speaker] VITIATE\n[lipsync] vitiate | Disgruntled squint | LOOKS left at [PERSON: SITH LORD]\n[speech] No.",null);
+        Check(custom[0].Direction.Contains("VITIATE | Disgruntled squint | LOOKS left")&&custom[0].Text=="No.","custom expression types and target brackets retained outside speech");
+    }
+    private static void BasicDirectionAnimation()
+    {
+        var lines=ScreenplayParser.Parse("[speaker] VITIATE\n[lipsync] Vitiate | Looks | Down | 2s | Looks | Neutral | Snaps | Right | STARES | Angry\n[speech] Revan.\n[speaker] SITH LORD\n[lipsync] SITH LORD | Looks | Left\n[speech] My Emperor.",null);
+        var report=new DialogueAudioMatchReport{SelectedCharacter="VITIATE",IncludesAllSpeakers=true};
+        report.Matches.Add(new DialogueAudioMatch{DialogueId=lines[0].Id,Character="VITIATE",Text="Revan.",Start=.2,End=5.5});
+        report.Matches.Add(new DialogueAudioMatch{DialogueId=lines[1].Id,Character="SITH LORD",Text="My Emperor.",Start=5.6,End=6.5});
+        var animation=new FacialAnimation{Duration=7,FramesPerSecond=60};
+        var warnings=LipSyncDirectionAuthoring.Apply(animation,lines,report,CancellationToken.None);
+        Check(warnings.Count==0,"basic gaze sequence compiles without unresolved directions");
+        var rig=MetaHumanFaceMap.CreatePreviewProfile();
+        var down=MetaHumanFaceMap.EvaluatePreview(animation,1,null,rig);
+        Near(down["CTRL_expressions_eyeLookDownL"],.2,1e-9,"explicit down gaze held for two seconds");
+        Near(down["CTRL_expressions_eyeLookDownR"],down["CTRL_expressions_eyeLookDownL"],1e-9,"directed eyes stay linked");
+        var right=MetaHumanFaceMap.EvaluatePreview(animation,4,null,rig);
+        Near(right["CTRL_expressions_eyeLookRightL"],.25,1e-9,"snap reaches right gaze after neutral transition");
+        Check(right["CTRL_expressions_browDownL"]>0&&right["CTRL_expressions_eyeSquintInnerL"]>0,"angry stare creates a restrained face pose");
+        var rest=MetaHumanFaceMap.EvaluatePreview(animation,6,null,rig);Near(rest["CTRL_expressions_eyeLookRightL"],0,1e-9,"directed acting ends before the other speaker");
+        Check(!animation.Curves.Exists(delegate(FacialCurve c){return c.Manual;}),"generated direction curves remain regeneratable");
+        string before=PerformanceResourceSerializer.WriteAnimation(animation);LipSyncDirectionAuthoring.Apply(animation,lines,report,CancellationToken.None);
+        Check(PerformanceResourceSerializer.WriteAnimation(animation)==before,"direction regeneration is idempotent");
+        var protectedCurve=animation.Curves.Find(delegate(FacialCurve c){return c.Channel=="ODYSSEY_layer_Eyes_eyeLookRightL";});protectedCurve.Manual=true;
+        string protectedBefore=new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(protectedCurve);
+        warnings=LipSyncDirectionAuthoring.Apply(animation,lines,report,CancellationToken.None);
+        Check(warnings.Exists(delegate(string w){return w.Contains("manual or locked");})&&new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(protectedCurve)==protectedBefore,"directed regeneration preserves authored controls");
+        lines[0].Direction="";LipSyncDirectionAuthoring.Apply(animation,lines,report,CancellationToken.None);
+        Check(animation.Curves.Exists(delegate(FacialCurve c){return c==protectedCurve;})&&!animation.Curves.Exists(delegate(FacialCurve c){return c.Channel=="ODYSSEY_layer_Eyes_eyeLookUpR";}),"removing directions clears generated controls while retaining edited tracks");
+        var eyesOnly=new FacialAnimation{Duration=7,FramesPerSecond=60};lines[0].Direction="LipSync Directions: VITIATE | Eyes | Left | 1s | Face | Happy";
+        LipSyncDirectionAuthoring.Apply(eyesOnly,lines,report,CancellationToken.None);
+        Check(!eyesOnly.Curves.Exists(delegate(FacialCurve c){return c.Channel.Contains("HeadDirection");}),"Eyes directions leave head movement independent");
+        lines[0].Direction="LipSync Directions: VITIATE | Face | Angry | 1s | Face | Neutral";
+        var face=new FacialAnimation{Duration=7,FramesPerSecond=60};LipSyncDirectionAuthoring.Apply(face,lines,report,CancellationToken.None);
+        Near(MetaHumanFaceMap.EvaluatePreview(face,3,null,rig)["CTRL_expressions_browDownL"],0,1e-9,"Face Neutral clears the pose without adding gaze");
+        lines[0].Direction="LipSync Directions: VITIATE | Anger | STARES at [PERSON: SITH LORD]";
+        warnings=LipSyncDirectionAuthoring.Apply(new FacialAnimation{Duration=7,FramesPerSecond=60},lines,report,CancellationToken.None);
+        Check(warnings.Count==1&&warnings[0].Contains("target resolution"),"unresolved named targets reported instead of guessed");
+        lines[0].Direction="LipSync Directions: VITIATE | Eyes | Down | 60s";
+        warnings=LipSyncDirectionAuthoring.Apply(new FacialAnimation{Duration=7,FramesPerSecond=60},lines,report,CancellationToken.None);
+        Check(warnings.Exists(delegate(string w){return w.Contains("clipped");}),"long holds are clipped and reported at the speaking boundary");
+        lines[0].Direction="LipSync Directions: VITIATE | Eyes | Down | 99s";
+        Reject(delegate{LipSyncDirectionAuthoring.Apply(new FacialAnimation{Duration=7,FramesPerSecond=60},lines,report,CancellationToken.None);},"excessive duration rejected");
+    }
+    private static void DirectionTiming(string directory)
+    {
+        var lines=ScreenplayParser.Parse("[speaker] VITIATE\n[lipsync] VITIATE | HEAD DIRECTION LOOK LEFT 30% | EYES EYE LOOK BOTH LEFT 20% | A=0.600 B=1.200 C=0.800\n[speech] A deliberate turn.",null);
+        var report=new DialogueAudioMatchReport{SelectedCharacter="VITIATE",IncludesAllSpeakers=true};report.Matches.Add(new DialogueAudioMatch{DialogueId=lines[0].Id,Character="VITIATE",Text=lines[0].Text,Start=1,End=7});
+        report.Matches.Add(new DialogueAudioMatch{DialogueId="other",Character="SITH LORD",Text="Next line",Start=7,End=8});
+        var animation=new FacialAnimation{Duration=8,FramesPerSecond=60};var warnings=LipSyncDirectionAuthoring.Apply(animation,lines,report,CancellationToken.None);
+        Check(warnings.Count==0,"seconds-based A/B/C parsed from screenplay");
+        string head="ODYSSEY_layer_HeadDirection_Lookleft";
+        Near(animation.Evaluate(head,1),0,1e-9,"A starts at line time");Near(animation.Evaluate(head,1.3),.15,1e-9,"A half-duration uses smooth easing");Near(animation.Evaluate(head,1.6),.3,1e-9,"A reaches requested strength at exact duration");Near(animation.Evaluate(head,2.79),.3,1e-9,"B holds full strength");Near(animation.Evaluate(head,3.2),.15,1e-9,"C smoothly returns over its own duration");Near(animation.Evaluate(head,3.6),0,1e-9,"C ends at neutral instead of holding until line end");Near(animation.Evaluate(head,6),0,1e-9,"timed pose remains neutral afterward");
+        for(int i=0;i<=160;++i){double t=i/20.0;Near(animation.Evaluate("ODYSSEY_layer_Eyes_eyeLookLeftL",t),animation.Evaluate("ODYSSEY_layer_Eyes_eyeLookLeftR",t),1e-9,"both-eye A/B/C timing stays synchronized");}
+        string baseline=PerformanceResourceSerializer.WriteAnimation(animation);LipSyncDirectionAuthoring.Apply(animation,lines,report,CancellationToken.None);Check(baseline==PerformanceResourceSerializer.WriteAnimation(animation),"timed direction regeneration deterministic");
+        var rig=MetaHumanFaceMap.CreatePreviewProfile();var baked=MetaHumanFaceMap.BakePreview(animation,rig,CancellationToken.None);Near(baked.Evaluate("CTRL_expressions_eyeLookLeftL",3.2),.1,1e-6,"A/B/C release reaches native export");
+        report.Matches[0].End=2;report.Matches[1].Start=3;warnings=LipSyncDirectionAuthoring.Apply(animation,lines,report,CancellationToken.None);Check(warnings.Count==1&&warnings[0].Contains("hold shortened"),"short line trims B with a warning");Near(animation.Evaluate(head,1.3),.15,1e-9,"clipping does not accelerate A");Near(animation.Evaluate(head,2.6),.15,1e-9,"clipping preserves full C duration");Near(animation.Evaluate(head,3),0,1e-9,"shortened hold releases by speaker boundary");
+        report.Matches[0].End=1.4;report.Matches[1].Start=1.5;warnings=LipSyncDirectionAuthoring.Apply(animation,lines,report,CancellationToken.None);Check(warnings.Exists(delegate(string w){return w.Contains("skipped rather than accelerated");}),"impossible A+C reported rather than snapped");Near(animation.Evaluate(head,1.4),0,1e-9,"impossible timed pose not emitted");report.Matches[0].End=7;report.Matches[1].Start=7;
+        string valid=lines[0].Direction;
+        foreach(string bad in new[]{"A=600 B=1200 C=800","A=0 B=1 C=.5","A=-1 B=1 C=1","A=0.0001 B=1 C=1","A=0.6 B=1","A=NaN B=1 C=1","B=1 A=1 C=1"}){lines[0].Direction="LipSync Directions: VITIATE | HEAD DIRECTION LOOK LEFT 30% | "+bad;string before=PerformanceResourceSerializer.WriteAnimation(animation);Reject(delegate{LipSyncDirectionAuthoring.Apply(animation,lines,report,CancellationToken.None);},"invalid seconds timing rejected: "+bad);Check(before==PerformanceResourceSerializer.WriteAnimation(animation),"bad timing leaves original animation untouched");}
+        lines[0].Direction="LipSync Directions: VITIATE | A=0.600 B=1.200 C=0.800 | HEAD DIRECTION LOOK LEFT 30%";Reject(delegate{LipSyncDirectionAuthoring.Apply(animation,lines,report,CancellationToken.None);},"orphan timing is rejected");
+        lines[0].Direction=valid+" | HEAD DIRECTION LOOK RIGHT 20% | A=0.500 B=0.000 C=0.500";LipSyncDirectionAuthoring.Apply(animation,lines,report,CancellationToken.None);Near(animation.Evaluate("ODYSSEY_layer_HeadDirection_Lookright",4.1),.2,1e-9,"next timed pose starts after previous release, zero hold allowed");Near(animation.Evaluate("ODYSSEY_layer_HeadDirection_Lookright",4.6),0,1e-9,"second pose releases to neutral");
+        lines[0].Direction=valid;
+        var settings=new DirectionTimingSettings{Enabled=true,Transition=1,Hold=.5,Release=1};animation.Curves.AddRange(LipSyncDirectionAuthoring.TimingCurves(settings));LipSyncDirectionAuthoring.Apply(animation,lines,report,CancellationToken.None);Near(animation.Evaluate(head,1.5),.15,1e-9,"recording timing overrides screenplay A");Near(animation.Evaluate(head,3),.15,1e-9,"recording timing overrides screenplay C");
+        var reloaded=PerformanceResourceSerializer.ReadAnimation(PerformanceResourceSerializer.WriteAnimation(animation));var timing=LipSyncDirectionAuthoring.ReadTiming(reloaded);Check(timing.Enabled&&timing.Transition==1&&timing.Hold==.5&&timing.Release==1,"timing settings survive serialization");
+        var generated=FacialAnimationGenerator.Generate(new PhonemeResource(),60,1,animation,.08,FacialInterpolation.SmoothStep);Check(LipSyncDirectionAuthoring.ReadTiming(generated).Enabled,"timing override survives speech regeneration");
+        using(var session=new OdysseyLipSync.Application.DocumentSession()){
+            session.AddLine();session.SelectedLine.Animation=animation;animation.DialogueId=session.SelectedLine.Id;
+            using(var setup=new OdysseyLipSync.Controls.FacialSetupControl(session)){
+                var enabled=(System.Windows.Forms.CheckBox)Field(setup,"directionOverride_");var numbers=(System.Windows.Forms.NumericUpDown[])Field(setup,"directionTimes_");Check(enabled.Checked&&numbers[0].Value==1&&numbers[0].DecimalPlaces==3,"Direction Control loads seconds to three decimals");
+                numbers[0].Value=.75m;Near(LipSyncDirectionAuthoring.ReadTiming(animation).Transition,.75,1e-9,"Direction Control edits recording metadata");session.Undo();Near(numbers[0].Value==1?1:0,1,0,"timing undo refreshes fields");session.Redo();Near(LipSyncDirectionAuthoring.ReadTiming(animation).Transition,.75,1e-9,"timing redo");
+                string command=null;setup.Command+=delegate(string value){command=value;};typeof(System.Windows.Forms.Button).GetMethod("OnClick",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).Invoke(Field(setup,"directionApply_"),new object[]{EventArgs.Empty});Check(command=="workflow:directions","Apply requests direction-only regeneration");
+                enabled.Checked=false;Check(!LipSyncDirectionAuthoring.ReadTiming(animation).Enabled&&!numbers[0].Enabled,"switch restores per-cue screenplay timing");
+                using(var host=new System.Windows.Forms.Form()){host.ShowInTaskbar=false;host.StartPosition=System.Windows.Forms.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.ClientSize=new System.Drawing.Size(370,800);host.Controls.Add(setup);host.Show();System.Windows.Forms.Application.DoEvents();var group=numbers[0].Parent.Parent.Parent;using(var picture=new System.Drawing.Bitmap(group.Width,group.Height)){group.DrawToBitmap(picture,group.ClientRectangle);picture.Save(Path.Combine(directory,"direction-control.png"));}host.Controls.Remove(setup);}
+
+            }
+            session.Save(Path.Combine(directory,"direction-timing.json"));using(var restored=new OdysseyLipSync.Application.DocumentSession()){restored.Open(Path.Combine(directory,"direction-timing.json"));restored.SelectLine(0);Near(LipSyncDirectionAuthoring.ReadTiming(restored.Animation).Transition,.75,1e-9,"timing values retained while override disabled");}
+        }
+    }
+    private static void NamedDirectionControls()
+    {
+        var lines=ScreenplayParser.Parse("[speaker] VITIATE\n[lipsync] Vitiate | HEAD DIRECTION LOOK LEFT 30% HEAD DIRECTION LOOK UP 20% | 2s | HEAD DIRECTION LOOK LEFT 0% | HEAD DIRECTION LOOK UP 0%\n[speech] Revan.",null);
+        var report=new DialogueAudioMatchReport{SelectedCharacter="VITIATE",IncludesAllSpeakers=true};report.Matches.Add(new DialogueAudioMatch{DialogueId=lines[0].Id,Character="VITIATE",Text="Revan.",Start=.2,End=5});
+        var animation=new FacialAnimation{Duration=6,FramesPerSecond=60};var warnings=LipSyncDirectionAuthoring.Apply(animation,lines,report,CancellationToken.None);
+        Check(warnings.Count==0,"named compound facial control instructions resolve without warnings");
+        Near(animation.Evaluate("ODYSSEY_layer_HeadDirection_Lookleft",1),.3,1e-9,"30 percent left means endpoint strength, not centered slider position");
+        Near(animation.Evaluate("ODYSSEY_layer_HeadDirection_Lookup",1),.2,1e-9,"up and left controls combine in the same pose");
+        Near(animation.Evaluate("ODYSSEY_layer_HeadDirection_Lookleft",.29)/.3,animation.Evaluate("ODYSSEY_layer_HeadDirection_Lookup",.29)/.2,1e-9,"compound controls share the same transition timing");
+        Near(animation.Evaluate("ODYSSEY_layer_HeadDirection_Lookleft",3.2),0,1e-9,"explicit zero releases directional strength after the hold");
+        Check(!animation.Curves.Exists(delegate(FacialCurve c){return c.Channel.Contains("Eyes_");}),"explicit head control leaves eye axes independent");
+        lines[0].Direction="LipSync Directions: VITIATE | NECK POSITION LEFT 10% | FACE ANGRY 20% | EYES EYE LOOK RIGHT LEFT 15% | EYES EYE LOOK RIGHT RIGHT 15%";
+        var combined=new FacialAnimation{Duration=6,FramesPerSecond=60};warnings=LipSyncDirectionAuthoring.Apply(combined,lines,report,CancellationToken.None);
+        Check(warnings.Count==0,"neck rename, face pose and both eye control names resolve from installed vocabulary");
+        Near(combined.Evaluate("ODYSSEY_layer_HeadPosition_Left",1),.1,1e-9,"neck position uses existing compatible channel");
+        Near(combined.Evaluate("ODYSSEY_layer_Angry",1),.2,1e-9,"named face pose respects explicit strength");
+        Near(combined.Evaluate("ODYSSEY_layer_Eyes_eyeLookRightL",1),combined.Evaluate("ODYSSEY_layer_Eyes_eyeLookRightR",1),1e-9,"explicit paired eye strengths match");
+        foreach(string direction in new[]{"Left","Right","Up","Down"})
+        {
+            var pairedLines=ScreenplayParser.Parse("[speaker] VITIATE\n[lipsync] Vitiate | eyes eye look both "+direction+" 15% | 1s | EYES EYE LOOK BOTH "+direction+" 0%\n[speech] Revan.",null);
+            pairedLines[0].Id=lines[0].Id;
+            var paired=new FacialAnimation{Duration=6,FramesPerSecond=60};warnings=LipSyncDirectionAuthoring.Apply(paired,pairedLines,report,CancellationToken.None);
+            Check(warnings.Count==0,"both-eye direction imports and resolves: "+direction);
+            string channel="ODYSSEY_layer_Eyes_eyeLook"+direction;
+            Near(paired.Evaluate(channel+"L",1),.15,1e-9,"both-eye endpoint strength: "+direction);
+            foreach(double time in new[]{.2,.24,.29,.38,1.0,1.42,1.56,3.0,5.0})
+                Near(paired.Evaluate(channel+"L",time),paired.Evaluate(channel+"R",time),1e-9,"both eyes share transition and release: "+direction);
+            Near(paired.Evaluate(channel+"L",3),0,1e-9,"both-eye zero releases axis: "+direction);
+            Check(!paired.Curves.Exists(delegate(FacialCurve c){return c.Channel.Contains("HeadDirection_");}),"both-eye command leaves head independent");
+        }
+        lines[0].Direction="LipSync Directions: VITIATE | EYES EYE LOOK BOTH LEFT 15% EYES EYE LOOK BOTH UP 10%";
+        var diagonal=new FacialAnimation{Duration=6,FramesPerSecond=60};warnings=LipSyncDirectionAuthoring.Apply(diagonal,lines,report,CancellationToken.None);
+        Check(warnings.Count==0,"both-eye horizontal and vertical controls combine");
+        foreach(string side in new[]{"L","R"})
+        {
+            Near(diagonal.Evaluate("ODYSSEY_layer_Eyes_eyeLookLeft"+side,1),.15,1e-9,"diagonal both-eye left strength");
+            Near(diagonal.Evaluate("ODYSSEY_layer_Eyes_eyeLookUp"+side,1),.10,1e-9,"diagonal both-eye up strength");
+        }
+        foreach(string conflict in new[]{"EYES EYE LOOK BOTH RIGHT 20%","EYES EYE LOOK RIGHT LEFT 20%","EYES EYE LOOK LEFT RIGHT 15%"})
+        {
+            lines[0].Direction="LipSync Directions: VITIATE | EYES EYE LOOK BOTH LEFT 15% | "+conflict;
+            Reject(delegate{LipSyncDirectionAuthoring.Apply(new FacialAnimation{Duration=6,FramesPerSecond=60},lines,report,CancellationToken.None);},"both-eye overlap rejected: "+conflict);
+        }
+        lines[0].Direction="LipSync Directions: VITIATE | EYES EYE LOOK BOTH LEFT/RIGHT 15%";
+        var ambiguous=new FacialAnimation{Duration=6,FramesPerSecond=60};warnings=LipSyncDirectionAuthoring.Apply(ambiguous,lines,report,CancellationToken.None);
+        Check(warnings.Count==1&&ambiguous.Curves.Count==0,"literal left/right requires choosing a direction");
+        lines[0].Direction="LipSync Directions: VITIATE | HEAD DIRECTION LOOK LEFT 101%";
+        Reject(delegate{LipSyncDirectionAuthoring.Apply(new FacialAnimation{Duration=6,FramesPerSecond=60},lines,report,CancellationToken.None);},"out of range facial strength rejected");
+        lines[0].Direction="LipSync Directions: VITIATE | HEAD DIRECTION LOOK LEFT 30% | HEAD DIRECTION LOOK RIGHT 20%";
+        Reject(delegate{LipSyncDirectionAuthoring.Apply(new FacialAnimation{Duration=6,FramesPerSecond=60},lines,report,CancellationToken.None);},"conflicting endpoints in one pose rejected");
+        lines[0].Direction="LipSync Directions: VITIATE | INVENTED CONTROL 20%";
+        var empty=new FacialAnimation{Duration=6,FramesPerSecond=60};warnings=LipSyncDirectionAuthoring.Apply(empty,lines,report,CancellationToken.None);
+        Check(warnings.Count==1&&empty.Curves.Count==0,"unknown controls reported without inventing animation");
+        var shortForm=ScreenplayParser.Parse("[speaker] VITIATE\n[lipsync] VITIATE | HEAD DIRECTION LOOK LEFT 30%\n[speech] Revan.",null);
+        Check(shortForm.Count==1&&shortForm[0].Text=="Revan.","single named control imports without a redundant emotion field");
+    }
+    private static void DetectedDirectionsTab(string directory)
+    {
+        string root=Path.Combine(directory,"detected-directions-"+Guid.NewGuid().ToString("N"));
+        var model=OdysseyLipSync.Application.ProductionWorkflow.Create(root);
+        string audio=Path.Combine(root,"source.wav");File.WriteAllBytes(audio,new PcmAudio(8000,1,new float[80000]).ToWave());
+        model.AddAudio(new[]{audio,audio},CancellationToken.None);model.Manifest.Character="VITIATE";model.Save();
+        var script=new DialogueProject();
+        script.Screenplay="VITIATE\n[lipsync] VITIATE | EYES EYE LOOK BOTH LEFT 15%\nYou have returned.\n\nSITH LORD\n[lipsync] SITH LORD | HEAD DIRECTION LOOK UP 20%\nYes, my Emperor.\n\nVITIATE\n(quietly)\nThen speak.\n";
+        script.Lines=ScreenplayParser.Parse(script.Screenplay,null);
+        Check(script.Lines.Count==3,"direction tab fixture parses three lines");
+        DialogueProjectSerializer.Save(script,Path.Combine(root,"screenplay.json"));
+        var report=new DialogueAudioMatchReport{SelectedCharacter="VITIATE",IncludesAllSpeakers=true,Recognition=new WordRecognitionResult{Provider="test",Language="en",Duration=10}};
+        for(int i=0;i<script.Lines.Count;++i)report.Matches.Add(new DialogueAudioMatch{DialogueId=script.Lines[i].Id,Character=script.Lines[i].Character,Text=script.Lines[i].Text,Start=1+i*2,End=2+i*2});
+        report.Matches.Add(new DialogueAudioMatch{DialogueId=script.Lines[0].Id,Character="VITIATE",Text=script.Lines[0].Text,Start=7,End=8});
+        report.Matches.Add(new DialogueAudioMatch{DialogueId=Guid.NewGuid().ToString(),Character="VITIATE",Text="Unrelated branch",Start=8,End=9});
+        File.WriteAllText(model.ClipPath(model.Manifest.Clips[0],"matches.json"),report.ToJson());
+        using(var session=new OdysseyLipSync.Application.DocumentSession())
+        using(var host=new System.Windows.Forms.Form())
+        using(var workflow=new OdysseyLipSync.Controls.ProductionWorkflowControl(session))
+        {
+            host.ShowInTaskbar=false;host.StartPosition=System.Windows.Forms.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.ClientSize=new System.Drawing.Size(1400,900);host.Controls.Add(workflow);host.Show();
+            Action wait=delegate{var watch=System.Diagnostics.Stopwatch.StartNew();while(workflow.HasBackgroundWork&&watch.Elapsed.TotalSeconds<5){System.Windows.Forms.Application.DoEvents();Thread.Sleep(5);}Check(!workflow.HasBackgroundWork,"direction catalog finishes");};
+            workflow.OpenProduction(Path.Combine(root,"production.json"));wait();
+            var tabs=(System.Windows.Forms.TabControl)Field(workflow,"tabs_");var grid=(System.Windows.Forms.DataGridView)Field(workflow,"directions_");
+            Check(tabs.TabPages.Count==5&&tabs.TabPages[1].Text=="Matched lines"&&tabs.TabPages[2].Text=="Detected directions"&&tabs.TabPages[3].Text=="Words / timing"&&tabs.TabPages[4].Text=="Output","direction tab inserted without replacing existing tabs");
+            tabs.SelectedIndex=2;System.Windows.Forms.Application.DoEvents();
+            Check(grid.ReadOnly&&grid.RowCount==3,"only explicit matched directions displayed, including repeated takes");
+            Check(Convert.ToString(grid.Rows[0].Cells["Character"].Value)=="VITIATE"&&Convert.ToString(grid.Rows[1].Cells["Character"].Value)=="SITH LORD","direction review retains both speakers");
+            Check(Convert.ToString(grid.Rows[0].Cells["Directions"].Value).Contains("EYES EYE LOOK BOTH LEFT 15%"),"paired eye direction and strength retained");
+            Near(Convert.ToDouble(grid.Rows[1].Cells["Start"].Value),3,0,"direction start comes from recording match");
+            Near(Convert.ToDouble(grid.Rows[2].Cells["End"].Value),8,0,"repeat uses its own timing");
+            var flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;
+            workflow.ExecuteCommand("load");wait();tabs.SelectedIndex=2;
+            session.Seek(7.5);Check(grid.CurrentRow!=null&&grid.CurrentRow.Index==2,"follow directions resolves repeated dialogue by timing");
+            workflow.GetType().GetMethod("SeekMatch",flags).Invoke(workflow,new object[]{grid,new System.Windows.Forms.DataGridViewCellEventArgs(0,1)});
+            Near(session.Position,3,.001,"double click direction seeks even for other speaker");
+            session.Seek(4.5);Check(grid.SelectedRows.Count==0,"direction selection clears during silence");
+            using(var bitmap=new System.Drawing.Bitmap(workflow.Width,workflow.Height)){workflow.DrawToBitmap(bitmap,new System.Drawing.Rectangle(0,0,bitmap.Width,bitmap.Height));bitmap.Save(Path.Combine(directory,"detected-directions.png"));}
+            workflow.SetWorkspace("Unreal Engine Export");Check(tabs.SelectedTab.Text=="Output","export workspace still opens output");
+            var queue=(System.Windows.Forms.DataGridView)Field(workflow,"queue_");queue.CurrentCell=queue.Rows[1].Cells[0];wait();
+            Check(grid.RowCount==0&&((System.Windows.Forms.Label)Field(workflow,"directionsStatus_")).Text.Contains("Match a recording"),"unmatched recording clears previous directions: rows="+grid.RowCount+", status="+((System.Windows.Forms.Label)Field(workflow,"directionsStatus_")).Text+", selected="+Field(workflow,"selectedId_")+", current="+queue.CurrentRow.Index+", error="+workflow.WorkspaceStatus);
+            workflow.ResetWorkspace();wait();Check(grid.RowCount==0,"workspace reset clears directions");
+        }
+    }
+    private static void RecordingRemoval(string directory)
+    {
+        string root=Path.Combine(directory,"remove-recording-"+Guid.NewGuid().ToString("N"));
+        var model=OdysseyLipSync.Application.ProductionWorkflow.Create(root);
+        string audio=Path.Combine(root,"source.wav");File.WriteAllBytes(audio,new PcmAudio(8000,1,new float[8000]).ToWave());
+        model.AddAudio(new[]{audio,audio},CancellationToken.None);
+        var first=model.Manifest.Clips[0];var second=model.Manifest.Clips[1];
+        string source=model.ClipPath(first,first.AudioFile), generated=model.ClipPath(first,"recording.json");
+        File.WriteAllText(generated,"retained authored file");
+        second.AudioFile="../invalid.wav";Reject(delegate{model.RemoveClip(first);},"failed removal save rejected");
+        Check(model.Manifest.Clips.Count==2&&Object.ReferenceEquals(model.Manifest.Clips[0],first),"failed removal restores exact clip order");second.AudioFile="audio.wav";
+        model.RemoveClip(first);
+        Check(OdysseyLipSync.Application.ProductionWorkflow.Open(Path.Combine(root,"production.json")).Manifest.Clips.Count==1,"removal persists project membership");
+        Check(File.Exists(source)&&File.ReadAllText(generated)=="retained authored file"&&File.Exists(audio),"removal retains copied audio, authored animation and source");
+        Reject(delegate{model.RemoveClip(first);},"already removed recording rejected");
+        Reject(delegate{model.RemoveClip(null);},"null recording rejected");
+        using(var session=new OdysseyLipSync.Application.DocumentSession())
+        using(var host=new System.Windows.Forms.Form())
+        using(var workflow=new OdysseyLipSync.Controls.ProductionWorkflowControl(session))
+        {
+            host.ShowInTaskbar=false;host.StartPosition=System.Windows.Forms.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.Controls.Add(workflow);host.Show();
+            Action wait=delegate{var watch=System.Diagnostics.Stopwatch.StartNew();while(workflow.HasBackgroundWork&&watch.Elapsed.TotalSeconds<5){System.Windows.Forms.Application.DoEvents();Thread.Sleep(5);}Check(!workflow.HasBackgroundWork,"recording operation and catalog finish");};
+            workflow.OpenProduction(Path.Combine(root,"production.json"));wait();
+            Check(workflow.CanCommand("remove"),"recording removal available without a character or script");
+            var assets=(System.Windows.Forms.TreeView)Field(workflow,"assets_");
+            var flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;
+            var menuOpening=workflow.GetType().GetMethod("AssetMenuOpening",flags);
+            System.Windows.Forms.ToolStripItem removeItem=null,reloadItem=null;
+            foreach(System.Windows.Forms.ToolStripItem item in assets.ContextMenuStrip.Items){if(item.Text=="Remove recording")removeItem=item;if(item.Text=="Reload recording")reloadItem=item;}
+            Check(removeItem!=null&&reloadItem!=null,"recording context includes reload and remove");
+            assets.SelectedNode=assets.Nodes[0].Nodes[1].Nodes[0];
+            workflow.GetType().GetMethod("RefreshAssets",flags).Invoke(workflow,null);wait();
+            menuOpening.Invoke(workflow,new object[]{null,new System.ComponentModel.CancelEventArgs()});
+            Check(assets.SelectedNode!=null&&removeItem.Enabled&&reloadItem.Enabled&&workflow.CanCommand("load"),"recording reload and removal available without a character or script");
+            assets.SelectedNode=assets.Nodes[0].Nodes[0];menuOpening.Invoke(workflow,new object[]{null,new System.ComponentModel.CancelEventArgs()});
+            Check(!removeItem.Enabled&&!reloadItem.Enabled,"script context cannot reload or remove a recording");
+            workflow.ExecuteCommand("load");wait();Check(session.Audio!=null,"removal fixture loads audio");
+            assets.SelectedNode=assets.Nodes[0].Nodes[1].Nodes[0];menuOpening.Invoke(workflow,new object[]{null,new System.ComponentModel.CancelEventArgs()});
+            File.WriteAllBytes(model.ClipPath(second,second.AudioFile),new PcmAudio(8000,1,new float[16000]).ToWave());
+            workflow.BeforePreview=delegate{return false;};reloadItem.PerformClick();wait();
+            Near(session.Audio.Duration,1,.001,"cancelled reload preserves loaded recording");
+            workflow.BeforePreview=delegate{return true;};reloadItem.PerformClick();wait();
+            Near(session.Audio.Duration,2,.001,"context reload reads regenerated recording from disk");
+            Check(!session.IsPlaying&&session.Position==0,"reload leaves recording stopped at start");
+            workflow.BeforePreview=delegate{return false;};workflow.ExecuteCommand("remove");wait();
+            Check(session.Audio!=null&&model.Manifest.Clips.Count==1,"unsaved document cancellation keeps recording loaded");
+            workflow.BeforePreview=delegate{return true;};workflow.ExecuteCommand("remove");wait();
+            Check(OdysseyLipSync.Application.ProductionWorkflow.Open(Path.Combine(root,"production.json")).Manifest.Clips.Count==0,"UI removes final recording");
+            Check(session.Audio==null&&session.Animation==null&&String.IsNullOrEmpty(session.FilePath),"removing loaded take clears playback, curves and path");
+            Check(!workflow.CanCommand("remove")&&!workflow.CanCommand("play")&&!workflow.CanCommand("generate"),"empty project disables recording commands");
+            Check(((System.Windows.Forms.DataGridView)Field(workflow,"matches_")).RowCount==0&&((System.Windows.Forms.DataGridView)Field(workflow,"transcript_")).RowCount==0,"final recording removal clears matched lines and transcript");
+            Check(File.Exists(model.ClipPath(second,second.AudioFile)),"UI removal retains audio on disk");
+        }
     }
     private static void UpperFace()
     {
@@ -1218,6 +1577,12 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
         var roundtrip = ScreenplayParser.Parse(ScreenplayParser.ToTaggedText(richLines), richLines);
         Check(roundtrip[1].StageDirections == richLines[1].StageDirections && roundtrip[4].BranchContext == "LIGHT SIDE", "formatted roles survive canonical tags");
         Check(roundtrip[0].Id == richLines[0].Id && roundtrip[4].Id == richLines[4].Id, "formatted IDs survive revisions");
+        string directed=Path.Combine(directory,"directed.docx");
+        string brief="<w:p><w:r><w:t>LipSync Directions: ALEX | Calm | STARES forward; Still head; restrained jaw.</w:t></w:r></w:p>";
+        WordPackage(directed,rich.Replace("<w:t>ALEX (V.O.)</w:t></w:r></w:p>","<w:t>ALEX (V.O.)</w:t></w:r></w:p>"+brief),false,false,false);
+        var directedLines=ScreenplayParser.Parse(ScreenplayDocumentImporter.Load(directed),null);
+        Check(directedLines.Count==richLines.Count&&directedLines[0].Direction.Contains("Still head")&&directedLines[0].Text=="Hello there.","formatted Word preserves LipSync Directions outside spoken dialogue");
+        Check(directedLines[2].Direction=="","formatted Word directions reset for another speaker");
         richLines[0].BranchContext="LIGHT SIDE";richLines[1].BranchContext="LIGHT SIDE";richLines[1].Scene="A different scene";
         roundtrip=ScreenplayParser.Parse(ScreenplayParser.ToTaggedText(richLines),richLines);
         Check(roundtrip[1].BranchContext=="LIGHT SIDE","branch context retained across scene boundaries");

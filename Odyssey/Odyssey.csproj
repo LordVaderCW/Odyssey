@@ -115,6 +115,7 @@
     <Compile Include="Classes\Systems\Dialogue\Characters\MetaHumanFaceMap.cs" />
     <Compile Include="Classes\Systems\Dialogue\Expressions\UpperFaceAuthoring.cs" />
     <Compile Include="Classes\Systems\Dialogue\Expressions\ExpressionLayer.cs" />
+    <Compile Include="Classes\Systems\Dialogue\Expressions\LipSyncDirectionAuthoring.cs" />
     <Compile Include="Classes\Global\Application\clsMain.cs" />
     <Compile Include="Classes\Global\Application\GameLaunchService.cs" />
     <Compile Include="Classes\Global\Application\GameInstallationService.cs" />

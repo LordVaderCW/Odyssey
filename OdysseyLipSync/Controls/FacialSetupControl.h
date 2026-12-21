@@ -1,4 +1,4 @@
-// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
+﻿// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 #include "../Application/DocumentSession.h"
 #include "../UI/OdysseyUI.h"
@@ -22,7 +22,7 @@ namespace OdysseyLipSync { namespace Controls {
     private:int value_;bool dragging_;void MoveValue(int x);
     };
     ref class FacialLayerRow sealed {
-    public:FacialLayerDefinition^ Definition;FacialControlDefinition^ Control;OdysseyStrengthSlider^ Slider;CheckBox^ Enabled;CheckBox^ Link;FacialLayerRow^ Pair;Label^ Value;Button^ Key;Button^ Remove;bool Audition;long long PreviewRevision;
+    public:FacialLayerDefinition^ Definition;FacialControlDefinition^ Control;OdysseyStrengthSlider^ Slider;CheckBox^ Enabled;CheckBox^ Link;FacialLayerRow^ Pair;Label^ Value;Button^ Key;Button^ Remove;bool Audition;bool AutoPending;double AutoTime;FacialAnimation^ AutoAnimation;long long AutoRevision;long long PreviewRevision;
     };
     public ref class FacialSetupControl sealed : public UserControl {
     public: FacialSetupControl(Application::DocumentSession^ session);~FacialSetupControl();
@@ -45,6 +45,7 @@ namespace OdysseyLipSync { namespace Controls {
         FacialLayerRow^ influenceSource_;ComboBox^ influenceTarget_;NumericUpDown^ influenceAmount_;CheckBox^ influenceEnabled_;
         void ShowInfluence(Object^,EventArgs^);void LoadInfluence(Object^,EventArgs^);void SaveInfluence(Object^,EventArgs^);
         NumericUpDown^ fps_;NumericUpDown^ lead_;ComboBox^ mode_;ComboBox^ language_;NumericUpDown^ reduction_;NumericUpDown^ inWeight_;NumericUpDown^ outWeight_;NumericUpDown^ inSlope_;NumericUpDown^ outSlope_;CheckBox^ custom_;
+        CheckBox^ directionOverride_;array<NumericUpDown^>^ directionTimes_;Button^ directionApply_;void DirectionTimingChanged(Object^,EventArgs^);void RefreshDirectionTiming(Object^,EventArgs^);void ApplyDirectionTiming(Object^,EventArgs^);
         Panel^ Section(String^ title,int height,bool expanded);void Toggle(Object^,EventArgs^);void Changed(Object^,EventArgs^);void RefreshSession(Object^,EventArgs^);void RefreshPosition(Object^,EventArgs^);
         void PreviewLayer(Object^,EventArgs^);void CommitLayer(Object^,EventArgs^);void LayerEnabled(Object^,EventArgs^);void KeyLayer(Object^,EventArgs^);void WriteLayer(FacialLayerRow^ row,bool remove);void InvokeCommand(Object^,EventArgs^);
         NumericUpDown^ Number(Control^ parent,String^ label,double value,double min,double max,int decimals,int top);

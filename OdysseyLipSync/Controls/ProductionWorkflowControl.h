@@ -91,7 +91,7 @@ namespace OdysseyLipSync { namespace Controls {
         void GenerationEdited(Object^,EventArgs^);void ForwardSetupCommand(String^ command);
         ComboBox^ speed_;
         ToolTip^ tips_;
-        Button^ followButton_;Button^ cancelButton_;
+        Button^ followButton_;Button^ cancelButton_;Button^ autoKeyButton_;Button^ directionsButton_;
         Button^ loopButton_; Button^ subtitleButton_;Button^ generateButton_;
         void SpeedChanged(Object^ sender,EventArgs^ e);
         AnimationGraphControl^ graph_;
@@ -105,6 +105,8 @@ namespace OdysseyLipSync { namespace Controls {
         void AssetSelected(Object^ sender,TreeViewEventArgs^ e);
         void AssetActivated(Object^ sender,TreeNodeMouseClickEventArgs^ e);
         void AssetMenu(Object^ sender,EventArgs^ e);
+        void AssetClicked(Object^ sender,TreeNodeMouseClickEventArgs^ e);
+        void AssetMenuOpening(Object^ sender,CancelEventArgs^ e);
         void DropAsset(Object^ sender,DragEventArgs^ e);
         void DragAsset(Object^ sender,DragEventArgs^ e);
         void AnimationMode(Object^ sender,EventArgs^ e);
@@ -133,6 +135,9 @@ namespace OdysseyLipSync { namespace Controls {
         ProgressBar^ progress_;
         DataGridView^ queue_;
         DataGridView^ matches_;
+        DataGridView^ directions_;
+        Label^ directionsStatus_;
+        TabPage^ outputPage_;
         DataGridView^ transcript_;
         Button^ saveTranscript_;
         TimelineControl^ waveform_;
