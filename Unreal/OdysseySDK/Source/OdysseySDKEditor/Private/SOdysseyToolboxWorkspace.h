@@ -9,7 +9,7 @@ class SDockTab;
 class SOdysseyToolboxWorkspace : public SCompoundWidget
 {
 public:
-    enum { Character=0, Lighting=1, Animation=2, Expression=3, Viewports=4, Count=5 };
+    enum { Character=0, Lighting=1, Animation=2, Expression=3, GraphManager=4, Viewports=5, Count=6 };
     SLATE_BEGIN_ARGS(SOdysseyToolboxWorkspace){} SLATE_END_ARGS()
     void Construct(const FArguments&,TSharedRef<SDockTab> Owner,const TArray<TSharedRef<SWidget>>& Bodies,const FString& LayoutConfig=GEditorLayoutIni);
     virtual ~SOdysseyToolboxWorkspace();

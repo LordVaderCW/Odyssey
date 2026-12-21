@@ -7,12 +7,12 @@
 
 const TCHAR* SOdysseyToolboxWorkspace::Label(int32 Index)
 {
-    static const TCHAR* Names[]={TEXT("Character Design"),TEXT("Lighting & Camera Control"),TEXT("Animation Suite"),TEXT("Expression Control"),TEXT("Viewports")};
+    static const TCHAR* Names[]={TEXT("Character Design"),TEXT("Lighting & Camera Control"),TEXT("Animation Suite"),TEXT("Expression Control"),TEXT("Blueprint Graph Manager"),TEXT("Viewports")};
     return Index>=0&&Index<Count?Names[Index]:TEXT("Toolbox");
 }
 FName SOdysseyToolboxWorkspace::TabId(int32 Index)
 {
-    static const FName Names[]={TEXT("OdysseyDNA.CharacterDesign"),TEXT("OdysseyDNA.LightingCamera"),TEXT("OdysseyDNA.Animation"),TEXT("OdysseyDNA.Expression"),TEXT("OdysseyDNA.Viewports")};
+    static const FName Names[]={TEXT("OdysseyDNA.CharacterDesign"),TEXT("OdysseyDNA.LightingCamera"),TEXT("OdysseyDNA.Animation"),TEXT("OdysseyDNA.Expression"),TEXT("OdysseyDNA.GraphManager"),TEXT("OdysseyDNA.Viewports")};
     return Index>=0&&Index<Count?Names[Index]:NAME_None;
 }
 TSharedRef<FTabManager::FLayout> SOdysseyToolboxWorkspace::DefaultLayout()
@@ -22,6 +22,7 @@ TSharedRef<FTabManager::FLayout> SOdysseyToolboxWorkspace::DefaultLayout()
         ->Split(FTabManager::NewStack()->SetSizeCoefficient(.24f)->SetHideTabWell(false)
             ->AddTab(TabId(Character),ETabState::ClosedTab)->AddTab(TabId(Lighting),ETabState::ClosedTab)
             ->AddTab(TabId(Animation),ETabState::OpenedTab)->AddTab(TabId(Expression),ETabState::ClosedTab)
+            ->AddTab(TabId(GraphManager),ETabState::ClosedTab)
             ->SetForegroundTab(TabId(Animation)))
         ->Split(FTabManager::NewStack()->SetSizeCoefficient(.76f)->SetHideTabWell(false)->AddTab(TabId(Viewports),ETabState::OpenedTab)));
 }

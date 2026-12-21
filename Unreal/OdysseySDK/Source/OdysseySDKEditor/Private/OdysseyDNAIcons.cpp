@@ -91,7 +91,7 @@ namespace OdysseyDNAIcons
         Add(TEXT("Pause"),TEXT("MediaControls"),2172,724,1099,149,1601,589);
         Add(TEXT("Stop"),TEXT("MediaControls"),2172,724,1632,149,2136,589);
         Add(TEXT("CC"),TEXT("Subtitles"),1312,1199,171,252,1135,1001);
-        for(const TCHAR* Name:{TEXT("CharacterDesign"),TEXT("LightingCamera"),TEXT("AnimationSuite"),TEXT("ExpressionControl")})
+        for(const TCHAR* Name:{TEXT("CharacterDesign"),TEXT("LightingCamera"),TEXT("AnimationSuite"),TEXT("ExpressionControl"),TEXT("BlueprintGraph")})
             Style->Set(Name,new FSlateVectorImageBrush(Style->RootToContentDir(FString(TEXT("Toolboxes/"))+Name,TEXT(".svg")),FVector2D(20,20)));
         FSlateStyleRegistry::RegisterSlateStyle(*Style);
     }

@@ -359,7 +359,7 @@ namespace
         TArray<TSharedRef<SWidget>> ToolboxBodies;
         TWeakPtr<SDockTab> OwnerTab;
         bool ToolboxExpanded=true;
-        bool HiddenTools[4]={false,false,true,false};
+        bool HiddenTools[SOdysseyToolboxWorkspace::Viewports]={false,false,true,false,false};
         double ViewAspects[2]={0,0};
         int32 ViewLayout=0; // split, shaded, inspection
         ~SDualFacePreview()
@@ -391,7 +391,7 @@ namespace
         TSharedRef<SWidget> ToolboxButtons()
         {
             auto Buttons=SNew(SHorizontalBox);
-            const FName Icons[]={TEXT("CharacterDesign"),TEXT("LightingCamera"),TEXT("AnimationSuite"),TEXT("ExpressionControl")};
+            const FName Icons[]={TEXT("CharacterDesign"),TEXT("LightingCamera"),TEXT("AnimationSuite"),TEXT("ExpressionControl"),TEXT("BlueprintGraph")};
             for(int32 I=0;I<SOdysseyToolboxWorkspace::Viewports;++I)Buttons->AddSlot().AutoWidth().Padding(0,0,4,0)
                 [SNew(SButton).ContentPadding(2).NormalPaddingOverride(FMargin(0)).PressedPaddingOverride(FMargin(0))
                 .ButtonColorAndOpacity_Lambda([this,I]{return OdysseyDNAIcons::StateColor(Toolboxes&&Toolboxes->IsOpen(I));})
@@ -504,6 +504,12 @@ namespace
             return Box;
         }
         TMap<FString,bool> GroupExpanded;
+        TSharedRef<SWidget> BlueprintGraphControls()
+        {
+            return SNew(SVerticalBox)
+                +SVerticalBox::Slot().AutoHeight()[AnimationGraph->Controls([this]{return Model->Mesh.Get();},FSimpleDelegate::CreateSP(this,&SDualFacePreview::ApplyPose))]
+                +SVerticalBox::Slot().AutoHeight().Padding(2)[SNew(SButton).Text(FText::FromString(TEXT("Bake selected recording (30 fps)"))).IsEnabled_Lambda([this]{return AnimationGraph->Enabled&&AnimationPlayback.IsValid();}).OnClicked_Lambda([this]{if(AnimationPlayback)AnimationGraph->BakeRecording(Model->Mesh.Get(),SpeechFrame.Character,*AnimationPlayback,*PoseLibrary,AnimationGraph->Name+TEXT("_Baked"));return FReply::Handled();})];
+        }
         TSharedRef<SWidget> RecordingControls(){return SNew(SVerticalBox)
                     +SVerticalBox::Slot().AutoHeight().Padding(2)[SNew(SButton).Text(FText::FromString(TEXT("Record animation"))).IsEnabled_Lambda([this]{return !Recorder->Recording&&Model->Face!=nullptr;}).OnClicked_Lambda([this]{Recorder->Start(Model->Mesh->GetSkeleton(),Model->AssetPath);return FReply::Handled();})]
                     +SVerticalBox::Slot().AutoHeight().Padding(2)[SNew(SButton).Text(FText::FromString(TEXT("Stop recording"))).IsEnabled_Lambda([this]{return Recorder->Recording;}).OnClicked_Lambda([this]{Recorder->Stop();return FReply::Handled();})]
@@ -959,8 +965,8 @@ namespace
                     +SVerticalBox::Slot().AutoHeight().Padding(6)[SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]{return FText::FromString(Status+(SceneStatus.IsEmpty()?TEXT(""):TEXT(" | ")+SceneStatus));})],
                 SNew(SVerticalBox)
                     +SVerticalBox::Slot().AutoHeight()[SidebarGroup(TEXT("Animation graph"),SNew(SVerticalBox)
-                        +SVerticalBox::Slot().AutoHeight()[AnimationGraph->Controls([this]{return Model->Mesh.Get();},FSimpleDelegate::CreateSP(this,&SDualFacePreview::ApplyPose))]
-                        +SVerticalBox::Slot().AutoHeight().Padding(2)[SNew(SButton).Text(FText::FromString(TEXT("Bake selected recording (30 fps)"))).IsEnabled_Lambda([this]{return AnimationGraph->Enabled&&AnimationPlayback.IsValid();}).OnClicked_Lambda([this]{if(AnimationPlayback)AnimationGraph->BakeRecording(Model->Mesh.Get(),SpeechFrame.Character,*AnimationPlayback,*PoseLibrary,AnimationGraph->Name+TEXT("_Baked"));return FReply::Handled();})],true)]
+                        +SVerticalBox::Slot().AutoHeight().Padding(2)[SNew(SButton).Text(FText::FromString(TEXT("Open Blueprint Graph Manager"))).OnClicked_Lambda([this]{OpenToolbox(SOdysseyToolboxWorkspace::GraphManager);return FReply::Handled();})]
+                        +SVerticalBox::Slot().AutoHeight()[BlueprintGraphControls()],true)]
                     +SVerticalBox::Slot().AutoHeight()[SidebarGroup(TEXT("Poses"),SNew(SVerticalBox)
                         +SVerticalBox::Slot().AutoHeight()[SNew(SBox).HeightOverride(220)[PoseBrowser.ToSharedRef()]]
                         +SVerticalBox::Slot().AutoHeight()[PoseBrowser->SelectionControls()],true)]
@@ -990,7 +996,10 @@ namespace
             Bodies[1]=SNew(SVerticalBox)
                 +SVerticalBox::Slot().AutoHeight()[Bodies[1]]
                 +SVerticalBox::Slot().AutoHeight()[SidebarGroup(TEXT("LOD Manager"),Bodies[4])];
-            return {ToolboxContent(Bodies[0]),ToolboxContent(Bodies[1]),ToolboxContent(Bodies[2],PoseBrowser->AnimationControls()),ToolboxContent(Bodies[3])};
+            auto GraphManager=SNew(SVerticalBox)
+                +SVerticalBox::Slot().AutoHeight().Padding(4)[SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Select a custom OdysseyDNA Animation Blueprint or create one for this character. Open graph launches Unreal's Blueprint editor. These controls share the Animation Suite's current graph and scene overrides.")))]
+                +SVerticalBox::Slot().AutoHeight()[BlueprintGraphControls()];
+            return {ToolboxContent(Bodies[0]),ToolboxContent(Bodies[1]),ToolboxContent(Bodies[2],PoseBrowser->AnimationControls()),ToolboxContent(Bodies[3]),ToolboxContent(GraphManager)};
         }
         void Construct(const FArguments& Args, const FString& InFrameFile, const FString& MeshPath,TSharedPtr<FOdysseyFaceAppearance> Appearance=nullptr,TSharedPtr<SBox> Host=nullptr,TSharedPtr<SDualFacePreview> Previous=nullptr )
         {
@@ -1003,7 +1012,7 @@ namespace
                 BlendName=Previous->BlendName;BlendPath=Previous->BlendPath;BlendStatus=Previous->BlendStatus;CurveName=Previous->CurveName;CurvePath=Previous->CurvePath;CurveStatus=Previous->CurveStatus;ProfileName=Previous->ProfileName;ProfilePath=Previous->ProfilePath;ProfileStatus=Previous->ProfileStatus;
                 CharacterName=Previous->CharacterName;CharacterPath=Previous->CharacterPath;CharacterStatus=Previous->CharacterStatus;
                 ViewLayout=Previous->ViewLayout;ToolboxExpanded=Previous->ToolboxExpanded;
-                for(int32 I=0;I<4;++I)HiddenTools[I]=Previous->HiddenTools[I];
+                for(int32 I=0;I<SOdysseyToolboxWorkspace::Viewports;++I)HiddenTools[I]=Previous->HiddenTools[I];
                 AnimationGraph->Select(Previous->AnimationGraph->Path);AnimationGraph->Enabled=Previous->AnimationGraph->Enabled;
                 AnimationGraph->Parameters=Previous->AnimationGraph->Parameters;
             }

@@ -4,7 +4,9 @@ Implementation reference: the user-approved `C:\Users\KingJamesIX\Documents\Blue
 
 ## Create and use a graph
 
-Open **Animation Suite > Animation graph**, enter a name, and choose **Create graph**. This creates a normal Unreal Animation Blueprint for the selected character's skeleton under `/Game/Odyssey/AnimationGraphs`. The Blueprint opens in Unreal's standard editor. The initial AnimGraph is:
+Click the connected-nodes toolbar icon to open the dockable **Blueprint Graph Manager**. You can also use **Animation Suite > Animation graph > Open Blueprint Graph Manager**. The manager shares graph selection, enable state, scene overrides, curve watch and recording bake controls with Animation Suite; opening it does not create or enable a graph. Its tab can be closed, reopened, docked or floated with the other toolboxes.
+
+In either location, enter a name and choose **Create graph**. This creates a normal Unreal Animation Blueprint for the selected character's skeleton under `/Game/Odyssey/AnimationGraphs`. The Blueprint opens in Unreal's standard editor. The initial AnimGraph is:
 
 `Current Performance Source -> Strength -> OdysseyDNA Output -> Output Pose`
 

@@ -235,7 +235,7 @@ and [process pipes](https://dev.epicgames.com/documentation/unreal-engine/API/Ru
 
 **Animation Suite > Animation graph** creates and opens native Unreal Animation Blueprints with OdysseyDNA source, region-mask, strength, response-curve, clamp, blend, A/B/C timing, gaze, head/neck and character-filter nodes. The default graph preserves the existing performance. Graph selection and scene parameter overrides are stored with expression profiles. Record animation captures the evaluated output; Bake selected recording samples a saved take through the graph at 30 fps. See [Animation Blueprints](Documentation/AnimationBlueprints.md) for sources, masks, deterministic timing, runtime integration and current limits.
 
-The preview toolbar has four dedicated icon buttons for **Character Design**, **Lighting & Camera Control**, **Animation Suite**, and **Expression Control**. Each button opens or focuses its own native dockable tab. Drag a tab to float it or dock it alongside another toolbox; close it with its tab close button and reopen it from the toolbar. Animation Suite opens by default in a fresh layout. Toolbox layouts are saved in the editor layout configuration, and changing character keeps the existing tabs and docking positions while replacing their controls.
+The preview toolbar has five dedicated icon buttons for **Character Design**, **Lighting & Camera Control**, **Animation Suite**, **Expression Control**, and **Blueprint Graph Manager**. Each button opens or focuses its own native dockable tab. Drag a tab to float it or dock it alongside another toolbox; close it with its tab close button and reopen it from the toolbar. Animation Suite opens by default in a fresh layout. Toolbox layouts are saved in the editor layout configuration, and changing character keeps the existing tabs and docking positions while replacing their controls.
 
 **LOD Manager** is inside Lighting & Camera Control. Animation Suite keeps its shared audition controls at the bottom, below all animation groups. The separate Animation Suite workspace provides room for future animation authoring tools.
 
@@ -277,7 +277,7 @@ Recorded-animation playback supplies the base face and head motion. Selected pos
 New recordings retain the selected character's reference pose for native head/neck retargeting. Playback reads the animation's authored reference pose, preventing offsets caused by differences between a MetaHuman mesh and its shared skeleton.
 
 The shaded and inspection views share **one dockable Viewports tab** in the same
-workspace as the four toolboxes. Drag that tab to move or float both views together.
+workspace as the five toolboxes. Drag that tab to move or float both views together.
 The bottom-right split, shaded and mesh icons switch between the paired view and
 either expanded viewport inside that tab. The top workspace-reset button restores
 Animation Suite and the paired Viewports tab. Hide toolboxes leaves the viewports

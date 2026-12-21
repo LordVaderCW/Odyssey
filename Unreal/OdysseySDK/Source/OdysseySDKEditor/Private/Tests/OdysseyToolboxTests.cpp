@@ -22,6 +22,7 @@ bool FOdysseyToolboxTest::RunTest(const FString&)
     TSharedPtr<SOdysseyToolboxWorkspace> Workspace=SNew(SOdysseyToolboxWorkspace,Owner,Bodies,FString());
     TestTrue(TEXT("Animation Suite opens by default"),Workspace->IsOpen(SOdysseyToolboxWorkspace::Animation));
     TestTrue(TEXT("Combined viewport tab opens by default"),Workspace->IsOpen(SOdysseyToolboxWorkspace::Viewports));
+    TestFalse(TEXT("Graph manager opens only when requested"),Workspace->IsOpen(SOdysseyToolboxWorkspace::GraphManager));
     TArray<TSharedPtr<SDockTab>> Tabs;
     for(int32 I=0;I<SOdysseyToolboxWorkspace::Count;++I)
     {
@@ -56,11 +57,17 @@ bool FOdysseyToolboxTest::RunTest(const FString&)
         (TEXT("OdysseyToolboxTest-")+FGuid::NewGuid().ToString()+TEXT(".ini")));
     Workspace=SNew(SOdysseyToolboxWorkspace,Owner,Bodies,LayoutFile);
     Workspace->Open(SOdysseyToolboxWorkspace::Character);
+    Workspace->Open(SOdysseyToolboxWorkspace::GraphManager);
     Workspace->Close(SOdysseyToolboxWorkspace::Animation);
     Workspace->Close(SOdysseyToolboxWorkspace::Viewports);
     Workspace.Reset();
     Workspace=SNew(SOdysseyToolboxWorkspace,Owner,Replacement,LayoutFile);
     TestTrue(TEXT("Saved layout restores the open character toolbox"),Workspace->IsOpen(SOdysseyToolboxWorkspace::Character));
+    TestTrue(TEXT("Saved layout restores the graph manager"),Workspace->IsOpen(SOdysseyToolboxWorkspace::GraphManager));
+    Workspace->Close(SOdysseyToolboxWorkspace::GraphManager);
+    TestFalse(TEXT("Graph manager closes independently"),Workspace->IsOpen(SOdysseyToolboxWorkspace::GraphManager));
+    TestTrue(TEXT("Closing graph manager preserves character toolbox"),Workspace->IsOpen(SOdysseyToolboxWorkspace::Character));
+    TestTrue(TEXT("Graph manager reopens with current character controls"),Workspace->Open(SOdysseyToolboxWorkspace::GraphManager)->GetContent()->GetChildren()->GetChildAt(0)==Replacement[SOdysseyToolboxWorkspace::GraphManager]);
     TestFalse(TEXT("Saved layout retains a closed animation toolbox"),Workspace->IsOpen(SOdysseyToolboxWorkspace::Animation));
     TestFalse(TEXT("Saved layout retains the closed combined viewport tab"),Workspace->IsOpen(SOdysseyToolboxWorkspace::Viewports));
     for(int32 I=0;I<SOdysseyToolboxWorkspace::Count;++I)Workspace->Close(I);
