@@ -13,6 +13,8 @@ public:
     TSharedRef<SWidget> SelectionControls();
     /** Builds controls for the animation-editing section using this browser's shared model. */
     TSharedRef<SWidget> EditingControls();
+    /** Shared audition toggles and reset actions for the Animation Suite footer. */
+    TSharedRef<SWidget> AnimationControls();
     TSharedRef<SWidget> BlendingControls();
     TSharedRef<SWidget> RegionalBlendingControls();
     TSharedRef<SWidget> CurveControls();

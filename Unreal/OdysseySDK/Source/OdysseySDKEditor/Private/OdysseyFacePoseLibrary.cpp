@@ -145,7 +145,12 @@ bool FOdysseyFacePoseLibrary::Select(const FOdysseyFacePoseEntry& Entry,double S
         else if(auto* RigPose=Cast<UControlRigPoseAsset>(Asset))
             for(const auto& Control:RigPose->Pose.CopyOfControls)if(Control.ControlType==ERigControlType::Float)Constant(Control.Name,Control.Value.Get<float>());
     }
-    if(Next.IsEmpty()){Status=TEXT("No matching DNA expression curves. GUI/bone-only assets require rig conversion.");return false;}
+    if(Next.IsEmpty())
+    {
+        // Camera takes may intentionally contain only the selected head movement.
+        if(Entry.Kind==TEXT("AnimSequence")&&Entry.Region.IsEmpty()&&NextDuration>0)return SelectHead(Entry,Seconds);
+        Status=TEXT("No matching DNA expression curves. GUI/bone-only assets require rig conversion.");return false;
+    }
     if(!Entry.Region.IsEmpty())
     {
         auto* Layer=Regions.Find(Entry.Region);if(!Layer)return false;
@@ -316,6 +321,27 @@ void FOdysseyFacePoseLibrary::Blend(TMap<FName,float>& Controls,double Seconds,d
     }
     LastEvaluated=Controls;
 }
+TMap<FName,FOdysseyHeadMotionDelta> FOdysseyFacePoseLibrary::BlendPreview(TMap<FName,float>& Controls,FOdysseyFacePoseLibrary* Playback,double Seconds,double WallSeconds)
+{
+    if(WallSeconds<0)WallSeconds=FPlatformTime::Seconds();
+    TMap<FName,FOdysseyHeadMotionDelta> Head;
+    if(Playback&&Playback!=this)
+    {
+        Controls.Empty();Playback->Blend(Controls,Seconds,WallSeconds);Head=Playback->EvaluateHead();
+        // Follow-speech loops follow the active recording's playhead, including pause and seek.
+        Seconds=Playback->PoseTime;
+    }
+    Blend(Controls,Seconds,WallSeconds);
+    const float Weight=HeadEnabled&&FMath::IsFinite(HeadWeight)?FMath::Clamp(HeadWeight,0.f,1.f):0.f;
+    if(Weight>0)for(const auto& Pair:EvaluateHead())
+    {
+        auto& Base=Head.FindOrAdd(Pair.Key);
+        Base.Rotation=FQuat::Slerp(Base.Rotation,Pair.Value.Rotation,Weight).GetNormalized();
+        Base.Translation=FMath::Lerp(Base.Translation,Pair.Value.Translation,Weight);
+    }
+    return Head;
+}
+
 bool FOdysseyFacePoseLibrary::ParseCustom(const FString& Json,FString& Name,TMap<FName,float>& Controls)
 {
     if(Json.Len()>65536)return false;

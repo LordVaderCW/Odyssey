@@ -77,6 +77,8 @@ public:
     void SetFollowSpeech(bool Value,double Seconds,double WallSeconds=-1);
     void SetLoop(bool Value,double Seconds,double WallSeconds=-1);
     void Blend(TMap<FName,float>& Controls,double Seconds,double WallSeconds=-1);
+    /** Recorded animation is the base; selected poses and loops remain weighted overlays. */
+    TMap<FName,FOdysseyHeadMotionDelta> BlendPreview(TMap<FName,float>& Controls,FOdysseyFacePoseLibrary* Playback,double Seconds,double WallSeconds=-1);
     bool SaveCurrent(const FString& Name,const TMap<FName,float>& Controls);
     /** Values are clamped after composition to the supported DNA range. */
     static float Compose(float Base,float Layer,float Weight,EOdysseyFaceBlendMode Mode);

@@ -13,12 +13,13 @@ bool FOdysseyHeadMotion::Load(const FString& AssetPath,const FString& Label)
     if(!Asset||!Asset->GetSkeleton()||!Asset->GetDataModel()||Asset->IsValidAdditive())
     { Status=TEXT("Head motion requires an absolute skeletal animation sequence.");return false; }
     const auto& Skeleton=Asset->GetSkeleton()->GetReferenceSkeleton();
+    const auto& AuthoredReference=Asset->GetRetargetTransforms();
     TArray<FName> Names;Asset->GetDataModel()->GetBoneTrackNames(Names);
     TMap<FName,FTransform> Next;
     for(FName Bone:Names)if(IsHeadBone(Bone))
     {
         const int32 Index=Skeleton.FindBoneIndex(Bone);
-        if(Index!=INDEX_NONE)Next.Add(Bone,Skeleton.GetRefBonePose()[Index]);
+        if(Index!=INDEX_NONE)Next.Add(Bone,AuthoredReference.IsValidIndex(Index)?AuthoredReference[Index]:Skeleton.GetRefBonePose()[Index]);
     }
     const double Length=Asset->GetPlayLength();
     if(Next.IsEmpty()||!FMath::IsFinite(Length)||Length<=0)

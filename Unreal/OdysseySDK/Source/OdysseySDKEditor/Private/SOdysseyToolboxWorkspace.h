@@ -1,0 +1,31 @@
+// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
+#pragma once
+#include "Widgets/SCompoundWidget.h"
+#include "Framework/Docking/TabManager.h"
+class SBox;
+class SDockTab;
+
+/** Independent native tool tabs. Content hosts survive character/preview reconstruction. */
+class SOdysseyToolboxWorkspace : public SCompoundWidget
+{
+public:
+    enum { Character=0, Lighting=1, Animation=2, Expression=3, Count=4 };
+    SLATE_BEGIN_ARGS(SOdysseyToolboxWorkspace){} SLATE_END_ARGS()
+    void Construct(const FArguments&,TSharedRef<SDockTab> Owner,const TArray<TSharedRef<SWidget>>& Bodies,const FString& LayoutConfig=GEditorLayoutIni);
+    virtual ~SOdysseyToolboxWorkspace();
+    void SetBodies(const TArray<TSharedRef<SWidget>>& Bodies);
+    TSharedPtr<SDockTab> Open(int32 Index);
+    void Close(int32 Index);
+    bool IsOpen(int32 Index) const;
+    bool IsFloating(int32 Index) const;
+    void ResetLayout();
+    static const TCHAR* Label(int32 Index);
+    static FName TabId(int32 Index);
+private:
+    TSharedPtr<FTabManager> Manager;
+    TSharedPtr<SBox> Hosts[Count];
+    TWeakPtr<SDockTab> OwnerTab;
+    FString Config;
+    static TSharedRef<FTabManager::FLayout> DefaultLayout();
+    TSharedRef<SDockTab> Spawn(const FSpawnTabArgs&,int32 Index);
+};

@@ -54,23 +54,29 @@ tuning profiles store these curves and handles.
 Animation Suite > MetaHuman camera sits between Loops and Record animation:
 
 1. Choose **Configure camera / Live Link**. In Epic's Live Link panel add a
-   **MetaHuman Video** source and subject for your camera, then configure its
-   tracking and neutral calibration. An ARKit-only source is not compatible with
+   **Live Link Face** source for an iPhone, or a **MetaHuman Video** source
+   for a webcam. Connect the subject, then configure tracking and neutral calibration. An ARKit-only source is not compatible with
    this FDS capture path.
 2. Select that subject in the camera group and enable **Use camera performance**.
 3. Choose the facial regions to contribute: eyes, eyelids, brows, nose, mouth,
    jaw, cheeks, ears, tongue and other face controls. Unchecked regions retain
    the incoming animation. Camera blend mixes selected regions over the final
-   facial performance. Head and neck remain controlled by the existing animation.
+   facial performance. **Head rotation** captures turning, nodding and tilting;
+   **Head position** captures calibrated translation. Both are independently
+   selectable and use Camera blend. Unselected components retain existing motion.
+   In Live Link, enable **Head Orientation** and **Head Translation** as required,
+   then use the subject's neutral capture before testing head position. Without
+   neutral calibration Epic may output zero translation.
 4. **Record expression loop**, stop, name it, and **Save camera expression loop**.
-   The saved Animation Sequence contains only the selected camera channels at
-   their captured strengths. Select it under Loops or Play animation. Adjust loop
+   The saved Animation Sequence contains selected facial curves and a native head
+   bone track at their captured strengths. Head-only takes are supported. Select it under Loops or Play animation. Adjust loop
    timing and blending there; the capture does not invent a seamless loop boundary.
 5. Use the existing **Record animation** group to record the combined result,
    including speech, expressions and head motion.
 
 Region and subject selection are fixed while a camera take is recording. A lost
-or stale stream stops recording and retains the partial take. Disabling camera
+or stale stream, or loss of a head component included when recording began,
+stops recording and retains the partial take. Disabling camera
 performance removes its contribution; stop or remove the actual device source
 in Live Link when finished. The plugin never opens a camera automatically.
 
@@ -78,3 +84,18 @@ This uses Epic's [MetaHuman real-time Live Link pipeline](https://dev.epicgames.
 for UE 5.6 or later. The MetaHuman Live Link plugin is enabled as an editor
 dependency. A connected camera and working MetaHuman Video subject are required
 for live capture.
+
+The user confirmed live facial capture on an iPhone XR on December 21, 2026.
+That report predates the head-movement update; it is not a hardware validation
+of the new head path or a statement about every iPhone model. The head path is
+validated separately with solved Live Link packets and native animation playback.
+
+## Animation Suite shared controls and playback
+
+The Unreal preview toolbar provides four distinct icon buttons: Character Design, Lighting & Camera Control, Animation Suite, and Expression Control. Click a button to open or focus that toolbox. Drag its native tab to float or dock it; closing a tab does not remove its toolbar button. LOD Manager is inside Lighting & Camera Control. Layouts persist with the editor layout, and character changes keep the open toolboxes in place. A fresh layout opens Animation Suite first.
+
+The head-motion, speech-protection and playback-following checkboxes, clear actions and audition help appear at the bottom of Animation Suite, below all its groups. A short panel scrolls to these controls.
+
+Play animation uses the selected recording as the base layer. Poses, expression loops and regional loops blend over it using their existing weights, blend mode and speech protection. Head motion weight crossfades a selected head loop over the recording. Follow speech playback time synchronizes the loops to the recording while it is playing, paused or scrubbed; turn it off for independent loop timing. Stop restores desktop speech without clearing the selected overlays.
+
+New recordings retain the selected character's reference pose for native head/neck retargeting. Playback reads the animation's authored reference pose, preventing offsets caused by differences between a MetaHuman mesh and its shared skeleton.

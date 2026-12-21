@@ -233,6 +233,10 @@ and [process pipes](https://dev.epicgames.com/documentation/unreal-engine/API/Ru
 
 ### Animation Suite and incoming expression tuning
 
+The preview toolbar has four dedicated icon buttons for **Character Design**, **Lighting & Camera Control**, **Animation Suite**, and **Expression Control**. Each button opens or focuses its own native dockable tab. Drag a tab to float it or dock it alongside another toolbox; close it with its tab close button and reopen it from the toolbar. Animation Suite opens by default in a fresh layout. Toolbox layouts are saved in the editor layout configuration, and changing character keeps the existing tabs and docking positions while replacing their controls.
+
+**LOD Manager** is inside Lighting & Camera Control. Animation Suite keeps its shared audition controls at the bottom, below all animation groups. The separate Animation Suite workspace provides room for future animation authoring tools.
+
 The preview toolbox separates **Poses**, **Loops**, **Record animation**, and **Play animation**. Poses are held independently of the loop transport; each selection group has its own empty/reset action. Custom poses remain in the user pose folder. Saving a custom loop bakes its facial/regional and head/neck layers (without desktop speech or the held pose) to an Animation Sequence in `Content/Odyssey/Animations`. Loop export is limited to five minutes and the recorder's two-million-key budget; oversized takes are rejected. Saved recordings and loops can be selected for playback, paused, scrubbed, or stopped to restore the current desktop/expression preview. Playback does not alter the active expression profile.
 
 **Lighting & Camera Control** contains **Scene Lighting** and **Camera Control**. Shot presets use standard full-width buttons. Each fresh viewer opens with the 65 mm portrait on the left and independent speech framing on the right; camera adjustments remain available afterward. Portraits use eye/chin landmarks plus forehead space; the eye close-up targets the measured eye midpoint. Optional 2.39:1 black bars and 90% action / 80% title-safe rectangles with thirds are preview guides. The guides are saved with scene settings and do not change exported animation. **LOD Manager** retains independent shaded and inspection LODs. The Epic facial-rig request remains explicit via the compact Generate button at the bottom of Character Presets. The OdysseySDK logo sits at the top right of the viewer.
@@ -246,10 +250,20 @@ as the speech curve editor. Its graph includes response, strength, and blend.
 Existing response-based profiles preserve their original output.
 
 **MetaHuman camera**, between Loops and Record animation, accepts solved FDS
-subjects from Epic's MetaHuman Video Live Link source. Configure a webcam in
-Live Link, select the subject, then enable its contribution. Independent facial
-region switches and camera blend combine selected regions with the animation.
-Capture selected regions to an expression loop, or use Record animation to
-capture the combined result. Sources never start automatically, and stale or
+subjects from Epic's Live Link Face (phone) or MetaHuman Video (webcam) source.
+Connect and select the subject, then enable its contribution. Independent facial
+region, Head rotation and Head position switches select the captured components;
+Camera blend mixes them over existing animation. Head movement uses the selected
+character's skeletal basis and is saved as a native head-bone track. Head-only
+takes can be saved and played. Enable the subject's Head Orientation / Head
+Translation and capture its neutral position in Live Link for translation.
+Capture selected facial/head components to an expression loop, or use Record
+animation to capture the combined result. Sources never start automatically, and stale or
 disconnected tracking releases the camera contribution and retains partial takes.
 See [the authoring guide](../../OdysseyLipSync/Documentation/AUTO_KEY_AND_CAMERA.md).
+
+Shared audition controls (head motion, speech protection, timeline following and clear actions) sit at the bottom of Animation Suite, below Poses, Loops, MetaHuman camera, Record animation and Play animation. They remain accessible by scrolling in a short panel.
+
+Recorded-animation playback supplies the base face and head motion. Selected poses, expression loops and regional loops blend over that base with their existing weights and speech protection. Head motion weight crossfades the head loop over recorded head tracks. Follow speech playback time follows the active recording during playback, including pause and seek; otherwise loops keep their independent clock. Stop restores desktop speech with the selected layers intact.
+
+New recordings retain the selected character's reference pose for native head/neck retargeting. Playback reads the animation's authored reference pose, preventing offsets caused by differences between a MetaHuman mesh and its shared skeleton.

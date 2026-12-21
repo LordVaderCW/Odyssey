@@ -1,6 +1,7 @@
 #include "OdysseyFaceRecorder.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/Skeleton.h"
+#include "Engine/SkeletalMesh.h"
 #include "Animation/AnimData/IAnimationDataController.h"
 #include "Animation/AnimData/CurveIdentifier.h"
 #include "AssetToolsModule.h"
@@ -23,7 +24,7 @@ void FOdysseyFaceRecorder::Append(double Seconds,const FString& InCharacter,cons
     if(Character!=InCharacter){Stop();Status=TEXT("Character changed; stopped and retained the take.");return;}
     if(!Times.IsEmpty()&&Seconds-Last<1.0/60.0)return;
     if(!Times.IsEmpty()&&Seconds-Last>.25){Stop();Status=TEXT("Recording stopped after a preview stall; partial take retained.");return;}
-    if(Keys+2*Controls.Num()+Curves.Num()>2000000||(!Times.IsEmpty()&&Seconds-Origin>300)){Stop();Status=TEXT("Capture reached its five-minute / 2,000,000-key limit.");return;}
+    if(Keys+2*Controls.Num()+Curves.Num()+10*FMath::Max(Head.Num(),Bones.Num())>2000000||(!Times.IsEmpty()&&Seconds-Origin>300)){Stop();Status=TEXT("Capture reached its five-minute / 2,000,000-key limit.");return;}
     if(Times.IsEmpty()){Origin=Seconds;for(const auto& Pair:Head)Bones.Add(Pair.Key);}
     Last=Seconds;const float Time=Seconds-Origin;Times.Add(Time);
     for(auto& Pair:Curves)if(!Controls.Contains(Pair.Key)){const auto Key=Pair.Value.AddKey(Time,0.f);Pair.Value.SetKeyInterpMode(Key,RCIM_Linear);++Keys;}
@@ -33,13 +34,20 @@ void FOdysseyFaceRecorder::Append(double Seconds,const FString& InCharacter,cons
         auto& Curve=Curves.FindOrAdd(Pair.Key);if(Curve.GetNumKeys()==0&&Time>0)Curve.AddKey(0,0);
         const auto Key=Curve.AddKey(Time,Pair.Value);Curve.SetKeyInterpMode(Key,RCIM_Linear);++Keys;
     }
-    for(auto& Pair:Bones){const auto* Pose=Head.Find(Pair.Key);Pair.Value.Add(Pose?*Pose:Pair.Value.IsEmpty()?FTransform::Identity:Pair.Value.Last());}
+    for(auto& Pair:Bones){const auto* Pose=Head.Find(Pair.Key);Pair.Value.Add(Pose?*Pose:Pair.Value.IsEmpty()?FTransform::Identity:Pair.Value.Last());Keys+=10;}
 }
 void FOdysseyFaceRecorder::Stop(){Recording=false;Status=Times.Num()>1?TEXT("Take ready. Name and save it as an Animation Sequence."):TEXT("Record at least two samples before saving.");}
 bool FOdysseyFaceRecorder::Populate(UAnimSequence* Sequence,FString& Error) const
 {
-    if(!Sequence||!Target.IsValid()||Times.Num()<2||Curves.IsEmpty()){Error=TEXT("The take has no usable facial animation.");return false;}
-    Sequence->SetSkeleton(Target.Get());auto& Controller=Sequence->GetController();Controller.InitializeModel();Controller.OpenBracket(FText::FromString(TEXT("Recorded OdysseyDNA performance")),false);
+    if(!Sequence||!Target.IsValid()||Times.Num()<2||(Curves.IsEmpty()&&Bones.IsEmpty())){Error=TEXT("The take has no usable facial or head animation.");return false;}
+    Sequence->SetSkeleton(Target.Get());
+    // MetaHumans share a skeleton asset while retaining character-specific neutral bone poses.
+    // Preserve the pose these absolute tracks were captured against for later retargeting.
+    if(auto* Mesh=LoadObject<USkeletalMesh>(nullptr,*Character);Mesh&&Mesh->GetSkeleton()==Target.Get()&&!Mesh->HasAnyFlags(RF_Transient))
+    {
+        Sequence->SetRetargetSourceAsset(Mesh);Sequence->UpdateRetargetSourceAssetData();
+    }
+    auto& Controller=Sequence->GetController();Controller.InitializeModel();Controller.OpenBracket(FText::FromString(TEXT("Recorded OdysseyDNA performance")),false);
     constexpr int32 Fps=60;const int32 Frames=FMath::Max(1,FMath::CeilToInt(Times.Last()*Fps));Controller.SetFrameRate(FFrameRate(Fps,1),false);Controller.SetNumberOfFrames(FFrameNumber(Frames),false);
     bool Good=true;
     for(const auto& Pair:Curves)
@@ -65,7 +73,7 @@ UAnimSequence* FOdysseyFaceRecorder::Save(const FString& Name)
 {
     if(Recording){Status=TEXT("Stop recording before saving.");return nullptr;}
     FString Clean=ObjectTools::SanitizeObjectName(Name.TrimStartAndEnd());if(Clean.IsEmpty()){Status=TEXT("Enter an animation name.");return nullptr;}
-    if(!Target.IsValid()||Times.Num()<2||Curves.IsEmpty()){Status=TEXT("The take has no usable facial animation.");return nullptr;}
+    if(!Target.IsValid()||Times.Num()<2||(Curves.IsEmpty()&&Bones.IsEmpty())){Status=TEXT("The take has no usable facial or head animation.");return nullptr;}
     FString PackageName,AssetName;FModuleManager::LoadModuleChecked<FAssetToolsModule>(TEXT("AssetTools")).Get().CreateUniqueAssetName(TEXT("/Game/Odyssey/Animations/")+Clean,TEXT(""),PackageName,AssetName);
     auto* Asset=NewObject<UAnimSequence>(CreatePackage(*PackageName),*AssetName,RF_Public|RF_Standalone);
     if(!Populate(Asset,Status)){Asset->ClearFlags(RF_Public|RF_Standalone);return nullptr;}
