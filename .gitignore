@@ -42,3 +42,5 @@ Build-Documentation.ps1
 /Build/
 /OdysseyDesktop/bin
 /OdysseyDesktop/Tests
+/Documentation/handbook
+/tmp
