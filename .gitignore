@@ -14,13 +14,9 @@
 !/Odyssey/fmodex.dll
 # Visual Studio caches at the solution root and inside individual projects.
 .vs/
-# Local documentation tooling and intermediate output. Publish Documentation/html/.
+# Generated documentation and downloaded tools. Keep the generator in Git.
 /.tools/
-/Documentation/Doxyfile
-/Documentation/DoxygenLayout.xml
-/Documentation/Reference.dox
-/Documentation/Styles/
-/Documentation/Tools/
+/Documentation/html/
 /Documentation/_doxygen/
 /Documentation/_site/
 /Documentation/_reports/
@@ -28,7 +24,8 @@
 /Documentation/api/*.yml
 /Documentation/api/.manifest
 /Documentation/.cache/
-Build-Documentation.ps1
+*.suo
+*.user
 
 # Local planning notes; retain working copies outside version control.
 /patches required.md

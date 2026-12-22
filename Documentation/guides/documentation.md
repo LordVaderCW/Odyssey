@@ -1,11 +1,22 @@
-# Using the pre-generated documentation
+# Building and using the documentation
 
-The repository includes the complete searchable reference in
-`Documentation/html`. Open `Documentation/html/index.html` in a browser after
-cloning or downloading the repository. Desktop builds include the same directory
-beside the application. There is no documentation generation step for users and
-no requirement for Visual Studio, Doxygen, a package download or a web server to
-read the HTML.
+The repository contains the Markdown guides and the inputs for the searchable
+API reference. Generated HTML stays outside Git to keep source checkouts small.
+On Windows, with PowerShell and Python 3 available, run from the repository root:
+
+```powershell
+./Build-Documentation.ps1
+```
+
+The script restores checksum-verified Doxygen 1.18.0 locally, generates the
+reference, fixes its offline search, and publishes it to `Documentation/html`.
+Use `-DoxygenPath` for an existing Doxygen executable or `-SkipRestore` when the
+portable tool is already installed. Add `-CheckCoverage` to run the strict C#
+comment audit (requires Visual Studio 2022 and fails on existing coverage gaps).
+
+Open `Documentation/html/index.html` in a browser. No web server or network is
+needed to read the generated reference. Desktop builds include the HTML when
+it exists; generate it before building a distribution that needs offline help.
 
 Keep the entire `html` directory together when copying or distributing it. Its
 pages, search index, scripts, images and styles are local files; opening just a
@@ -46,7 +57,7 @@ The reference includes the C# SDK, compiled examples, terminal session API,
 optional .NET 8 managed client and native Unreal adapter. Framework and Unreal
 Engine implementation sources and build output are excluded.
 
-For this snapshot, the source-comment audit on 9 December 2026 inspected 384 C#
+The source-comment audit on 9 December 2026 inspected 384 C#
 files and 17,751 declarations. It found 3,011 missing or invalid documentation
 tags and 2,221 explicitly marked contract gaps. This is a published reference to
 the current source, not a claim that every member has complete documentation.
@@ -65,5 +76,5 @@ are not enumerated. This projection does not change the SDK source or behaviour.
 
 Copyright and third-party notices are retained in the reference. See
 [licensing and attribution](licensing.md) for the applicable records and remaining
-provenance gaps. Maintainers refresh the published snapshot when APIs or guides
-change; users receive the generated result in the repository and Desktop build.
+provenance gaps. Regenerate the reference when APIs or guides change. Generated
+HTML can accompany binary distributions without being committed to the repository.

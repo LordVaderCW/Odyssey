@@ -7,8 +7,8 @@ Copyright (C) 2026 LordVaderCW
 SPDX-License-Identifier: GPL-3.0-only
 ```
 
-The full [GNU General Public License, version 3](../../LICENSE) is retained
-at the repository root. “Version 3 only” reflects the requested GPL v3 licence;
+The full [GNU General Public License, version 3](https://github.com/LordVaderCW/Odyssey/blob/main/LICENSE) is retained
+at the repository root and as `LICENSE` in offline HTML distributions. “Version 3 only” reflects the requested GPL v3 licence;
 these notices do not silently grant an “or later” option. The FSF copyright in the
 licence document belongs to the licence text and must remain intact.
 

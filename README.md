@@ -14,7 +14,7 @@
 ![Windows](https://img.shields.io/badge/Platform-Windows-0078D4?style=for-the-badge)
 [![License](https://img.shields.io/badge/License-GPL--3.0--only-A42E2B?style=for-the-badge)](LICENSE)
 
-[Get started](#build-and-run) · [Facial animation](#from-script-to-performance) · [Customisation](#make-the-performance-your-own) · [Developer guides](Documentation/index.md) · [Offline API reference](Documentation/html/index.html)
+[Get started](#build-and-run) · [Facial animation](#from-script-to-performance) · [Customisation](#make-the-performance-your-own) · [Developer guides](Documentation/index.md) · [Build the API reference](Documentation/guides/documentation.md)
 
 </div>
 
@@ -166,9 +166,16 @@ Follow the [plugin installation guide](Unreal/OdysseySDK/README.md#install) to c
 | [Upper-face authoring](OdysseyLipSync/Documentation/METAHUMAN_UPPER_FACE.md) | Eyes, eyebrows, expression presets, calibration, and mapping. |
 | [Development log](OdysseyLipSync/Documentation/DEVELOPMENT_LOG.md) | Implementation history, validation evidence, and remaining stages. |
 | [Terminal and MCP](OdysseyDeveloperTerminal/README.md) | Commands, integration, examples, and regression workflows. |
-| [Offline API reference](Documentation/html/index.html) | Searchable, pre-generated SDK documentation. |
+| [Offline API reference](Documentation/guides/documentation.md) | Generate searchable SDK documentation locally. |
 
-**The API reference works offline.** After cloning or downloading, open `Documentation/html/index.html` in a browser and keep the whole `Documentation/html` directory together. No build or web server is required. Desktop builds also include it beside the applications. See [using the documentation](Documentation/guides/documentation.md).
+**The API reference works offline once generated.** Run `./Build-Documentation.ps1`, then open `Documentation/html/index.html` in a browser. Generated HTML, build caches, and downloaded tools stay outside version control. Desktop builds include the HTML when it is present. See [using the documentation](Documentation/guides/documentation.md).
+
+To inspect disposable local files, run `./Tools/Clean-Workspace.ps1 -IncludePackageCache`.
+Close builds and editors, then add `-Apply` to remove the listed compiler caches,
+temporary captures, generated documentation intermediates, and old compiled backups.
+The script preserves tracked files, runnable apps, speech models, game content,
+Unreal content/settings, source backups, and diagnostic evidence. Build and IDE
+caches regenerate as needed; downloaded packages can be restored when needed.
 
 <details>
 <summary><strong>Regression commands and compatibility notes</strong></summary>

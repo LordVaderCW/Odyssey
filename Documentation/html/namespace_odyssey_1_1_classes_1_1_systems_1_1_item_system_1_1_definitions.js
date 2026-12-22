@@ -1,4 +1,0 @@
-var namespace_odyssey_1_1_classes_1_1_systems_1_1_item_system_1_1_definitions =
-[
-    [ "TreeBaseItem", "class_odyssey_1_1_classes_1_1_systems_1_1_item_system_1_1_definitions_1_1_tree_base_item.html", "class_odyssey_1_1_classes_1_1_systems_1_1_item_system_1_1_definitions_1_1_tree_base_item" ]
-];

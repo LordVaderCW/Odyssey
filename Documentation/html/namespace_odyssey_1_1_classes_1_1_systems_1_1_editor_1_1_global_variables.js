@@ -1,4 +1,0 @@
-var namespace_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_global_variables =
-[
-    [ "clsGlobalVarEditor", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_global_variables_1_1cls_global_var_editor.html", "class_odyssey_1_1_classes_1_1_systems_1_1_editor_1_1_global_variables_1_1cls_global_var_editor" ]
-];

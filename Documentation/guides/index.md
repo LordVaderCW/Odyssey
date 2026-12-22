@@ -27,8 +27,8 @@ by your application. API signatures and source links are available in the
 
 ## Reference help and licensing
 
-- [Using the pre-generated documentation](documentation.md)
+- [Building and using the documentation](documentation.md)
 - [Licensing and attribution](licensing.md)
 - [Historical attribution evidence](legacy-attribution.md)
-- [GNU GPL version 3 licence text](../../LICENSE)
+- [GNU GPL version 3 licence text](https://github.com/LordVaderCW/Odyssey/blob/main/LICENSE) (also included as `LICENSE` in offline HTML distributions)
 - [Third-party notices and missing provenance](../../THIRD-PARTY-NOTICES.md)

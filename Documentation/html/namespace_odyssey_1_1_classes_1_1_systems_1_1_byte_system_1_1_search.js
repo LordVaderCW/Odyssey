@@ -1,4 +1,0 @@
-var namespace_odyssey_1_1_classes_1_1_systems_1_1_byte_system_1_1_search =
-[
-    [ "BytePatternSearch", "class_odyssey_1_1_classes_1_1_systems_1_1_byte_system_1_1_search_1_1_byte_pattern_search.html", "class_odyssey_1_1_classes_1_1_systems_1_1_byte_system_1_1_search_1_1_byte_pattern_search" ]
-];
