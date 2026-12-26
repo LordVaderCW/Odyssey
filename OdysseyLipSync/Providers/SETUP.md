@@ -22,7 +22,7 @@ then run locally; the workers do not upload recordings or transcripts. See
 `DEPENDENCIES.md` for model versions and dependency/licence information.
 
 The scripts select the same shared `Tools` directory as LipSync. In a source
-checkout or `Build\x86\Release` build, this is `Build\Tools`. For an extracted
+checkout or `Build\x86` build, this is `Build\Tools`. For an extracted
 application folder, it is normally the sibling `Tools` folder, one level above
 the application directory. Keep that folder in place after setup.
 

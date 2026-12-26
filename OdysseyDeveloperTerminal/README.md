@@ -26,7 +26,7 @@ copied for both architectures. The supplied native fmodex.dll is 32-bit and is
 copied only for x86/Any CPU builds. Audio inspection is available in x64;
 FMOD playback reports that it requires x86. Choose **Debug | x86** or
 **Release | x86** (or `-Platform x86`) for playback. The x86 SDK and terminal
-outputs use `Build\x86\Debug` and `Build\x86\Release`. Compiler intermediates
+Release outputs use `Build\x86`; Debug outputs use `Build\x86\Debug`. Compiler intermediates
 are isolated by project under `Build\obj`. The entire `Build` tree is Git-ignored.
 
 The local `Game` tree is copied beside each project's binaries, with assets arranged

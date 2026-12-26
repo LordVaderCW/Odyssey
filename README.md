@@ -117,10 +117,10 @@ From the repository root:
 
 ```powershell
 ./Build.ps1
-./Build/x86/Release/OdysseyLipSync.exe
+./Build/x86/OdysseyLipSync.exe
 ```
 
-The default build is **Release / x86**. You can also open `Odyssey.sln` and select **Release / x86** in Visual Studio. `Build/x86/Release/` contains `Odyssey.dll`, `OdysseyLipSync.exe`, `OdysseyDesktop.exe`, and `OdysseyDeveloperTerminal.exe`, together with their runtime dependencies. Debug x86 continues to use `Build/x86/`; compiler state stays separate under `Build/obj/`. The bundled FMOD playback backend requires x86; other platforms remain explicitly selectable.
+The default build is **Release / x86**. You can also open `Odyssey.sln` and select **Release / x86** in Visual Studio. `Build/x86/` contains `Odyssey.dll`, `OdysseyLipSync.exe`, `OdysseyDesktop.exe`, and `OdysseyDeveloperTerminal.exe`, together with their runtime dependencies. Debug x86 uses `Build/x86/Debug/`; compiler state stays separate under `Build/obj/`. The bundled FMOD playback backend requires x86; other platforms remain explicitly selectable.
 
 Release builds omit debug symbols and C++/CLI `.metagen` files, and remove obsolete per-project debug/linker sidecars left by older builds. Configuration files, speech providers, licences, SDK XML documentation, offline help, and examples remain available to the applications. Debug builds retain their existing symbols and build settings.
 

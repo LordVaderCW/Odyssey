@@ -21,5 +21,9 @@ public class OdysseySDKEditor : ModuleRules
             "MetaHumanLocalLiveLinkSource", "MetaHumanPipelineCore", "MetaHumanCoreTech", "Media", "MediaUtils", "MediaAssets",
             "ContentBrowser", "ContentBrowserData", "PropertyEditor", "Json", "InputCore", "AssetRegistry", "InterchangeCore", "InterchangeEngine", "InterchangePipelines", "RigLogicModule", "ControlRig", "MetaHumanCharacter", "MetaHumanCharacterEditor", "MetaHumanCharacterPalette", "ImageCore", "HairStrandsCore", "AppFramework", "RenderCore", "RHI", "ChaosClothAssetEngine", "ChaosOutfitAssetEngine", "DataflowEngine"
         });
+        if (Target.Platform == UnrealTargetPlatform.Win64)
+        {
+            PublicSystemLibraries.AddRange(new[] { "mfplat.lib", "mfreadwrite.lib", "mfuuid.lib", "ole32.lib", "gdi32.lib", "user32.lib" });
+        }
     }
 }

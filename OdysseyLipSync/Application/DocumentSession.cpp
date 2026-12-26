@@ -1,5 +1,6 @@
 #include "DocumentSession.h"
 using namespace System::IO;
+#include "ProductionWorkflow.h"
 using namespace Odyssey::Classes::Systems::Dialogue::Animation;
 using namespace Odyssey::Classes::Systems::Dialogue::Serialization;
 namespace OdysseyLipSync { namespace Application {
@@ -240,7 +241,7 @@ namespace OdysseyLipSync { namespace Application {
     void DocumentSession::AssociateAudio(String^ path)
     {
         if (SelectedLine == nullptr || path_->Length == 0) throw gcnew InvalidOperationException("Save the project and select a dialogue line first.");
-        String^ root = Path::GetDirectoryName(path_) + Path::DirectorySeparatorChar;
+        String^ root = ProductionWorkflow::ResourceDirectory(path_) + Path::DirectorySeparatorChar;
         String^ full = Path::GetFullPath(path);
         if (!full->StartsWith(root, StringComparison::OrdinalIgnoreCase)) throw gcnew InvalidOperationException("Copy the recording into the project folder before associating it.");
         String^ relative = full->Substring(root->Length)->Replace('\\', '/'); DialogueProjectSerializer::ValidatePath(relative);

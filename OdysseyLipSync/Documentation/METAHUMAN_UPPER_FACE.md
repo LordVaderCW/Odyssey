@@ -64,7 +64,7 @@ MetaHuman FDS names. It is not an Unreal .uasset or a baked joint animation.
 ## Command interface
 
 ```powershell
-& ./Build/x86/Release/OdysseyLipSync.exe --preview-expressions 'P:/path/recording.odlg'
+& ./Build/x86/OdysseyLipSync.exe --preview-expressions 'P:/path/recording.odlg'
 ```
 
 This opens an existing performance, decodes its relative audio association and

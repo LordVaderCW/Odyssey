@@ -20,6 +20,7 @@ namespace OdysseyLipSync { namespace Application {
         ProductionManifest();
         property String^ Format;
         property int Version;
+        property String^ StorageLayout;
         property String^ ScriptName;
         property String^ Character;
         /// <summary>Preparation baked into generated speech curves, in seconds.</summary>
@@ -34,6 +35,12 @@ namespace OdysseyLipSync { namespace Application {
     {
     public:
         static ProductionWorkflow^ Create(String^ directory);
+        static String^ PlanNewProject(String^ location,String^ name,bool createDirectory);
+        static array<String^>^ ProjectFolders();
+        static array<String^>^ FindProjectFiles(String^ directory);
+        static String^ ResourceDirectory(String^ documentPath);
+        property String^ ProjectFilePath { String^ get(){return projectFilePath_;} }
+        property String^ ScriptPath { String^ get(); }
         static ProductionWorkflow^ Open(String^ manifestPath);
         property String^ DirectoryPath;
         property ProductionManifest^ Manifest;
@@ -60,6 +67,7 @@ namespace OdysseyLipSync { namespace Application {
         static Odyssey::Classes::Systems::Dialogue::Providers::ForcedAlignmentResult^ RetimeAlignment(Odyssey::Classes::Systems::Dialogue::Providers::ForcedAlignmentResult^ aligned,WordRecognitionResult^ words);
         void Log(String^ message);
     private:
+        String^ projectFilePath_;
         static String^ Setting(String^ variable, String^ fallback);
         static String^ Hash(String^ path);
         void Validate();

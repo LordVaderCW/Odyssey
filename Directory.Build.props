@@ -4,11 +4,11 @@
     <Platform Condition="'$(Platform)' == ''">x86</Platform>
     <OdysseyBuildRoot>$(MSBuildThisFileDirectory)Build\</OdysseyBuildRoot>
     <BaseOutputPath>$(OdysseyBuildRoot)</BaseOutputPath>
-    <!-- Release x86 applications have their own runnable directory. -->
+    <!-- Release stays in the architecture folder; Debug has its own subfolder. -->
     <OdysseyOutputPlatform>$(Platform)</OdysseyOutputPlatform>
     <OdysseyOutputPlatform Condition="'$(Platform)' == 'AnyCPU' or '$(Platform)' == 'Any CPU' or '$(Platform)' == 'Win32'">x86</OdysseyOutputPlatform>
     <OutputPath>$(OdysseyBuildRoot)$(OdysseyOutputPlatform)\</OutputPath>
-    <OutputPath Condition="'$(Configuration)|$(OdysseyOutputPlatform)' == 'Release|x86'">$(OdysseyBuildRoot)x86\Release\</OutputPath>
+    <OutputPath Condition="'$(Configuration)' == 'Debug'">$(OdysseyBuildRoot)$(OdysseyOutputPlatform)\Debug\</OutputPath>
     <!-- Optional .NET clients/tests are not desktop applications. Keep their outputs
          with their project build state rather than beside the desktop launchers. -->
     <OutputPath Condition="$(MSBuildProjectName.StartsWith('Odyssey.ManagedClient'))">$(OdysseyBuildRoot)obj\$(MSBuildProjectName)\bin\$(Platform)\$(Configuration)\</OutputPath>

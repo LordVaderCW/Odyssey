@@ -25,19 +25,18 @@ namespace OdysseyLipSync { namespace Application {
         auto envelope=dynamic_cast<Dictionary<String^,Object^>^>(codec->DeserializeObject(PerformanceResourceSerializer::ReadFile(path)));
         String^ format=envelope!=nullptr&&envelope->ContainsKey("Format")?dynamic_cast<String^>(envelope["Format"]):nullptr;
         envelope=nullptr;
-        if(format!="odyssey.production"&&format!="odlg")throw gcnew FormatException("Choose a production workspace (production.json) or a dialogue project (.json or .odlg). This file is not a supported project.");
+        if(format!="odyssey.production"&&format!="odlg")throw gcnew FormatException("Choose an Odyssey LipSync project (.odyl) or an earlier production/dialogue project. This file is not a supported project.");
         auto result=gcnew PreparedProject();result->RequestedPath=path;
         DialogueProject^ document=nullptr;
         if(format=="odyssey.production")result->Workflow=ProductionWorkflow::Open(path);
         else {
             document=DialogueProjectSerializer::Load(path);
-            String^ companion=Path::Combine(Path::GetDirectoryName(path),"production.json");
-            if(File::Exists(companion))result->Workflow=ProductionWorkflow::Open(companion);
+            auto companions=ProductionWorkflow::FindProjectFiles(Path::GetDirectoryName(path));
+            if(companions->Length==1)result->Workflow=ProductionWorkflow::Open(companions[0]);
             if(result->Workflow==nullptr){
                 String^ parent=Path::GetDirectoryName(Path::GetDirectoryName(path));
                 for(int depth=0;depth<2&&parent!=nullptr&&result->Workflow==nullptr;++depth,parent=Path::GetDirectoryName(parent))
-                    for each(String^ name in gcnew array<String^>{"production.json","production.olwf"}){
-                        String^ candidate=Path::Combine(parent,name);if(!File::Exists(candidate))continue;
+                    for each(String^ candidate in ProductionWorkflow::FindProjectFiles(parent)){
                         auto model=ProductionWorkflow::Open(candidate);
                         for each(auto clip in model->Manifest->Clips)if(String::Equals(model->ClipPath(clip,"recording.json"),path,StringComparison::OrdinalIgnoreCase)||String::Equals(model->ClipPath(clip,"recording.odlg"),path,StringComparison::OrdinalIgnoreCase)){result->Workflow=model;result->ClipId=clip->Id;break;}
                     }
@@ -53,7 +52,7 @@ namespace OdysseyLipSync { namespace Application {
         for(int i=0;i<document->Lines->Count;++i)if(!String::IsNullOrEmpty(document->Lines[i]->AudioPath)){selected=i;break;}
         result->Document=PreparedDocument::Create(document,format=="odlg"?path:"",selected);
         if(selected>=0&&!String::IsNullOrEmpty(document->Lines[selected]->AudioPath)){
-            String^ audio=Path::GetFullPath(Path::Combine(Path::GetDirectoryName(path),document->Lines[selected]->AudioPath));
+            String^ audio=Path::GetFullPath(Path::Combine(ProductionWorkflow::ResourceDirectory(path),document->Lines[selected]->AudioPath));
             if(File::Exists(audio)){
                 result->Document->PrepareAudio(Interoperability::AudioImporter::Load(audio));
                 String^ matches=Path::Combine(Path::GetDirectoryName(path),"matches.json");
@@ -74,7 +73,7 @@ namespace OdysseyLipSync { namespace Application {
             if(document->Lines->Count>0||!String::IsNullOrWhiteSpace(document->Screenplay)){
                 auto script=DialogueProjectSerializer::Deserialize(result->Document->Baseline);
                 if(script->Lines->Count==0)script->Lines=ScreenplayParser::Parse(script->Screenplay,script->Lines);
-                if(script->Lines->Count>0){DialogueProjectSerializer::Save(script,Path::Combine(model->DirectoryPath,"screenplay.json"));model->Manifest->ScriptName=Path::GetFileName(path);model->Save();}
+                if(script->Lines->Count>0){DialogueProjectSerializer::Save(script,model->ScriptPath);model->Manifest->ScriptName=Path::GetFileName(path);model->Save();}
             }
             result->Workflow=model;
         }

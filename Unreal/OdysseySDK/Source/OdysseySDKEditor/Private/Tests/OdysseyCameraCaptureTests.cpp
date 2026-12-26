@@ -38,9 +38,10 @@ bool FOdysseyCameraLiveLinkTest::RunTest(const FString&)
     const FName Name(*(TEXT("OdysseyCaptureTest_")+Guid.ToString(EGuidFormats::Digits))),Eye(TEXT("CTRL_expressions_eyeLookLeftL")),Mouth(TEXT("CTRL_expressions_mouthCornerPullL"));
     FLiveLinkStaticDataStruct Static(FLiveLinkBaseStaticData::StaticStruct());Static.GetBaseData()->PropertyNames={TEXT("MHFDSVersion"),Eye,Mouth};
     Client.PushSubjectStaticData_AnyThread({Guid,Name},ULiveLinkBasicRole::StaticClass(),MoveTemp(Static));Client.ForceTick();
-    auto Send=[&](float Value,double Age){FLiveLinkFrameDataStruct Frame(FLiveLinkBaseFrameData::StaticStruct());Frame.GetBaseData()->PropertyValues={1,Value,.8f};Frame.GetBaseData()->WorldTime=FLiveLinkWorldTime(FPlatformTime::Seconds()-Age,0);Client.PushSubjectFrameData_AnyThread({Guid,Name},MoveTemp(Frame));Client.ForceTick();};
+    auto Send=[&](float Value,double Age){FLiveLinkFrameDataStruct Frame(FLiveLinkBaseFrameData::StaticStruct());Frame.GetBaseData()->PropertyValues={1,Value,.8f};Frame.GetBaseData()->WorldTime=FLiveLinkWorldTime(FPlatformTime::Seconds()-Age,0);Frame.GetBaseData()->MetaData.SceneTime=FQualifiedFrameTime(FFrameTime::FromDecimal(123.25*30),FFrameRate(30,1));Client.PushSubjectFrameData_AnyThread({Guid,Name},MoveTemp(Frame));Client.ForceTick();};
     Send(.2f,0);FOdysseyCameraCapture Capture;Capture.Enabled=true;Capture.Subject=Name;Capture.Regions.Remove(TEXT("Mouth"));Capture.Poll({Eye,Mouth});
     if(!TestTrue(TEXT("Actual Live Link subject polls fresh solved data"),Capture.Ready))return false;
+    TestTrue(TEXT("Source timestamp survives Live Link polling"),FMath::IsNearlyEqual(Capture.SampleSeconds,123.25));
     TestTrue(TEXT("Camera subject is discoverable"),FOdysseyCameraCapture::Subjects().Contains(Name));
     auto* Mesh=LoadObject<USkeletalMesh>(nullptr,TEXT("/MetaHumanCharacter/Face/SKM_Face.SKM_Face"));if(!TestNotNull(TEXT("Face skeleton for camera take"),Mesh))return false;
     FOdysseyFaceRecorder Recorder;TestTrue(TEXT("Camera take starts"),Recorder.Start(Mesh->GetSkeleton(),Mesh->GetPathName()));Recorder.Append(10,Mesh->GetPathName(),Capture.SelectedValues(),{});

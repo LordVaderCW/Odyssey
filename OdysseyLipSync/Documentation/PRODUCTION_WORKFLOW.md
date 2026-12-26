@@ -1,17 +1,43 @@
 ﻿# Speech animation workspace
 
-The full editor remains the default. **Guided workflow** opens a simpler editor
+The guided workspace is the default. **Guided workflow** opens an editor
 with recordings on the left, Screenplay / Matched lines / Detected directions /
 Words / timing / Output tabs in the centre, a schematic preview on the right, and a shared waveform
 and transport below. **Full editor** returns to all existing editing tools.
 The actual MetaHuman remains in the native shaded/topology preview window.
 
 Use **File > Open**, **Ctrl+O**, or the guided workspace's **Open** button to
-open a saved project. Open `production.json` in the workspace's root folder to
+open a saved project. Open `<ProjectName>.odyl` in the project's root folder to
 restore the recording queue and its generated resources. The loader reads the
 file's format: production manifests open the guided workspace, and dialogue JSON
-or older `.odlg` files open the full editor. Keep the `Clips` folder and
-`screenplay.json` beside the production manifest when copying a workspace.
+or older `.odlg` files open the full editor. Copy the entire project folder when
+relocating a workspace; resource paths remain relative.
+
+**File > New / Ctrl+N** opens the New Project window. Enter a project name and
+parent location, review the destination, then choose **Create Project**. To reuse
+a folder such as `Projects/Vitiate` containing your script and audio, choose that
+folder and uncheck **Create a folder for this project**. Existing sources are kept;
+use **Add script** and **Add audio** to register them. A folder containing project
+data must be opened instead. Cancel leaves the disk and current project unchanged.
+
+New projects use these folders beside `<ProjectName>.odyl` (for example,
+`Projects/Vitiate/Vitiate.odyl`):
+
+| Folder | Contents |
+| --- | --- |
+| Script | Imported source documents and the parsed screenplay |
+| Audio | Recordings, grouped by stable take ID |
+| Animation Assets | Generated takes, alignment, curves, rig data and take history |
+| Characters | Character resources and rig-profile import/export location |
+| Reference Videos | Reference footage; double-click the explorer group to browse |
+| Exported Assets | Unreal CurveTable CSV and PCM WAV, grouped by take ID |
+
+Older `production.json` / `.olwf` projects retain their filename, root screenplay
+and `Clips` layout when opened; no automatic relocation or deletion is performed.
+The `.odyl` file is the single project entry point, not a packed media archive.
+Internal JSON files remain editable asset data. The extension family reserves
+`.odna` for OdysseyDNA projects and `.odsk` for OdysseyDesktop projects; those
+applications' project serializers are separate from this LipSync format.
 
 The Screenplay tab is a read-only, word-wrapped reading view: scene headings and
 character cues are distinct, dialogue is indented, and stage directions are italic.

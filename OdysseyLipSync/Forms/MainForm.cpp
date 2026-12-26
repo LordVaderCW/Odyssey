@@ -1,5 +1,6 @@
-﻿#include "AnimationGenerationForm.h"
+#include "AnimationGenerationForm.h"
 #include "MainForm.h"
+#include "NewProjectForm.h"
 #include "../Application/ProjectLoader.h"
 #include "../Application/ApplicationPaths.h"
 #include "ApplicationSettingsForm.h"
@@ -20,6 +21,24 @@ using namespace Odyssey::Classes::Systems::Dialogue::Audio;
 using namespace Odyssey::Classes::Systems::Dialogue::Providers;
 using namespace Odyssey::Classes::Systems::Dialogue::Animation;
 namespace OdysseyLipSync { namespace Forms {
+    // Drives the real modal New command during the explicit off-screen UI verification.
+    ref class NewProjectVerification sealed
+    {
+    public:
+        String^ Location;
+        void Complete(Object^ sender,EventArgs^)
+        {
+            NewProjectForm^ dialog=nullptr;
+            for each(Form^ form in System::Windows::Forms::Application::OpenForms)
+                if(dynamic_cast<NewProjectForm^>(form)!=nullptr){dialog=safe_cast<NewProjectForm^>(form);break;}
+            if(dialog==nullptr)return;
+            safe_cast<System::Windows::Forms::Timer^>(sender)->Stop();
+            dialog->Location=Point(-30000,-30000);
+            dialog->Controls->Find("ProjectLocation",true)[0]->Text=Location;
+            dialog->Controls->Find("ProjectName",true)[0]->Text="New project";
+            safe_cast<Button^>(dialog->Controls->Find("CreateProject",true)[0])->PerformClick();
+        }
+    };
     namespace {
         TabPage^ Page(TabControl^ tabs, String^ title, Control^ content)
         {
@@ -291,7 +310,7 @@ namespace OdysseyLipSync { namespace Forms {
         {
             session_->Open(expressionProject_); if(session_->Project->Lines->Count==0) throw gcnew InvalidOperationException("The project has no dialogue.");
             session_->SelectLine(0); if(session_->SelectedLine->AudioPath->Length==0) { expressionProject_=nullptr; if(presentBothEditors_) Execute("recordingPerformance"); Execute("upperFace"); if(launchMetaHuman_) {Execute("metaHumanPreview");} return; }
-            StartAudioLoad(Path::Combine(Path::GetDirectoryName(expressionProject_),session_->SelectedLine->AudioPath),false); return;
+            StartAudioLoad(Path::Combine(Application::ProductionWorkflow::ResourceDirectory(expressionProject_),session_->SelectedLine->AudioPath),false); return;
         }
         Log("Command workflow: import manuscript, extract dialogue, recognise recording, match screenplay, generate estimated articulation, play preview.");
         StartScreenplayImport(presentationScript_);
@@ -446,11 +465,11 @@ namespace OdysseyLipSync { namespace Forms {
         if (worker_->IsBusy && command != "cancel" && command != "diagnostics") throw gcnew InvalidOperationException("Wait for audio loading or cancel it before starting another command.");
         if(command=="preview60" || command=="preview30") { session_->PreviewFramesPerSecond=command=="preview30"?30:60; Log("Preview update target: "+session_->PreviewFramesPerSecond+" FPS"); return; }
         if (command == "production") { if(ConfirmSave()) ShowProduction(true); return; }
-        if (command == "new") { if(production_->Visible) { production_->NewWorkspace(); return; } if (ConfirmSave()) { if (screenplayWindow_ != nullptr && !screenplayWindow_->IsDisposed) { screenplayWindow_->Close(); if (!screenplayWindow_->IsDisposed) return; } session_->NewProject(); production_->ResetWorkspace(); } }
+        if (command == "new") { String^ previous=production_->WorkspacePath; production_->NewWorkspace(); if(production_->WorkspacePath!=previous){ShowProduction(true);RememberProject(production_->WorkspacePath);} }
         else if (command == "open")
         {
             OpenFileDialog^ dialog = gcnew OpenFileDialog();
-            try { dialog->Filter = "Odyssey projects|*.json;*.odlg;*.olwf|Production workspace|production.json;*.olwf|Dialogue projects|*.json;*.odlg"; if (dialog->ShowDialog(this) == System::Windows::Forms::DialogResult::OK) OpenProject(dialog->FileName); }
+            try { dialog->Filter = "Odyssey LipSync projects|*.odyl;*.ody;*.json;*.odlg;*.olwf|LipSync project|*.odyl|Earlier projects|*.ody;*.json;*.odlg;*.olwf"; if (dialog->ShowDialog(this) == System::Windows::Forms::DialogResult::OK) OpenProject(dialog->FileName); }
             finally { delete dialog; }
         }
         else if (command == "save" || command == "saveAs") Save(command == "saveAs");
@@ -504,7 +523,7 @@ namespace OdysseyLipSync { namespace Forms {
         else if (command == "loadRecording")
         {
             if (session_->SelectedLine == nullptr || String::IsNullOrEmpty(session_->SelectedLine->AudioPath) || session_->FilePath->Length == 0) throw gcnew InvalidOperationException("Select a saved dialogue with an associated recording.");
-            StartAudioLoad(Path::Combine(Path::GetDirectoryName(session_->FilePath), session_->SelectedLine->AudioPath), false);
+            StartAudioLoad(Path::Combine(Application::ProductionWorkflow::ResourceDirectory(session_->FilePath), session_->SelectedLine->AudioPath), false);
         }
         else if (command == "analyse")
         {
@@ -530,6 +549,7 @@ namespace OdysseyLipSync { namespace Forms {
         else if (command == "importRig" || command == "exportRig")
         {
             ApplyScreenplay(); FileDialog^ dialog = command == "importRig" ? safe_cast<FileDialog^>(gcnew OpenFileDialog()) : gcnew SaveFileDialog();
+            if(!String::IsNullOrEmpty(production_->WorkspacePath))dialog->InitialDirectory=Path::Combine(Path::GetDirectoryName(production_->WorkspacePath),"Characters");
             try
             {
                 dialog->Filter = "Rig profile JSON|*.json|Earlier rig profiles|*.orig"; if (dialog->ShowDialog(this) != System::Windows::Forms::DialogResult::OK) return;
@@ -612,7 +632,7 @@ namespace OdysseyLipSync { namespace Forms {
         if(session_->SelectedLine==nullptr && session_->Project->Lines->Count>0) session_->SelectLine(0);
         if(session_->Audio==nullptr && session_->SelectedLine!=nullptr && session_->SelectedLine->AudioPath->Length>0 && session_->FilePath->Length>0)
         {
-            StartAudioLoad(Path::Combine(Path::GetDirectoryName(session_->FilePath),session_->SelectedLine->AudioPath),false);
+            StartAudioLoad(Path::Combine(Application::ProductionWorkflow::ResourceDirectory(session_->FilePath),session_->SelectedLine->AudioPath),false);
             pendingEditor_=command; return;
         }
         Form^ window;
@@ -1268,7 +1288,7 @@ namespace OdysseyLipSync { namespace Forms {
         String^ directory=Path::Combine(evidenceDirectory,"open-project-"+Guid::NewGuid().ToString("N"));
         auto model=Application::ProductionWorkflow::Create(directory);
         model->Manifest->ScriptName="Opening regression"; model->Save();
-        String^ manifest=Path::Combine(directory,"production.json"), ^renamed=Path::Combine(directory,"renamed.json");
+        String^ manifest=model->ProjectFilePath, ^renamed=Path::Combine(directory,"renamed.json");
         File::Copy(manifest,renamed); File::Copy(manifest,Path::Combine(directory,"earlier.olwf"));
         auto dialogue=gcnew DialogueProject(); dialogue->Name="Dialogue opening regression";
         String^ standalone=Path::Combine(directory,"standalone");Directory::CreateDirectory(standalone);
@@ -1297,7 +1317,7 @@ namespace OdysseyLipSync { namespace Forms {
             window->OpenProject(rootFile);window->WaitForProjectLoad();
             if(window->Text!=Path::GetFileName(root)+" — OdysseyLipSync") throw gcnew InvalidOperationException("Saved project filename was not shown in title.");
             window->ShowProduction(true);
-            if(!File::Exists(Path::Combine(root,"production.json")) || !File::Exists(Path::Combine(root,"screenplay.json")) || Directory::GetDirectories(root,"Speech-*")->Length!=0 || window->production_->WorkspaceName!=Path::GetFileName(root))
+            if(!File::Exists(window->production_->WorkspacePath) || !File::Exists(Path::Combine(root,"Script","screenplay.json")) || Directory::GetDirectories(root,"Speech-*")->Length!=0 || window->production_->WorkspaceName!=Path::GetFileName(root))
                 throw gcnew InvalidOperationException("Guided workflow did not use the current project's root and screenplay.");
             window->OpenProject(rootFile);window->WaitForProjectLoad();
             if(!window->productionActive_ || !window->CanCommand("workflow:audio"))
@@ -1328,8 +1348,10 @@ namespace OdysseyLipSync { namespace Forms {
                 try { window->OpenProject(malformed);window->WaitForProjectLoad(); } catch(FormatException^) { rejected=true; }
                 if(!rejected || window->session_->FilePath!=legacyPath || !window->production_->Visible) throw gcnew InvalidOperationException("Invalid project replaced the current editor.");
             }
-            window->Execute("advanced");window->Execute("new");
-            if(window->production_->WorkspaceName->Length!=0 || window->session_->FilePath->Length!=0) throw gcnew InvalidOperationException("New project retained the previous guided workspace.");
+            auto driver=gcnew NewProjectVerification();driver->Location=directory;
+            auto timer=gcnew System::Windows::Forms::Timer();timer->Interval=50;timer->Tick+=gcnew EventHandler(driver,&NewProjectVerification::Complete);
+            try {window->Execute("advanced");timer->Start();window->Execute("new");}finally{delete timer;}
+            if(window->production_->WorkspaceName!="New project" || window->session_->FilePath->Length!=0 || !window->production_->Visible || !File::Exists(Path::Combine(directory,"New project","New project.odyl"))) throw gcnew InvalidOperationException("New project did not install its named project and clear previous bindings.");
             File::WriteAllText(Path::Combine(evidenceDirectory,"project-opening.txt"),"PASS: all project formats default to guided mode; Advanced Editor is explicitly requested; root documents reopen their companion workspace; associated audio loads automatically; Previous Projects uses the shared loader; invalid opens preserve the document; New clears stale bindings.");
         }
         finally { delete window; }

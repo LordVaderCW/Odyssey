@@ -1,4 +1,4 @@
-﻿// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 #include "OdysseyFacePreview.h"
 #include "OdysseyFaceAppearance.h"
 #include "OdysseyDNAAssets.h"
@@ -10,6 +10,7 @@
 #include "SOdysseyToolboxWorkspace.h"
 #include "OdysseyCameraCapture.h"
 #include "OdysseyWebcamSource.h"
+#include "OdysseyVideoPerformance.h"
 #include "Animation/AnimSequence.h"
 #include "Widgets/Layout/SWrapBox.h"
 #include "Framework/MultiBox/MultiBoxBuilder.h"
@@ -460,9 +461,11 @@ namespace
         }
         FOdysseyCameraCapture CameraCapture;
         TSharedPtr<FOdysseyWebcamSource> Webcam=MakeShared<FOdysseyWebcamSource>();
+        TSharedPtr<FOdysseyVideoPerformance> VideoPerformance=MakeShared<FOdysseyVideoPerformance>();
         void WebcamStarted(FName Name){CameraCapture.Subject=Name;CameraCapture.Enabled=true;RefreshCameraSubjects();CameraCapture.Poll(Model->SupportedControls);ApplyPose();}
-        void WebcamStopped(FName Name){if(CameraCapture.Subject==Name){if(CameraRecorder.Recording)CameraRecorder.Stop();CameraCapture.Enabled=false;CameraCapture.Poll(Model->SupportedControls);ApplyPose();}}
+        void WebcamStopped(FName Name){if(CameraCapture.Subject==Name){if(VideoTakeArmed)CameraRecorder.Status=TEXT("Video stopped before usable selected tracking; no new take was recorded.");VideoTakeArmed=false;if(CameraRecorder.Recording)CameraRecorder.Stop();CameraCapture.Enabled=false;CameraCapture.Poll(Model->SupportedControls);ApplyPose();}}
         FOdysseyFaceRecorder CameraRecorder;
+        bool VideoTakeArmed=false;
         bool CameraRecordingRotation=false,CameraRecordingPosition=false;
         FString CameraTakeName;
         TArray<TSharedPtr<FName>> CameraSubjects;
@@ -476,28 +479,33 @@ namespace
         {
             RefreshCameraSubjects();auto Box=SNew(SVerticalBox);
             Box->AddSlot().AutoHeight().Padding(3)[SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Use Desktop webcam below for a USB camera, or configure an iPhone in Live Link. Selected face and head channels blend over the performance.")))];
-            Box->AddSlot().AutoHeight().Padding(3)[SNew(SOdysseyWebcamControls).Source(Webcam).CanConfigure_Lambda([this]{return !CameraRecorder.Recording;})
+            Box->AddSlot().AutoHeight().Padding(3)[SNew(SOdysseyWebcamControls).Source(Webcam).CanConfigure_Lambda([this]{return !CameraRecorder.Recording&&!VideoTakeArmed;})
+                .OnStarted([this](FName Name){WebcamStarted(Name);}).OnStopped([this](FName Name){WebcamStopped(Name);})];
+            Box->AddSlot().AutoHeight().Padding(3)[SNew(SOdysseyVideoPerformanceControls).Source(VideoPerformance).CanConfigure_Lambda([this]{return !CameraRecorder.Recording&&!VideoTakeArmed;})
                 .OnStarted([this](FName Name){WebcamStarted(Name);}).OnStopped([this](FName Name){WebcamStopped(Name);})];
             Box->AddSlot().AutoHeight().Padding(3)[SNew(SButton).Text(FText::FromString(TEXT("Configure camera / Live Link"))).OnClicked_Lambda([]{FModuleManager::Get().LoadModule(TEXT("LiveLinkEditor"));FGlobalTabmanager::Get()->TryInvokeTab(FName(TEXT("LiveLink")));return FReply::Handled();})];
-            Box->AddSlot().AutoHeight().Padding(3)[SAssignNew(CameraSubjectPicker,SComboBox<TSharedPtr<FName>>).OptionsSource(&CameraSubjects).IsEnabled_Lambda([this]{return !CameraRecorder.Recording;})
+            Box->AddSlot().AutoHeight().Padding(3)[SAssignNew(CameraSubjectPicker,SComboBox<TSharedPtr<FName>>).OptionsSource(&CameraSubjects).IsEnabled_Lambda([this]{return !CameraRecorder.Recording&&!VideoTakeArmed;})
                 .OnComboBoxOpening_Lambda([this]{RefreshCameraSubjects();})
                 .OnGenerateWidget_Lambda([](TSharedPtr<FName> Name){return SNew(STextBlock).Text(FText::FromName(*Name));})
                 .OnSelectionChanged_Lambda([this](TSharedPtr<FName> Name,ESelectInfo::Type){if(Name){CameraCapture.Subject=*Name;CameraCapture.Poll(Model->SupportedControls);ApplyPose();}})
                 [SNew(STextBlock).Text_Lambda([this]{return CameraCapture.Subject.IsNone()?FText::FromString(TEXT("Select camera subject")):FText::FromName(CameraCapture.Subject);})]];
             Box->AddSlot().AutoHeight().Padding(3)[SNew(SCheckBox).IsChecked_Lambda([this]{return CameraCapture.Enabled?ECheckBoxState::Checked:ECheckBoxState::Unchecked;})
-                .OnCheckStateChanged_Lambda([this](ECheckBoxState State){CameraCapture.Enabled=State==ECheckBoxState::Checked;if(!CameraCapture.Enabled&&CameraRecorder.Recording)CameraRecorder.Stop();CameraCapture.Poll(Model->SupportedControls);ApplyPose();})[SNew(STextBlock).Text(FText::FromString(TEXT("Use camera performance")))]];
+                .OnCheckStateChanged_Lambda([this](ECheckBoxState State){CameraCapture.Enabled=State==ECheckBoxState::Checked;if(!CameraCapture.Enabled)VideoTakeArmed=false;if(!CameraCapture.Enabled&&CameraRecorder.Recording)CameraRecorder.Stop();CameraCapture.Poll(Model->SupportedControls);ApplyPose();})[SNew(STextBlock).Text(FText::FromString(TEXT("Use camera performance")))]];
             Box->AddSlot().AutoHeight().Padding(3)[SNew(SHorizontalBox)
                 +SHorizontalBox::Slot().VAlign(VAlign_Center)[SNew(STextBlock).Text(FText::FromString(TEXT("Camera blend")))]
                 +SHorizontalBox::Slot().AutoWidth()[SNew(SBox).WidthOverride(90)[SNew(SSpinBox<float>).MinValue(0).MaxValue(1).Delta(.05f).Value_Lambda([this]{return CameraCapture.Blend;}).OnValueChanged_Lambda([this](float V){if(FMath::IsFinite(V)){CameraCapture.Blend=V;ApplyPose();}})]]];
-            for(const auto& Region:FOdysseyCameraCapture::RegionNames())Box->AddSlot().AutoHeight().Padding(6,2)[SNew(SCheckBox).IsEnabled_Lambda([this]{return !CameraRecorder.Recording;})
+            for(const auto& Region:FOdysseyCameraCapture::RegionNames())Box->AddSlot().AutoHeight().Padding(6,2)[SNew(SCheckBox).IsEnabled_Lambda([this]{return !CameraRecorder.Recording&&!VideoTakeArmed;})
                 .IsChecked_Lambda([this,Region]{return CameraCapture.Regions.Contains(Region)?ECheckBoxState::Checked:ECheckBoxState::Unchecked;})
                 .OnCheckStateChanged_Lambda([this,Region](ECheckBoxState State){if(State==ECheckBoxState::Checked)CameraCapture.Regions.Add(Region);else CameraCapture.Regions.Remove(Region);ApplyPose();})[SNew(STextBlock).Text(FText::FromString(Region))]];
             Box->AddSlot().AutoHeight().Padding(3)[SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Desktop webcam enables head tracking. Capture its neutral head position before using translation. For an iPhone, enable Head Orientation / Head Translation in Live Link.")))];
-            Box->AddSlot().AutoHeight().Padding(3)[SNew(SButton).Text(FText::FromString(TEXT("Record expression loop"))).IsEnabled_Lambda([this]{return !CameraRecorder.Recording&&CameraCapture.Ready&&(!CameraCapture.SelectedValues().IsEmpty()||CameraCapture.HasHeadRotation()||CameraCapture.HasHeadPosition())&&Model->Mesh!=nullptr;})
+            Box->AddSlot().AutoHeight().Padding(3)[SNew(SButton).Text(FText::FromString(TEXT("Record video scene from in point")))
+                .IsEnabled_Lambda([this]{return !CameraRecorder.Recording&&!VideoTakeArmed&&VideoPerformance->Config.Kind==EOdysseyVideoInput::File&&Model->Mesh!=nullptr&&!CameraCapture.Regions.IsEmpty();})
+                .OnClicked_Lambda([this]{const FName Prior=VideoPerformance->Subject;VideoPerformance->Stop();WebcamStopped(Prior);if(VideoPerformance->Start()){WebcamStarted(VideoPerformance->Subject);VideoTakeArmed=true;CameraRecorder.Status=TEXT("Waiting for the first tracked frame in the video scene...");}return FReply::Handled();})];
+            Box->AddSlot().AutoHeight().Padding(3)[SNew(SButton).Text(FText::FromString(TEXT("Record expression loop"))).IsEnabled_Lambda([this]{return !CameraRecorder.Recording&&!VideoTakeArmed&&CameraCapture.Ready&&(!CameraCapture.SelectedValues().IsEmpty()||CameraCapture.HasHeadRotation()||CameraCapture.HasHeadPosition())&&Model->Mesh!=nullptr;})
                 .OnClicked_Lambda([this]{CameraRecordingRotation=CameraCapture.HasHeadRotation();CameraRecordingPosition=CameraCapture.HasHeadPosition();CameraRecorder.Start(Model->Mesh->GetSkeleton(),Model->AssetPath);return FReply::Handled();})];
-            Box->AddSlot().AutoHeight().Padding(3)[SNew(SButton).Text(FText::FromString(TEXT("Stop expression recording"))).IsEnabled_Lambda([this]{return CameraRecorder.Recording;}).OnClicked_Lambda([this]{CameraRecorder.Stop();return FReply::Handled();})];
-            Box->AddSlot().AutoHeight().Padding(3)[SNew(SEditableTextBox).HintText(FText::FromString(TEXT("Camera expression name"))).Text_Lambda([this]{return FText::FromString(CameraTakeName);}).OnTextChanged_Lambda([this](const FText& T){CameraTakeName=T.ToString();})];
-            Box->AddSlot().AutoHeight().Padding(3)[SNew(SButton).Text(FText::FromString(TEXT("Save camera expression loop"))).IsEnabled_Lambda([this]{return !CameraRecorder.Recording&&CameraRecorder.Samples()>1&&!CameraTakeName.TrimStartAndEnd().IsEmpty();})
+            Box->AddSlot().AutoHeight().Padding(3)[SNew(SButton).Text(FText::FromString(TEXT("Stop expression recording"))).IsEnabled_Lambda([this]{return CameraRecorder.Recording||VideoTakeArmed;}).OnClicked_Lambda([this]{VideoTakeArmed=false;CameraRecorder.Stop();return FReply::Handled();})];
+            Box->AddSlot().AutoHeight().Padding(3)[SNew(SEditableTextBox).HintText(FText::FromString(TEXT("Emotion / expression take name"))).Text_Lambda([this]{return FText::FromString(CameraTakeName);}).OnTextChanged_Lambda([this](const FText& T){CameraTakeName=T.ToString();})];
+            Box->AddSlot().AutoHeight().Padding(3)[SNew(SButton).Text(FText::FromString(TEXT("Save emotion / expression take"))).IsEnabled_Lambda([this]{return !CameraRecorder.Recording&&!VideoTakeArmed&&CameraRecorder.Samples()>1&&!CameraTakeName.TrimStartAndEnd().IsEmpty();})
                 .OnClicked_Lambda([this]{if(auto* Asset=CameraRecorder.Save(CameraTakeName)){AnimationPath=Asset->GetPathName();LoopBrowser->Refresh();}return FReply::Handled();})];
             Box->AddSlot().AutoHeight().Padding(3)[SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]{return FText::FromString(CameraCapture.Status+TEXT("\n")+(CameraRecorder.Recording?FString::Printf(TEXT("Recording %.1f s"),CameraRecorder.Duration()):CameraRecorder.Status));})];
             Box->AddSlot().AutoHeight().Padding(3)[SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Camera loops contain selected facial channels and head movement. Load them under Loops or Play animation. Record animation captures the combined result. Camera blend affects the live mix; camera loops retain the captured strengths.")))];
@@ -1007,7 +1015,7 @@ namespace
             OwnerTab=Previous.IsValid()?Previous->OwnerTab:TWeakPtr<SDockTab>(Args._OwnerTab);
             if(Previous.IsValid())
             {
-                Webcam=Previous->Webcam;CameraCapture=Previous->CameraCapture;
+                Webcam=Previous->Webcam;VideoPerformance=Previous->VideoPerformance;CameraCapture=Previous->CameraCapture;
                 IncomingName=Previous->IncomingName;IncomingPath=Previous->IncomingPath;IncomingStatus=Previous->IncomingStatus;AnimationPath=Previous->AnimationPath;
                 BlendName=Previous->BlendName;BlendPath=Previous->BlendPath;BlendStatus=Previous->BlendStatus;CurveName=Previous->CurveName;CurvePath=Previous->CurvePath;CurveStatus=Previous->CurveStatus;ProfileName=Previous->ProfileName;ProfilePath=Previous->ProfilePath;ProfileStatus=Previous->ProfileStatus;
                 CharacterName=Previous->CharacterName;CharacterPath=Previous->CharacterPath;CharacterStatus=Previous->CharacterStatus;
@@ -1180,10 +1188,10 @@ namespace
                     else if(Action==TEXT("bypassAnimationGraph")){AnimationGraph->Enabled=false;ApplyPose();}
                     else if(Action==TEXT("graphParameter")){double V=0;if(!Name.IsEmpty()&&Name.Len()<=128&&Root->TryGetNumberField(TEXT("Value"),V)&&FMath::IsFinite(V)&&V>=0&&V<=4){AnimationGraph->Parameters.Add(FName(*Name),V);ApplyPose();}}
                     else if(Action==TEXT("bakeAnimationGraph")&&AnimationPlayback)AnimationGraph->BakeRecording(Model->Mesh.Get(),SpeechFrame.Character,*AnimationPlayback,*PoseLibrary,Name);
-                    else if(Action==TEXT("webcamRefresh")&&!CameraRecorder.Recording)Webcam->RefreshDevices();
-                    else if(Action==TEXT("webcamSelect")&&!CameraRecorder.Recording){for(const auto& Device:Webcam->Devices)if(Device->Name==Name){Webcam->SelectDevice(Device);break;}}
-                    else if(Action==TEXT("webcamFormat")&&!CameraRecorder.Recording&&!Webcam->Running()&&!Webcam->Probing){double Track=0,Format=0;if(Root->TryGetNumberField(TEXT("Track"),Track)&&Root->TryGetNumberField(TEXT("Format"),Format))for(const auto& Option:Webcam->Formats)if(Option->Track==Track&&Option->Format==Format){Webcam->Format=Option;break;}}
-                    else if(Action==TEXT("webcamStart")&&!CameraRecorder.Recording){if(Webcam->Start())WebcamStarted(Webcam->Subject);}
+                    else if(Action==TEXT("webcamRefresh")&&!CameraRecorder.Recording&&!VideoTakeArmed)Webcam->RefreshDevices();
+                    else if(Action==TEXT("webcamSelect")&&!CameraRecorder.Recording&&!VideoTakeArmed){for(const auto& Device:Webcam->Devices)if(Device->Name==Name){Webcam->SelectDevice(Device);break;}}
+                    else if(Action==TEXT("webcamFormat")&&!CameraRecorder.Recording&&!VideoTakeArmed&&!Webcam->Running()&&!Webcam->Probing){double Track=0,Format=0;if(Root->TryGetNumberField(TEXT("Track"),Track)&&Root->TryGetNumberField(TEXT("Format"),Format))for(const auto& Option:Webcam->Formats)if(Option->Track==Track&&Option->Format==Format){Webcam->Format=Option;break;}}
+                    else if(Action==TEXT("webcamStart")&&!CameraRecorder.Recording&&!VideoTakeArmed){if(Webcam->Start())WebcamStarted(Webcam->Subject);}
                     else if(Action==TEXT("webcamStop")){FName Subject=Webcam->Subject;Webcam->Stop();WebcamStopped(Subject);}
                     else if(Action==TEXT("webcamCalibrate"))Webcam->CalibrateHead();
                     else if(Action==TEXT("saveCharacter")){CharacterName=Name;SaveCharacterAsset();}
@@ -1369,11 +1377,21 @@ namespace
                 }
             }
             Webcam->Tick();
+            const FName VideoSubject=VideoPerformance->Subject;VideoPerformance->Tick();
+            if(!VideoSubject.IsNone()&&!VideoPerformance->Running())WebcamStopped(VideoSubject);
             const bool WasCameraReady=CameraCapture.Ready;CameraCapture.Poll(Model->SupportedControls);
+            if(CameraCapture.Subject==VideoPerformance->Subject&&!VideoPerformance->Tracking())
+            {CameraCapture.Ready=false;CameraCapture.Values.Empty();CameraCapture.Head=FOdysseyCameraHeadPose();CameraCapture.Status=VideoPerformance->LiveStatus();}
+            if(VideoTakeArmed&&CameraCapture.Subject==VideoPerformance->Subject&&CameraCapture.Ready
+                &&(!CameraCapture.SelectedValues().IsEmpty()||CameraCapture.HasHeadRotation()||CameraCapture.HasHeadPosition()))
+            {
+                VideoTakeArmed=false;CameraRecordingRotation=CameraCapture.HasHeadRotation();CameraRecordingPosition=CameraCapture.HasHeadPosition();
+                CameraRecorder.Start(Model->Mesh->GetSkeleton(),Model->AssetPath);
+            }
             if(CameraCapture.Ready||WasCameraReady||(AnimationGraph->Enabled&&!(FrameChanged||PreviewAnimation||PoseLibrary->Active||(Model->Appearance->DefaultBlinks&&PoseLibrary->DefaultBlinkDuration>0))))ApplyPose();
             if(CameraRecorder.Recording){
                 if(!CameraCapture.Ready||(CameraRecordingRotation&&!CameraCapture.HasHeadRotation())||(CameraRecordingPosition&&!CameraCapture.HasHeadPosition())){CameraRecorder.Stop();CameraRecorder.Status=TEXT("Camera face or head tracking stopped; partial take retained.");}
-                else CameraRecorder.Append(FPlatformTime::Seconds(),Model->AssetPath,CameraCapture.SelectedValues(),CameraCapture.SelectedHead(Model->Mesh->GetRefSkeleton()));
+                else CameraRecorder.Append(CameraCapture.Subject==VideoPerformance->Subject?CameraCapture.SampleSeconds:FPlatformTime::Seconds(),Model->AssetPath,CameraCapture.SelectedValues(),CameraCapture.SelectedHead(Model->Mesh->GetRefSkeleton()));
             }
             if(Recorder->Recording&&Model->Face)
             {
@@ -1426,6 +1444,9 @@ namespace
                 Reply->SetStringField(TEXT("AnimationGraph"),AnimationGraph->Path);Reply->SetBoolField(TEXT("AnimationGraphEnabled"),AnimationGraph->Enabled);Reply->SetStringField(TEXT("AnimationGraphStatus"),AnimationGraph->Status);
                 Reply->SetBoolField(TEXT("WebcamRunning"),Webcam->Running());Reply->SetBoolField(TEXT("WebcamProbing"),Webcam->Probing);Reply->SetStringField(TEXT("WebcamStatus"),Webcam->LiveStatus());
                 Reply->SetStringField(TEXT("WebcamSubject"),Webcam->Subject.ToString());Reply->SetBoolField(TEXT("CameraTrackingReady"),CameraCapture.Ready);
+                Reply->SetBoolField(TEXT("VideoRunning"),VideoPerformance->Running());Reply->SetBoolField(TEXT("VideoTrackingReady"),VideoPerformance->Tracking());
+                Reply->SetStringField(TEXT("VideoStatus"),VideoPerformance->LiveStatus());Reply->SetStringField(TEXT("VideoSubject"),VideoPerformance->Subject.ToString());
+                Reply->SetNumberField(TEXT("VideoPosition"),VideoPerformance->Position());Reply->SetBoolField(TEXT("VideoTakeArmed"),VideoTakeArmed);
                 Reply->SetStringField(TEXT("CameraStatus"),CameraCapture.Status);Reply->SetBoolField(TEXT("CameraHeadRotationReady"),CameraCapture.Head.RotationValid);Reply->SetBoolField(TEXT("CameraHeadPositionReady"),CameraCapture.Head.PositionValid);
                 TArray<TSharedPtr<FJsonValue>> Devices,Formats;
                 for(const auto& Device:Webcam->Devices)Devices.Add(MakeShared<FJsonValueString>(Device->Name));

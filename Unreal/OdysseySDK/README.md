@@ -1,5 +1,7 @@
 # Odyssey SDK for Unreal Engine 5.6
 
+**New: Video performance / emotion takes** in OdysseyDNA's Animation Suite captures a selected display or local video scene with a facial tracker overlay, then saves reusable expression takes. See the [video performance guide](Documentation/VideoPerformance.md).
+
 ![Odyssey SDK](Resources/Branding/OdysseySDKLogo.png)
 
 See `Documentation/` in the solution for SDK API contracts and host integration.

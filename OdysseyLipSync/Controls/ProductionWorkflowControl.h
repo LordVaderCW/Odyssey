@@ -20,7 +20,7 @@ namespace OdysseyLipSync { namespace Controls {
         event EventHandler^ PreviewRequested;
         event EventHandler^ WorkspaceChanged;
         property String^ WorkspaceName { String^ get(); }
-        property String^ WorkspacePath {String^ get(){return production_==nullptr?"":System::IO::Path::Combine(production_->DirectoryPath,"production.json");}}
+        property String^ WorkspacePath {String^ get(){return production_==nullptr?"":production_->ProjectFilePath;}}
         void NewWorkspace();
         void ExecuteCommand(String^ command);
         bool CanCommand(String^ command);

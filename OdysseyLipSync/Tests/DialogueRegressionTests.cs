@@ -1,4 +1,4 @@
-﻿// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 // Standalone console regression harness, never part of the Windows Forms application.
 using System;
 using System.Collections.Generic;
@@ -29,7 +29,7 @@ internal static class DialogueRegressionTests
         {
             if(args.Length>1&&args[1]=="--authoring"){AutoKeyAndDirections(args[0]);Console.WriteLine("PASS: "+assertions+" authoring assertions");return 0;}
             if(args.Length>1&&args[1]=="--directiontiming"){DirectionTiming(args[0]);BasicDirectionAnimation();NamedDirectionControls();Console.WriteLine("PASS: "+assertions+" direction timing assertions");return 0;}
-            SpeechEnvelopeControls(args[0]);LinkedExpressionControls();AllPairedExpressionControls();CenteredExpressionControls(args[0]);ImmediateDragFeedback(args[0]);LiveSliderTransport();BuildOutputPaths(args[0]);StatusBarUpdates();PluginInstallation(args[0]);
+            NewProjectCreation(args[0]);SpeechEnvelopeControls(args[0]);LinkedExpressionControls();AllPairedExpressionControls();CenteredExpressionControls(args[0]);ImmediateDragFeedback(args[0]);LiveSliderTransport();BuildOutputPaths(args[0]);StatusBarUpdates();PluginInstallation(args[0]);
             BackgroundProjectLoading(args[0]);GenerationSettingsResponsiveness(args[0]);FacialSetupLayers(args[0]);FeedbackRecording(args[0]);DesktopFramework(args[0]); GenerationCurveSettings(args[0]); CompactCurveHistory(args[0]); SourceCurveEditing(args[0]); PreviewEditorDiscovery(args[0]); FrameRateDefaults(); SpeechPreparation(); MouthArticulation(); ReadableScreenplay(); LegacyLipAndUnrealCsv(args[0], args[1]); Audio(); Script(); Phonetics(); Animation(); RigsAndExpressions(); Serialization(args[0]);
             AcousticAlignmentAndWorkflow(args[0]); CharacterSelection(args[0]); RecordingRemoval(args[0]); WriterDirections(); DirectionTiming(args[0]); BasicDirectionAnimation(); NamedDirectionControls(); WordImport(args[0]); Mp3Import(args[0], args[1]); WordMatching(); WordTimedEstimates(); UpperFace(); ExternalProvider(args[0], args[1]);
             DetectedDirectionsTab(args[0]);
@@ -38,6 +38,57 @@ internal static class DialogueRegressionTests
             Console.WriteLine("PASS: " + assertions + " assertions"); return 0;
         }
         catch (Exception error) { Console.Error.WriteLine(error); return 1; }
+    }
+    private static void NewProjectCreation(string directory)
+    {
+        string root=Path.Combine(directory,"project-creation-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);
+        foreach(string invalid in new[]{"", "..", "../outside", "CON", "NUL.txt", "COM1", "name.", " name", "bad:name"})
+            Reject(delegate{OdysseyLipSync.Application.ProductionWorkflow.PlanNewProject(root,invalid,true);},"invalid project name "+invalid);
+        Reject(delegate{OdysseyLipSync.Application.ProductionWorkflow.PlanNewProject("C:relative","Valid",true);},"drive-relative project location rejected");
+        string target=OdysseyLipSync.Application.ProductionWorkflow.PlanNewProject(root,"Vitiate",true);
+        Check(!Directory.Exists(target),"project preview has no disk side effects");
+        using(var form=new OdysseyLipSync.Forms.NewProjectForm(root))
+        {
+            var name=(System.Windows.Forms.TextBox)form.Controls.Find("ProjectName",true)[0];
+            var create=(System.Windows.Forms.Button)form.Controls.Find("CreateProject",true)[0];
+            name.Text="../outside";Check(!create.Enabled,"invalid destination disables Create");name.Text="Vitiate";
+            Check(create.Enabled && form.Controls.Find("DestinationPreview",true)[0].Text.Contains(target),"dialog previews named project destination");
+            form.StartPosition=System.Windows.Forms.FormStartPosition.Manual;form.Location=new System.Drawing.Point(-10000,-10000);form.Show();System.Windows.Forms.Application.DoEvents();
+            using(var bitmap=new System.Drawing.Bitmap(form.Width,form.Height)){form.DrawToBitmap(bitmap,new System.Drawing.Rectangle(0,0,bitmap.Width,bitmap.Height));bitmap.Save(Path.Combine(directory,"new-project-dialog.png"));}
+            ((System.Windows.Forms.Button)form.Controls.Find("CancelProject",true)[0]).PerformClick();
+            Check(form.CreatedProject==null&&!Directory.Exists(target),"cancel creates no project");
+        }
+        Directory.CreateDirectory(Path.Combine(target,"Script"));Directory.CreateDirectory(Path.Combine(target,"Audio"));
+        string script=Path.Combine(target,"Script","Vitiate.txt");File.WriteAllText(script,"VITIATE: You have returned.");
+        string audio=Path.Combine(target,"Audio","take.wav");File.WriteAllBytes(audio,new PcmAudio(8000,1,new float[8000]).ToWave());
+        using(var form=new OdysseyLipSync.Forms.NewProjectForm(target))
+        {
+            ((System.Windows.Forms.CheckBox)form.Controls.Find("CreateProjectDirectory",true)[0]).Checked=false;
+            Check(!form.Controls.Find("ProjectName",true)[0].Enabled,"existing-folder mode uses folder name");
+            form.StartPosition=System.Windows.Forms.FormStartPosition.Manual;form.Location=new System.Drawing.Point(-10000,-10000);form.Show();
+            ((System.Windows.Forms.Button)form.Controls.Find("CreateProject",true)[0]).PerformClick();
+            Check(form.CreatedProject!=null && form.CreatedProject.DirectoryPath==target,"Create initializes existing source folder");
+        }
+        var model=OdysseyLipSync.Application.ProductionWorkflow.Open(Path.Combine(target,"Vitiate.odyl"));
+        Check(!File.Exists(Path.Combine(target,"production.json"))&&model.Manifest.Version==2,"one named project file with versioned folder layout");
+        foreach(string folder in new[]{"Script","Audio","Animation Assets","Characters","Reference Videos","Exported Assets"})Check(Directory.Exists(Path.Combine(target,folder)),"native project folder "+folder);
+        Check(File.ReadAllText(script)=="VITIATE: You have returned."&&File.Exists(audio),"existing source files retained");
+        model.ImportScript(script,CancellationToken.None);model.AddAudio(new[]{audio},CancellationToken.None);var clip=model.Manifest.Clips[0];
+        Check(model.ScriptPath==Path.Combine(target,"Script","screenplay.json"),"screenplay stored under Script");
+        Check(model.ClipPath(clip,clip.AudioFile)==Path.Combine(target,"Audio",clip.Id,"audio.wav"),"imported audio stored under Audio");
+        Check(model.ClipPath(clip,"recording.json")==Path.Combine(target,"Animation Assets",clip.Id,"recording.json"),"animation stored under Animation Assets");
+        Check(model.ClipPath(clip,"curves.csv")==Path.Combine(target,"Exported Assets",clip.Id,"curves.csv"),"exports stored under Exported Assets");
+        Check(!Directory.Exists(Path.Combine(target,"Clips")),"new layout does not create legacy Clips");
+        string manifest=File.ReadAllText(Path.Combine(target,"Vitiate.odyl"));bool refused=false;
+        try{OdysseyLipSync.Application.ProductionWorkflow.Create(target);}catch(IOException){refused=true;}
+        Check(refused&&File.ReadAllText(Path.Combine(target,"Vitiate.odyl"))==manifest,"new project never replaces existing manifest");
+        string moved=Path.Combine(root,"Relocated");Directory.Move(target,moved);model=OdysseyLipSync.Application.ProductionWorkflow.Open(Path.Combine(moved,"Vitiate.odyl"));
+        Check(File.Exists(model.ScriptPath)&&File.Exists(model.ClipPath(model.Manifest.Clips[0],clip.AudioFile)),"organized project resolves sources after relocation");
+        model.Save();Check(!File.Exists(Path.Combine(moved,"production.json"))&&Path.GetFileName(model.ProjectFilePath)=="Vitiate.odyl","save retains project filename after relocation");
+        string legacy=Path.Combine(root,"Legacy");Directory.CreateDirectory(legacy);
+        File.WriteAllText(Path.Combine(legacy,"production.json"),"{\"Format\":\"odyssey.production\",\"Version\":1,\"ScriptName\":\"\",\"Clips\":[]}");
+        var old=OdysseyLipSync.Application.ProductionWorkflow.Open(Path.Combine(legacy,"production.json"));old.ImportScript(script.Replace(target,moved),CancellationToken.None);old.AddAudio(new[]{audio.Replace(target,moved)},CancellationToken.None);
+        Check(old.ScriptPath==Path.Combine(legacy,"screenplay.json")&&old.ClipPath(old.Manifest.Clips[0],"").StartsWith(Path.Combine(legacy,"Clips")),"legacy layout remains readable and writable");
     }
     private static void SpeechEnvelopeControls(string directory)
     {
@@ -329,7 +380,7 @@ internal static class DialogueRegressionTests
             Check(install.Enabled&&status.Text.Contains("not installed"),"settings enables installation for a missing project plugin and complete package");
             install.PerformClick();Check(worker.IsBusy,"settings delegates installation to its background worker");
             clock.Restart();while(worker.IsBusy&&clock.ElapsedMilliseconds<5000){System.Windows.Forms.Application.DoEvents();Thread.Sleep(5);}System.Windows.Forms.Application.DoEvents();
-            Check(!worker.IsBusy&&Directory.Exists(destination)&&!install.Enabled&&status.Text.StartsWith("Installed."),"settings installs the plugin and disables repeat installation");
+            Check(!worker.IsBusy&&Directory.Exists(destination)&&!install.Enabled&&status.Text.StartsWith("Installed."),"settings installs the plugin and disables repeat installation: "+status.Text);
             Check(Odyssey.Classes.Global.Application.UnrealPluginInstaller.MissingPackageFiles(destination).Length==0&&!Directory.Exists(Path.Combine(destination,"HostProject")),"installed package includes dependencies without build host artifacts");
             Check(File.ReadAllText(project)==projectText,"installation preserves the project descriptor");
             bool protectedExisting=false;
@@ -528,7 +579,7 @@ internal static class DialogueRegressionTests
         for(int i=0;i<raw.Curves.Count;++i){var expected=FacialAnimationGenerator.Copy(raw.Curves[i]);FacialAnimationGenerator.ConfigureCurve(expected,FacialInterpolation.Bezier,settings);for(int n=0;n<50;++n)Near(expected.Evaluate(n*.016),raw.Curves[i].Evaluate(n*.016),1e-10,"preview/generation evaluator parity");}
         raw.Curves[0].Locked=true;var protectedCurve=FacialAnimationGenerator.Generate(phones,60,1,raw,.08,FacialInterpolation.EaseOut,fitted);Near(protectedCurve.Curves[0].Keys[0].OutWeight,raw.Curves[0].Keys[0].OutWeight,0,"custom generation protects locked tracks");
         foreach(double invalid in new[]{double.NaN,double.PositiveInfinity,-.1,.1}){var bad=settings.Copy();bad.ReductionTolerance=invalid;Reject(bad.Validate,"invalid fitting tolerance");}
-        string workspace=Path.Combine(directory,"generation-options-"+Guid.NewGuid().ToString("N"));var workflow=OdysseyLipSync.Application.ProductionWorkflow.Create(workspace);workflow.Manifest.GenerationSettings=settings;workflow.Save();Check(OdysseyLipSync.Application.ProductionWorkflow.Open(Path.Combine(workspace,"production.json")).Manifest.GenerationSettings.Matches(settings),"workspace settings persisted");
+        string workspace=Path.Combine(directory,"generation-options-"+Guid.NewGuid().ToString("N"));var workflow=OdysseyLipSync.Application.ProductionWorkflow.Create(workspace);workflow.Manifest.GenerationSettings=settings;workflow.Save();Check(OdysseyLipSync.Application.ProductionWorkflow.Open(workflow.ProjectFilePath).Manifest.GenerationSettings.Matches(settings),"workspace settings persisted");
     }
     private static void GenerationSettingsResponsiveness(string directory)
     {
@@ -546,7 +597,7 @@ internal static class DialogueRegressionTests
             using(var host=new System.Windows.Forms.Form())using(var workflow=new OdysseyLipSync.Controls.ProductionWorkflowControl(session))
             {
                 host.ShowInTaskbar=false;host.StartPosition=System.Windows.Forms.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.Controls.Add(workflow);host.Show();
-                string folder=Path.Combine(directory,"async-generation-"+Guid.NewGuid().ToString("N"));var model=OdysseyLipSync.Application.ProductionWorkflow.Create(folder);string path=Path.Combine(folder,"production.json");workflow.OpenProduction(path);
+                string folder=Path.Combine(directory,"async-generation-"+Guid.NewGuid().ToString("N"));var model=OdysseyLipSync.Application.ProductionWorkflow.Create(folder);string path=model.ProjectFilePath;workflow.OpenProduction(path);
                 // Populate after constructing the UI: measure the settings path, not document loading.
                 var dense=session.Animation.Curves[0];dense.Keys.Clear();for(int i=0;i<30000;i++)dense.Keys.Add(new FacialKey{Time=i/300.0,Value=(i%100)/100.0});
                 var flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;
@@ -971,11 +1022,16 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
         var legacyWords=new WordRecognitionResult {Provider="Reviewed legacy transcript",Language="en",Duration=.25};
         legacyWords.Words.Add(new RecognizedWord {Text="Ah",Start=0,End=.25,Confidence=1});model.SaveTranscript(clip,legacyWords);
         model.Generate(clip,CancellationToken.None,delegate(string status){});var project=DialogueProjectSerializer.Load(model.ClipPath(clip,"recording.json"));
+        Check(Path.GetFullPath(Path.Combine(OdysseyLipSync.Application.ProductionWorkflow.ResourceDirectory(model.ClipPath(clip,"recording.json")),project.Lines[0].AudioPath))==model.ClipPath(clip,clip.AudioFile),"generated take resolves project-relative Audio reference");
         Check(project.Lines[0].Phonemes==null && project.Lines[0].Animation.Curves.Count==66,"legacy bypasses recognition without fabricated phones");
         Check(File.Exists(model.ClipPath(clip,"curves.csv")) && File.Exists(model.ClipPath(clip,"unreal-audio.wav")),"standard Unreal exports created");
         Check(Directory.GetFiles(production,"*.olwf",SearchOption.AllDirectories).Length==0 && Directory.GetFiles(production,"*.odlg",SearchOption.AllDirectories).Length==0,"no proprietary extensions emitted");
-        File.Move(Path.Combine(production,"production.json"),Path.Combine(production,"production.olwf"));File.Move(model.ClipPath(clip,"recording.json"),model.ClipPath(clip,"recording.odlg"));
+        File.Move(model.ProjectFilePath,Path.Combine(production,"production.olwf"));File.Move(model.ClipPath(clip,"recording.json"),model.ClipPath(clip,"recording.odlg"));
         model=OdysseyLipSync.Application.ProductionWorkflow.Open(Path.Combine(production,"production.olwf"));Check(File.Exists(model.ClipPath(clip,"recording.json")) && File.Exists(model.ClipPath(clip,"recording.odlg")),"old workspaces migrate without deleting sources");
+        string relocated=Path.Combine(root,"relocated-workspace");Directory.Move(production,relocated);
+        model=OdysseyLipSync.Application.ProductionWorkflow.Open(Path.Combine(relocated,"production.olwf"));
+        var loaded=OdysseyLipSync.Application.ProjectLoader.Load(model.ClipPath(clip,"recording.json"),CancellationToken.None);
+        Check(loaded.Workflow!=null&&loaded.ClipId==clip.Id&&loaded.Document.Audio!=null,"opening a relocated generated take finds its project and audio");
     }
     private static void AcousticAlignmentAndWorkflow(string directory)
     {
@@ -1024,10 +1080,10 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
         string root=Path.Combine(directory,"production-"+Guid.NewGuid().ToString("N"));
         var model=OdysseyLipSync.Application.ProductionWorkflow.Create(root);
         string script=Path.Combine(root,"source.txt"), audio=Path.Combine(root,"source.wav"); File.WriteAllText(script,"ALEX: Ah."); File.WriteAllBytes(audio,new PcmAudio(8000,1,new float[2000]).ToWave());
-        model.ImportScript(script,CancellationToken.None); string originalId=DialogueProjectSerializer.Load(Path.Combine(root,"screenplay.json")).Lines[0].Id;
+        model.ImportScript(script,CancellationToken.None); string originalId=DialogueProjectSerializer.Load(model.ScriptPath).Lines[0].Id;
         model.AddAudio(new[]{audio,audio},CancellationToken.None);
         Check(model.Manifest.Clips.Count==2 && model.Manifest.Clips[0].Id!=model.Manifest.Clips[1].Id,"duplicate audio names get independent takes");
-        model=OdysseyLipSync.Application.ProductionWorkflow.Open(Path.Combine(root,"production.json"));Check(model.Manifest.Clips.Count==2,"queue persistence");
+        model=OdysseyLipSync.Application.ProductionWorkflow.Open(model.ProjectFilePath);Check(model.Manifest.Clips.Count==2,"queue persistence");
         var clip=model.Manifest.Clips[0]; Reject(delegate{model.ClipPath(clip,"../outside");},"workflow resource traversal");Reject(delegate{model.ClipPath(clip,"..");},"workflow parent path");
         model.SaveTranscript(clip,ForcedAlignmentResult.FromJson(json).Words);Check(model.Stage(clip).StartsWith("Script matched"),"saved transcript resumes matching stage");
         File.WriteAllText(model.ClipPath(clip,"alignment.json"),json);
@@ -1039,7 +1095,7 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
         authored.Manual=true;authored.Keys.Clear();authored.Keys.Add(new FacialKey{Time=0,Value=.37});
         DialogueProjectSerializer.Save(project,model.ClipPath(clip,"recording.json"));
         model.Manifest.AnticipationSeconds=.12;model.Save();
-        model=OdysseyLipSync.Application.ProductionWorkflow.Open(Path.Combine(root,"production.json"));
+        model=OdysseyLipSync.Application.ProductionWorkflow.Open(model.ProjectFilePath);
         Near(model.Manifest.AnticipationSeconds,.12,0,"workspace timing persistence");
         model.Generate(clip,CancellationToken.None,delegate(string status){});
         project=DialogueProjectSerializer.Load(model.ClipPath(clip,"recording.json"));
@@ -1058,7 +1114,7 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
         project=DialogueProjectSerializer.Load(model.ClipPath(clip,"recording.json"));Check(project.GenerationInterpolation==FacialInterpolation.EaseOut&&project.Lines[0].Animation.GenerationInterpolation==FacialInterpolation.EaseOut,"Create animation applies changed source interpolation");
         Check(project.Lines[0].Markers.Count==1,"generation retains recording markers");Near(project.Lines[0].Animation.Evaluate("upperLipDown",.1),.37,1e-9,"interpolation regeneration protects manual keys");
         model.Manifest.FramesPerSecond=60;model.Save();
-        string oldManifest=File.ReadAllText(Path.Combine(root,"production.json")).Replace("\"AnticipationSeconds\":0.12,","");
+        string oldManifest=File.ReadAllText(model.ProjectFilePath).Replace("\"AnticipationSeconds\":0.12,","");
         File.WriteAllText(Path.Combine(root,"old-production.json"),oldManifest);
         Near(OdysseyLipSync.Application.ProductionWorkflow.Open(Path.Combine(root,"old-production.json")).Manifest.AnticipationSeconds,.08,0,"older workspace defaults to 80ms");
         var corrected=ForcedAlignmentResult.FromJson(json).Words;corrected.Words[0].Start=.02;corrected.Words[0].End=.20;
@@ -1068,7 +1124,7 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
         model.Generate(clip,CancellationToken.None,delegate(string status){});var regenerated=DialogueProjectSerializer.Load(model.ClipPath(clip,"recording.json"));Near(regenerated.Lines[0].Animation.Evaluate("upperLipDown",.1),.37,1e-9,"timing regeneration preserves manual curves");
         Check(regenerated.Lines[0].Phonemes.Items.Exists(delegate(TimedPhoneme phone){return phone.Manual;}),"timing edits reach actual phoneme model");
         string matchesBefore=File.ReadAllText(model.ClipPath(clip,"matches.json"));corrected.Words[0].End=.01;Reject(delegate{model.SaveTranscript(clip,corrected);},"reversed transcript interval rejected");Check(File.ReadAllText(model.ClipPath(clip,"matches.json"))==matchesBefore,"invalid timing does not alter saved transcript");
-        Check(DialogueProjectSerializer.Load(Path.Combine(root,"screenplay.json")).Lines[0].Id==originalId,"source screenplay identifiers preserved");
+        Check(DialogueProjectSerializer.Load(model.ScriptPath).Lines[0].Id==originalId,"source screenplay identifiers preserved");
         string animationBefore=File.ReadAllText(model.ClipPath(clip,"recording.json"));
         string alignmentBefore=File.ReadAllText(model.ClipPath(clip,"alignment.json"));
         File.WriteAllText(script,"[id="+originalId+"]\n[speaker] REVISED\n[speech] Ah.");
@@ -1079,16 +1135,16 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
         Check(File.ReadAllText(model.ClipPath(clip,"recording.json"))==animationBefore && File.ReadAllText(model.ClipPath(clip,"alignment.json"))==alignmentBefore,"script replacement preserves authored animation and acoustic alignment");
         Check(model.Manifest.Clips.Count==2,"script replacement retains all recordings");
         Check(Directory.GetFiles(Path.Combine(root,"History"),"screenplay.json",SearchOption.AllDirectories).Length==1,"replacement saves previous screenplay");
-        string scriptBefore=File.ReadAllText(Path.Combine(root,"screenplay.json"));
+        string scriptBefore=File.ReadAllText(model.ScriptPath);
         File.WriteAllText(script,""); Reject(delegate{model.ImportScript(script,CancellationToken.None);},"invalid replacement script rejected");
-        Check(File.ReadAllText(Path.Combine(root,"screenplay.json"))==scriptBefore,"invalid script leaves current screenplay intact");
+        Check(File.ReadAllText(model.ScriptPath)==scriptBefore,"invalid script leaves current screenplay intact");
         var canceled=new CancellationTokenSource();canceled.Cancel();bool canceledImport=false;
         try{model.ImportScript(script,canceled.Token);}catch(OperationCanceledException){canceledImport=true;}finally{canceled.Dispose();}
-        Check(canceledImport && File.ReadAllText(Path.Combine(root,"screenplay.json"))==scriptBefore,"cancelled script replacement preserves screenplay");
+        Check(canceledImport && File.ReadAllText(model.ScriptPath)==scriptBefore,"cancelled script replacement preserves screenplay");
         string existingRoot=Path.Combine(directory,"existing-root-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(existingRoot);
         File.WriteAllText(Path.Combine(existingRoot,"script.txt"),"ALEX: Ah.");
         var existing=OdysseyLipSync.Application.ProductionWorkflow.Create(existingRoot);
-        Check(File.Exists(Path.Combine(existingRoot,"production.json")) && File.ReadAllText(Path.Combine(existingRoot,"script.txt"))=="ALEX: Ah.","workspace uses selected root and preserves source files");
+        Check(File.Exists(existing.ProjectFilePath) && File.ReadAllText(Path.Combine(existingRoot,"script.txt"))=="ALEX: Ah.","workspace uses selected root and preserves source files");
         existing.AddAudio(new[]{audio},CancellationToken.None);
         Reject(delegate{existing.Match(existing.Manifest.Clips[0],CancellationToken.None);},"missing script rejected before acoustic recognition");
         existing.ImportScript(Path.Combine(existingRoot,"script.txt"),CancellationToken.None);
@@ -1131,7 +1187,7 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
         Check(String.IsNullOrEmpty(model.Manifest.Character) && model.Characters().Length==2,"multiple speakers require an explicit selection");
         Reject(model.RequireCharacter,"guided processing cannot proceed without character");
         model.SelectCharacter("vitiate");
-        model=OdysseyLipSync.Application.ProductionWorkflow.Open(Path.Combine(root,"production.json"));
+        model=OdysseyLipSync.Application.ProductionWorkflow.Open(model.ProjectFilePath);
         Check(model.Manifest.Character=="VITIATE","speaker selection persists canonically");
         string audio=Path.Combine(root,"audio.wav");File.WriteAllBytes(audio,new PcmAudio(8000,1,new float[48000]).ToWave());model.AddAudio(new[]{audio},CancellationToken.None);
         var clip=model.Manifest.Clips[0];model.SaveTranscript(clip,words);
@@ -1343,7 +1399,7 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
         script.Screenplay="VITIATE\n[lipsync] VITIATE | EYES EYE LOOK BOTH LEFT 15%\nYou have returned.\n\nSITH LORD\n[lipsync] SITH LORD | HEAD DIRECTION LOOK UP 20%\nYes, my Emperor.\n\nVITIATE\n(quietly)\nThen speak.\n";
         script.Lines=ScreenplayParser.Parse(script.Screenplay,null);
         Check(script.Lines.Count==3,"direction tab fixture parses three lines");
-        DialogueProjectSerializer.Save(script,Path.Combine(root,"screenplay.json"));
+        DialogueProjectSerializer.Save(script,model.ScriptPath);
         var report=new DialogueAudioMatchReport{SelectedCharacter="VITIATE",IncludesAllSpeakers=true,Recognition=new WordRecognitionResult{Provider="test",Language="en",Duration=10}};
         for(int i=0;i<script.Lines.Count;++i)report.Matches.Add(new DialogueAudioMatch{DialogueId=script.Lines[i].Id,Character=script.Lines[i].Character,Text=script.Lines[i].Text,Start=1+i*2,End=2+i*2});
         report.Matches.Add(new DialogueAudioMatch{DialogueId=script.Lines[0].Id,Character="VITIATE",Text=script.Lines[0].Text,Start=7,End=8});
@@ -1355,7 +1411,7 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
         {
             host.ShowInTaskbar=false;host.StartPosition=System.Windows.Forms.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.ClientSize=new System.Drawing.Size(1400,900);host.Controls.Add(workflow);host.Show();
             Action wait=delegate{var watch=System.Diagnostics.Stopwatch.StartNew();while(workflow.HasBackgroundWork&&watch.Elapsed.TotalSeconds<5){System.Windows.Forms.Application.DoEvents();Thread.Sleep(5);}Check(!workflow.HasBackgroundWork,"direction catalog finishes");};
-            workflow.OpenProduction(Path.Combine(root,"production.json"));wait();
+            workflow.OpenProduction(model.ProjectFilePath);wait();
             var tabs=(System.Windows.Forms.TabControl)Field(workflow,"tabs_");var grid=(System.Windows.Forms.DataGridView)Field(workflow,"directions_");
             Check(tabs.TabPages.Count==5&&tabs.TabPages[1].Text=="Matched lines"&&tabs.TabPages[2].Text=="Detected directions"&&tabs.TabPages[3].Text=="Words / timing"&&tabs.TabPages[4].Text=="Output","direction tab inserted without replacing existing tabs");
             tabs.SelectedIndex=2;System.Windows.Forms.Application.DoEvents();
@@ -1389,7 +1445,7 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
         second.AudioFile="../invalid.wav";Reject(delegate{model.RemoveClip(first);},"failed removal save rejected");
         Check(model.Manifest.Clips.Count==2&&Object.ReferenceEquals(model.Manifest.Clips[0],first),"failed removal restores exact clip order");second.AudioFile="audio.wav";
         model.RemoveClip(first);
-        Check(OdysseyLipSync.Application.ProductionWorkflow.Open(Path.Combine(root,"production.json")).Manifest.Clips.Count==1,"removal persists project membership");
+        Check(OdysseyLipSync.Application.ProductionWorkflow.Open(model.ProjectFilePath).Manifest.Clips.Count==1,"removal persists project membership");
         Check(File.Exists(source)&&File.ReadAllText(generated)=="retained authored file"&&File.Exists(audio),"removal retains copied audio, authored animation and source");
         Reject(delegate{model.RemoveClip(first);},"already removed recording rejected");
         Reject(delegate{model.RemoveClip(null);},"null recording rejected");
@@ -1399,7 +1455,7 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
         {
             host.ShowInTaskbar=false;host.StartPosition=System.Windows.Forms.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.Controls.Add(workflow);host.Show();
             Action wait=delegate{var watch=System.Diagnostics.Stopwatch.StartNew();while(workflow.HasBackgroundWork&&watch.Elapsed.TotalSeconds<5){System.Windows.Forms.Application.DoEvents();Thread.Sleep(5);}Check(!workflow.HasBackgroundWork,"recording operation and catalog finish");};
-            workflow.OpenProduction(Path.Combine(root,"production.json"));wait();
+            workflow.OpenProduction(model.ProjectFilePath);wait();
             Check(workflow.CanCommand("remove"),"recording removal available without a character or script");
             var assets=(System.Windows.Forms.TreeView)Field(workflow,"assets_");
             var flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;
@@ -1424,7 +1480,7 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
             workflow.BeforePreview=delegate{return false;};workflow.ExecuteCommand("remove");wait();
             Check(session.Audio!=null&&model.Manifest.Clips.Count==1,"unsaved document cancellation keeps recording loaded");
             workflow.BeforePreview=delegate{return true;};workflow.ExecuteCommand("remove");wait();
-            Check(OdysseyLipSync.Application.ProductionWorkflow.Open(Path.Combine(root,"production.json")).Manifest.Clips.Count==0,"UI removes final recording");
+            Check(OdysseyLipSync.Application.ProductionWorkflow.Open(model.ProjectFilePath).Manifest.Clips.Count==0,"UI removes final recording");
             Check(session.Audio==null&&session.Animation==null&&String.IsNullOrEmpty(session.FilePath),"removing loaded take clears playback, curves and path");
             Check(!workflow.CanCommand("remove")&&!workflow.CanCommand("play")&&!workflow.CanCommand("generate"),"empty project disables recording commands");
             Check(((System.Windows.Forms.DataGridView)Field(workflow,"matches_")).RowCount==0&&((System.Windows.Forms.DataGridView)Field(workflow,"transcript_")).RowCount==0,"final recording removal clears matched lines and transcript");

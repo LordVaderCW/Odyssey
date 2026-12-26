@@ -114,6 +114,7 @@ int main(array<String^>^ arguments)
                 if(arguments->Length==2 && arguments[0]=="--present-production") window->PresentProduction(arguments[1]);
                 else if(arguments->Length==2 && arguments[0]=="--open-production") window->OpenProduction(arguments[1]);
                 else if(arguments->Length==2 && arguments[0]=="--open-project") window->OpenProject(arguments[1]);
+                else if(arguments->Length==1 && System::IO::File::Exists(arguments[0])) window->OpenProject(arguments[0]);
                 else if (arguments->Length == 4 && arguments[0] == "--present-recording") window->PresentRecording(arguments[1],arguments[2],arguments[3]);
                 else if(arguments->Length==2 && arguments[0]=="--preview-expressions") window->PresentExpressions(arguments[1]);
                 else if(arguments->Length==2 && arguments[0]=="--open-editors") window->PresentEditors(arguments[1]);

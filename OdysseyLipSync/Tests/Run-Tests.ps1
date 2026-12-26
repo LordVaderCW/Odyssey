@@ -1,16 +1,16 @@
-param([ValidateSet('Debug','Release')][string]$Configuration='Release', [ValidateSet('x64','x86')][string]$Platform='x86', [string]$OutputDirectory='')
+param([ValidateSet('Debug','Release')][string]$Configuration='Release', [ValidateSet('x64','x86')][string]$Platform='x86', [string]$OutputDirectory='', [string]$EvidenceDirectory='')
 $ErrorActionPreference='Stop'
 $repo=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 $locator=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
 $msbuild=& $locator -latest -products '*' -version '[17.0,18.0)' -requires Microsoft.Component.MSBuild -find 'MSBuild/Current/Bin/MSBuild.exe' | Select-Object -First 1
 if(!$msbuild){throw 'Visual Studio 2022 MSBuild is required.'}
 $cppPlatform=if($Platform -eq 'x86'){'Win32'}else{'x64'}
-$output=if($OutputDirectory){[IO.Path]::GetFullPath($OutputDirectory)}elseif($Configuration -eq 'Release' -and $Platform -eq 'x86'){Join-Path $repo 'Build/x86/Release'}else{Join-Path $repo "Build/$Platform"}
+$output=if($OutputDirectory){[IO.Path]::GetFullPath($OutputDirectory)}elseif($Configuration -eq 'Debug'){Join-Path $repo "Build/$Platform/Debug"}else{Join-Path $repo "Build/$Platform"}
 $buildOptions=@('/t:Build',"/p:Configuration=$Configuration","/p:Platform=$cppPlatform",'/p:OdysseyCopyGameContent=false','/nologo','/v:minimal')
 if($OutputDirectory){$buildOptions+=@("/p:OutDir=$output/","/p:OutputPath=$output/")}
 & $msbuild (Join-Path $repo 'OdysseyLipSync/OdysseyLipSync.vcxproj') @buildOptions
 if($LASTEXITCODE -ne 0){throw 'Application build failed.'}
-$evidence=Join-Path $repo "Build/Diagnostics/LipSync/$Platform/$Configuration"
+$evidence=if($EvidenceDirectory){[IO.Path]::GetFullPath($EvidenceDirectory)}else{Join-Path $repo "Build/Diagnostics/LipSync/$Platform/$Configuration"}
 New-Item -ItemType Directory -Force -Path $evidence | Out-Null
 $compiler=Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 $test=Join-Path $evidence 'OdysseyLipSync.RegressionTests.exe'

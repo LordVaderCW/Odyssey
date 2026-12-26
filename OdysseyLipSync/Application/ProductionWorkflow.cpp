@@ -12,18 +12,84 @@ using namespace Odyssey::Classes::Systems::Dialogue::Animation;
 namespace OdysseyLipSync { namespace Application {
     ProductionClip::ProductionClip() { Id=Guid::NewGuid().ToString("D"); Name=""; AudioFile=""; }
     ProductionManifest::ProductionManifest() { Format="odyssey.production"; Version=1; ScriptName=""; Character=""; AnticipationSeconds=.08; FramesPerSecond=60; GenerationInterpolation=FacialInterpolation::AutoClamped; GenerationSettings=gcnew CurveGenerationSettings(); Clips=gcnew List<ProductionClip^>(); }
+    array<String^>^ ProductionWorkflow::ProjectFolders()
+    { return gcnew array<String^>{"Script","Audio","Animation Assets","Characters","Reference Videos","Exported Assets"}; }
+    String^ ProductionWorkflow::ScriptPath::get()
+    { return Manifest->StorageLayout=="folders-v1"?Path::Combine(DirectoryPath,"Script","screenplay.json"):Path::Combine(DirectoryPath,"screenplay.json"); }
+    array<String^>^ ProductionWorkflow::FindProjectFiles(String^ directory)
+    {
+        auto files=gcnew List<String^>();if(!Directory::Exists(directory))return files->ToArray();
+        files->AddRange(Directory::GetFiles(directory,"*.odyl"));files->AddRange(Directory::GetFiles(directory,"*.ody"));
+        files->Sort(StringComparer::OrdinalIgnoreCase);
+        for each(String^ name in gcnew array<String^>{"production.json","production.olwf"})
+        {String^ path=Path::Combine(directory,name);if(File::Exists(path))files->Add(path);}
+        return files->ToArray();
+    }
+    String^ ProductionWorkflow::PlanNewProject(String^ location,String^ name,bool createDirectory)
+    {
+        if(String::IsNullOrWhiteSpace(location))throw gcnew ArgumentException("Choose a project location.");
+        location=location->Trim();
+        if(!Path::IsPathRooted(location) || (!location->StartsWith("\\\\") && (location->Length<3 || location[1]!=':' || (location[2]!='\\' && location[2]!='/'))))
+            throw gcnew ArgumentException("Choose an absolute project location.");
+        String^ directory=Path::GetFullPath(location);
+        if(directory->Length>Path::GetPathRoot(directory)->Length)directory=directory->TrimEnd(Path::DirectorySeparatorChar,Path::AltDirectorySeparatorChar);
+        if(createDirectory)
+        {
+            if(String::IsNullOrWhiteSpace(name))throw gcnew ArgumentException("Enter a project name.");
+            if(name!=name->Trim() || name->EndsWith(".") || name=="." || name==".." || name->IndexOfAny(Path::GetInvalidFileNameChars())>=0)
+                throw gcnew ArgumentException("Use a folder name without path separators, trailing dots or surrounding spaces.");
+            String^ stem=name->Split('.')[0]->ToUpperInvariant();
+            if(System::Text::RegularExpressions::Regex::IsMatch(stem,"^(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])$"))
+                throw gcnew ArgumentException("This project name is reserved by Windows.");
+            directory=Path::Combine(directory,name);
+        }
+        else if(!Directory::Exists(directory))throw gcnew ArgumentException("Choose an existing folder, or enable creation of a project folder.");
+        if(File::Exists(directory))throw gcnew IOException("A file already exists at this project location.");
+        if(FindProjectFiles(directory)->Length>0)throw gcnew IOException("This folder already contains a project. Use Open Project or choose another location.");
+        for each(String^ item in gcnew array<String^>{"production.json","production.olwf","screenplay.json","screenplay.odlg","Clips","Script/screenplay.json","Script/screenplay.odlg"})
+            if(File::Exists(Path::Combine(directory,item)) || Directory::Exists(Path::Combine(directory,item)))
+                throw gcnew IOException("This folder already contains project data. Use Open Project or choose another location.");
+        for each(String^ folder in ProjectFolders())
+            if(File::Exists(Path::Combine(directory,folder)))throw gcnew IOException("A file is using the required folder name: "+folder);
+        return directory;
+    }
+    String^ ProductionWorkflow::ResourceDirectory(String^ documentPath)
+    {
+        documentPath=Path::GetFullPath(documentPath);String^ original=Path::GetDirectoryName(documentPath);
+        String^ directory=original;
+        for(int depth=0;depth<3 && directory!=nullptr;++depth,directory=Path::GetDirectoryName(directory))
+            for each(String^ file in FindProjectFiles(directory))
+            {
+                auto model=Open(file);if(model->Manifest->StorageLayout!="folders-v1")continue;
+                if(String::Equals(model->ScriptPath,documentPath,StringComparison::OrdinalIgnoreCase))return directory;
+                for each(auto clip in model->Manifest->Clips)
+                    if(String::Equals(model->ClipPath(clip,"recording.json"),documentPath,StringComparison::OrdinalIgnoreCase) || String::Equals(model->ClipPath(clip,"recording.odlg"),documentPath,StringComparison::OrdinalIgnoreCase))return directory;
+            }
+        return original;
+    }
     ProductionWorkflow^ ProductionWorkflow::Create(String^ directory)
     {
         directory=Path::GetFullPath(directory);
+        if(directory->Length>Path::GetPathRoot(directory)->Length)directory=directory->TrimEnd(Path::DirectorySeparatorChar,Path::AltDirectorySeparatorChar);
         for each(String^ name in gcnew array<String^>{"production.json","production.olwf","screenplay.json","screenplay.odlg","Clips"})
             if(File::Exists(Path::Combine(directory,name)) || Directory::Exists(Path::Combine(directory,name)))
-                throw gcnew IOException("This folder already contains workspace data. Open its production.json instead of creating a new workspace.");
-        Directory::CreateDirectory(directory); auto value=gcnew ProductionWorkflow(); value->DirectoryPath=directory; value->Manifest=gcnew ProductionManifest(); value->Save(); return value;
+                throw gcnew IOException("This folder already contains project data. Use Open Project instead.");
+        // Validate before touching existing source folders. Recheck at creation time as well as in the dialog.
+        PlanNewProject(Path::GetDirectoryName(directory),Path::GetFileName(directory),true);
+        Directory::CreateDirectory(directory);
+        for each(String^ folder in ProjectFolders())Directory::CreateDirectory(Path::Combine(directory,folder));
+        auto value=gcnew ProductionWorkflow(); value->DirectoryPath=directory; value->Manifest=gcnew ProductionManifest(); value->Manifest->Version=2; value->Manifest->StorageLayout="folders-v1";
+        // Creation must never replace a manifest, including one created since validation.
+        value->projectFilePath_=Path::Combine(directory,Path::GetFileName(directory)+".odyl");
+        auto codec=gcnew JavaScriptSerializer();auto stream=gcnew FileStream(value->ProjectFilePath,FileMode::CreateNew,FileAccess::Write);
+        try {auto bytes=Encoding::UTF8->GetBytes(codec->Serialize(value->Manifest));stream->Write(bytes,0,bytes->Length);}finally{delete stream;}
+        return value;
     }
     ProductionWorkflow^ ProductionWorkflow::Open(String^ manifestPath)
     {
         auto codec=gcnew JavaScriptSerializer(); codec->MaxJsonLength=2000000;
         auto value=gcnew ProductionWorkflow(); value->DirectoryPath=Path::GetDirectoryName(Path::GetFullPath(manifestPath));
+        value->projectFilePath_=Path::GetFullPath(manifestPath);
         if((gcnew FileInfo(manifestPath))->Length>2000000) throw gcnew FormatException("Production queue exceeds 2 MB.");
         String^ json=File::ReadAllText(manifestPath);
         auto envelope=dynamic_cast<Dictionary<String^,Object^>^>(codec->DeserializeObject(json));
@@ -38,12 +104,12 @@ namespace OdysseyLipSync { namespace Application {
             for each(auto clip in value->Manifest->Clips) directories->Add(value->ClipPath(clip,""));
             for each(String^ directory in directories) { String^ oldPath=Path::Combine(directory,oldNames[i]), ^newPath=Path::Combine(directory,newNames[i]); if(File::Exists(oldPath) && !File::Exists(newPath)) File::Copy(oldPath,newPath,false); }
         }
-        if(!File::Exists(Path::Combine(value->DirectoryPath,"production.json"))) value->Save();
         return value;
     }
     void ProductionWorkflow::Validate()
     {
-        if(Manifest==nullptr || Manifest->Format!="odyssey.production" || Manifest->Version!=1 || Manifest->ScriptName==nullptr || Manifest->Clips==nullptr || Manifest->Clips->Count>10000) throw gcnew FormatException("Invalid production queue.");
+        if(Manifest!=nullptr && !String::IsNullOrEmpty(Manifest->StorageLayout) && Manifest->StorageLayout!="folders-v1")throw gcnew FormatException("Unsupported project storage layout.");
+        if(Manifest==nullptr || Manifest->Format!="odyssey.production" || (Manifest->Version!=1 && Manifest->Version!=2) || (Manifest->Version==2 && Manifest->StorageLayout!="folders-v1") || Manifest->ScriptName==nullptr || Manifest->Clips==nullptr || Manifest->Clips->Count>10000) throw gcnew FormatException("Invalid production queue.");
         if(Manifest->GenerationSettings==nullptr)throw gcnew FormatException("Missing generation settings.");Manifest->GenerationSettings->Validate();
         if(!Enum::IsDefined(FacialInterpolation::typeid,Manifest->GenerationInterpolation))throw gcnew FormatException("Invalid generation interpolation.");
         if(Double::IsNaN(Manifest->AnticipationSeconds) || Manifest->AnticipationSeconds<0 || Manifest->AnticipationSeconds>.2) throw gcnew FormatException("Speech preparation must be between 0 and 200 ms.");
@@ -55,11 +121,11 @@ namespace OdysseyLipSync { namespace Application {
             if(clip==nullptr || !Guid::TryParseExact(clip->Id,"D",id) || !ids->Add(clip->Id) || String::IsNullOrWhiteSpace(clip->Name) || String::IsNullOrWhiteSpace(clip->AudioFile) || clip->AudioFile=="." || clip->AudioFile==".." || clip->AudioFile!=Path::GetFileName(clip->AudioFile) || clip->AudioFile->IndexOfAny(Path::GetInvalidFileNameChars())>=0) throw gcnew FormatException("Invalid recording entry.");
         }
     }
-    void ProductionWorkflow::Save() { Validate(); auto codec=gcnew JavaScriptSerializer(); codec->MaxJsonLength=2000000; DialogueProjectSerializer::WriteAtomic(Path::Combine(DirectoryPath,"production.json"),codec->Serialize(Manifest)); }
+    void ProductionWorkflow::Save() { Validate(); auto codec=gcnew JavaScriptSerializer(); codec->MaxJsonLength=2000000; DialogueProjectSerializer::WriteAtomic(ProjectFilePath,codec->Serialize(Manifest)); }
     array<String^>^ ProductionWorkflow::Characters()
     {
         auto names=gcnew SortedSet<String^>(StringComparer::OrdinalIgnoreCase);
-        String^ path=Path::Combine(DirectoryPath,"screenplay.json");
+        String^ path=ScriptPath;
         if(File::Exists(path)) for each(auto line in DialogueProjectSerializer::Load(path)->Lines)
             if(!String::IsNullOrWhiteSpace(line->Character)) names->Add(line->Character);
         auto result=gcnew array<String^>(names->Count); names->CopyTo(result); return result;
@@ -94,7 +160,7 @@ namespace OdysseyLipSync { namespace Application {
     }
     void ProductionWorkflow::ImportScript(String^ source,CancellationToken cancellation)
     {
-        cancellation.ThrowIfCancellationRequested(); String^ saved=Path::Combine(DirectoryPath,"screenplay.json");
+        cancellation.ThrowIfCancellationRequested(); String^ saved=ScriptPath;
         auto project=File::Exists(saved)?DialogueProjectSerializer::Load(saved):gcnew DialogueProject(); project->Name=Path::GetFileNameWithoutExtension(source);
         project->Screenplay=ScreenplayDocumentImporter::Load(source); cancellation.ThrowIfCancellationRequested();
         project->Lines=ScreenplayParser::Parse(project->Screenplay,project->Lines);
@@ -104,7 +170,16 @@ namespace OdysseyLipSync { namespace Application {
             String^ history=Path::Combine(DirectoryPath,"History","Script-"+Guid::NewGuid().ToString("N")); Directory::CreateDirectory(history);
             File::Copy(saved,Path::Combine(history,"screenplay.json"));
         }
-        DialogueProjectSerializer::Save(project,Path::Combine(DirectoryPath,"screenplay.json")); Manifest->ScriptName=Path::GetFileName(source);
+        if(Manifest->StorageLayout=="folders-v1")
+        {
+            String^ target=Path::Combine(DirectoryPath,"Script",Path::GetFileName(source));
+            if(!String::Equals(Path::GetFullPath(source),target,StringComparison::OrdinalIgnoreCase))
+            {
+                if(File::Exists(target))target=Path::Combine(DirectoryPath,"Script",Path::GetFileNameWithoutExtension(source)+"-"+Guid::NewGuid().ToString("N")+Path::GetExtension(source));
+                File::Copy(source,target,false);
+            }
+        }
+        DialogueProjectSerializer::Save(project,ScriptPath); Manifest->ScriptName=Path::GetFileName(source);
         auto characters=Characters(); bool retained=false;
         for each(String^ name in characters) if(String::Equals(name,Manifest->Character,StringComparison::OrdinalIgnoreCase)) retained=true;
         if(!retained) Manifest->Character=characters->Length==1?characters[0]:"";
@@ -122,7 +197,7 @@ namespace OdysseyLipSync { namespace Application {
             cancellation.ThrowIfCancellationRequested(); String^ extension=Path::GetExtension(source)->ToLowerInvariant();
             if(extension!=".mp3" && extension!=".wav") throw gcnew FormatException("Choose WAV or MP3 recordings.");
             auto clip=gcnew ProductionClip(); clip->Name=Path::GetFileNameWithoutExtension(source); clip->AudioFile="audio"+extension;
-            Directory::CreateDirectory(ClipPath(clip,"")); File::Copy(source,ClipPath(clip,clip->AudioFile),false);
+            Directory::CreateDirectory(ClipPath(clip,"")); Directory::CreateDirectory(Path::GetDirectoryName(ClipPath(clip,clip->AudioFile))); File::Copy(source,ClipPath(clip,clip->AudioFile),false);
             String^ legacy=Path::ChangeExtension(source,".lip");
             if(File::Exists(legacy)) { LegacyLipReader::Load(legacy); File::Copy(legacy,ClipPath(clip,"source.lip"),false); }
             Manifest->Clips->Add(clip); Save(); Log("Added recording: "+clip->Name);
@@ -139,7 +214,9 @@ namespace OdysseyLipSync { namespace Application {
     {
         Guid id; if(clip==nullptr || !Guid::TryParseExact(clip->Id,"D",id)) throw gcnew FormatException("Invalid clip identifier.");
         if(file==nullptr || file=="." || file==".." || file!=Path::GetFileName(file) || file->IndexOfAny(Path::GetInvalidFileNameChars())>=0) throw gcnew FormatException("Invalid resource name.");
-        return Path::Combine(DirectoryPath,"Clips",clip->Id,file);
+        if(Manifest->StorageLayout!="folders-v1")return Path::Combine(DirectoryPath,"Clips",clip->Id,file);
+        String^ folder=file==clip->AudioFile?"Audio":file=="curves.csv"||file=="unreal-audio.wav"?"Exported Assets":"Animation Assets";
+        return Path::Combine(DirectoryPath,folder,clip->Id,file);
     }
     String^ ProductionWorkflow::Stage(ProductionClip^ clip)
     {
@@ -159,7 +236,7 @@ namespace OdysseyLipSync { namespace Application {
     DialogueAudioMatchReport^ ProductionWorkflow::Match(ProductionClip^ clip,CancellationToken cancellation)
     {
         cancellation.ThrowIfCancellationRequested();
-        String^ screenplay=Path::Combine(DirectoryPath,"screenplay.json");
+        String^ screenplay=ScriptPath;
         if(!File::Exists(screenplay)) throw gcnew InvalidOperationException("Add a script to this workspace before matching or creating speech animation. Your recordings are already saved.");
         auto project=DialogueProjectSerializer::Load(screenplay);
         if(project->Lines->Count==0) throw gcnew InvalidOperationException("The script contains no dialogue. Use Add script to replace it.");
@@ -228,7 +305,7 @@ namespace OdysseyLipSync { namespace Application {
     }
     void ProductionWorkflow::SaveTranscript(ProductionClip^ clip,WordRecognitionResult^ words)
     {
-        RequireCharacter(); words->Validate(); auto script=DialogueProjectSerializer::Load(Path::Combine(DirectoryPath,"screenplay.json"));
+        RequireCharacter(); words->Validate(); auto script=DialogueProjectSerializer::Load(ScriptPath);
         double end=0;for each(auto word in words->Words){if(word->Start<end||word->End<=word->Start||word->End>words->Duration)throw gcnew FormatException("Word timings must be ordered, non-overlapping and within the recording.");end=word->End;}
         auto codec=gcnew JavaScriptSerializer();codec->MaxJsonLength=32000000;words=WordRecognitionResult::FromJson(codec->Serialize(words));
         if(!words->Provider->StartsWith("User-reviewed transcript / "))words->Provider="User-reviewed transcript / "+words->Provider;
@@ -236,7 +313,7 @@ namespace OdysseyLipSync { namespace Application {
         if(File::Exists(alignmentPath)&&!File::Exists(ClipPath(clip,"alignment-stale.txt")))retimed=RetimeAlignment(ForcedAlignmentResult::FromJson(PerformanceResourceSerializer::ReadFile(alignmentPath)),words);
         auto report=DialogueAudioMatcher::MatchRecording(script->Lines,words,Manifest->Character,CancellationToken::None);
         report->RecordingName=clip->AudioFile; report->RecordingSha256=Hash(ClipPath(clip,clip->AudioFile));
-        report->ScreenplaySha256=Hash(Path::Combine(DirectoryPath,"screenplay.json"));
+        report->ScreenplaySha256=Hash(ScriptPath);
         Backup(clip);File::Delete(ClipPath(clip,"generation.txt"));
         DialogueProjectSerializer::WriteAtomic(ClipPath(clip,"transcript-edits.json"),codec->Serialize(words));
         if(retimed!=nullptr)DialogueProjectSerializer::WriteAtomic(alignmentPath,codec->Serialize(retimed));
@@ -314,11 +391,11 @@ namespace OdysseyLipSync { namespace Application {
         }
         cancellation.ThrowIfCancellationRequested(); progress("5 / 6  Creating MetaHuman animation: "+clip->Name);
         auto project=gcnew DialogueProject(); project->Name=clip->Name; project->FramesPerSecond=Manifest->FramesPerSecond; project->AnticipationSeconds=Manifest->AnticipationSeconds;project->GenerationInterpolation=Manifest->GenerationInterpolation;project->GenerationSettings=Manifest->GenerationSettings->Copy(); project->Rig=MetaHumanFaceMap::CreatePreviewProfile();
-        auto line=gcnew DialogueLine(); line->Id=clip->Id; line->Character=Manifest->Character; line->AudioPath=clip->AudioFile;
+        auto line=gcnew DialogueLine(); line->Id=clip->Id; line->Character=Manifest->Character; line->AudioPath=Manifest->StorageLayout=="folders-v1"?"Audio/"+clip->Id+"/"+clip->AudioFile:clip->AudioFile;
         line->Scene=report->Matches->Count==0?"Unmatched recording":report->Matches[0]->Scene;
         auto text=gcnew StringBuilder(); for each(auto word in aligned->Words->Words) { if(text->Length>0) text->Append(" "); text->Append(word->Text); }
         line->Text=text->ToString(); line->Direction="Acoustically aligned recording. Speaker associations remain in matches.json. Review transcript and pronunciation before final export.";
-        auto script=DialogueProjectSerializer::Load(Path::Combine(DirectoryPath,"screenplay.json"));
+        auto script=DialogueProjectSerializer::Load(ScriptPath);
         auto alignedMatches=DialogueAudioMatcher::MatchRecording(script->Lines,aligned->Words,Manifest->Character,cancellation);
         report->Matches=alignedMatches->Matches;
         DialogueProjectSerializer::WriteAtomic(ClipPath(clip,"matches.json"),report->ToJson());
@@ -351,7 +428,7 @@ namespace OdysseyLipSync { namespace Application {
         auto audio=Interoperability::AudioImporter::Load(ClipPath(clip,clip->AudioFile));
         if(Math::Abs(audio->Duration-animation->Duration)>.5) throw gcnew FormatException("LIP and audio durations differ by more than 0.5 seconds. Choose the matching recording; no automatic time stretching is applied.");
         auto project=gcnew DialogueProject(); project->Name=clip->Name; project->FramesPerSecond=Manifest->FramesPerSecond; project->AnticipationSeconds=Manifest->AnticipationSeconds;project->GenerationInterpolation=Manifest->GenerationInterpolation;project->GenerationSettings=Manifest->GenerationSettings->Copy(); project->Rig=MetaHumanFaceMap::CreatePreviewProfile();
-        auto line=gcnew DialogueLine(); line->Id=clip->Id; line->Character=Manifest->Character; line->AudioPath=clip->AudioFile;
+        auto line=gcnew DialogueLine(); line->Id=clip->Id; line->Character=Manifest->Character; line->AudioPath=Manifest->StorageLayout=="folders-v1"?"Audio/"+clip->Id+"/"+clip->AudioFile:clip->AudioFile;
         if(File::Exists(ClipPath(clip,"recording.json"))){auto previous=DialogueProjectSerializer::Load(ClipPath(clip,"recording.json"));if(previous->Lines->Count==1)line->Markers=previous->Lines[0]->Markers;}
         line->Text=clip->Name; line->Direction="Imported KotOR LIP V1.0 timed visemes. Mouth retargeting requires review; no word or phoneme recognition inferred.";
         animation->GenerationSettings=Manifest->GenerationSettings->Copy();animation->GenerationInterpolation=Manifest->GenerationInterpolation;animation->DialogueId=line->Id; animation->FramesPerSecond=Manifest->FramesPerSecond; line->Animation=animation;
@@ -392,7 +469,7 @@ namespace OdysseyLipSync { namespace Application {
     }
     void ProductionWorkflow::ApplyDirections(FacialAnimation^ animation,DialogueAudioMatchReport^ report,CancellationToken cancellation)
     {
-        auto script=DialogueProjectSerializer::Load(Path::Combine(DirectoryPath,"screenplay.json"));
+        auto script=DialogueProjectSerializer::Load(ScriptPath);
         auto warnings=Odyssey::Classes::Systems::Dialogue::Expressions::LipSyncDirectionAuthoring::Apply(animation,script->Lines,report,cancellation);
         for each(String^ warning in warnings)Log("LipSync Directions review: "+warning);
     }
@@ -403,6 +480,7 @@ namespace OdysseyLipSync { namespace Application {
         auto project=DialogueProjectSerializer::Load(ClipPath(clip,"recording.json"));
         if(project->Lines->Count!=1 || project->Lines[0]->Animation==nullptr) throw gcnew FormatException("Recording has no animation to export.");
         auto baked=MetaHumanFaceMap::BakePreview(project->Lines[0]->Animation,project->Rig,cancellation);
+        Directory::CreateDirectory(Path::GetDirectoryName(ClipPath(clip,"curves.csv")));
         DialogueProjectSerializer::WriteAtomic(ClipPath(clip,"curves.csv"),Odyssey::Classes::Systems::Dialogue::Export::UnrealCurveTableExporter::Write(baked,cancellation));
         auto audio=Interoperability::AudioImporter::Load(ClipPath(clip,clip->AudioFile)); cancellation.ThrowIfCancellationRequested();
         File::WriteAllBytes(ClipPath(clip,"unreal-audio.wav"),audio->ToWave());

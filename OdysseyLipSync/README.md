@@ -22,8 +22,9 @@ resources and preview-host build script are grouped separately under
 **Odyssey Unreal Plugin / LipSync** in Solution Explorer. Their files remain under
 `../Unreal`, with the existing Unreal build and packaging paths.
 
-The executable is `../Build/x64/Debug/OdysseyLipSync.exe` for Debug x64, alongside
-the directly referenced SDK assembly. Release and x86 have corresponding paths.
+The executable is `../Build/x86/OdysseyLipSync.exe` for x86, alongside the directly
+referenced SDK assembly. Debug x86 uses `../Build/x86/Debug/OdysseyLipSync.exe`.
+x64 follows the same layout: Release in `../Build/x64/`, Debug in `../Build/x64/Debug/`.
 The host targets the SDK's **existing .NET Framework 4.8**; no existing framework
 has been upgraded or downgraded. New dialogue SDK sources are separately compiled
 against .NET 4.0 reference assemblies by the test script with `/langversion:4`.

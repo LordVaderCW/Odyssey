@@ -18,6 +18,7 @@ class FOdysseyCameraCapture
 public:
     bool Enabled=false,Ready=false;
     float Blend=1;
+    double SampleSeconds=0;
     FName Subject;
     FString Status=TEXT("Configure Live Link Face (phone) or MetaHuman Video (webcam), then select its subject.");
     TSet<FString> Regions;

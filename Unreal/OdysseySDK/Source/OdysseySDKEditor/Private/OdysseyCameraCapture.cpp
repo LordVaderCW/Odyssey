@@ -50,6 +50,7 @@ void FOdysseyCameraCapture::Poll(const TSet<FName>& Supported)
     const double Age=Data?FPlatformTime::Seconds()-Data->WorldTime.GetOffsettedTime():1;
     if(!Static||!Data||!FMath::IsFinite(Age)||Age>.5||Age<-.5||!Extract(*Static,*Data,Supported,Values)){Status=TEXT("No fresh MetaHuman facial data. Use Live Link Face in MetaHuman Animator mode, or MetaHuman Video.");return;}
     Head=ExtractHead(*Static,*Data);
+    SampleSeconds=Data->MetaData.SceneTime.AsSeconds();
     Ready=true;Status=FString::Printf(TEXT("Live: %s (%d facial controls). Head rotation: %s; position: %s."),*Subject.ToString(),Values.Num(),Head.RotationValid?TEXT("available"):TEXT("unavailable"),Head.PositionValid?TEXT("available"):TEXT("unavailable"));
 }
 TMap<FName,float> FOdysseyCameraCapture::SelectedValues() const

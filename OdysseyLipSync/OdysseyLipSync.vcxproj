@@ -168,6 +168,7 @@
     <ClInclude Include="Interoperability\AudioImporter.h" />
     <ClInclude Include="Controls\TimelineControl.h" />
     <ClInclude Include="Forms\AnimationGenerationForm.h" />
+    <ClInclude Include="Forms\NewProjectForm.h" />
     <ClInclude Include="UI\OdysseyUI.h" />
     <ClInclude Include="UI\OdysseyDockManager.h" />
     <ClInclude Include="Forms\ApplicationSettingsForm.h" /><ClInclude Include="Forms\MainForm.h" />
@@ -206,6 +207,7 @@
     <ClCompile Include="Interoperability\AudioImporter.cpp" />
     <ClCompile Include="Controls\TimelineControl.cpp" />
     <ClCompile Include="Forms\AnimationGenerationForm.cpp" />
+    <ClCompile Include="Forms\NewProjectForm.cpp" />
     <ClCompile Include="UI\OdysseyUI.cpp" />
     <ClCompile Include="UI\OdysseyDockManager.cpp" />
     <ClCompile Include="Forms\ApplicationSettingsForm.cpp" /><ClCompile Include="Forms\MainForm.cpp" />
