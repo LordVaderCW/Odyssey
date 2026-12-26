@@ -20,7 +20,7 @@ public:
     float Blend=1;
     double SampleSeconds=0;
     FName Subject;
-    FString Status=TEXT("Configure Live Link Face (phone) or MetaHuman Video (webcam), then select its subject.");
+    FString Status=TEXT("No motion capture subject selected.");
     TSet<FString> Regions;
     TMap<FName,float> Values;
     FOdysseyCameraHeadPose Head;

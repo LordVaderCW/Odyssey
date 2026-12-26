@@ -1197,7 +1197,7 @@ namespace OdysseyLipSync { namespace Forms {
         for each(String^ theme in gcnew array<String^>{"Light","Dark","Slate"})
         {
             OdysseyThemeManager::SetPreset(theme);OdysseyThemeManager::Apply(settingsForm);
-            for each(String^ group in gcnew array<String^>{"Playback","Appearance","Unreal Engine","Rig and bindings"})
+            for each(String^ group in gcnew array<String^>{"Appearance","Unreal Engine","Rig and bindings"})
             {
                 settingsForm->ShowGroup(group);settingsForm->PerformLayout();
                 auto capture=gcnew Bitmap(settingsForm->Width,settingsForm->Height);try{settingsForm->DrawToBitmap(capture,Rectangle(0,0,capture->Width,capture->Height));capture->Save(Path::Combine(evidenceDirectory,"settings-"+theme+"-"+group+".png"));}finally{delete capture;}

@@ -74,7 +74,7 @@ namespace Odyssey.Classes.Systems.ModuleSystem
             if (template == null) throw new ArgumentException("Select a supported project template.", "templateId");
             var manifest = new ModManifest { Game = gameIndex == 0 ? "K1" : "K2", ModType = template.ModType, Author = author, Name = name, Description = template.Description };
             string directory = workspace.GetModDirectory(manifest);
-            string projectPath = workspace.GetAssetPath(manifest, name + ".odproj");
+            string projectPath = workspace.GetAssetPath(manifest, name + ".odsk");
             string manifestPath = Path.Combine(directory, ModWorkspace.ManifestFileName);
             if (!createDirectory && !Directory.Exists(directory)) throw new DirectoryNotFoundException("The project directory does not exist. Enable Create project directory, or use an existing mod folder: " + directory);
             if (File.Exists(manifestPath)) workspace.LoadManifest(manifestPath); // Identity and containment must match the chosen directory.

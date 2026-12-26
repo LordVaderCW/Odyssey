@@ -165,6 +165,10 @@ UOdysseyDNACharacter* OdysseyDNAAssets::SaveCharacter(const FString& Name,FOdyss
     if(Appearance.IsNativeCharacter())
     {
         auto* Subsystem=UMetaHumanCharacterEditorSubsystem::Get();
+        // ApplySkinSettings updates the preview, but only CommitSkinSettings stores
+        // its generated pixels. Otherwise the snapshot pairs the new skin settings
+        // with the previous preset's texture data when reopened from disk.
+        Subsystem->CommitSkinSettings(Appearance.Character.Get(),Appearance.Character->SkinSettings);
         Subsystem->CommitFaceState(Appearance.Character.Get(),Subsystem->GetFaceState(Appearance.Character.Get()));
         Subsystem->CommitBodyState(Appearance.Character.Get(),Subsystem->GetBodyState(Appearance.Character.Get()));
         auto* Native=DuplicateObject<UMetaHumanCharacter>(Appearance.Character.Get(),Asset->GetOutermost(),*(Asset->GetName()+TEXT("_MetaHuman")));

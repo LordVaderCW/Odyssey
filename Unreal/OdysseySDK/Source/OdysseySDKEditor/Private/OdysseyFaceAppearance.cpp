@@ -33,6 +33,18 @@
 
 namespace
 {
+    void FinishNativeSkinLoad(UMetaHumanCharacterEditorSubsystem* Subsystem,UMetaHumanCharacter* Character)
+    {
+        const auto* Data=Subsystem->GetMetaHumanCharacterEditorData(Character);
+        if(!Data||((*Data)->SynthesizedFaceTexturesFutures.IsEmpty()&&(*Data)->HighResBodyTexturesFutures.IsEmpty()))return;
+        // Creator returns placeholder textures and fills them on a later editor tick.
+        // Finish those disk reads before copying materials, changing skin, or saving
+        // a snapshot; a late completion must not overwrite a newly selected skin.
+        for(const auto& Pair:(*Data)->SynthesizedFaceTexturesFutures)Pair.Value.Wait();
+        for(const auto& Pair:(*Data)->HighResBodyTexturesFutures)Pair.Value.Wait();
+        Subsystem->Tick(0);
+        FlushRenderingCommands();
+    }
     FString PreparedBodyPath(UObject* Head,UObject* Body,const FVector& Dimensions)
     {
         FString Key=TEXT("OdysseyBodyFit_v1|")+FEngineVersion::Current().ToString();
@@ -103,7 +115,11 @@ bool FOdysseyFaceAppearance::Load()
         Character->ClearFlags(RF_Public|RF_Standalone);
         auto* Subsystem=UMetaHumanCharacterEditorSubsystem::Get();
         Registered=Subsystem && Subsystem->TryAddObjectToEdit(Character.Get());
-        if(Registered) Subsystem->UpdateCharacterPreviewMaterial(Character.Get(),EMetaHumanCharacterSkinPreviewMaterial::Editable);
+        if(Registered)
+        {
+            FinishNativeSkinLoad(Subsystem,Character.Get());
+            Subsystem->UpdateCharacterPreviewMaterial(Character.Get(),EMetaHumanCharacterSkinPreviewMaterial::Editable);
+        }
     }
     if(PrepareBody && !Parts.Body.IsEmpty()&&!BodyCacheHit)
     {
@@ -234,6 +250,7 @@ bool FOdysseyFaceAppearance::SetBodySkin(const FString& Preset)
         if(!Source||!Subsystem){Status=TEXT("Select a MetaHuman Character skin preset.");return false;}
         Next.Reset(DuplicateObject<UMetaHumanCharacter>(Source,GetTransientPackage()));Next->ClearFlags(RF_Public|RF_Standalone);
         if(!Subsystem->TryAddObjectToEdit(Next.Get())){Status=TEXT("Could not prepare this body skin preset.");return false;}
+        FinishNativeSkinLoad(Subsystem,Next.Get());
         Subsystem->UpdateCharacterPreviewMaterial(Next.Get(),EMetaHumanCharacterSkinPreviewMaterial::Editable);
         FMetaHumanCharacterPreviewAssets Assets;bool Compatible=false;
         if(Body.IsValid()&&Subsystem->TryGetCharacterPreviewAssets(Next.Get(),Assets)&&Assets.BodyMesh)

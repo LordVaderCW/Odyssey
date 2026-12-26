@@ -9,6 +9,14 @@ struct FOdysseySpeechTransition
     double Start=0,Boundary=0,End=0;
     TMap<FName,float> From,To;
 };
+struct FOdysseyFaceFrame;
+namespace OdysseyLipSyncStream
+{
+    /** A fresh connected frame is active only while it drives the preview. */
+    bool IsActive(const FOdysseyFaceFrame& Frame,double ReceivedAt,double Now,bool SavedAnimation);
+    /** Paused heartbeats do not interrupt a deliberately selected saved animation. */
+    bool ShouldResume(const FOdysseyFaceFrame& Frame,const FString& PreviousSession,double PreviousSeconds);
+}
 /** Validated snapshot of facial controls; timing is recording-relative double seconds. */
 struct FOdysseyFaceFrame
 {

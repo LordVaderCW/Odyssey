@@ -10,6 +10,7 @@ class UMetaHumanVideoBaseLiveLinkSubjectSettings;
 class UTexture2D;
 class FMetaHumanLocalLiveLinkSource;
 struct FOdysseyVideoPerformanceState;
+struct FOdysseyVideoPreviewState;
 namespace UE::MetaHuman::Pipeline { class FPipelineData; }
 
 /** Owns one explicitly started video solver; existing Live Link sources remain independent. */
@@ -20,7 +21,12 @@ public:
     ~FOdysseyVideoPerformance();
     FOdysseyVideoInputConfig Config;
     FName Subject;
-    FString Status=TEXT("Choose a display or local video, crop to one performer, then Start tracking.");
+    FString Status=TEXT("Select a capture source.");
+    bool InputEnabled=true;
+    FOdysseyVideoInfo Info;
+    void OpenFile(const FString& File);
+    void SeekPreview(double Seconds);
+    bool PreviewLoading() const;
     bool Overlay=true;
     FSlateBrush PreviewBrush;
     bool Start();
@@ -37,18 +43,22 @@ private:
     FGuid SourceGuid;
     TSharedPtr<FMetaHumanLocalLiveLinkSource> Source;
     TSharedPtr<FOdysseyVideoPerformanceState> State;
+    TSharedPtr<FOdysseyVideoPreviewState> PreviewState;
+    double PreviewSeconds=0;
     TWeakObjectPtr<UMetaHumanVideoBaseLiveLinkSubjectSettings> Settings;
     TStrongObjectPtr<UTexture2D> Texture;
     double LastTracked=0;
     bool FaceTracked=false;
     FString TrackingStatus;
     void Update(TSharedPtr<UE::MetaHuman::Pipeline::FPipelineData> Data);
+    void UpdatePreview(FIntPoint Size,const TArray<uint8>& Pixels);
 };
 
 class SOdysseyVideoPerformanceControls : public SCompoundWidget
 {
 public:
-    SLATE_BEGIN_ARGS(SOdysseyVideoPerformanceControls){}
+    SLATE_BEGIN_ARGS(SOdysseyVideoPerformanceControls):_InputKind(EOdysseyVideoInput::Display){}
+        SLATE_ARGUMENT(EOdysseyVideoInput,InputKind)
         SLATE_ARGUMENT(TSharedPtr<FOdysseyVideoPerformance>,Source)
         SLATE_ARGUMENT(TFunction<void(FName)>,OnStarted)
         SLATE_ARGUMENT(TFunction<void(FName)>,OnStopped)
@@ -58,4 +68,6 @@ public:
 private:
     TSharedPtr<FOdysseyVideoPerformance> Source;
     TArray<TSharedPtr<FOdysseyVideoDisplay>> Displays;
+    bool PreviewScrubbing=false;
+    double SeekSeconds=0;
 };

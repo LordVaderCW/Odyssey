@@ -27,6 +27,7 @@ internal static class DialogueRegressionTests
     {
         try
         {
+            if(args.Length>1&&args[1]=="--relocation"){BuildOutputPaths(args[0]);Console.WriteLine("PASS: "+assertions+" relocation assertions");return 0;}
             if(args.Length>1&&args[1]=="--authoring"){AutoKeyAndDirections(args[0]);Console.WriteLine("PASS: "+assertions+" authoring assertions");return 0;}
             if(args.Length>1&&args[1]=="--directiontiming"){DirectionTiming(args[0]);BasicDirectionAnimation();NamedDirectionControls();Console.WriteLine("PASS: "+assertions+" direction timing assertions");return 0;}
             NewProjectCreation(args[0]);SpeechEnvelopeControls(args[0]);LinkedExpressionControls();AllPairedExpressionControls();CenteredExpressionControls(args[0]);ImmediateDragFeedback(args[0]);LiveSliderTransport();BuildOutputPaths(args[0]);StatusBarUpdates();PluginInstallation(args[0]);
@@ -256,6 +257,23 @@ internal static class DialogueRegressionTests
         string missing=Path.Combine(temporary,Guid.NewGuid().ToString("N")+".json");
         var settings=new OdysseyLipSync.Unreal.PreviewSettings(missing);
         Check(settings.Project==OdysseyLipSync.Application.ApplicationPaths.SharedPath("Unreal/FacePreviewHost/OdysseyFacePreview.uproject"),"Unreal default uses shared build root from the running application");
+        string installed=settings.Project;
+        if(File.Exists(installed)&&File.Exists(settings.Editor))
+        {
+            var serializer=new System.Web.Script.Serialization.JavaScriptSerializer();
+            var values=new Dictionary<string,string>{{"Editor",settings.Editor},{"Mesh",settings.Mesh}};
+            values["Project"]=Path.Combine(temporary,Guid.NewGuid().ToString("N")+"/old-location/Build/Unreal/FacePreviewHost/OdysseyFacePreview.uproject");
+            File.WriteAllText(missing,serializer.Serialize(values));
+            var relocated=new OdysseyLipSync.Unreal.PreviewSettings(missing);
+            Check(relocated.Project==installed,"missing bundled host follows relocated application");
+            Check(serializer.Deserialize<Dictionary<string,string>>(File.ReadAllText(missing))["Project"]==installed,"recovered path persists for next launch");
+            Check(relocated.Mesh==settings.Mesh,"relocation retains selected mesh");
+            Directory.CreateDirectory(Path.GetDirectoryName(values["Project"]));File.WriteAllText(values["Project"],"{}");
+            File.WriteAllText(missing,serializer.Serialize(values));
+            Check(new OdysseyLipSync.Unreal.PreviewSettings(missing).Project==values["Project"],"existing bundled host choice is retained");
+            values["Project"]=Path.Combine(temporary,"MissingCustomProject.uproject");File.WriteAllText(missing,serializer.Serialize(values));
+            Check(new OdysseyLipSync.Unreal.PreviewSettings(missing).Project==values["Project"],"missing custom project is not silently replaced");
+        }
     }
     private static void StatusBarUpdates()
     {

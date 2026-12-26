@@ -20,7 +20,9 @@ def tokens(text):
 
 def run_mfa(arguments, job):
     # The SDK owns this complete process tree, including Kaldi children, for cancellation.
-    command = [str(Path(sys.executable).parent / "Scripts" / "mfa.exe")] + arguments
+    # Windows console-script launchers embed an absolute interpreter path. Calling
+    # the module through this interpreter keeps relocated provider installs usable.
+    command = [sys.executable, "-m", "montreal_forced_aligner"] + arguments
     completed = subprocess.run(command, cwd=job, check=False)
     if completed.returncode:
         raise RuntimeError("MFA failed (exit %d). See processing output above." % completed.returncode)

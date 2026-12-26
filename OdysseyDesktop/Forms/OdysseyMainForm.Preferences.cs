@@ -36,8 +36,13 @@ namespace OdysseyDesktop
         private async Task StartupAsync()
         {
             var p = _session.CurrentPreferences;
-            if (p.StartupAction == 1) { string path = _session.RecentProjects.Read().Select(r => r.Path).FirstOrDefault(File.Exists); if (path != null) try { _session.SetProject(new clsProjectManager(path)); } catch (Exception e) { RecordError("Startup project",e); } }
-            if (p.StartupAction == 2) OpenDialogue<Forms.FileMenu.OdysseyOpenProjectForm>();
+            if (StartupProjectPath != null)
+            {
+                try { OpenProjectFile(StartupProjectPath); }
+                catch (Exception error) { MessageBox.Show(this, error.Message, "Could not open project", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+            }
+            else if (p.StartupAction == 1) { string path = _session.RecentProjects.Read().Select(r => r.Path).FirstOrDefault(File.Exists); if (path != null) try { _session.SetProject(new clsProjectManager(path)); } catch (Exception e) { RecordError("Startup project",e); } }
+            else if (p.StartupAction == 2) OpenDialogue<Forms.FileMenu.OdysseyOpenProjectForm>();
             if (p.StartupAction == 3) tabWorkspace.TabPages.Remove(tpgStartPage);
             if (p.IndexResourcesOnStartup) await RefreshResourcesAsync(); if (p.ValidateInstallations) await ValidateStartupInstallationsAsync();
             if (p.RunStartupDiagnostics) { var checks = SdkDiagnosticsService.Checks(_session.App.Context,AppDomain.CurrentDomain.BaseDirectory); var results = await Task.Run(() => SdkDiagnosticsService.Run(checks,CancellationToken.None)); if (!IsDisposed) foreach (var result in results) WriteOutput(result.Check.Id+": "+result.Status,"Startup diagnostics"); }

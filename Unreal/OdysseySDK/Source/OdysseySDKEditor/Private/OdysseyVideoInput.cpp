@@ -1,5 +1,6 @@
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 #include "OdysseyVideoInput.h"
+#include "OdysseyVideoCodec.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformProcess.h"
 #include "Misc/Paths.h"
@@ -51,14 +52,36 @@ bool FOdysseyVideoInputConfig::Validate(FString& Error) const
 namespace OdysseyVideoInputPrivate
 {
     using Microsoft::WRL::ComPtr;
+    FString MonitorName(const WCHAR* Device)
+    {
+        UINT32 PathCount=0,ModeCount=0;
+        if(GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS,&PathCount,&ModeCount)==ERROR_SUCCESS)
+        {
+            TArray<DISPLAYCONFIG_PATH_INFO> Paths;Paths.SetNumZeroed(PathCount);
+            TArray<DISPLAYCONFIG_MODE_INFO> Modes;Modes.SetNumZeroed(ModeCount);
+            if(QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS,&PathCount,Paths.GetData(),&ModeCount,Modes.GetData(),nullptr)==ERROR_SUCCESS)
+                for(UINT32 I=0;I<PathCount;++I)
+                {
+                    DISPLAYCONFIG_SOURCE_DEVICE_NAME Source={};Source.header.type=DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;Source.header.size=sizeof(Source);
+                    Source.header.adapterId=Paths[I].sourceInfo.adapterId;Source.header.id=Paths[I].sourceInfo.id;
+                    if(DisplayConfigGetDeviceInfo(&Source.header)!=ERROR_SUCCESS||FCString::Stricmp(Source.viewGdiDeviceName,Device)!=0)continue;
+                    DISPLAYCONFIG_TARGET_DEVICE_NAME Target={};Target.header.type=DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME;Target.header.size=sizeof(Target);
+                    Target.header.adapterId=Paths[I].targetInfo.adapterId;Target.header.id=Paths[I].targetInfo.id;
+                    if(DisplayConfigGetDeviceInfo(&Target.header)==ERROR_SUCCESS&&Target.monitorFriendlyDeviceName[0])return Target.monitorFriendlyDeviceName;
+                }
+        }
+        DISPLAY_DEVICEW Monitor={};Monitor.cb=sizeof(Monitor);
+        return EnumDisplayDevicesW(Device,0,&Monitor,0)&&Monitor.DeviceString[0]?FString(Monitor.DeviceString):TEXT("Display");
+    }
     BOOL CALLBACK EnumDisplay(HMONITOR Monitor,HDC,LPRECT,LPARAM Context)
     {
         MONITORINFOEXW Info={};Info.cbSize=sizeof(Info);
         if(GetMonitorInfoW(Monitor,&Info))
         {
             auto Display=MakeShared<FOdysseyVideoDisplay>();Display->Device=Info.szDevice;
+            Display->Name=MonitorName(Info.szDevice);
             Display->Bounds=FIntRect(Info.rcMonitor.left,Info.rcMonitor.top,Info.rcMonitor.right,Info.rcMonitor.bottom);
-            Display->Label=FString::Printf(TEXT("%s | %d x %d%s"),*Display->Device,Display->Bounds.Width(),Display->Bounds.Height(),
+            Display->Label=FString::Printf(TEXT("%s | %s | %d x %d%s"),*Display->Name,*Display->Device,Display->Bounds.Width(),Display->Bounds.Height(),
                 Info.dwFlags&MONITORINFOF_PRIMARY?TEXT(" | Primary"):TEXT(""));
             reinterpret_cast<TArray<TSharedPtr<FOdysseyVideoDisplay>>*>(Context)->Add(Display);
         }
@@ -171,6 +194,7 @@ namespace OdysseyVideoInputPrivate
             }
             if(FAILED(HR)||!Bytes){Error=TEXT("Could not read decoded video pixels.");return false;}
             FOdysseyVideoInputFrame Result;Result.Size=FOdysseyVideoInputConfig::OutputSize(Crop.Size());Result.SourceSeconds=Seconds;
+            UINT32 RateN=30,RateD=1;if(SUCCEEDED(MFGetAttributeRatio(Current.Get(),MF_MT_FRAME_RATE,&RateN,&RateD))&&RateN&&RateD)Result.Rate=FFrameRate(RateN,RateD);
             Result.BGRA.SetNumUninitialized(Result.Size.X*Result.Size.Y*4);
             for(int32 Y=0;Y<Result.Size.Y;++Y)
             {
@@ -201,9 +225,14 @@ TArray<TSharedPtr<FOdysseyVideoDisplay>> FOdysseyVideoInput::Displays()
 bool FOdysseyVideoInput::Run(const FOdysseyVideoInputConfig& Config,TFunctionRef<bool()> Cancelled,TFunctionRef<void(FOdysseyVideoInputFrame&&)> Frame,FString& Error)
 {
     if(!Config.Validate(Error))return false;
+    if(Config.Kind==EOdysseyVideoInput::File&&OdysseyVideoCodec::Available())return OdysseyVideoCodec::Decode(Config,Cancelled,Frame,Error);
 #if PLATFORM_WINDOWS
     return Config.Kind==EOdysseyVideoInput::Display?OdysseyVideoInputPrivate::Display(Config,Cancelled,Frame,Error):OdysseyVideoInputPrivate::File(Config,Cancelled,Frame,Error);
 #else
     Error=TEXT("Display and local-video capture currently require Windows.");return false;
 #endif
+}
+bool FOdysseyVideoInput::Probe(const FString& File,FOdysseyVideoInfo& Info,FString& Error,TFunctionRef<bool()> Cancelled)
+{
+    return OdysseyVideoCodec::Probe(File,Info,Error,Cancelled);
 }

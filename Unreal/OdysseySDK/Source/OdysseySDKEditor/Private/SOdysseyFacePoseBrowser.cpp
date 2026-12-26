@@ -1,3 +1,4 @@
+#include "OdysseyDNAIcons.h"
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 #include "SOdysseyFacePoseBrowser.h"
 #include "Widgets/Views/STableRow.h"
@@ -109,22 +110,21 @@ TSharedRef<SWidget> SOdysseyFacePoseBrowser::AnimationControls()
 {
     return SNew(SVerticalBox)
         +SVerticalBox::Slot().AutoHeight()[SNew(SCheckBox).CheckBoxContentUsesAutoWidth(false).IsChecked_Lambda([this]{return Model->HeadEnabled?ECheckBoxState::Checked:ECheckBoxState::Unchecked;})
-            .OnCheckStateChanged_Lambda([this](ECheckBoxState Value){Model->HeadEnabled=Value==ECheckBoxState::Checked;OnChanged.ExecuteIfBound();})[SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Enable head motion")))]]
+            .OnCheckStateChanged_Lambda([this](ECheckBoxState Value){Model->HeadEnabled=Value==ECheckBoxState::Checked;OnChanged.ExecuteIfBound();})[SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Use Head Motion?")))]]
         +SVerticalBox::Slot().AutoHeight()[SNew(SCheckBox).CheckBoxContentUsesAutoWidth(false).IsChecked_Lambda([this]{return Model->AutoHeadMotion?ECheckBoxState::Checked:ECheckBoxState::Unchecked;})
             .OnCheckStateChanged_Lambda([this](ECheckBoxState Value){Model->AutoHeadMotion=Value==ECheckBoxState::Checked;})
-            [SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Use matching head motion on next loop selection")))]]
-        +SVerticalBox::Slot().AutoHeight()[SNew(SButton).Text(FText::FromString(TEXT("Clear head motion only")))
-            .OnClicked_Lambda([this]{Model->ClearHead();OnChanged.ExecuteIfBound();return FReply::Handled();})]
+            [SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Use Matching Head Motion Loop?")))]]
+        +SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[SNew(SButton).ToolTipText(FText::FromString(TEXT("Reset Headmotion.")))
+            .OnClicked_Lambda([this]{Model->ClearHead();OnChanged.ExecuteIfBound();return FReply::Handled();})[OdysseyDNAIcons::Content(TEXT("ResetHead"))]]
         +SVerticalBox::Slot().AutoHeight()[SNew(SCheckBox).CheckBoxContentUsesAutoWidth(false).IsChecked_Lambda([this]{return Model->ProtectSpeech?ECheckBoxState::Checked:ECheckBoxState::Unchecked;})
             .OnCheckStateChanged_Lambda([this](ECheckBoxState Value){Model->ProtectSpeech=Value==ECheckBoxState::Checked;OnChanged.ExecuteIfBound();})
-            [SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Protect speech (eyes / brows / ears)")))]]
+            [SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Limit Speech Influence?")))]]
         +SVerticalBox::Slot().AutoHeight()[SNew(SCheckBox).CheckBoxContentUsesAutoWidth(false).IsChecked_Lambda([this]{return Model->FollowSpeech?ECheckBoxState::Checked:ECheckBoxState::Unchecked;})
             .OnCheckStateChanged_Lambda([this](ECheckBoxState Value){Model->SetFollowSpeech(Value==ECheckBoxState::Checked,Seconds());})
             .ToolTipText(FText::FromString(TEXT("Synchronize immediately to the audio timeline, including seeks and restarts. Turn off for independent pose playback.")))
-            [SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Follow speech playback time")))]]
-        +SVerticalBox::Slot().AutoHeight().Padding(0,4)[SNew(SButton).Text(FText::FromString(TEXT("Clear all audition layers")))
-            .OnClicked_Lambda([this]{Model->Clear();OnChanged.ExecuteIfBound();return FReply::Handled();})]
-        +SVerticalBox::Slot().AutoHeight().Padding(2)[SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Auditions do not overwrite dialogue animation. Custom files are stored in your OdysseyLipSync/Poses user folder."))) ];
+            [SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Link LipSync Time?")))]]
+        +SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0,4)[SNew(SButton).ToolTipText(FText::FromString(TEXT("Clear All")))
+            .OnClicked_Lambda([this]{Model->Clear();OnChanged.ExecuteIfBound();return FReply::Handled();})[OdysseyDNAIcons::Content(TEXT("ClearLayers"))]];
 }
 
 TSharedRef<SWidget> SOdysseyFacePoseBrowser::RegionalBlendingControls()
@@ -166,7 +166,7 @@ TSharedRef<SWidget> SOdysseyFacePoseBrowser::BlendingControls()
             {return FText::FromString(Model->BlendMode==EOdysseyFaceBlendMode::Add?TEXT("Speech + expression x weight (clamped)"):
                 Model->BlendMode==EOdysseyFaceBlendMode::Multiply?TEXT("Speech x (1 - weight + expression x weight)"):TEXT("Speech x (1 - weight) + expression x weight"));})]
         +SVerticalBox::Slot().AutoHeight()[Weight(TEXT("Speech protection strength"),&FOdysseyFacePoseLibrary::SpeechProtection)]
-        +SVerticalBox::Slot().AutoHeight().Padding(4)[SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Protection 1 keeps speech mouth controls exact; 0 allows the full expression layer. Enabled by Protect speech at the bottom of Animation Suite.")))];
+        +SVerticalBox::Slot().AutoHeight().Padding(4)[SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Protection 1 keeps speech mouth controls exact; 0 allows the full expression layer. Enabled by Limit Speech Influence? in Animation Suite.")))];
 }
 
 TSharedRef<SWidget> SOdysseyFacePoseBrowser::CurveControls()

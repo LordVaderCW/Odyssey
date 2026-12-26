@@ -124,6 +124,54 @@ The default build is **Release / x86**. You can also open `Odyssey.sln` and sele
 
 Release builds omit debug symbols and C++/CLI `.metagen` files, and remove obsolete per-project debug/linker sidecars left by older builds. Configuration files, speech providers, licences, SDK XML documentation, offline help, and examples remain available to the applications. Debug builds retain their existing symbols and build settings.
 
+### Windows project file associations
+
+The solution's **Powershell** folder includes `Tools/Register-OdysseyFileAssociations.ps1`.
+Builds also copy it into `Build/x86/Powershell` (or the selected Debug/x64 output).
+Run it to register `.odyl` with LipSync and `.odsk` with Desktop for your Windows user:
+
+```powershell
+./Build/x86/Powershell/Register-OdysseyFileAssociations.ps1 -WhatIf
+./Build/x86/Powershell/Register-OdysseyFileAssociations.ps1
+```
+
+Use `-Action Status` to inspect registration, `-Action Unregister` to undo it, or
+`-BuildDirectory` to point at another installation. No administrator rights are
+required. The script leaves Windows' explicit default-app choices intact; select
+Odyssey in Windows Default Apps if another application still opens the extension.
+`.odna` is the OdysseyDNA plugin's optional **character project**. Use **Open
+project**, **Save project**, or **Save as** in its preview tab. The versioned JSON
+document embeds expression and recording curves (including tangents), appearance,
+blending, incoming tuning, animation graph parameters, scene/inspection settings,
+camera positions and playback cursors. Loading resumes paused. Native character,
+head animation and Blueprint graph assets remain Unreal asset references: keep
+their host Content directory with the project. It is not a packaged Unreal project.
+Existing asset, live preview and developer integrations do not require an `.odna`.
+Character saves commit the generated skin textures with their settings. Preview
+loading finishes native texture reads before copying materials or changing skin,
+so reopening a saved character preserves the selected face/body appearance.
+
+The OdysseyDNA viewport information box shows **LipSync Streaming: Active** in
+green while fresh desktop frames drive the preview, and **Inactive** in red
+when disconnected or previewing a saved animation. A silent sender expires after
+two seconds. Clicking OdysseyDNA in LipSync reconnects live playback; playing,
+scrubbing, or adjusting live controls also takes over from a saved animation.
+Paused desktop heartbeats leave a selected saved animation alone.
+
+Register `.odna` with a configured Unreal host containing the updated plugin:
+
+```powershell
+./Build/x86/Powershell/Register-OdysseyFileAssociations.ps1 -Extensions .odna `
+    -UnrealEditor 'E:/Epic Unreal Engine/UE_5.6/Engine/Binaries/Win64/UnrealEditor.exe' `
+    -UnrealProject './Build/Unreal/FacePreviewHost/OdysseyFacePreview.uproject'
+```
+
+The accompanying `Open-OdysseyDNAProject.ps1` launches that host with
+`-OdysseyDNAProject="<file>"`, or sends the request to the same host if it is already
+running. The document cannot choose which executable to run. `-DnaExecutable`
+also supports custom launchers accepting the filename as their first argument.
+Without either handler configuration, registration skips `.odna`.
+
 ### 2. Enable local speech processing
 
 For recognition, screenplay matching, and acoustic phoneme alignment, install the optional local providers:

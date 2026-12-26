@@ -1,43 +1,50 @@
-# Video performance and emotion takes
+# Motion capture in the Animation Suite
 
-Open **OdysseyDNA > Animation Suite > MetaHuman camera > Video performance / emotion takes**. This Windows editor module feeds display pixels or a local video scene into the installed MetaHuman real-time face solver. The monitor shows the actual solver tracker overlay on the video. Its solved face and head channels use OdysseyDNA's existing camera blend, region masks, animation graph, expression-loop recorder, and native Animation Sequence export.
+The Animation Suite has three independent capture groups. Selecting a device or opening a video does not start face tracking. Each active source has its own preview; the selected Live Link subject supplies the character's camera performance.
 
-## Display or live stream
+## MetaHuman Motion Capture > Webcam Device
 
-1. Choose **Selected display**, then an explicit display device. Refresh displays after connecting or rearranging monitors. Enumeration does not start capture.
-2. Play the performance in your video player or browser on that display. Keep OdysseyDNA's monitor on another display, or crop it out, to avoid video feedback.
-3. Set normalized crop bounds: Left/Top `0`, Right/Bottom `1` captures the whole display. For example, Left `0.5` isolates the right half. Frame one performer; the solver does not identify or follow a chosen actor across cuts.
-4. Choose **Start tracking**. The preview shows the cropped source with facial tracking markers. Disable **Show facial curve tracker overlay** to see the input image. Tracking status reports whether a face is usable and the solver's confidence.
-5. Choose facial regions and optional head rotation/position below the source controls. For an emotion-only layer over existing dialogue, deselect Mouth, Jaw and Tongue. Capture a neutral head position before recording translation.
-6. Choose **Record expression loop**, perform or play the scene, then **Stop expression recording**. Name it and choose **Save emotion / expression take**.
-7. Choose **Stop tracking** to release display capture. Muting the camera contribution does not stop the input source.
+Choose a camera from Windows media-device enumeration, including installed virtual cameras such as OBS Virtual Camera, then choose a supported format. Refresh rescans devices. Start Webcam and Stop Webcam are camera icon buttons. The embedded preview uses the solver's input image without opening a second camera session. Frame Reference Pose captures neutral head translation. Configure LiveLink opens Unreal's Live Link panel for other sources and advanced configuration.
 
-Use **Desktop webcam** for physical cameras or a configured OBS Virtual Camera. The same subject selection, region masks, recording and playback apply. For its tracker monitor, select that subject in **Configure camera / Live Link** and set **Monitor Image > Trackers**. The new embedded monitor is for the display/local-file source.
+Devices must expose a format supported by Epic's real-time video solver. Unsupported devices remain listed and report their format status.
 
-## Local video scenes
+## Local Desktop Motion Capture
 
-Choose **Local video scene**, select an existing local file and enter **Scene in** and **Scene out** in seconds. In is inclusive, out is exclusive; out `0` means end of file. The reader uses the Windows-installed codecs, with MP4/H.264 recommended. It reads video only; it does not play or record audio or fetch URLs.
+Enable Selected Display and choose a monitor. Labels include the connected monitor's friendly name, Windows display ID, resolution and primary status. Refresh rescans monitors. Switching Selected Display off stops that source and removes its contribution. Start Motion Capture begins capture of the selected desktop composition; Stop Motion Capture releases it.
 
-**Start tracking** auditions that scene once. **Record video scene from in point** restarts it and arms the recorder before playback, beginning the take at the first usable tracked frame. Playback stops at the out point or end of file. If the face disappears, the recorder stops and keeps the partial take; it does not join separate shots automatically. Missing initial tracking is omitted, and the saved take starts at zero. Long scenes can hit the existing five-minute/two-million-key recording limit.
+The preview shows the cropped source. Facial Tracker Overlay switches between the input image and Epic's tracking overlay. Performer Crop uses normalized Left/Top/Right/Bottom bounds. Keep the preview on another monitor or outside the crop to avoid display feedback.
 
-Keys retain solved source-frame timestamps. The video runs in real time, so a slow solver can skip frames. This is not a frame-complete offline solve. A gap longer than the recorder's existing 250 ms threshold stops the take instead of stretching the motion. Stop and start again to replay; there is no seek/pause transport inside this source yet.
+## Video Based Motion Capture
 
-Restarting creates a fresh solver and resets neutral head calibration. For calibrated translation, audition with **Start tracking**, capture neutral, then use **Record expression loop** during the same playback. For **Record video scene from in point**, facial expression and head rotation work immediately; translation needs calibration during that run.
+Open a local MP4, AVI, MKV or FLV file (MOV, WMV and M4V are also accepted). The file preview loads independently of face tracking. Scrub the slider or enter Position as SMPTE timecode, then set Scene In and Scene Out. In is inclusive and Out exclusive; the initial range covers the file. Supported fractional rates use drop-frame labels with a semicolon. Invalid or out-of-range timecodes leave the existing range unchanged.
 
-## Reuse a take
+Start Motion Capture auditions the selected scene once. Use Frame Reference Pose while tracking for calibrated head translation. Stop and seek before starting a different scene. The decoder reads video only and does not play audio or fetch URLs.
 
-Saved takes appear in **Content/Odyssey/Animations**. Select one under **Loops** or **Play animation**, blend it with dialogue and other expression layers, or put its Animation Sequence on a compatible MetaHuman face in Sequencer over the desired scene. Keep RigLogic enabled. **Record animation** captures the combined result; **Record expression loop** captures selected source channels at their original strength. Camera blend controls the live mix, not the recorded source strengths.
+The decoder samples footage at its reported frame rate. Variable-frame-rate footage is normalized to that rate for a consistent SMPTE frame grid. The live solver may skip frames if it cannot keep up; this is not an offline frame-complete solve.
 
-## Implementation and limits
+## Blending and recording
 
-- `OdysseyVideoInput` enumerates Windows monitors, captures their desktop pixels with GDI, and decodes local video with Media Foundation on the sampler thread. Capture is explicitly started, video-only, and does not bypass protected/blank video surfaces. It does not download third-party media.
-- Crop bounds are validated before sampling. Crops must be at least 64 pixels per side. Inputs are reduced, preserving aspect ratio, to at most 1280 pixels on the longest side; local video is limited to 8192 pixels per side. Facial solve quality still depends on a sufficiently large, sharp, visible face.
-- `OdysseyVideoPerformance` uses Epic's public video-subject API, without changes to engine code. At most one frame is in flight to the solver. The preview uploads an owned BGRA copy and shows Epic's Trackers output, not an invented landmark overlay.
-- Source edits are disabled during capture. Display removal/layout changes, decode errors, source removal, no-face results and stale tracking release the contribution. Stopping removes only the owned source. Closing the viewer releases it; switching character preserves the running source, like the existing webcam workflow.
-- This captures facial expression and optional head motion. It does not infer psychological emotion labels, track multiple performers, recover occluded facial motion, or capture body animation. Hard cuts, profiles, compression, subtitles and small faces may interrupt tracking.
+**Expression Control > Blends > Camera Control Blending** contains the camera enable, blend weight and regional face/head channel selection. For an expression layer over dialogue, deselect speech-related regions as appropriate.
 
-Automation tests **Odyssey.DNA.VideoPerformance.Policy** and **Odyssey.DNA.VideoPerformance.LocalVideo** check bounds, invalid inputs, no automatic capture, idempotent stop, synthetic AVI decoding, BGRA orientation/cropping, source timestamps, scene boundaries, cancellation and file-handle release. They do not require a physical camera, screen capture, or third-party footage. Run the existing camera/recording tests alongside them. Actual face-solving quality and display rendering require a visible performance and the normal GPU-enabled editor.
+**Record animation** contains two subgroups, with icon buttons and tooltips:
 
-After building the plugin, run `./Unreal/TestVideoPerformance.ps1`. Use `-PluginDirectory` to point to another built editor-plugin directory. Reports are written to `Build/Diagnostics/VideoPerformance`.
+- **Combined Animation** records the final composition, stops recording and saves an Animation Sequence.
+- **Motion Capture Takes** records a video scene from its in point, records an expression loop from the current source, stops recording and saves an emotion/expression take.
 
-References: [Epic real-time MetaHuman animation](https://dev.epicgames.com/documentation/metahuman/realtime-animation), [MetaHuman video source and tracker monitor](https://dev.epicgames.com/documentation/metahuman/using-a-metahuman-video-source-in-unreal-engine), [Microsoft Source Reader](https://learn.microsoft.com/en-us/windows/win32/medfound/source-reader).
+Record video scene from in point restarts the file and waits for the first usable tracked frame. The take starts at zero; missing initial tracking is omitted. Loss of tracking stops recording and retains the partial take. Existing five-minute/two-million-key limits and the 250 ms gap limit still apply. Restarting the solver resets neutral head calibration.
+
+Saved takes appear under Content/Odyssey/Animations. Camera blend controls the live composition; source takes retain their selected channels at their original strengths.
+
+The bottom controls are Use Head Motion?, Use Matching Head Motion Loop?, Reset Headmotion., Limit Speech Influence?, Link LipSync Time? and Clear All.
+
+## Runtime and packaging
+
+Windows display capture uses GDI. File preview and broad container/codec support use separate hidden FFmpeg/ffprobe processes. `Unreal/StageVideoRuntime.ps1` stages a standalone Windows build under `Binaries/ThirdParty/FFmpeg`; `BuildPlugin.ps1` invokes it and the plugin packaging filter includes that directory. Use `-FFmpegDirectory` to select the build; otherwise staging resolves FFmpeg from PATH. Exact version and licence output accompany the binaries. Redistributors must supply the corresponding source and notices required by their chosen FFmpeg build.
+
+At runtime the plugin prefers its bundled tools, then the editor directory and PATH. If tools are absent, metadata/preview reports an actionable error; the lower-level reader retains the Windows Media Foundation fallback for existing callers. A particular file must still contain a decodable video codec.
+
+Crops must be at least 64 pixels per side. Files are limited to 8192 pixels per side and 24 hours. Input is reduced with aspect ratio preserved to at most 1280 pixels on the longest side. Decode and seek work runs outside the game thread; cancellation terminates owned decoder processes. Only one solver frame is queued. Disconnected displays, stale tracking and removed sources release their contribution.
+
+## Validation
+
+Run `Unreal/TestDNAProject.ps1 -TestFilter Odyssey.DNA.VideoPerformance` against the built plugin. Tests cover SMPTE round trips and drop-frame boundaries, crop and input validation, synthetic AVI/MP4/MKV/FLV decoding, exact scene endpoints, frame rates, preview seeks, cancellation and no automatic tracking. No network footage or camera capture is needed. Actual camera preview, desktop rendering and face-solving quality require a normal GPU-enabled editor and a usable face in the selected source.

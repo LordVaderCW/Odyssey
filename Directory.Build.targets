@@ -1,4 +1,9 @@
 <Project>
+  <Target Name="CopyOdysseyFileAssociationSetup" AfterTargets="Build"
+          Condition="'$(DesignTimeBuild)' != 'true' and ('$(MSBuildProjectName)' == 'OdysseyLipSync' or '$(MSBuildProjectName)' == 'OdysseyDesktop')">
+    <Copy SourceFiles="$(MSBuildThisFileDirectory)Tools\Register-OdysseyFileAssociations.ps1;$(MSBuildThisFileDirectory)Tools\Open-OdysseyDNAProject.ps1"
+          DestinationFolder="$(TargetDir)Powershell" SkipUnchangedFiles="true" />
+  </Target>
   <!-- Release outputs are distributable: retain runtime/configuration files and
        SDK documentation, but do not generate or copy debugging symbols. -->
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">

@@ -1,14 +1,28 @@
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 #include "CoreMinimal.h"
+#include "Misc/FrameRate.h"
 
 enum class EOdysseyVideoInput { Display, File };
 
 struct FOdysseyVideoDisplay
 {
-    FString Device, Label;
+    FString Device, Name, Label;
     FIntRect Bounds;
 };
+
+struct FOdysseyVideoInfo
+{
+    FIntPoint Size=FIntPoint::ZeroValue;
+    FFrameRate Rate=FFrameRate(30,1);
+    double Duration=0;
+};
+
+namespace OdysseyVideoTimecode
+{
+    FString Format(double Seconds,FFrameRate Rate);
+    bool Parse(const FString& Text,FFrameRate Rate,double& Seconds);
+}
 
 /** Immutable for the duration of a capture. Crop coordinates are normalized to the source. */
 struct FOdysseyVideoInputConfig
@@ -27,6 +41,7 @@ struct FOdysseyVideoInputFrame
     FIntPoint Size=FIntPoint::ZeroValue;
     TArray<uint8> BGRA;
     double SourceSeconds=0;
+    FFrameRate Rate=FFrameRate(30,1);
 };
 
 /** Video-only local input. Run on a worker; cancellation is checked while pacing frames. */
@@ -34,6 +49,7 @@ class FOdysseyVideoInput
 {
 public:
     static TArray<TSharedPtr<FOdysseyVideoDisplay>> Displays();
+    static bool Probe(const FString& File,FOdysseyVideoInfo& Info,FString& Error,TFunctionRef<bool()> Cancelled);
     static bool Run(const FOdysseyVideoInputConfig& Config,TFunctionRef<bool()> Cancelled,
         TFunctionRef<void(FOdysseyVideoInputFrame&&)> Frame,FString& Error);
 };

@@ -217,6 +217,8 @@ EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Powershell", "Powershell", "{0DB8BFF5-C239-4381-9AE4-C09813E02C30}"
 	ProjectSection(SolutionItems) = preProject
 		OdysseyLipSync\Providers\Setup-SpeechProvider.ps1 = OdysseyLipSync\Providers\Setup-SpeechProvider.ps1
+		Tools\Register-OdysseyFileAssociations.ps1 = Tools\Register-OdysseyFileAssociations.ps1
+		Tools\Open-OdysseyDNAProject.ps1 = Tools\Open-OdysseyDNAProject.ps1
 		OdysseyLipSync\Providers\Setup-AlignmentProvider.ps1 = OdysseyLipSync\Providers\Setup-AlignmentProvider.ps1
 		OdysseyLipSync\Providers\ProviderSetupPaths.ps1 = OdysseyLipSync\Providers\ProviderSetupPaths.ps1
 		OdysseyLipSync\Providers\requirements.lock.txt = OdysseyLipSync\Providers\requirements.lock.txt

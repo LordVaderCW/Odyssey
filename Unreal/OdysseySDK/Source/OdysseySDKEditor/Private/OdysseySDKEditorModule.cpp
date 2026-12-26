@@ -16,6 +16,9 @@
 #include "Containers/Ticker.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "Misc/FileHelper.h"
+#include "HAL/FileManager.h"
+#include "Serialization/JsonSerializer.h"
 #include "Widgets/SWindow.h"
 #include "Framework/Application/SlateApplication.h"
 
@@ -33,6 +36,7 @@ public:
         UToolMenus::RegisterStartupCallback(FSimpleMulticastDelegate::FDelegate::CreateRaw(this, &FOdysseySDKEditorModule::RegisterMenu));
         FString FrameFile;
         const bool LaunchPreview=FParse::Value(FCommandLine::Get(),TEXT("OdysseyFaceFrame="),FrameFile);
+        FString DNAProject;FParse::Value(FCommandLine::Get(),TEXT("OdysseyDNAProject="),DNAProject);
         if(FrameFile.IsEmpty())FrameFile=FPaths::ProjectSavedDir()/TEXT("OdysseyPreview/frame.json");
         FTabManager::RegisterDefaultTabWindowSize(FTabId(TEXT("OdysseyFacePreview")),FVector2D(1600,900));
         FString MeshPath=TEXT("/MetaHumanCharacter/Face/SKM_Face.SKM_Face");
@@ -43,7 +47,7 @@ public:
         })).SetDisplayName(FText::FromString(TEXT("OdysseyDNA"))).SetIcon(FSlateIcon(TEXT("OdysseyDNAIcons"),TEXT("BrandIcon"))).SetTooltipText(FText::FromString(TEXT("Dockable shaded head, topology, expression and head-motion preview.")));
         // Keep the command receiver alive after the user closes the tab. A viewport
         // ticker cannot receive a request to recreate that same viewport.
-        PreviewStartup=FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([FrameFile,Pending=LaunchPreview](float) mutable
+        PreviewStartup=FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([FrameFile,Pending=LaunchPreview,DNAProject](float) mutable
         {
             auto Open=[]
             {
@@ -54,7 +58,16 @@ public:
                     if(auto Window=Tab->GetParentWindow()){if(Window->IsWindowMinimized())Window->Restore();Window->BringToFront(true);}
                 }
             };
-            const bool Requested=OdysseyFacePreviewRequest::Consume(FrameFile,Open);
+            const bool Requested=OdysseyFacePreviewRequest::Consume(FrameFile,[&]{Open();ResumeOdysseyLipSyncStream();});
+            const FString Request=FPaths::ProjectSavedDir()/TEXT("OdysseyPreview/project-open.json");
+            if(IFileManager::Get().FileExists(*Request))
+            {
+                FString Json,Path;TSharedPtr<FJsonObject> Root;
+                const bool Valid=IFileManager::Get().FileSize(*Request)<=8192&&FFileHelper::LoadFileToString(Json,*Request)
+                    &&FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Json),Root)&&Root.IsValid()&&Root->TryGetStringField(TEXT("ProjectFile"),Path);
+                if(IFileManager::Get().Delete(*Request)&&Valid)DNAProject=Path;
+            }
+            if(!DNAProject.IsEmpty()){Open();OpenOdysseyDNAProject(DNAProject);DNAProject.Empty();Pending=false;}
             if(Pending&&!Requested)Open();Pending=false;
             return true;
         }),.25f);

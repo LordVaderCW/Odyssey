@@ -1,5 +1,13 @@
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 #include "OdysseyWebcamSource.h"
+#include "OdysseyDNAIcons.h"
+#include "Engine/Texture2D.h"
+#include "TextureResource.h"
+#include "Widgets/Images/SImage.h"
+#include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SScaleBox.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Styling/CoreStyle.h"
 #include "MediaPlayer.h"
 #include "MediaCaptureSupport.h"
 #include "IMediaCaptureSupport.h"
@@ -34,7 +42,7 @@ double FOdysseyWebcamFormat::Preference() const
     // Prefer 1080p/30; avoid silently choosing a costly 4K/60 mode on a capture workstation.
     return FMath::Abs(double(FPS)-30)*10000+FMath::Abs(Size.X-1920)+FMath::Abs(Size.Y-1080)+(Type==TEXT("NV12")?0:1);
 }
-FOdysseyWebcamSource::FOdysseyWebcamSource(){}
+FOdysseyWebcamSource::FOdysseyWebcamSource(){PreviewBrush.DrawAs=ESlateBrushDrawType::Image;PreviewBrush.ImageSize=FVector2D(640,360);}
 FOdysseyWebcamSource::~FOdysseyWebcamSource(){Stop();}
 void FOdysseyWebcamSource::RefreshDevices()
 {
@@ -47,8 +55,8 @@ void FOdysseyWebcamSource::RefreshDevices()
         if(Entry->URL==Prior)Device=Entry;
     }
     if(!Device){Formats.Empty();Format.Reset();}
-    Status=Devices.IsEmpty()?TEXT("No desktop webcam found. Connect the BRIO, allow camera access for desktop apps in Windows, then Refresh.")
-        :TEXT("Select a webcam to read its video formats. No microphone is used.");
+    Status=Devices.IsEmpty()?TEXT("No camera devices found.")
+        :TEXT("Select a camera device.");
 }
 void FOdysseyWebcamSource::CancelProbe()
 {
@@ -59,7 +67,7 @@ void FOdysseyWebcamSource::SelectDevice(TSharedPtr<FOdysseyWebcamDevice> Value)
 {
     if(Running())return;
     CancelProbe();Formats.Empty();Format.Reset();Device=Value;
-    if(!Device||!Devices.Contains(Device)){Device.Reset();Status=TEXT("Select an available desktop webcam.");return;}
+    if(!Device||!Devices.Contains(Device)){Device.Reset();Status=TEXT("Select an available camera device.");return;}
     Probe.Reset(NewObject<UMediaPlayer>());Probe->PlayOnOpen=false;
     Probe->OnMediaEvent().AddRaw(this,&FOdysseyWebcamSource::MediaEvent);
     Probing=true;ProbeStarted=FPlatformTime::Seconds();Status=TEXT("Reading webcam video tracks and formats...");
@@ -79,7 +87,7 @@ void FOdysseyWebcamSource::MediaEvent(EMediaEvent Event)
     Formats.StableSort([](const auto& A,const auto& B){return A->Preference()<B->Preference();});
     if(!Formats.IsEmpty())Format=Formats[0];
     Probing=false;Probe->Close(); // release the device before the MetaHuman solver takes ownership
-    Status=Format?TEXT("Format ready. Start webcam enables facial and head tracking.")
+    Status=Format?TEXT("Camera ready.")
         :TEXT("No usable video formats. Close other camera apps, check Windows permissions, and refresh. Try another USB port if needed.");
 }
 void FOdysseyWebcamSource::Tick()
@@ -103,6 +111,7 @@ bool FOdysseyWebcamSource::Start()
     TStrongObjectPtr<UMetaHumanVideoLiveLinkSubjectSettings> SubjectSettings(NewObject<UMetaHumanVideoLiveLinkSubjectSettings>());
     auto& Params=SubjectSettings->MediaSourceCreateParams;Params.VideoName=Device->Name;Params.VideoURL=Device->URL;
     Params.VideoTrack=Format->Track;Params.VideoTrackFormat=Format->Format;Params.VideoTrackFormatName=Format->Label();
+    SubjectSettings->MonitorImage=EHyprsenseRealtimeNodeDebugImage::Input;
     SubjectSettings->bHeadOrientation=true;SubjectSettings->bHeadTranslation=true;SubjectSettings->bHeadStabilization=true;SubjectSettings->Setup();
     FLiveLinkSubjectPreset Preset;Preset.Key={SourceGuid,Subject};Preset.Role=SubjectSettings->Role;Preset.Settings=SubjectSettings.Get();Preset.bEnabled=true;
     if(!Client->CreateSubject(Preset)){Stop();Status=TEXT("Could not create the webcam tracking subject.");return false;}
@@ -114,9 +123,9 @@ bool FOdysseyWebcamSource::Start()
 void FOdysseyWebcamSource::Stop()
 {
     if(ObservedSettings.IsValid())ObservedSettings->UpdateDelegate.RemoveAll(this);
-    ObservedSettings.Reset();ProcessingStatus.Empty();
+    ObservedSettings.Reset();ProcessingStatus.Empty();PreviewBrush.SetResourceObject(nullptr);PreviewTexture.Reset();
     CancelProbe();if(SourceGuid.IsValid())if(auto* Client=LiveClient())Client->RemoveSource(SourceGuid);
-    SourceGuid.Invalidate();Subject=NAME_None;Status=TEXT("Desktop webcam stopped.");
+    SourceGuid.Invalidate();Subject=NAME_None;Status=TEXT("Camera stopped.");
 }
 bool FOdysseyWebcamSource::Running() const
 {
@@ -141,7 +150,7 @@ FString FOdysseyWebcamSource::LiveStatus() const
 }
 void FOdysseyWebcamSource::ProcessingUpdate(TSharedPtr<UE::MetaHuman::Pipeline::FPipelineData> Data)
 {
-    // Epic broadcasts these updates on the game thread. Read metadata only; no video monitor is needed.
+    // Reuse the solver image; do not open a second competing camera session.
     check(IsInGameThread());
     using namespace UE::MetaHuman::Pipeline;
     if(!Data)return;
@@ -152,6 +161,25 @@ void FOdysseyWebcamSource::ProcessingUpdate(TSharedPtr<UE::MetaHuman::Pipeline::
         ProcessingStatus=(Exit==EPipelineExitStatus::Ok||Exit==EPipelineExitStatus::Aborted)?TEXT("Processing stopped.")
             :TEXT("Processing error: ")+Data->GetErrorNodeMessage();
         return;
+    }
+    const FString ImagePin=TEXT("RealtimeMonoSolver.Debug UE Image Out");
+    if(Data->HasData<FUEImageDataType>(ImagePin))
+    {
+        const auto& Image=Data->GetData<FUEImageDataType>(ImagePin);
+        if(Image.Width>0&&Image.Height>0&&Image.Width<=4096&&Image.Height<=4096&&Image.Data.Num()==int64(Image.Width)*Image.Height*4)
+        {
+            if(!PreviewTexture.IsValid()||PreviewTexture->GetSizeX()!=Image.Width||PreviewTexture->GetSizeY()!=Image.Height)
+            {
+                PreviewTexture.Reset(UTexture2D::CreateTransient(Image.Width,Image.Height,PF_B8G8R8A8));
+                if(PreviewTexture.IsValid()){PreviewTexture->UpdateResource();PreviewBrush.SetResourceObject(PreviewTexture.Get());PreviewBrush.ImageSize=FVector2D(Image.Width,Image.Height);}
+            }
+            if(PreviewTexture.IsValid())
+            {
+                auto* Pixels=new uint8[Image.Data.Num()];FMemory::Memcpy(Pixels,Image.Data.GetData(),Image.Data.Num());
+                auto* Region=new FUpdateTextureRegion2D(0,0,0,0,Image.Width,Image.Height);
+                PreviewTexture->UpdateTextureRegions(0,1,Region,Image.Width*4,4,Pixels,[](uint8* P,const FUpdateTextureRegion2D* R){delete[] P;delete R;});
+            }
+        }
     }
     const double Now=FPlatformTime::Seconds();
     if(RateFrames==0)RateStarted=Now;
@@ -177,27 +205,28 @@ void SOdysseyWebcamControls::Construct(const FArguments& Args)
     Source=Args._Source;Source->RefreshDevices();
     auto Editable=[this,Allowed=Args._CanConfigure]{return Allowed.Get(true)&&!Source->Running();};
     auto Body=SNew(SVerticalBox);
-    Body->AddSlot().AutoHeight().Padding(3)[SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Select a webcam such as Logitech BRIO. Selecting it briefly opens the camera to read video formats; Start enables tracking.")))];
     TSharedPtr<SComboBox<TSharedPtr<FOdysseyWebcamDevice>>> Picker;
     Body->AddSlot().AutoHeight().Padding(3)[SAssignNew(Picker,SComboBox<TSharedPtr<FOdysseyWebcamDevice>>).OptionsSource(&Source->Devices).IsEnabled_Lambda(Editable)
         .OnGenerateWidget_Lambda([](auto Item){return SNew(STextBlock).Text(FText::FromString(Item->Name));})
         .OnSelectionChanged_Lambda([this](auto Item,ESelectInfo::Type){if(Item)Source->SelectDevice(Item);})
-        [SNew(STextBlock).Text_Lambda([this]{return FText::FromString(Source->Device?Source->Device->Name:TEXT("Select desktop webcam"));})]];
-    Body->AddSlot().AutoHeight().Padding(3)[SNew(SButton).Text(FText::FromString(TEXT("Refresh webcams"))).IsEnabled_Lambda([this,Editable]{return Editable()&&!Source->Probing;})
-        .OnClicked_Lambda([this,Weak=TWeakPtr<SComboBox<TSharedPtr<FOdysseyWebcamDevice>>>(Picker)]{Source->RefreshDevices();if(auto P=Weak.Pin())P->RefreshOptions();return FReply::Handled();})];
-    Body->AddSlot().AutoHeight().Padding(3)[SNew(STextBlock).Text(FText::FromString(TEXT("Video format (1080p / 30 fps preferred)")))];
+        [SNew(STextBlock).Text_Lambda([this]{return FText::FromString(Source->Device?Source->Device->Name:TEXT("Select camera device"));})]];
+    Body->AddSlot().AutoHeight().HAlign(HAlign_Left).Padding(3)[SNew(SButton).ToolTipText(FText::FromString(TEXT("Refresh Camera Devices"))).IsEnabled_Lambda([this,Editable]{return Editable()&&!Source->Probing;})
+        .OnClicked_Lambda([this,Weak=TWeakPtr<SComboBox<TSharedPtr<FOdysseyWebcamDevice>>>(Picker)]{Source->RefreshDevices();if(auto P=Weak.Pin())P->RefreshOptions();return FReply::Handled();})[OdysseyDNAIcons::Content(TEXT("Refresh"))]];
+    Body->AddSlot().AutoHeight().Padding(3)[SNew(STextBlock).Text(FText::FromString(TEXT("Video format")))];
     Body->AddSlot().AutoHeight().Padding(3)[SAssignNew(FormatPicker,SComboBox<TSharedPtr<FOdysseyWebcamFormat>>).OptionsSource(&Source->Formats).IsEnabled_Lambda([this,Editable]{return Editable()&&!Source->Probing&&!Source->Formats.IsEmpty();})
         .OnComboBoxOpening_Lambda([this]{FormatPicker->RefreshOptions();})
         .OnGenerateWidget_Lambda([](auto Item){return SNew(STextBlock).Text(FText::FromString(Item->Label()));})
         .OnSelectionChanged_Lambda([this](auto Item,ESelectInfo::Type){if(Item)Source->Format=Item;})
-        [SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]{return FText::FromString(Source->Format?Source->Format->Label():TEXT("Select a webcam first"));})]];
+        [SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]{return FText::FromString(Source->Format?Source->Format->Label():TEXT("Select a camera device"));})]];
     Body->AddSlot().AutoHeight().Padding(3)[SNew(SHorizontalBox)
-        +SHorizontalBox::Slot().FillWidth(1).Padding(0,0,3,0)[SNew(SButton).Text(FText::FromString(TEXT("Start webcam"))).IsEnabled_Lambda([this,Editable]{return Editable()&&Source->CanStart();})
-            .OnClicked_Lambda([this,Callback=Args._OnStarted]{if(Source->Start()&&Callback)Callback(Source->Subject);return FReply::Handled();})]
-        +SHorizontalBox::Slot().FillWidth(1)[SNew(SButton).Text(FText::FromString(TEXT("Stop webcam"))).IsEnabled_Lambda([this]{return Source->Running()||Source->Probing;})
-            .OnClicked_Lambda([this,Callback=Args._OnStopped]{const FName Name=Source->Subject;Source->Stop();if(Callback)Callback(Name);return FReply::Handled();})]];
-    Body->AddSlot().AutoHeight().Padding(3)[SNew(SButton).Text(FText::FromString(TEXT("Capture neutral head position"))).IsEnabled_Lambda([this]{return Source->Running();})
-        .OnClicked_Lambda([this]{Source->CalibrateHead();return FReply::Handled();})];
+        +SHorizontalBox::Slot().AutoWidth().Padding(0,0,3,0)[SNew(SButton).ToolTipText(FText::FromString(TEXT("Start Webcam"))).IsEnabled_Lambda([this,Editable]{return Editable()&&Source->CanStart();})
+            .OnClicked_Lambda([this,Callback=Args._OnStarted]{if(Source->Start()&&Callback)Callback(Source->Subject);return FReply::Handled();})[OdysseyDNAIcons::Content(TEXT("CameraStart"))]]
+        +SHorizontalBox::Slot().AutoWidth()[SNew(SButton).ToolTipText(FText::FromString(TEXT("Stop Webcam"))).IsEnabled_Lambda([this]{return Source->Running()||Source->Probing;})
+            .OnClicked_Lambda([this,Callback=Args._OnStopped]{const FName Name=Source->Subject;Source->Stop();if(Callback)Callback(Name);return FReply::Handled();})[OdysseyDNAIcons::Content(TEXT("CameraStop"))]]];
+    Body->AddSlot().AutoHeight().HAlign(HAlign_Left).Padding(3)[SNew(SButton).ToolTipText(FText::FromString(TEXT("Frame Reference Pose"))).IsEnabled_Lambda([this]{return Source->Running();})
+        .OnClicked_Lambda([this]{Source->CalibrateHead();return FReply::Handled();})[OdysseyDNAIcons::Content(TEXT("CameraReference"))]];
+    Body->AddSlot().AutoHeight().Padding(3)[SNew(SBox).HeightOverride(200)[SNew(SBorder).Padding(0).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(FLinearColor(.015f,.015f,.015f,1))[SNew(SScaleBox).Stretch(EStretch::ScaleToFit)[SNew(SImage).Visibility_Lambda([this]{return Source->PreviewBrush.GetResourceObject()?EVisibility::Visible:EVisibility::Hidden;}).Image(&Source->PreviewBrush)
+        .DesiredSizeOverride_Lambda([this]()->TOptional<FVector2D>{return FVector2D(Source->PreviewBrush.ImageSize);})]]]];
     Body->AddSlot().AutoHeight().Padding(3)[SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]{return FText::FromString(Source->LiveStatus());})];
-    ChildSlot[SNew(SExpandableArea).InitiallyCollapsed(false).HeaderContent()[SNew(STextBlock).Text(FText::FromString(TEXT("Desktop webcam")))].BodyContent()[Body]];
+    ChildSlot[SNew(SExpandableArea).InitiallyCollapsed(false).HeaderContent()[SNew(STextBlock).Text(FText::FromString(TEXT("Webcam Device")))].BodyContent()[Body]];
 }

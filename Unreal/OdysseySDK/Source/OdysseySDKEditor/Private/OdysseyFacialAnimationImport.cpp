@@ -111,7 +111,7 @@ bool OdysseyFacialAnimationImport::Populate(UAnimSequence* Sequence,USkeleton* S
     }
     Controller.NotifyPopulated(); Controller.CloseBracket(false); Sequence->PostEditChange(); Sequence->WaitOnExistingCompression(); return true;
 }
-bool OdysseyFacialAnimationImport::Import(const FString& CsvFile,USkeleton* Skeleton,const FString& Destination,const FString& AudioFile,FString& Result)
+bool OdysseyFacialAnimationImport::Import(const FString& CsvFile,USkeleton* Skeleton,const FString& Destination,const FString& AudioFile,FString& Result,FString* AnimationPath)
 {
     if(!Destination.StartsWith(TEXT("/Game/")) || !FPackageName::IsValidLongPackageName(Destination/TEXT("Check"))) { Result=TEXT("Choose a /Game content folder."); return false; }
     if(IFileManager::Get().FileSize(*CsvFile)>32000000) { Result=TEXT("CSV exceeds 32 MB."); return false; }
@@ -130,6 +130,7 @@ bool OdysseyFacialAnimationImport::Import(const FString& CsvFile,USkeleton* Skel
         auto* Task=NewObject<UAssetImportTask>(); Task->Filename=AudioFile; Task->DestinationPath=Destination; Task->DestinationName=Name+TEXT("_Audio"); Task->bAutomated=true; Task->bReplaceExisting=false; Task->bSave=true;
         Tools.ImportAssetTasks({Task}); if(Task->GetObjects().IsEmpty()) { Result=TEXT("Animation saved, but WAV import failed; see Output Log."); return false; }
     }
+    if(AnimationPath)*AnimationPath=Sequence->GetPathName();
     Result=TEXT("Created native animation and CurveTable in ")+Destination+TEXT(". Evaluate the animation curves through the character's RigLogic facial graph."); return true;
 }
 void OdysseyFacialAnimationImport::ShowDialog()

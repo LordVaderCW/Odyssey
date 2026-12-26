@@ -21,13 +21,10 @@ namespace OdysseyLipSync { namespace Forms {
     }
     ApplicationSettingsForm::ApplicationSettingsForm(Application::DocumentSession^ session,Unreal::PreviewSettings^ settings)
     {
-        session_=session;settings_=settings->Copy();Text="Application Settings";Size=Drawing::Size(960,520);MinimumSize=Drawing::Size(760,440);StartPosition=FormStartPosition::CenterParent;AutoScaleMode=System::Windows::Forms::AutoScaleMode::Dpi;
+        session_=session;settings_=settings->Copy();Text="Application Settings";ownedIcon_=SdkBranding::CreateIcon();Icon=ownedIcon_;Size=Drawing::Size(960,520);MinimumSize=Drawing::Size(760,440);StartPosition=FormStartPosition::CenterParent;AutoScaleMode=System::Windows::Forms::AutoScaleMode::Dpi;
         auto layout=gcnew TableLayoutPanel();layout->Dock=DockStyle::Fill;layout->ColumnCount=2;layout->RowCount=2;layout->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Absolute,170));layout->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Percent,100));layout->RowStyles->Add(gcnew RowStyle(SizeType::Percent,100));layout->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,76));
-        groups_=gcnew ListBox();groups_->Dock=DockStyle::Fill;groups_->BorderStyle=BorderStyle::None;groups_->IntegralHeight=false;groups_->Items->AddRange(gcnew array<String^>{"Playback","Appearance","Unreal Engine"});groups_->AccessibleName="Settings groups";groups_->SelectedIndexChanged+=gcnew EventHandler(this,&ApplicationSettingsForm::GroupChanged);layout->Controls->Add(groups_,0,0);layout->SetRowSpan(groups_,2);
+        groups_=gcnew ListBox();groups_->Dock=DockStyle::Fill;groups_->BorderStyle=BorderStyle::None;groups_->IntegralHeight=false;groups_->Items->AddRange(gcnew array<String^>{"Appearance","Unreal Engine"});groups_->AccessibleName="Settings groups";groups_->SelectedIndexChanged+=gcnew EventHandler(this,&ApplicationSettingsForm::GroupChanged);layout->Controls->Add(groups_,0,0);layout->SetRowSpan(groups_,2);
         content_=gcnew Panel();content_->Dock=DockStyle::Fill;layout->Controls->Add(content_,1,0);pages_=gcnew System::Collections::Generic::Dictionary<String^,Control^>();
-        auto playback=SettingsPage("Playback and preview");fps_=Choice();fps_->Items->AddRange(gcnew array<String^>{"30 FPS","60 FPS"});fps_->SelectedIndex=session->PreviewFramesPerSecond==30?0:1;SettingRow(playback,1,"Preview frame rate",fps_);
-        speed_=Choice();speed_->Items->AddRange(gcnew array<String^>{"0.25×","0.5×","0.75×","1×","1.25×","1.5×","2×"});auto rates=gcnew array<double>{.25,.5,.75,1,1.25,1.5,2};speed_->SelectedIndex=3;for(int i=0;i<rates->Length;++i)if(Math::Abs(rates[i]-session->PlaybackRate)<.001)speed_->SelectedIndex=i;SettingRow(playback,2,"Playback speed",speed_);
-        loop_=gcnew CheckBox();loop_->Checked=session->LoopPlayback;SettingRow(playback,3,"Loop playback",loop_);subtitles_=gcnew CheckBox();subtitles_->Checked=session->ShowSubtitles;SettingRow(playback,4,"Show subtitles",subtitles_);pages_["Playback"]=playback;
         auto appearance=SettingsPage("Application appearance");theme_=Choice();theme_->Items->AddRange(gcnew array<String^>{"Light","Dark","Slate"});theme_->SelectedItem=OdysseyThemeManager::Preset;SettingRow(appearance,1,"Theme preset",theme_);
         auto themeNote=gcnew Label();themeNote->Text="Applies to the application, editors and controls when you save. Your theme is restored on the next launch.\r\n\r\nPanel docking is temporarily disabled. Splitters still resize the workspace.";themeNote->Dock=DockStyle::Fill;appearance->Controls->Add(themeNote,0,2);appearance->SetColumnSpan(themeNote,3);appearance->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,110));pages_["Appearance"]=appearance;
         auto unreal=SettingsPage("Unreal Engine / OdysseyDNA");editor_=gcnew TextBox();project_=gcnew TextBox();mesh_=gcnew TextBox();editor_->Text=settings_->Editor;project_->Text=settings_->Project;mesh_->Text=settings_->Mesh;
@@ -52,7 +49,11 @@ namespace OdysseyLipSync { namespace Forms {
     }
     ApplicationSettingsForm::~ApplicationSettingsForm()
     {
+        if(disposed_)return;disposed_=true;
         closing_=true;delete pluginProbe_;if(pluginCancellation_!=nullptr)pluginCancellation_->Cancel();
+        // Form.Icon may fall back to the owner's icon after Close disposes us.
+        // Dispose only the icon this dialog created, including repeated disposal.
+        if(ownedIcon_!=nullptr){Icon=nullptr;delete ownedIcon_;ownedIcon_=nullptr;}
         if(pluginWorker_!=nullptr&&!pluginWorker_->IsBusy){delete pluginWorker_;delete pluginCancellation_;}
     }
     void ApplicationSettingsForm::QueuePluginProbe(Object^,EventArgs^)
@@ -133,7 +134,6 @@ namespace OdysseyLipSync { namespace Forms {
             auto next=settings_->Copy();next->Editor=editor_->Text;next->Project=project_->Text;next->Mesh=mesh_->Text;
             if(editor_->Text!=settings_->Editor||project_->Text!=settings_->Project||mesh_->Text!=settings_->Mesh)next->Save();
             String^ theme=safe_cast<String^>(theme_->SelectedItem);OdysseyThemeManager::SavePreset(theme);OdysseyThemeManager::SetPreset(theme);
-            session_->PreviewFramesPerSecond=fps_->SelectedIndex==0?30:60;session_->PlaybackRate=(gcnew array<double>{.25,.5,.75,1,1.25,1.5,2})[speed_->SelectedIndex];session_->LoopPlayback=loop_->Checked;session_->ShowSubtitles=subtitles_->Checked;
             if(rigDirty_){String^ before=session_->Snapshot();session_->Project->Rig=PerformanceResourceSerializer::ReadRig(PerformanceResourceSerializer::WriteRig(rig_));session_->CommitProperties(before);}
             settings_=next;DialogResult=System::Windows::Forms::DialogResult::OK;Close();
         }catch(Exception^ error){error_->Text=error->Message;}

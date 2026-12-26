@@ -20,6 +20,7 @@ namespace OdysseyLipSync { namespace Unreal {
         }
         Editor=String::IsNullOrEmpty(root)?"":Path::Combine(root,"Engine/Binaries/Win64/UnrealEditor.exe");
         Project=Application::ApplicationPaths::SharedPath("Unreal/FacePreviewHost/OdysseyFacePreview.uproject");
+        String^ installedEditor=Editor;String^ installedProject=Project;
         Mesh="/MetaHumanCharacter/Face/SKM_Face.SKM_Face";
         try
         {
@@ -30,6 +31,19 @@ namespace OdysseyLipSync { namespace Unreal {
             if(values->ContainsKey("Editor"))Editor=values["Editor"];
             if(values->ContainsKey("Project"))Project=values["Project"];
             if(values->ContainsKey("Mesh"))Mesh=values["Mesh"];
+            bool relocated=false;
+            // Repair only our missing bundled host, never substitute a custom project.
+            if(!File::Exists(Project)&&!String::IsNullOrWhiteSpace(Project)&&File::Exists(installedProject)&&
+                Project->Replace('\\','/')->EndsWith("/Unreal/FacePreviewHost/OdysseyFacePreview.uproject",StringComparison::OrdinalIgnoreCase))
+            {Project=installedProject;relocated=true;}
+            if(!File::Exists(Editor)&&File::Exists(installedEditor)&&!String::IsNullOrWhiteSpace(Editor)&&
+                Editor->Replace('\\','/')->EndsWith("/Engine/Binaries/Win64/UnrealEditor.exe",StringComparison::OrdinalIgnoreCase))
+            {Editor=installedEditor;relocated=true;}
+            if(relocated)
+            {
+                try {Save();LoadWarning="Updated Unreal paths after the installation was moved.";}
+                catch(Exception^ error){LoadWarning="Recovered the installed Unreal paths, but could not save them: "+error->Message;}
+            }
         }
         catch(Exception^ error){LoadWarning="Preview settings could not be loaded: "+error->Message;}
     }
@@ -78,7 +92,7 @@ namespace OdysseyLipSync { namespace Unreal {
         auto process=FacePreviewBridge::FindEditor(args[1],endpoint);
         if(process==nullptr)
         {
-            endpoint=args[3];auto start=gcnew ProcessStartInfo(args[0],"\""+args[1]+"\" -NoLiveCoding -OdysseyFaceFrame=\""+endpoint+"\" -OdysseyFaceMesh=\""+args[2]+"\"");
+            endpoint=args[3];auto start=gcnew ProcessStartInfo(args[0],"\""+args[1]+"\" -OdysseyFaceFrame=\""+endpoint+"\" -OdysseyFaceMesh=\""+args[2]+"\"");
             start->UseShellExecute=false;process=Process::Start(start);
         }
         e->Result=gcnew array<Object^>{process,endpoint};

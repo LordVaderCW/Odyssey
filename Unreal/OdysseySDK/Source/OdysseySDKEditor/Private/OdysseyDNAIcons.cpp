@@ -93,6 +93,8 @@ namespace OdysseyDNAIcons
         Add(TEXT("CC"),TEXT("Subtitles"),1312,1199,171,252,1135,1001);
         for(const TCHAR* Name:{TEXT("CharacterDesign"),TEXT("LightingCamera"),TEXT("AnimationSuite"),TEXT("ExpressionControl"),TEXT("BlueprintGraph")})
             Style->Set(Name,new FSlateVectorImageBrush(Style->RootToContentDir(FString(TEXT("Toolboxes/"))+Name,TEXT(".svg")),FVector2D(20,20)));
+        for(const TCHAR* Name:{TEXT("CameraStart"),TEXT("CameraStop"),TEXT("CameraReference"),TEXT("CameraSettings"),TEXT("Refresh"),TEXT("Record"),TEXT("RecordScene"),TEXT("SaveTake"),TEXT("ResetHead"),TEXT("ClearLayers"),TEXT("OpenVideo")})
+            Style->Set(Name,new FSlateVectorImageBrush(Style->RootToContentDir(FString(TEXT("MotionCapture/"))+Name,TEXT(".svg")),FVector2D(20,20)));
         FSlateStyleRegistry::RegisterSlateStyle(*Style);
     }
     void Shutdown()

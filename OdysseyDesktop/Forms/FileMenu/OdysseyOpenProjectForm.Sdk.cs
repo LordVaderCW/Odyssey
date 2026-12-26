@@ -19,7 +19,8 @@ namespace OdysseyDesktop.Forms.FileMenu
         private void InitializeSdkForm()
         {
             if (LicenseManager.UsageMode == LicenseUsageMode.Designtime) return;
-            ofdProjectFile.Filter = "Odyssey projects (*.odproj;*.odyssey;*.xml)|*.odproj;*.odyssey;*.xml|All files (*.*)|*.*";
+            ofdProjectFile.DefaultExt = "odsk";
+            ofdProjectFile.Filter = "Odyssey Desktop projects (*.odsk)|*.odsk|Earlier Odyssey projects|*.odproj;*.odyssey;*.xml|All files (*.*)|*.*";
             lblProjectVersion.Text = "Project resources";
             txtProjectFile.TextChanged += delegate { Preview(); };
             txtSearchProjects.TextChanged += delegate { RenderHistory(); };

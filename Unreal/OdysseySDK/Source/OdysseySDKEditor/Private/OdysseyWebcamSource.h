@@ -3,8 +3,10 @@
 #include "CoreMinimal.h"
 #include "UObject/StrongObjectPtr.h"
 #include "Widgets/SCompoundWidget.h"
+#include "Styling/SlateBrush.h"
 template<typename OptionType> class SComboBox;
 class UMediaPlayer;
+class UTexture2D;
 enum class EMediaEvent;
 class UMetaHumanVideoLiveLinkSubjectSettings;
 namespace UE::MetaHuman::Pipeline { class FPipelineData; }
@@ -31,7 +33,8 @@ public:
     TArray<TSharedPtr<FOdysseyWebcamFormat>> Formats;
     TSharedPtr<FOdysseyWebcamDevice> Device;
     TSharedPtr<FOdysseyWebcamFormat> Format;
-    FString Status=TEXT("Select a desktop webcam to load its video formats.");
+    FString Status=TEXT("Select a camera device.");
+    FSlateBrush PreviewBrush;
     bool Probing=false;
     FName Subject;
     void RefreshDevices();
@@ -47,6 +50,7 @@ public:
     FGuid SourceId() const{return SourceGuid;}
 private:
     TStrongObjectPtr<UMediaPlayer> Probe;
+    TStrongObjectPtr<UTexture2D> PreviewTexture;
     FGuid SourceGuid;
     double ProbeStarted=0;
     TWeakObjectPtr<UMetaHumanVideoLiveLinkSubjectSettings> ObservedSettings;

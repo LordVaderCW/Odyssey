@@ -21,6 +21,15 @@ namespace OdysseyDesktop
     public partial class OdysseyMainForm
     {
         private DesktopSession _session;
+        internal string StartupProjectPath { get; set; }
+        public void OpenProjectFile(string path)
+        {
+            var project = new clsProjectManager(Path.GetFullPath(path));
+            project.ResolveModWorkspace();
+            if (!_session.PrepareProjectChange()) return;
+            _session.SetProject(project);
+            _session.RecentProjects.Record(project.ProjectFilePath);
+        }
         private bool _ownsSession, _syncingGame, _terminalBusy, _exportBusy;
         private CancellationTokenSource _resourceCancellation;
         private List<BrowserResource> _resources = new List<BrowserResource>();

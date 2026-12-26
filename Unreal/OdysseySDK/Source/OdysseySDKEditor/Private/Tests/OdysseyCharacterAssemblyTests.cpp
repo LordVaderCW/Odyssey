@@ -10,12 +10,79 @@
 #include "PreviewScene.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture.h"
+#include "Materials/MaterialInterface.h"
 #include "Misc/PackageName.h"
 #include "../SOdysseyCharacterWardrobe.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SComboBox.h"
 #include "Widgets/Text/STextBlock.h"
 #include "MetaHumanWardrobeItem.h"
+#include "UObject/UObjectIterator.h"
+#include "Rendering/SkeletalMeshRenderData.h"
+#include "Rendering/SkeletalMeshLODRenderData.h"
+#include "Engine/World.h"
+#include "../OdysseyFaceInspection.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyDefaultBodyPoseTest,"Odyssey.LipSync.DefaultBodyPose",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FOdysseyDefaultBodyPoseTest::RunTest(const FString&)
+{
+    FOdysseyFaceAppearance Appearance(TEXT("/MetaHumanCharacter/Optional/Presets/Bruce.Bruce"));Appearance.Parts.ShowBody=true;
+    if(!TestTrue(TEXT("Default matching body loads"),Appearance.Load()))return false;
+    FPreviewScene Left(FPreviewScene::ConstructionValues().SetCreatePhysicsScene(false)),Right(FPreviewScene::ConstructionValues().SetCreatePhysicsScene(false));
+    auto* Face=NewObject<USkeletalMeshComponent>();Face->SetSkeletalMesh(Appearance.Head.Get());Face->SetDisablePostProcessBlueprint(true);Left.AddComponent(Face,FTransform::Identity);
+    Face->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+    FOdysseyFaceDriver Driver;if(!TestTrue(TEXT("Driver initialized"),Driver.Initialize(Face,Left,Appearance.HasRig())))return false;
+    Driver.Update({});Face->TickAnimation(1.f/60.f,false);Face->RefreshBoneTransforms();
+    Face->SetForcedLOD(1);Face->SetVisibility(false,false);Face->RecalcRequiredBones(0);
+    auto* ShadedFace=NewObject<USkeletalMeshComponent>();ShadedFace->SetSkeletalMesh(Appearance.Head.Get());ShadedFace->SetDisablePostProcessBlueprint(true);
+    ShadedFace->bIgnoreLeaderPoseComponentLOD=true;ShadedFace->SetLeaderPoseComponent(Face,false,false);Left.AddComponent(ShadedFace,FTransform::Identity);
+    FOdysseyFaceInspection Inspection(Face);
+    Driver.Update({});Face->TickAnimation(1.f/60.f,false);Face->RefreshBoneTransforms();
+    FOdysseyCharacterAssembly Assembly(Left,Right,Face);Assembly.SetBody(Appearance.Body.Get());Assembly.Synchronize(0,2);
+    const auto& Ref=Appearance.Body->GetRefSkeleton();TArray<FTransform> Rest;Rest.SetNum(Ref.GetNum());
+    for(int32 I=0;I<Ref.GetNum();++I){const int32 Parent=Ref.GetParentIndex(I);Rest[I]=Parent==INDEX_NONE?Ref.GetRefBonePose()[I]:Ref.GetRefBonePose()[I]*Rest[Parent];}
+    for(const TCHAR* Bone:{TEXT("pelvis"),TEXT("spine_04"),TEXT("clavicle_l"),TEXT("neck_01"),TEXT("head")})
+    {
+        const int32 I=Ref.FindBoneIndex(Bone);if(I==INDEX_NONE)continue;
+        AddInfo(FString::Printf(TEXT("Default %s: bind %s; posed %s"),Bone,*Rest[I].ToString(),*Assembly.Body()->GetBoneTransform(I).ToString()));
+        TestTrue(FString::Printf(TEXT("Default body retains bind pose: %s"),Bone),Assembly.Body()->GetBoneTransform(I).Equals(Rest[I],.01f));
+        const FMatrix Skin=FMatrix(Appearance.Body->GetRefBasesInvMatrix()[I])*Rest[I].ToMatrixWithScale();
+        AddInfo(FString::Printf(TEXT("Default %s skinning translation %s"),Bone,*Skin.GetOrigin().ToString()));
+        TestTrue(FString::Printf(TEXT("Neutral skinning preserves body vertices: %s"),Bone),Skin.Equals(FMatrix::Identity,.01f));
+    }
+    AddInfo(FString::Printf(TEXT("Head bounds %s; body bounds %s; cache %s"),*Appearance.Head->GetBounds().ToString(),*Appearance.Body->GetBounds().ToString(),*Appearance.BodyCachePath));
+    Assembly.ClothingFitBody=[&Appearance]{return Appearance.ClothingFitBody();};
+    FOdysseyWearable Garment;Garment.Category=TEXT("Upper body");Garment.Asset=TEXT("/MetaHumanCharacter/Optional/Clothing/WI_DefaultGarment.WI_DefaultGarment");
+    if(!TestTrue(TEXT("Default garment loads"),Assembly.SetClothing({Garment})))return false;
+    Assembly.Synchronize(0,2);
+    for(TObjectIterator<UPoseableMeshComponent> It;It;++It)
+    {
+        if(It->GetWorld()!=Left.GetWorld()||*It==Assembly.Body())continue;
+        auto* Mesh=Cast<USkeletalMesh>(It->GetSkinnedAsset());if(!Mesh)continue;
+        AddInfo(FString::Printf(TEXT("Fitted garment bounds %s; fitting body %s"),*Mesh->GetBounds().ToString(),*Appearance.ClothingFitBody()->GetBounds().ToString()));
+        for(const TCHAR* Bone:{TEXT("pelvis"),TEXT("spine_04"),TEXT("clavicle_l"),TEXT("neck_01")})
+        {
+            const int32 I=Mesh->GetRefSkeleton().FindBoneIndex(Bone);if(I==INDEX_NONE)continue;
+            const FMatrix Skin=FMatrix(Mesh->GetRefBasesInvMatrix()[I])*It->GetComponentSpaceTransforms()[I].ToMatrixWithScale();
+            AddInfo(FString::Printf(TEXT("Garment %s skinning translation %s"),Bone,*Skin.GetOrigin().ToString()));
+            TestTrue(FString::Printf(TEXT("Neutral skinning preserves fitted garment: %s"),Bone),Skin.Equals(FMatrix::Identity,.01f));
+        }
+    }
+    for(auto* Component:{static_cast<USkinnedMeshComponent*>(Face),static_cast<USkinnedMeshComponent*>(Assembly.Body())})
+    {
+        auto* Mesh=CastChecked<USkeletalMesh>(Component->GetSkinnedAsset());const auto& LOD=Mesh->GetResourceForRendering()->LODRenderData[0];
+        FBox Original(ForceInit),Skinned(ForceInit);double MaxError=0;
+        for(uint32 I=0;I<LOD.GetNumVertices();++I)
+        {
+            const FVector P(LOD.StaticVertexBuffers.PositionVertexBuffer.VertexPosition(I));
+            const FVector Q(USkinnedMeshComponent::GetSkinnedVertexPosition(Component,I,LOD,*Component->GetSkinWeightBuffer(0)));
+            Original+=P;Skinned+=Q;MaxError=FMath::Max(MaxError,FVector::Distance(P,Q));
+        }
+        AddInfo(FString::Printf(TEXT("%s vertex bounds: imported %s; skinned %s; max displacement %f"),*Mesh->GetName(),*Original.ToString(),*Skinned.ToString(),MaxError));
+    }
+    return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyCharacterPartsSettingsTest,"Odyssey.LipSync.CharacterPartsSettings",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FOdysseyCharacterPartsSettingsTest::RunTest(const FString&)
@@ -65,11 +132,29 @@ bool FOdysseyCharacterAssemblyTest::RunTest(const FString&)
     TestTrue(TEXT("Independent body skin accepted"),Appearance.SetBodySkin(TEXT("/MetaHumanCharacter/Optional/Presets/Ada.Ada")));
     TestTrue(TEXT("Body material changed"),Appearance.Body->GetMaterials()!=OriginalBodyMaterials);
     TestTrue(TEXT("Body skin preserves head materials"),Appearance.Head->GetMaterials()==HeadMaterials);
-    const auto SeparateBodyMaterials=Appearance.Body->GetMaterials();
+    // Editable skins use owned dynamic instances, which can be recreated when
+    // head materials refresh. Compare rendered parameters, not instance identity.
+    auto MaterialValues=[](USkeletalMesh* Mesh)
+    {
+        TArray<FString> Values;
+        for(const auto& Slot:Mesh->GetMaterials())if(auto* Material=Slot.MaterialInterface.Get())
+        {
+            const FString Prefix=Slot.MaterialSlotName.ToString();TArray<FMaterialParameterInfo> Parameters;TArray<FGuid> Ids;
+            Material->GetAllScalarParameterInfo(Parameters,Ids);
+            for(const auto& Info:Parameters){float Value=0;if(Material->GetScalarParameterValue(Info,Value))Values.Add(Prefix+Info.Name.ToString()+FString::Printf(TEXT("=%.9g"),Value));}
+            Parameters.Reset();Ids.Reset();Material->GetAllVectorParameterInfo(Parameters,Ids);
+            for(const auto& Info:Parameters){FLinearColor Value;if(Material->GetVectorParameterValue(Info,Value))Values.Add(Prefix+Info.Name.ToString()+Value.ToString());}
+            Parameters.Reset();Ids.Reset();Material->GetAllTextureParameterInfo(Parameters,Ids);
+            for(const auto& Info:Parameters){UTexture* Value=nullptr;if(Material->GetTextureParameterValue(Info,Value))Values.Add(Prefix+Info.Name.ToString()+GetPathNameSafe(Value));}
+        }
+        Values.Sort();return Values;
+    };
+    const auto SeparateBodyMaterials=MaterialValues(Appearance.Body.Get());
+    TestTrue(TEXT("Independent body skin has testable parameters"),!SeparateBodyMaterials.IsEmpty());
     TestTrue(TEXT("Change head skin independently"),Appearance.SetSkin(TEXT("/MetaHumanCharacter/Optional/Presets/Lorenzo.Lorenzo")));
-    TestTrue(TEXT("Head skin preserves independently selected body skin"),Appearance.Body->GetMaterials()==SeparateBodyMaterials);
+    TestTrue(TEXT("Head skin preserves independently selected body skin"),MaterialValues(Appearance.Body.Get())==SeparateBodyMaterials);
     TestTrue(TEXT("Follow head skin restored"),Appearance.SetBodySkin(TEXT("")));
-    TestTrue(TEXT("Follow head updates body materials"),Appearance.Body->GetMaterials()!=SeparateBodyMaterials);
+    TestTrue(TEXT("Follow head updates body materials"),MaterialValues(Appearance.Body.Get())!=SeparateBodyMaterials);
     FPreviewScene Left(FPreviewScene::ConstructionValues().SetCreatePhysicsScene(false)),Right(FPreviewScene::ConstructionValues().SetCreatePhysicsScene(false));
     auto* Face=NewObject<USkeletalMeshComponent>();Face->SetSkeletalMesh(Appearance.Head.Get());Face->SetDisablePostProcessBlueprint(true);Left.AddComponent(Face,FTransform::Identity);
     Face->VisibilityBasedAnimTickOption=EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
@@ -85,6 +170,20 @@ bool FOdysseyCharacterAssemblyTest::RunTest(const FString&)
         Instance->Controls={{TEXT("CTRL_expressions_jawOpen"),Jaw}};Driver.Update(Instance->Controls);Face->TickAnimation(1.f/60.f,false);Face->RefreshBoneTransforms();Assembly.Synchronize(0,2);
     };
     Evaluate(0,0);const FTransform Neutral=Assembly.Body()->GetBoneTransform(Assembly.Body()->GetBoneIndex(TEXT("head")));
+    // At rest, sharing the facial rig must not move the torso out of its bind pose.
+    const auto& BodyRef=Appearance.Body->GetRefSkeleton();
+    TArray<FTransform> BodyRest;BodyRest.SetNum(BodyRef.GetNum());
+    for(int32 I=0;I<BodyRef.GetNum();++I)
+    {
+        const int32 Parent=BodyRef.GetParentIndex(I);
+        BodyRest[I]=Parent==INDEX_NONE?BodyRef.GetRefBonePose()[I]:BodyRef.GetRefBonePose()[I]*BodyRest[Parent];
+    }
+    for(const TCHAR* Bone:{TEXT("pelvis"),TEXT("spine_01"),TEXT("spine_04"),TEXT("clavicle_l"),TEXT("upperarm_l"),TEXT("neck_01"),TEXT("head")})
+    {
+        const int32 I=BodyRef.FindBoneIndex(Bone);if(I==INDEX_NONE)continue;
+        const auto Actual=Assembly.Body()->GetBoneTransform(I);
+        TestTrue(FString::Printf(TEXT("Neutral body retains fitted bind pose: %s"),Bone),Actual.Equals(BodyRest[I],.01f));
+    }
     const auto JawNeutral=Face->GetBoneTransform(Face->GetBoneIndex(TEXT("FACIAL_C_Jaw")));
     Evaluate(.2f,.8f);
     TestFalse(TEXT("Neck animation reaches body head joint"),Assembly.Body()->GetBoneTransform(Assembly.Body()->GetBoneIndex(TEXT("head"))).Equals(Neutral,.001f));

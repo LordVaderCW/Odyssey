@@ -9,7 +9,7 @@ namespace OdysseyFacialAnimationImport
     /** Validates CSV before changing a sequence; samples use seconds, values are normalized FDS controls. */
     bool Populate(UAnimSequence* Sequence, USkeleton* Skeleton, const FString& Csv, FString& Error);
     /** Creates new AnimationSequence and CurveTable assets; optionally imports a matching WAV. Never overwrites assets. */
-    bool Import(const FString& CsvFile, USkeleton* Skeleton, const FString& Destination, const FString& AudioFile, FString& Result);
+    bool Import(const FString& CsvFile, USkeleton* Skeleton, const FString& Destination, const FString& AudioFile, FString& Result, FString* AnimationPath=nullptr);
     /** Opens the standard file picker; uses a face mesh or skeleton selected in the Content Browser. */
     void ShowDialog();
 }

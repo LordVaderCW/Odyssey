@@ -5,6 +5,9 @@
 #include "HAL/FileManager.h"
 #include "../OdysseyVideoInput.h"
 #include "../OdysseyVideoPerformance.h"
+#include "../OdysseyVideoCodec.h"
+#include "HAL/PlatformProcess.h"
+#include "Widgets/Input/SCheckBox.h"
 #include <limits>
 
 namespace OdysseyVideoTests
@@ -60,7 +63,100 @@ bool FOdysseyVideoPolicyTest::RunTest(const FString&)
     TestFalse(TEXT("Construction never starts capture"),Source.Running());TestFalse(TEXT("Stopped source cannot track"),Source.Tracking());
     TestFalse(TEXT("Incomplete source cannot start"),Source.Start());
     Source.Stop();Source.Stop();TestFalse(TEXT("Repeated stop is safe"),Source.SourceId().IsValid());
+    Source.InputEnabled=false;TestFalse(TEXT("Disabled display cannot start"),Source.Start());
     return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyVideoTimecodeTest,"Odyssey.DNA.VideoPerformance.SMPTE",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FOdysseyVideoTimecodeTest::RunTest(const FString&)
+{
+    double Seconds=0;
+    TestEqual(TEXT("25 fps frame labels"),OdysseyVideoTimecode::Format(12.48,FFrameRate(25,1)),FString(TEXT("00:00:12:12")));
+    TestTrue(TEXT("Parse exact frame"),OdysseyVideoTimecode::Parse(TEXT("00:00:12:12"),FFrameRate(25,1),Seconds));
+    TestEqual(TEXT("Exact frame time"),Seconds,12.48,1.e-8);
+    TestFalse(TEXT("Frame beyond rate rejected"),OdysseyVideoTimecode::Parse(TEXT("00:00:12:25"),FFrameRate(25,1),Seconds));
+    TestFalse(TEXT("Invalid minutes rejected"),OdysseyVideoTimecode::Parse(TEXT("00:60:00:00"),FFrameRate(30,1),Seconds));
+    TestFalse(TEXT("Missing fields rejected"),OdysseyVideoTimecode::Parse(TEXT("12:00"),FFrameRate(30,1),Seconds));
+    TestFalse(TEXT("Invalid drop label rejected"),OdysseyVideoTimecode::Parse(TEXT("00:01:00;00"),FFrameRate(30000,1001),Seconds));
+    for(FFrameRate Rate:{FFrameRate(24,1),FFrameRate(25,1),FFrameRate(30,1),FFrameRate(30000,1001),FFrameRate(60000,1001)})
+        for(int32 Frame:{0,1,1799,1800,17982,35964,108000})
+        {
+            const double Expected=Frame/Rate.AsDecimal();const FString Text=OdysseyVideoTimecode::Format(Expected,Rate);
+            TestTrue(TEXT("Parse generated timecode ")+Text,OdysseyVideoTimecode::Parse(Text,Rate,Seconds));
+            TestEqual(TEXT("Timecode round trip ")+Text,Seconds,Expected,1.e-7);
+        }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyCaptureSelectionTest,"Odyssey.DNA.VideoPerformance.SourceControls",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FOdysseyCaptureSelectionTest::RunTest(const FString&)
+{
+    auto Desktop=MakeShared<FOdysseyVideoPerformance>(),Video=MakeShared<FOdysseyVideoPerformance>();
+    auto DesktopControls=SNew(SOdysseyVideoPerformanceControls).Source(Desktop).InputKind(EOdysseyVideoInput::Display).CanConfigure(true);
+    auto VideoControls=SNew(SOdysseyVideoPerformanceControls).Source(Video).InputKind(EOdysseyVideoInput::File).CanConfigure(true);
+    TFunction<TSharedPtr<SCheckBox>(TSharedRef<SWidget>)> FindCheckBox;
+    FindCheckBox=[&](TSharedRef<SWidget> Widget)->TSharedPtr<SCheckBox>
+    {
+        if(Widget->GetType()==FName(TEXT("SCheckBox")))return StaticCastSharedRef<SCheckBox>(Widget);
+        auto* Children=Widget->GetChildren();for(int32 I=0;I<Children->Num();++I)if(auto Match=FindCheckBox(Children->GetChildAt(I)))return Match;
+        return nullptr;
+    };
+    auto SelectedDisplay=FindCheckBox(DesktopControls);
+    if(!TestTrue(TEXT("Desktop selector exists"),SelectedDisplay.IsValid()))return false;
+    TestTrue(TEXT("Selected display starts enabled"),SelectedDisplay->IsChecked());
+    SelectedDisplay->ToggleCheckedState();TestFalse(TEXT("Selected Display can be unchecked"),SelectedDisplay->IsChecked());
+    TestFalse(TEXT("Unchecked display disables its source"),Desktop->InputEnabled);
+    TestTrue(TEXT("Desktop toggle leaves video independent"),Video->InputEnabled&&Video->Config.Kind==EOdysseyVideoInput::File);
+    SelectedDisplay->ToggleCheckedState();TestTrue(TEXT("Selected Display can be checked again"),SelectedDisplay->IsChecked());
+    TestFalse(TEXT("Toggling does not start capture"),Desktop->Running());return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyVideoFormatsTest,"Odyssey.DNA.VideoPerformance.FormatsAndPreview",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FOdysseyVideoFormatsTest::RunTest(const FString&)
+{
+    if(!TestTrue(TEXT("Bundled or installed video runtime available"),OdysseyVideoCodec::Available()))return false;
+    const FString Directory=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("OdysseyVideoTests"));IFileManager::Get().MakeDirectory(*Directory,true);
+    const FString Base=Directory/FGuid::NewGuid().ToString(EGuidFormats::Digits),AVI=Base+TEXT(".avi");
+    if(!TestTrue(TEXT("Write original video fixture"),FFileHelper::SaveArrayToFile(OdysseyVideoTests::Fixture(),*AVI)))return false;
+    for(const TCHAR* Extension:{TEXT("avi"),TEXT("mp4"),TEXT("mkv"),TEXT("flv")})
+    {
+        const FString File=Base+FString(TEXT("."))+Extension;
+        if(File!=AVI)
+        {
+            const TCHAR* Codec=FCString::Strcmp(Extension,TEXT("mp4"))==0?TEXT("mpeg4"):FCString::Strcmp(Extension,TEXT("mkv"))==0?TEXT("ffv1"):TEXT("flv");
+            int32 Code=-1;FString Out,Err;
+            FPlatformProcess::ExecProcess(*OdysseyVideoCodec::Tool(TEXT("ffmpeg")),*FString::Printf(TEXT("-nostdin -v error -y -i \"%s\" -an -c:v %s -pix_fmt yuv420p \"%s\""),*AVI,Codec,*File),&Code,&Out,&Err);
+            if(!TestEqual(FString(TEXT("Encode original fixture "))+Extension+TEXT(": ")+Err,Code,0))continue;
+        }
+        FOdysseyVideoInputConfig Config;Config.Kind=EOdysseyVideoInput::File;Config.File=File;Config.InSeconds=.1;Config.OutSeconds=.4;
+        Config.Crop=FBox2D(FVector2D(.25,.25),FVector2D(.75,.75));FString Error;FOdysseyVideoInfo Info;
+        TestTrue(FString(TEXT("Probe "))+Extension+Error,FOdysseyVideoInput::Probe(File,Info,Error,[]{return false;}));
+        TestEqual(TEXT("Source frame rate"),Info.Rate.AsDecimal(),10.,1.e-7);
+        int32 Count=0;
+        TestTrue(FString(TEXT("Decode scene "))+Extension,FOdysseyVideoInput::Run(Config,[]{return false;},[&](FOdysseyVideoInputFrame&& Frame)
+        {
+            TestEqual(TEXT("Scene frame timestamp"),Frame.SourceSeconds,.1+Count*.1,1.e-7);++Count;
+            TestEqual(TEXT("Cropped frame"),Frame.Size,FIntPoint(64,64));TestEqual(TEXT("Preview alpha"),Frame.BGRA[3],uint8(255));
+            TestEqual(TEXT("Live Link frame rate retained"),Frame.Rate.AsDecimal(),10.,1.e-7);
+        },Error));
+        TestEqual(FString(TEXT("Three selected frames "))+Extension+TEXT(": ")+Error,Count,3);
+        {
+            FOdysseyVideoPerformance Preview;Preview.Config.Kind=EOdysseyVideoInput::File;Preview.OpenFile(File);
+            auto Wait=[&]{const double Until=FPlatformTime::Seconds()+30;while(Preview.PreviewLoading()&&FPlatformTime::Seconds()<Until){Preview.Tick();FPlatformProcess::Sleep(.01f);}};
+            Wait();TestFalse(TEXT("Preview completed"),Preview.PreviewLoading());TestFalse(TEXT("Preview never starts face capture"),Preview.Running());
+            TestTrue(TEXT("Preview has a texture: ")+Preview.Status,Preview.PreviewBrush.GetResourceObject()!=nullptr);
+            Preview.SeekPreview(.1);Preview.SeekPreview(.3);Wait();TestEqual(TEXT("Latest seek wins"),Preview.Position(),.3,1.e-7);
+            Preview.SeekPreview(.2);Preview.Stop();TestFalse(TEXT("Stop cancels pending preview"),Preview.PreviewLoading());
+        }
+        if(File!=AVI)
+        {
+            // Stop is nonblocking on the game thread; let the cancelled worker release its decoder.
+            const double Until=FPlatformTime::Seconds()+5;bool Removed=false;
+            do{Removed=IFileManager::Get().Delete(*File,true,true,true);if(!Removed)FPlatformProcess::Sleep(.01f);}while(!Removed&&FPlatformTime::Seconds()<Until);
+            TestTrue(TEXT("Cancelled preview releases file ")+File,Removed);
+        }
+    }
+    IFileManager::Get().Delete(*AVI,true,true);return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyVideoDecodeTest,"Odyssey.DNA.VideoPerformance.LocalVideo",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)

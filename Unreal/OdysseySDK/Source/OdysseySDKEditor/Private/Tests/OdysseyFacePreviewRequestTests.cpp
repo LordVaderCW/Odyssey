@@ -2,6 +2,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "OdysseyFacePreviewRequest.h"
+#include "OdysseyFaceFrame.h"
 #include "Misc/Paths.h"
 #include "Misc/FileHelper.h"
 #include "Misc/CommandLine.h"
@@ -10,6 +11,27 @@
 #include "HAL/FileManager.h"
 #include "Framework/Docking/TabManager.h"
 #include "Widgets/Docking/SDockTab.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyLipSyncStreamTest,"Odyssey.LipSync.Streaming",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FOdysseyLipSyncStreamTest::RunTest(const FString&)
+{
+    FOdysseyFaceFrame Frame;Frame.Session=TEXT("desktop");Frame.Active=true;Frame.Seconds=3;
+    TestFalse(TEXT("No received frame is inactive"),OdysseyLipSyncStream::IsActive(Frame,0,10,false));
+    TestTrue(TEXT("Fresh paused desktop connection is active"),OdysseyLipSyncStream::IsActive(Frame,10,10.5,false));
+    TestFalse(TEXT("Saved animation overrides the stream"),OdysseyLipSyncStream::IsActive(Frame,10,10.5,true));
+    TestFalse(TEXT("Stopped sender expires after two seconds"),OdysseyLipSyncStream::IsActive(Frame,10,12.01,false));
+    TestFalse(TEXT("Invalid clock interval is inactive"),OdysseyLipSyncStream::IsActive(Frame,10,9,false));
+    TestFalse(TEXT("Paused heartbeat preserves selected saved animation"),OdysseyLipSyncStream::ShouldResume(Frame,TEXT("desktop"),3));
+    TestTrue(TEXT("Playback advance restores desktop"),OdysseyLipSyncStream::ShouldResume(Frame,TEXT("desktop"),2.9));
+    TestTrue(TEXT("Scrubbing backwards restores desktop"),OdysseyLipSyncStream::ShouldResume(Frame,TEXT("desktop"),4));
+    TestTrue(TEXT("New LipSync session restores desktop at the same time"),OdysseyLipSyncStream::ShouldResume(Frame,TEXT("previous"),3));
+    Frame.LivePreview=true;
+    TestTrue(TEXT("Live slider edit restores desktop"),OdysseyLipSyncStream::ShouldResume(Frame,TEXT("desktop"),3));
+    Frame.Active=false;
+    TestFalse(TEXT("Explicit disconnect is inactive immediately"),OdysseyLipSyncStream::IsActive(Frame,10,10.1,false));
+    TestFalse(TEXT("Disconnected frame cannot override saved animation"),OdysseyLipSyncStream::ShouldResume(Frame,TEXT("previous"),2));
+    return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyPreviewRequestTest,"Odyssey.LipSync.PreviewOpenRequest",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FOdysseyPreviewRequestTest::RunTest(const FString&)
