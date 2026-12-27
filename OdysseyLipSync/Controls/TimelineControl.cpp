@@ -28,7 +28,19 @@ namespace OdysseyLipSync { namespace Controls {
     }
     void TimelineControl::CalculatePeaks(Object^,DoWorkEventArgs^ e){auto audio=safe_cast<Odyssey::Classes::Systems::Dialogue::Audio::PcmAudio^>(e->Argument);e->Result=gcnew array<Object^>{audio,audio->Waveform(Math::Min(16000,Math::Max(1,audio->FrameCount)))};}
     void TimelineControl::PeaksReady(Object^,RunWorkerCompletedEventArgs^ e){if(closing_||IsDisposed){delete peakWorker_;return;}if(e->Error!=nullptr)return;auto result=safe_cast<array<Object^>^>(e->Result);if(result[0]==cachedAudio_){peaks_=safe_cast<array<float>^>(result[1]);session_->CacheWaveform(cachedAudio_,peaks_);dirtyPlot_=true;Invalidate();}else if(cachedAudio_!=nullptr)UI::OdysseyUiDispatcher::StartWorker(peakWorker_,cachedAudio_);}
-    void TimelineControl::RefreshPosition(Object^, EventArgs^) { Invalidate();if(Visible&&IsHandleCreated)Update(); }
+    void TimelineControl::RefreshPosition(Object^, EventArgs^)
+    {
+        if(!Visible||session_->VisualUpdatesSuspended)return;
+        float x=static_cast<float>((session_->Position-offset_)*Width*zoom_/session_->Duration);
+        if(dirtyPlot_||plot_==nullptr||plot_->Size!=ClientSize)Invalidate();
+        else
+        {
+            int left=Math::Max(0,static_cast<int>(Math::Floor(Math::Min(paintedPlayhead_,x)))-3);
+            int right=Math::Min(Width,static_cast<int>(Math::Ceiling(Math::Max(paintedPlayhead_,x)))+4);
+            if(right>left)Invalidate(Rectangle(left,0,right-left,Height));
+        }
+        if(!session_->IsPlaying&&IsHandleCreated)Update();
+    }
     void TimelineControl::OnFontChanged(EventArgs^ e){Control::OnFontChanged(e);dirtyPlot_=true;Invalidate();}
     void TimelineControl::ResetView() { zoom_ = 1; offset_ = 0; dirtyPlot_=true;Invalidate(); }
     void TimelineControl::ZoomBy(double factor){zoom_=Math::Max(1.0,Math::Min(256.0,zoom_*factor));offset_=Math::Max(0.0,Math::Min(session_->Duration-session_->Duration/zoom_,session_->Position-session_->Duration/zoom_*.25));dirtyPlot_=true;Invalidate();}
@@ -101,7 +113,7 @@ namespace OdysseyLipSync { namespace Controls {
         e->Graphics->DrawImageUnscaled(plot_,0,0);double scale=Width*zoom_/session_->Duration;
         if(SelectionEnd>SelectionStart&&Height>PlotTop()){auto brush=gcnew SolidBrush(Color::FromArgb(55,UI::OdysseyThemeManager::Palette->Accent));e->Graphics->FillRectangle(brush,static_cast<float>((SelectionStart-offset_)*scale),static_cast<float>(PlotTop()),static_cast<float>((SelectionEnd-SelectionStart)*scale),static_cast<float>(Height-PlotTop()));delete brush;}
         if(session_->LoopSelection&&session_->LoopEnd>session_->LoopStart){float left=static_cast<float>((session_->LoopStart-offset_)*scale),right=static_cast<float>((session_->LoopEnd-offset_)*scale);e->Graphics->FillRectangle(UI::OdysseyDrawing::Brush(UI::OdysseyThemeManager::Palette->Accent),left,0.0f,right-left,3.0f);}
-        float x=static_cast<float>((session_->Position-offset_)*scale);auto pen=gcnew Pen(UI::OdysseyThemeManager::Palette->Warning,2);e->Graphics->DrawLine(pen,x,0.0f,x,static_cast<float>(Height));delete pen;
+        float x=static_cast<float>((session_->Position-offset_)*scale);paintedPlayhead_=x;auto pen=gcnew Pen(UI::OdysseyThemeManager::Palette->Warning,2);e->Graphics->DrawLine(pen,x,0.0f,x,static_cast<float>(Height));delete pen;
     }
     void TimelineControl::OnMouseDown(MouseEventArgs^ e)
     {

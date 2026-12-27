@@ -4,6 +4,19 @@ using namespace System::IO;
 using namespace Odyssey::Classes::Systems::Dialogue::Animation;
 using namespace Odyssey::Classes::Systems::Dialogue::Serialization;
 namespace OdysseyLipSync { namespace Application {
+    void DocumentSession::NotifyPosition()
+    {
+        TransportPositionChanged(this,EventArgs::Empty);
+        if(visualUpdatesSuspended_)return;
+        PlayheadChanged(this,EventArgs::Empty);PositionChanged(this,EventArgs::Empty);
+    }
+    void DocumentSession::VisualUpdatesSuspended::set(bool value)
+    {
+        if(visualUpdatesSuspended_==value)return;
+        visualUpdatesSuspended_=value;
+        // Catch up once to the current clock, never replay the missed UI frames.
+        if(!value){PlayheadChanged(this,EventArgs::Empty);PositionChanged(this,EventArgs::Empty);}
+    }
     bool DocumentSession::UseDetectedDirections::get(){return Odyssey::Classes::Systems::Dialogue::Expressions::LipSyncDirectionAuthoring::Enabled(Animation);}
     void DocumentSession::UseDetectedDirections::set(bool value){
         if(Animation==nullptr||UseDetectedDirections==value)return;
@@ -109,7 +122,7 @@ namespace OdysseyLipSync { namespace Application {
         audio_=document->Audio;waveformPeaks_=document->Peaks;matches_=document->Matches;player_->SetAudio(audio_==nullptr?nullptr:gcnew Func<array<Byte>^>(audio_,&PcmAudio::ToWave));
         upperFacePreview_=nullptr;layerPreview_=nullptr;undo_->Clear();redo_->Clear();revision_=++nextRevision_;savedRevision_=revision_;
         baseline_=editBaseline_=document->Baseline;previewCache_=document->Preview;previewSource_=Animation;previewRevision_=revision_;
-        Changed(this,EventArgs::Empty);PlayheadChanged(this,EventArgs::Empty);PositionChanged(this,EventArgs::Empty);
+        Changed(this,EventArgs::Empty);NotifyPosition();
     }
     void DocumentSession::Save(String^ path)
     {
@@ -145,7 +158,7 @@ namespace OdysseyLipSync { namespace Application {
         if(Animation==nullptr)throw gcnew InvalidOperationException("No animation selected.");auto state=gcnew CurveEditState();state->LineId=SelectedLine->Id;state->Curves=gcnew Dictionary<int,FacialCurve^>();
         for each(int index in indices){if(index<0||index>=Animation->Curves->Count)throw gcnew ArgumentOutOfRangeException("indices");if(!state->Curves->ContainsKey(index))state->Curves->Add(index,FacialAnimationGenerator::Copy(Animation->Curves[index]));}return state;
     }
-    void DocumentSession::NotifyCurves(){previewCache_=nullptr;editBaseline_=nullptr;CurvesChanged(this,EventArgs::Empty);PlayheadChanged(this,EventArgs::Empty);PositionChanged(this,EventArgs::Empty);}
+    void DocumentSession::NotifyCurves(){previewCache_=nullptr;editBaseline_=nullptr;CurvesChanged(this,EventArgs::Empty);NotifyPosition();}
     void DocumentSession::CancelCurveEdit(CurveEditState^ state)
     {
         if(state==nullptr||SelectedLine==nullptr||SelectedLine->Id!=state->LineId)return;
@@ -253,7 +266,7 @@ namespace OdysseyLipSync { namespace Application {
         if (Double::IsNaN(seconds) || Double::IsInfinity(seconds)) throw gcnew ArgumentOutOfRangeException("seconds");
         position_ = Math::Max(0.0, Math::Min(Duration, seconds)); startPosition_ = position_; clock_->Restart();
         player_->Seek(position_);
-        PlayheadChanged(this,EventArgs::Empty);PositionChanged(this, EventArgs::Empty);
+        NotifyPosition();
     }
     void DocumentSession::PlaybackRate::set(double value){if(Double::IsNaN(value)||value<.25||value>2)throw gcnew ArgumentOutOfRangeException("value");player_->SetRate(value);startPosition_=position_;clock_->Restart();playbackRate_=value;}
     void DocumentSession::SeekDialogue(bool next){if(matches_==nullptr||matches_->Matches->Count==0){Seek(next?Duration:0);return;}double target=next?Duration:0;for each(auto match in matches_->Matches){if(next&&match->Start>position_+.001)target=Math::Min(target,match->Start);if(!next&&match->Start<position_-.001)target=Math::Max(target,match->Start);}Seek(target);}
@@ -262,16 +275,16 @@ namespace OdysseyLipSync { namespace Application {
         if(playing_)return;
         if(position_ >= (audio_==nullptr?Duration:audio_->Duration))Seek(0);
         player_->SetPlaying(true);startPosition_=position_;clock_->Restart();playing_=true;
-        PlayheadChanged(this,EventArgs::Empty);PositionChanged(this,EventArgs::Empty);
+        NotifyPosition();
     }
     void DocumentSession::Pause()
     {
         if(!playing_)return;
         player_->SetPlaying(false);clock_->Stop();playing_=false;
-        PlayheadChanged(this,EventArgs::Empty);PositionChanged(this,EventArgs::Empty);
+        NotifyPosition();
     }
     void DocumentSession::PlayPause() { if(playing_)Pause();else Play(); }
-    void DocumentSession::Stop() { playing_=false;clock_->Stop();player_->Stop();position_=startPosition_=0;PlayheadChanged(this,EventArgs::Empty);PositionChanged(this,EventArgs::Empty); }
+    void DocumentSession::Stop() { playing_=false;clock_->Stop();player_->Stop();position_=startPosition_=0;NotifyPosition(); }
     void DocumentSession::Tick()
     {
         String^ error=player_->TakeError();if(error!=nullptr){Pause();throw gcnew InvalidOperationException(error);}
@@ -279,7 +292,7 @@ namespace OdysseyLipSync { namespace Application {
         position_=audio_==nullptr?startPosition_+clock_->Elapsed.TotalSeconds*playbackRate_:player_->Position;
         if(LoopPlayback&&LoopSelection&&LoopEnd>LoopStart&&position_>=LoopEnd){Seek(LoopStart);return;}
         if((audio_!=nullptr&&player_->Ended)||position_>=(audio_==nullptr?Duration:audio_->Duration)){if(LoopPlayback){Seek(LoopSelection&&LoopEnd>LoopStart?LoopStart:0);player_->SetPlaying(true);}else Stop();return;}
-        PlayheadChanged(this,EventArgs::Empty);PositionChanged(this,EventArgs::Empty);
+        NotifyPosition();
     }
     void DocumentSession::AddMarker()
     {

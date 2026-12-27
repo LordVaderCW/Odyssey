@@ -1,4 +1,4 @@
-﻿#include "../UI/OdysseyUI.h"
+#include "../UI/OdysseyUI.h"
 #include "AnimationGraphControl.h"
 using namespace System::ComponentModel;
 namespace OdysseyLipSync { namespace Controls {
@@ -69,7 +69,17 @@ namespace OdysseyLipSync { namespace Controls {
 
     void AnimationGraphControl::RefreshPosition(Object^,EventArgs^)
     {
-        if(follow_->Checked&&!dragging_&&!boxing_&&!scrubbing_&&!panning_){double span=session_->Duration/zoom_;if(session_->Position<offset_||session_->Position>offset_+span*.9){double next=Math::Max(0.0,Math::Min(session_->Duration-span,session_->Position-span*.15));if(next!=offset_){offset_=next;Redraw();}}}Invalidate();if(Visible&&IsHandleCreated)Update();
+        if(!Visible||session_->VisualUpdatesSuspended)return;
+        if(follow_->Checked&&!dragging_&&!boxing_&&!scrubbing_&&!panning_){double span=session_->Duration/zoom_;if(session_->Position<offset_||session_->Position>offset_+span*.9){double next=Math::Max(0.0,Math::Min(session_->Duration-span,session_->Position-span*.15));if(next!=offset_){offset_=next;Redraw();}}}
+        float x=static_cast<float>((195+(session_->Position-offset_)*PlotWidth()*zoom_/session_->Duration)*DeviceDpi/96.0);
+        if(dirtyPlot_||plot_==nullptr||plot_->Size!=ClientSize)Invalidate();
+        else
+        {
+            int left=Math::Max(0,static_cast<int>(Math::Floor(Math::Min(paintedPlayhead_,x)))-3);
+            int right=Math::Min(Width,static_cast<int>(Math::Ceiling(Math::Max(paintedPlayhead_,x)))+4);
+            if(right>left)Invalidate(Rectangle(left,0,right-left,Height));
+        }
+        if(!session_->IsPlaying&&IsHandleCreated)Update();
     }
     FacialCurve^ AnimationGraphControl::CurrentCurve(){return session_->Animation!=nullptr&&curve_>=0&&curve_<session_->Animation->Curves->Count?session_->Animation->Curves[curve_]:nullptr;}
     double AnimationGraphControl::TimeAt(int x){double t=Math::Max(0.0,Math::Min(session_->Duration,offset_+(x-195)*session_->Duration/(PlotWidth()*zoom_)));return timeSnap_->Checked?Math::Round(t*10)/10:snap_->Checked?Math::Round(t*session_->Project->FramesPerSecond)/session_->Project->FramesPerSecond:t;}
@@ -125,7 +135,7 @@ namespace OdysseyLipSync { namespace Controls {
         if(plot_==nullptr||plot_->Size!=ClientSize){delete plot_;plot_=gcnew Bitmap(Width,Height);Redraw();}
         if(dope_->Checked&&plottedTop_!=channels_->TopIndex){plottedTop_=channels_->TopIndex;dirtyPlot_=true;}
         if(dirtyPlot_){auto g=Graphics::FromImage(plot_);try{g->ScaleTransform(DeviceDpi/96.0f,DeviceDpi/96.0f);DrawPlot(g);dirtyPlot_=false;}finally{delete g;}}
-        e->Graphics->DrawImageUnscaled(plot_,0,0);auto transform=e->Graphics->Save();e->Graphics->ScaleTransform(DeviceDpi/96.0f,DeviceDpi/96.0f);float x=static_cast<float>(195+(session_->Position-offset_)*PlotWidth()*zoom_/session_->Duration);if(x>=195&&x<CanvasWidth())e->Graphics->DrawLine(UI::OdysseyDrawing::Pen(UI::OdysseyThemeManager::Palette->Warning),x,static_cast<float>(PlotTop()),x,static_cast<float>(CanvasHeight()));
+        e->Graphics->DrawImageUnscaled(plot_,0,0);auto transform=e->Graphics->Save();e->Graphics->ScaleTransform(DeviceDpi/96.0f,DeviceDpi/96.0f);float x=static_cast<float>(195+(session_->Position-offset_)*PlotWidth()*zoom_/session_->Duration);paintedPlayhead_=x*DeviceDpi/96.0f;if(x>=195&&x<CanvasWidth())e->Graphics->DrawLine(UI::OdysseyDrawing::Pen(UI::OdysseyThemeManager::Palette->Warning),x,static_cast<float>(PlotTop()),x,static_cast<float>(CanvasHeight()));
         if(boxing_){auto brush=gcnew SolidBrush(Color::FromArgb(40,UI::OdysseyThemeManager::Palette->Accent));e->Graphics->FillRectangle(brush,box_);delete brush;e->Graphics->DrawRectangle(UI::OdysseyDrawing::Pen(UI::OdysseyThemeManager::Palette->Accent),box_);}e->Graphics->Restore(transform);
     }
     void AnimationGraphControl::OnMouseDown(MouseEventArgs^ e)

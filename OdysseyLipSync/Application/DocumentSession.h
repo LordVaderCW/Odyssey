@@ -101,6 +101,9 @@ namespace OdysseyLipSync { namespace Application {
         void CommitCurveEdit(CurveEditState^ before);
         void CancelCurveEdit(CurveEditState^ before);
         event EventHandler^ PositionChanged;
+        // Transport listeners continue at playback cadence while desktop visuals are held.
+        event EventHandler^ TransportPositionChanged;
+        property bool VisualUpdatesSuspended {bool get(){return visualUpdatesSuspended_;} void set(bool value);}
         event EventHandler^ PreviewChanged;
         event EventHandler^ PlayheadChanged;
         void NewProject();
@@ -171,7 +174,8 @@ namespace OdysseyLipSync { namespace Application {
         ResponsiveAudioTransport^ player_;
         System::Diagnostics::Stopwatch^ clock_;
         double position_, startPosition_,playbackRate_;
-        bool playing_;
+        bool playing_,visualUpdatesSuspended_;
+        void NotifyPosition();
         bool showSubtitles_;long long subtitleRevision_;
         Dictionary<String^, double>^ upperFacePreview_;
         Dictionary<String^,double>^ layerPreview_;

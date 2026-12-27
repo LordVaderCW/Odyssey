@@ -68,9 +68,9 @@ namespace OdysseyLipSync { namespace Unreal {
         session_=session;Settings=settings;bridge_=gcnew FacePreviewBridge();worker_=gcnew BackgroundWorker();
         worker_->DoWork+=gcnew DoWorkEventHandler(this,&PreviewController::Launch);
         worker_->RunWorkerCompleted+=gcnew RunWorkerCompletedEventHandler(this,&PreviewController::Launched);
-        session_->PositionChanged+=gcnew EventHandler(this,&PreviewController::PositionChanged);session_->PreviewChanged+=gcnew EventHandler(this,&PreviewController::PositionChanged);
+        session_->TransportPositionChanged+=gcnew EventHandler(this,&PreviewController::PositionChanged);session_->PreviewChanged+=gcnew EventHandler(this,&PreviewController::PositionChanged);
     }
-    PreviewController::~PreviewController() {disposed_=true;session_->PositionChanged-=gcnew EventHandler(this,&PreviewController::PositionChanged);session_->PreviewChanged-=gcnew EventHandler(this,&PreviewController::PositionChanged);delete bridge_;delete process_;if(!worker_->IsBusy)delete worker_;}
+    PreviewController::~PreviewController() {disposed_=true;session_->TransportPositionChanged-=gcnew EventHandler(this,&PreviewController::PositionChanged);session_->PreviewChanged-=gcnew EventHandler(this,&PreviewController::PositionChanged);delete bridge_;delete process_;if(!worker_->IsBusy)delete worker_;}
     void PreviewController::PositionChanged(Object^,EventArgs^) {lastUpdateTick_=0;Update();}
     void PreviewController::LaunchPreview()
     {

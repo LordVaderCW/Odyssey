@@ -17,17 +17,46 @@ namespace OdysseyLipSync { namespace Controls {
         session_->Changed+=gcnew EventHandler(this,&FacialPreviewControl::RefreshView); session_->PositionChanged+=gcnew EventHandler(this,&FacialPreviewControl::RefreshView);session_->PreviewChanged+=gcnew EventHandler(this,&FacialPreviewControl::RefreshView);
     }
     FacialPreviewControl::~FacialPreviewControl()
-    { disposed_=true;pending_=nullptr;feedback_=nullptr;controls_=nullptr;if(!worker_->IsBusy)delete worker_;session_->Changed-=gcnew EventHandler(this,&FacialPreviewControl::RefreshView); session_->PositionChanged-=gcnew EventHandler(this,&FacialPreviewControl::RefreshView);session_->PreviewChanged-=gcnew EventHandler(this,&FacialPreviewControl::RefreshView); delete boneTip_;delete guide_; }
-    void FacialPreviewControl::RefreshView(Object^,EventArgs^) {if(disposed_)return;pending_=session_->CapturePreview();if(!worker_->IsBusy){auto next=pending_;pending_=nullptr;OdysseyLipSync::UI::OdysseyUiDispatcher::StartWorker(worker_,next);}Invalidate();}
+    { disposed_=true;pending_=nullptr;feedback_=nullptr;controls_=nullptr;if(!worker_->IsBusy)delete worker_;session_->Changed-=gcnew EventHandler(this,&FacialPreviewControl::RefreshView); session_->PositionChanged-=gcnew EventHandler(this,&FacialPreviewControl::RefreshView);session_->PreviewChanged-=gcnew EventHandler(this,&FacialPreviewControl::RefreshView); delete boneTip_;delete guide_;delete background_; }
+    void FacialPreviewControl::RefreshView(Object^,EventArgs^) {if(disposed_)return;if(!Visible||session_->VisualUpdatesSuspended){pending_=nullptr;return;}pending_=session_->CapturePreview();if(!worker_->IsBusy){auto next=pending_;pending_=nullptr;OdysseyLipSync::UI::OdysseyUiDispatcher::StartWorker(worker_,next);}}
     void FacialPreviewControl::Sample(Object^,DoWorkEventArgs^ e){auto sample=safe_cast<Application::PreviewSample^>(e->Argument);e->Result=gcnew array<Object^>{sample->Animation,sample->Evaluate()};}
-    void FacialPreviewControl::Sampled(Object^,RunWorkerCompletedEventArgs^ e){if(!disposed_&&IsHandleCreated&&InvokeRequired){BeginInvoke(gcnew RunWorkerCompletedEventHandler(this,&FacialPreviewControl::Sampled),gcnew array<Object^>{nullptr,e});return;}if(disposed_){delete worker_;return;}if(e->Error==nullptr){auto result=safe_cast<array<Object^>^>(e->Result);if(result[0]==session_->CapturePreview()->Animation)controls_=safe_cast<Dictionary<String^,double>^>(result[1]);}if(pending_!=nullptr){auto next=pending_;pending_=nullptr;OdysseyLipSync::UI::OdysseyUiDispatcher::StartWorker(worker_,next);}Invalidate();}
+    void FacialPreviewControl::Sampled(Object^,RunWorkerCompletedEventArgs^ e){if(!disposed_&&IsHandleCreated&&InvokeRequired){BeginInvoke(gcnew RunWorkerCompletedEventHandler(this,&FacialPreviewControl::Sampled),gcnew array<Object^>{nullptr,e});return;}if(disposed_){delete worker_;return;}if(e->Error==nullptr){auto result=safe_cast<array<Object^>^>(e->Result);if(result[0]==session_->CapturePreview()->Animation)controls_=safe_cast<Dictionary<String^,double>^>(result[1]);}if(!Visible||session_->VisualUpdatesSuspended){pending_=nullptr;return;}if(pending_!=nullptr){auto next=pending_;pending_=nullptr;OdysseyLipSync::UI::OdysseyUiDispatcher::StartWorker(worker_,next);}Invalidate();}
+    void FacialPreviewControl::OnVisibleChanged(EventArgs^ e)
+    {Control::OnVisibleChanged(e);if(session_!=nullptr&&worker_!=nullptr)RefreshView(this,e);}
+    void FacialPreviewControl::DrawBackground(Graphics^ target,float size,float x,float y)
+    {
+        if(background_==nullptr||background_->Size!=ClientSize||backgroundZoom_!=zoom_||
+            backgroundTheme_!=UI::OdysseyThemeManager::Revision||backgroundTopology_!=ShowTopology||backgroundFont_!=Font)
+        {
+            delete background_;background_=nullptr;
+            auto next=gcnew Bitmap(Width,Height,Imaging::PixelFormat::Format32bppPArgb);
+            auto g=Graphics::FromImage(next);
+            try
+            {
+                g->Clear(UI::OdysseyThemeManager::Palette->Viewport);
+                g->SmoothingMode=Drawing2D::SmoothingMode::AntiAlias;
+                g->DrawString("FDS schematic • no DNA geometry",Font,UI::OdysseyDrawing::Brush(UI::OdysseyThemeManager::Palette->ViewportText),4.0f,3.0f);
+                if(ShowTopology)
+                {
+                    auto state=g->Save();auto wire=gcnew Pen(Color::FromArgb(85,UI::OdysseyThemeManager::Palette->ViewportText),1.0f/size);
+                    try{g->TranslateTransform(x,y);g->ScaleTransform(size,size);g->DrawPath(wire,guide_);}
+                    finally{g->Restore(state);delete wire;}
+                    auto edge=gcnew Pen(UI::OdysseyThemeManager::Palette->ViewportText,2);
+                    try{g->DrawEllipse(edge,x-size*.35f,y-size*.46f,size*.7f,size*.9f);}finally{delete edge;}
+                }
+                background_=next;next=nullptr;backgroundZoom_=zoom_;backgroundTheme_=UI::OdysseyThemeManager::Revision;backgroundTopology_=ShowTopology;backgroundFont_=Font;
+            }
+            finally{delete g;delete next;}
+        }
+        target->DrawImageUnscaled(background_,0,0);
+    }
     void FacialPreviewControl::SetFeedback(Unreal::FaceFeedback^ frame)
     {
         // Expiration also needs one repaint so a disconnected stream returns to
         // the authored pose. Unchanged or absent feedback needs no repaint.
         if(frame!=nullptr&&(DateTime::UtcNow-frame->Received).TotalSeconds>=1)frame=nullptr;
         if(Object::ReferenceEquals(feedback_,frame))return;
-        feedback_=frame;Invalidate();
+        feedback_=frame;if(Visible&&!session_->VisualUpdatesSuspended)Invalidate();
     }
     void FacialPreviewControl::OnMouseMove(MouseEventArgs^ e)
     {
@@ -38,7 +67,7 @@ namespace OdysseyLipSync { namespace Controls {
     void FacialPreviewControl::OnMouseWheel(MouseEventArgs^ e){Control::OnMouseWheel(e);zoom_=Math::Max(.5,Math::Min(3.0,zoom_*(e->Delta>0?1.1:.9)));Invalidate();}
     void FacialPreviewControl::OnPaint(PaintEventArgs^ e)
     {
-        Control::OnPaint(e);e->Graphics->Clear(UI::OdysseyThemeManager::Palette->Viewport);
+        Control::OnPaint(e);if(Width<=0||Height<=0)return;
         bool returned=feedback_!=nullptr&&(DateTime::UtcNow-feedback_->Received).TotalSeconds<1;auto controls=returned?feedback_->Curves:controls_;
         auto pose=OdysseyLipSync::Rendering::MetaHumanSchematicPose::Sample(controls);
         float size=static_cast<float>(zoom_*Math::Max(20.0,Math::Min((Width-16)/.7,(Height-44)/.9))), x=Width/2.0f, y=22+size*.46f;
@@ -47,8 +76,8 @@ namespace OdysseyLipSync { namespace Controls {
         try
         {
             auto g=e->Graphics; g->SmoothingMode=Drawing2D::SmoothingMode::AntiAlias;
-            g->DrawString("FDS schematic • no DNA geometry",Font,UI::OdysseyDrawing::Brush(UI::OdysseyThemeManager::Palette->ViewportText),4.0f,3.0f);
-            if(ShowTopology){auto state=g->Save();auto wire=gcnew Pen(Color::FromArgb(85,UI::OdysseyThemeManager::Palette->ViewportText),1.0f/size);try{g->TranslateTransform(x,y);g->ScaleTransform(size,size);g->DrawPath(wire,guide_);}finally{g->Restore(state);delete wire;}g->DrawEllipse(face,x-size*.35f,y-size*.46f,size*.7f,size*.9f);}
+            DrawBackground(g,size,x,y);
+
             for each(String^ side in gcnew array<String^>{"L","R"})
             {
                 String^ p="FACIAL_"+side+"_"; auto eye=gcnew Drawing2D::GraphicsPath();

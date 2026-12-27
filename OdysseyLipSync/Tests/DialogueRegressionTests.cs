@@ -246,6 +246,17 @@ internal static class DialogueRegressionTests
             var worker=(System.ComponentModel.BackgroundWorker)Field(bridge,"worker_");var clock=System.Diagnostics.Stopwatch.StartNew();while(worker.IsBusy&&clock.ElapsedMilliseconds<3000){System.Windows.Forms.Application.DoEvents();Thread.Sleep(2);}System.Windows.Forms.Application.DoEvents();
             Check(!worker.IsBusy&&Field(bridge,"pending_")==null,"latest slider is sent without another timer tick");
             var packet=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<Dictionary<string,object>>(File.ReadAllText(bridge.FramePath));Check((bool)packet["LivePreview"]&&!packet.ContainsKey("Transition"),"direct slider packet bypasses speech sampling");var curves=(Dictionary<string,object>)packet["Curves"];Near(Convert.ToDouble(curves["CTRL_expressions_jawOpen"]),1,1e-8,"final rapid slider value reaches stream");
+            session.LayerPreview=null;session.Play();session.VisualUpdatesSuspended=true;
+            int visuals=0;session.PlayheadChanged+=delegate{visuals++;};
+            long before=(long)Field(bridge,"sequence_");Thread.Sleep(25);session.Tick();
+            Check((long)Field(bridge,"sequence_")==before+1&&visuals==0,"held visuals still send playback frames through the real preview controller");
+            double seconds=session.Position;clock.Restart();
+            while(worker.IsBusy&&clock.ElapsedMilliseconds<3000){System.Windows.Forms.Application.DoEvents();Thread.Sleep(2);}
+            Check(!worker.IsBusy,"held playback packet reaches the stream writer");
+            packet=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<Dictionary<string,object>>(File.ReadAllText(bridge.FramePath));
+            Near(Convert.ToDouble(packet["Seconds"]),seconds,1e-8,"Unreal packet retains the current playback time while dragging");
+            session.Pause();Check(visuals==0,"pausing while held does not redraw the desktop");
+            session.VisualUpdatesSuspended=false;Check(visuals==1,"held transport catches up once when resumed");
         }
     }
     private static void BuildOutputPaths(string temporary)
@@ -293,6 +304,20 @@ internal static class DialogueRegressionTests
             var settle=System.Diagnostics.Stopwatch.StartNew();
             while(settle.ElapsedMilliseconds<500){System.Windows.Forms.Application.DoEvents();Thread.Sleep(5);}
             frame();System.Windows.Forms.Application.DoEvents();
+            using(var bitmap=new System.Drawing.Bitmap(face.Width,face.Height))
+            {
+                face.DrawToBitmap(bitmap,new System.Drawing.Rectangle(0,0,face.Width,face.Height));
+                object background=Field(face,"background_");
+                face.DrawToBitmap(bitmap,new System.Drawing.Rectangle(0,0,face.Width,face.Height));
+                Check(background!=null&&object.ReferenceEquals(background,Field(face,"background_")),"static face guide reuses its RAM bitmap between frames");
+                face.ShowTopology=!face.ShowTopology;face.DrawToBitmap(bitmap,new System.Drawing.Rectangle(0,0,face.Width,face.Height));
+                Check(!object.ReferenceEquals(background,Field(face,"background_")),"topology changes rebuild the cached guide");
+                face.ShowTopology=!face.ShowTopology;
+            }
+            var hidden=(OdysseyLipSync.Controls.FacialPreviewControl)Field(form,"preview_");
+            session.Seek(0);
+            Check(!hidden.Visible&&!((System.ComponentModel.BackgroundWorker)Field(hidden,"worker_")).IsBusy&&Field(hidden,"pending_")==null,"hidden facial panes do not evaluate playback poses");
+            settle.Restart();while(settle.ElapsedMilliseconds<100){System.Windows.Forms.Application.DoEvents();Thread.Sleep(5);}
             int invalidations=0;face.Invalidated+=delegate{invalidations++;};
             for(int i=0;i<120;i++)frame();
             Check(invalidations==0,"idle timer frames do not invalidate an unchanged face preview");
@@ -316,16 +341,25 @@ internal static class DialogueRegressionTests
             finally{end.Invoke(form,new object[]{EventArgs.Empty});}
             Check(layouts==0,"moving without resizing does not relayout the workspace on release");
             session.Play();frame();Check(timer.Interval==16,"playback resumes the 60 FPS timer immediately");
+            int visualFrames=0,transportFrames=0;
+            session.PlayheadChanged+=delegate{visualFrames++;};
+            session.TransportPositionChanged+=delegate{transportFrames++;};
             begin.Invoke(form,new object[]{EventArgs.Empty});
             try
             {
                 double position=session.Position;Thread.Sleep(30);frame();
                 Check(session.IsPlaying&&session.Position>position,"playback clock advances during title-bar dragging");
+                for(int i=0;i<60;i++)frame();
+                Console.WriteLine("Playback drag: "+visualFrames+" visual updates for 61 transport ticks");
+                Check(visualFrames==0,"playback title-bar drag suppresses visual frame notifications");
+                Check(transportFrames==61,"every drag playback tick still reaches transport listeners");
                 form.Width+=40;
                 Check(IsWindowVisible(form.Handle),"actual resizing preserves native top-level visibility");
                 Check(type.GetField("resizeBatch_",flags).GetValue(form)!=null,"actual size changes still batch child layout");
             }
-            finally{end.Invoke(form,new object[]{EventArgs.Empty});session.Pause();}
+            finally{end.Invoke(form,new object[]{EventArgs.Empty});}
+            Check(visualFrames==1,"release catches visuals up once without replaying missed frames");
+            session.Pause();
             frame();Check(timer.Interval==100,"pausing returns to the idle timer");
             var preview=type.GetField("unrealPreview_",flags).GetValue(form);
             var active=preview.GetType().GetField("active_",flags);
@@ -1071,7 +1105,11 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
         using(var host=new System.Windows.Forms.Form())using(var view=new OdysseyLipSync.Controls.UnrealFeedbackControl()){
             host.ShowInTaskbar=false;host.StartPosition=System.Windows.Forms.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.Size=new System.Drawing.Size(900,500);host.Controls.Add(view);host.Show();
             var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
-            view.UpdateFeedback(frame);view.GetType().GetMethod("Record",flags).Invoke(view,new object[]{null,EventArgs.Empty});view.UpdateFeedback(next);view.GetType().GetMethod("Stop",flags).Invoke(view,new object[]{null,EventArgs.Empty});
+            view.UpdateFeedback(frame);view.GetType().GetMethod("Record",flags).Invoke(view,new object[]{null,EventArgs.Empty});
+            var trace=(OdysseyLipSync.Controls.FeedbackTraceControl)Field(view,"trace_");int paints=0;trace.Invalidated+=delegate{paints++;};
+            view.UpdateFeedback(next,false);Check(paints==0,"held feedback records without invalidating the trace");
+            view.UpdateFeedback(next,true);Check(paints==1,"resuming feedback refreshes the latest trace once");
+            view.GetType().GetMethod("Stop",flags).Invoke(view,new object[]{null,EventArgs.Empty});
             var take=(OdysseyLipSync.Application.DocumentSession)view.GetType().GetField("take_",flags).GetValue(view);Check(take.Animation!=null&&take.Animation.Curves.Count==2,"record and stop attach a separate editable take to the actual graph");
             var settle=System.Diagnostics.Stopwatch.StartNew();while(settle.ElapsedMilliseconds<300){System.Windows.Forms.Application.DoEvents();Thread.Sleep(5);}
             using(var shot=new System.Drawing.Bitmap(host.Width,host.Height)){host.DrawToBitmap(shot,new System.Drawing.Rectangle(0,0,shot.Width,shot.Height));shot.Save(Path.Combine(directory,"unreal-return-captured.png"));}

@@ -19,6 +19,7 @@ namespace OdysseyLipSync { namespace Controls {
 
     protected:
         virtual void OnPaint(PaintEventArgs^ e) override;
+        virtual void OnVisibleChanged(EventArgs^ e) override;
         virtual void OnMouseMove(MouseEventArgs^ e) override;
         virtual void OnMouseWheel(MouseEventArgs^ e) override;
     private:
@@ -31,6 +32,12 @@ namespace OdysseyLipSync { namespace Controls {
         void Sample(Object^,System::ComponentModel::DoWorkEventArgs^);
         void Sampled(Object^,System::ComponentModel::RunWorkerCompletedEventArgs^);
         Drawing2D::GraphicsPath^ guide_;
+        Bitmap^ background_;
+        double backgroundZoom_;
+        int backgroundTheme_;
+        bool backgroundTopology_;
+        Drawing::Font^ backgroundFont_;
+        void DrawBackground(Graphics^ target,float size,float x,float y);
         void RefreshView(Object^ sender, EventArgs^ e);
         System::Collections::Generic::Dictionary<String^, PointF>^ screenBones_;
         ToolTip^ boneTip_;

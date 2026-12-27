@@ -87,14 +87,24 @@ namespace OdysseyLipSync { namespace Forms {
     }
     void MainForm::OnResizeBegin(EventArgs^ e)
     {
-        // Windows raises ResizeBegin for title-bar moves too. Wait for an actual
-        // size change before suspending layout or touching child redraw state.
-        interactiveMoveSize_=true;
+        // Hold visual work for both title-bar moves and resizing. Only batch
+        // child-window redraw after an actual size change; keep DWM visibility.
+        if(!interactiveMoveSize_&&!disposing_){interactiveMoveSize_=true;SuspendLayout();session_->VisualUpdatesSuspended=true;}
         Form::OnResizeBegin(e);
     }
     void MainForm::OnResizeEnd(EventArgs^ e)
     {
-        try {Form::OnResizeEnd(e);}finally {interactiveMoveSize_=false;delete resizeBatch_;resizeBatch_=nullptr;}
+        try {Form::OnResizeEnd(e);}
+        finally
+        {
+            if(interactiveMoveSize_)
+            {
+                interactiveMoveSize_=false;
+                ResumeLayout(false);
+                delete resizeBatch_;resizeBatch_=nullptr;
+                if(!disposing_){session_->VisualUpdatesSuspended=false;production_->UpdateFeedback(unrealPreview_->Feedback);UpdateTimerInterval();RefreshStatus();}
+            }
+        }
     }
     void MainForm::OnResize(EventArgs^ e)
     {
@@ -763,10 +773,18 @@ namespace OdysseyLipSync { namespace Forms {
         try { session_->CommitProperties(propertySnapshot_);propertySnapshot_=session_->Snapshot(); } catch (Exception^ error) { Report(error); }
     }
     void MainForm::Tick(Object^, EventArgs^)
-    {if(disposing_)return;commands_->Refresh();UpdateTimerInterval();
+    {if(disposing_)return;UpdateTimerInterval();
         try
         {
             session_->Tick();
+            unrealPreview_->Update();
+            if(interactiveMoveSize_)
+            {
+                // Keep recording returned animation while the desktop visuals rest.
+                production_->UpdateFeedback(unrealPreview_->Feedback);
+                return;
+            }
+            commands_->Refresh();
             if(!progress_->Visible)progress_->Visible=true;
             if(!worker_->IsBusy)
             {
@@ -775,7 +793,6 @@ namespace OdysseyLipSync { namespace Forms {
                 if(progress_->Style!=style)progress_->Style=style;
                 if(!processing&&progress_->Value!=0)progress_->Value=0;
             }
-            unrealPreview_->Update();
             auto returned=unrealPreview_->Feedback;if(returned!=nullptr){if(returned->HasSubtitleState)session_->AcceptSubtitleState(returned->ShowSubtitles,returned->SubtitleRevision);if(!String::IsNullOrEmpty(returned->PluginVersion))pluginVersion_=returned->PluginVersion;}
             production_->UpdateFeedback(returned);production_->RefreshTransport(worker_->IsBusy,job_);
             if(unrealPreview_->Active && !worker_->IsBusy && !production_->HasBackgroundWork && lastPreviewStatus_!=unrealPreview_->PreviewStatus)

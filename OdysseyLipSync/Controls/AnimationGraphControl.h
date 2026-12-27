@@ -27,6 +27,7 @@ namespace OdysseyLipSync { namespace Controls {
     private:
         Application::DocumentSession^ session_;
         int curve_,key_,handle_;
+        float paintedPlayhead_;
         bool compact_,master_;
         ToolStrip^ mainBar_;ToolStrip^ valuesBar_;Label^ trackHeading_;
         int PlotTop(){return 70;}

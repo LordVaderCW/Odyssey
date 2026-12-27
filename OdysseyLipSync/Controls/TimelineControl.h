@@ -34,6 +34,7 @@ namespace OdysseyLipSync { namespace Controls {
 
         bool scrubbing_,selecting_,dirtyPlot_;
         Bitmap^ plot_;
+        float paintedPlayhead_;
         int themeRevision_;
         void DrawPlot(Graphics^ g);
         int PlotTop(){return Compact?Font->Height+1:2*Font->Height+12;}

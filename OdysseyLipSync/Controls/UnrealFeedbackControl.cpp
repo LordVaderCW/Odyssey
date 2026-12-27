@@ -5,7 +5,7 @@ using namespace System::Collections::Generic;
 using namespace Odyssey::Classes::Systems::Dialogue::Serialization;
 namespace OdysseyLipSync { namespace Controls {
     FeedbackTraceControl::FeedbackTraceControl(){Dock=DockStyle::Fill;frames_=gcnew List<Unreal::FaceFeedback^>();SetStyle(ControlStyles::UserPaint|ControlStyles::OptimizedDoubleBuffer|ControlStyles::AllPaintingInWmPaint|ControlStyles::ResizeRedraw,true);}
-    void FeedbackTraceControl::Append(Unreal::FaceFeedback^ frame){if(frames_->Count>0&&frames_[0]->Stream!=frame->Stream)frames_->Clear();frames_->Add(frame);while(frames_->Count>180||frame->EngineSeconds-frames_[0]->EngineSeconds>5)frames_->RemoveAt(0);Invalidate();}
+    void FeedbackTraceControl::Append(Unreal::FaceFeedback^ frame,bool repaint){if(frames_->Count>0&&frames_[0]->Stream!=frame->Stream)frames_->Clear();frames_->Add(frame);while(frames_->Count>180||frame->EngineSeconds-frames_[0]->EngineSeconds>5)frames_->RemoveAt(0);if(repaint&&Visible)Invalidate();}
     void FeedbackTraceControl::OnPaint(PaintEventArgs^ e)
     {
         auto p=OdysseyThemeManager::Palette;auto g=e->Graphics;g->Clear(p->Panel);g->SmoothingMode=Drawing2D::SmoothingMode::AntiAlias;
@@ -27,14 +27,23 @@ namespace OdysseyLipSync { namespace Controls {
         writer_=gcnew BackgroundWorker();writer_->DoWork+=gcnew DoWorkEventHandler(this,&UnrealFeedbackControl::Write);writer_->RunWorkerCompleted+=gcnew RunWorkerCompletedEventHandler(this,&UnrealFeedbackControl::Written);
     }
     UnrealFeedbackControl::~UnrealFeedbackControl(){closing_=true;delete graph_;delete take_;if(!writer_->IsBusy)delete writer_;}
-    void UnrealFeedbackControl::UpdateFeedback(Unreal::FaceFeedback^ frame)
+    void UnrealFeedbackControl::UpdateFeedback(Unreal::FaceFeedback^ frame,bool render)
     {
-        if(closing_)return;bool fresh=frame!=nullptr&&(DateTime::UtcNow-frame->Received).TotalSeconds<1;record_->Enabled=fresh&&!capture_->Recording&&!writer_->IsBusy;stop_->Enabled=capture_->Recording;
+        if(closing_)return;bool fresh=frame!=nullptr&&(DateTime::UtcNow-frame->Received).TotalSeconds<1;
+        if(render){record_->Enabled=fresh&&!capture_->Recording&&!writer_->IsBusy;stop_->Enabled=capture_->Recording;}
+        else deferredVisuals_=true;
         if(!fresh){if(capture_->Recording){Stop(nullptr,EventArgs::Empty);status_->Text="Return stream disconnected; the partial take is preserved.";}return;}
-        if(latest_!=nullptr&&latest_->Stream==frame->Stream&&latest_->Sequence==frame->Sequence)return;
-        if(latest_!=nullptr&&(latest_->Stream!=frame->Stream||latest_->Character!=frame->Character)){values_->Rows->Clear();rows_->Clear();}
-        latest_=frame;trace_->Append(frame);bool recording=capture_->Recording;capture_->Append(frame);if(recording&&!capture_->Recording){String^ why=capture_->Status;Stop(nullptr,EventArgs::Empty);status_->Text=why;}
-        if(!Visible||(DateTime::UtcNow-painted_).TotalMilliseconds<100)return;painted_=DateTime::UtcNow;
+        bool same=latest_!=nullptr&&latest_->Stream==frame->Stream&&latest_->Sequence==frame->Sequence;
+        bool recording=capture_->Recording;
+        if(!same)
+        {
+            if(latest_!=nullptr&&(latest_->Stream!=frame->Stream||latest_->Character!=frame->Character)){values_->Rows->Clear();rows_->Clear();}
+            latest_=frame;trace_->Append(frame,render);capture_->Append(frame);
+            if(recording&&!capture_->Recording){String^ why=capture_->Status;Stop(nullptr,EventArgs::Empty);status_->Text=why;}
+        }
+        if(!render||!Visible)return;
+        if(!deferredVisuals_&&(same||(DateTime::UtcNow-painted_).TotalMilliseconds<100))return;
+        if(deferredVisuals_)trace_->Invalidate();deferredVisuals_=false;painted_=DateTime::UtcNow;
         for each(auto pair in frame->Curves){int row;if(!rows_->TryGetValue(pair.Key,row)){row=values_->Rows->Add(pair.Key,"");rows_[pair.Key]=row;}values_->Rows[row]->Cells[1]->Value=pair.Value.ToString("F3");}
         if(capture_->Recording)status_->Text=String::Format("Recording {0:F1}s · {1} curves. Returned controls are not sent back to Unreal.",capture_->Animation->Duration,frame->Curves->Count);
         else if(!recording)status_->Text="Live Unreal return · "+frame->Pose+" · after expression blending, before DNA deformation.";

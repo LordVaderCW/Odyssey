@@ -26,7 +26,7 @@ namespace OdysseyLipSync { namespace Controls {
         bool CanCommand(String^ command);
         void SetWorkspace(String^ name);
         void RefreshTransport(bool busy,String^ operation);
-        void UpdateFeedback(Unreal::FaceFeedback^ frame){feedback_->UpdateFeedback(frame);face_->SetFeedback(frame);}
+        void UpdateFeedback(Unreal::FaceFeedback^ frame){feedback_->UpdateFeedback(frame,!session_->VisualUpdatesSuspended);face_->SetFeedback(frame);}
         void TogglePanel(String^ id);
         bool PanelVisible(String^ id){return dock_->IsPanelVisible(id);}
         property String^ WorkspaceLayout {String^ get(){return dock_->Preset;}}
