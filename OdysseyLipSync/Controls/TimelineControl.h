@@ -9,7 +9,7 @@ namespace OdysseyLipSync { namespace Controls {
     public:
         TimelineControl(Application::DocumentSession^ session, String^ label, bool waveform);
         ~TimelineControl();
-        property bool Compact;
+        property bool Compact { bool get(){return compact_;} void set(bool value){if(compact_!=value){compact_=value;dirtyPlot_=true;Invalidate();}} }
         property double SelectionStart;
         property double SelectionEnd;
         void ResetView();
@@ -18,6 +18,7 @@ namespace OdysseyLipSync { namespace Controls {
         void ClearRange(Object^ sender,EventArgs^ e);
     protected:
         virtual void OnPaint(PaintEventArgs^ e) override;
+        virtual void OnFontChanged(EventArgs^ e) override;
         virtual void OnMouseDown(MouseEventArgs^ e) override;
         virtual void OnMouseUp(MouseEventArgs^ e) override;
         virtual void OnMouseMove(MouseEventArgs^ e) override;
@@ -25,7 +26,7 @@ namespace OdysseyLipSync { namespace Controls {
         virtual void OnKeyDown(KeyEventArgs^ e) override;
     private:
         Application::DocumentSession^ session_;
-        bool waveform_;
+        bool waveform_,compact_;
         bool closing_;
         System::ComponentModel::BackgroundWorker^ peakWorker_;
         void CalculatePeaks(Object^ sender,System::ComponentModel::DoWorkEventArgs^ e);
@@ -35,6 +36,7 @@ namespace OdysseyLipSync { namespace Controls {
         Bitmap^ plot_;
         int themeRevision_;
         void DrawPlot(Graphics^ g);
+        int PlotTop(){return Compact?Font->Height+1:2*Font->Height+12;}
         double zoom_, offset_;
         array<float>^ peaks_;
         Odyssey::Classes::Systems::Dialogue::Audio::PcmAudio^ cachedAudio_;

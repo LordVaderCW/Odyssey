@@ -31,7 +31,7 @@ namespace OdysseyLipSync { namespace Controls {
     void FacialPreviewControl::OnMouseWheel(MouseEventArgs^ e){Control::OnMouseWheel(e);zoom_=Math::Max(.5,Math::Min(3.0,zoom_*(e->Delta>0?1.1:.9)));Invalidate();}
     void FacialPreviewControl::OnPaint(PaintEventArgs^ e)
     {
-        Control::OnPaint(e);e->Graphics->Clear(UI::OdysseyThemeManager::Palette->Viewport); auto animation=session_->Animation; double time=session_->Position;
+        Control::OnPaint(e);e->Graphics->Clear(UI::OdysseyThemeManager::Palette->Viewport);
         bool returned=feedback_!=nullptr&&(DateTime::UtcNow-feedback_->Received).TotalSeconds<1;auto controls=returned?feedback_->Curves:controls_;
         auto pose=OdysseyLipSync::Rendering::MetaHumanSchematicPose::Sample(controls);
         float size=static_cast<float>(zoom_*Math::Max(20.0,Math::Min((Width-16)/.7,(Height-44)/.9))), x=Width/2.0f, y=22+size*.46f;

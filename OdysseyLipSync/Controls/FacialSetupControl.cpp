@@ -64,7 +64,7 @@ namespace OdysseyLipSync { namespace Controls {
                 auto area=gcnew TableLayoutPanel();area->SetBounds(4,y,body->ClientSize.Width-8,104);area->Anchor=AnchorStyles::Top|AnchorStyles::Left|AnchorStyles::Right;
                 area->ColumnCount=5;area->RowCount=4;
                 area->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Absolute,78));area->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Absolute,22));area->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Absolute,22));area->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Percent,100));area->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Absolute,44));
-                for(int i=0;i<4;++i)area->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,i==2?30:24));
+                for(int i=0;i<4;++i)area->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,i==2?30.0f:24.0f));
                 auto name=gcnew Label();name->Text=c->Name;name->AutoEllipsis=true;name->Dock=DockStyle::Fill;area->Controls->Add(name,0,0);area->SetColumnSpan(name,5);tips_->SetToolTip(name,c->Name);
                 row->Slider=gcnew OdysseyStrengthSlider();row->Slider->Dock=DockStyle::Fill;row->Slider->Tag=row;row->Slider->Centered=c->Negative!=nullptr;row->Slider->AccessibleName=c->Name;row->Slider->Value=c->Negative==nullptr?0:50;row->Slider->Committed+=gcnew EventHandler(this,&FacialSetupControl::CommitLayer);row->Slider->ValueChanged+=gcnew EventHandler(this,&FacialSetupControl::PreviewLayer);area->Controls->Add(row->Slider,0,1);area->SetColumnSpan(row->Slider,4);
                 row->Value=gcnew Label();row->Value->Dock=DockStyle::Fill;row->Value->TextAlign=ContentAlignment::MiddleRight;row->Value->Margin=System::Windows::Forms::Padding(0);area->Controls->Add(row->Value,4,1);

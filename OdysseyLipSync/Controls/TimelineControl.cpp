@@ -29,6 +29,7 @@ namespace OdysseyLipSync { namespace Controls {
     void TimelineControl::CalculatePeaks(Object^,DoWorkEventArgs^ e){auto audio=safe_cast<Odyssey::Classes::Systems::Dialogue::Audio::PcmAudio^>(e->Argument);e->Result=gcnew array<Object^>{audio,audio->Waveform(Math::Min(16000,Math::Max(1,audio->FrameCount)))};}
     void TimelineControl::PeaksReady(Object^,RunWorkerCompletedEventArgs^ e){if(closing_||IsDisposed){delete peakWorker_;return;}if(e->Error!=nullptr)return;auto result=safe_cast<array<Object^>^>(e->Result);if(result[0]==cachedAudio_){peaks_=safe_cast<array<float>^>(result[1]);session_->CacheWaveform(cachedAudio_,peaks_);dirtyPlot_=true;Invalidate();}else if(cachedAudio_!=nullptr)UI::OdysseyUiDispatcher::StartWorker(peakWorker_,cachedAudio_);}
     void TimelineControl::RefreshPosition(Object^, EventArgs^) { Invalidate();if(Visible&&IsHandleCreated)Update(); }
+    void TimelineControl::OnFontChanged(EventArgs^ e){Control::OnFontChanged(e);dirtyPlot_=true;Invalidate();}
     void TimelineControl::ResetView() { zoom_ = 1; offset_ = 0; dirtyPlot_=true;Invalidate(); }
     void TimelineControl::ZoomBy(double factor){zoom_=Math::Max(1.0,Math::Min(256.0,zoom_*factor));offset_=Math::Max(0.0,Math::Min(session_->Duration-session_->Duration/zoom_,session_->Position-session_->Duration/zoom_*.25));dirtyPlot_=true;Invalidate();}
     void TimelineControl::LoopRange(Object^,EventArgs^){if(SelectionEnd<=SelectionStart)return;session_->LoopStart=SelectionStart;session_->LoopEnd=SelectionEnd;session_->LoopSelection=true;session_->LoopPlayback=true;Invalidate();}
@@ -42,23 +43,30 @@ namespace OdysseyLipSync { namespace Controls {
         SolidBrush^ text = gcnew SolidBrush(ForeColor); SolidBrush^ selection = gcnew SolidBrush(Color::FromArgb(55,UI::OdysseyThemeManager::Palette->Accent));
         try
         {
+            const int top=PlotTop();
             if(!Compact)g->DrawString(Text, Font, text, 7.0f, 4.0f);
-            for (int i = 0; i <= 10; ++i)
+            float labelWidth=g->MeasureString(String::Format("{0:F2}",offset_+span),Font).Width;
+            int ticks=10;for each(int candidate in gcnew array<int>{10,5,2,1}){ticks=candidate;if(width/static_cast<float>(ticks)>=labelWidth+8)break;}
+            for (int i = 0; i < ticks; ++i)
             {
-                float x = static_cast<float>(i * width / 10.0); g->DrawLine(grid, x, 23.0f, x, static_cast<float>(height));
-                g->DrawString(String::Format("{0:F2}", offset_ + span * i / 10), Font, text, x + 2, Compact?0.0f:23.0f);
+                float x = static_cast<float>(i * width / static_cast<double>(ticks)); if(height>top)g->DrawLine(grid, x, static_cast<float>(top), x, static_cast<float>(height));
+                String^ label=String::Format("{0:F2}",offset_+span*i/ticks);
+                float labelX=Math::Max(0.0f,Math::Min(x+2,width-g->MeasureString(label,Font).Width));
+                g->DrawString(label, Font, text, labelX, Compact?0.0f:static_cast<float>(Font->Height+8));
             }
 
+            if(height<=top)return;
             if (waveform_ && peaks_ != nullptr)
             {
-                float top=Compact?16.0f:42.0f;float middle = top + (height-top)/2.0f;
+                float middle = top + (height-top)/2.0f;
                 for (int x = 0; x < width; ++x)
                 {
                     if (cachedAudio_->Duration == 0 || TimeAt(x) >= cachedAudio_->Duration) continue;
                     int first = Math::Min(peaks_->Length - 1, static_cast<int>(TimeAt(x) / cachedAudio_->Duration * peaks_->Length));
                     int last = Math::Min(peaks_->Length, Math::Max(first + 1, static_cast<int>(TimeAt(x + 1) / cachedAudio_->Duration * peaks_->Length)));
                     float peak = 0; for (int j = first; j < last; ++j) peak = Math::Max(peak, peaks_[j]);
-                    g->DrawLine(wave, static_cast<float>(x), middle - peak * (height - (Compact?20:48)) / 2, static_cast<float>(x), middle + peak * (height - (Compact?20:48)) / 2);
+                    float amplitude=peak*Math::Max(0,height-top-4)/2.0f;
+                    g->DrawLine(wave, static_cast<float>(x), middle-amplitude, static_cast<float>(x), middle+amplitude);
                 }
             }
             else if (!waveform_ && session_->SelectedLine != nullptr && session_->SelectedLine->Phonemes != nullptr)
@@ -67,11 +75,17 @@ namespace OdysseyLipSync { namespace Controls {
                 {
                     float x = static_cast<float>((phone->Start - offset_) * scale), w = static_cast<float>((phone->End - phone->Start) * scale);
                     if (x + w < 0 || x > width) continue;
-                    g->DrawRectangle(wave, x, 45.0f, w, Math::Max(1.0f, static_cast<float>(height - 51)));
-                    g->DrawString(Text == "Visemes" ? profile_->Resolve(phone->Symbol) : phone->Symbol, Font, text, x + 2, 48.0f);
+                    g->DrawRectangle(wave, x, static_cast<float>(top+3), w, Math::Max(1.0f, static_cast<float>(height-top-9)));
+                    g->DrawString(Text == "Visemes" ? profile_->Resolve(phone->Symbol) : phone->Symbol, Font, text, x + 2, static_cast<float>(top+6));
                 }
             }
-            else g->DrawString(waveform_ ? "Open a WAV or MP3 recording to inspect its waveform." : "No timed data loaded.", Font, text, 8.0f, 48.0f);
+            else if(height-top>=Font->Height&&width>16)
+            {
+                String^ message=waveform_?(cachedAudio_!=nullptr?"Loading waveform...":Compact?"No recording loaded":"Open a WAV or MP3 recording to inspect its waveform."):"No timed data loaded.";
+                g->FillRectangle(UI::OdysseyDrawing::Brush(BackColor),0,top,width,height-top);
+                TextRenderer::DrawText(g,message,Font,Rectangle(8,top,width-16,height-top),ForeColor,BackColor,
+                    TextFormatFlags::SingleLine|TextFormatFlags::VerticalCenter|TextFormatFlags::EndEllipsis|TextFormatFlags::NoPrefix|TextFormatFlags::NoPadding);
+            }
             if(waveform_&&session_->Matches!=nullptr)for each(auto line in session_->Matches->Matches){float x=static_cast<float>((line->Start-offset_)*scale);if(x>=0&&x<width){g->DrawLine(UI::OdysseyDrawing::Pen(UI::OdysseyThemeManager::Palette->Muted),x,36.0f,x,static_cast<float>(height));}}
             if(waveform_&&zoom_>=4&&session_->SelectedLine!=nullptr&&session_->SelectedLine->Phonemes!=nullptr)for each(auto phone in session_->SelectedLine->Phonemes->Items){float x=static_cast<float>((phone->Start-offset_)*scale);if(x>=0&&x<width){g->DrawLine(UI::OdysseyDrawing::Pen(UI::OdysseyThemeManager::Palette->Border),x,static_cast<float>(height-12),x,static_cast<float>(height));}}
             if(session_->SelectedLine!=nullptr)for each(auto marker in session_->SelectedLine->Markers){float x=static_cast<float>((marker->Time-offset_)*scale);if(x>=0&&x<width){g->DrawLine(UI::OdysseyDrawing::Pen(UI::OdysseyThemeManager::Palette->Accent),x,40.0f,x,static_cast<float>(height));g->DrawString(marker->Name,Font,UI::OdysseyDrawing::Brush(UI::OdysseyThemeManager::Palette->Accent),x+3,40.0f);}}
@@ -85,7 +99,7 @@ namespace OdysseyLipSync { namespace Controls {
         if(plot_==nullptr||plot_->Size!=ClientSize){delete plot_;plot_=gcnew Bitmap(Width,Height);dirtyPlot_=true;}
         if(dirtyPlot_){auto g=Graphics::FromImage(plot_);try{DrawPlot(g);dirtyPlot_=false;}finally{delete g;}}
         e->Graphics->DrawImageUnscaled(plot_,0,0);double scale=Width*zoom_/session_->Duration;
-        if(SelectionEnd>SelectionStart){auto brush=gcnew SolidBrush(Color::FromArgb(55,UI::OdysseyThemeManager::Palette->Accent));e->Graphics->FillRectangle(brush,static_cast<float>((SelectionStart-offset_)*scale),42.0f,static_cast<float>((SelectionEnd-SelectionStart)*scale),static_cast<float>(Math::Max(1,Height-42)));delete brush;}
+        if(SelectionEnd>SelectionStart&&Height>PlotTop()){auto brush=gcnew SolidBrush(Color::FromArgb(55,UI::OdysseyThemeManager::Palette->Accent));e->Graphics->FillRectangle(brush,static_cast<float>((SelectionStart-offset_)*scale),static_cast<float>(PlotTop()),static_cast<float>((SelectionEnd-SelectionStart)*scale),static_cast<float>(Height-PlotTop()));delete brush;}
         if(session_->LoopSelection&&session_->LoopEnd>session_->LoopStart){float left=static_cast<float>((session_->LoopStart-offset_)*scale),right=static_cast<float>((session_->LoopEnd-offset_)*scale);e->Graphics->FillRectangle(UI::OdysseyDrawing::Brush(UI::OdysseyThemeManager::Palette->Accent),left,0.0f,right-left,3.0f);}
         float x=static_cast<float>((session_->Position-offset_)*scale);auto pen=gcnew Pen(UI::OdysseyThemeManager::Palette->Warning,2);e->Graphics->DrawLine(pen,x,0.0f,x,static_cast<float>(Height));delete pen;
     }

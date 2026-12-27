@@ -1014,6 +1014,27 @@ namespace OdysseyLipSync { namespace Forms {
             if (workspace_->Width < 300 || workspace_->Height < 200 || properties_->Width < 150) throw gcnew InvalidOperationException("Invalid workspace layout bounds.");
         }
         if (menu_->Items->Count != 13 || workspace_->TabPages->Count != 4) throw gcnew InvalidOperationException("Missing application surfaces.");
+        // Render empty timelines at compact, minimum-height and enlarged-font sizes.
+        auto emptySession=gcnew OdysseyLipSync::Application::DocumentSession();
+        try
+        {
+            for(int variant=0;variant<4;++variant)
+            {
+                auto timeline=gcnew OdysseyLipSync::Controls::TimelineControl(emptySession,"Audio waveform",true);
+                auto font=gcnew Drawing::Font("Segoe UI",variant==2?14.0f:9.0f);
+                try
+                {
+                    timeline->Dock=DockStyle::None;timeline->MinimumSize=Drawing::Size(80,32);
+                    timeline->Size=Drawing::Size(variant==1?160:500,variant==1?32:variant==3?150:56);
+                    timeline->Font=font;timeline->Compact=variant!=3;timeline->CreateControl();
+                    auto image=gcnew Bitmap(timeline->Width,timeline->Height);
+                    try{timeline->DrawToBitmap(image,Rectangle(Point::Empty,timeline->Size));image->Save(Path::Combine(evidenceDirectory,"empty-waveform-"+variant+".png"));}
+                    finally{delete image;}
+                }
+                finally{delete timeline;delete font;}
+            }
+        }
+        finally{delete emptySession;}
         session_->Project->Screenplay = "INT. STUDIO - DAY\r\n\r\nALEX: Hello there.\r\n"; session_->ExtractDialogue();
         if (session_->Project->Lines->Count != 1) throw gcnew InvalidOperationException("SDK screenplay interop failed.");
         auto clip = gcnew PcmAudio(8000, 1, gcnew array<float>(8000)); session_->SetAudio(clip); session_->Seek(0.5);
@@ -1170,7 +1191,7 @@ namespace OdysseyLipSync { namespace Forms {
             while(bridge->ReadyForPlayback && timeout->Elapsed.TotalSeconds<5)
             {bridge->Send(session_);System::Windows::Forms::Application::DoEvents();System::Threading::Thread::Sleep(10);}
             if(bridge->ReadyForPlayback)throw gcnew InvalidOperationException("Stale native readiness was accepted.");
-            String^ oldEndpoint=bridge->FramePath;String^ nextEndpoint=Path::Combine(evidenceDirectory,"reconnected-"+Guid::NewGuid().ToString("N"),"frame.json");
+            String^ nextEndpoint=Path::Combine(evidenceDirectory,"reconnected-"+Guid::NewGuid().ToString("N"),"frame.json");
             bridge->Send(session_);bridge->Connect(nextEndpoint);bridge->RequestOpen();session_->Seek(.6);
             timeout->Restart();
             while(!File::Exists(nextEndpoint)&&timeout->Elapsed.TotalSeconds<5)
