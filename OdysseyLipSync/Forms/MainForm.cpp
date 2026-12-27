@@ -64,8 +64,8 @@ namespace OdysseyLipSync { namespace Forms {
         commands_=gcnew OdysseyCommandManager();commands_->Checked=gcnew Func<String^,bool>(this,&MainForm::CommandChecked);Font=OdysseyThemeManager::Font;BackColor=OdysseyThemeManager::Palette->Background;
         SuspendLayout(); BuildWorkspace(); BuildMenus();
         status_ = gcnew StatusStrip(); statusText_ = gcnew ToolStripStatusLabel("Ready"); statusText_->Spring = true;statusText_->AutoToolTip=true; statusText_->TextAlign = ContentAlignment::MiddleLeft;
-        progress_ = gcnew ToolStripProgressBar(); progress_->Visible = true;progress_->Width=140;progress_->ToolTipText="Processing progress"; status_->Items->Add(progress_);status_->Items->Add(statusText_);alignmentStatus_=gcnew ToolStripStatusLabel();alignmentStatus_->AutoSize=false;alignmentStatus_->AutoToolTip=true;alignmentStatus_->Width=280;alignmentStatus_->TextAlign=ContentAlignment::MiddleLeft;status_->Items->Add(alignmentStatus_);versions_=gcnew ToolStripStatusLabel();pluginVersion_="unavailable";try{String^ descriptor=Path::Combine(Path::GetDirectoryName(unrealPreview_->Settings->Project),"Plugins/OdysseySDK/OdysseySDK.uplugin");if(File::Exists(descriptor)&&(gcnew FileInfo(descriptor))->Length<65536){auto metadata=(gcnew System::Web::Script::Serialization::JavaScriptSerializer())->Deserialize<System::Collections::Generic::Dictionary<String^,Object^>^>(File::ReadAllText(descriptor));Object^ value=nullptr;if(metadata->TryGetValue("VersionName",value))pluginVersion_=Convert::ToString(value);}}catch(Exception^){};status_->Items->Add(versions_);
-        versionPrefix_="App "+System::Reflection::Assembly::GetExecutingAssembly()->GetName()->Version->ToString()+" | SDK "+Odyssey::Classes::Systems::Dialogue::Script::DialogueProject::typeid->Assembly->GetName()->Version->ToString()+" | UE plugin ";
+        progress_ = gcnew ToolStripProgressBar(); progress_->Visible = true;progress_->Width=140;progress_->ToolTipText="Processing progress"; status_->Items->Add(progress_);status_->Items->Add(statusText_);versions_=gcnew ToolStripStatusLabel();pluginVersion_="unavailable";try{String^ descriptor=Path::Combine(Path::GetDirectoryName(unrealPreview_->Settings->Project),"Plugins/OdysseySDK/OdysseySDK.uplugin");if(File::Exists(descriptor)&&(gcnew FileInfo(descriptor))->Length<65536){auto metadata=(gcnew System::Web::Script::Serialization::JavaScriptSerializer())->Deserialize<System::Collections::Generic::Dictionary<String^,Object^>^>(File::ReadAllText(descriptor));Object^ value=nullptr;if(metadata->TryGetValue("VersionName",value))pluginVersion_=Convert::ToString(value);}}catch(Exception^){};status_->Items->Add(versions_);
+        versionPrefix_="LipSync: "+System::Reflection::Assembly::GetExecutingAssembly()->GetName()->Version->ToString(3)+" | SDK: "+Odyssey::Classes::Systems::Dialogue::Script::DialogueProject::typeid->Assembly->GetName()->Version->ToString(3)+" | UE Plugin: ";
         Controls->Add(status_); Controls->Add(toolbar_); Controls->Add(menu_); MainMenuStrip = menu_; ResumeLayout(true);
         timer_ = gcnew Timer(); timer_->Interval = 100; timer_->Tick += gcnew EventHandler(this, &MainForm::Tick); timer_->Start();
         worker_ = gcnew BackgroundWorker(); worker_->WorkerSupportsCancellation = true; worker_->WorkerReportsProgress = true;
@@ -739,21 +739,15 @@ namespace OdysseyLipSync { namespace Forms {
                 text=String::Format("Project: {0}     |     Audio: {1}     |     Character: {2}     |     {3} FPS     |     {4}",session_->Project->Name,session_->Audio==nullptr?"None":session_->Duration.ToString("F2")+" s",character,session_->Project->FramesPerSecond,session_->IsPlaying?"Playing":"Ready");
             }
         }
-        String^ alignment=productionActive_&&production_!=nullptr?production_->AlignmentStatus:"";
         bool textChanged=!String::Equals(statusText_->Text,text,StringComparison::Ordinal);
-        bool alignmentChanged=!String::Equals(alignmentStatus_->Text,alignment,StringComparison::Ordinal);
         bool versionChanged=!String::Equals(displayedPluginVersion_,pluginVersion_,StringComparison::Ordinal);
         bool tooltipChanged=!String::Equals(statusText_->ToolTipText,text,StringComparison::Ordinal);
-        bool alignmentVisible=!String::IsNullOrWhiteSpace(alignment);
-        bool visibilityChanged=alignmentStatus_->Available!=alignmentVisible;
-        if(!textChanged&&!alignmentChanged&&!versionChanged&&!tooltipChanged&&!visibilityChanged)return;
+        if(!textChanged&&!versionChanged&&!tooltipChanged)return;
         status_->SuspendLayout();
         try
         {
             if(textChanged)statusText_->Text=text;
             if(tooltipChanged)statusText_->ToolTipText=text;
-            if(alignmentChanged){alignmentStatus_->Text=alignment;alignmentStatus_->ToolTipText=alignment;}
-            if(visibilityChanged)alignmentStatus_->Available=alignmentVisible;
             if(versionChanged){versions_->Text=versionPrefix_+pluginVersion_;displayedPluginVersion_=pluginVersion_;}
         }
         finally {status_->ResumeLayout(true);}

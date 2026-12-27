@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "../Application/DocumentSession.h"
 #include "../Application/RecentProjects.h"
 #include "../Controls/ProductionWorkflowControl.h"
@@ -80,7 +80,7 @@ namespace OdysseyLipSync { namespace Forms {
         void RestoreWorkspace(Object^ sender,EventArgs^ e);
 
         StatusStrip^ status_;
-        ToolStripStatusLabel^ statusText_;ToolStripStatusLabel^ alignmentStatus_;ToolStripStatusLabel^ versions_;String^ pluginVersion_;
+        ToolStripStatusLabel^ statusText_;ToolStripStatusLabel^ versions_;String^ pluginVersion_;
         String^ versionPrefix_;String^ displayedPluginVersion_;
         ToolStripProgressBar^ progress_;
         SplitContainer^ outer_;

@@ -362,10 +362,12 @@ internal static class DialogueRegressionTests
             string message="Matched recordings. Review the spoken transcript, then create animation.";
             frame();
             Check(workflow.WorkspaceStatus=="Ready"&&workflow.AlignmentStatus=="","initial status contains no onboarding instructions");
-            Check(!((System.Windows.Forms.ToolStripStatusLabel)type.GetField("alignmentStatus_",flags).GetValue(form)).Available,"empty right-side status reserves no space");
+            var status=(System.Windows.Forms.StatusStrip)type.GetField("status_",flags).GetValue(form);
+            Check(status.Items.Count==3&&status.Items[0]==progress&&status.Items[1]==label&&status.Items[2]==versions,"status bar contains only progress, status and versions");
             var assembly=typeof(OdysseyLipSync.Forms.MainForm).Assembly;
             var version=assembly.GetName().Version.ToString();var fileVersion=System.Diagnostics.FileVersionInfo.GetVersionInfo(assembly.Location);
-            Check(version=="1.0.0.0"&&fileVersion.FileVersion==version&&fileVersion.ProductVersion==version&&versions.Text.Contains("App "+version),"native, managed and displayed application versions agree");
+            var displayPrefix="LipSync: "+assembly.GetName().Version.ToString(3)+" | SDK: "+typeof(DialogueProject).Assembly.GetName().Version.ToString(3)+" | UE Plugin: ";
+            Check(assembly.GetName().Version.Revision==0&&fileVersion.FileVersion==version&&fileVersion.ProductVersion==version&&versions.Text.StartsWith(displayPrefix,StringComparison.Ordinal),"native, managed and displayed semantic versions agree");
             workflow.SetPreviewStatus(message);frame();
             int changes=0,versionChanges=0;label.TextChanged+=delegate{changes++;};versions.TextChanged+=delegate{versionChanges++;};
             session.Play();
