@@ -16,7 +16,9 @@ void OdysseyLayoutBatch::Collect(Control^ control)
 {
     if(control==nullptr||control->IsDisposed)return;
     controls_->Add(control);
-    if(control->Visible&&control->IsHandleCreated)windows_->Add(KeyValuePair<Control^,IntPtr>(control,control->Handle));
+    // Keep the top-level window visible to DWM throughout a move/resize.
+    // WM_SETREDRAW(FALSE) removes WS_VISIBLE; only suppress child windows.
+    if(control!=root_&&control->Visible&&control->IsHandleCreated)windows_->Add(KeyValuePair<Control^,IntPtr>(control,control->Handle));
     for each(Control^ child in control->Controls)Collect(child);
 }
 OdysseyLayoutBatch::~OdysseyLayoutBatch()

@@ -27,10 +27,11 @@ internal static class DialogueRegressionTests
     {
         try
         {
+            if(args.Length>1&&args[1]=="--window-move"){WindowMoveUpdates();Console.WriteLine("PASS: "+assertions+" window move assertions");return 0;}
             if(args.Length>1&&args[1]=="--relocation"){BuildOutputPaths(args[0]);Console.WriteLine("PASS: "+assertions+" relocation assertions");return 0;}
             if(args.Length>1&&args[1]=="--authoring"){AutoKeyAndDirections(args[0]);Console.WriteLine("PASS: "+assertions+" authoring assertions");return 0;}
             if(args.Length>1&&args[1]=="--directiontiming"){DirectionTiming(args[0]);BasicDirectionAnimation();NamedDirectionControls();Console.WriteLine("PASS: "+assertions+" direction timing assertions");return 0;}
-            NewProjectCreation(args[0]);SpeechEnvelopeControls(args[0]);LinkedExpressionControls();AllPairedExpressionControls();CenteredExpressionControls(args[0]);ImmediateDragFeedback(args[0]);LiveSliderTransport();BuildOutputPaths(args[0]);StatusBarUpdates();PluginInstallation(args[0]);
+            WindowMoveUpdates();NewProjectCreation(args[0]);SpeechEnvelopeControls(args[0]);LinkedExpressionControls();AllPairedExpressionControls();CenteredExpressionControls(args[0]);ImmediateDragFeedback(args[0]);LiveSliderTransport();BuildOutputPaths(args[0]);StatusBarUpdates();PluginInstallation(args[0]);
             BackgroundProjectLoading(args[0]);GenerationSettingsResponsiveness(args[0]);FacialSetupLayers(args[0]);FeedbackRecording(args[0]);DesktopFramework(args[0]); GenerationCurveSettings(args[0]); CompactCurveHistory(args[0]); SourceCurveEditing(args[0]); PreviewEditorDiscovery(args[0]); FrameRateDefaults(); SpeechPreparation(); MouthArticulation(); ReadableScreenplay(); LegacyLipAndUnrealCsv(args[0], args[1]); Audio(); Script(); Phonetics(); Animation(); RigsAndExpressions(); Serialization(args[0]);
             AcousticAlignmentAndWorkflow(args[0]); CharacterSelection(args[0]); RecordingRemoval(args[0]); WriterDirections(); DirectionTiming(args[0]); BasicDirectionAnimation(); NamedDirectionControls(); WordImport(args[0]); Mp3Import(args[0], args[1]); WordMatching(); WordTimedEstimates(); UpperFace(); ExternalProvider(args[0], args[1]);
             DetectedDirectionsTab(args[0]);
@@ -275,6 +276,71 @@ internal static class DialogueRegressionTests
             Check(new OdysseyLipSync.Unreal.PreviewSettings(missing).Project==values["Project"],"missing custom project is not silently replaced");
         }
     }
+    private static void WindowMoveUpdates()
+    {
+        var flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;
+        using(var form=new OdysseyLipSync.Forms.MainForm())
+        {
+            var type=form.GetType();type.GetField("verificationMode_",flags).SetValue(form,true);
+            form.ShowInTaskbar=false;form.StartPosition=System.Windows.Forms.FormStartPosition.Manual;
+            form.Location=new System.Drawing.Point(-30000,-30000);form.Show();
+            var timer=(System.Windows.Forms.Timer)type.GetField("timer_",flags).GetValue(form);timer.Stop();
+            var workflow=(OdysseyLipSync.Controls.ProductionWorkflowControl)type.GetField("production_",flags).GetValue(form);
+            var face=(OdysseyLipSync.Controls.FacialPreviewControl)workflow.GetType().GetField("face_",flags).GetValue(workflow);
+            var session=(OdysseyLipSync.Application.DocumentSession)type.GetField("session_",flags).GetValue(form);
+            var tick=type.GetMethod("Tick",flags);
+            Action frame=delegate{tick.Invoke(form,new object[]{null,EventArgs.Empty});};
+            var settle=System.Diagnostics.Stopwatch.StartNew();
+            while(settle.ElapsedMilliseconds<500){System.Windows.Forms.Application.DoEvents();Thread.Sleep(5);}
+            frame();System.Windows.Forms.Application.DoEvents();
+            int invalidations=0;face.Invalidated+=delegate{invalidations++;};
+            for(int i=0;i<120;i++)frame();
+            Check(invalidations==0,"idle timer frames do not invalidate an unchanged face preview");
+            Check(timer.Interval==100,"idle window uses a low-frequency maintenance timer");
+            var feedback=new OdysseyLipSync.Unreal.FaceFeedback();feedback.Received=DateTime.UtcNow;
+            face.SetFeedback(feedback);Check(invalidations==1,"a new returned face pose invalidates once");
+            for(int i=0;i<120;i++)face.SetFeedback(feedback);
+            Check(invalidations==1,"repeated feedback does not redraw the same pose");
+            feedback.Received=DateTime.UtcNow.AddSeconds(-2);face.SetFeedback(feedback);
+            Check(invalidations==2,"expired feedback redraws once to restore the authored pose");
+            face.SetFeedback(feedback);face.SetFeedback(null);Check(invalidations==2,"expired or absent feedback remains idle");
+            var begin=type.GetMethod("OnResizeBegin",flags);var end=type.GetMethod("OnResizeEnd",flags);
+            int layouts=0;workflow.Layout+=delegate{layouts++;};
+            begin.Invoke(form,new object[]{EventArgs.Empty});
+            try
+            {
+                Check(IsWindowVisible(form.Handle),"title-bar drag preserves native window visibility");
+                Check(type.GetField("resizeBatch_",flags).GetValue(form)==null,"title-bar drag does not freeze the control tree");
+                for(int i=0;i<20;i++)form.Location=new System.Drawing.Point(-30000+i,-30000+i);
+            }
+            finally{end.Invoke(form,new object[]{EventArgs.Empty});}
+            Check(layouts==0,"moving without resizing does not relayout the workspace on release");
+            session.Play();frame();Check(timer.Interval==16,"playback resumes the 60 FPS timer immediately");
+            begin.Invoke(form,new object[]{EventArgs.Empty});
+            try
+            {
+                double position=session.Position;Thread.Sleep(30);frame();
+                Check(session.IsPlaying&&session.Position>position,"playback clock advances during title-bar dragging");
+                form.Width+=40;
+                Check(IsWindowVisible(form.Handle),"actual resizing preserves native top-level visibility");
+                Check(type.GetField("resizeBatch_",flags).GetValue(form)!=null,"actual size changes still batch child layout");
+            }
+            finally{end.Invoke(form,new object[]{EventArgs.Empty});session.Pause();}
+            frame();Check(timer.Interval==100,"pausing returns to the idle timer");
+            var preview=type.GetField("unrealPreview_",flags).GetValue(form);
+            var active=preview.GetType().GetField("active_",flags);
+            var interval=type.GetMethod("UpdateTimerInterval",flags);
+            active.SetValue(preview,true);
+            try
+            {
+                interval.Invoke(form,null);Check(timer.Interval==16,"connected Unreal keeps 60 FPS updates even while paused");
+                session.PreviewFramesPerSecond=30;interval.Invoke(form,null);
+                Check(timer.Interval==33,"connected Unreal respects the selected 30 FPS cadence");
+            }
+            finally{active.SetValue(preview,false);session.PreviewFramesPerSecond=60;interval.Invoke(form,null);}
+            Check(workflow.Width==form.ClientSize.Width,"resizing applies final workspace bounds");
+        }
+    }
     private static void StatusBarUpdates()
     {
         var flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;
@@ -461,7 +527,7 @@ internal static class DialogueRegressionTests
             form.OpenProject(path);session.AddMarker();bool stale=false;
             try{wait.Invoke(form,null);}catch(System.Reflection.TargetInvocationException error){stale=error.InnerException is InvalidOperationException;}
             Check(stale&&object.ReferenceEquals(original,session.Project),"stale completion cannot overwrite a newer document edit");session.Undo();
-            var retained=new WeakReference(session.Audio);form.OpenProject(small);wait.Invoke(form,null);
+            var retained=ObserveAudio(session);form.OpenProject(small);wait.Invoke(form,null);
             Check(session.Audio==null&&session.WaveformPeaks==null,"switching projects clears PCM and waveform caches");
             for(int i=0;i<10&&retained.IsAlive;i++){System.Windows.Forms.Application.DoEvents();Thread.Sleep(20);GC.Collect();GC.WaitForPendingFinalizers();}
             Check(!retained.IsAlive,"previous audio is collectable after project switch");
@@ -470,6 +536,11 @@ internal static class DialogueRegressionTests
             Check(!worker.IsBusy,"disposing during project load cancels and drains the worker safely");
         }}finally{System.Windows.Forms.Control.CheckForIllegalCrossThreadCalls=checking;}}
     }
+    // A Debug JIT may retain the getter's temporary reference until its caller
+    // returns. Keep that strong reference out of the GC assertion's stack frame.
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static WeakReference ObserveAudio(OdysseyLipSync.Application.DocumentSession session)
+    {return new WeakReference(session.Audio);}
     private static void DesktopFramework(string directory)
     {
         string historyFile=Path.Combine(directory,"recent-"+Guid.NewGuid().ToString("N"),"projects.json");

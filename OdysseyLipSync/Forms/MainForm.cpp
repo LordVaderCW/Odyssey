@@ -67,7 +67,7 @@ namespace OdysseyLipSync { namespace Forms {
         progress_ = gcnew ToolStripProgressBar(); progress_->Visible = true;progress_->Width=140;progress_->ToolTipText="Processing progress"; status_->Items->Add(progress_);status_->Items->Add(statusText_);alignmentStatus_=gcnew ToolStripStatusLabel();alignmentStatus_->AutoSize=false;alignmentStatus_->AutoToolTip=true;alignmentStatus_->Width=280;alignmentStatus_->TextAlign=ContentAlignment::MiddleLeft;status_->Items->Add(alignmentStatus_);versions_=gcnew ToolStripStatusLabel();pluginVersion_="unavailable";try{String^ descriptor=Path::Combine(Path::GetDirectoryName(unrealPreview_->Settings->Project),"Plugins/OdysseySDK/OdysseySDK.uplugin");if(File::Exists(descriptor)&&(gcnew FileInfo(descriptor))->Length<65536){auto metadata=(gcnew System::Web::Script::Serialization::JavaScriptSerializer())->Deserialize<System::Collections::Generic::Dictionary<String^,Object^>^>(File::ReadAllText(descriptor));Object^ value=nullptr;if(metadata->TryGetValue("VersionName",value))pluginVersion_=Convert::ToString(value);}}catch(Exception^){};status_->Items->Add(versions_);
         versionPrefix_="App "+System::Reflection::Assembly::GetExecutingAssembly()->GetName()->Version->ToString()+" | SDK "+Odyssey::Classes::Systems::Dialogue::Script::DialogueProject::typeid->Assembly->GetName()->Version->ToString()+" | UE plugin ";
         Controls->Add(status_); Controls->Add(toolbar_); Controls->Add(menu_); MainMenuStrip = menu_; ResumeLayout(true);
-        timer_ = gcnew Timer(); timer_->Interval = 16; timer_->Tick += gcnew EventHandler(this, &MainForm::Tick); timer_->Start();
+        timer_ = gcnew Timer(); timer_->Interval = 100; timer_->Tick += gcnew EventHandler(this, &MainForm::Tick); timer_->Start();
         worker_ = gcnew BackgroundWorker(); worker_->WorkerSupportsCancellation = true; worker_->WorkerReportsProgress = true;
         worker_->DoWork += gcnew DoWorkEventHandler(this, &MainForm::LoadAudio); worker_->RunWorkerCompleted += gcnew RunWorkerCompletedEventHandler(this, &MainForm::AudioLoaded);
         worker_->ProgressChanged += gcnew ProgressChangedEventHandler(this, &MainForm::ProcessingProgress);
@@ -87,18 +87,20 @@ namespace OdysseyLipSync { namespace Forms {
     }
     void MainForm::OnResizeBegin(EventArgs^ e)
     {
-        if(!disposing_&&resizeBatch_==nullptr)resizeBatch_=gcnew OdysseyLayoutBatch(this);
+        // Windows raises ResizeBegin for title-bar moves too. Wait for an actual
+        // size change before suspending layout or touching child redraw state.
+        interactiveMoveSize_=true;
         Form::OnResizeBegin(e);
     }
     void MainForm::OnResizeEnd(EventArgs^ e)
     {
-        try {Form::OnResizeEnd(e);}finally {delete resizeBatch_;resizeBatch_=nullptr;}
+        try {Form::OnResizeEnd(e);}finally {interactiveMoveSize_=false;delete resizeBatch_;resizeBatch_=nullptr;}
     }
     void MainForm::OnResize(EventArgs^ e)
     {
         bool batch=!disposing_&&resizeBatch_==nullptr&&IsHandleCreated&&Visible&&WindowState!=FormWindowState::Minimized;
         if(batch)resizeBatch_=gcnew OdysseyLayoutBatch(this);
-        try {Form::OnResize(e);}finally {if(batch){delete resizeBatch_;resizeBatch_=nullptr;}}
+        try {Form::OnResize(e);}finally {if(batch&&!interactiveMoveSize_){delete resizeBatch_;resizeBatch_=nullptr;}}
     }
     void MainForm::OnKeyDown(KeyEventArgs^ e)
     {
@@ -710,7 +712,16 @@ namespace OdysseyLipSync { namespace Forms {
         }
         finally { refreshing_ = false; }
     }
-    void MainForm::RefreshPosition(Object^, EventArgs^) { RefreshStatus(); }
+    void MainForm::RefreshPosition(Object^, EventArgs^) { UpdateTimerInterval();RefreshStatus(); }
+    void MainForm::UpdateTimerInterval()
+    {
+        if(disposing_||timer_==nullptr)return;
+        // Playback and a live Unreal connection keep their normal frame cadence.
+        // An idle editor only needs occasional command/progress maintenance.
+        bool realtime=session_->IsPlaying||(unrealPreview_->Active&&!unrealPreview_->PreviewFailed);
+        int interval=realtime?(session_->PreviewFramesPerSecond==30?33:16):100;
+        if(timer_->Interval!=interval)timer_->Interval=interval;
+    }
     void MainForm::RefreshStatus()
     {
         if(disposing_||status_==nullptr||versions_==nullptr)return;
@@ -758,7 +769,7 @@ namespace OdysseyLipSync { namespace Forms {
         try { session_->CommitProperties(propertySnapshot_);propertySnapshot_=session_->Snapshot(); } catch (Exception^ error) { Report(error); }
     }
     void MainForm::Tick(Object^, EventArgs^)
-    {commands_->Refresh();timer_->Interval=session_->PreviewFramesPerSecond==30?33:16;
+    {if(disposing_)return;commands_->Refresh();UpdateTimerInterval();
         try
         {
             session_->Tick();

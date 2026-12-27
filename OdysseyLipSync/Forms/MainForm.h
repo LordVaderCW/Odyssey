@@ -49,7 +49,7 @@ namespace OdysseyLipSync { namespace Forms {
         virtual void OnKeyUp(KeyEventArgs^ e) override;
         virtual void OnDeactivate(EventArgs^ e) override;
     private:
-        bool spaceHeld_;bool disposing_;
+        bool spaceHeld_;bool disposing_;bool interactiveMoveSize_;
         UI::OdysseyLayoutBatch^ resizeBatch_;
         Object^ loadingProject_;
         long long loadingRevision_;
@@ -102,6 +102,7 @@ namespace OdysseyLipSync { namespace Forms {
         OdysseyLipSync::Controls::FacialPreviewControl^ preview_;
         OdysseyLipSync::Controls::TimelineControl^ waveform_;
         Timer^ timer_;
+        void UpdateTimerInterval();
         BackgroundWorker^ worker_;
         System::Threading::CancellationTokenSource^ speechCancellation_;
         ScreenplayForm^ screenplayWindow_;

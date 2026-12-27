@@ -21,7 +21,14 @@ namespace OdysseyLipSync { namespace Controls {
     void FacialPreviewControl::RefreshView(Object^,EventArgs^) {if(disposed_)return;pending_=session_->CapturePreview();if(!worker_->IsBusy){auto next=pending_;pending_=nullptr;OdysseyLipSync::UI::OdysseyUiDispatcher::StartWorker(worker_,next);}Invalidate();}
     void FacialPreviewControl::Sample(Object^,DoWorkEventArgs^ e){auto sample=safe_cast<Application::PreviewSample^>(e->Argument);e->Result=gcnew array<Object^>{sample->Animation,sample->Evaluate()};}
     void FacialPreviewControl::Sampled(Object^,RunWorkerCompletedEventArgs^ e){if(!disposed_&&IsHandleCreated&&InvokeRequired){BeginInvoke(gcnew RunWorkerCompletedEventHandler(this,&FacialPreviewControl::Sampled),gcnew array<Object^>{nullptr,e});return;}if(disposed_){delete worker_;return;}if(e->Error==nullptr){auto result=safe_cast<array<Object^>^>(e->Result);if(result[0]==session_->CapturePreview()->Animation)controls_=safe_cast<Dictionary<String^,double>^>(result[1]);}if(pending_!=nullptr){auto next=pending_;pending_=nullptr;OdysseyLipSync::UI::OdysseyUiDispatcher::StartWorker(worker_,next);}Invalidate();}
-    void FacialPreviewControl::SetFeedback(Unreal::FaceFeedback^ frame){feedback_=frame;Invalidate();}
+    void FacialPreviewControl::SetFeedback(Unreal::FaceFeedback^ frame)
+    {
+        // Expiration also needs one repaint so a disconnected stream returns to
+        // the authored pose. Unchanged or absent feedback needs no repaint.
+        if(frame!=nullptr&&(DateTime::UtcNow-frame->Received).TotalSeconds>=1)frame=nullptr;
+        if(Object::ReferenceEquals(feedback_,frame))return;
+        feedback_=frame;Invalidate();
+    }
     void FacialPreviewControl::OnMouseMove(MouseEventArgs^ e)
     {
         Control::OnMouseMove(e); String^ name=""; double closest=100;
