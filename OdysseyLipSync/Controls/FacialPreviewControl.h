@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "../Application/DocumentSession.h"
 #include "../Unreal/FaceFeedback.h"
 #include "../Rendering/SchematicViewport.h"
@@ -12,13 +12,19 @@ namespace OdysseyLipSync { namespace Controls {
     public:
         FacialPreviewControl(Application::DocumentSession^ session);
         ~FacialPreviewControl();
-        /// <summary>Show joint landmarks; hover to see exact MetaHuman bone names.</summary>
+        /// <summary>Show joint landmarks.</summary>
         property bool ShowBoneMap;
+        property bool ShowMesh;
+        property bool ShowEyelashes;
+        event EventHandler^ DetailLevelsChanged;
+        property int DetailLevel {int get(){return Math::Max(1,Math::Min(mesh_->DetailLevel,DetailLevelCount));}}
+        property int DetailLevelCount {int get(){return mesh_->DetailLevelCount>0?mesh_->DetailLevelCount:4;}}
+        void SelectDetailLevel(int level){mesh_->DetailLevel=Math::Max(1,Math::Min(level,DetailLevelCount));RefreshView(this,EventArgs::Empty);Invalidate();}
         property bool ShowTopology;
         property bool ShowOverlays;
         property bool UseSchematic;
         void SetFeedback(Unreal::FaceFeedback^ frame);
-        void ResetCamera(){camera_->Reset();Invalidate();}
+        void ResetCamera(){if(UseSchematic)camera_->Reset();else camera_->PreviewPose();Invalidate();}
 
     protected:
         virtual void OnPaint(PaintEventArgs^ e) override;
@@ -45,7 +51,5 @@ namespace OdysseyLipSync { namespace Controls {
         void Wire(Graphics^ g,Pen^ pen,Rendering::SchematicPoint a,Rendering::SchematicPoint b,System::Collections::Generic::Dictionary<String^,double>^ c,double weight);
         void RefreshView(Object^ sender, EventArgs^ e);
         System::Collections::Generic::Dictionary<String^, PointF>^ screenBones_;
-        ToolTip^ boneTip_;
-        String^ lastBone_;
     };
 }}

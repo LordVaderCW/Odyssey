@@ -16,20 +16,26 @@ namespace OdysseyLipSync { namespace Rendering {
         static IntPtr odmh_open([MarshalAs(UnmanagedType::LPWStr)] String^ path,StringBuilder^ error,int capacity);
         [DllImport("OdysseyMetaHuman.dll",CallingConvention=CallingConvention::Cdecl)] static void odmh_close(IntPtr model);
         [DllImport("OdysseyMetaHuman.dll",CallingConvention=CallingConvention::Cdecl)] static int odmh_control_count(IntPtr model);
+        [DllImport("OdysseyMetaHuman.dll",CallingConvention=CallingConvention::Cdecl)] static int odmh_lod_count(IntPtr model);
+        [DllImport("OdysseyMetaHuman.dll",CallingConvention=CallingConvention::Cdecl)] static int odmh_set_lod(IntPtr model,int lod,StringBuilder^ error,int capacity);
         [DllImport("OdysseyMetaHuman.dll",CallingConvention=CallingConvention::Cdecl,CharSet=CharSet::Ansi)] static int odmh_control_name(IntPtr model,int index,StringBuilder^ name,int capacity);
         [DllImport("OdysseyMetaHuman.dll",CallingConvention=CallingConvention::Cdecl,CharSet=CharSet::Ansi)] static int odmh_evaluate(IntPtr model,array<float>^ values,int count,array<float>^ head,StringBuilder^ error,int capacity);
         [DllImport("OdysseyMetaHuman.dll",CallingConvention=CallingConvention::Cdecl,CharSet=CharSet::Ansi)] static int odmh_capture(IntPtr model,IntPtr window,int width,int height,array<float>^ camera,int topology,int points,array<Byte>^ pixels,int length,StringBuilder^ error,int capacity);
+        [DllImport("OdysseyMetaHuman.dll",CallingConvention=CallingConvention::Cdecl,CharSet=CharSet::Ansi)] static int odmh_capture_layers(IntPtr model,IntPtr window,int width,int height,array<float>^ camera,int mesh,int topology,int points,array<Byte>^ pixels,int length,StringBuilder^ error,int capacity);
         [DllImport("user32.dll")] static bool SetWindowPos(IntPtr window,IntPtr after,int x,int y,int width,int height,UInt32 flags);
+        [DllImport("OdysseyMetaHuman.dll",CallingConvention=CallingConvention::Cdecl,CharSet=CharSet::Ansi)] static int odmh_capture_options(IntPtr model,IntPtr window,int width,int height,array<float>^ camera,int mesh,int topology,int points,int lashes,float pixelScale,array<Byte>^ pixels,int length,StringBuilder^ error,int capacity);
     };
     /// <summary>Owns a local DNA rig and a hidden hardware-rendering surface. Evaluation runs on the preview worker.</summary>
     public ref class MetaHumanModel sealed
     {
     public:
-        MetaHumanModel(){gate_=gcnew Object();Status="Loading local MetaHuman DNA…";}
+        MetaHumanModel(){gate_=gcnew Object();DetailLevel=1;Status="Loading local MetaHuman DNA…";}
         ~MetaHumanModel(){System::Threading::Monitor::Enter(gate_);try{Close();if(surface_!=nullptr){surface_->DestroyHandle();surface_=nullptr;}}finally{System::Threading::Monitor::Exit(gate_);}}
         property String^ Status;
         property bool Ready;
         property int Revision;
+        property int DetailLevel;
+        property int DetailLevelCount;
         property String^ DnaPath {String^ get(){return path_;}}
         static String^ DefaultPath(){return Path::Combine(AppDomain::CurrentDomain->BaseDirectory,"Resources/MetaHuman/face.dna");}
         static String^ Import(String^ path)
@@ -56,7 +62,7 @@ namespace OdysseyLipSync { namespace Rendering {
                     if(native_==IntPtr::Zero)throw gcnew InvalidOperationException(message->ToString());
                     names_=gcnew array<String^>(MetaHumanNative::odmh_control_count(native_));
                     for(int i=0;i<names_->Length;++i){message->Clear();MetaHumanNative::odmh_control_name(native_,i,message,message->Capacity);names_[i]=message->ToString();}
-                    Status=(String::Equals(Path::GetFullPath(path),Path::GetFullPath(DefaultPath()),StringComparison::OrdinalIgnoreCase)?"MetaHuman template":Path::GetFileNameWithoutExtension(path))+" • local DNA / RigLogic • LOD 0";
+                    DetailLevelCount=MetaHumanNative::odmh_lod_count(native_);
                 }
                 if(native_==IntPtr::Zero)return;
                 auto values=gcnew array<float>(names_->Length);for(int i=0;i<names_->Length;++i)values[i]=static_cast<float>(SchematicGeometry::Value(controls,names_[i]));
@@ -67,30 +73,42 @@ namespace OdysseyLipSync { namespace Rendering {
                     static_cast<float>(SchematicGeometry::Head(controls,"HeadPosition_Left","HeadPosition_Right")),
                     static_cast<float>(SchematicGeometry::Head(controls,"HeadPosition_Up","HeadPosition_Down")),
                     static_cast<float>(SchematicGeometry::Head(controls,"HeadPosition_Forward","HeadPosition_Back"))};
-                auto error=gcnew StringBuilder(2048);if(!MetaHumanNative::odmh_evaluate(native_,values,values->Length,head,error,error->Capacity))throw gcnew InvalidOperationException(error->ToString());
+                auto error=gcnew StringBuilder(2048);int level=Math::Max(1,Math::Min(DetailLevel,DetailLevelCount));
+                if(!MetaHumanNative::odmh_set_lod(native_,level-1,error,error->Capacity))throw gcnew InvalidOperationException(error->ToString());
+                if(!MetaHumanNative::odmh_evaluate(native_,values,values->Length,head,error,error->Capacity))throw gcnew InvalidOperationException(error->ToString());
+                Status=(String::Equals(Path::GetFullPath(path),Path::GetFullPath(DefaultPath()),StringComparison::OrdinalIgnoreCase)?"MetaHuman template":Path::GetFileNameWithoutExtension(path))+" • local DNA / RigLogic • LOD "+level.ToString();
                 Ready=true;++Revision;
             }
             catch(Exception^ error){Ready=false;Status="MetaHuman preview: "+error->Message;}
             finally{System::Threading::Monitor::Exit(gate_);}
         }
         Bitmap^ Capture(int width,int height,SchematicCamera^ camera,bool topology,bool points)
+        {return Capture(width,height,camera,true,topology,points);}
+        Bitmap^ Capture(int width,int height,SchematicCamera^ camera,bool mesh,bool topology,bool points)
+        {return Capture(width,height,camera,mesh,topology,points,true);}
+        Bitmap^ Capture(int width,int height,SchematicCamera^ camera,bool mesh,bool topology,bool points,bool eyelashes)
         {
             if(!Ready||width<1||height<1||width>4096||height>4096||!System::Threading::Monitor::TryEnter(gate_))return nullptr;
             try
             {
                 if(!Ready)return nullptr;
+                int scale=width<=2048&&height<=2048?2:1,rw=width*scale,rh=height*scale;
                 if(surface_==nullptr){surface_=gcnew NativeWindow();auto p=gcnew CreateParams();p->Caption="Odyssey local DNA render surface";p->X=-30000;p->Y=-30000;p->Width=width;p->Height=height;p->Style=static_cast<int>(0x80000000);p->ExStyle=0x80;surface_->CreateHandle(p);}
-                MetaHumanNative::SetWindowPos(surface_->Handle,IntPtr::Zero,-30000,-30000,width,height,0x14);
-                auto pixels=gcnew array<Byte>(width*height*4);auto view=gcnew array<float>{static_cast<float>(camera->Yaw),static_cast<float>(camera->Pitch),static_cast<float>(camera->PanX),static_cast<float>(-camera->PanY),static_cast<float>(camera->FieldOfView),static_cast<float>(camera->Zoom)};
-                auto error=gcnew StringBuilder(2048);if(!MetaHumanNative::odmh_capture(native_,surface_->Handle,width,height,view,topology?1:0,points?1:0,pixels,pixels->Length,error,error->Capacity))throw gcnew InvalidOperationException(error->ToString());
-                auto bitmap=gcnew Bitmap(width,height,Imaging::PixelFormat::Format32bppArgb);auto data=bitmap->LockBits(Rectangle(0,0,width,height),Imaging::ImageLockMode::WriteOnly,bitmap->PixelFormat);
-                try{Marshal::Copy(pixels,0,data->Scan0,pixels->Length);}finally{bitmap->UnlockBits(data);}return bitmap;
+                MetaHumanNative::SetWindowPos(surface_->Handle,IntPtr::Zero,-30000,-30000,rw,rh,0x14);
+                auto pixels=gcnew array<Byte>(rw*rh*4);auto view=gcnew array<float>{static_cast<float>(camera->Yaw),static_cast<float>(camera->Pitch),static_cast<float>(camera->PanX),static_cast<float>(-camera->PanY),static_cast<float>(camera->FieldOfView),static_cast<float>(camera->Zoom)};
+                auto error=gcnew StringBuilder(2048);if(!MetaHumanNative::odmh_capture_options(native_,surface_->Handle,rw,rh,view,mesh?1:0,topology?1:0,points?1:0,eyelashes?1:0,static_cast<float>(scale),pixels,pixels->Length,error,error->Capacity))throw gcnew InvalidOperationException(error->ToString());
+                auto bitmap=gcnew Bitmap(rw,rh,Imaging::PixelFormat::Format32bppArgb);auto data=bitmap->LockBits(Rectangle(0,0,rw,rh),Imaging::ImageLockMode::WriteOnly,bitmap->PixelFormat);
+                try{Marshal::Copy(pixels,0,data->Scan0,pixels->Length);}finally{bitmap->UnlockBits(data);}
+                if(scale==1)return bitmap;
+                auto result=gcnew Bitmap(width,height,Imaging::PixelFormat::Format32bppArgb);auto graphics=Graphics::FromImage(result);
+                try{graphics->CompositingMode=Drawing2D::CompositingMode::SourceCopy;graphics->InterpolationMode=Drawing2D::InterpolationMode::HighQualityBicubic;graphics->PixelOffsetMode=Drawing2D::PixelOffsetMode::HighQuality;graphics->DrawImage(bitmap,Rectangle(0,0,width,height),0,0,rw,rh,GraphicsUnit::Pixel);}
+                finally{delete graphics;delete bitmap;}return result;
             }
             catch(Exception^ error){Status="MetaHuman renderer: "+error->Message;return nullptr;}
             finally{System::Threading::Monitor::Exit(gate_);}
         }
     private:
         Object^ gate_;IntPtr native_;String^ path_;array<String^>^ names_;NativeWindow^ surface_;
-        void Close(){Ready=false;if(native_!=IntPtr::Zero){MetaHumanNative::odmh_close(native_);native_=IntPtr::Zero;}}
+        void Close(){Ready=false;DetailLevelCount=0;if(native_!=IntPtr::Zero){MetaHumanNative::odmh_close(native_);native_=IntPtr::Zero;}}
     };
 }}

@@ -16,6 +16,7 @@ namespace OdysseyLipSync { namespace Rendering {
         double Yaw,Pitch,PanX,PanY,FieldOfView,Zoom;
         SchematicCamera(){Reset();}
         void Reset(){Yaw=Pitch=PanX=PanY=0;FieldOfView=40;Zoom=1;}
+        void PreviewPose(){Reset();Yaw=-.65;Pitch=.04;PanY=.01;FieldOfView=32;Zoom=1.55;}
         void Orbit(double x,double y){Yaw+=x*.01;Pitch=Math::Max(-1.45,Math::Min(1.45,Pitch+y*.01));}
         void Pan(double x,double y,int width,int height){double extent=Math::Max(1,Math::Min(width,height));PanX+=x/extent;PanY+=y/extent;}
         void Lens(int delta){FieldOfView=Math::Max(15.0,Math::Min(90.0,FieldOfView-delta/120.0*2));}

@@ -116,6 +116,8 @@ namespace OdysseyLipSync { namespace Controls {
         void OutputChanged(Object^ sender,EventArgs^ e);
         void BuildInspector();
         void SessionChanged(Object^ sender,EventArgs^ e);
+        ToolStrip^ viewportBar_;
+        void ViewportLevelsChanged(Object^ sender,EventArgs^ e);
         void ViewportCommand(Object^ sender,EventArgs^ e);
         void DocumentTabChanged(Object^ sender,EventArgs^ e);
         void UpdatePipeline(String^ message,bool failed);

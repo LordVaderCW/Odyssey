@@ -420,7 +420,7 @@ repeated full animation scans.
 
 ## Standalone MetaHuman mesh preview (28 December 2026)
 
-Character Preview now defaults to real LOD 0 DNA geometry, evaluated by the pinned
+Character Preview uses real DNA geometry (UI LOD 3 by default), evaluated by the pinned
 OpenRigLogic library through OdysseyMetaHuman.dll. The native evaluator applies
 neutral joint transforms, quaternion RigLogic outputs, corrective blendshapes and
 skin weights. It renders shaded surfaces, topology and optional joint markers
@@ -440,14 +440,15 @@ roll 25 and translation scaled to 20% of the reference head bone length. These
 controls act on the head joint and its descendants; separate Unreal animation
 assets containing neck tracks are not loaded by the desktop DNA renderer.
 
-Middle drag pans. Ctrl + left drag orbits around the head centre, behind the nose.
+Right drag pans. Ctrl + left drag orbits around the head centre, behind the nose.
 Ctrl + wheel changes field of view (15–90 degrees); ordinary wheel changes distance.
 Reset restores all camera state. Gestures never author animation. Evaluation uses
 the existing background worker and latest-request mailbox; unchanged paint events
 reuse the captured bitmap. A missing or invalid DNA displays an actionable status.
 
-This is a geometry and rig preview. Textures, grooms, wrinkle materials and clothing
-remain outside its scope. See ../Native/README.md for dependency and data packaging.
+This is a geometry and rig preview. A procedural iris/pupil texture follows each
+skinned eyeball so gaze remains legible. Production skin textures, grooms, wrinkle
+materials and clothing remain outside its scope. See ../Native/README.md for dependency and data packaging.
 
 
 ## Dialogue System edits
@@ -461,3 +462,21 @@ The project screenplay (`Script/screenplay.json`, or the legacy root equivalent)
 Dock panel regions combine the rounded title shape with the rectangular content body. The title cutout is outside the panel window region, allowing the workspace behind it to show through rather than painting an opaque panel-colour corner.
 
 Panel title/content gutters and splitters use four logical pixels, scaled for display DPI. Titles stay aligned to their content frames; the gutter and rounded cutouts expose the workspace background. The Output title uses the same four-pixel separation.
+
+
+## Preview detail and layers (1.2.2)
+
+The compact viewport has LOD buttons 1–4, mapped to DNA LOD indices 0–3 (1 is highest detail). Each selection uses the corresponding DNA meshes and RigLogic evaluation level; the current expression and camera are retained. Fewer-LOD character files disable unavailable buttons. Changes evaluate on the existing preview worker.
+
+Mesh and Topology are independent visibility toggles. Mesh off retains a depth-only pass, so topology-only mode hides rear/occluded edges without drawing filled surfaces. Topology uses cyan for the head, green for the left eye, amber for the right eye, gold for teeth, pink for eye-edge/lash sections and purple for saliva. The transparent optical eye shell is omitted from this basic renderer so it cannot obscure the iris. A small procedural texture supplies sclera, iris and pupil; object-space coordinates deform with each eyeball. The mesh overlay uses subdued wire opacity over the eyes. No viewport or mini-toolbar tooltips obscure the model.
+
+Shared panel headers have four logical pixels above the title as well as the existing four-pixel title/content gutter. Window regions exclude both gutters and rounded corners. This also applies to the Dialogue System title. Four-pixel side gutters inset the entire upper and lower workspace from its outer grey container. Version 1.2.3 adds the matching four-pixel bottom inset beneath the animation editor. The animation area still spans all available width inside those shared gutters. The output log retains its compact nested title.
+
+Release numbering follows the user's explicit convention: increment the final component once per update through .10, then advance the middle component and reset to .0. This update is LipSync 1.2.1 -> 1.2.2; SDK and Unreal versions are unaffected.
+
+
+## Preview defaults and edge smoothing (1.2.4)
+
+Character Preview starts at LOD 3 in topology-only mode, with eyelashes hidden. The default/reset camera is a close, three-quarter head view; Reset changes the camera without changing the authored animation, LOD or visibility toggles. Right mouse drag pans; Ctrl + left drag still orbits and Ctrl + wheel changes FOV. The Lashes toolbar button toggles the eyelash mesh in both surface and topology passes without hiding eyelids or eyeballs.
+
+The local viewport renders at twice its display resolution in each axis and downsamples with a high-quality filter. Native line smoothing is also enabled, and line widths are scaled to keep topology readable. Above a 2048-pixel viewport dimension, native line smoothing remains active without doubling the buffer, keeping within the 4096-pixel rendering limit. Rounded title regions include a one-pixel fringe for antialiased coverage; the rest of the rounded cutout stays outside the window region.

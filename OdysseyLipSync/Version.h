@@ -1,5 +1,5 @@
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 // Shared by the managed assembly and native Windows version resources.
-#define ODYSSEY_LIPSYNC_VERSION 1,2,1,0
-#define ODYSSEY_LIPSYNC_VERSION_TEXT "1.2.1.0"
+#define ODYSSEY_LIPSYNC_VERSION 1,2,4,0
+#define ODYSSEY_LIPSYNC_VERSION_TEXT "1.2.4.0"

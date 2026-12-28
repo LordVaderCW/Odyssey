@@ -113,6 +113,7 @@ void OdysseyDockPanel::ApplyHeaderPreferences(Object^,EventArgs^)
 {
     if(IsDisposed||Disposing)return;
     auto preferences=OdysseyControlSettings::Current;
+    Padding=System::Windows::Forms::Padding(0,OdysseyThemeManager::Scale(this,4),0,0);
     headerGap_->Height=OdysseyThemeManager::Scale(this,4);
     header_->SuspendLayout();
     try
@@ -139,8 +140,12 @@ void OdysseyDockPanel::ClipHeader(Object^,EventArgs^)
     path->AddArc(margin+w-2*r,margin,2*r,2*r,270,90);
     path->AddArc(margin+w-2*r,margin+h-2*r,2*r,2*r,0,90);
     path->AddLine(margin+w-r,margin+h,margin,margin+h);path->CloseFigure();
-    auto region=gcnew Drawing::Region(path);delete path;
-    int contentTop=header_->Height+headerGap_->Height;
+    auto offset=gcnew Drawing2D::Matrix();offset->Translate(0,static_cast<float>(Padding.Top));path->Transform(offset);delete offset;
+    auto region=gcnew Drawing::Region(path);
+    // Keep a narrow fringe for the renderer's blended edge; a binary region
+    // exactly on the curve clips those pixels and reintroduces stair steps.
+    auto fringe=gcnew Drawing::Pen(Color::Black,2.0f);path->Widen(fringe);region->Union(path);delete fringe;delete path;
+    int contentTop=Padding.Top+header_->Height+headerGap_->Height;
     if(Height>contentTop)region->Union(Rectangle(0,contentTop,Width,Height-contentTop));
     auto old=Control::Region;Control::Region=region;if(old!=nullptr)delete old;
 }
@@ -237,6 +242,8 @@ OdysseyDockManager::OdysseyDockManager(Control ^ documents, Control ^ animation)
     DockingEnabled = true;
     Preset = "Default";
     Dock = DockStyle::Fill;
+    Tag="panel-shell";
+    Padding=System::Windows::Forms::Padding(OdysseyThemeManager::Scale(this,4),0,OdysseyThemeManager::Scale(this,4),OdysseyThemeManager::Scale(this,4));
     Panels = gcnew Dictionary<String ^, OdysseyDockPanel ^>();
     groups_ = gcnew Dictionary<String ^, OdysseyTabControl ^>();
     visibility_ = gcnew Dictionary<String ^, bool>();

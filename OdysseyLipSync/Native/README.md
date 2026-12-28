@@ -18,7 +18,9 @@ A packaged application must include an appropriately supplied DNA file, or the
 user can import their own head DNA through Settings > LipSync > Character Preview.
 Imported files are copied into the application's local Characters library.
 
-Evaluation uses LOD 0 geometry, DNA neutral transforms, quaternion RigLogic joint
+Evaluation uses selectable DNA LOD 0-3 geometry (UI levels 1-4), DNA neutral transforms, quaternion RigLogic joint
 outputs, corrective blendshapes and linear skinning. Rendering shows neutral shaded
-surfaces and optional topology and joints, with depth testing. Textures, grooms,
-wrinkle materials and clothing are not included in this geometric preview.
+surfaces and independently toggled, section-coloured topology and joints, with depth testing.
+Procedural sclera/iris/pupil textures follow the skinned eyeballs; the optical tear
+shell stays transparent. Production skin textures, grooms, wrinkle materials and
+clothing are not included in this geometric preview.

@@ -1,4 +1,4 @@
-﻿#include "OdysseyUI.h"
+#include "OdysseyUI.h"
 using namespace System::ComponentModel;
 namespace OdysseyLipSync
 {
@@ -302,7 +302,7 @@ void OdysseyFlatRenderer::OnRenderToolStripBackground(ToolStripRenderEventArgs ^
         float w=e->ToolStrip->Width-2*margin,h=e->ToolStrip->Height-2*margin,r=Math::Min(10.0f,h/2);
         if(w<=r||h<=r)return;
         auto path=gcnew Drawing2D::GraphicsPath();auto state=g->Save();
-        try{g->SmoothingMode=Drawing2D::SmoothingMode::AntiAlias;g->TranslateTransform(margin-.5f,margin-.5f);path->AddLine(0.0f,0.0f,w-r,0.0f);path->AddArc(w-2*r,0.0f,2*r,2*r,270.0f,90.0f);path->AddArc(w-2*r,h-2*r,2*r,2*r,0,90);path->AddLine(w-r,h,0.0f,h);path->CloseFigure();g->FillPath(OdysseyDrawing::Brush(OdysseyThemeManager::Palette->Navy),path);}
+        try{g->SmoothingMode=Drawing2D::SmoothingMode::AntiAlias;g->PixelOffsetMode=Drawing2D::PixelOffsetMode::HighQuality;g->TranslateTransform(margin,margin);path->AddLine(0.0f,0.0f,w-r,0.0f);path->AddArc(w-2*r,0.0f,2*r,2*r,270.0f,90.0f);path->AddArc(w-2*r,h-2*r,2*r,2*r,0,90);path->AddLine(w-r,h,0.0f,h);path->CloseFigure();g->FillPath(OdysseyDrawing::Brush(OdysseyThemeManager::Palette->Navy),path);}
         finally{g->Restore(state);delete path;}return;
     }
     e->Graphics->Clear(dynamic_cast<ToolStripDropDown^>(e->ToolStrip)!=nullptr?OdysseyThemeManager::Palette->Panel:e->ToolStrip->BackColor);
@@ -1389,6 +1389,13 @@ Image ^ OdysseyIconRegistry::Get(String ^ command, int size)
     {
         g->DrawArc(pen, 4, 4, 16, 16, 35, 285);
         g->DrawLines(pen, gcnew array<Point>{Point(16, 3), Point(20, 6), Point(20, 1)});
+    }
+    else if (id == "lashes")
+    {
+        g->DrawArc(pen, 3, 7, 18, 10, 195, 150);
+        g->DrawLine(pen, 4, 11, 2, 7);g->DrawLine(pen, 8, 8, 6, 3);
+        g->DrawLine(pen, 12, 7, 12, 2);g->DrawLine(pen, 16, 8, 18, 3);
+        g->DrawLine(pen, 20, 11, 22, 7);
     }
     else if (id == "dna")
     {

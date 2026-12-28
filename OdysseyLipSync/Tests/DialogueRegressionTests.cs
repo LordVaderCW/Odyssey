@@ -1,4 +1,4 @@
-﻿// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 // Standalone console regression harness, never part of the Windows Forms application.
 using System;
 using System.Collections.Generic;
@@ -215,15 +215,21 @@ internal static class DialogueRegressionTests
             Action checkLayout=delegate
             {
                 WF.Application.DoEvents();
+                var previewBar=(WF.ToolStrip)Field(workflow,"viewportBar_");int lodButtons=0;
+                Check(!previewBar.ShowItemToolTips,"preview toolbar does not obscure the viewport with tooltips");
+                foreach(WF.ToolStripItem item in previewBar.Items)if(item.Tag!=null&&item.Tag.ToString().StartsWith("LOD")){
+                    Check(item.Placement==WF.ToolStripItemPlacement.Main&&previewBar.ClientRectangle.Contains(item.Bounds),"LOD button remains visible in the mini viewport: "+item.Tag);lodButtons++;
+                }
+                Check(lodButtons==4,"all four LOD controls are present");
                 var lower=dock.RectangleToClient(animation.RectangleToScreen(animation.ClientRectangle));
-                Check(lower.Left==0&&lower.Right==dock.ClientSize.Width&&lower.Bottom==dock.ClientSize.Height,"animation fills the complete lower workspace at "+form.Size);
+                Check(lower.Left==UI.OdysseyThemeManager.Scale(dock,4)&&lower.Right==dock.ClientSize.Width-UI.OdysseyThemeManager.Scale(dock,4)&&lower.Bottom==dock.ClientSize.Height-UI.OdysseyThemeManager.Scale(dock,4),"animation fills the lower workspace inside four-pixel outer side and bottom gutters at "+form.Size);
                 foreach(string id in new[]{"project","preview","character","inspector"})
                 {
                     var panel=dock.Panels[id];var bounds=dock.RectangleToClient(panel.RectangleToScreen(panel.ClientRectangle));
                     Check(bounds.Bottom<=lower.Top,"upper panel stops above animation: "+id);
                     var header=(WF.Control)Field(panel,"header_");var body=(WF.Control)Field(panel,"body_");
                     Check(((WF.Control)panel).Region!=null&&!((WF.Control)panel).Region.IsVisible(panel.Width-1,0)&&((WF.Control)panel).Region.IsVisible(2,header.Height/2),"rounded title cutout is outside the window region: "+id);
-                    Check(header.Top==0&&header.Left==0&&header.Width==panel.ClientSize.Width&&body.Top==header.Bottom+UI.OdysseyThemeManager.Scale(panel,4),"title stays aligned with a four-pixel content gutter: "+id);
+                    Check(header.Top==UI.OdysseyThemeManager.Scale(panel,4)&&header.Left==0&&header.Width==panel.ClientSize.Width&&body.Top==header.Bottom+UI.OdysseyThemeManager.Scale(panel,4),"title has four-pixel top and bottom gutters: "+id);
                     var group=(UI.OdysseyTabControl)panel.Parent.Parent;
                     Check(group.DisplayRectangle.Location==System.Drawing.Point.Empty&&panel.PointToScreen(System.Drawing.Point.Empty)==group.PointToScreen(System.Drawing.Point.Empty),"dock group adds no surrounding title inset: "+id);
                 }
@@ -241,6 +247,12 @@ internal static class DialogueRegressionTests
             {
                 var panel=dock.Panels["project"];panel.DrawToBitmap(bitmap,panel.ClientRectangle);
                 bitmap.Save(Path.Combine(directory,"flush-project-title.png"));
+                var titleHeader=(WF.Control)Field(panel,"header_");int blended=0;
+                for(int y=titleHeader.Top;y<titleHeader.Top+10;y++)for(int x=panel.Width-12;x<panel.Width;x++){
+                    var pixel=bitmap.GetPixel(x,y);var navy=UI.OdysseyThemeManager.Palette.Navy;var back=UI.OdysseyThemeManager.Palette.Separator;
+                    if(((WF.Control)panel).Region.IsVisible(x,y)&&pixel.R>navy.R&&pixel.R<back.R&&pixel.G>navy.G&&pixel.G<back.G)blended++;
+                }
+                Check(blended>2,"rounded title edge retains antialiased pixels inside its window region");
                 Check(bitmap.GetPixel(0,5).ToArgb()==UI.OdysseyThemeManager.Palette.Navy.ToArgb(),"navy title starts at the panel's outer edge: "+bitmap.GetPixel(0,5));
                 Check(bitmap.GetPixel(0,((WF.Control)Field(panel,"body_")).Top+2).ToArgb()==UI.OdysseyThemeManager.Palette.Border.ToArgb(),"content frame begins below the title");
             }
@@ -270,6 +282,13 @@ internal static class DialogueRegressionTests
                 var watch=System.Diagnostics.Stopwatch.StartNew();
                 while((!mesh.Ready||((System.ComponentModel.BackgroundWorker)Field(face,"worker_")).IsBusy)&&watch.ElapsedMilliseconds<15000){WF.Application.DoEvents();Thread.Sleep(10);}
                 Check(mesh.Ready,"preview worker loads local DNA: "+mesh.Status);
+                Check(!face.ShowMesh&&face.ShowTopology&&!face.ShowEyelashes&&face.DetailLevel==3&&mesh.DetailLevelCount==4,"preview defaults to LOD 3 wireframe with eyelashes hidden");
+                string defaultWire=PreviewPixels(face,new Dictionary<string,double>(),Path.Combine(directory,"metahuman-default-preview.png"));
+                face.ShowEyelashes=true;
+                Check(PreviewPixels(face,new Dictionary<string,double>(),Path.Combine(directory,"metahuman-default-with-lashes.png"))!=defaultWire,"eyelash toggle changes the visible geometry");
+                face.ShowEyelashes=false;
+                Check(PreviewPixels(face,new Dictionary<string,double>(),null)==defaultWire,"hiding eyelashes restores the exact wireframe");
+                face.ShowMesh=true;mesh.DetailLevel=1;mesh.Evaluate(dna,new Dictionary<string,double>());
                 string neutral=PreviewPixels(face,new Dictionary<string,double>(),Path.Combine(directory,"metahuman-desktop-neutral.png"));
                 using(var frame=mesh.Capture(540,640,new OdysseyLipSync.Rendering.SchematicCamera(),true,false))
                 {
@@ -290,6 +309,20 @@ internal static class DialogueRegressionTests
                 camera.Lens(120);Check(PreviewPixels(face,new Dictionary<string,double>(),null)!=orbit,"real mesh viewport changes field of view");
                 face.ResetCamera();mesh.Evaluate(dna,new Dictionary<string,double>());
                 Check(PreviewPixels(face,new Dictionary<string,double>(),null)==neutral,"neutral pose and camera reset restore exact frame");
+                face.ShowMesh=false;
+                string wire=PreviewPixels(face,new Dictionary<string,double>(),Path.Combine(directory,"metahuman-topology-only.png"));
+                Check(wire!=neutral,"surface toggle leaves a distinct topology-only frame");
+                face.ShowMesh=true;
+                Check(PreviewPixels(face,new Dictionary<string,double>(),null)==neutral,"surface toggle restores exact frame");
+                for(int level=2;level<=4;level++){
+                    mesh.DetailLevel=level;mesh.Evaluate(dna,new Dictionary<string,double>());
+                    Check(mesh.Ready&&mesh.Status.EndsWith("LOD "+level),"LOD selection is evaluated and displayed: "+level);
+                    Check(PreviewPixels(face,new Dictionary<string,double>(),Path.Combine(directory,"metahuman-lod-"+level+".png"))!=neutral,"LOD changes rendered topology: "+level);
+                }
+                mesh.DetailLevel=1;mesh.Evaluate(dna,new Dictionary<string,double>());
+                Check(PreviewPixels(face,new Dictionary<string,double>(),null)==neutral,"switching through all LODs preserves the camera and returns to the original pose");
+                mesh.Evaluate(dna,new Dictionary<string,double>{{"CTRL_expressions_eyeLookLeftL",1},{"CTRL_expressions_eyeLookLeftR",1}});
+                Check(PreviewPixels(face,new Dictionary<string,double>(),Path.Combine(directory,"metahuman-eye-look-left.png"))!=neutral,"textured eyes move with rig gaze controls");
                 mesh.Evaluate(Path.Combine(directory,"missing-head.dna"),new Dictionary<string,double>());
                 Check(!mesh.Ready&&mesh.Status.Contains("Local DNA is missing"),"missing asset reports a useful error");
                 mesh.Evaluate(dna,new Dictionary<string,double>());Check(mesh.Ready,"valid local DNA recovers after a missing asset");
@@ -317,7 +350,7 @@ internal static class DialogueRegressionTests
         var near=camera.Project(new OdysseyLipSync.Rendering.SchematicPoint(.1,0,.3),400,500);var far=camera.Project(new OdysseyLipSync.Rendering.SchematicPoint(.1,0,-.3),400,500);Check(near.X>far.X,"perspective projects nearer geometry larger");
         using(var session=new OdysseyLipSync.Application.DocumentSession())using(var face=new OdysseyLipSync.Controls.FacialPreviewControl(session))
         {
-            face.UseSchematic=true;face.Size=new System.Drawing.Size(360,460);face.ShowOverlays=false;
+            face.UseSchematic=true;face.ResetCamera();face.Size=new System.Drawing.Size(360,460);face.ShowOverlays=false;
             var baseline=new Dictionary<string,double>{{"CTRL_expressions_jawOpen",.3}};string neutral=PreviewPixels(face,baseline,Path.Combine(directory,"preview-3d-front.png"));
             foreach(var definition in FacialLayerAuthoring.Definitions)
             {
@@ -330,11 +363,14 @@ internal static class DialogueRegressionTests
             string orbit=PreviewPixels(face,baseline,Path.Combine(directory,"preview-3d-orbit.png"));Check(orbit!=neutral,"orbit renders a distinct 3D view");
             view.Orbit(230,0);PreviewPixels(face,baseline,Path.Combine(directory,"preview-3d-back.png"));
             face.ResetCamera();Check(PreviewPixels(face,baseline,null)==neutral,"Reset restores complete camera state");
+            face.GetType().GetMethod("OnMouseDown",flags).Invoke(face,new object[]{new WF.MouseEventArgs(WF.MouseButtons.Right,1,100,100,0)});
+            face.GetType().GetMethod("OnMouseMove",flags).Invoke(face,new object[]{new WF.MouseEventArgs(WF.MouseButtons.Right,0,140,120,0)});
+            Check(view.PanX>0&&view.PanY>0,"right mouse drag pans preview");
+            face.GetType().GetMethod("OnMouseUp",flags).Invoke(face,new object[]{new WF.MouseEventArgs(WF.MouseButtons.Right,1,140,120,0)});
+            Check((int)Field(face,"dragMode_")==0,"mouse release ends camera capture");face.ResetCamera();
             face.GetType().GetMethod("OnMouseDown",flags).Invoke(face,new object[]{new WF.MouseEventArgs(WF.MouseButtons.Middle,1,100,100,0)});
             face.GetType().GetMethod("OnMouseMove",flags).Invoke(face,new object[]{new WF.MouseEventArgs(WF.MouseButtons.Middle,0,140,120,0)});
-            Check(view.PanX>0&&view.PanY>0,"middle mouse drag pans preview");
-            face.GetType().GetMethod("OnMouseUp",flags).Invoke(face,new object[]{new WF.MouseEventArgs(WF.MouseButtons.Middle,1,140,120,0)});
-            Check((int)Field(face,"dragMode_")==0,"mouse release ends camera capture");face.ResetCamera();
+            Check(view.PanX==0&&view.PanY==0&&(int)Field(face,"dragMode_")==0,"middle mouse no longer pans the preview");
             var cycle=new Dictionary<string,double>(baseline){{"ODYSSEY_head_HeadDirection_Lookleft",.65},{"ODYSSEY_head_HeadAngle_Tiltright",.4},{"ODYSSEY_head_HeadPosition_Up",.5}};
             string posed=PreviewPixels(face,cycle,Path.Combine(directory,"preview-3d-head-motion.png"));Check(posed!=neutral,"combined head and neck pose renders");
             using(var bitmap=new System.Drawing.Bitmap(face.Width,face.Height))

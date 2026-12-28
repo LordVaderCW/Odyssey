@@ -9,20 +9,20 @@ using namespace Odyssey::Classes::Systems::Dialogue::Characters;
 namespace OdysseyLipSync { namespace Controls {
     FacialPreviewControl::FacialPreviewControl(Application::DocumentSession^ session)
     {
-        mesh_=gcnew MetaHumanModel();requestedDna_=UI::OdysseyControlSettings::Current->PreviewDnaPath;
+        mesh_=gcnew MetaHumanModel();mesh_->DetailLevel=3;requestedDna_=UI::OdysseyControlSettings::Current->PreviewDnaPath;
         UI::OdysseyControlSettings::Changed+=gcnew EventHandler(this,&FacialPreviewControl::PreviewPreferences);
-        controls_=gcnew Dictionary<String^,double>();worker_=gcnew BackgroundWorker();worker_->DoWork+=gcnew DoWorkEventHandler(this,&FacialPreviewControl::Sample);worker_->RunWorkerCompleted+=gcnew RunWorkerCompletedEventHandler(this,&FacialPreviewControl::Sampled);session_=session; Dock=DockStyle::Fill; BackColor=UI::OdysseyThemeManager::Palette->Viewport; ShowBoneMap=false;ShowTopology=true;ShowOverlays=true;camera_=gcnew SchematicCamera();TabStop=true;
-        boneTip_=gcnew ToolTip(); screenBones_=gcnew Dictionary<String^,PointF>();
+        controls_=gcnew Dictionary<String^,double>();worker_=gcnew BackgroundWorker();worker_->DoWork+=gcnew DoWorkEventHandler(this,&FacialPreviewControl::Sample);worker_->RunWorkerCompleted+=gcnew RunWorkerCompletedEventHandler(this,&FacialPreviewControl::Sampled);session_=session; Dock=DockStyle::Fill; BackColor=UI::OdysseyThemeManager::Palette->Viewport; ShowBoneMap=false;ShowMesh=false;ShowEyelashes=false;ShowTopology=true;ShowOverlays=true;camera_=gcnew SchematicCamera();camera_->PreviewPose();TabStop=true;
+        screenBones_=gcnew Dictionary<String^,PointF>();
         SetStyle(ControlStyles::AllPaintingInWmPaint|ControlStyles::UserPaint|ControlStyles::OptimizedDoubleBuffer|ControlStyles::ResizeRedraw,true);
         session_->Changed+=gcnew EventHandler(this,&FacialPreviewControl::RefreshView); session_->PositionChanged+=gcnew EventHandler(this,&FacialPreviewControl::RefreshView);session_->PreviewChanged+=gcnew EventHandler(this,&FacialPreviewControl::RefreshView);
     }
     FacialPreviewControl::~FacialPreviewControl()
-    { disposed_=true;pending_=nullptr;feedback_=nullptr;controls_=nullptr;if(!worker_->IsBusy){delete worker_;delete mesh_;}UI::OdysseyControlSettings::Changed-=gcnew EventHandler(this,&FacialPreviewControl::PreviewPreferences);session_->Changed-=gcnew EventHandler(this,&FacialPreviewControl::RefreshView); session_->PositionChanged-=gcnew EventHandler(this,&FacialPreviewControl::RefreshView);session_->PreviewChanged-=gcnew EventHandler(this,&FacialPreviewControl::RefreshView); delete boneTip_;delete background_; }
+    { disposed_=true;pending_=nullptr;feedback_=nullptr;controls_=nullptr;if(!worker_->IsBusy){delete worker_;delete mesh_;}UI::OdysseyControlSettings::Changed-=gcnew EventHandler(this,&FacialPreviewControl::PreviewPreferences);session_->Changed-=gcnew EventHandler(this,&FacialPreviewControl::RefreshView); session_->PositionChanged-=gcnew EventHandler(this,&FacialPreviewControl::RefreshView);session_->PreviewChanged-=gcnew EventHandler(this,&FacialPreviewControl::RefreshView); delete background_; }
     void FacialPreviewControl::PreviewPreferences(Object^,EventArgs^)
     {auto path=UI::OdysseyControlSettings::Current->PreviewDnaPath;if(path!=requestedDna_){requestedDna_=path;delete background_;background_=nullptr;frameKey_=nullptr;RefreshView(this,EventArgs::Empty);Invalidate();}}
     void FacialPreviewControl::RefreshView(Object^,EventArgs^) {if(disposed_)return;if(!Visible||session_->VisualUpdatesSuspended){pending_=nullptr;return;}pending_=session_->CapturePreview();if(!worker_->IsBusy){auto next=pending_;pending_=nullptr;OdysseyLipSync::UI::OdysseyUiDispatcher::StartWorker(worker_,next);}}
     void FacialPreviewControl::Sample(Object^,DoWorkEventArgs^ e){auto sample=safe_cast<Application::PreviewSample^>(e->Argument);auto values=sample->Evaluate();if(!UseSchematic){auto returned=feedback_;if(returned!=nullptr&&(DateTime::UtcNow-returned->Received).TotalSeconds<1)mesh_->Evaluate(requestedDna_,returned->Curves);else mesh_->Evaluate(requestedDna_,values);}e->Result=gcnew array<Object^>{sample->Animation,values};}
-    void FacialPreviewControl::Sampled(Object^,RunWorkerCompletedEventArgs^ e){if(!disposed_&&IsHandleCreated&&InvokeRequired){BeginInvoke(gcnew RunWorkerCompletedEventHandler(this,&FacialPreviewControl::Sampled),gcnew array<Object^>{nullptr,e});return;}if(disposed_){delete worker_;delete mesh_;return;}if(e->Error==nullptr){auto result=safe_cast<array<Object^>^>(e->Result);if(result[0]==session_->CapturePreview()->Animation)controls_=safe_cast<Dictionary<String^,double>^>(result[1]);}if(!Visible||session_->VisualUpdatesSuspended){pending_=nullptr;return;}if(pending_!=nullptr){auto next=pending_;pending_=nullptr;OdysseyLipSync::UI::OdysseyUiDispatcher::StartWorker(worker_,next);}Invalidate();}
+    void FacialPreviewControl::Sampled(Object^,RunWorkerCompletedEventArgs^ e){if(!disposed_&&IsHandleCreated&&InvokeRequired){BeginInvoke(gcnew RunWorkerCompletedEventHandler(this,&FacialPreviewControl::Sampled),gcnew array<Object^>{nullptr,e});return;}if(disposed_){delete worker_;delete mesh_;return;}if(e->Error==nullptr){auto result=safe_cast<array<Object^>^>(e->Result);if(result[0]==session_->CapturePreview()->Animation)controls_=safe_cast<Dictionary<String^,double>^>(result[1]);}DetailLevelsChanged(this,EventArgs::Empty);if(!Visible||session_->VisualUpdatesSuspended){pending_=nullptr;return;}if(pending_!=nullptr){auto next=pending_;pending_=nullptr;OdysseyLipSync::UI::OdysseyUiDispatcher::StartWorker(worker_,next);}Invalidate();}
     void FacialPreviewControl::OnVisibleChanged(EventArgs^ e)
     {Control::OnVisibleChanged(e);if(session_!=nullptr&&worker_!=nullptr)RefreshView(this,e);}
     void FacialPreviewControl::SetFeedback(Unreal::FaceFeedback^ frame)
@@ -36,8 +36,8 @@ namespace OdysseyLipSync { namespace Controls {
     void FacialPreviewControl::OnMouseDown(MouseEventArgs^ e)
     {
         Control::OnMouseDown(e);Focus();
-        dragMode_=e->Button==System::Windows::Forms::MouseButtons::Middle?1:e->Button==System::Windows::Forms::MouseButtons::Left&&(ModifierKeys&Keys::Control)==Keys::Control?2:0;
-        if(dragMode_){dragPoint_=e->Location;Capture=true;boneTip_->Hide(this);}
+        dragMode_=e->Button==System::Windows::Forms::MouseButtons::Right?1:e->Button==System::Windows::Forms::MouseButtons::Left&&(ModifierKeys&Keys::Control)==Keys::Control?2:0;
+        if(dragMode_){dragPoint_=e->Location;Capture=true;}
     }
     void FacialPreviewControl::OnMouseUp(MouseEventArgs^ e){Control::OnMouseUp(e);dragMode_=0;Capture=false;}
     void FacialPreviewControl::OnMouseCaptureChanged(EventArgs^ e){Control::OnMouseCaptureChanged(e);if(!Capture)dragMode_=0;}
@@ -45,9 +45,7 @@ namespace OdysseyLipSync { namespace Controls {
     {
         Control::OnMouseMove(e);
         if(dragMode_){int dx=e->X-dragPoint_.X,dy=e->Y-dragPoint_.Y;dragPoint_=e->Location;if(dragMode_==1)camera_->Pan(dx,dy,Width,Height);else camera_->Orbit(dx,dy);Invalidate();return;}
-        String^ name="";double closest=100;
-        if(ShowBoneMap)for each(auto bone in screenBones_){double dx=e->X-bone.Value.X,dy=e->Y-bone.Value.Y,dist=dx*dx+dy*dy;if(dist<closest){closest=dist;name=bone.Key;}}
-        if(name!=lastBone_){lastBone_=name;boneTip_->SetToolTip(this,String::IsNullOrEmpty(name)?"Middle drag: pan. Ctrl + left drag: orbit. Ctrl + wheel: field of view. Wheel: zoom.":name);}
+
     }
     void FacialPreviewControl::OnMouseWheel(MouseEventArgs^ e)
     {Control::OnMouseWheel(e);if((ModifierKeys&Keys::Control)==Keys::Control)camera_->Lens(e->Delta);else camera_->Zoom=Math::Max(.5,Math::Min(2.0,camera_->Zoom*Math::Pow(1.1,e->Delta/120.0)));Invalidate();}
@@ -61,8 +59,8 @@ namespace OdysseyLipSync { namespace Controls {
         if(!UseSchematic)
         {
             bool current=mesh_->DnaPath==(String::IsNullOrWhiteSpace(requestedDna_)?MetaHumanModel::DefaultPath():requestedDna_);
-            String^ key=String::Join("|",gcnew array<Object^>{Width,Height,mesh_->Revision,camera_->Yaw,camera_->Pitch,camera_->PanX,camera_->PanY,camera_->FieldOfView,camera_->Zoom,ShowTopology,ShowBoneMap});
-            if(current&&key!=frameKey_){auto next=mesh_->Capture(Width,Height,camera_,ShowTopology,ShowBoneMap);if(next!=nullptr){delete background_;background_=next;frameKey_=key;}}
+            String^ key=String::Join("|",gcnew array<Object^>{Width,Height,mesh_->Revision,camera_->Yaw,camera_->Pitch,camera_->PanX,camera_->PanY,camera_->FieldOfView,camera_->Zoom,ShowMesh,ShowTopology,ShowBoneMap,ShowEyelashes});
+            if(current&&key!=frameKey_){auto next=mesh_->Capture(Width,Height,camera_,ShowMesh,ShowTopology,ShowBoneMap,ShowEyelashes);if(next!=nullptr){delete background_;background_=next;frameKey_=key;}}
             if(current&&mesh_->Ready&&background_!=nullptr&&background_->Size==ClientSize)e->Graphics->DrawImageUnscaled(background_,0,0);else e->Graphics->Clear(UI::OdysseyThemeManager::Palette->Viewport);
             auto color=UI::OdysseyThemeManager::Palette->ViewportText;
             if(ShowOverlays||!mesh_->Ready||!current)TextRenderer::DrawText(e->Graphics,current?mesh_->Status:"Loading local MetaHuman DNA...",Font,Rectangle(4,3,Math::Max(1,Width-8),!mesh_->Ready?Height-8:38),color,TextFormatFlags::WordBreak|TextFormatFlags::EndEllipsis);
