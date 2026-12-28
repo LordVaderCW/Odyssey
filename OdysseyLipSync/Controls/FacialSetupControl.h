@@ -19,7 +19,8 @@ namespace OdysseyLipSync { namespace Controls {
     public: OdysseyStrengthSlider();property bool Centered;property int Value {int get(){return value_;}void set(int value){int next=Math::Max(0,Math::Min(100,value));if(next==value_)return;value_=next;Invalidate();}}
         event EventHandler^ ValueChanged;event EventHandler^ Committed;
     protected: virtual bool IsInputKey(Keys keyData) override;virtual void OnPaint(PaintEventArgs^ e) override;virtual void OnMouseDown(MouseEventArgs^ e) override;virtual void OnMouseMove(MouseEventArgs^ e) override;virtual void OnMouseUp(MouseEventArgs^ e) override;virtual void OnKeyDown(KeyEventArgs^ e) override;virtual void OnMouseCaptureChanged(EventArgs^ e) override;
-    private:int value_;bool dragging_;void MoveValue(int x);
+        virtual void OnMouseEnter(EventArgs^ e) override;virtual void OnMouseLeave(EventArgs^ e) override;virtual void OnGotFocus(EventArgs^ e) override;virtual void OnLostFocus(EventArgs^ e) override;
+    private:int value_;bool dragging_,hot_;void MoveValue(int x);int TrackInset();
     };
     ref class FacialLayerRow sealed {
     public:FacialLayerDefinition^ Definition;FacialControlDefinition^ Control;OdysseyStrengthSlider^ Slider;CheckBox^ Enabled;CheckBox^ Link;FacialLayerRow^ Pair;Label^ Value;Button^ Key;Button^ Remove;bool Audition;bool AutoPending;double AutoTime;FacialAnimation^ AutoAnimation;long long AutoRevision;long long PreviewRevision;

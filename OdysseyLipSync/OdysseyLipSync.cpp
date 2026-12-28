@@ -1,5 +1,6 @@
 #include "Forms/MainForm.h"
 #include "Version.h"
+#include "UI/OdysseyScrollbars.h"
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 using namespace System;
 using namespace System::Windows::Forms;
@@ -34,6 +35,7 @@ int main(array<String^>^ arguments)
     }
     Application::EnableVisualStyles();
     Application::SetCompatibleTextRenderingDefault(false);
+    OdysseyLipSync::UI::OdysseyScrollbarArtwork::Install();
     if(arguments->Length==0||(!arguments[0]->StartsWith("--verify-")&&arguments[0]!="--run-regressions"))
     {
         OdysseyLipSync::UI::OdysseyThemeManager::LoadSettings();

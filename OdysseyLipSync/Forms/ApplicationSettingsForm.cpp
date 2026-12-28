@@ -1,4 +1,5 @@
-﻿#include "ApplicationSettingsForm.h"
+#include "ApplicationSettingsForm.h"
+#include "../UI/OdysseyStandard.h"
 #include "../Rendering/MetaHumanModel.h"
 using namespace System::Windows::Forms;
 using namespace System::Drawing;
@@ -54,9 +55,9 @@ namespace OdysseyLipSync { namespace Forms {
         themeNote->Dock=DockStyle::Fill;appearance->Controls->Add(themeNote,0,2);appearance->SetColumnSpan(themeNote,3);appearance->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,90));
         pages_["Theme and Colour Palette"]=appearance;AddPageNode(appearanceGroup,"Theme and Colour Palette","Theme and Colour Palette");
         auto controls=SettingsPage("Control Customisations / Panel headers");auto preferences=OdysseyControlSettings::Current;
-        showPanelIcons_=gcnew CheckBox();showPanelIcons_->Text="Show title icons";showPanelIcons_->Checked=preferences->ShowPanelIcons;
-        showPanelMenus_=gcnew CheckBox();showPanelMenus_->Text="Show options menus (⋮)";showPanelMenus_->Checked=preferences->ShowPanelMenus;
-        showPanelClose_=gcnew CheckBox();showPanelClose_->Text="Show close buttons (×)";showPanelClose_->Checked=preferences->ShowPanelCloseButtons;
+        showPanelIcons_=gcnew OdysseyLipSync::UI::OdysseyCheckBox();showPanelIcons_->Text="Show title icons";showPanelIcons_->Checked=preferences->ShowPanelIcons;
+        showPanelMenus_=gcnew OdysseyLipSync::UI::OdysseyCheckBox();showPanelMenus_->Text="Show options menus (⋮)";showPanelMenus_->Checked=preferences->ShowPanelMenus;
+        showPanelClose_=gcnew OdysseyLipSync::UI::OdysseyCheckBox();showPanelClose_->Text="Show close buttons (×)";showPanelClose_->Checked=preferences->ShowPanelCloseButtons;
         SettingRow(controls,1,"Title icons",showPanelIcons_);SettingRow(controls,2,"Options menus",showPanelMenus_);SettingRow(controls,3,"Close buttons",showPanelClose_);
         titleAlignment_=Choice();iconAlignment_=Choice();
         for each(auto choice in gcnew array<ComboBox^>{titleAlignment_,iconAlignment_})choice->Items->AddRange(gcnew array<String^>{"Left","Center","Right"});
@@ -231,12 +232,10 @@ namespace OdysseyLipSync { namespace Forms {
     void ApplicationSettingsForm::DrawGroup(Object^,DrawItemEventArgs^ e)
     {
         if(e->Index<0)return;
-        auto p=OdysseyThemeManager::Palette;bool selected=(e->State&DrawItemState::Selected)==DrawItemState::Selected;
         String^ title=safe_cast<String^>(groups_->Items[e->Index]);bool section=sections_->Contains(title);
-        auto bounds=e->Bounds;e->Graphics->FillRectangle(OdysseyDrawing::Brush(selected?p->Selected:p->Panel),bounds);
-        if(selected)e->Graphics->FillRectangle(OdysseyDrawing::Brush(p->Accent),Rectangle(bounds.X,bounds.Y,3,bounds.Height));
+        auto bounds=e->Bounds;auto foreground=OdysseyStandardArtwork::ListItem(groups_,e);
         bounds.X+=section?16:30;bounds.Width-=section?20:34;
-        TextRenderer::DrawText(e->Graphics,title,section?groupFont_:groups_->Font,bounds,p->Text,TextFormatFlags::Left|TextFormatFlags::VerticalCenter|TextFormatFlags::EndEllipsis);
+        TextRenderer::DrawText(e->Graphics,title,section?groupFont_:groups_->Font,bounds,foreground,TextFormatFlags::Left|TextFormatFlags::VerticalCenter|TextFormatFlags::EndEllipsis);
     }
     void ApplicationSettingsForm::GroupChanged(Object^,EventArgs^)
     {

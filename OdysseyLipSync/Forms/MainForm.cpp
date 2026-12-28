@@ -1,5 +1,6 @@
 #include "AnimationGenerationForm.h"
 #include "MainForm.h"
+#include "../UI/OdysseyNavigation.h"
 #include "NewProjectForm.h"
 #include "../Application/ProjectLoader.h"
 #include "../Application/ApplicationPaths.h"
@@ -377,7 +378,7 @@ namespace OdysseyLipSync { namespace Forms {
     }
     void MainForm::Button(String^ text, String^ command)
     {
-        auto button = gcnew ToolStripButton(text); button->Tag = command; button->DisplayStyle = ToolStripItemDisplayStyle::ImageAndText;button->Image=OdysseyIconRegistry::Get(command,24);button->ImageScaling=ToolStripItemImageScaling::None;button->TextImageRelation=TextImageRelation::ImageAboveText;button->AutoSize=true;button->Padding=System::Windows::Forms::Padding(3,3,3,3);button->Margin=System::Windows::Forms::Padding(1,0,1,0);button->ToolTipText=text;
+        auto button = gcnew ToolStripButton(text); button->Tag = command; button->DisplayStyle = ToolStripItemDisplayStyle::ImageAndText;button->Image=OdysseyIconRegistry::GetRibbon(command,24);button->ImageScaling=ToolStripItemImageScaling::None;button->TextImageRelation=TextImageRelation::ImageAboveText;button->AutoSize=true;button->Padding=System::Windows::Forms::Padding(3,3,3,3);button->Margin=System::Windows::Forms::Padding(1,0,1,0);button->ToolTipText=text;
         commands_->Register(command,text,gcnew Action<String^>(this,&MainForm::RunCommand),gcnew Func<String^,bool>(this,&MainForm::CanCommand));commands_->Bind(button,command);toolbar_->Items->Add(button);
     }
     void MainForm::BuildMenus()
@@ -435,7 +436,7 @@ namespace OdysseyLipSync { namespace Forms {
         explorers_ = gcnew OdysseyTabControl(); explorers_->Multiline = true; explorers_->Dock = DockStyle::Fill;
         projectTree_ = gcnew OdysseyTreeView(); sceneTree_ = gcnew OdysseyTreeView(); characterTree_ = gcnew OdysseyTreeView();
         Page(explorers_, "Project", projectTree_); Page(explorers_, "Screenplay", sceneTree_); Page(explorers_, "Characters", characterTree_);
-        dialogueList_ = gcnew ListView(); dialogueList_->View = View::Details; dialogueList_->FullRowSelect = true; dialogueList_->MultiSelect = false; dialogueList_->HideSelection = false;
+        dialogueList_ = gcnew OdysseyListView(); dialogueList_->View = View::Details; dialogueList_->FullRowSelect = true; dialogueList_->MultiSelect = false; dialogueList_->HideSelection = false;
         dialogueList_->Columns->Add("Character", 85); dialogueList_->Columns->Add("Dialogue", 220); dialogueList_->Columns->Add("Status", 80);
         dialogueList_->SelectedIndexChanged += gcnew EventHandler(this, &MainForm::SelectionChanged);
         Page(explorers_, "Dialogue", dialogueList_); outer_->Panel1->Controls->Add(explorers_);
@@ -459,7 +460,7 @@ namespace OdysseyLipSync { namespace Forms {
         properties_->Enter += gcnew EventHandler(this,&MainForm::CapturePropertyBaseline);
         properties_->PropertyValueChanged += gcnew PropertyValueChangedEventHandler(this, &MainForm::PropertiesChanged);
         reports_ = gcnew OdysseyTabControl(); reports_->Dock = DockStyle::Fill; bottom_->Panel2->Controls->Add(reports_);
-        output_ = ReportBox(); Page(reports_, "Output", output_); errors_ = gcnew ListView(); errors_->View = View::Details; errors_->Columns->Add("Error", 800); Page(reports_, "Error list", errors_);
+        output_ = ReportBox(); Page(reports_, "Output", output_); errors_ = gcnew OdysseyListView(); errors_->View = View::Details; errors_->Columns->Add("Error", 800); Page(reports_, "Error list", errors_);
         diagnostics_ = ReportBox(); Page(reports_, "Diagnostics", diagnostics_);
     }
     void MainForm::RunCommand(String^ command){try{Execute(command);}catch(Exception^ error){Report(error);}}

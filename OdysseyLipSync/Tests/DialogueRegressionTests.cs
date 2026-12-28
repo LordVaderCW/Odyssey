@@ -29,6 +29,13 @@ internal static class DialogueRegressionTests
     {
         try
         {
+            if(args.Length>1&&args[1]=="--background-open"){BackgroundProjectLoading(args[0]);Console.WriteLine("PASS: "+assertions+" background open assertions");return 0;}
+            if(args.Length>1&&args[1]=="--chrome-artwork"){ChromeArtworkPresentation(args[0]);Console.WriteLine("PASS: "+assertions+" chrome artwork assertions");return 0;}
+            if(args.Length>1&&args[1]=="--layout-artwork"){LayoutArtworkPresentation(args[0]);Console.WriteLine("PASS: "+assertions+" layout artwork assertions");return 0;}
+            if(args.Length>1&&args[1]=="--navigation"){NavigationArtworkPresentation(args[0]);Console.WriteLine("PASS: "+assertions+" navigation assertions");return 0;}
+            if(args.Length>1&&args[1]=="--standard"){StandardArtworkPresentation(args[0]);Console.WriteLine("PASS: "+assertions+" standard control assertions");return 0;}
+            if(args.Length>1&&args[1]=="--fields"){FieldArtworkPresentation(args[0]);Console.WriteLine("PASS: "+assertions+" field assertions");return 0;}
+            if(args.Length>1&&args[1]=="--scrollbars"){ScrollbarArtworkPresentation(args[0]);Console.WriteLine("PASS: "+assertions+" scrollbar assertions");return 0;}
             if(args.Length>1&&args[1]=="--dialogue"){ScreenplayEdits();DetectedDirectionsTab(args[0]);GuidedWorkspace(args[0]);Console.WriteLine("PASS: "+assertions+" dialogue system assertions");return 0;}
             if(args.Length>1&&args[1]=="--metahuman"){MetaHumanPreview(args[0]);Console.WriteLine("PASS: "+assertions+" local MetaHuman assertions");return 0;}
             if(args.Length>1&&args[1]=="--explorer"){SidebarExplorer(args[0]);Console.WriteLine("PASS: "+assertions+" explorer assertions");return 0;}
@@ -39,7 +46,7 @@ internal static class DialogueRegressionTests
             if(args.Length>1&&args[1]=="--relocation"){BuildOutputPaths(args[0]);Console.WriteLine("PASS: "+assertions+" relocation assertions");return 0;}
             if(args.Length>1&&args[1]=="--authoring"){AutoKeyAndDirections(args[0]);Console.WriteLine("PASS: "+assertions+" authoring assertions");return 0;}
             if(args.Length>1&&args[1]=="--directiontiming"){DirectionTiming(args[0]);BasicDirectionAnimation();NamedDirectionControls();Console.WriteLine("PASS: "+assertions+" direction timing assertions");return 0;}
-            ScreenplayEdits();WindowMoveUpdates();NewProjectCreation(args[0]);SpeechEnvelopeControls(args[0]);LinkedExpressionControls();AllPairedExpressionControls();CenteredExpressionControls(args[0]);ImmediateDragFeedback(args[0]);LiveSliderTransport();BuildOutputPaths(args[0]);StatusBarUpdates();PluginInstallation(args[0]);
+            ScreenplayEdits();WindowMoveUpdates();NewProjectCreation(args[0]);SpeechEnvelopeControls(args[0]);LinkedExpressionControls();AllPairedExpressionControls();CenteredExpressionControls(args[0]);ImmediateDragFeedback(args[0]);SliderArtworkPresentation(args[0]);SelectionArtworkPresentation(args[0]);ScrollbarArtworkPresentation(args[0]);FieldArtworkPresentation(args[0]);StandardArtworkPresentation(args[0]);NavigationArtworkPresentation(args[0]);LayoutArtworkPresentation(args[0]);ChromeArtworkPresentation(args[0]);LiveSliderTransport();BuildOutputPaths(args[0]);StatusBarUpdates();PluginInstallation(args[0]);
             BackgroundProjectLoading(args[0]);GenerationSettingsResponsiveness(args[0]);FacialSetupLayers(args[0]);FeedbackRecording(args[0]);DesktopFramework(args[0]); GenerationCurveSettings(args[0]); CompactCurveHistory(args[0]); SourceCurveEditing(args[0]); PreviewEditorDiscovery(args[0]); FrameRateDefaults(); SpeechPreparation(); MouthArticulation(); ReadableScreenplay(); LegacyLipAndUnrealCsv(args[0], args[1]); Audio(); Script(); Phonetics(); Animation(); RigsAndExpressions(); Serialization(args[0]);
             AcousticAlignmentAndWorkflow(args[0]); CharacterSelection(args[0]); RecordingRemoval(args[0]); WriterDirections(); DirectionTiming(args[0]); BasicDirectionAnimation(); NamedDirectionControls(); WordImport(args[0]); Mp3Import(args[0], args[1]); WordMatching(); WordTimedEstimates(); UpperFace(); ExternalProvider(args[0], args[1]);
             MetaHumanPreview(args[0]);Preview3D(args[0]);ThemePresentation(args[0]);StartupPresentation(args[0]);ControlCustomisations(args[0]);GuidedWorkspace(args[0]);SidebarExplorer(args[0]);DetectedDirectionsTab(args[0]);
@@ -73,8 +80,8 @@ internal static class DialogueRegressionTests
                     using(var bitmap=new System.Drawing.Bitmap(tree.Width,tree.Height))
                     {
                         tree.DrawToBitmap(bitmap,tree.ClientRectangle);int y=clip.Bounds.Y+tree.ItemHeight-5;
-                        Check(bitmap.GetPixel(1,y).ToArgb()==UI.OdysseyThemeManager.Palette.Accent.ToArgb(),"selection has sidebar accent edge: "+theme);
-                        Check(bitmap.GetPixel(tree.ClientSize.Width-5,y).ToArgb()==UI.OdysseyThemeManager.Palette.Selected.ToArgb(),"selection spans the entire row: "+theme);
+                        Check(bitmap.GetPixel(3,y).G>bitmap.GetPixel(3,y).R+60,"selection has supplied green sidebar edge: "+theme);
+                        Check(bitmap.GetPixel(tree.ClientSize.Width-5,y).ToArgb()==System.Drawing.Color.FromArgb(13,48,78).ToArgb(),"selection spans the entire row: "+theme);
                         bitmap.Save(Path.Combine(directory,"project-explorer-"+theme+".png"));
                     }
                 }
@@ -130,16 +137,16 @@ internal static class DialogueRegressionTests
                     }
                     Check(button.Bounds==bounds&&object.ReferenceEquals(button.Font,font),"colour state preserves button geometry and font: "+name);
                 };
-                capture("Default",palette.Secondary);
-                button.GetType().GetMethod("OnMouseEnter",flags).Invoke(button,new object[]{EventArgs.Empty});capture("Hover",palette.Hover);
-                button.GetType().GetMethod("OnMouseDown",flags).Invoke(button,new object[]{new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.Left,1,12,12,0)});capture("Pressed",palette.Pressed);
+                capture("Default",palette.BrandWhite);
+                button.GetType().GetMethod("OnMouseEnter",flags).Invoke(button,new object[]{EventArgs.Empty});capture("Hover",palette.Focus);
+                button.GetType().GetMethod("OnMouseDown",flags).Invoke(button,new object[]{new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.Left,1,12,12,0)});capture("Pressed",palette.Navy);
                 button.GetType().GetMethod("OnMouseUp",flags).Invoke(button,new object[]{new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.Left,1,12,12,0)});
                 button.GetType().GetMethod("OnMouseLeave",flags).Invoke(button,new object[]{EventArgs.Empty});button.Primary=true;capture("Active",palette.Accent);
-                button.Enabled=false;capture("Disabled",palette.Disabled);button.Enabled=true;button.Primary=false;
+                button.Enabled=false;capture("Disabled",System.Drawing.Color.FromArgb(245,247,248));button.Enabled=true;button.Primary=false;
                 button.BackColor=palette.Success;capture("AutoKey",palette.Success);
                 button.BackColor=palette.Error;capture("Recording",palette.Error);
-                button.BackColor=palette.Secondary;button.Focus();capture("Focus",palette.Secondary);
-                using(var bitmap=new System.Drawing.Bitmap(button.Width,button.Height)){button.DrawToBitmap(bitmap,button.ClientRectangle);Check(bitmap.GetPixel(0,button.Height/2).ToArgb()==palette.Focus.ToArgb(),"focused button border uses petrol blue");}
+                button.BackColor=palette.Secondary;button.Focus();capture("Focus",palette.BrandWhite);
+                using(var bitmap=new System.Drawing.Bitmap(button.Width,button.Height)){button.DrawToBitmap(bitmap,button.ClientRectangle);Check(bitmap.GetPixel(1,button.Height/2).G>bitmap.GetPixel(1,button.Height/2).R+60,"focused button border uses supplied green");}
                 sheet.Save(Path.Combine(directory,"theme-button-states.png"));
             }
             using(var tabs=new OdysseyLipSync.UI.OdysseyTabControl())using(var host=new System.Windows.Forms.Form())
@@ -150,9 +157,9 @@ internal static class DialogueRegressionTests
                 using(var bitmap=new System.Drawing.Bitmap(tabs.Width,tabs.Height))
                 {
                     tabs.DrawToBitmap(bitmap,tabs.ClientRectangle);Check(bitmap.GetPixel(3,4).ToArgb()==palette.Accent.ToArgb(),"active tab paints navy");
-                    Check(bitmap.GetPixel(tabBounds.X+3,4).ToArgb()==palette.Background.ToArgb(),"inactive tab paints shell colour");
+                    Check(bitmap.GetPixel(tabBounds.X+3,4).ToArgb()==palette.BrandWhite.ToArgb(),"inactive tab paints supplied light surface");
                     tabs.GetType().GetMethod("OnMouseMove",flags).Invoke(tabs,new object[]{new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.None,0,tabBounds.X+5,5,0)});
-                    tabs.DrawToBitmap(bitmap,tabs.ClientRectangle);Check(bitmap.GetPixel(tabBounds.X+3,4).ToArgb()==palette.Hover.ToArgb(),"tab hover paints hover token without selecting the tab");
+                    tabs.DrawToBitmap(bitmap,tabs.ClientRectangle);Check(bitmap.GetPixel(tabBounds.X+3,4).ToArgb()==palette.Focus.ToArgb(),"tab hover paints supplied teal without selecting the tab");
                     Check(tabs.SelectedIndex==0,"tab colour change preserves selection");
                 }
             }
@@ -162,8 +169,8 @@ internal static class DialogueRegressionTests
                 strip.Items.Add(item);item.AutoSize=false;item.Size=new System.Drawing.Size(130,40);item.Enabled=false;
                 graphics.Clear(palette.Disabled);
                 strip.Renderer.DrawItemText(new System.Windows.Forms.ToolStripItemTextRenderEventArgs(graphics,item,item.Text,new System.Drawing.Rectangle(0,0,130,40),palette.Text,strip.Font,System.Windows.Forms.TextFormatFlags.HorizontalCenter|System.Windows.Forms.TextFormatFlags.VerticalCenter));
-                bool found=false;for(int y=0;y<40;y++)for(int x=0;x<130;x++)if(bitmap.GetPixel(x,y).ToArgb()==palette.DisabledText.ToArgb())found=true;
-                Check(found,"disabled toolbar text uses specified grey rather than system grey");
+                bool found=false;for(int y=0;y<40;y++)for(int x=0;x<130;x++)if(bitmap.GetPixel(x,y).ToArgb()==System.Drawing.SystemColors.GrayText.ToArgb())found=true;
+                Check(found,"disabled toolbar text stays readable on supplied light artwork");
                 item.Enabled=true;item.Checked=true;item.Tag="recording";
                 strip.Renderer.DrawButtonBackground(new System.Windows.Forms.ToolStripItemRenderEventArgs(graphics,item));
                 Check(bitmap.GetPixel(5,5).ToArgb()==palette.Error.ToArgb(),"recording toolbar state uses red");
@@ -254,7 +261,9 @@ internal static class DialogueRegressionTests
                 }
                 Check(blended>2,"rounded title edge retains antialiased pixels inside its window region");
                 Check(bitmap.GetPixel(0,5).ToArgb()==UI.OdysseyThemeManager.Palette.Navy.ToArgb(),"navy title starts at the panel's outer edge: "+bitmap.GetPixel(0,5));
-                Check(bitmap.GetPixel(0,((WF.Control)Field(panel,"body_")).Top+2).ToArgb()==UI.OdysseyThemeManager.Palette.Border.ToArgb(),"content frame begins below the title");
+                var body=(WF.Control)Field(panel,"body_");int borderPixels=0;
+                for(int x=0;x<4;x++){var pixel=bitmap.GetPixel(x,body.Top+15);if(pixel.B>pixel.R+20&&pixel.G>pixel.R+10)borderPixels++;}
+                Check(body.Top>=titleHeader.Bottom+4&&borderPixels>0,"supplied navy content frame begins below the title gutter");
             }
         }
     }
@@ -732,6 +741,358 @@ internal static class DialogueRegressionTests
             }
         }
     }
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct NativeScrollbarInfo {public int Size,Left,Top,Right,Bottom,Arrow,ThumbStart,ThumbEnd,Reserved;public uint State,First,Before,Thumb,After,Last;}
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool GetScrollBarInfo(IntPtr handle,int id,ref NativeScrollbarInfo info);
+    private static void ChromeArtworkPresentation(string directory)
+    {
+        string previous=UI.OdysseyThemeManager.Preset;var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+        try{foreach(string theme in new[]{"Light","Dark"})using(var host=new WF.Form())using(var tip=new UI.OdysseyToolTip())using(var context=new WF.ContextMenuStrip())
+        {
+            UI.OdysseyThemeManager.SetPreset(theme);host.ShowInTaskbar=false;host.StartPosition=WF.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.ClientSize=new System.Drawing.Size(820,260);
+            var menu=new UI.OdysseyMenuBar();var file=new WF.ToolStripMenuItem("&File");var run=new WF.ToolStripMenuItem("&Run command"){ShortcutKeys=WF.Keys.Control|WF.Keys.K};int commands=0;run.Click+=delegate{commands++;};file.DropDownItems.Add(run);menu.Items.Add(file);menu.Items.Add("&Edit");host.Controls.Add(menu);host.MainMenuStrip=menu;
+            var bar=new UI.OdysseyToolBar{Dock=WF.DockStyle.None,Location=new System.Drawing.Point(10,40),Width=790};var normal=new WF.ToolStripButton("Normal"){ToolTipText="A native toolbar tooltip"};var toggle=new WF.ToolStripButton("Checked"){CheckOnClick=true};var disabled=new WF.ToolStripButton("Disabled"){Enabled=false};var dropdown=new WF.ToolStripDropDownButton("Options");dropdown.DropDownItems.Add("Child option");bar.Items.AddRange(new WF.ToolStripItem[]{normal,toggle,disabled,new WF.ToolStripSeparator(),dropdown});host.Controls.Add(bar);int toggles=0;toggle.CheckedChanged+=delegate{toggles++;};
+            var overflow=new UI.OdysseyToolBar{Dock=WF.DockStyle.None,AutoSize=false,Height=38,Location=new System.Drawing.Point(10,85),Width=250};int overflowCommands=0;WF.ToolStripButton last=null;for(int i=0;i<8;i++){last=new WF.ToolStripButton("Action "+i);last.Click+=delegate{overflowCommands++;};overflow.Items.Add(last);}host.Controls.Add(overflow);
+            var input=new WF.TextBox{Text="Tooltip target",Location=new System.Drawing.Point(10,140),Width=250};host.Controls.Add(input);tip.InitialDelay=700;tip.ReshowDelay=120;tip.AutoPopDelay=4500;string text="Native tooltip text with & characters\r\nSecond line remains readable.";tip.SetToolTip(input,text);
+            var status=new WF.StatusStrip();var ready=new WF.ToolStripStatusLabel("Ready"){Spring=true,TextAlign=System.Drawing.ContentAlignment.MiddleLeft};var details=new WF.ToolStripStatusLabel("Status details"){BorderSides=WF.ToolStripStatusLabelBorderSides.Left};status.Items.Add(ready);status.Items.Add(details);host.Controls.Add(status);
+            var first=new WF.ToolStripMenuItem("First command");var check=new WF.ToolStripMenuItem("Checked command"){CheckOnClick=true,Checked=true};var unavailable=new WF.ToolStripMenuItem("Unavailable"){Enabled=false};var nested=new WF.ToolStripMenuItem("Submenu");nested.DropDownItems.Add("Nested command");context.Items.AddRange(new WF.ToolStripItem[]{first,check,unavailable,new WF.ToolStripSeparator(),nested});input.ContextMenuStrip=context;
+            UI.OdysseyThemeManager.Apply(host);host.Show();WF.Application.DoEvents();UI.OdysseyChromeArtwork.Attach(context);
+            toggle.PerformClick();Check(toggle.Checked&&toggles==1,"toolbar check-on-click toggles exactly once");disabled.Click+=delegate{commands++;};disabled.PerformClick();Check(commands==0,"disabled toolbar command stays disabled");
+            object[] keyArgs={WF.Message.Create(host.Handle,0,IntPtr.Zero,IntPtr.Zero),WF.Keys.Control|WF.Keys.K};typeof(WF.Form).GetMethod("ProcessCmdKey",flags).Invoke(host,keyArgs);Check(commands==1,"native menu keyboard shortcut dispatches once");
+            normal.Select();Check(UI.OdysseyChromeArtwork.State(normal)=="Focused","keyboard-selected toolbar item receives focus artwork");Check(UI.OdysseyChromeArtwork.State(toggle)=="Selected","checked toolbar item receives selected artwork");
+            Check(last.Placement==WF.ToolStripItemPlacement.Overflow,"native toolbar overflow placement retained");overflow.OverflowButton.DropDown.Opacity=0;overflow.OverflowButton.ShowDropDown();WF.Application.DoEvents();Check(overflow.OverflowButton.DropDown.Visible&&last.GetCurrentParent()==overflow.OverflowButton.DropDown,"native overflow opens populated menu");last.PerformClick();Check(overflowCommands==1,"overflow command dispatches exactly once");overflow.OverflowButton.HideDropDown();
+            context.Opacity=0;context.Show(input,new System.Drawing.Point(0,input.Height));WF.Application.DoEvents();first.Select();typeof(WF.ToolStripDropDownMenu).GetMethod("ProcessDialogKey",flags).Invoke(context,new object[]{WF.Keys.Down});Check(check.Selected,"context keyboard navigation selects next enabled command");nested.Select();nested.DropDown.Opacity=0;typeof(WF.ToolStripDropDownMenu).GetMethod("ProcessDialogKey",flags).Invoke(context,new object[]{WF.Keys.Right});WF.Application.DoEvents();Check(nested.DropDown.Visible,"native keyboard opens submenu");nested.HideDropDown();
+            int checkChanges=0;check.CheckedChanged+=delegate{checkChanges++;};check.PerformClick();Check(!check.Checked&&checkChanges==1,"context check command toggles once");context.Close();check.Checked=true;check.Select();
+            Check(tip.OwnerDraw&&tip.GetToolTip(input)==text,"tooltip styling retains exact native text");Check(tip.InitialDelay==700&&tip.ReshowDelay==120&&tip.AutoPopDelay==4500,"tooltip styling retains timing settings");var ownedTip=(WF.ToolTip)typeof(WF.ToolStrip).GetProperty("ToolTip",flags).GetValue(bar,null);Check(ownedTip.OwnerDraw&&bar.ShowItemToolTips,"native ToolStrip tooltip is owner drawn without suppressing it");
+            var popup=new WF.PopupEventArgs(input,input,false,new System.Drawing.Size(260,44));typeof(WF.ToolTip).GetMethod("OnPopup",flags).Invoke(tip,new object[]{popup});Check(popup.ToolTipSize.Width>=272&&popup.ToolTipSize.Height>=54,"tooltip layout reserves text padding");
+            using(var sheet=new System.Drawing.Bitmap(1020,800))using(var g=System.Drawing.Graphics.FromImage(sheet)){
+                g.Clear(UI.OdysseyThemeManager.Palette.Panel);host.DrawToBitmap(sheet,new System.Drawing.Rectangle(0,0,host.Width,host.Height));
+                context.Size=context.GetPreferredSize(System.Drawing.Size.Empty);context.PerformLayout();using(var capture=new System.Drawing.Bitmap(context.Width,context.Height)){context.DrawToBitmap(capture,context.ClientRectangle);g.DrawImageUnscaled(capture,10,310);}
+                var tipBounds=new System.Drawing.Rectangle(340,310,360,60);var args=new WF.DrawToolTipEventArgs(g,input,input,tipBounds,text,System.Drawing.Color.White,System.Drawing.Color.Black,host.Font);typeof(WF.ToolTip).GetMethod("OnDraw",flags).Invoke(tip,new object[]{args});Check(sheet.GetPixel(345,320).B>sheet.GetPixel(345,320).R,"tooltip paints supplied navy surface");
+                string[] states={"Enabled","Disabled","Hovered","Focused","Selected"};for(int i=0;i<states.Length;i++){
+                    int x=10+i*200;using(var brush=new System.Drawing.SolidBrush(UI.OdysseyThemeManager.Palette.Text))g.DrawString(states[i],host.Font,brush,x,500);
+                    UI.OdysseyChromeArtwork.Surface(g,new System.Drawing.Rectangle(x,525,185,30),"MenuBarItem",states[i]);
+                    UI.OdysseyChromeArtwork.Surface(g,new System.Drawing.Rectangle(x,565,185,30),"ContextMenuItem",states[i]);UI.OdysseyChromeArtwork.Symbol(g,new System.Drawing.Rectangle(x+166,573,8,14),"ContextSubmenuArrow",states[i],false,false);
+                    UI.OdysseyChromeArtwork.Surface(g,new System.Drawing.Rectangle(x,605,75,40),"ToolbarButton",states[i]);UI.OdysseyChromeArtwork.Symbol(g,new System.Drawing.Rectangle(x+100,615,20,20),"ToolbarOverflow",states[i],false,false);
+                    UI.OdysseyChromeArtwork.Surface(g,new System.Drawing.Rectangle(x,655,185,24),"StatusItem",states[i]);UI.OdysseyChromeArtwork.Symbol(g,new System.Drawing.Rectangle(x+150,692,16,16),"StatusResizeGrip",i==1?"Disabled":"Enabled",false,false);
+                    UI.OdysseyChromeArtwork.Surface(g,new System.Drawing.Rectangle(x,720,185,50),i%2==0?"TooltipPointerTop":"TooltipPointerBottom",i==1?"Disabled":"Enabled");
+                }
+                sheet.Save(Path.Combine(directory,"chrome-controls-"+theme+".png"));
+            }
+            // Check the real native resize target remains available beneath the artwork.
+            var hitPoint=status.PointToScreen(new System.Drawing.Point(status.Width-3,status.Height-3));var packed=new IntPtr((hitPoint.Y<<16)|(hitPoint.X&65535));int hit=ExplorerMessage(status.Handle,0x84,IntPtr.Zero,packed).ToInt32();var renderer=status.Renderer;status.Renderer=new WF.ToolStripProfessionalRenderer();int nativeHit=ExplorerMessage(status.Handle,0x84,IntPtr.Zero,packed).ToInt32();status.Renderer=renderer;Check(hit==nativeHit&&status.SizingGrip,"status grip artwork retains native hit testing");
+            status.RightToLeft=WF.RightToLeft.Yes;Check(status.SizingGrip,"right-to-left status retains resize grip");
+            bar.GetType().GetMethod("RecreateHandle",flags).Invoke(bar,null);Check(toggle.Checked&&bar.Items.Count==5,"toolbar handle recreation retains commands and checked state");
+            bar.Enabled=menu.Enabled=status.Enabled=false;WF.Application.DoEvents();using(var bitmap=new System.Drawing.Bitmap(host.Width,host.Height)){host.DrawToBitmap(bitmap,new System.Drawing.Rectangle(System.Drawing.Point.Empty,host.Size));bitmap.Save(Path.Combine(directory,"chrome-disabled-"+theme+".png"));}
+        }}finally{UI.OdysseyThemeManager.SetPreset(previous);}
+    }
+    private static int ProgressGreen(WF.Control control, out double center)
+    {
+        int count=0;long sum=0;
+        using(var bitmap=new System.Drawing.Bitmap(control.Width,control.Height)){
+            control.DrawToBitmap(bitmap,control.ClientRectangle);
+            for(int x=0;x<bitmap.Width;x++)for(int y=0;y<bitmap.Height;y++){
+                var color=bitmap.GetPixel(x,y);if(color.G>color.R+65&&color.G>color.B+35){count++;sum+=x;}
+            }
+        }
+        center=count==0?0:(double)sum/count;return count;
+    }
+    private static void LayoutArtworkPresentation(string directory)
+    {
+        var previous=UI.OdysseyThemeManager.Preset;var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+        try {foreach(string theme in new[]{"Light","Dark"})using(var host=new WF.Form()){
+            UI.OdysseyThemeManager.SetPreset(theme);host.ShowInTaskbar=false;host.StartPosition=WF.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.ClientSize=new System.Drawing.Size(800,440);
+            var group=new WF.GroupBox{Text="&Processing settings",TabIndex=0};group.SetBounds(10,10,320,110);host.Controls.Add(group);
+            var input=new WF.TextBox{Text="Editable group content",TabIndex=0};input.SetBounds(12,30,280,25);group.Controls.Add(input);
+            var panel=new WF.Panel{Tag="artwork-panel",Padding=new WF.Padding(2)};panel.SetBounds(345,10,440,110);host.Controls.Add(panel);panel.Controls.Add(new WF.Label{Text="Framed panel content",AutoSize=true,Location=new System.Drawing.Point(12,30)});
+            var split=new WF.SplitContainer{Size=new System.Drawing.Size(775,150),SplitterDistance=280,SplitterWidth=6,Location=new System.Drawing.Point(10,135)};host.Controls.Add(split);split.Panel1.Controls.Add(new WF.Label{Text="Resize left / right",AutoSize=true});split.Panel2.Controls.Add(new WF.TextBox{Text="Native splitter child",Dock=WF.DockStyle.Top});
+            var progress=new WF.ProgressBar{Minimum=20,Maximum=120,Value=20,Style=WF.ProgressBarStyle.Continuous};progress.SetBounds(10,305,320,24);host.Controls.Add(progress);
+            var status=new WF.StatusStrip();var stripProgress=new WF.ToolStripProgressBar{Minimum=0,Maximum=200,Value=100,Width=180};status.Items.Add(stripProgress);host.Controls.Add(status);
+            UI.OdysseyThemeManager.Apply(host);host.Show();WF.Application.DoEvents();input.Focus();
+            double center;Check(ProgressGreen(progress,out center)==0,"zero progress draws no fill for a nonzero minimum");progress.Value=70;int half=ProgressGreen(progress,out center);Check(half>100&&center<progress.Width*.4,"native halfway progress maps the supplied fill to its range");
+            progress.Value=120;int full=ProgressGreen(progress,out center);Check(full>half*1.9&&full<half*2.1,"full progress has twice the halfway fill");progress.Step=-25;progress.PerformStep();Check(progress.Value==95,"native progress stepping preserved");progress.Increment(500);Check(progress.Value==120,"native progress increment clamps to maximum");
+            Check(ProgressGreen(stripProgress.ProgressBar,out center)>100,"ToolStrip progress receives supplied fill");
+            progress.RightToLeft=WF.RightToLeft.Yes;progress.RightToLeftLayout=true;progress.Value=45;ProgressGreen(progress,out center);Check(center>progress.Width*.65,"right-to-left progress fills from the right");progress.RightToLeft=WF.RightToLeft.No;progress.RightToLeftLayout=false;
+            progress.GetType().GetMethod("RecreateHandle",flags).Invoke(progress,null);Check(progress.Value==45&&ProgressGreen(progress,out center)>0,"progress handle recreation retains value and artwork");
+            progress.Style=WF.ProgressBarStyle.Marquee;progress.MarqueeAnimationSpeed=30;WF.Application.DoEvents();double before;ProgressGreen(progress,out before);var watch=System.Diagnostics.Stopwatch.StartNew();while(watch.ElapsedMilliseconds<240){WF.Application.DoEvents();Thread.Sleep(5);}ProgressGreen(progress,out center);Check(Math.Abs(center-before)>12,"indeterminate indicator moves while native value stays unchanged");Check(progress.Value==45,"marquee never changes progress value");
+            progress.Visible=false;WF.Application.DoEvents();int invalidations=0;progress.Invalidated+=delegate{invalidations++;};watch.Restart();while(watch.ElapsedMilliseconds<120){WF.Application.DoEvents();Thread.Sleep(5);}Check(invalidations==0,"hidden marquee stops artwork animation");progress.Visible=true;progress.Style=WF.ProgressBarStyle.Continuous;progress.Value=70;
+            int start=split.SplitterDistance;int moved=0;split.SplitterMoved+=delegate{moved++;};int x=split.SplitterRectangle.X+2;int y=60;
+            typeof(WF.SplitContainer).GetMethod("OnMouseDown",flags).Invoke(split,new object[]{new WF.MouseEventArgs(WF.MouseButtons.Left,1,x,y,0)});
+            typeof(WF.SplitContainer).GetMethod("OnMouseMove",flags).Invoke(split,new object[]{new WF.MouseEventArgs(WF.MouseButtons.Left,0,x+45,y,0)});
+            typeof(WF.SplitContainer).GetMethod("OnMouseUp",flags).Invoke(split,new object[]{new WF.MouseEventArgs(WF.MouseButtons.Left,1,x+45,y,0)});
+            Check(split.SplitterDistance>start&&moved>0,"native splitter drag still resizes panels and raises movement event");Check(!split.Capture,"native splitter releases drag capture");
+            split.Panel1Collapsed=true;Check(split.Panel2.Width==split.ClientSize.Width,"collapsed panel removes splitter space");split.Panel1Collapsed=false;
+            input.Focus();input.SelectAll();input.SelectedText="Preserved editing";Check(input.Text=="Preserved editing"&&group.ContainsFocus,"group frame preserves child focus and editing");group.Text="A much longer group caption that is measured";
+            using(var sheet=new System.Drawing.Bitmap(1000,760))using(var g=System.Drawing.Graphics.FromImage(sheet)){
+                g.Clear(UI.OdysseyThemeManager.Palette.Panel);host.DrawToBitmap(sheet,new System.Drawing.Rectangle(0,0,host.Width,host.Height));
+                string[] states={"Enabled","Disabled","Hovered","Focused","Dragging"};for(int i=0;i<states.Length;i++){
+                    int px=10+i*195;using(var brush=new System.Drawing.SolidBrush(UI.OdysseyThemeManager.Palette.Text))g.DrawString(states[i],host.Font,brush,px,490);
+                    if(i<4){UI.OdysseyLayoutArtwork.Frame(g,new System.Drawing.Rectangle(px,515,180,65),"GroupBox",states[i]);UI.OdysseyLayoutArtwork.Frame(g,new System.Drawing.Rectangle(px,590,180,65),"Panel",states[i]);}
+                    UI.OdysseyLayoutArtwork.Splitter(g,new System.Drawing.Rectangle(px,670,180,8),false,states[i]);UI.OdysseyLayoutArtwork.Splitter(g,new System.Drawing.Rectangle(px+182,515,6,140),true,states[i]);
+                    UI.OdysseyLayoutArtwork.Progress(g,new System.Drawing.Rectangle(px,695,180,22),false,i!=1,0,100,i==0?0:i==1?50:100,i==3,.4,false);
+                    UI.OdysseyLayoutArtwork.Separator(g,new System.Drawing.Rectangle(px,730,180,4),false,i!=1);
+                }
+                UI.OdysseyLayoutArtwork.Progress(g,new System.Drawing.Rectangle(835,40,24,300),true,true,0,100,50,false,0,false);
+                UI.OdysseyLayoutArtwork.Progress(g,new System.Drawing.Rectangle(880,40,24,300),true,false,0,100,50,true,.4,false);
+                sheet.Save(Path.Combine(directory,"layout-controls-"+theme+".png"));
+            }
+            progress.Enabled=false;group.Enabled=false;split.Enabled=false;panel.Enabled=false;WF.Application.DoEvents();Check(!input.Enabled,"disabled group propagates native child state");
+            using(var disabled=new System.Drawing.Bitmap(host.Width,host.Height)){host.DrawToBitmap(disabled,new System.Drawing.Rectangle(System.Drawing.Point.Empty,host.Size));disabled.Save(Path.Combine(directory,"layout-disabled-"+theme+".png"));}
+        }}finally{UI.OdysseyThemeManager.SetPreset(previous);}
+    }
+    private static void NavigationArtworkPresentation(string directory)
+    {
+        var previous=UI.OdysseyThemeManager.Preset;var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+        try {
+            foreach(string theme in new[]{"Light","Dark"})
+            using(var host=new WF.Form())using(var sheet=new System.Drawing.Bitmap(1000,620))using(var graphics=System.Drawing.Graphics.FromImage(sheet))
+            {
+                UI.OdysseyThemeManager.SetPreset(theme);host.ShowInTaskbar=false;host.StartPosition=WF.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.ClientSize=new System.Drawing.Size(980,400);
+                var tree=new UI.OdysseyTreeView{Dock=WF.DockStyle.None,CheckBoxes=true};tree.SetBounds(10,10,230,160);host.Controls.Add(tree);var root=tree.Nodes.Add("Animation controls");var child=root.Nodes.Add("Jaw open");child.Tag="jaw";child.ForeColor=System.Drawing.Color.Orange;root.Nodes.Add("Eye blink");root.Expand();
+                var list=new UI.OdysseyListView{View=WF.View.Details,FullRowSelect=true,HideSelection=false,MultiSelect=true};list.SetBounds(250,10,330,160);host.Controls.Add(list);list.Columns.Add("Character",110);list.Columns.Add("Dialogue",210);list.Items.Add(new WF.ListViewItem(new[]{"Beta","Second line"}));list.Items.Add(new WF.ListViewItem(new[]{"Alpha","First line"}));
+                var tabs=new UI.OdysseyTabControl{Dock=WF.DockStyle.None,AnimationEditorIcons=true};tabs.SetBounds(10,195,570,150);host.Controls.Add(tabs);tabs.TabPages.Add("Dope Sheet");tabs.TabPages.Add("Curve Editor");tabs.TabPages.Add("Phonemes");
+                var grid=new UI.OdysseyDataGrid{Dock=WF.DockStyle.None,ReadOnly=false};grid.SetBounds(600,10,370,335);host.Controls.Add(grid);grid.Columns.Add("Name","Control");grid.Columns.Add(new WF.DataGridViewCheckBoxColumn{Name="Active",HeaderText="Active"});grid.Rows.Add("Beta",false);grid.Rows.Add("Alpha",true);
+                UI.OdysseyThemeManager.Apply(host);host.Show();WF.Application.DoEvents();tree.SelectedNode=root;tree.Focus();
+                ExplorerMessage(tree.Handle,0x100,new IntPtr((int)WF.Keys.Left),IntPtr.Zero);Check(!root.IsExpanded,"tree Left collapses native hierarchy");ExplorerMessage(tree.Handle,0x100,new IntPtr((int)WF.Keys.Right),IntPtr.Zero);Check(root.IsExpanded,"tree Right expands native hierarchy");
+                tree.SelectedNode=child;int checks=0;tree.AfterCheck+=delegate{checks++;};var checkPoint=new System.Drawing.Point(child.Bounds.X-tree.StateImageList.ImageSize.Width/2,child.Bounds.Y+tree.ItemHeight/2);
+                Check((tree.HitTest(checkPoint).Location&WF.TreeViewHitTestLocations.StateImage)!=0,"drawn checkbox stays on native checkbox hit target");
+                var point=new IntPtr((checkPoint.Y<<16)|(checkPoint.X&65535));PostExplorerMessage(tree.Handle,0x201,new IntPtr(1),point);PostExplorerMessage(tree.Handle,0x202,IntPtr.Zero,point);WF.Application.DoEvents();Check(child.Checked&&checks==1,"tree checkbox click changes state exactly once");
+                int arrowX=root.Bounds.X-tree.StateImageList.ImageSize.Width-tree.Indent/2;Check((tree.HitTest(arrowX,root.Bounds.Y+tree.ItemHeight/2).Location&WF.TreeViewHitTestLocations.PlusMinus)!=0,"tree expander remains on native hit target beside checkboxes");
+                tree.GetType().GetMethod("RecreateHandle",flags).Invoke(tree,null);Check(child.Checked&&tree.SelectedNode==child,"tree handle recreation preserves checked selection: checked="+child.Checked+", selected="+(tree.SelectedNode==null?"null":tree.SelectedNode.Text));
+                list.Sorting=WF.SortOrder.Ascending;Check(list.Items[0].Text=="Alpha","list native ascending sort retained");list.Sorting=WF.SortOrder.Descending;Check(list.Items[0].Text=="Beta","list native descending sort retained");
+                list.Focus();list.Items[0].Selected=true;list.Items[0].Focused=true;ExplorerMessage(list.Handle,0x100,new IntPtr((int)WF.Keys.Down),IntPtr.Zero);Check(list.SelectedItems.Count==1&&list.Items[1].Selected,"list native keyboard navigation retained");list.Items[0].Selected=true;Check(list.SelectedItems.Count==2,"list multiple selection retained");
+                list.Columns[1].Width=180;Check(list.Columns[1].Width==180,"list columns retain resize geometry");list.GetType().GetMethod("RecreateHandle",flags).Invoke(list,null);Check(list.Items.Count==2&&list.Columns.Count==2,"list handle recreation preserves data and columns");
+                grid.GetType().GetMethod("OnColumnHeaderMouseClick",flags).Invoke(grid,new object[]{new WF.DataGridViewCellMouseEventArgs(0,-1,5,5,new WF.MouseEventArgs(WF.MouseButtons.Left,1,5,5,0))});Check((string)grid.Rows[0].Cells[0].Value=="Alpha"&&grid.Columns[0].HeaderCell.SortGlyphDirection==WF.SortOrder.Ascending,"grid sort glyph reflects actual ascending order");
+                grid.GetType().GetMethod("OnColumnHeaderMouseClick",flags).Invoke(grid,new object[]{new WF.DataGridViewCellMouseEventArgs(0,-1,5,5,new WF.MouseEventArgs(WF.MouseButtons.Left,1,5,5,0))});Check((string)grid.Rows[0].Cells[0].Value=="Beta"&&grid.Columns[0].HeaderCell.SortGlyphDirection==WF.SortOrder.Descending,"grid sort glyph reflects actual descending order");
+                grid.CurrentCell=grid.Rows[0].Cells[0];grid.BeginEdit(false);((WF.TextBox)grid.EditingControl).Text="Edited control";grid.EndEdit();Check((string)grid.Rows[0].Cells[0].Value=="Edited control","grid native edit commits under row artwork");
+                var bounds=(System.Drawing.Rectangle)tabs.GetType().GetMethod("TabBounds",flags).Invoke(tabs,new object[]{1});int selections=0;tabs.SelectedIndexChanged+=delegate{selections++;};tabs.GetType().GetMethod("OnMouseDown",flags).Invoke(tabs,new object[]{new WF.MouseEventArgs(WF.MouseButtons.Left,1,bounds.X+bounds.Width/2,12,0)});Check(tabs.SelectedIndex==1&&selections==1,"supplied tab header retains click selection and one event");
+                Check(tabs.GetType().GetMethod("TabIcon",flags).Invoke(tabs,new object[]{1})!=null,"editor tab artwork preserved");tabs.Width=190;tabs.SelectedIndex=2;Check(tabs.SelectedIndex==2,"tab overflow keeps selected page reachable");tabs.Width=570;tabs.SelectedIndex=0;
+                graphics.Clear(UI.OdysseyThemeManager.Palette.Panel);host.DrawToBitmap(sheet,new System.Drawing.Rectangle(0,0,980,380));
+                string[] states={"Enabled","Focused","Hovered","Selected","Disabled"};for(int i=0;i<states.Length;i++){
+                    int x=10+i*195;using(var brush=new System.Drawing.SolidBrush(UI.OdysseyThemeManager.Palette.Text))graphics.DrawString(states[i],host.Font,brush,x,390);
+                    UI.OdysseyNavigationArtwork.Header(graphics,new System.Drawing.Rectangle(x,415,180,28),"Column",host.Font,states[i],WF.SortOrder.Ascending,WF.HorizontalAlignment.Left);
+                    UI.OdysseyNavigationArtwork.Surface(graphics,new System.Drawing.Rectangle(x,453,180,28),"TabHeader",states[i]);
+                    UI.OdysseyNavigationArtwork.Surface(graphics,new System.Drawing.Rectangle(x,491,180,26),"ListRow",states[i]);
+                    UI.OdysseyNavigationArtwork.Surface(graphics,new System.Drawing.Rectangle(x,527,180,26),"TreeNode",states[i]);
+                    UI.OdysseyNavigationArtwork.Symbol(graphics,new System.Drawing.Rectangle(x+8,563,14,14),"TreeExpander",false,states[i]);UI.OdysseyNavigationArtwork.Symbol(graphics,new System.Drawing.Rectangle(x+40,563,14,14),"TreeExpander",true,states[i]);
+                    UI.OdysseyNavigationArtwork.Symbol(graphics,new System.Drawing.Rectangle(x+75,563,14,14),"SortIndicator",true,states[i]=="Hovered"?"Selected":states[i]);
+                }
+                sheet.Save(Path.Combine(directory,"navigation-controls-"+theme+".png"));
+                tree.Enabled=list.Enabled=tabs.Enabled=grid.Enabled=false;WF.Application.DoEvents();
+                Check(grid.DefaultCellStyle.SelectionForeColor==System.Drawing.SystemColors.GrayText,"disabled selected grid rows keep readable text");
+                using(var disabled=new System.Drawing.Bitmap(host.Width,host.Height)){host.DrawToBitmap(disabled,new System.Drawing.Rectangle(System.Drawing.Point.Empty,host.Size));disabled.Save(Path.Combine(directory,"navigation-disabled-"+theme+".png"));}
+            }
+        }finally{UI.OdysseyThemeManager.SetPreset(previous);}
+    }
+    private static void StandardArtworkPresentation(string directory)
+    {
+        var previous=UI.OdysseyThemeManager.Preset;
+        var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+        try {
+            foreach(string theme in new[]{"Light","Dark"})
+            using(var host=new WF.Form())using(var sheet=new System.Drawing.Bitmap(820,510))using(var graphics=System.Drawing.Graphics.FromImage(sheet))
+            {
+                UI.OdysseyThemeManager.SetPreset(theme);host.ShowInTaskbar=false;host.StartPosition=WF.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.ClientSize=new System.Drawing.Size(800,480);
+                var button=new UI.OdysseyButton{Text="Standard action"};button.SetBounds(10,10,180,30);host.Controls.Add(button);
+                var text=new WF.TextBox{Text="Editable value",HideSelection=false};text.SetBounds(10,55,220,24);host.Controls.Add(text);
+                var multi=new WF.TextBox{Multiline=true,ScrollBars=WF.ScrollBars.Both,WordWrap=false,Text="First line\r\nSecond line\r\nThird line"};multi.SetBounds(10,95,220,90);host.Controls.Add(multi);
+                var list=new WF.ListBox{IntegralHeight=false,DataSource=new[]{"First item","Second item","Third item","Fourth item"}};list.SetBounds(250,10,220,140);host.Controls.Add(list);
+                var custom=new WF.ListBox{DrawMode=WF.DrawMode.OwnerDrawFixed,ItemHeight=26};custom.Items.Add("Custom row");custom.SetBounds(500,10,200,90);host.Controls.Add(custom);int customDraws=0;custom.DrawItem+=delegate(object sender,WF.DrawItemEventArgs e){customDraws++;var color=UI.OdysseyStandardArtwork.ListItem(custom,e);WF.TextRenderer.DrawText(e.Graphics,"Custom row",custom.Font,e.Bounds,color);};
+                var rich=new WF.RichTextBox{Text="Formatted screenplay"};rich.SetBounds(500,110,220,70);host.Controls.Add(rich);
+                UI.OdysseyThemeManager.Apply(host);rich.Select(0,9);rich.SelectionColor=System.Drawing.Color.Purple;string formatted=rich.Rtf;
+                host.Show();button.Focus();WF.Application.DoEvents();graphics.Clear(UI.OdysseyThemeManager.Palette.Panel);
+                Action<WF.Control,int,int> capture=delegate(WF.Control control,int x,int y){using(var bitmap=new System.Drawing.Bitmap(control.Width,control.Height)){control.DrawToBitmap(bitmap,new System.Drawing.Rectangle(System.Drawing.Point.Empty,control.Size));graphics.DrawImageUnscaled(bitmap,x,y);}};
+                int clicks=0;button.Click+=delegate{clicks++;};button.PerformClick();button.Enabled=false;button.PerformClick();Check(clicks==1,"standard button preserves enabled/disabled click behavior");button.Enabled=true;
+                text.Focus();text.Select(0,8);ExplorerMessage(text.Handle,0x102,new IntPtr((int)'X'),IntPtr.Zero);Check(text.Text=="X value","native typing replaces actual text selection");Check(text.CanUndo,"native edit undo retained");text.Undo();Check(text.Text=="Editable value","native undo restores original text");
+                text.Select(0,8);Check(text.SelectedText=="Editable","native selected text remains available");text.ReadOnly=true;ExplorerMessage(text.Handle,0x102,new IntPtr((int)'Y'),IntPtr.Zero);Check(text.Text=="Editable value","read-only fields reject typing");text.ReadOnly=false;
+                text.GetType().GetMethod("RecreateHandle",flags).Invoke(text,null);Check(text.Text=="Editable value","text survives handle recreation");
+                list.Focus();list.SelectedIndex=0;int changes=0;list.SelectedIndexChanged+=delegate{changes++;};ExplorerMessage(list.Handle,0x100,new IntPtr((int)WF.Keys.Down),IntPtr.Zero);Check(list.SelectedIndex==1&&changes==1,"list native keyboard selects once");Check((string)list.SelectedItem=="Second item","list data binding retained");
+                list.SelectionMode=WF.SelectionMode.MultiExtended;list.SetSelected(0,true);list.SetSelected(2,true);Check(list.SelectedIndices.Contains(0)&&list.SelectedIndices.Contains(2),"list multiple selection retained");list.SelectionMode=WF.SelectionMode.One;list.SelectedIndex=1;
+                list.GetType().GetMethod("RecreateHandle",flags).Invoke(list,null);Check(list.SelectedIndex==1,"list survives handle recreation");
+                Check(custom.DrawMode==WF.DrawMode.OwnerDrawFixed&&custom.ItemHeight==26,"custom list owner drawing and row height retained");capture(custom,500,10);Check(customDraws>0,"custom list content still draws");
+                Check(rich.Rtf==formatted,"standard frame does not alter screenplay formatting");Check(text.BackColor.ToArgb()==System.Drawing.Color.FromArgb(252,252,252).ToArgb()&&list.ForeColor.ToArgb()==System.Drawing.Color.FromArgb(13,48,78).ToArgb(),"standard fields keep readable supplied colors in "+theme);
+                capture(list,250,10);capture(multi,10,100);capture(rich,500,110);text.Focus();text.Select(0,8);capture(text,10,60);capture(button,10,10);
+                string[] states={"Enabled","Focused","Hovered","Selected","Disabled"};
+                for(int i=0;i<states.Length;i++){
+                    int x=10+i*160;WF.TextRenderer.DrawText(graphics,states[i],host.Font,new System.Drawing.Rectangle(x,215,150,22),UI.OdysseyThemeManager.Palette.Text);
+                    UI.OdysseyStandardArtwork.Surface(graphics,new System.Drawing.Rectangle(x,245,145,30),"Button",states[i]);
+                    UI.OdysseyStandardArtwork.Surface(graphics,new System.Drawing.Rectangle(x,285,145,27),"TextBox",states[i]);
+                    UI.OdysseyStandardArtwork.Surface(graphics,new System.Drawing.Rectangle(x,325,145,90),"ListBox",states[i]);
+                    UI.OdysseyStandardArtwork.Surface(graphics,new System.Drawing.Rectangle(x,435,145,25),"ListItem",states[i]);
+                }
+                foreach(string name in new[]{"TextCaret","TextCaretOnSelection","TextSelectionFill"})Check(UI.OdysseyIconRegistry.GetStandardComponent("TextComponents",name)!=null,"reusable text component packaged: "+name);
+                sheet.Save(Path.Combine(directory,"standard-controls-"+theme+".png"));
+            }
+        }finally{UI.OdysseyThemeManager.SetPreset(previous);}
+    }
+    private static void FieldArtworkPresentation(string directory)
+    {
+        var previous=UI.OdysseyThemeManager.Preset;
+        try {
+            foreach(string theme in new[]{"Light","Dark"})
+            using(var host=new WF.Form())using(var sheet=new System.Drawing.Bitmap(700,330))using(var graphics=System.Drawing.Graphics.FromImage(sheet))
+            using(var menu=new WF.ContextMenuStrip())
+            {
+                UI.OdysseyThemeManager.SetPreset(theme);host.ShowInTaskbar=false;host.StartPosition=WF.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.ClientSize=new System.Drawing.Size(700,400);
+                var combo=new WF.ComboBox{DropDownStyle=WF.ComboBoxStyle.DropDownList,DataSource=new[]{"Character A","Character B","Character C"}};combo.SetBounds(0,0,200,24);host.Controls.Add(combo);
+                var number=new WF.NumericUpDown{Minimum=-1,Maximum=1,Increment=.25m,DecimalPlaces=2,Value=.5m};number.SetBounds(210,0,120,24);host.Controls.Add(number);
+                var editable=new WF.ComboBox{DropDownStyle=WF.ComboBoxStyle.DropDown,Text="Editable value"};editable.SetBounds(0,80,200,24);editable.Items.Add("Choice");host.Controls.Add(editable);
+                var focus=new WF.Button();focus.SetBounds(600,350,80,25);host.Controls.Add(focus);UI.OdysseyThemeManager.Apply(host);host.Show();focus.Focus();WF.Application.DoEvents();graphics.Clear(UI.OdysseyThemeManager.Palette.Panel);
+                for(int state=0;state<3;state++){
+                    combo.Enabled=number.Enabled=state!=2;focus.Focus();if(state==1)combo.Focus();
+                    using(var bitmap=new System.Drawing.Bitmap(combo.Width,combo.Height)){combo.DrawToBitmap(bitmap,combo.ClientRectangle);graphics.DrawImageUnscaled(bitmap,140,18+state*48);}
+                    if(state==1)number.Focus();
+                    using(var bitmap=new System.Drawing.Bitmap(number.Width,number.Height)){number.DrawToBitmap(bitmap,number.ClientRectangle);graphics.DrawImageUnscaled(bitmap,370,18+state*48);}
+                    using(var brush=new System.Drawing.SolidBrush(UI.OdysseyThemeManager.Palette.Text))graphics.DrawString(state==0?"Enabled":state==1?"Selected / focused":"Disabled",host.Font,brush,8,22+state*48);
+                }
+                using(var bitmap=new System.Drawing.Bitmap(editable.Width,editable.Height)){editable.DrawToBitmap(bitmap,editable.ClientRectangle);graphics.DrawImageUnscaled(bitmap,140,166);}
+                combo.Enabled=number.Enabled=true;combo.SelectedIndex=0;int selectionEvents=0;combo.SelectedIndexChanged+=delegate{selectionEvents++;};ExplorerMessage(combo.Handle,0x100,new IntPtr((int)WF.Keys.Down),IntPtr.Zero);
+                Check(combo.SelectedIndex==1&&selectionEvents==1,"combo native keyboard selection and event preserved");Check((string)combo.SelectedItem=="Character B","combo data binding retained");
+                editable.Text="User typed value";Check(editable.Text=="User typed value","editable combo retains free text");
+                number.Value=.5m;int valueEvents=0;number.ValueChanged+=delegate{valueEvents++;};number.UpButton();Check(number.Value==.75m&&valueEvents==1,"numeric increment retains decimal step and one event");number.DownButton();Check(number.Value==.5m&&valueEvents==2,"numeric decrement retains one event");
+                WF.Control buttons=null;foreach(WF.Control child in number.Controls)if(child.GetType().Name=="UpDownButtons")buttons=child;
+                Check(buttons!=null,"numeric native buttons retained");ExplorerMessage(buttons.Handle,0x201,new IntPtr(1),new IntPtr((buttons.Height/4<<16)|(buttons.Width/2)));
+                using(var bitmap=new System.Drawing.Bitmap(buttons.Width,buttons.Height)){buttons.DrawToBitmap(bitmap,buttons.ClientRectangle);graphics.DrawImageUnscaled(bitmap,510,18);}
+                ExplorerMessage(buttons.Handle,0x202,IntPtr.Zero,new IntPtr((buttons.Height/4<<16)|(buttons.Width/2)));Check(number.Value==.75m,"numeric mouse arrow increments with native behavior");
+                for(int i=0;i<10;i++)number.UpButton();Check(number.Value==1,"numeric maximum clamp retained");for(int i=0;i<20;i++)number.DownButton();Check(number.Value==-1,"numeric minimum clamp retained");
+                number.Text="0.25";number.GetType().GetMethod("ValidateEditText",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).Invoke(number,null);Check(number.Value==.25m,"numeric typed decimal validation retained");
+                combo.GetType().GetMethod("RecreateHandle",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).Invoke(combo,null);combo.SelectedIndex=2;Check(combo.Text=="Character C","combo survives handle recreation");
+                menu.Renderer=new UI.OdysseyFlatRenderer();var first=new WF.ToolStripMenuItem("Normal command");var selected=new WF.ToolStripMenuItem("Selected command");var disabled=new WF.ToolStripMenuItem("Disabled command"){Enabled=false};var submenu=new WF.ToolStripMenuItem("Submenu");submenu.DropDownItems.Add("Child command");menu.Items.AddRange(new WF.ToolStripItem[]{first,selected,disabled,new WF.ToolStripSeparator(),submenu});selected.ShortcutKeys=WF.Keys.Control|WF.Keys.K;menu.Size=menu.GetPreferredSize(System.Drawing.Size.Empty);menu.CreateControl();menu.PerformLayout();selected.Select();
+                int clicks=0;first.Click+=delegate{clicks++;};disabled.Click+=delegate{clicks++;};first.PerformClick();disabled.PerformClick();Check(clicks==1,"menu keeps enabled and disabled command behavior");Check(submenu.DropDownItems.Count==1&&selected.ShortcutKeys==(WF.Keys.Control|WF.Keys.K),"menu shortcuts and submenu retained");
+                using(var bitmap=new System.Drawing.Bitmap(menu.Width,menu.Height)){menu.DrawToBitmap(bitmap,menu.ClientRectangle);graphics.DrawImageUnscaled(bitmap,370,178);}
+                sheet.Save(Path.Combine(directory,"field-controls-"+theme+".png"));
+            }
+        }finally{UI.OdysseyThemeManager.SetPreset(previous);}
+    }
+    private static void ScrollbarArtworkPresentation(string directory)
+    {
+        var previous=UI.OdysseyThemeManager.Preset;
+        try {
+            foreach(string theme in new[]{"Light","Dark"})
+            using(var sheet=new System.Drawing.Bitmap(640,260))using(var graphics=System.Drawing.Graphics.FromImage(sheet))
+            using(var host=new WF.Form())
+            {
+                UI.OdysseyThemeManager.SetPreset(theme);graphics.Clear(UI.OdysseyThemeManager.Palette.Panel);
+                for(int state=0;state<3;state++){
+                    bool enabled=state!=2,dragging=state==1;
+                    using(var brush=new System.Drawing.SolidBrush(UI.OdysseyThemeManager.Palette.Text))graphics.DrawString(state==0?"Enabled":state==1?"Dragging":"Disabled",host.Font,brush,10,16+state*75);
+                    UI.OdysseyScrollbarArtwork.Draw(graphics,new System.Drawing.Rectangle(10,38+state*75,360,20),false,20,125,90,enabled,dragging,true,true);
+                    UI.OdysseyScrollbarArtwork.Draw(graphics,new System.Drawing.Rectangle(430+state*65,12,20,230),true,20,85,65,enabled,dragging,true,true);
+                }
+                sheet.Save(Path.Combine(directory,"scrollbar-states-"+theme+".png"));
+                host.ShowInTaskbar=false;host.StartPosition=WF.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.ClientSize=new System.Drawing.Size(800,440);
+                var panel=new WF.Panel{AutoScroll=true};panel.SetBounds(10,10,240,180);panel.Controls.Add(new WF.Panel{Width=900,Height=1200});host.Controls.Add(panel);
+                var text=new WF.RichTextBox{WordWrap=false,ScrollBars=WF.RichTextBoxScrollBars.Both};text.SetBounds(265,10,250,180);text.Text=String.Join("\r\n",System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(System.Linq.Enumerable.Range(0,100),delegate(int n){return "Line "+n+" - a long screenplay line with horizontal and vertical scrollbars to exercise";})));host.Controls.Add(text);
+                var tree=new UI.OdysseyTreeView();tree.Dock=WF.DockStyle.None;tree.SetBounds(530,10,250,180);for(int i=0;i<60;i++)tree.Nodes.Add("Animation track "+i);host.Controls.Add(tree);
+                var grid=new UI.OdysseyDataGrid();grid.Dock=WF.DockStyle.None;grid.SetBounds(10,210,600,200);for(int i=0;i<8;i++)grid.Columns.Add("Column"+i,"Column "+i);for(int i=0;i<50;i++)grid.Rows.Add("Row "+i);host.Controls.Add(grid);
+                var horizontal=new WF.HScrollBar{Minimum=0,Maximum=99,LargeChange=10,Value=25};horizontal.SetBounds(630,220,150,20);host.Controls.Add(horizontal);
+                var vertical=new WF.VScrollBar{Minimum=0,Maximum=99,LargeChange=10,Value=25};vertical.SetBounds(650,255,20,150);host.Controls.Add(vertical);
+                UI.OdysseyThemeManager.Apply(host);host.Show();WF.Application.DoEvents();
+                var geometry=new NativeScrollbarInfo();geometry.Size=60;
+                Check(GetScrollBarInfo(panel.Handle,-5,ref geometry)&&geometry.Bottom-geometry.Top>geometry.Right-geometry.Left,"native vertical scrollbar geometry uses the vertical axis");
+                Check(panel.VerticalScroll.Visible&&panel.HorizontalScroll.Visible,"panel retains both native scrollbars");
+                panel.AutoScrollPosition=new System.Drawing.Point(160,240);Check(panel.AutoScrollPosition.X==-160&&panel.AutoScrollPosition.Y==-240,"panel keeps native programmatic scrolling");
+                ExplorerMessage(panel.Handle,0x115,new IntPtr(7),IntPtr.Zero);Check(panel.AutoScrollPosition.Y < -240,"panel native bottom command scrolls content");
+                ExplorerMessage(text.Handle,0x115,new IntPtr(7),IntPtr.Zero);Check(ExplorerMessage(text.Handle,0xCE,IntPtr.Zero,IntPtr.Zero).ToInt32()>0,"text native bottom command scrolls content");
+                int changes=0;horizontal.ValueChanged+=delegate{changes++;};ExplorerMessage(horizontal.Handle,0x100,new IntPtr((int)WF.Keys.Right),IntPtr.Zero);
+                Check(horizontal.Value>25&&changes==1,"horizontal native keyboard scroll retains one value event");
+                ExplorerMessage(vertical.Handle,0x100,new IntPtr((int)WF.Keys.Down),IntPtr.Zero);Check(vertical.Value>25,"vertical native keyboard scrolling retained");
+                horizontal.GetType().GetMethod("RecreateHandle",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).Invoke(horizontal,null);
+                horizontal.Value=50;Check(horizontal.Value==50,"scrollbar survives handle recreation");
+                tree.SelectedNode=tree.Nodes[45];tree.SelectedNode.EnsureVisible();Check(tree.TopNode.Index>0,"tree native EnsureVisible scrolling retained");
+                grid.FirstDisplayedScrollingRowIndex=30;Check(grid.FirstDisplayedScrollingRowIndex==30,"grid native scrolling retained");
+                host.Refresh();WF.Application.DoEvents();using(var bitmap=new System.Drawing.Bitmap(host.ClientSize.Width,host.ClientSize.Height)){host.DrawToBitmap(bitmap,new System.Drawing.Rectangle(0,0,bitmap.Width,bitmap.Height));bitmap.Save(Path.Combine(directory,"native-scrollbars-"+theme+".png"));}
+            }
+        }finally{UI.OdysseyThemeManager.SetPreset(previous);}
+    }
+    private static void SelectionArtworkPresentation(string directory)
+    {
+        var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+        var previous=UI.OdysseyThemeManager.Preset;
+        try {
+            foreach(string theme in new[]{"Light","Dark"})
+            using(var host=new WF.Form())using(var sheet=new System.Drawing.Bitmap(640,310))using(var graphics=System.Drawing.Graphics.FromImage(sheet))
+            {
+                UI.OdysseyThemeManager.SetPreset(theme);host.ShowInTaskbar=false;host.StartPosition=WF.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.ClientSize=new System.Drawing.Size(640,400);UI.OdysseyThemeManager.Apply(host);
+                graphics.Clear(UI.OdysseyThemeManager.Palette.Panel);
+                WF.ButtonBase[] controls={new UI.OdysseyCheckBox(),new UI.OdysseyRadioButton(),new UI.OdysseyToggleSwitch()};
+                for(int column=0;column<controls.Length;column++){
+                    var control=controls[column];host.Controls.Add(control);control.SetBounds(column*210,0,200,28);
+                    for(int state=0;state<4;state++){
+                        bool selected=(state%2)==1;control.Enabled=state<2;control.Text=(state<2?"Enabled ":"Disabled ")+(selected?"selected":"unselected");
+                        var check=control as WF.CheckBox;if(check!=null)check.Checked=selected;else ((WF.RadioButton)control).Checked=selected;
+                        using(var bitmap=new System.Drawing.Bitmap(200,28)){control.DrawToBitmap(bitmap,control.ClientRectangle);graphics.DrawImageUnscaled(bitmap,column*210+6,state*34+30);}
+                    }
+                    using(var brush=new System.Drawing.SolidBrush(UI.OdysseyThemeManager.Palette.Text))graphics.DrawString(column==0?"Checkbox":column==1?"Radio button":"Toggle switch",host.Font,brush,column*210+6,8);
+                    control.Enabled=true;
+                }
+                var checkbox=(UI.OdysseyCheckBox)controls[0];var toggle=(UI.OdysseyToggleSwitch)controls[2];
+                foreach(var control in new UI.OdysseyCheckBox[]{checkbox,toggle}){
+                    control.Checked=false;int changes=0;control.CheckedChanged+=delegate{changes++;};
+                    control.GetType().GetMethod("OnClick",flags).Invoke(control,new object[]{EventArgs.Empty});
+                    Check(control.Checked&&changes==1,"selection click toggles once: "+control.GetType().Name);
+                    control.GetType().GetMethod("OnKeyDown",flags).Invoke(control,new object[]{new WF.KeyEventArgs(WF.Keys.Space)});
+                    control.GetType().GetMethod("OnKeyUp",flags).Invoke(control,new object[]{new WF.KeyEventArgs(WF.Keys.Space)});
+                    Check(!control.Checked&&changes==2,"selection Space toggles once: "+control.GetType().Name);
+                    control.AutoCheck=false;control.GetType().GetMethod("OnClick",flags).Invoke(control,new object[]{EventArgs.Empty});
+                    Check(!control.Checked&&changes==2,"selection AutoCheck false preserved: "+control.GetType().Name);
+                    control.Enabled=false;Check((control.AccessibilityObject.State&WF.AccessibleStates.Unavailable)!=0,"disabled accessibility preserved: "+control.GetType().Name);
+                }
+                var radio=(UI.OdysseyRadioButton)controls[1];var second=new UI.OdysseyRadioButton();host.Controls.Add(second);host.Show();radio.Checked=true;second.PerformClick();
+                Check(second.Checked&&!radio.Checked,"radio group remains exclusive");
+                radio.PerformClick();Check(radio.Checked&&!second.Checked,"radio group switches selection");
+                var tree=new UI.OdysseyTreeView();tree.Dock=WF.DockStyle.None;tree.CheckBoxes=true;tree.SetBounds(0,170,300,100);host.Controls.Add(tree);tree.Nodes.Add("Unchecked track");tree.Nodes.Add("Checked track").Checked=true;
+                var grid=new UI.OdysseyDataGrid();grid.Dock=WF.DockStyle.None;grid.ReadOnly=false;grid.AllowUserToAddRows=false;grid.SetBounds(310,170,320,100);host.Controls.Add(grid);grid.Columns.Add(new WF.DataGridViewCheckBoxColumn{Name="Invert"});grid.Rows.Add(false);grid.Rows.Add(true);
+                UI.OdysseyThemeManager.Apply(host);host.Show();WF.Application.DoEvents();
+                Check(tree.StateImageList!=null&&tree.StateImageList.Images.Count==2,"track tree uses both supplied checkbox states");
+                int checks=0;tree.AfterCheck+=delegate{checks++;};tree.Nodes[0].Checked=true;Check(checks==1,"track tree check event retained");tree.Nodes[0].Checked=false;
+                using(var bitmap=new System.Drawing.Bitmap(tree.Width,tree.Height)){tree.DrawToBitmap(bitmap,tree.ClientRectangle);graphics.DrawImageUnscaled(bitmap,6,180);}
+                using(var bitmap=new System.Drawing.Bitmap(grid.Width,grid.Height)){grid.DrawToBitmap(bitmap,grid.ClientRectangle);graphics.DrawImageUnscaled(bitmap,310,180);}
+                grid.CurrentCell=grid.Rows[0].Cells[0];grid.BeginEdit(false);var cell=(WF.DataGridViewCheckBoxCell)grid.CurrentCell;cell.EditingCellFormattedValue=true;cell.EditingCellValueChanged=true;grid.NotifyCurrentCellDirty(true);grid.CommitEdit(WF.DataGridViewDataErrorContexts.Commit);grid.EndEdit();
+                Check(Convert.ToBoolean(grid.Rows[0].Cells[0].Value),"grid checkbox commits edited value");
+                sheet.Save(Path.Combine(directory,"selection-controls-"+theme+".png"));
+            }
+        }finally{UI.OdysseyThemeManager.SetPreset(previous);}
+    }
+    private static void SliderArtworkPresentation(string directory)
+    {
+        var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+        var previous=UI.OdysseyThemeManager.Preset;
+        try {
+            foreach(string theme in new[]{"Light","Dark"})
+            using(var host=new WF.Form())using(var slider=new OdysseyLipSync.Controls.OdysseyStrengthSlider())
+            using(var sheet=new System.Drawing.Bitmap(470,360))using(var graphics=System.Drawing.Graphics.FromImage(sheet))
+            {
+                UI.OdysseyThemeManager.SetPreset(theme);host.ShowInTaskbar=false;host.StartPosition=WF.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);
+                host.Controls.Add(slider);var focus=new WF.Button();host.Controls.Add(focus);slider.SetBounds(0,0,240,24);host.Show();focus.Focus();
+                graphics.Clear(UI.OdysseyThemeManager.Palette.Panel);
+                int[] values={0,50,100,25,50,75,50,50};
+                string[] labels={"Linear 0%","Linear 50%","Linear 100%","Bipolar -50%","Bipolar neutral","Bipolar +50%","Active thumb","Disabled"};
+                for(int i=0;i<values.Length;i++){
+                    slider.Centered=i>=3;slider.Value=values[i];slider.Enabled=i!=7;if(i==6)slider.Focus();
+                    using(var bitmap=new System.Drawing.Bitmap(slider.Width,slider.Height)){
+                        slider.DrawToBitmap(bitmap,slider.ClientRectangle);graphics.DrawImageUnscaled(bitmap,205,12+i*42);
+                        using(var brush=new System.Drawing.SolidBrush(UI.OdysseyThemeManager.Palette.Text))graphics.DrawString(labels[i],host.Font,brush,8,15+i*42);
+                    }
+                }
+                sheet.Save(Path.Combine(directory,"value-sliders-"+theme+".png"));
+                slider.Enabled=true;int commits=0,changes=0;slider.Committed+=delegate{commits++;};slider.ValueChanged+=delegate{changes++;};
+                foreach(int width in new[]{96,240,480}){
+                    slider.Width=width;slider.Value=50;int before=commits;
+                    slider.GetType().GetMethod("OnMouseDown",flags).Invoke(slider,new object[]{new WF.MouseEventArgs(WF.MouseButtons.Left,1,0,12,0)});
+                    Check(slider.Value==0,"slider pointer reaches minimum at width "+width);
+                    slider.GetType().GetMethod("OnMouseMove",flags).Invoke(slider,new object[]{new WF.MouseEventArgs(WF.MouseButtons.Left,0,width+20,12,0)});
+                    Check(slider.Value==100&&commits==before,"slider drag previews maximum before committing at width "+width);
+                    slider.GetType().GetMethod("OnMouseUp",flags).Invoke(slider,new object[]{new WF.MouseEventArgs(WF.MouseButtons.Left,1,width+20,12,0)});
+                    Check(!slider.Capture&&commits==before+1,"slider release commits once at width "+width);
+                }
+                Check(changes>=6,"slider drag keeps live value events");
+                slider.Centered=true;slider.GetType().GetMethod("OnKeyDown",flags).Invoke(slider,new object[]{new WF.KeyEventArgs(WF.Keys.Home)});Check(slider.Value==50,"bipolar Home retains neutral");
+                slider.Centered=false;slider.GetType().GetMethod("OnKeyDown",flags).Invoke(slider,new object[]{new WF.KeyEventArgs(WF.Keys.Home)});Check(slider.Value==0,"linear Home retains minimum");
+            }
+        }finally{UI.OdysseyThemeManager.SetPreset(previous);}
+    }
     private static void LiveSliderTransport()
     {
         using(var session=new OdysseyLipSync.Application.DocumentSession())using(var controller=new OdysseyLipSync.Unreal.PreviewController(session,new OdysseyLipSync.Unreal.PreviewSettings(Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N")+".json")))){
@@ -1136,7 +1497,7 @@ internal static class DialogueRegressionTests
                 }
                 foreach(string theme in new[]{"Light","Dark"}){
                     OdysseyLipSync.UI.OdysseyThemeManager.SetPreset(theme);OdysseyLipSync.UI.OdysseyThemeManager.Apply(host);
-                    Check(editor.BackColor==OdysseyLipSync.UI.OdysseyThemeManager.Palette.Panel,"inspector theme applied: "+theme);
+                    Check(editor.BackColor==System.Drawing.Color.FromArgb(252,252,252)&&editor.ForeColor==System.Drawing.Color.FromArgb(13,48,78),"inspector supplied field surface retains text contrast: "+theme);
                     using(var capture=new System.Drawing.Bitmap(host.Width,host.Height)){host.DrawToBitmap(capture,new System.Drawing.Rectangle(0,0,host.Width,host.Height));capture.Save(Path.Combine(directory,"inspector-"+theme+".png"));}
                 }
                 host.Controls.Remove(inspector);

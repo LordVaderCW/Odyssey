@@ -1,5 +1,6 @@
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 #include "RecordingPreviewForm.h"
+#include "../UI/OdysseyUI.h"
 #include "UpperFaceEditorForm.h"
 using namespace System::IO;
 using namespace System::Drawing;
@@ -47,7 +48,7 @@ namespace OdysseyLipSync { namespace Forms {
         top->Panel1->Controls->Add(grid_);
         top->Panel2->Controls->Add(gcnew OdysseyLipSync::Controls::FacialPreviewControl(session_));
         detail_ = gcnew Label(); detail_->Dock = DockStyle::Bottom; detail_->Height = 35; top->Panel2->Controls->Add(detail_);
-        auto tabs = gcnew TabControl(); tabs->Dock = DockStyle::Fill;
+        auto tabs = gcnew OdysseyLipSync::UI::OdysseyTabControl(); tabs->Dock = DockStyle::Fill;
         array<Control^>^ views = gcnew array<Control^>{gcnew OdysseyLipSync::Controls::TimelineControl(session_,"Waveform",true),
             gcnew OdysseyLipSync::Controls::TimelineControl(session_,"Phonemes",false), gcnew OdysseyLipSync::Controls::TimelineControl(session_,"Visemes",false),
             gcnew OdysseyLipSync::Controls::AnimationGraphControl(session_)};
@@ -56,14 +57,14 @@ namespace OdysseyLipSync { namespace Forms {
         body->Panel2->Controls->Add(tabs);
         caption_=gcnew Label(); caption_->Dock=DockStyle::Bottom; caption_->Height=70; caption_->Padding=System::Windows::Forms::Padding(10);
         auto buttons=gcnew FlowLayoutPanel(); buttons->Dock=DockStyle::Bottom; buttons->Height=40;
-        auto play=gcnew Button(); play->Text="Play"; play->AutoSize=true; play->Click+=gcnew EventHandler(this,&RecordingPreviewForm::Play); buttons->Controls->Add(play);
-        auto pause=gcnew Button();pause->Text="Pause";pause->AutoSize=true;pause->Click+=gcnew EventHandler(this,&RecordingPreviewForm::PausePlayback);buttons->Controls->Add(pause);
-        auto stop=gcnew Button();stop->Text="Stop";stop->AutoSize=true;stop->Click+=gcnew EventHandler(this,&RecordingPreviewForm::StopPlayback);buttons->Controls->Add(stop);
-        auto restart=gcnew Button(); restart->Text="Restart"; restart->Click+=gcnew EventHandler(this,&RecordingPreviewForm::Restart); buttons->Controls->Add(restart);
-        auto seek=gcnew Button(); seek->Text="Audition selected line"; seek->AutoSize=true; seek->Click+=gcnew EventHandler(this,&RecordingPreviewForm::Seek); buttons->Controls->Add(seek);
-        auto save=gcnew Button(); save->Text="Save corrections"; save->AutoSize=true; save->Click+=gcnew EventHandler(this,&RecordingPreviewForm::SaveCorrections); buttons->Controls->Add(save);
-        auto upper=gcnew Button(); upper->Text="Eyes / eyebrows"; upper->AutoSize=true; upper->Click+=gcnew EventHandler(this,&RecordingPreviewForm::EditUpperFace); buttons->Controls->Add(upper);
-        loop_=gcnew CheckBox(); loop_->Text="Loop recording"; loop_->Checked=ownsSession_; loop_->Visible=ownsSession_; loop_->AutoSize=true; buttons->Controls->Add(loop_);
+        auto play=gcnew OdysseyLipSync::UI::OdysseyButton(); play->Text="Play"; play->AutoSize=true; play->Click+=gcnew EventHandler(this,&RecordingPreviewForm::Play); buttons->Controls->Add(play);
+        auto pause=gcnew OdysseyLipSync::UI::OdysseyButton();pause->Text="Pause";pause->AutoSize=true;pause->Click+=gcnew EventHandler(this,&RecordingPreviewForm::PausePlayback);buttons->Controls->Add(pause);
+        auto stop=gcnew OdysseyLipSync::UI::OdysseyButton();stop->Text="Stop";stop->AutoSize=true;stop->Click+=gcnew EventHandler(this,&RecordingPreviewForm::StopPlayback);buttons->Controls->Add(stop);
+        auto restart=gcnew OdysseyLipSync::UI::OdysseyButton(); restart->Text="Restart"; restart->Click+=gcnew EventHandler(this,&RecordingPreviewForm::Restart); buttons->Controls->Add(restart);
+        auto seek=gcnew OdysseyLipSync::UI::OdysseyButton(); seek->Text="Audition selected line"; seek->AutoSize=true; seek->Click+=gcnew EventHandler(this,&RecordingPreviewForm::Seek); buttons->Controls->Add(seek);
+        auto save=gcnew OdysseyLipSync::UI::OdysseyButton(); save->Text="Save corrections"; save->AutoSize=true; save->Click+=gcnew EventHandler(this,&RecordingPreviewForm::SaveCorrections); buttons->Controls->Add(save);
+        auto upper=gcnew OdysseyLipSync::UI::OdysseyButton(); upper->Text="Eyes / eyebrows"; upper->AutoSize=true; upper->Click+=gcnew EventHandler(this,&RecordingPreviewForm::EditUpperFace); buttons->Controls->Add(upper);
+        loop_=gcnew OdysseyLipSync::UI::OdysseyCheckBox(); loop_->Text="Loop recording"; loop_->Checked=ownsSession_; loop_->Visible=ownsSession_; loop_->AutoSize=true; buttons->Controls->Add(loop_);
         state_=gcnew Label(); state_->AutoSize=true; state_->Text="Generating estimated phonemes and six facial curves…"; buttons->Controls->Add(state_);
         Controls->Add(body); Controls->Add(caption_); Controls->Add(buttons); Controls->Add(summary);
         cancellation_=gcnew System::Threading::CancellationTokenSource(); worker_=gcnew BackgroundWorker();

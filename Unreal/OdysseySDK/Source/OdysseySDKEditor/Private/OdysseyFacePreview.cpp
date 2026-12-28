@@ -1224,7 +1224,7 @@ namespace
                     +SHorizontalBox::Slot().AutoWidth().Padding(0,0,4,0)[SNew(SButton).ContentPadding(2).NormalPaddingOverride(FMargin(0)).PressedPaddingOverride(FMargin(0))
                         .ButtonColorAndOpacity_Lambda([this]{return OdysseyDNAIcons::StateColor(ToolboxExpanded);})
                         .ToolTipText_Lambda([this]{return FText::FromString(ToolboxExpanded?TEXT("Hide toolboxes"):TEXT("Restore toolboxes"));})
-                        .OnClicked_Lambda([this]{SetToolboxExpanded(!ToolboxExpanded);return FReply::Handled();})[OdysseyDNAIcons::Content(TEXT("Toolbox"))]]
+                        .OnClicked_Lambda([this]{SetToolboxExpanded(!ToolboxExpanded);return FReply::Handled();})[OdysseyDNAIcons::ExpandCollapse(TAttribute<bool>::CreateLambda([this]{return ToolboxExpanded;}))]]
                     +SHorizontalBox::Slot().AutoWidth()[ToolboxButtons()]
                     +SHorizontalBox::Slot().AutoWidth()[SNew(SButton).ContentPadding(2).NormalPaddingOverride(FMargin(0)).PressedPaddingOverride(FMargin(0))
                         .ToolTipText(FText::FromString(TEXT("Reset workspace: Animation Suite and both viewports side by side.")))

@@ -122,6 +122,11 @@ ref class OdysseyFlatRenderer sealed : ToolStripProfessionalRenderer
     virtual void OnRenderSeparator(ToolStripSeparatorRenderEventArgs ^ e) override;
     virtual void OnRenderArrow(ToolStripArrowRenderEventArgs ^ e) override;
     virtual void OnRenderDropDownButtonBackground(ToolStripItemRenderEventArgs ^ e) override;
+    virtual void OnRenderOverflowButtonBackground(ToolStripItemRenderEventArgs ^ e) override;
+    virtual void OnRenderToolStripStatusLabelBackground(ToolStripItemRenderEventArgs ^ e) override;
+    virtual void OnRenderStatusStripSizingGrip(ToolStripRenderEventArgs ^ e) override;
+    virtual void OnRenderSplitButtonBackground(ToolStripItemRenderEventArgs ^ e) override;
+    virtual void OnRenderItemCheck(ToolStripItemImageRenderEventArgs ^ e) override;
 };
 public
 ref class OdysseyButton : Button
@@ -129,6 +134,7 @@ ref class OdysseyButton : Button
   public:
     OdysseyButton();
     property bool Primary;
+    property bool PreserveImageColors;
 
   protected:
     virtual void OnPaint(PaintEventArgs ^ e) override;
@@ -144,6 +150,31 @@ ref class OdysseyButton : Button
   private:
     bool hot_;
     bool pressed_;
+};
+/// <summary>Native selection behavior with supplied Odyssey artwork.</summary>
+public ref class OdysseyCheckBox : CheckBox
+{
+public:
+    OdysseyCheckBox();
+    virtual Drawing::Size GetPreferredSize(Drawing::Size proposedSize) override;
+protected:
+    virtual void OnPaint(PaintEventArgs^ e) override;
+};
+public ref class OdysseyRadioButton : RadioButton
+{
+public:
+    OdysseyRadioButton();
+    virtual Drawing::Size GetPreferredSize(Drawing::Size proposedSize) override;
+protected:
+    virtual void OnPaint(PaintEventArgs^ e) override;
+};
+public ref class OdysseyToggleSwitch : OdysseyCheckBox
+{
+public:
+    OdysseyToggleSwitch();
+    virtual Drawing::Size GetPreferredSize(Drawing::Size proposedSize) override;
+protected:
+    virtual void OnPaint(PaintEventArgs^ e) override;
 };
 public
 ref class OdysseyToolBar : ToolStrip
@@ -171,6 +202,7 @@ ref class OdysseyTabControl : TabControl
   public:
     OdysseyTabControl();
     property bool HideSingleTab;
+    property bool AnimationEditorIcons;
     virtual property System::Drawing::Rectangle DisplayRectangle
     {
         System::Drawing::Rectangle get() override;
@@ -189,6 +221,7 @@ ref class OdysseyTabControl : TabControl
     int firstTab_;
     int hotTab_ = -1;
     System::Drawing::Rectangle TabBounds(int index);
+    Image^ TabIcon(int index);
 
   protected:
     virtual void OnDrawItem(DrawItemEventArgs ^ e) override;
@@ -203,6 +236,7 @@ ref class OdysseyDataGrid : DataGridView
     Object ^ RowItem(int index);
 
   protected:
+    virtual void OnCellPainting(DataGridViewCellPaintingEventArgs^ e) override;
     virtual void OnCellFormatting(DataGridViewCellFormattingEventArgs ^ e) override;
     virtual void OnDataBindingComplete(DataGridViewBindingCompleteEventArgs ^ e) override;
 
@@ -226,9 +260,22 @@ ref class OdysseyTreeView : TreeView
 {
   public:
     OdysseyTreeView();
+    ~OdysseyTreeView();
 
   protected:
+    virtual void OnHandleCreated(EventArgs^ e) override;
+    virtual void OnHandleDestroyed(EventArgs^ e) override;
+    virtual void OnEnabledChanged(EventArgs^ e) override;
     virtual void OnDrawNode(DrawTreeNodeEventArgs ^ e) override;
+    virtual void OnMouseMove(MouseEventArgs^ e) override;
+    virtual void OnMouseLeave(EventArgs^ e) override;
+    virtual void OnGotFocus(EventArgs^ e) override;
+    virtual void OnLostFocus(EventArgs^ e) override;
+  private:
+    TreeNode^ hotNode_;
+    TreeNode^ recreatingSelection_;
+    System::Windows::Forms::ImageList^ checkImages_;
+    void RefreshCheckImages();
 };
 /// <summary>Flat sidebar presentation with native tree navigation and asset events.</summary>
 public ref class OdysseySidebarTreeView sealed : OdysseyTreeView
@@ -298,9 +345,22 @@ ref class OdysseyIconRegistry abstract sealed
 {
   public:
     static Image ^ Get(String ^ command, int size);
+    static Image ^ GetRibbon(String ^ command, int size);
+    static Image ^ GetMedia(String ^ command, int size);
+    static Image ^ GetViewport(String ^ command, int size);
+    static Image ^ GetEditorTab(String ^ title, int size);
+    static Image ^ GetSliderComponent(String ^ name);
+    static Image^ GetScrollbarComponent(String^ folder, String^ name);
+    static Image^ GetFieldComponent(String^ folder, String^ name);
+    static Image^ GetStandardComponent(String^ folder, String^ name);
+    static Image^ GetChromeComponent(String^ folder, String^ name);
+    static Image^ GetLayoutComponent(String^ folder, String^ name);
+    static Image^ GetNavigationComponent(String^ folder, String^ name);
+    static Image^ GetSelectionComponent(String^ kind, bool enabled, bool selected);
 
   private:
     static Dictionary<String ^, Image ^> ^ images_ = gcnew Dictionary<String ^, Image ^>();
+    static Image ^ LoadArtwork(String ^ folder, String ^ file, int size);
 };
 public
 ref class OdysseyCommand sealed

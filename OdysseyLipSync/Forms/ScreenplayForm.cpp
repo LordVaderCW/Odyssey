@@ -1,3 +1,4 @@
+#include "../UI/OdysseyUI.h"
 #include "ScreenplayForm.h"
 namespace OdysseyLipSync { namespace Forms {
     ScreenplayForm::ScreenplayForm(Application::DocumentSession^ session)
@@ -7,7 +8,7 @@ namespace OdysseyLipSync { namespace Forms {
         StartPosition = FormStartPosition::CenterParent;
         editor_ = gcnew RichTextBox(); editor_->Dock = DockStyle::Fill; editor_->Text = original_; editor_->AcceptsTab = true;
         editorFont_ = gcnew System::Drawing::Font("Consolas", 11); editor_->Font = editorFont_; editor_->DetectUrls = false;
-        Button^ apply = gcnew Button(); apply->Text = "Apply screenplay"; apply->Dock = DockStyle::Bottom; apply->Height = 34;
+        Button^ apply = gcnew OdysseyLipSync::UI::OdysseyButton(); apply->Text = "Apply screenplay"; apply->Dock = DockStyle::Bottom; apply->Height = 34;
         apply->Click += gcnew EventHandler(this, &ScreenplayForm::Apply);
         Controls->Add(editor_); Controls->Add(apply); FormClosing += gcnew FormClosingEventHandler(this, &ScreenplayForm::Closing);
     }

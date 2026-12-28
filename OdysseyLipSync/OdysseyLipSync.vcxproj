@@ -173,6 +173,12 @@
     <ClInclude Include="Forms\AnimationGenerationForm.h" />
     <ClInclude Include="Forms\NewProjectForm.h" />
     <ClInclude Include="UI\OdysseyUI.h" />
+    <ClInclude Include="UI\OdysseyScrollbars.h" />
+    <ClInclude Include="UI\OdysseyFields.h" />
+    <ClInclude Include="UI\OdysseyStandard.h" />
+    <ClInclude Include="UI\OdysseyLayoutArtwork.h" />
+    <ClInclude Include="UI\OdysseyChromeArtwork.h" />
+    <ClInclude Include="UI\OdysseyNavigation.h" />
     <ClInclude Include="UI\OdysseyDockManager.h" />
     <ClInclude Include="Forms\ApplicationSettingsForm.h" /><ClInclude Include="Forms\MainForm.h" />
     <ClInclude Include="Forms\AudioMatchForm.h" />
@@ -214,6 +220,12 @@
     <ClCompile Include="Forms\AnimationGenerationForm.cpp" />
     <ClCompile Include="Forms\NewProjectForm.cpp" />
     <ClCompile Include="UI\OdysseyUI.cpp" />
+    <ClCompile Include="UI\OdysseyScrollbars.cpp" />
+    <ClCompile Include="UI\OdysseyFields.cpp" />
+    <ClCompile Include="UI\OdysseyStandard.cpp" />
+    <ClCompile Include="UI\OdysseyLayoutArtwork.cpp" />
+    <ClCompile Include="UI\OdysseyChromeArtwork.cpp" />
+    <ClCompile Include="UI\OdysseyNavigation.cpp" />
     <ClCompile Include="UI\OdysseyDockManager.cpp" />
     <ClCompile Include="Forms\ApplicationSettingsForm.cpp" /><ClCompile Include="Forms\MainForm.cpp" />
     <ClCompile Include="Forms\AudioMatchForm.cpp" />
@@ -233,6 +245,18 @@
     <Image Include="..\Odyssey\Resources\Branding\OdysseyIconLogo.png" />
     <Image Include="..\Odyssey\Resources\Branding\OdysseySDKLogo.png" />
     <Image Include="..\Odyssey\Resources\Branding\OdysseyLipSyncLogo.png" />
+    <Image Include="Resources\Ribbon\*.png" />
+    <Image Include="Resources\Media\*.png" />
+    <Image Include="Resources\Viewport\*.png" />
+    <Image Include="Resources\EditorTabs\*.png" />
+    <Image Include="Resources\Sliders\**\*.png" />
+    <Image Include="Resources\Selection\**\*.png" />
+    <Image Include="Resources\Scrollbars\**\*.png" />
+    <Image Include="Resources\Fields\**\*.png" />
+    <Image Include="Resources\Standard\**\*.png" />
+    <Image Include="Resources\Navigation\**\*.png" />
+    <Image Include="Resources\Layout\**\*.png" />
+    <Image Include="Resources\Chrome\**\*.png" />
     <ClInclude Include="Forms\AboutForm.h" />
   </ItemGroup>
   <PropertyGroup>
@@ -288,6 +312,32 @@
   </ItemDefinitionGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Target Name="CopyLipSyncConfiguration" AfterTargets="Build">
+    <ItemGroup>
+      <_LipSyncRibbonIcon Include="$(MSBuildProjectDirectory)\Resources\Ribbon\*.png" />
+      <_LipSyncMediaIcon Include="$(MSBuildProjectDirectory)\Resources\Media\*.png" />
+      <_LipSyncViewportIcon Include="$(MSBuildProjectDirectory)\Resources\Viewport\*.png" />
+      <_LipSyncEditorTabIcon Include="$(MSBuildProjectDirectory)\Resources\EditorTabs\*.png" />
+      <_LipSyncSliderAsset Include="$(MSBuildProjectDirectory)\Resources\Sliders\**\*.png" />
+      <_LipSyncSelectionAsset Include="$(MSBuildProjectDirectory)\Resources\Selection\**\*.png" />
+      <_LipSyncScrollbarAsset Include="$(MSBuildProjectDirectory)\Resources\Scrollbars\**\*.png" />
+      <_LipSyncFieldAsset Include="$(MSBuildProjectDirectory)\Resources\Fields\**\*.png" />
+      <_LipSyncStandardAsset Include="$(MSBuildProjectDirectory)\Resources\Standard\**\*.png" />
+      <_LipSyncNavigationAsset Include="$(MSBuildProjectDirectory)\Resources\Navigation\**\*.png" />
+      <_LipSyncLayoutAsset Include="$(MSBuildProjectDirectory)\Resources\Layout\**\*.png" />
+      <_LipSyncChromeAsset Include="$(MSBuildProjectDirectory)\Resources\Chrome\**\*.png" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_LipSyncRibbonIcon)" DestinationFolder="$(OutDir)Resources\Ribbon" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_LipSyncMediaIcon)" DestinationFolder="$(OutDir)Resources\Media" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_LipSyncViewportIcon)" DestinationFolder="$(OutDir)Resources\Viewport" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_LipSyncEditorTabIcon)" DestinationFolder="$(OutDir)Resources\EditorTabs" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_LipSyncSliderAsset)" DestinationFiles="@(_LipSyncSliderAsset->'$(OutDir)Resources\Sliders\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_LipSyncSelectionAsset)" DestinationFiles="@(_LipSyncSelectionAsset->'$(OutDir)Resources\Selection\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_LipSyncScrollbarAsset)" DestinationFiles="@(_LipSyncScrollbarAsset->'$(OutDir)Resources\Scrollbars\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_LipSyncFieldAsset)" DestinationFiles="@(_LipSyncFieldAsset->'$(OutDir)Resources\Fields\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_LipSyncStandardAsset)" DestinationFiles="@(_LipSyncStandardAsset->'$(OutDir)Resources\Standard\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_LipSyncNavigationAsset)" DestinationFiles="@(_LipSyncNavigationAsset->'$(OutDir)Resources\Navigation\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_LipSyncLayoutAsset)" DestinationFiles="@(_LipSyncLayoutAsset->'$(OutDir)Resources\Layout\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_LipSyncChromeAsset)" DestinationFiles="@(_LipSyncChromeAsset->'$(OutDir)Resources\Chrome\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(MSBuildProjectDirectory)\AgenticTools\speech_research.md" DestinationFolder="$(OutDir)AgenticTools" SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(MSBuildProjectDirectory)\AgenticTools\lipsync_directions.md" DestinationFolder="$(OutDir)AgenticTools" SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(MSBuildProjectDirectory)\App.config" DestinationFiles="$(TargetPath).config" SkipUnchangedFiles="true" />

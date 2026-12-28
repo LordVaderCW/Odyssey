@@ -1,5 +1,6 @@
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 #include "NewProjectForm.h"
+#include "../UI/OdysseyUI.h"
 using namespace System;
 using namespace System::IO;
 using namespace System::Drawing;
@@ -27,13 +28,13 @@ namespace OdysseyLipSync { namespace Forms {
         name_=gcnew TextBox();name_->Name="ProjectName";name_->Dock=DockStyle::Fill;name_->Text="Untitled";layout->Controls->Add(name_,1,2);layout->SetColumnSpan(name_,2);
         auto locationLabel=gcnew Label();locationLabel->Text="Location:";locationLabel->AutoSize=true;locationLabel->Margin=System::Windows::Forms::Padding(3,7,3,3);layout->Controls->Add(locationLabel,0,3);
         location_=gcnew TextBox();location_->Name="ProjectLocation";location_->Dock=DockStyle::Fill;location_->Text=location;layout->Controls->Add(location_,1,3);
-        auto browse=gcnew Button();browse->Text="Browse...";browse->Dock=DockStyle::Fill;browse->Click+=gcnew EventHandler(this,&NewProjectForm::Browse);layout->Controls->Add(browse,2,3);
-        subfolder_=gcnew CheckBox();subfolder_->Name="CreateProjectDirectory";subfolder_->Text="Create a folder for this project";subfolder_->Checked=true;subfolder_->Dock=DockStyle::Fill;layout->Controls->Add(subfolder_,1,4);layout->SetColumnSpan(subfolder_,2);
+        auto browse=gcnew OdysseyLipSync::UI::OdysseyButton();browse->Text="Browse...";browse->Dock=DockStyle::Fill;browse->Click+=gcnew EventHandler(this,&NewProjectForm::Browse);layout->Controls->Add(browse,2,3);
+        subfolder_=gcnew OdysseyLipSync::UI::OdysseyCheckBox();subfolder_->Name="CreateProjectDirectory";subfolder_->Text="Create a folder for this project";subfolder_->Checked=true;subfolder_->Dock=DockStyle::Fill;layout->Controls->Add(subfolder_,1,4);layout->SetColumnSpan(subfolder_,2);
         preview_=gcnew TextBox();preview_->Name="DestinationPreview";preview_->Multiline=true;preview_->ReadOnly=true;preview_->ScrollBars=ScrollBars::Vertical;preview_->Dock=DockStyle::Fill;preview_->TabStop=false;layout->Controls->Add(preview_,0,5);layout->SetColumnSpan(preview_,3);
         validation_=gcnew Label();validation_->Name="ValidationMessage";validation_->Dock=DockStyle::Fill;validation_->Padding=System::Windows::Forms::Padding(0,7,0,0);layout->Controls->Add(validation_,0,6);layout->SetColumnSpan(validation_,3);
         auto buttons=gcnew FlowLayoutPanel();buttons->Dock=DockStyle::Fill;buttons->FlowDirection=FlowDirection::RightToLeft;layout->Controls->Add(buttons,0,7);layout->SetColumnSpan(buttons,3);
-        auto cancel=gcnew Button();cancel->Name="CancelProject";cancel->Text="Cancel";cancel->Size=Drawing::Size(90,30);cancel->DialogResult=System::Windows::Forms::DialogResult::Cancel;buttons->Controls->Add(cancel);CancelButton=cancel;
-        create_=gcnew Button();create_->Name="CreateProject";create_->Text="Create Project";create_->Size=Drawing::Size(120,30);create_->Click+=gcnew EventHandler(this,&NewProjectForm::CreateProject);buttons->Controls->Add(create_);AcceptButton=create_;
+        auto cancel=gcnew OdysseyLipSync::UI::OdysseyButton();cancel->Name="CancelProject";cancel->Text="Cancel";cancel->Size=Drawing::Size(90,30);cancel->DialogResult=System::Windows::Forms::DialogResult::Cancel;buttons->Controls->Add(cancel);CancelButton=cancel;
+        create_=gcnew OdysseyLipSync::UI::OdysseyButton();create_->Name="CreateProject";create_->Text="Create Project";create_->Size=Drawing::Size(120,30);create_->Click+=gcnew EventHandler(this,&NewProjectForm::CreateProject);buttons->Controls->Add(create_);AcceptButton=create_;
         name_->TextChanged+=gcnew EventHandler(this,&NewProjectForm::RefreshPlan);
         location_->TextChanged+=gcnew EventHandler(this,&NewProjectForm::RefreshPlan);
         subfolder_->CheckedChanged+=gcnew EventHandler(this,&NewProjectForm::RefreshPlan);

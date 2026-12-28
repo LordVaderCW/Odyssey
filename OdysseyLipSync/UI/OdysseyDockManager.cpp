@@ -10,15 +10,9 @@ ref class DockPanelBody sealed : Panel
 public:
     DockPanelBody()
     {
-        Dock=DockStyle::Fill;Padding=System::Windows::Forms::Padding(1);
+        Dock=DockStyle::Fill;Padding=System::Windows::Forms::Padding(4);Tag="artwork-panel";
         SetStyle(ControlStyles::UserPaint|ControlStyles::AllPaintingInWmPaint|
                  ControlStyles::OptimizedDoubleBuffer|ControlStyles::ResizeRedraw,true);
-    }
-protected:
-    virtual void OnPaint(PaintEventArgs^ e) override
-    {
-        Panel::OnPaint(e);
-        if(Width>0&&Height>0)e->Graphics->DrawRectangle(OdysseyDrawing::Pen(OdysseyThemeManager::Palette->Border),0,0,Width-1,Height-1);
     }
 };
 static SplitContainer ^ DockSplit(Orientation orientation, int width, int height, int distance) {
@@ -97,6 +91,9 @@ OdysseyDockPanel::OdysseyDockPanel(String ^ id, String ^ title, Control ^ conten
     {
         auto item = gcnew ToolStripMenuItem(command);
         item->Tag = command;
+        if(command=="Float")item->Image=OdysseyIconRegistry::GetViewport("Undock",16);
+        else if(command=="Collapse")item->Image=OdysseyIconRegistry::GetViewport("Collapse",16);
+        else if(command!="Maximize"&&command!="Hide")item->Image=OdysseyIconRegistry::GetViewport("Dock",16);
         if(!manager_->DockingEnabled && command!="Collapse" && command!="Maximize" && command!="Hide")item->Enabled=false;
         item->Click += gcnew EventHandler(this, &OdysseyDockPanel::Action);
         menu->DropDownItems->Add(item);
@@ -177,6 +174,7 @@ void OdysseyDockPanel::Action(Object ^ sender, EventArgs ^)
 void OdysseyDockPanel::ToggleCollapse()
 {
     Collapsed = !Collapsed;
+    for each(ToolStripItem^ item in menu_->DropDownItems)if(String::Equals(item->Tag,"Collapse")){item->Text=Collapsed?"Expand":"Collapse";item->Image=OdysseyIconRegistry::GetViewport(Collapsed?"Expand":"Collapse",16);}
     Content->Visible = !Collapsed;
     body_->Visible = !Collapsed;
     if (Floating != nullptr)

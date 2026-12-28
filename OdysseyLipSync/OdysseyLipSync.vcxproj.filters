@@ -30,6 +30,12 @@
     <ClInclude Include="Forms\AnimationGenerationForm.h" />
     <ClInclude Include="Forms\NewProjectForm.h" />
     <ClInclude Include="UI\OdysseyUI.h" />
+    <ClInclude Include="UI\OdysseyScrollbars.h" />
+    <ClInclude Include="UI\OdysseyFields.h" />
+    <ClInclude Include="UI\OdysseyStandard.h" />
+    <ClInclude Include="UI\OdysseyLayoutArtwork.h" />
+    <ClInclude Include="UI\OdysseyChromeArtwork.h" />
+    <ClInclude Include="UI\OdysseyNavigation.h" />
     <ClInclude Include="UI\OdysseyDockManager.h" />
     <ClInclude Include="Forms\ApplicationSettingsForm.h" /><ClInclude Include="Forms\MainForm.h"><Filter>Forms</Filter></ClInclude>
     <ClInclude Include="Forms\AudioMatchForm.h"><Filter>Forms</Filter></ClInclude>
@@ -76,6 +82,12 @@
     <ClCompile Include="Forms\AnimationGenerationForm.cpp" />
     <ClCompile Include="Forms\NewProjectForm.cpp" />
     <ClCompile Include="UI\OdysseyUI.cpp" />
+    <ClCompile Include="UI\OdysseyScrollbars.cpp" />
+    <ClCompile Include="UI\OdysseyFields.cpp" />
+    <ClCompile Include="UI\OdysseyStandard.cpp" />
+    <ClCompile Include="UI\OdysseyLayoutArtwork.cpp" />
+    <ClCompile Include="UI\OdysseyChromeArtwork.cpp" />
+    <ClCompile Include="UI\OdysseyNavigation.cpp" />
     <ClCompile Include="UI\OdysseyDockManager.cpp" />
     <ClCompile Include="Forms\ApplicationSettingsForm.cpp" /><ClCompile Include="Forms\MainForm.cpp"><Filter>Forms</Filter></ClCompile>
     <ClCompile Include="Forms\ScreenplayForm.cpp"><Filter>Forms</Filter></ClCompile>
@@ -84,6 +96,18 @@
     <Image Include="..\Odyssey\Resources\Branding\OdysseyIconLogo.png"><Filter>Resource Files</Filter></Image>
     <Image Include="..\Odyssey\Resources\Branding\OdysseySDKLogo.png"><Filter>Resource Files</Filter></Image>
     <Image Include="..\Odyssey\Resources\Branding\OdysseyLipSyncLogo.png"><Filter>Resource Files</Filter></Image>
+    <Image Include="Resources\Ribbon\*.png"><Filter>Resource Files</Filter></Image>
+    <Image Include="Resources\Media\*.png"><Filter>Resource Files</Filter></Image>
+    <Image Include="Resources\Viewport\*.png"><Filter>Resource Files</Filter></Image>
+    <Image Include="Resources\EditorTabs\*.png"><Filter>Resource Files</Filter></Image>
+    <Image Include="Resources\Sliders\**\*.png"><Filter>Resource Files</Filter></Image>
+    <Image Include="Resources\Selection\**\*.png"><Filter>Resource Files</Filter></Image>
+    <Image Include="Resources\Scrollbars\**\*.png"><Filter>Resource Files</Filter></Image>
+    <Image Include="Resources\Fields\**\*.png"><Filter>Resource Files</Filter></Image>
+    <Image Include="Resources\Standard\**\*.png"><Filter>Resource Files</Filter></Image>
+    <Image Include="Resources\Navigation\**\*.png"><Filter>Resource Files</Filter></Image>
+    <Image Include="Resources\Layout\**\*.png"><Filter>Resource Files</Filter></Image>
+    <Image Include="Resources\Chrome\**\*.png"><Filter>Resource Files</Filter></Image>
     <ClInclude Include="Forms\AboutForm.h"><Filter>Forms</Filter></ClInclude>
     <None Include="App.config"><Filter>Documentation</Filter></None>
     <None Include="README.md"><Filter>Documentation</Filter></None>

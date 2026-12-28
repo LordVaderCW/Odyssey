@@ -1,4 +1,4 @@
-﻿#include "../UI/OdysseyUI.h"
+#include "../UI/OdysseyUI.h"
 #include "AnimationGenerationForm.h"
 using namespace Odyssey::Classes::Systems::Dialogue::Phonetics;
 namespace OdysseyLipSync { namespace Forms {
@@ -36,9 +36,9 @@ namespace OdysseyLipSync { namespace Forms {
         Text="Animation generation";ClientSize=Drawing::Size(1040,700);MinimumSize=Drawing::Size(950,650);StartPosition=FormStartPosition::CenterParent;BackColor=UI::OdysseyThemeManager::Palette->Background;ForeColor=UI::OdysseyThemeManager::Palette->Text;Font=gcnew Drawing::Font("Segoe UI",9);MinimizeBox=false;
         auto title=gcnew Label();title->Text="SOURCE ANIMATION   /   shape the keys before rig processing";title->Dock=DockStyle::Top;title->Height=48;title->Padding=System::Windows::Forms::Padding(16,14,0,0);Controls->Add(title);
         auto footer=gcnew FlowLayoutPanel();footer->Dock=DockStyle::Bottom;footer->Height=48;footer->FlowDirection=FlowDirection::RightToLeft;footer->Padding=System::Windows::Forms::Padding(8);Controls->Add(footer);
-        auto cancel=gcnew Button();cancel->Text="Cancel";cancel->DialogResult=System::Windows::Forms::DialogResult::Cancel;footer->Controls->Add(cancel);CancelButton=cancel;
-        auto save=gcnew Button();save->Text="Save settings";save->Width=120;save->DialogResult=System::Windows::Forms::DialogResult::OK;footer->Controls->Add(save);AcceptButton=save;
-        auto reset=gcnew Button();reset->Text="Reset";reset->Click+=gcnew EventHandler(this,&AnimationGenerationForm::Reset);footer->Controls->Add(reset);
+        auto cancel=gcnew OdysseyLipSync::UI::OdysseyButton();cancel->Text="Cancel";cancel->DialogResult=System::Windows::Forms::DialogResult::Cancel;footer->Controls->Add(cancel);CancelButton=cancel;
+        auto save=gcnew OdysseyLipSync::UI::OdysseyButton();save->Text="Save settings";save->Width=120;save->DialogResult=System::Windows::Forms::DialogResult::OK;footer->Controls->Add(save);AcceptButton=save;
+        auto reset=gcnew OdysseyLipSync::UI::OdysseyButton();reset->Text="Reset";reset->Click+=gcnew EventHandler(this,&AnimationGenerationForm::Reset);footer->Controls->Add(reset);
         auto body=gcnew SplitContainer();body->Dock=DockStyle::Fill;body->FixedPanel=FixedPanel::Panel1;body->Size=Drawing::Size(1000,524);body->SplitterDistance=370;body->Panel1MinSize=350;body->Panel2MinSize=400;Controls->Add(body);body->BringToFront();body->Panel1->Padding=System::Windows::Forms::Padding(14,0,14,0);body->Panel1->AutoScroll=true;
         auto grid=gcnew TableLayoutPanel();grid->Dock=DockStyle::Top;grid->AutoSize=true;grid->ColumnCount=2;grid->RowCount=0;grid->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Percent,55));grid->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Percent,45));body->Panel1->Controls->Add(grid);
         auto settings=manifest->GenerationSettings==nullptr?gcnew CurveGenerationSettings():manifest->GenerationSettings;
@@ -47,7 +47,7 @@ namespace OdysseyLipSync { namespace Forms {
         rate_=Choice(grid,"Frame rate",gcnew array<String^>{"60 FPS","30 FPS"},manifest->FramesPerSecond==30?1:0);
         mode_=Choice(grid,"Interpolation",Enum::GetNames(FacialInterpolation::typeid),static_cast<int>(manifest->GenerationInterpolation));
         reduction_=Number(grid,"Key fitting tolerance",settings->ReductionTolerance,0,.02,4);
-        custom_=gcnew CheckBox();custom_->Text="Custom handles";custom_->Checked=settings->CustomBezier;custom_->CheckedChanged+=gcnew EventHandler(this,&AnimationGenerationForm::Changed);AddRow(grid,"Bezier",custom_);
+        custom_=gcnew OdysseyLipSync::UI::OdysseyCheckBox();custom_->Text="Custom handles";custom_->Checked=settings->CustomBezier;custom_->CheckedChanged+=gcnew EventHandler(this,&AnimationGenerationForm::Changed);AddRow(grid,"Bezier",custom_);
         outWeight_=Number(grid,"Outgoing weight",settings->OutWeight,.001,1,3);inWeight_=Number(grid,"Incoming weight",settings->InWeight,.001,1,3);
         outSlope_=Number(grid,"Outgoing slope",settings->OutSlope,0,3,2);inSlope_=Number(grid,"Incoming slope",settings->InSlope,0,3,2);
         tracks_=gcnew List<FacialCurve^>();if(animation!=nullptr)for each(auto curve in animation->Curves)if(!curve->RigBaked)tracks_->Add(FacialAnimationGenerator::Copy(curve));

@@ -82,10 +82,12 @@ namespace OdysseyDNAIcons
             Style->Set(Name,new FSlateImageBrush(Texture,FVector2D(20,20)));
         };
         Add(TEXT("Toolbox"),TEXT("ViewportControls"),2172,724,44,207,466,530);
-        Add(TEXT("Undock"),TEXT("ViewportControls"),2172,724,492,203,854,541);
-        Add(TEXT("Split"),TEXT("ViewportControls"),2172,724,910,215,1305,535);
-        Add(TEXT("Shaded"),TEXT("ViewportControls"),2172,724,1362,183,1694,565);
-        Add(TEXT("Mesh"),TEXT("ViewportControls"),2172,724,1765,178,2128,573);
+        Add(TEXT("Undock"),TEXT("Viewport/Undock"),256,256,0,0,256,256);
+        Add(TEXT("Split"),TEXT("Viewport/SplitViewport"),256,256,0,0,256,256);
+        Add(TEXT("Shaded"),TEXT("Viewport/ShadedViewport"),256,256,0,0,256,256);
+        Add(TEXT("Mesh"),TEXT("Viewport/MeshViewport"),256,256,0,0,256,256);
+        for(const TCHAR* Name:{TEXT("Dock"),TEXT("Collapse"),TEXT("Expand")})
+            Add(Name,*(FString(TEXT("Viewport/"))+Name),256,256,0,0,256,256);
         Add(TEXT("Loop"),TEXT("MediaControls"),2172,724,39,149,542,588);
         Add(TEXT("Play"),TEXT("MediaControls"),2172,724,575,149,1073,588);
         Add(TEXT("Pause"),TEXT("MediaControls"),2172,724,1099,149,1601,589);
@@ -106,6 +108,11 @@ namespace OdysseyDNAIcons
     {
         return SNew(SBox).WidthOverride(20).HeightOverride(20).HAlign(HAlign_Center).VAlign(VAlign_Center)
             [SNew(SImage).Image(Style->GetBrush(Name))];
+    }
+    TSharedRef<SWidget> ExpandCollapse(TAttribute<bool> Expanded)
+    {
+        return SNew(SBox).WidthOverride(20).HeightOverride(20)
+            [SNew(SImage).Image_Lambda([Expanded]{return Style->GetBrush(Expanded.Get()?TEXT("Collapse"):TEXT("Expand"));})];
     }
     FSlateColor StateColor(bool Active)
     {

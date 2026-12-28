@@ -1,4 +1,5 @@
 #include "UpperFaceEditorForm.h"
+#include "../UI/OdysseyUI.h"
 using namespace System::IO;
 using namespace System::Drawing;
 using namespace System::Collections::Generic;
@@ -18,7 +19,7 @@ namespace OdysseyLipSync { namespace Forms {
         session_=session; Text="MetaHuman eyes and eyebrows — OdysseyLipSync"; Size=Drawing::Size(1280,800); MinimumSize=Drawing::Size(1000,700); StartPosition=FormStartPosition::CenterScreen;
         auto split=gcnew SplitContainer(); split->Size=Drawing::Size(1250,580); split->SplitterDistance=650; split->Panel1MinSize=400; split->Panel2MinSize=440; split->Dock=DockStyle::Fill;
         split->Panel1->Controls->Add(gcnew OdysseyLipSync::Controls::FacialPreviewControl(session_));
-        auto tabs=gcnew TabControl(); tabs->Dock=DockStyle::Fill;
+        auto tabs=gcnew OdysseyLipSync::UI::OdysseyTabControl(); tabs->Dock=DockStyle::Fill;
         auto controls=gcnew TabPage("Eye / eyebrow controls"); auto bones=gcnew TabPage("MetaHuman bone map"); tabs->TabPages->Add(controls); tabs->TabPages->Add(bones);
         grid_=gcnew DataGridView(); grid_->Dock=DockStyle::Fill; grid_->AllowUserToAddRows=false; grid_->AllowUserToDeleteRows=false; grid_->RowHeadersVisible=false;
         grid_->Columns->Add("Control","Expression control"); grid_->Columns->Add("L","Character L (0–1)"); grid_->Columns->Add("R","Character R (0–1)");
@@ -38,11 +39,11 @@ namespace OdysseyLipSync { namespace Forms {
         auto ranges=gcnew FlowLayoutPanel(); ranges->Dock=DockStyle::Top; ranges->Height=42;
         start_=Number(session_->Position,86400,3); end_=Number(Math::Min(session_->Duration,session_->Position+4),86400,3); fade_=Number(.25,60,3);
         Labelled(ranges,"From (s)",start_); Labelled(ranges,"To (s)",end_); Labelled(ranges,"Transition (s)",fade_);
-        loop_=gcnew CheckBox(); loop_->Text="Loop selected range"; loop_->AutoSize=true; ranges->Controls->Add(loop_);
+        loop_=gcnew OdysseyLipSync::UI::OdysseyCheckBox(); loop_->Text="Loop selected range"; loop_->AutoSize=true; ranges->Controls->Add(loop_);
         auto buttons=gcnew FlowLayoutPanel(); buttons->Dock=DockStyle::Bottom; buttons->Height=42;
         array<String^>^ labels=gcnew array<String^>{"Apply to range","Clear audition","Blink here","Undo","Redo","Save + export","Play / pause"};
         array<String^>^ actions=gcnew array<String^>{"apply","clear","blink","undo","redo","save","playpause"};
-        for(int i=0;i<labels->Length;++i) { auto button=gcnew Button(); button->Text=labels[i]; button->Tag=actions[i]; button->AutoSize=true; button->Click+=gcnew EventHandler(this,&UpperFaceEditorForm::ButtonClick); buttons->Controls->Add(button); }
+        for(int i=0;i<labels->Length;++i) { auto button=gcnew OdysseyLipSync::UI::OdysseyButton(); button->Text=labels[i]; button->Tag=actions[i]; button->AutoSize=true; button->Click+=gcnew EventHandler(this,&UpperFaceEditorForm::ButtonClick); buttons->Controls->Add(button); }
         auto wave=gcnew OdysseyLipSync::Controls::TimelineControl(session_,"Audio / expression timing",true); wave->Dock=DockStyle::Bottom; wave->Height=130;
         state_=gcnew Label(); state_->Dock=DockStyle::Bottom; state_->Height=40; state_->Padding=System::Windows::Forms::Padding(8);
         state_->Text="26 independent controls / 22 bone references. Presets are artistic choices. Apply records curves; Clear audition returns to playback.";
