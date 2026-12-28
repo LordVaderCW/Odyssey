@@ -43,7 +43,7 @@ namespace OdysseyLipSync { namespace Forms {
     namespace {
         TabPage^ Page(TabControl^ tabs, String^ title, Control^ content)
         {
-            TabPage^ page = gcnew TabPage(title); page->Padding = Padding(3); content->Dock = DockStyle::Fill;
+            TabPage^ page = gcnew TabPage(title); page->Padding = Padding(3); if(dynamic_cast<TreeView^>(content)!=nullptr||dynamic_cast<ListView^>(content)!=nullptr||dynamic_cast<ListBox^>(content)!=nullptr||dynamic_cast<TextBoxBase^>(content)!=nullptr||dynamic_cast<DataGridView^>(content)!=nullptr)content=OdysseyScrollHost::Wrap(content);content->Dock = DockStyle::Fill;
             page->Controls->Add(content); tabs->TabPages->Add(page); return page;
         }
         SplitContainer^ Split(Orientation orientation, int width, int height, int distance)
@@ -114,7 +114,7 @@ namespace OdysseyLipSync { namespace Forms {
             for(Control^ c=focused;c!=nullptr&&c!=this;c=c->Parent)
             {
                 auto combo=dynamic_cast<ComboBox^>(c);auto grid=dynamic_cast<DataGridView^>(c);
-                if(dynamic_cast<NumericUpDown^>(c)!=nullptr || dynamic_cast<PropertyGrid^>(c)!=nullptr ||
+                if(dynamic_cast<NumericUpDown^>(c)!=nullptr || dynamic_cast<OdysseyPropertyInspector^>(c)!=nullptr ||
                    (combo!=nullptr&&(combo->DropDownStyle!=ComboBoxStyle::DropDownList||combo->DroppedDown)) ||
                    (grid!=nullptr&&grid->IsCurrentCellInEditMode))editing=true;
             }
@@ -135,7 +135,7 @@ namespace OdysseyLipSync { namespace Forms {
     {
         if(dialogueTools_==nullptr){
             auto split=Split(Orientation::Vertical,760,400,440);split->Panel1MinSize=180;split->Panel2MinSize=180;
-            split->Panel1->Controls->Add(dialogueList_);dialogueList_->Dock=DockStyle::Fill;
+            auto listHost=OdysseyScrollHost::Wrap(dialogueList_);listHost->Dock=DockStyle::Fill;split->Panel1->Controls->Add(listHost);
             split->Panel1->Controls->Add(filter_);split->Panel2->Controls->Add(properties_);dialogueTools_=split;
         }
         production_->ShowDocument("Dialogue resources",dialogueTools_);
@@ -400,7 +400,7 @@ namespace OdysseyLipSync { namespace Forms {
         auto help = Menu("&Help"); Item(help, "Workflow help", "help", Keys::F1, true); Item(help, "About OdysseyLipSync", "about", Keys::None, true);
         Item(file,"Save All","saveAll",Keys::Control|Keys::Alt|Keys::S,true);
         for each(String^ name in gcnew array<String^>{"Default","Screenplay Editing","Phonetic Analysis","Animation Authoring","Character Preview","Unreal Engine Export"})Item(window,name,"workspace:"+name,Keys::None,true);
-        for each(String^ name in gcnew array<String^>{"project","character","preview","inspector"})Item(window,"Toggle "+name+" panel","panel:"+name,Keys::None,true);
+        for each(String^ name in gcnew array<String^>{"project","character","preview","inspector","dialogue","animation"})Item(window,"Toggle "+name+" panel","panel:"+name,Keys::None,true);
         Item(script,"Add / replace script…","workflow:script",Keys::None,true);Item(animation,"Import LIP…","workflow:lip",Keys::None,true);Item(audio,"Add recording…","workflow:audio",Keys::None,true);Item(audio,"Remove recording","workflow:remove",Keys::None,true);Item(audio,"Match script","workflow:match",Keys::None,true);Item(animation,"Generation settings…","workflow:timing",Keys::None,true);Item(animation,"Create animation","workflow:generate",Keys::None,true);Item(animation,"Edit animation","editAnimation",Keys::None,true);Item(unreal,"Export production to Unreal","workflow:export",Keys::None,true);Item(tools,"Settings","settings",Keys::None,true);Item(tools,"Plugins / providers","plugins",Keys::None,true);
         Button("New","new");Button("Open","open");Button("Save","save");Button("Save All","saveAll");auto groupProject=gcnew OdysseyLipSync::UI::OdysseyMenuSeparator();groupProject->Tag="Project";toolbar_->Items->Add(groupProject);
         Button("Add Script","workflow:script");Button("Add Audio","workflow:audio");Button("Match Script","workflow:match");Button("Generate","workflow:timing");auto groupPreparation=gcnew OdysseyLipSync::UI::OdysseyMenuSeparator();groupPreparation->Tag="Preparation";toolbar_->Items->Add(groupPreparation);
@@ -435,9 +435,9 @@ namespace OdysseyLipSync { namespace Forms {
         Page(workspace_, "Phonemes / visemes", timeline); Page(workspace_, "Animation graph", gcnew OdysseyLipSync::Controls::AnimationGraphControl(session_));
         auto right = Split(Orientation::Horizontal, 240, 450, 150); right->Panel1MinSize = 90; right->Panel2MinSize = 120; inspectorSplit_->Panel2->Controls->Add(right);
         preview_ = gcnew OdysseyLipSync::Controls::FacialPreviewControl(session_);
-        right->Panel1->Controls->Add(preview_); properties_ = gcnew OdysseyPropertyGrid(); properties_->Dock = DockStyle::Fill; right->Panel2->Controls->Add(properties_);
-        properties_->Enter += gcnew EventHandler(this,&MainForm::CapturePropertyBaseline);
-        properties_->PropertyValueChanged += gcnew PropertyValueChangedEventHandler(this, &MainForm::PropertiesChanged);
+        right->Panel1->Controls->Add(preview_); properties_ = gcnew OdysseyPropertyInspector(); properties_->Dock = DockStyle::Fill; right->Panel2->Controls->Add(properties_);
+        properties_->BeforeEdit += gcnew EventHandler(this,&MainForm::CapturePropertyBaseline);
+        properties_->Edited += gcnew EventHandler(this, &MainForm::PropertiesChanged);
         reports_ = gcnew OdysseyTabControl(); reports_->Dock = DockStyle::Fill; bottom_->Panel2->Controls->Add(reports_);
         output_ = ReportBox(); Page(reports_, "Output", output_); errors_ = gcnew OdysseyListView(); errors_->View = View::Details; errors_->Columns->Add("Error", 800); Page(reports_, "Error list", errors_);
         diagnostics_ = ReportBox(); Page(reports_, "Diagnostics", diagnostics_);
@@ -766,7 +766,7 @@ namespace OdysseyLipSync { namespace Forms {
         try { int index = safe_cast<int>(dialogueList_->SelectedItems[0]->Tag); ApplyScreenplay(); session_->SelectLine(index); } catch (Exception^ error) { Report(error); }
     }
     void MainForm::FilterChanged(Object^, EventArgs^) { if (session_ != nullptr && properties_ != nullptr) { ApplyScreenplay(); RefreshDocument(this, EventArgs::Empty); } }
-    void MainForm::PropertiesChanged(Object^, PropertyValueChangedEventArgs^)
+    void MainForm::PropertiesChanged(Object^, EventArgs^)
     {
         try { session_->CommitProperties(propertySnapshot_);propertySnapshot_=session_->Snapshot(); } catch (Exception^ error) { Report(error); }
     }

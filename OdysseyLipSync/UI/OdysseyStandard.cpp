@@ -51,10 +51,18 @@ Color OdysseyStandardArtwork::ListItem(ListBox^ list,DrawItemEventArgs^ e)
         ControlPaint::DrawFocusRectangle(e->Graphics,Rectangle::Inflate(e->Bounds,-4,-2),Color::White,Color::FromArgb(13,48,78));
     return !list->Enabled?OdysseyThemeManager::Palette->DisabledText:selected?OdysseyThemeManager::Palette->BrandWhite:list->ForeColor;
 }
+[StructLayout(LayoutKind::Sequential)]
+value struct StandardPaint
+{
+    IntPtr Hdc;int Erase,Left,Top,Right,Bottom,Restore,Update;
+    int Reserved0,Reserved1,Reserved2,Reserved3,Reserved4,Reserved5,Reserved6,Reserved7;
+};
 ref class StandardNative abstract sealed
 {
 public:
     [DllImport("user32.dll")] static bool RedrawWindow(IntPtr window,IntPtr bounds,IntPtr region,unsigned int flags);
+    [DllImport("user32.dll")] static IntPtr BeginPaint(IntPtr window,StandardPaint% paint);
+    [DllImport("user32.dll")] static bool EndPaint(IntPtr window,StandardPaint% paint);
 };
 void OdysseyStandardArtwork::Frame(Control^ control,Graphics^ graphics,Rectangle bounds,String^ kind,int edge)
 {
@@ -74,6 +82,7 @@ void OdysseyStandardArtwork::Frame(Control^ control,Graphics^ graphics,Rectangle
 }
 void OdysseyStandardArtwork::InvalidateFrame(Control^ control)
 {
+    auto host=OdysseyScrollHost::Find(control);if(host!=nullptr){OdysseyScrollHost::Notify(control);host->Invalidate();return;}
     if(control!=nullptr&&!control->IsDisposed&&control->IsHandleCreated)
         StandardNative::RedrawWindow(control->Handle,IntPtr::Zero,IntPtr::Zero,0x0401); // RDW_FRAME | RDW_INVALIDATE; coalesced by Windows.
 }
@@ -97,9 +106,11 @@ OdysseyTextBox::OdysseyTextBox(){SetStyle(ControlStyles::ResizeRedraw,true);Odys
 OdysseyRichTextBox::OdysseyRichTextBox(){SetStyle(ControlStyles::ResizeRedraw,true);}
 OdysseyListBox::OdysseyListBox()
 {
+    clientBuffer_=gcnew BufferedGraphicsContext();
     hotItem_=-1;DrawMode=System::Windows::Forms::DrawMode::OwnerDrawFixed;
     SetStyle(ControlStyles::ResizeRedraw,true);automaticItemHeight_=Math::Max(18,Font->Height+4);ItemHeight=automaticItemHeight_;OdysseyStandardArtwork::ApplyColors(this);
 }
+OdysseyListBox::~OdysseyListBox(){delete clientBuffer_;clientBuffer_=nullptr;}
 void OdysseyListBox::OnDrawItem(DrawItemEventArgs^ e)
 {
     if(e->Index>=0&&e->Index<Items->Count)
@@ -129,6 +140,7 @@ void OdysseyListBox::OnMouseMove(MouseEventArgs^ e)
 void OdysseyTextBox::WndProc(Message% m)
 {
     int message=m.Msg;
+    if(message==0x85&&OdysseyScrollHost::Find(this)!=nullptr){OdysseyScrollHost::Notify(this);m.Result=IntPtr::Zero;return;}
     if(message==0x85&&!paintingFrame_&&IsHandleCreated)
     {
         paintingFrame_=true;OdysseyNonClientSurface^ surface=nullptr;
@@ -145,6 +157,7 @@ void OdysseyTextBox::WndProc(Message% m)
         return;
     }
     TextBox::WndProc(m);
+    if(message!=0xF&&message!=0x14&&message!=0x84&&message!=0x317&&message!=0x318&&message!=0xD&&message!=0xE)OdysseyScrollHost::Notify(this);
     if(message==0x317&&m.WParam!=IntPtr::Zero&&!paintingFrame_&&(m.LParam.ToInt64()&2)!=0)
     {
         OdysseyScrollbarArtwork::PaintEmbedded(this,m.WParam,false);
@@ -162,7 +175,16 @@ void OdysseyTextBox::OnMouseLeave(EventArgs^ e){TextBox::OnMouseLeave(e);Odyssey
 void OdysseyTextBox::OnEnabledChanged(EventArgs^ e){TextBox::OnEnabledChanged(e);OdysseyStandardArtwork::InvalidateFrame(this);}
 void OdysseyRichTextBox::WndProc(Message% m)
 {
+    if((m.Msg==0x20A||m.Msg==0x20E)&&(m.WParam.ToInt64()&8)==0&&OdysseyScrollHost::Find(this)!=nullptr)
+    {
+        long long coordinates=m.LParam.ToInt64();auto point=PointToClient(Point((short)(coordinates&65535),(short)((coordinates>>16)&65535)));
+        auto wheel=gcnew HandledMouseEventArgs(System::Windows::Forms::MouseButtons::None,0,point.X,point.Y,(short)((m.WParam.ToInt64()>>16)&65535));
+        RichTextBox::OnMouseWheel(wheel);
+        if(wheel->Handled){m.Result=IntPtr::Zero;return;}
+        if(OdysseyScrollHost::HandleWheel(this,m))return;
+    }
     int message=m.Msg;
+    if(message==0x85&&OdysseyScrollHost::Find(this)!=nullptr){OdysseyScrollHost::Notify(this);m.Result=IntPtr::Zero;return;}
     if(message==0x85&&!paintingFrame_&&IsHandleCreated)
     {
         paintingFrame_=true;OdysseyNonClientSurface^ surface=nullptr;
@@ -179,6 +201,7 @@ void OdysseyRichTextBox::WndProc(Message% m)
         return;
     }
     RichTextBox::WndProc(m);
+    if(message!=0xF&&message!=0x14&&message!=0x84&&message!=0x317&&message!=0x318&&message!=0xD&&message!=0xE&&message!=0x4DD)OdysseyScrollHost::Notify(this);
     if(message==0x317&&m.WParam!=IntPtr::Zero&&!paintingFrame_&&(m.LParam.ToInt64()&2)!=0)
     {
         OdysseyScrollbarArtwork::PaintEmbedded(this,m.WParam,false);
@@ -202,6 +225,31 @@ void OdysseyRichTextBox::OnHScroll(EventArgs^ e){RichTextBox::OnHScroll(e);Odyss
 void OdysseyListBox::WndProc(Message% m)
 {
     int message=m.Msg;
+    // Native lists otherwise erase their client before each scrolling repaint. Keep
+    // their native item layout/input, but publish all owner-drawn rows in one frame.
+    if(message==0x14&&clientBuffer_!=nullptr&&!printingClient_){m.Result=IntPtr(1);return;}
+    if(message==0xF&&!paintingClient_&&clientBuffer_!=nullptr&&ClientSize.Width>0&&ClientSize.Height>0)
+    {
+        paintingClient_=true;StandardPaint paint={};IntPtr window=Handle;
+        IntPtr dc=StandardNative::BeginPaint(window,paint);BufferedGraphics^ buffer=nullptr;Graphics^ target=nullptr;
+        try
+        {
+            if(dc!=IntPtr::Zero)
+            {
+                target=Graphics::FromHdc(dc);
+                auto maximum=Drawing::Size(ClientSize.Width+1,ClientSize.Height+1);if(clientBuffer_->MaximumBuffer!=maximum)clientBuffer_->MaximumBuffer=maximum;
+                buffer=clientBuffer_->Allocate(target,ClientRectangle);buffer->Graphics->Clear(BackColor);
+                IntPtr memory=buffer->Graphics->GetHdc();
+                try{Message native=Message::Create(window,0x318,memory,IntPtr(4));ListBox::WndProc(native);}
+                finally{buffer->Graphics->ReleaseHdc(memory);}
+                buffer->Render(target);
+            }
+            m.Result=IntPtr::Zero;
+        }
+        finally{delete buffer;delete target;StandardNative::EndPaint(window,paint);paintingClient_=false;}
+        return;
+    }
+    if(message==0x85&&OdysseyScrollHost::Find(this)!=nullptr){OdysseyScrollHost::Notify(this);m.Result=IntPtr::Zero;return;}
     if(message==0x85&&!paintingFrame_&&IsHandleCreated)
     {
         paintingFrame_=true;OdysseyNonClientSurface^ surface=nullptr;
@@ -217,7 +265,9 @@ void OdysseyListBox::WndProc(Message% m)
         finally{delete surface;paintingFrame_=false;}
         return;
     }
-    ListBox::WndProc(m);
+    bool printing=printingClient_;if(message==0x317||message==0x318)printingClient_=true;
+    try{ListBox::WndProc(m);}finally{printingClient_=printing;}
+    if(message==0x114||message==0x115||message==0x20A||message==0x20E||message==0x5||message==0x100||(message>=0x180&&message<=0x1B3))OdysseyScrollHost::Notify(this);
     if(message==0x317&&m.WParam!=IntPtr::Zero&&!paintingFrame_&&(m.LParam.ToInt64()&2)!=0)
     {
         OdysseyScrollbarArtwork::PaintEmbedded(this,m.WParam,false);

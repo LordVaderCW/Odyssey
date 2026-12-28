@@ -28,7 +28,7 @@ namespace OdysseyLipSync { namespace Forms {
             grid_->Columns->Add(column);
         }
         grid_->DataSource = gcnew System::ComponentModel::BindingList<DialogueAudioMatch^>(report_->Matches);
-        Controls->Add(grid_); Controls->Add(summary); Controls->Add(buttons);
+        Controls->Add(OdysseyLipSync::UI::OdysseyScrollHost::Wrap(grid_)); Controls->Add(summary); Controls->Add(buttons);
     }
     void AudioMatchForm::SeekSelected(Object^, EventArgs^)
     {

@@ -1,6 +1,8 @@
 #include "OdysseyFields.h"
 #include "OdysseyUI.h"
 #include "OdysseyArtworkRenderer.h"
+#include "OdysseyScrollbars.h"
+#include "OdysseyStandard.h"
 using namespace System::Runtime::InteropServices;
 namespace OdysseyLipSync { namespace UI {
 static String^ FieldState(bool enabled,bool selected){return !enabled?"_Disabled":selected?"_Selected":"_Enabled";}
@@ -72,6 +74,7 @@ void OdysseyFieldArtwork::MenuSurface(Graphics^ g,Rectangle bounds,bool enabled)
 ref class FieldNative abstract sealed
 {
 public:
+    [DllImport("user32.dll")] static bool ShowWindow(IntPtr window,int command);
     [DllImport("user32.dll")] static bool GetComboBoxInfo(IntPtr window,ComboGeometry% info);
     [DllImport("user32.dll",EntryPoint="SendMessageW")] static IntPtr SendMessage(IntPtr window,int message,IntPtr parameter,IntPtr data);
     [DllImport("gdi32.dll")] static int SaveDC(IntPtr dc);
@@ -83,6 +86,12 @@ public:
     [DllImport("gdi32.dll")] static int SetBkColor(IntPtr dc,int color);
     [DllImport("gdi32.dll")] static int SetTextColor(IntPtr dc,int color);
 };
+ref class OdysseyComboPopup sealed : ToolStripDropDown
+{
+protected:
+    virtual void OnPaintBackground(PaintEventArgs^ e) override
+    {e->Graphics->Clear(OdysseyThemeManager::Palette->Panel);OdysseyFieldArtwork::MenuSurface(e->Graphics,ClientRectangle,Enabled);}
+};
 OdysseyComboBox::OdysseyComboBox()
 {
     SetStyle(ControlStyles::UserPaint|ControlStyles::AllPaintingInWmPaint|ControlStyles::OptimizedDoubleBuffer|ControlStyles::ResizeRedraw,true);
@@ -90,6 +99,97 @@ OdysseyComboBox::OdysseyComboBox()
     automaticItemHeight_=Math::Max(16,Font->Height+2);ItemHeight=automaticItemHeight_;
     OdysseyFieldArtwork::ApplyColors(this);
 }
+OdysseyComboBox::~OdysseyComboBox(){if(popup_!=nullptr){popup_->Close();delete popup_;popup_=nullptr;}else if(popupHost_!=nullptr){delete popupHost_;popupHost_=nullptr;}}
+OdysseyScrollHost^ OdysseyComboBox::PopupScrollHost::get(){return popupList_==nullptr?nullptr:OdysseyScrollHost::Find(popupList_);}
+void OdysseyComboBox::PreparePopupList()
+{
+    if(popupList_==nullptr)
+    {
+        auto list=gcnew OdysseyListBox();list->BorderStyle=System::Windows::Forms::BorderStyle::None;list->IntegralHeight=false;
+        list->DrawMode=System::Windows::Forms::DrawMode::OwnerDrawFixed;list->Dock=DockStyle::Fill;
+        popupList_=list;popupHost_=OdysseyScrollHost::Wrap(list);
+        list->SelectedIndexChanged+=gcnew EventHandler(this,&OdysseyComboBox::PopupSelected);
+        list->MouseUp+=gcnew MouseEventHandler(this,&OdysseyComboBox::PopupClicked);
+        list->KeyDown+=gcnew KeyEventHandler(this,&OdysseyComboBox::PopupKey);
+        list->DrawItem+=gcnew DrawItemEventHandler(this,&OdysseyComboBox::PopupDraw);
+    }
+    updatingPopup_=true;
+    try
+    {
+        popupList_->Font=Font;popupList_->ItemHeight=ItemHeight;popupList_->BackColor=BackColor;popupList_->ForeColor=ForeColor;popupList_->RightToLeft=RightToLeft;
+        popupList_->BeginUpdate();
+        try{popupList_->Items->Clear();for each(Object^ item in Items)popupList_->Items->Add(GetItemText(item));popupList_->SelectedIndex=SelectedIndex;}
+        finally{popupList_->EndUpdate();}
+    }
+    finally{updatingPopup_=false;}
+}
+void OdysseyComboBox::OpenPopup()
+{
+    if(opening_||Disposing||IsDisposed||!Enabled||DropDownStyle==ComboBoxStyle::Simple||(popup_!=nullptr&&popup_->Visible))return;
+    opening_=true;
+    try
+    {
+        OnDropDown(EventArgs::Empty);popupOriginalIndex_=SelectedIndex;PreparePopupList();
+        if(popup_==nullptr)
+        {
+            popup_=gcnew OdysseyComboPopup();popup_->AutoClose=true;popup_->Padding=System::Windows::Forms::Padding(3);popup_->Margin=System::Windows::Forms::Padding(0);
+            popup_->Closed+=gcnew ToolStripDropDownClosedEventHandler(this,&OdysseyComboBox::PopupClosed);
+            popupHost_->Dock=DockStyle::None;auto item=gcnew ToolStripControlHost(popupHost_);item->Margin=System::Windows::Forms::Padding(0);item->Padding=System::Windows::Forms::Padding(0);item->AutoSize=false;popup_->Items->Add(item);
+        }
+        int rows=Math::Max(1,Math::Min(MaxDropDownItems,Items->Count));
+        int height=IntegralHeight?rows*ItemHeight:Math::Min(DropDownHeight,Math::Max(ItemHeight,Items->Count*ItemHeight));
+        int width=Math::Max(Width,DropDownWidth);
+        auto screen=Screen::FromControl(this)->WorkingArea;auto point=PointToScreen(Point(0,Height));
+        height=Math::Min(height,Math::Max(ItemHeight,Math::Max(point.Y-screen.Top,screen.Bottom-point.Y)-6));
+        auto size=Drawing::Size(Math::Max(1,width-6),Math::Max(1,height));popupHost_->Size=size;popup_->Items[0]->Size=size;
+        popup_->RightToLeft=RightToLeft;popup_->Show(this,Point(RightToLeft==System::Windows::Forms::RightToLeft::Yes?Width-width:0,Height));
+        PopupScrollHost->SyncFromContent();popupList_->Focus();Invalidate();
+    }
+    finally{opening_=false;}
+}
+void OdysseyComboBox::ClosePopup(bool commit,bool restore)
+{
+    if(popup_==nullptr||!popup_->Visible)return;
+    if(restore&&popupOriginalIndex_>=-1&&popupOriginalIndex_<Items->Count)SelectedIndex=popupOriginalIndex_;
+    if(commit)OnSelectionChangeCommitted(EventArgs::Empty);
+    // The parameterless overload also exits WinForms menu mode when the final
+    // standalone popup closes. Close(reason) leaves its cached owner active.
+    popup_->Close();if(!Disposing&&!IsDisposed&&IsHandleCreated)Focus();
+}
+void OdysseyComboBox::PopupClosed(Object^,ToolStripDropDownClosedEventArgs^){OnDropDownClosed(EventArgs::Empty);Invalidate();}
+void OdysseyComboBox::PopupSelected(Object^,EventArgs^)
+{if(!updatingPopup_&&popupList_!=nullptr&&popupList_->SelectedIndex>=-1&&popupList_->SelectedIndex<Items->Count)SelectedIndex=popupList_->SelectedIndex;}
+void OdysseyComboBox::PopupClicked(Object^,MouseEventArgs^ e)
+{if(e->Button==System::Windows::Forms::MouseButtons::Left&&popupList_->IndexFromPoint(e->Location)>=0){if(DropDownStyle==ComboBoxStyle::Simple)OnSelectionChangeCommitted(EventArgs::Empty);else ClosePopup(true,false);}}
+void OdysseyComboBox::PopupKey(Object^,KeyEventArgs^ e)
+{
+    if(e->KeyCode==Keys::Enter){e->Handled=true;e->SuppressKeyPress=true;ClosePopup(true,false);}
+    else if(e->KeyCode==Keys::Escape){e->Handled=true;e->SuppressKeyPress=true;ClosePopup(false,true);}
+    else if(e->KeyCode==Keys::F4||(e->Alt&&(e->KeyCode==Keys::Up||e->KeyCode==Keys::Down))){e->Handled=true;e->SuppressKeyPress=true;ClosePopup(true,false);}
+    else if(e->KeyCode==Keys::Tab){ClosePopup(true,false);}
+}
+void OdysseyComboBox::PopupDraw(Object^,DrawItemEventArgs^ e){OnDrawItem(e);}
+bool OdysseyComboBox::ProcessCmdKey(Message% message,Keys keys)
+{
+    if(keys==Keys::F4||keys==(Keys::Alt|Keys::Down)||keys==(Keys::Alt|Keys::Up))
+    {if(popup_!=nullptr&&popup_->Visible)ClosePopup(true,false);else OpenPopup();return true;}
+    return ComboBox::ProcessCmdKey(message,keys);
+}
+void OdysseyComboBox::LayoutSimple()
+{
+    if(simpleLayout_||DropDownStyle!=ComboBoxStyle::Simple||!IsHandleCreated)return;
+    simpleLayout_=true;
+    try
+    {
+        ComboGeometry info;info.Size=Marshal::SizeOf(ComboGeometry::typeid);
+        if(FieldNative::GetComboBoxInfo(Handle,info)&&info.List!=IntPtr::Zero)FieldNative::ShowWindow(info.List,0);
+        PreparePopupList();if(popupHost_->Parent!=this)Controls->Add(popupHost_);
+        int top=Math::Max(Font->Height+6,info.Item.Bottom+2);popupHost_->Dock=DockStyle::None;popupHost_->Bounds=Rectangle(0,top,Width,Math::Max(0,Height-top));
+        popupHost_->BringToFront();PopupScrollHost->SyncFromContent();
+    }
+    finally{simpleLayout_=false;}
+}
+void OdysseyComboBox::OnLayout(LayoutEventArgs^ e){ComboBox::OnLayout(e);LayoutSimple();}
 Rectangle OdysseyComboBox::ButtonBounds::get()
 {
     ComboGeometry info;info.Size=Marshal::SizeOf(ComboGeometry::typeid);
@@ -99,6 +199,18 @@ Rectangle OdysseyComboBox::ButtonBounds::get()
 }
 void OdysseyComboBox::WndProc(Message% m)
 {
+    if(m.Msg==0x14F){if(m.WParam!=IntPtr::Zero)OpenPopup();else ClosePopup(false,false);m.Result=IntPtr(1);return;}
+    if(m.Msg==0x157){m.Result=IntPtr(popup_!=nullptr&&popup_->Visible?1:0);return;}
+    if(m.Msg==0x201&&Enabled&&DropDownStyle!=ComboBoxStyle::Simple)
+    {
+        Point point((short)(m.LParam.ToInt64()&0xffff),(short)((m.LParam.ToInt64()>>16)&0xffff));
+        if(DropDownStyle==ComboBoxStyle::DropDownList||ButtonBounds.Contains(point))
+        {Focus();popupMouse_=true;if(popup_!=nullptr&&popup_->Visible)ClosePopup(false,false);else OpenPopup();m.Result=IntPtr::Zero;return;}
+    }
+    if(m.Msg==0x202&&popupMouse_){popupMouse_=false;m.Result=IntPtr::Zero;return;}
+    if((m.Msg==0x100||m.Msg==0x104)&&((Keys)m.WParam.ToInt32()==Keys::F4||((Control::ModifierKeys&Keys::Alt)==Keys::Alt&&((Keys)m.WParam.ToInt32()==Keys::Up||(Keys)m.WParam.ToInt32()==Keys::Down))))
+    {if(popup_!=nullptr&&popup_->Visible)ClosePopup(true,false);else OpenPopup();m.Result=IntPtr::Zero;return;}
+
     if((m.Msg==0x133||m.Msg==0x138)&&m.WParam!=IntPtr::Zero)
     {
         // UserPaint bypasses the base combo's native editor color response.
@@ -133,6 +245,8 @@ void OdysseyComboBox::WndProc(Message% m)
 }
 void OdysseyComboBox::OnHandleDestroyed(EventArgs^ e)
 {
+    // Teardown must release menu mode without focusing or recreating this HWND.
+    if(popup_!=nullptr)popup_->Close();
     ComboBox::OnHandleDestroyed(e);
     if(editBackgroundBrush_!=IntPtr::Zero){FieldNative::DeleteObject(editBackgroundBrush_);editBackgroundBrush_=IntPtr::Zero;}
 }
@@ -183,9 +297,9 @@ void OdysseyComboBox::OnFontChanged(EventArgs^ e)
 }
 void OdysseyComboBox::OnDropDownStyleChanged(EventArgs^ e)
 {
-    // A Simple combo retains its native embedded list; the drop-down variants own their outer surface.
-    SetStyle(ControlStyles::UserPaint|ControlStyles::AllPaintingInWmPaint|ControlStyles::OptimizedDoubleBuffer,DropDownStyle!=ComboBoxStyle::Simple);
-    ComboBox::OnDropDownStyleChanged(e);Invalidate();
+    ClosePopup(false,false);
+    SetStyle(ControlStyles::UserPaint|ControlStyles::AllPaintingInWmPaint|ControlStyles::OptimizedDoubleBuffer,true);
+    ComboBox::OnDropDownStyleChanged(e);LayoutSimple();Invalidate();
 }
 void OdysseyComboBox::OnDropDown(EventArgs^ e){ComboBox::OnDropDown(e);Invalidate();}
 void OdysseyComboBox::OnDropDownClosed(EventArgs^ e){ComboBox::OnDropDownClosed(e);Invalidate();}

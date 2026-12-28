@@ -45,7 +45,7 @@ namespace OdysseyLipSync { namespace Forms {
             grid_->Columns->Add(column);
         }
         grid_->CellDoubleClick += gcnew DataGridViewCellEventHandler(this,&RecordingPreviewForm::SeekRow);
-        top->Panel1->Controls->Add(grid_);
+        top->Panel1->Controls->Add(OdysseyLipSync::UI::OdysseyScrollHost::Wrap(grid_));
         top->Panel2->Controls->Add(gcnew OdysseyLipSync::Controls::FacialPreviewControl(session_));
         detail_ = gcnew Label(); detail_->Dock = DockStyle::Bottom; detail_->Height = 35; top->Panel2->Controls->Add(detail_);
         auto tabs = gcnew OdysseyLipSync::UI::OdysseyTabControl(); tabs->Dock = DockStyle::Fill;

@@ -66,6 +66,7 @@ namespace OdysseyLipSync { namespace Application {
         DocumentSession();
         PreviewSample^ CapturePreview();
         void InvalidatePreview(){previewCache_=nullptr;}
+        void NotifyPreviewChanged(){previewCache_=nullptr;PreviewChanged(this,EventArgs::Empty);}
         property int PreviewFramesPerSecond;
         ~DocumentSession();
         property DialogueProject^ Project { DialogueProject^ get() { return project_; } }

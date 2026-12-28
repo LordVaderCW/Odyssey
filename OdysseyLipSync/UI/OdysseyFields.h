@@ -12,14 +12,20 @@ public:
     static void MenuItem(Graphics^ graphics,System::Drawing::Rectangle bounds,bool enabled,bool selected);
     static void MenuSurface(Graphics^ graphics,System::Drawing::Rectangle bounds,bool enabled);
 };
-/// <summary>A native combo box with an owned, buffered component surface.</summary>
+/// <summary>An editable combo with an owned component surface and custom scrollable popup.</summary>
+ref class OdysseyScrollHost;
 public ref class OdysseyComboBox : ComboBox
 {
 public:
     OdysseyComboBox();
+    ~OdysseyComboBox();
+    property ListBox^ PopupList {ListBox^ get(){return popupList_;}}
+    property OdysseyScrollHost^ PopupScrollHost {OdysseyScrollHost^ get();}
     property System::Drawing::Rectangle ButtonBounds { System::Drawing::Rectangle get(); }
 protected:
     virtual void WndProc(Message% message) override;
+    virtual bool ProcessCmdKey(Message% message,Keys keys) override;
+    virtual void OnLayout(LayoutEventArgs^ e) override;
     virtual void OnHandleDestroyed(EventArgs^ e) override;
     virtual void OnPaint(PaintEventArgs^ e) override;
     virtual void OnDrawItem(DrawItemEventArgs^ e) override;
@@ -32,6 +38,14 @@ protected:
     virtual void OnMouseEnter(EventArgs^ e) override;
     virtual void OnMouseLeave(EventArgs^ e) override;
 private:
+    ToolStripDropDown^ popup_;ListBox^ popupList_;Control^ popupHost_;
+    bool opening_,popupMouse_,updatingPopup_,simpleLayout_;int popupOriginalIndex_;
+    void OpenPopup();void ClosePopup(bool commit,bool restore);void PreparePopupList();void LayoutSimple();
+    void PopupClosed(Object^ sender,ToolStripDropDownClosedEventArgs^ e);
+    void PopupSelected(Object^ sender,EventArgs^ e);
+    void PopupClicked(Object^ sender,MouseEventArgs^ e);
+    void PopupKey(Object^ sender,KeyEventArgs^ e);
+    void PopupDraw(Object^ sender,DrawItemEventArgs^ e);
     int automaticItemHeight_;
     bool printingEdit_;
     IntPtr editBackgroundBrush_;

@@ -12,8 +12,9 @@ namespace OdysseyLipSync { namespace Controls {
         mesh_=gcnew MetaHumanModel();mesh_->DetailLevel=3;requestedDna_=UI::OdysseyControlSettings::Current->PreviewDnaPath;
         UI::OdysseyControlSettings::Changed+=gcnew EventHandler(this,&FacialPreviewControl::PreviewPreferences);
         controls_=gcnew Dictionary<String^,double>();worker_=gcnew BackgroundWorker();worker_->DoWork+=gcnew DoWorkEventHandler(this,&FacialPreviewControl::Sample);worker_->RunWorkerCompleted+=gcnew RunWorkerCompletedEventHandler(this,&FacialPreviewControl::Sampled);session_=session; Dock=DockStyle::Fill; BackColor=UI::OdysseyThemeManager::Palette->Viewport; ShowBoneMap=false;ShowMesh=false;ShowEyelashes=false;ShowTopology=true;ShowOverlays=true;camera_=gcnew SchematicCamera();camera_->PreviewPose();TabStop=true;
+        renderStatus_=gcnew Label();renderStatus_->AutoSize=false;renderStatus_->Dock=DockStyle::Top;renderStatus_->Height=24;renderStatus_->BackColor=UI::OdysseyThemeManager::Palette->Viewport;renderStatus_->ForeColor=UI::OdysseyThemeManager::Palette->ViewportText;renderStatus_->TextAlign=ContentAlignment::MiddleLeft;renderStatus_->Padding=System::Windows::Forms::Padding(4,0,4,0);renderStatus_->Visible=false;Controls->Add(renderStatus_);
         screenBones_=gcnew Dictionary<String^,PointF>();
-        SetStyle(ControlStyles::AllPaintingInWmPaint|ControlStyles::UserPaint|ControlStyles::OptimizedDoubleBuffer|ControlStyles::ResizeRedraw,true);
+        SetStyle(ControlStyles::AllPaintingInWmPaint|ControlStyles::UserPaint|ControlStyles::ResizeRedraw,true);
         session_->Changed+=gcnew EventHandler(this,&FacialPreviewControl::RefreshView); session_->PositionChanged+=gcnew EventHandler(this,&FacialPreviewControl::RefreshView);session_->PreviewChanged+=gcnew EventHandler(this,&FacialPreviewControl::RefreshView);
     }
     FacialPreviewControl::~FacialPreviewControl()
@@ -25,6 +26,16 @@ namespace OdysseyLipSync { namespace Controls {
     void FacialPreviewControl::Sampled(Object^,RunWorkerCompletedEventArgs^ e){if(!disposed_&&IsHandleCreated&&InvokeRequired){BeginInvoke(gcnew RunWorkerCompletedEventHandler(this,&FacialPreviewControl::Sampled),gcnew array<Object^>{nullptr,e});return;}if(disposed_){delete worker_;delete mesh_;return;}if(e->Error==nullptr){auto result=safe_cast<array<Object^>^>(e->Result);if(result[0]==session_->CapturePreview()->Animation)controls_=safe_cast<Dictionary<String^,double>^>(result[1]);}DetailLevelsChanged(this,EventArgs::Empty);if(!Visible||session_->VisualUpdatesSuspended){pending_=nullptr;return;}if(pending_!=nullptr){auto next=pending_;pending_=nullptr;OdysseyLipSync::UI::OdysseyUiDispatcher::StartWorker(worker_,next);}Invalidate();}
     void FacialPreviewControl::OnVisibleChanged(EventArgs^ e)
     {Control::OnVisibleChanged(e);if(session_!=nullptr&&worker_!=nullptr)RefreshView(this,e);}
+    void FacialPreviewControl::OnEnabledChanged(EventArgs^ e)
+    {
+        // WinForms synchronously repaints UserPaint controls while changing Enabled.
+        // Retain the current frame during that transition and queue normal rendering;
+        // locking editors for a background load must not initialize a GPU viewport.
+        bool previous=changingEnabled_;changingEnabled_=true;
+        try{Control::OnEnabledChanged(e);}
+        finally{changingEnabled_=previous;}
+        Invalidate();
+    }
     void FacialPreviewControl::SetFeedback(Unreal::FaceFeedback^ frame)
     {
         // Expiration also needs one repaint so a disconnected stream returns to
@@ -53,12 +64,25 @@ namespace OdysseyLipSync { namespace Controls {
     {return camera_->Project(SchematicGeometry::Transform(p,c,weight),Width,Height);}
     void FacialPreviewControl::Wire(Graphics^ g,Pen^ pen,SchematicPoint a,SchematicPoint b,Dictionary<String^,double>^ c,double weight)
     {auto p=Project(a,c,weight),q=Project(b,c,weight);double dx=p.X-q.X,dy=p.Y-q.Y;if(dx*dx+dy*dy>.01)g->DrawLine(pen,p,q);}
+    void FacialPreviewControl::WndProc(Message% m)
+    {
+        bool old=printing_,enabledChange=changingEnabled_,enableMessage=m.Msg==0xA;
+        if(m.Msg==0x317||m.Msg==0x318)printing_=true;
+        if(enableMessage)changingEnabled_=true;
+        try{Control::WndProc(m);}
+        finally{printing_=old;changingEnabled_=enabledChange;}
+        if(enableMessage)Invalidate();
+    }
+    void FacialPreviewControl::OnPaintBackground(PaintEventArgs^ e)
+    {if(!DeferringEnabledPaint()&&(UseSchematic||!mesh_->Ready))Control::OnPaintBackground(e);}
     void FacialPreviewControl::OnPaint(PaintEventArgs^ e)
     {
-        Control::OnPaint(e);if(Width<=0||Height<=0)return;
+        Control::OnPaint(e);if(DeferringEnabledPaint()||Width<=0||Height<=0)return;
         if(!UseSchematic)
         {
             bool current=mesh_->DnaPath==(String::IsNullOrWhiteSpace(requestedDna_)?MetaHumanModel::DefaultPath():requestedDna_);
+            renderStatus_->Visible=ShowOverlays&&current&&mesh_->Ready;renderStatus_->Text=mesh_->Status;
+            if(!printing_&&current&&mesh_->Ready&&mesh_->Present(Handle,Width,Height,camera_,ShowMesh,ShowTopology,ShowBoneMap,ShowEyelashes))return;
             String^ key=String::Join("|",gcnew array<Object^>{Width,Height,mesh_->Revision,camera_->Yaw,camera_->Pitch,camera_->PanX,camera_->PanY,camera_->FieldOfView,camera_->Zoom,ShowMesh,ShowTopology,ShowBoneMap,ShowEyelashes});
             if(current&&key!=frameKey_){auto next=mesh_->Capture(Width,Height,camera_,ShowMesh,ShowTopology,ShowBoneMap,ShowEyelashes);if(next!=nullptr){delete background_;background_=next;frameKey_=key;}}
             if(current&&mesh_->Ready&&background_!=nullptr&&background_->Size==ClientSize)e->Graphics->DrawImageUnscaled(background_,0,0);else e->Graphics->Clear(UI::OdysseyThemeManager::Palette->Viewport);
@@ -66,6 +90,7 @@ namespace OdysseyLipSync { namespace Controls {
             if(ShowOverlays||!mesh_->Ready||!current)TextRenderer::DrawText(e->Graphics,current?mesh_->Status:"Loading local MetaHuman DNA...",Font,Rectangle(4,3,Math::Max(1,Width-8),!mesh_->Ready?Height-8:38),color,TextFormatFlags::WordBreak|TextFormatFlags::EndEllipsis);
             return;
         }
+        renderStatus_->Visible=false;
         bool returned=feedback_!=nullptr&&(DateTime::UtcNow-feedback_->Received).TotalSeconds<1;
         auto c=returned?feedback_->Curves:controls_;if(c==nullptr)c=gcnew Dictionary<String^,double>();
         String^ key=String::Join("|",gcnew array<Object^>{Width,Height,UI::OdysseyThemeManager::Revision,Font,camera_->Yaw,camera_->Pitch,camera_->PanX,camera_->PanY,camera_->FieldOfView,camera_->Zoom,ShowTopology,ShowBoneMap,ShowOverlays,returned,session_->LayerPreview!=nullptr});

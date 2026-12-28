@@ -54,7 +54,7 @@ namespace OdysseyLipSync { namespace Controls {
         void Cancel();
         void OpenProduction(String^ path);
         void InstallProject(Application::PreparedProject^ project);
-        void SetProjectLoading(bool loading){projectLoading_=loading;dock_->Enabled=!loading;}
+        void SetProjectLoading(bool loading);
         void FollowSession();
         void Verify(String^ directory);
         /// <summary>Exercises the actual asynchronous import-to-preview UI path with explicit test inputs.</summary>
@@ -70,6 +70,7 @@ namespace OdysseyLipSync { namespace Controls {
     private:
         Application::DocumentSession^ session_;
         UI::OdysseyDockManager^ dock_;
+        List<UI::OdysseyDockPanel^>^ projectLoadingPanels_;
         UI::OdysseyTreeView^ assets_;
         Dictionary<String^,int>^ assetKinds_;
         UI::OdysseyPipeline^ pipeline_;

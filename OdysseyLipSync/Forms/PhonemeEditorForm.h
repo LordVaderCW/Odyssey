@@ -1,5 +1,6 @@
 #pragma once
 #include "../Application/DocumentSession.h"
+#include "../UI/OdysseyUI.h"
 using namespace System::Windows::Forms;
 namespace OdysseyLipSync { namespace Forms {
     /// <summary>Independent manual phoneme editor; validates timing corrections transactionally.</summary>
@@ -11,11 +12,12 @@ namespace OdysseyLipSync { namespace Forms {
     private:
         Application::DocumentSession^ session_;
         ListBox^ phones_;
-        PropertyGrid^ properties_;
+        OdysseyLipSync::UI::OdysseyPropertyInspector^ properties_;
         String^ before_;
         bool refreshing_;
         void RefreshDocument(Object^ sender, EventArgs^ e);
         void SelectPhone(Object^ sender, EventArgs^ e);
-        void EditPhone(Object^ sender, PropertyValueChangedEventArgs^ e);
+        void CaptureBaseline(Object^ sender,EventArgs^ e);
+        void EditPhone(Object^ sender, EventArgs^ e);
     };
 }}

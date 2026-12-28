@@ -27,12 +27,12 @@ namespace OdysseyLipSync { namespace Forms {
         grid_->Columns[1]->Width=125; grid_->Columns[2]->Width=125;
         for each(String^ stem in MetaHumanFaceMap::ControlStems) grid_->Rows->Add(gcnew array<Object^>{stem,0.0,0.0});
         grid_->CellValueChanged+=gcnew DataGridViewCellEventHandler(this,&UpperFaceEditorForm::PoseChanged); grid_->DataError+=gcnew DataGridViewDataErrorEventHandler(this,&UpperFaceEditorForm::InvalidCell);
-        controls->Controls->Add(grid_);
+        controls->Controls->Add(OdysseyLipSync::UI::OdysseyScrollHost::Wrap(grid_));
         auto map=gcnew OdysseyLipSync::UI::OdysseyGridView(); map->Dock=DockStyle::Fill; map->ReadOnly=true; map->AllowUserToAddRows=false; map->RowHeadersVisible=false;
         map->Columns->Add("Joint","MetaHuman joint"); map->Columns->Add("Role","Region"); map->Columns->Add("Controls","Related FDS controls (DNA determines deformation)");
         map->Columns[0]->Width=200; map->Columns[1]->Width=100; map->Columns[2]->Width=450;
         for each(auto bone in MetaHumanFaceMap::CreateProfile()->Bones) map->Rows->Add(gcnew array<Object^>{bone->Name,bone->Region,String::Join(", ",bone->Controls)});
-        bones->Controls->Add(map); split->Panel2->Controls->Add(tabs);
+        bones->Controls->Add(OdysseyLipSync::UI::OdysseyScrollHost::Wrap(map)); split->Panel2->Controls->Add(tabs);
         auto top=gcnew OdysseyLipSync::UI::OdysseyFlowLayoutPanel(); top->Dock=DockStyle::Top; top->Height=42;
         emotion_=gcnew OdysseyLipSync::UI::OdysseyComboBox(); emotion_->DropDownStyle=ComboBoxStyle::DropDownList; emotion_->DataSource=Enum::GetNames(FacialEmotion::typeid); emotion_->Width=150;
         intensity_=Number(.8,1,2); Labelled(top,"Preset",emotion_); Labelled(top,"Intensity",intensity_);

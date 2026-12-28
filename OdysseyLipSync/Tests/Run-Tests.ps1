@@ -29,7 +29,7 @@ if($LASTEXITCODE -ne 0){throw 'Application build failed.'}
 New-Item -ItemType Directory -Force -Path $evidence | Out-Null
 $compiler=Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 $test=Join-Path $evidence 'OdysseyLipSync.RegressionTests.exe'
-& $compiler /nologo /langversion:4 "/platform:$Platform" "/out:$test" "/reference:${env:ProgramFiles(x86)}/Reference Assemblies/Microsoft/Framework/.NETFramework/v4.0/WindowsBase.dll" "/reference:$output/Odyssey.dll" "/reference:$output/OdysseyLipSync.exe" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll (Join-Path $PSScriptRoot 'DialogueRegressionTests.cs') (Join-Path $PSScriptRoot 'CustomControlInputTests.cs') (Join-Path $PSScriptRoot 'ArtworkRendererTests.cs')
+& $compiler /nologo /langversion:4 "/platform:$Platform" "/out:$test" "/reference:${env:ProgramFiles(x86)}/Reference Assemblies/Microsoft/Framework/.NETFramework/v4.0/WindowsBase.dll" "/reference:$output/Odyssey.dll" "/reference:$output/OdysseyLipSync.exe" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll (Join-Path $PSScriptRoot 'DialogueRegressionTests.cs') (Join-Path $PSScriptRoot 'CustomControlInputTests.cs') (Join-Path $PSScriptRoot 'CustomComboInputTests.cs') (Join-Path $PSScriptRoot 'PreviewInteractionTests.cs') (Join-Path $PSScriptRoot 'ArtworkRendererTests.cs')
 if($LASTEXITCODE -ne 0){throw 'Test compilation failed.'}
 # A mixed native/managed EXE must host its own interoperability tests.
 $report=Join-Path $evidence 'sdk-tests.log'
@@ -45,6 +45,11 @@ $nativeTest=Join-Path $evidence 'MetaHumanNativeTests.exe'
 if($LASTEXITCODE -ne 0){throw 'Native mesh test compilation failed.'}
 & $nativeTest (Join-Path $output 'OdysseyMetaHuman.dll') (Join-Path $output 'Resources/MetaHuman/face.dna') $evidence | Tee-Object -FilePath (Join-Path $evidence 'metahuman-native.log')
 if($LASTEXITCODE -ne 0){throw 'Standalone MetaHuman regressions failed.'}
+$gpuTest=Join-Path $evidence 'MetaHumanGpuTests.exe'
+& $compiler /nologo "/platform:$Platform" "/out:$gpuTest" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll (Join-Path $PSScriptRoot 'MetaHumanGpuTests.cs')
+if($LASTEXITCODE -ne 0){throw 'Hardware viewport test compilation failed.'}
+& $gpuTest (Join-Path $output 'OdysseyMetaHuman.dll') (Join-Path $output 'Resources/MetaHuman/face.dna') $evidence | Tee-Object -FilePath (Join-Path $evidence 'metahuman-gpu.log')
+if($LASTEXITCODE -ne 0){throw 'Hardware viewport regressions failed.'}
 foreach($mode in @('--interop-test','--verify-layout')){
     $report=Join-Path $evidence ($mode.Substring(2)+'.txt')
     if(Test-Path -LiteralPath $report){Remove-Item -LiteralPath $report}

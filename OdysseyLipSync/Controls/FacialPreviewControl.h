@@ -23,19 +23,29 @@ namespace OdysseyLipSync { namespace Controls {
         property bool ShowTopology;
         property bool ShowOverlays;
         property bool UseSchematic;
+        property bool HardwareRendering {bool get(){return mesh_->HardwareRendering;}}
+        property String^ RendererStatus {String^ get(){return mesh_->RendererStatus;}}
+        property long long PresentedFrames {long long get(){return mesh_->PresentedFrames;}}
         void SetFeedback(Unreal::FaceFeedback^ frame);
         void ResetCamera(){if(UseSchematic)camera_->Reset();else camera_->PreviewPose();Invalidate();}
 
     protected:
         virtual void OnPaint(PaintEventArgs^ e) override;
+        virtual void OnPaintBackground(PaintEventArgs^ e) override;
+        virtual void WndProc(Message% m) override;
         virtual void OnVisibleChanged(EventArgs^ e) override;
+        virtual void OnEnabledChanged(EventArgs^ e) override;
         virtual void OnMouseDown(MouseEventArgs^ e) override;
         virtual void OnMouseUp(MouseEventArgs^ e) override;
         virtual void OnMouseCaptureChanged(EventArgs^ e) override;
         virtual void OnMouseMove(MouseEventArgs^ e) override;
         virtual void OnMouseWheel(MouseEventArgs^ e) override;
     private:
-        Rendering::MetaHumanModel^ mesh_;String^ requestedDna_;
+        [System::Runtime::InteropServices::DllImport("user32.dll",EntryPoint="IsWindowEnabled")]
+        static int WindowEnabled(IntPtr window);
+        // An ancestor can repaint before forwarding the state change to this HWND.
+        bool DeferringEnabledPaint(){return changingEnabled_||(!printing_&&IsHandleCreated&&Enabled!=(WindowEnabled(Handle)!=0));}
+        Rendering::MetaHumanModel^ mesh_;String^ requestedDna_;Label^ renderStatus_;bool printing_,changingEnabled_;
         void PreviewPreferences(Object^,EventArgs^);
         Application::DocumentSession^ session_;
         Rendering::SchematicCamera^ camera_;Point dragPoint_;int dragMode_;bool disposed_;

@@ -74,6 +74,7 @@ ref class OdysseyThemeManager abstract sealed
     static void SetPreset(String^ name);
     static void LoadSettings();
     static void SavePreset(String^ name);
+    static void SetAutoKeyCaption(Form^ form,bool active);
 
   private:
     static OdysseyPalette ^ palette_;
@@ -81,6 +82,7 @@ ref class OdysseyThemeManager abstract sealed
     static Drawing::Font ^ toolbarFont_;
     static String^ preset_="Light";
     static int revision_;
+    static System::Runtime::CompilerServices::ConditionalWeakTable<Form^,Object^>^ autoKeyCaptions_=gcnew System::Runtime::CompilerServices::ConditionalWeakTable<Form^,Object^>();
     static void ApplyWindowColors(Object^ sender, EventArgs^ e);
     [System::Runtime::InteropServices::DllImport("dwmapi.dll")]
     static int DwmSetWindowAttribute(IntPtr window, int attribute, int% value, int size);
@@ -124,6 +126,7 @@ ref class OdysseyButton : Button
     property bool Primary;
     property bool PreserveImageColors;
     property bool MediaPlaybackButton;
+    property bool SemanticFace;
 
   protected:
     virtual void OnPaint(PaintEventArgs ^ e) override;
@@ -283,6 +286,7 @@ ref class OdysseyTreeView : TreeView
     bool paintingFrame_;
     bool rowMouseSelection_;
     bool updatingNodes_;
+    bool refreshingCheckImages_;
     [System::Runtime::InteropServices::DllImport("user32.dll",EntryPoint="SendMessageW")]
     static IntPtr TreeMessage(IntPtr window,int message,IntPtr parameter,IntPtr data);
     TreeNode^ hotNode_;
@@ -452,7 +456,7 @@ ref class OdysseyOutputView : UserControl
 
   private:
     bool closing_;
-    bool pendingRows_;
+    bool pendingRows_;int outputPaletteRevision_;
     bool ReadyForRows();
     void RefreshWhenVisible(Object^,EventArgs^);
     RichTextBox^ text_;

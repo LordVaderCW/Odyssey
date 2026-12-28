@@ -31,6 +31,7 @@ internal static class DialogueRegressionTests
         {
             if(args.Length>1&&args[1]=="--artwork-renderer"){assertions+=ArtworkRendererTests.Run(args[0]);Console.WriteLine("PASS: "+assertions+" artwork renderer assertions");return 0;}
             if(args.Length>1&&args[1]=="--custom-input"){assertions+=CustomControlInputTests.Run(args[0]);Console.WriteLine("PASS: "+assertions+" custom component input assertions");return 0;}
+            if(args.Length>1&&args[1]=="--preview-interaction"){assertions+=PreviewInteractionTests.Run(args[0]);Console.WriteLine("PASS: "+assertions+" live preview interaction assertions");return 0;}
             if(args.Length>1&&args[1]=="--custom-components"){CustomComponentOwnership(args[0]);Console.WriteLine("PASS: "+assertions+" custom component assertions");return 0;}
             if(args.Length>1&&args[1]=="--background-open"){BackgroundProjectLoading(args[0]);Console.WriteLine("PASS: "+assertions+" background open assertions");return 0;}
             if(args.Length>1&&args[1]=="--chrome-artwork"){ChromeArtworkPresentation(args[0]);Console.WriteLine("PASS: "+assertions+" chrome artwork assertions");return 0;}
@@ -38,22 +39,26 @@ internal static class DialogueRegressionTests
             if(args.Length>1&&args[1]=="--navigation"){NavigationArtworkPresentation(args[0]);Console.WriteLine("PASS: "+assertions+" navigation assertions");return 0;}
             if(args.Length>1&&args[1]=="--standard"){StandardArtworkPresentation(args[0]);Console.WriteLine("PASS: "+assertions+" standard control assertions");return 0;}
             if(args.Length>1&&args[1]=="--fields"){FieldArtworkPresentation(args[0]);Console.WriteLine("PASS: "+assertions+" field assertions");return 0;}
+            if(args.Length>1&&args[1]=="--fields-chrome"){FieldArtworkPresentation(args[0]);ChromeArtworkPresentation(args[0]);Console.WriteLine("PASS: "+assertions+" field and subsequent menu lifecycle assertions");return 0;}
             if(args.Length>1&&args[1]=="--scrollbars"){ScrollbarArtworkPresentation(args[0]);Console.WriteLine("PASS: "+assertions+" scrollbar assertions");return 0;}
             if(args.Length>1&&args[1]=="--dialogue"){ScreenplayEdits();DetectedDirectionsTab(args[0]);GuidedWorkspace(args[0]);Console.WriteLine("PASS: "+assertions+" dialogue system assertions");return 0;}
             if(args.Length>1&&args[1]=="--metahuman"){MetaHumanPreview(args[0]);Console.WriteLine("PASS: "+assertions+" local MetaHuman assertions");return 0;}
             if(args.Length>1&&args[1]=="--explorer"){SidebarExplorer(args[0]);Console.WriteLine("PASS: "+assertions+" explorer assertions");return 0;}
             if(args.Length>1&&args[1]=="--controls"){Preview3D(args[0]);ControlCustomisations(args[0]);GuidedWorkspace(args[0]);Console.WriteLine("PASS: "+assertions+" control settings and workspace assertions");return 0;}
             if(args.Length>1&&args[1]=="--theme"){ThemePresentation(args[0]);Console.WriteLine("PASS: "+assertions+" theme assertions");return 0;}
-            if(args.Length>1&&args[1]=="--animation-layout"){AnimationCompositeLayout(args[0]);Console.WriteLine("PASS: "+assertions+" animation composite assertions");return 0;}
+            if(args.Length>1&&args[1]=="--animation-layout"){AnimationCompositeLayout(args[0]);DopeTrackAlignment();Console.WriteLine("PASS: "+assertions+" animation composite assertions");return 0;}
+            if(args.Length>1&&args[1]=="--physical-tabs"){PhysicalAnimationTabs();Console.WriteLine("PASS: "+assertions+" physical Animation tab assertions");return 0;}
+            if(args.Length>1&&args[1]=="--animation-plots"){AnimationPlotPresentation(args[0]);Console.WriteLine("PASS: "+assertions+" animation plot assertions");return 0;}
+            if(args.Length>1&&args[1]=="--curve-preview"){LiveCurveDragPreview();Console.WriteLine("PASS: "+assertions+" active curve preview assertions");return 0;}
             if(args.Length>1&&args[1]=="--startup"){StartupPresentation(args[0]);Console.WriteLine("PASS: "+assertions+" startup assertions");return 0;}
             if(args.Length>1&&args[1]=="--window-move"){WindowMoveUpdates();Console.WriteLine("PASS: "+assertions+" window move assertions");return 0;}
             if(args.Length>1&&args[1]=="--relocation"){BuildOutputPaths(args[0]);Console.WriteLine("PASS: "+assertions+" relocation assertions");return 0;}
             if(args.Length>1&&args[1]=="--authoring"){AutoKeyAndDirections(args[0]);Console.WriteLine("PASS: "+assertions+" authoring assertions");return 0;}
             if(args.Length>1&&args[1]=="--directiontiming"){DirectionTiming(args[0]);BasicDirectionAnimation();NamedDirectionControls();Console.WriteLine("PASS: "+assertions+" direction timing assertions");return 0;}
-            assertions+=ArtworkRendererTests.Run(args[0]);assertions+=CustomControlInputTests.Run(args[0]);CustomComponentOwnership(args[0]);ScreenplayEdits();WindowMoveUpdates();NewProjectCreation(args[0]);SpeechEnvelopeControls(args[0]);LinkedExpressionControls();AllPairedExpressionControls();CenteredExpressionControls(args[0]);ImmediateDragFeedback(args[0]);SliderArtworkPresentation(args[0]);SelectionArtworkPresentation(args[0]);ScrollbarArtworkPresentation(args[0]);FieldArtworkPresentation(args[0]);StandardArtworkPresentation(args[0]);NavigationArtworkPresentation(args[0]);LayoutArtworkPresentation(args[0]);ChromeArtworkPresentation(args[0]);LiveSliderTransport();BuildOutputPaths(args[0]);StatusBarUpdates();PluginInstallation(args[0]);
+            assertions+=ArtworkRendererTests.Run(args[0]);assertions+=CustomControlInputTests.Run(args[0]);assertions+=PreviewInteractionTests.Run(args[0]);CustomComponentOwnership(args[0]);ScreenplayEdits();WindowMoveUpdates();NewProjectCreation(args[0]);SpeechEnvelopeControls(args[0]);LinkedExpressionControls();AllPairedExpressionControls();CenteredExpressionControls(args[0]);ImmediateDragFeedback(args[0]);SliderArtworkPresentation(args[0]);SelectionArtworkPresentation(args[0]);ScrollbarArtworkPresentation(args[0]);FieldArtworkPresentation(args[0]);StandardArtworkPresentation(args[0]);NavigationArtworkPresentation(args[0]);LayoutArtworkPresentation(args[0]);ChromeArtworkPresentation(args[0]);LiveSliderTransport();BuildOutputPaths(args[0]);StatusBarUpdates();PluginInstallation(args[0]);
             BackgroundProjectLoading(args[0]);GenerationSettingsResponsiveness(args[0]);FacialSetupLayers(args[0]);FeedbackRecording(args[0]);DesktopFramework(args[0]); GenerationCurveSettings(args[0]); CompactCurveHistory(args[0]); SourceCurveEditing(args[0]); PreviewEditorDiscovery(args[0]); FrameRateDefaults(); SpeechPreparation(); MouthArticulation(); ReadableScreenplay(); LegacyLipAndUnrealCsv(args[0], args[1]); Audio(); Script(); Phonetics(); Animation(); RigsAndExpressions(); Serialization(args[0]);
             AcousticAlignmentAndWorkflow(args[0]); CharacterSelection(args[0]); RecordingRemoval(args[0]); WriterDirections(); DirectionTiming(args[0]); BasicDirectionAnimation(); NamedDirectionControls(); WordImport(args[0]); Mp3Import(args[0], args[1]); WordMatching(); WordTimedEstimates(); UpperFace(); ExternalProvider(args[0], args[1]);
-            MetaHumanPreview(args[0]);Preview3D(args[0]);ThemePresentation(args[0]);AnimationCompositeLayout(args[0]);StartupPresentation(args[0]);ControlCustomisations(args[0]);GuidedWorkspace(args[0]);SidebarExplorer(args[0]);DetectedDirectionsTab(args[0]);
+            MetaHumanPreview(args[0]);Preview3D(args[0]);ThemePresentation(args[0]);AnimationCompositeLayout(args[0]);DopeTrackAlignment();AnimationPlotPresentation(args[0]);LiveCurveDragPreview();StartupPresentation(args[0]);ControlCustomisations(args[0]);GuidedWorkspace(args[0]);SidebarExplorer(args[0]);DetectedDirectionsTab(args[0]);
             DirectionReaderFormatting(args[0]);
             AutoKeyAndDirections(args[0]);
             Console.WriteLine("PASS: " + assertions + " assertions"); return 0;
@@ -62,6 +67,7 @@ internal static class DialogueRegressionTests
     }
     private static void CustomComponentOwnership(string directory)
     {
+        TreeCheckboxLifecycle();
         var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
         var assembly=typeof(UI.OdysseyTextBox).Assembly;
         foreach(var type in assembly.GetTypes())
@@ -71,6 +77,7 @@ internal static class DialogueRegressionTests
             {typeof(WF.TextBox),typeof(UI.OdysseyTextBox)},{typeof(WF.RichTextBox),typeof(UI.OdysseyRichTextBox)},
             {typeof(WF.ListBox),typeof(UI.OdysseyListBox)},{typeof(WF.ComboBox),typeof(UI.OdysseyComboBox)},
             {typeof(WF.NumericUpDown),typeof(UI.OdysseyNumericUpDown)},{typeof(WF.Panel),typeof(UI.OdysseyPanel)},
+            {typeof(WF.PropertyGrid),typeof(UI.OdysseyPropertyInspector)},
             {typeof(WF.GroupBox),typeof(UI.OdysseyGroupBox)},{typeof(WF.SplitContainer),typeof(UI.OdysseySplitContainer)},
             {typeof(WF.Splitter),typeof(UI.OdysseySplitter)},{typeof(WF.ProgressBar),typeof(UI.OdysseyProgressBar)},
             {typeof(WF.DataGridView),typeof(UI.OdysseyGridView)},{typeof(WF.ListView),typeof(UI.OdysseyListView)},
@@ -146,6 +153,18 @@ internal static class DialogueRegressionTests
     private static extern IntPtr ChildWindowFromPointEx(IntPtr parent,System.Drawing.Point point,uint flags);
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern bool ScreenToClient(IntPtr window,ref System.Drawing.Point point);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool SetCursorPos(int x,int y);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr WindowFromPoint(System.Drawing.Point point);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr window);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr window,int command);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern void mouse_event(uint flags,uint x,uint y,uint data,UIntPtr extra);
     private static IntPtr CompositeReceiver(WF.Control root,System.Drawing.Point screen)
     {
         IntPtr current=root.Handle;
@@ -212,22 +231,26 @@ internal static class DialogueRegressionTests
             var graph=(OdysseyLipSync.Controls.AnimationGraphControl)Field(workflow,"graph_");
             var dock=(UI.OdysseyDockManager)Field(workflow,"dock_");
             var upper=(WF.ScrollableControl)Field(dock,"upperViewport_");
+            var upperHost=UI.OdysseyScrollHost.Find(upper);
             foreach(int width in new[]{1024,1366,1680})
             {
                 form.Size=new System.Drawing.Size(width,950);tabs.SelectedIndex=1;form.PerformLayout();WF.Application.DoEvents();
                 Check(dock.Right<=dock.Parent.ClientSize.Width&&tabs.Width<=form.ClientSize.Width,"actual workspace and Animation tabs fit the window at "+width);
-                Check(upper.Parent.ClientRectangle.Contains(upper.Bounds),"upper workspace viewport remains inside its panel at "+width);
+                Check(upperHost!=null&&upperHost.Parent.ClientRectangle.Contains(upperHost.Bounds),"upper workspace scroll host remains inside its panel at "+width);
                 if(upper.ClientSize.Width<upper.AutoScrollMinSize.Width)
                 {
-                    Check(upper.HorizontalScroll.Visible&&!upper.VerticalScroll.Visible,"narrow workspace exposes only horizontal scrolling");
+                    Check(upperHost.HorizontalBar.Visible&&!upperHost.VerticalBar.Visible,"narrow workspace exposes only the custom horizontal scrollbar");
                     ExplorerMessage(upper.Handle,0x114,new IntPtr(7),IntPtr.Zero);WF.Application.DoEvents();
                     Check(upper.AutoScrollPosition.X<0,"native horizontal scrollbar reaches the clipped workspace controls");
                     ExplorerMessage(upper.Handle,0x114,new IntPtr(6),IntPtr.Zero);WF.Application.DoEvents();
                     Check(upper.AutoScrollPosition.X==0,"native horizontal scrollbar returns to the workspace start");
                 }
-                else Check(!upper.HorizontalScroll.Visible&&!upper.VerticalScroll.Visible&&upper.AutoScrollPosition.X==0,"wide workspace removes scrolling and resets its origin");
+                else Check(!upperHost.HorizontalBar.Visible&&!upperHost.VerticalBar.Visible&&upper.AutoScrollPosition.X==0,"wide workspace removes scrolling and resets its origin");
                 var main=(WF.ToolStrip)Field(graph,"mainBar_");var values=(WF.ToolStrip)Field(graph,"valuesBar_");
+                var headerWidth=tabs.GetType().GetMethod("HeaderWidth",flags);int totalHeaderWidth=0;for(int index=0;index<tabs.TabCount;index++)totalHeaderWidth+=(int)headerWidth.Invoke(tabs,new object[]{index});
                 Check(main.Bottom<=values.Top&&!main.Bounds.IntersectsWith(values.Bounds),"actual Animation editor toolbar rows do not overlap at "+width);
+                Check(main.Top>=UI.OdysseyThemeManager.Scale(graph,6)&&values.Top-main.Bottom>=UI.OdysseyThemeManager.Scale(graph,4),"Animation toolbars are inset beneath the tabs with separated rows; main="+main.Bounds+", values="+values.Bounds+", graphPadding="+graph.Padding+", DPI="+graph.DeviceDpi);
+                Check(main.Height>=UI.OdysseyThemeManager.Scale(graph,44)&&values.Height>=UI.OdysseyThemeManager.Scale(graph,44),"Animation toolbar rows retain comfortable height for native fields");
                 Check(graph.ClientRectangle.Contains(values.Bounds),"actual Animation value toolbar stays inside the graph at "+width);
                 Check(values.Height>=values.GetPreferredSize(new System.Drawing.Size(values.Width,0)).Height,"actual value toolbar accommodates its native text fields at "+width);
                 int plotTop=(int)graph.GetType().GetMethod("PlotTop",flags).Invoke(graph,null);
@@ -242,15 +265,18 @@ internal static class DialogueRegressionTests
                 {
                     tabs.SelectedIndex=target==1?0:1;WF.Application.DoEvents();var hit=tabs.GetHeaderHitBounds(target);
                     Check(hit.Width>2&&hit.Height>2,"actual Animation header is visible: "+tabs.TabPages[target].Text);
-                    var points=new[]{new System.Drawing.Point(hit.Left+1,hit.Top+hit.Height/2),new System.Drawing.Point(hit.Right-1,hit.Top+hit.Height/2)};
-                    foreach(var point in points)
+                    foreach(int edge in new[]{0,1})
                     {
                         tabs.SelectedIndex=target==1?0:1;WF.Application.DoEvents();
+                        hit=tabs.GetHeaderHitBounds(target);var point=new System.Drawing.Point(edge==0?hit.Left+1:hit.Right-1,hit.Top+hit.Height/2);
                         var screen=tabs.PointToScreen(point);var receiver=CompositeReceiver(form,screen);
+                        var nativeHit=ExplorerMessage(tabs.Handle,0x84,IntPtr.Zero,new IntPtr((screen.Y<<16)|(screen.X&65535)));
+                        Check(nativeHit.ToInt64()==1,"Windows nonclient hit testing accepts the painted Animation header edge: "+tabs.TabPages[target].Text);
                         Check(receiver==tabs.Handle,"native routing through the actual MainForm reaches the Animation header edge: "+tabs.TabPages[target].Text);
                         var client=screen;ScreenToClient(receiver,ref client);var click=new IntPtr((client.Y<<16)|(client.X&65535));ExplorerMessage(receiver,0x201,new IntPtr(1),click);ExplorerMessage(receiver,0x202,IntPtr.Zero,click);WF.Application.DoEvents();
                         Check(tabs.SelectedIndex==target&&tabs.SelectedTab.Bounds==tabs.DisplayRectangle,"actual Animation header edge selects its page: "+tabs.TabPages[target].Text);
-                        Check(!tabs.GetHeaderHitBounds(0).IsEmpty,"selecting a fitting Animation header does not create unnecessary overflow");
+                        if(totalHeaderWidth<=tabs.ClientSize.Width)Check(!tabs.GetHeaderHitBounds(0).IsEmpty,"selecting a fitting Animation header does not create unnecessary overflow");
+                        else Check(tabs.GetHeaderHitBounds(target).Width==(int)headerWidth.Invoke(tabs,new object[]{target}),"a selected Animation header stays fully visible when the narrower dock shell requires overflow");
                     }
                 }
                 tabs.SelectedIndex=6;WF.Application.DoEvents();
@@ -274,6 +300,213 @@ internal static class DialogueRegressionTests
                 using(var capture=new System.Drawing.Bitmap(graph.Width,graph.Height)){graph.DrawToBitmap(capture,graph.ClientRectangle);capture.Save(Path.Combine(directory,"animation-composite-"+width+".png"));}
             }
         }
+    }
+    private static void PhysicalAnimationTabs()
+    {
+        var cursor=WF.Cursor.Position;var foreground=GetForegroundWindow();
+        var flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;
+        Action pump=delegate{var timer=System.Diagnostics.Stopwatch.StartNew();do{WF.Application.DoEvents();Thread.Sleep(2);}while(timer.ElapsedMilliseconds<80);};
+        try
+        {
+            using(var form=new OdysseyLipSync.Forms.MainForm())
+            {
+                form.GetType().GetField("verificationMode_",flags).SetValue(form,true);
+                var workflow=(OdysseyLipSync.Controls.ProductionWorkflowControl)Field(form,"production_");
+                ((UI.OdysseyDockManager)Field(workflow,"dock_")).PersistenceEnabled=false;
+                form.StartPosition=WF.FormStartPosition.Manual;form.Location=WF.Screen.PrimaryScreen.WorkingArea.Location;
+                form.Size=new System.Drawing.Size(Math.Min(1366,WF.Screen.PrimaryScreen.WorkingArea.Width),Math.Min(900,WF.Screen.PrimaryScreen.WorkingArea.Height));
+                form.Show();ShowWindow(form.Handle,5);form.TopMost=true;workflow.ShowAnimation();form.Activate();SetForegroundWindow(form.Handle);pump();
+                ((WF.Timer)Field(form,"timer_")).Stop();
+                var tabs=(UI.OdysseyTabControl)Field(workflow,"animationModes_");
+                for(int target=0;target<tabs.TabCount;target++)
+                {
+                    tabs.SelectedIndex=target==1?0:1;pump();
+                    var bounds=tabs.GetHeaderHitBounds(target);Check(bounds.Width>4,"physical tab test has a visible header: "+tabs.TabPages[target].Text);
+                    foreach(int x in new[]{bounds.Left+2,bounds.Left+bounds.Width/2,bounds.Right-3})
+                    {
+                        tabs.SelectedIndex=target==1?0:1;pump();
+                        var screen=tabs.PointToScreen(new System.Drawing.Point(x,bounds.Top+bounds.Height/2));
+                        Check(SetCursorPos(screen.X,screen.Y),"physical cursor moves to the visible Animation header");pump();
+                        Check(WindowFromPoint(screen)==tabs.Handle,"Windows targets the actual Animation tab under the physical cursor: "+tabs.TabPages[target].Text);
+                        Check((int)Field(tabs,"hotTab_")==target,"physical pointer movement hovers the visible Animation header: "+tabs.TabPages[target].Text);
+                        mouse_event(2,0,0,0,UIntPtr.Zero);mouse_event(4,0,0,0,UIntPtr.Zero);pump();
+                        Check(tabs.SelectedIndex==target&&!tabs.Capture,"physical mouse click selects and releases the Animation header: "+tabs.TabPages[target].Text);
+                    }
+                }
+                form.Close();
+            }
+        }
+        finally{SetCursorPos(cursor.X,cursor.Y);if(foreground!=IntPtr.Zero)SetForegroundWindow(foreground);}
+    }
+    private static void DopeTrackAlignment()
+    {
+        var flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;
+        using(var session=new OdysseyLipSync.Application.DocumentSession())using(var host=new WF.Form())using(var graph=new OdysseyLipSync.Controls.AnimationGraphControl(session))
+        {
+            session.AddLine();var animation=new FacialAnimation{Duration=2,DialogueId=session.SelectedLine.Id};
+            for(int i=0;i<100;i++){var curve=new FacialCurve{Channel="CTRL_expressions_track"+i};curve.Keys.Add(new FacialKey{Time=.5,Value=.5});animation.Curves.Add(curve);}session.SelectedLine.Animation=animation;session.Notify();
+            host.ShowInTaskbar=false;host.StartPosition=WF.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.ClientSize=new System.Drawing.Size(1000,480);host.Controls.Add(graph);graph.UseWorkspaceTabs();graph.SetView(true,false,"");host.Show();WF.Application.DoEvents();
+            var list=(WF.ListBox)Field(graph,"channels_");var scroll=UI.OdysseyScrollHost.Find(list);var keyPoint=graph.GetType().GetMethod("TrackKeyPoint",flags);var hit=graph.GetType().GetMethod("DopeTrackAt",flags);
+            foreach(int height in new[]{300,480,620})foreach(int target in new[]{0,40,90})
+            {
+                host.ClientSize=new System.Drawing.Size(1000,height);graph.PerformLayout();list.TopIndex=target;scroll.SyncFromContent();WF.Application.DoEvents();
+                for(int row=list.TopIndex;row<Math.Min(list.Items.Count,list.TopIndex+3);row++)
+                {
+                    var bounds=list.GetItemRectangle(row);var label=graph.PointToClient(list.PointToScreen(new System.Drawing.Point(bounds.Left,bounds.Top+bounds.Height/2)));
+                    var key=(System.Drawing.PointF)keyPoint.Invoke(graph,new object[]{row,animation.Curves[row].Keys[0]});
+                    Near(label.Y,key.Y*graph.DeviceDpi/96.0,1,"Dope row label and key remain aligned after resize and native scrolling");
+                    Check((int)hit.Invoke(graph,new object[]{(int)key.Y})==row,"Dope key row hit test selects the row shown beside it");
+                }
+            }
+        }
+    }
+    private static void LiveCurveDragPreview()
+    {
+        var flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;
+        using(var session=new OdysseyLipSync.Application.DocumentSession())
+        {
+            session.AddLine();var animation=new FacialAnimation{Duration=2,DialogueId=session.SelectedLine.Id};
+            var curve=new FacialCurve{Channel="jawOpen"};curve.Keys.Add(new FacialKey{Time=.5,Value=.25});curve.Keys.Add(new FacialKey{Time=1.5,Value=.75});animation.Curves.Add(curve);session.SelectedLine.Animation=animation;session.Notify();session.Seek(.5);
+            using(var host=new WF.Form())using(var graph=new OdysseyLipSync.Controls.AnimationGraphControl(session))
+            {
+                host.ShowInTaskbar=false;host.StartPosition=WF.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.ClientSize=new System.Drawing.Size(1000,500);host.Controls.Add(graph);host.Show();WF.Application.DoEvents();graph.Focus();
+                var initial=session.CapturePreview();int updates=0;OdysseyLipSync.Application.PreviewSample during=null;
+                session.PreviewChanged+=delegate{updates++;during=session.CapturePreview();};
+                int undoBefore=((System.Collections.ICollection)Field(session,"undo_")).Count;
+                var point=(System.Drawing.PointF)graph.GetType().GetMethod("KeyPoint",flags).Invoke(graph,new object[]{curve.Keys[0]});
+                int x=(int)Math.Round(point.X*graph.DeviceDpi/96.0),y=(int)Math.Round(point.Y*graph.DeviceDpi/96.0),step=UI.OdysseyThemeManager.Scale(graph,20);
+                ExplorerMessage(graph.Handle,0x201,new IntPtr(1),new IntPtr((y<<16)|(x&65535)));
+                ExplorerMessage(graph.Handle,0x200,new IntPtr(1),new IntPtr(((y-step)<<16)|(x&65535)));
+                Check(graph.Capture&&(bool)Field(graph,"dragging_"),"curve drag remains active while its preview is published");
+                Check(updates>0&&during!=null&&during.Animation.Curves[0].Keys[0].Value>.25,"curve drag publishes changed preview values before mouse release");
+                double first=during.Animation.Curves[0].Keys[0].Value;
+                ExplorerMessage(graph.Handle,0x200,new IntPtr(1),new IntPtr(((y-2*step)<<16)|(x&65535)));
+                Check(updates>=2&&during.Animation.Curves[0].Keys[0].Value>first,"continued mouse drag publishes the newest curve preview");
+                Near(initial.Animation.Curves[0].Keys[0].Value,.25,0,"published preview snapshots stay immutable during curve editing");
+                Near(during.Evaluate()["CTRL_expressions_jawOpen"],curve.Keys[0].Value,1e-6,"active drag preview evaluates the current edited facial channel");
+                Check(((System.Collections.ICollection)Field(session,"undo_")).Count==undoBefore,"preview refresh does not commit intermediate drag history");
+                ExplorerMessage(graph.Handle,0x202,IntPtr.Zero,new IntPtr(((y-2*step)<<16)|(x&65535)));
+                Check(!graph.Capture&&((System.Collections.ICollection)Field(session,"undo_")).Count==undoBefore+1,"mouse release commits exactly one curve edit transaction");
+                session.Undo();Near(session.Animation.Curves[0].Keys[0].Value,.25,0,"single undo restores the entire live curve gesture");
+            }
+        }
+    }
+    private static void AnimationPlotPresentation(string directory)
+    {
+        string previous=UI.OdysseyThemeManager.Preset;
+        var flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;
+        try
+        {
+            foreach(string theme in new[]{"Light","Dark"})
+            {
+                UI.OdysseyThemeManager.SetPreset(theme);
+                var background=System.Drawing.ColorTranslator.FromHtml(theme=="Dark"?"#082437":"#F7FAFC");
+                var grid=System.Drawing.ColorTranslator.FromHtml(theme=="Dark"?"#29465B":"#CCD9E3");
+                var primary=System.Drawing.ColorTranslator.FromHtml(theme=="Dark"?"#40BFEF":"#00658C");
+                using(var session=new OdysseyLipSync.Application.DocumentSession())
+                using(var graph=new OdysseyLipSync.Controls.AnimationGraphControl(session))
+                {
+                    graph.Size=new System.Drawing.Size(1000,500);graph.PerformLayout();
+                    using(var bitmap=new System.Drawing.Bitmap(1000,500))using(var graphics=System.Drawing.Graphics.FromImage(bitmap))
+                    {
+                        graph.GetType().GetMethod("DrawPlot",flags).Invoke(graph,new object[]{graphics});
+                        Check(bitmap.GetPixel(900,400).ToArgb()==background.ToArgb(),"empty animation plot uses the specified viewport background in "+theme);
+                    }
+                    var track=graph.GetType().GetMethod("TrackColor",flags);
+                    Check(((System.Drawing.Color)track.Invoke(graph,new object[]{0})).ToArgb()==primary.ToArgb(),"primary animation track retains theme contrast in "+theme);
+                    if(theme=="Dark")
+                    {
+                        Check(((System.Drawing.Color)track.Invoke(graph,new object[]{1})).ToArgb()==System.Drawing.ColorTranslator.FromHtml("#32D583").ToArgb(),"secondary animation track matches the reference green");
+                        Check(((System.Drawing.Color)track.Invoke(graph,new object[]{2})).ToArgb()==System.Drawing.ColorTranslator.FromHtml("#D88CDE").ToArgb(),"tertiary animation track matches the reference purple");
+                    }
+                    foreach(FacialInterpolation interpolation in Enum.GetValues(typeof(FacialInterpolation)))
+                    using(var plain=new System.Drawing.Bitmap(25,25))using(var selected=new System.Drawing.Bitmap(25,25))
+                    using(var plainGraphics=System.Drawing.Graphics.FromImage(plain))using(var selectedGraphics=System.Drawing.Graphics.FromImage(selected))
+                    using(var brush=new System.Drawing.SolidBrush(primary))
+                    {
+                        plainGraphics.Clear(background);selectedGraphics.Clear(background);var key=new FacialKey{Interpolation=interpolation};
+                        var draw=graph.GetType().GetMethod("DrawKey",flags);var point=new System.Drawing.PointF(12,12);
+                        draw.Invoke(graph,new object[]{plainGraphics,key,point,false,brush});draw.Invoke(graph,new object[]{selectedGraphics,key,point,true,brush});
+                        int markerPixels=0;
+                        for(int y=9;y<=15;y++)for(int x=9;x<=15;x++){Check(plain.GetPixel(x,y).ToArgb()==selected.GetPixel(x,y).ToArgb(),"selection preserves the original key shape in "+theme);if(selected.GetPixel(x,y).ToArgb()==primary.ToArgb())markerPixels++;}
+                        Check(markerPixels>0,"selected "+interpolation+" key retains its colored marker in "+theme);
+                        Check(selected.GetPixel(12,5).ToArgb()!=background.ToArgb()&&plain.GetPixel(12,5).ToArgb()==background.ToArgb(),"selected key adds its ring outside the original marker in "+theme);
+                    }
+                    var audio=new PcmAudio(8000,1,new float[8000]);session.SetAudio(audio);session.CacheWaveform(audio,new[]{.6f,.6f,.6f,.6f});
+                    using(var timeline=new OdysseyLipSync.Controls.TimelineControl(session,"Waveform",true))
+                    using(var bitmap=new System.Drawing.Bitmap(600,120))using(var graphics=System.Drawing.Graphics.FromImage(bitmap))
+                    {
+                        timeline.Size=bitmap.Size;timeline.GetType().GetMethod("DrawPlot",flags).Invoke(timeline,new object[]{graphics});
+                        int top=(int)timeline.GetType().GetMethod("PlotTop",flags).Invoke(timeline,null),middle=top+(120-top)/2;
+                        Check(bitmap.GetPixel(30,middle).ToArgb()==System.Drawing.ColorTranslator.FromHtml("#527F9F").ToArgb(),"waveform bar uses the reference waveform color in "+theme);
+                        Check(bitmap.GetPixel(31,middle).ToArgb()==background.ToArgb()&&bitmap.GetPixel(32,middle).ToArgb()==background.ToArgb(),"waveform bars remain thin and visibly separated in "+theme);
+                        Check(bitmap.GetPixel(60,top+1).ToArgb()==grid.ToArgb(),"waveform grid uses the viewport grid color in "+theme);
+                        bitmap.Save(Path.Combine(directory,"animation-waveform-"+theme+".png"));
+                    }
+                }
+            }
+        }
+        finally{UI.OdysseyThemeManager.SetPreset(previous);}
+    }
+    private static void TreeCheckboxLifecycle()
+    {
+        string previous=UI.OdysseyThemeManager.Preset;
+        var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+        var draw=typeof(UI.OdysseyTreeView).GetMethod("OnDrawNode",flags);
+        try
+        {
+            foreach(string theme in new[]{"Light","Dark"})
+            {
+                UI.OdysseyThemeManager.SetPreset(theme);
+                using(var host=new WF.Form())using(var tree=new UI.OdysseyTreeView())
+                {
+                    host.ShowInTaskbar=false;host.StartPosition=WF.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.ClientSize=new System.Drawing.Size(300,240);
+                    tree.CheckBoxes=true;
+                    for(int index=0;index<100;index++)tree.Nodes.Add(new WF.TreeNode("Checked before parenting "+index){Checked=index%2==0});
+                    host.Controls.Add(tree);host.Show();WF.Application.DoEvents();var node=tree.Nodes[0];tree.SelectedNode=node;
+                    Check(node.Checked&&tree.StateImageList.Images.Count==2,"checked tree nodes initialize safely before parenting: "+theme+", checked="+node.Checked+", images="+(tree.StateImageList==null?-1:tree.StateImageList.Images.Count)+", handle="+tree.IsHandleCreated);
+                    int size=tree.StateImageList.ImageSize.Width;
+                    using(var expected=new System.Drawing.Bitmap(size,size))
+                    {
+                        for(int count=2;count>=0;count--)
+                        {
+                            if(count<2)
+                            {
+                                tree.StateImageList.Images.Clear();
+                                if(count==1)using(var blank=new System.Drawing.Bitmap(size,size))tree.StateImageList.Images.Add(blank);
+                                Check(tree.StateImageList.Images.Count==count,"checkbox lifecycle reproduces a partially rebuilt native state list");
+                            }
+                            using(var bitmap=new System.Drawing.Bitmap(tree.ClientSize.Width,tree.ClientSize.Height))using(var graphics=System.Drawing.Graphics.FromImage(bitmap))
+                            {
+                                graphics.Clear(tree.BackColor);
+                                draw.Invoke(tree,new object[]{new WF.DrawTreeNodeEventArgs(graphics,node,new System.Drawing.Rectangle(0,node.Bounds.Y,tree.ClientSize.Width,tree.ItemHeight),WF.TreeNodeStates.Checked)});
+                                int left=node.Bounds.X-size,top=node.Bounds.Y+(tree.ItemHeight-size)/2,visible=0;bool matches=true;
+                                for(int y=0;y<size;y++)for(int x=0;x<size;x++)
+                                {
+                                    var color=bitmap.GetPixel(left+x,top+y);
+                                    if(count==2)expected.SetPixel(x,y,color);
+                                    else if(color.ToArgb()!=expected.GetPixel(x,y).ToArgb())matches=false;
+                                    if(color.ToArgb()!=tree.BackColor.ToArgb())visible++;
+                                }
+                                if(count<2)Check(matches,"owned checked artwork is independent of transient state image entries: "+theme);
+                                Check(visible>size,"transient state image lists retain visible checkbox artwork: "+theme);
+                            }
+                        }
+                    }
+                    bool selectedBeforeRecreation=tree.SelectedNode==node,createdBeforeRecreation=tree.IsHandleCreated;int recreated=0;
+                    tree.HandleCreated+=delegate{recreated++;};
+                    tree.GetType().GetMethod("RecreateHandle",flags).Invoke(tree,null);WF.Application.DoEvents();
+                    var ownedImages=(WF.ImageList)tree.GetType().GetField("checkImages_",flags).GetValue(tree);
+                    Check(node.Checked&&tree.SelectedNode==node&&tree.StateImageList.Images.Count==2,"checked tree recreation restores native state geometry without losing selection: "+theme+", checked="+node.Checked+", selected before="+selectedBeforeRecreation+", selected after="+(tree.SelectedNode==node)+", images="+tree.StateImageList.Images.Count+", owned="+ownedImages.Images.Count+", same="+ReferenceEquals(ownedImages,tree.StateImageList)+", created before="+createdBeforeRecreation+", after="+tree.IsHandleCreated+", recreated="+recreated);
+                    var point=new System.Drawing.Point(node.Bounds.X-tree.StateImageList.ImageSize.Width/2,node.Bounds.Y+tree.ItemHeight/2);
+                    Check((tree.HitTest(point).Location&WF.TreeViewHitTestLocations.StateImage)!=0,"owned checkbox painting retains the native checkbox hit area after recreation");
+                    int changes=0;tree.AfterCheck+=delegate{changes++;};var coordinates=new IntPtr((point.Y<<16)|(point.X&65535));
+                    ExplorerMessage(tree.Handle,0x201,new IntPtr(1),coordinates);ExplorerMessage(tree.Handle,0x202,IntPtr.Zero,coordinates);WF.Application.DoEvents();
+                    Check(!node.Checked&&changes==1,"native checkbox hit toggles the checked node once after state image recreation");
+                }
+            }
+        }
+        finally{UI.OdysseyThemeManager.SetPreset(previous);}
     }
     private static void ThemePresentation(string directory)
     {
@@ -385,7 +618,7 @@ internal static class DialogueRegressionTests
             execute("find");var page=tabs.SelectedTab;
             Check(page.Text=="Dialogue resources"&&((WF.Control)Field(form,"filter_")).Focused,"Find opens the guided dialogue tab and focuses search");
             execute("find");Check(tabs.TabPages.Count==initial+1&&tabs.SelectedTab==page,"dialogue tab is created once and reused");
-            execute("projectProperties");Check(((WF.PropertyGrid)Field(form,"properties_")).Visible,"project properties remain editable in the guided tab");
+            execute("projectProperties");Check(((UI.OdysseyPropertyInspector)Field(form,"properties_")).Visible,"project properties remain editable in the guided tab");
             execute("characters");Check(workflow.PanelVisible("character"),"character selection remains accessible");
             execute("output");Check(!((WF.SplitContainer)Field(workflow,"dialogueSplit_")).Panel2Collapsed&&tabs.SelectedTab==page,"Output command opens the bottom log without switching documents");execute("output");Check(((WF.SplitContainer)Field(workflow,"dialogueSplit_")).Panel2Collapsed,"Output command toggles the bottom log closed");
             execute("advanced");Check(workflow.Visible&&!((WF.Control)Field(form,"outer_")).Visible,"obsolete command cannot reveal the retired workspace");
@@ -396,13 +629,49 @@ internal static class DialogueRegressionTests
             {
                 WF.Application.DoEvents();
                 var previewBar=(WF.ToolStrip)Field(workflow,"viewportBar_");int lodButtons=0;
+                var preview=(OdysseyLipSync.Controls.FacialPreviewControl)Field(workflow,"face_");int previousDetailLevel=preview.DetailLevel;
                 Check(!previewBar.ShowItemToolTips,"preview toolbar does not obscure the viewport with tooltips");
-                foreach(WF.ToolStripItem item in previewBar.Items)if(item.Tag!=null&&item.Tag.ToString().StartsWith("LOD")){
-                    Check(item.Placement==WF.ToolStripItemPlacement.Main&&previewBar.ClientRectangle.Contains(item.Bounds),"LOD button remains visible in the mini viewport: "+item.Tag);lodButtons++;
+                try
+                {
+                    foreach(WF.ToolStripItem item in previewBar.Items)if(item.Tag!=null&&item.Tag.ToString().StartsWith("LOD"))
+                    {
+                        int targetSize=UI.OdysseyThemeManager.Scale(previewBar,32),level=Int32.Parse(item.Tag.ToString().Substring(3));
+                        Check(item.Width>=targetSize&&item.Height>=targetSize,"LOD command retains its 32-pixel target: "+item.Tag);
+                        WF.ToolStrip commandParent;
+                        if(item.Placement==WF.ToolStripItemPlacement.Main)
+                        {
+                            commandParent=previewBar;
+                            Check(item.GetCurrentParent()==previewBar&&item.Visible&&previewBar.ClientRectangle.Contains(item.Bounds),"inline LOD target remains inside the viewport toolbar: "+item.Tag);
+                        }
+                        else
+                        {
+                            Check(item.Placement==WF.ToolStripItemPlacement.Overflow&&previewBar.OverflowButton.Visible,"LOD command remains accessible through toolbar overflow: "+item.Tag);
+                            previewBar.OverflowButton.DropDown.Opacity=0;previewBar.OverflowButton.ShowDropDown();WF.Application.DoEvents();
+                            commandParent=previewBar.OverflowButton.DropDown;
+                            Check(commandParent.Visible&&item.Visible&&item.GetCurrentParent()==commandParent&&commandParent.ClientRectangle.Contains(item.Bounds),"open overflow owns the visible LOD target: "+item.Tag);
+                        }
+                        var bounds=item.Bounds;var point=new System.Drawing.Point(bounds.Left+bounds.Width/2,bounds.Top+bounds.Height/2);
+                        Check(bounds.Width>=targetSize&&bounds.Height>=targetSize&&commandParent.GetItemAt(point)==item&&commandParent.GetItemAt(new System.Drawing.Point(bounds.Left+1,bounds.Top+1))==item&&commandParent.GetItemAt(new System.Drawing.Point(bounds.Right-2,bounds.Bottom-2))==item,"LOD painting and hit areas cover the same 32-pixel target: "+item.Tag);
+                        int commandCount=0;EventHandler clicked=delegate{commandCount++;};item.Click+=clicked;
+                        try
+                        {
+                            IntPtr location=new IntPtr((point.Y<<16)|(point.X&65535));
+                            ExplorerMessage(commandParent.Handle,0x0200,IntPtr.Zero,location);
+                            ExplorerMessage(commandParent.Handle,0x0201,new IntPtr(1),location);
+                            ExplorerMessage(commandParent.Handle,0x0202,IntPtr.Zero,location);
+                            Check(commandCount==1&&preview.DetailLevel==level,"LOD target dispatches once and selects its actual detail level: "+item.Tag);
+                        }
+                        finally{item.Click-=clicked;previewBar.OverflowButton.DropDown.Close();}
+                        lodButtons++;
+                    }
                 }
+                finally{previewBar.OverflowButton.DropDown.Close();preview.SelectDetailLevel(previousDetailLevel);workflow.GetType().GetMethod("ViewportLevelsChanged",flags).Invoke(workflow,new object[]{null,EventArgs.Empty});}
                 Check(lodButtons==4,"all four LOD controls are present");
-                var lower=dock.RectangleToClient(animation.RectangleToScreen(animation.ClientRectangle));
+                var animationPanel=dock.Panels["animation"];
+                var lower=dock.RectangleToClient(animationPanel.RectangleToScreen(animationPanel.ClientRectangle));
                 Check(lower.Left==UI.OdysseyThemeManager.Scale(dock,4)&&lower.Right==dock.ClientSize.Width-UI.OdysseyThemeManager.Scale(dock,4)&&lower.Bottom==dock.ClientSize.Height-UI.OdysseyThemeManager.Scale(dock,4),"animation fills the lower workspace inside four-pixel outer side and bottom gutters at "+form.Size);
+                var content=animationPanel.RectangleToClient(animation.RectangleToScreen(animation.ClientRectangle));
+                Check(animationPanel.ClientRectangle.Contains(content)&&content.Top>=UI.OdysseyThemeManager.Scale(animationPanel,32),"Animation tabs remain below their owned dock title and inside the panel");
                 foreach(string id in new[]{"project","preview","character","inspector"})
                 {
                     var panel=dock.Panels[id];var bounds=dock.RectangleToClient(panel.RectangleToScreen(panel.ClientRectangle));
@@ -585,7 +854,7 @@ internal static class DialogueRegressionTests
             using(var dock=new UI.OdysseyDockManager(new UI.OdysseyPanel(),new UI.OdysseyPanel()))
             using(var session=new OdysseyLipSync.Application.DocumentSession())
             {
-                dock.PersistenceEnabled=false;
+                dock.PersistenceEnabled=false;dock.DockingEnabled=false;
                 var panel=dock.AddPanel("project","Project",new UI.OdysseyPanel(),"Left");
                 var header=(WF.ToolStrip)Field(panel,"header_");var menu=(WF.ToolStripItem)Field(panel,"menu_");var close=(WF.ToolStripItem)Field(panel,"close_");var title=(WF.ToolStripItem)Field(panel,"title_");
                 Check(!menu.Available&&!close.Available&&!header.CanOverflow,"default headers have no menu, close or overflow button");
@@ -702,12 +971,14 @@ internal static class DialogueRegressionTests
             {
                 if(!form.Visible)return;
                 visible=true;
-                restoredBeforeVisible=dock.Preset=="Screenplay Editing"&&!dock.IsPanelVisible("inspector")&&dock.Documents.Panel2Collapsed;
+                restoredBeforeVisible=dock.Preset=="Screenplay Editing"&&!dock.IsPanelVisible("inspector")&&!dock.IsPanelVisible("animation")&&dock.Documents.Panel2Collapsed;
             };
             workflow.Layout+=delegate{if(visible)lateLayouts++;};
             form.Show();System.Windows.Forms.Application.DoEvents();
             Console.WriteLine("Startup: constructor "+constructed+" ms; through first display "+watch.ElapsedMilliseconds+" ms; workspace layouts after visible "+lateLayouts);
             Check(visible&&restoredBeforeVisible,"saved workspace is restored before the main window becomes visible");
+            dock.ShowPanel("inspector");dock.HidePanel("inspector");
+            Check(dock.Documents.Panel2Collapsed&&!dock.IsPanelVisible("animation"),"unrelated dock visibility changes preserve the screenplay preset's hidden animation");
             Check(!((System.Windows.Forms.Control)form.GetType().GetField("outer_",flags).GetValue(form)).Visible,"startup keeps the advanced editor hidden");
             var page=dock.Panels["project"].Parent;
             dock.Move("project","Left");
@@ -718,6 +989,10 @@ internal static class DialogueRegressionTests
             Check(dock.Panels["project"].Region=="LowerLeft","moving a panel to a different region still works");
             form.Hide();form.Show();System.Windows.Forms.Application.DoEvents();
             Check(dock.Panels["project"].Region=="LowerLeft","reshowing the window does not restore startup layout again");
+            dock.SetLayout("Animation Authoring");
+            Check(dock.Documents.Panel1Collapsed&&dock.IsPanelVisible("animation")&&!dock.IsPanelVisible("project")&&!dock.IsPanelVisible("dialogue"),"animation preset hides its registered upper panels");
+            dock.ShowPanel("project");
+            Check(!dock.Documents.Panel1Collapsed&&dock.IsPanelVisible("project"),"showing a dock panel reveals its previously collapsed workspace region");
         }
     }
     private static void NewProjectCreation(string directory)
@@ -914,10 +1189,6 @@ internal static class DialogueRegressionTests
             }
         }
     }
-    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
-    private struct NativeScrollbarInfo {public int Size,Left,Top,Right,Bottom,Arrow,ThumbStart,ThumbEnd,Reserved;public uint State,First,Before,Thumb,After,Last;}
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern bool GetScrollBarInfo(IntPtr handle,int id,ref NativeScrollbarInfo info);
     private static void ChromeArtworkPresentation(string directory)
     {
         string previous=UI.OdysseyThemeManager.Preset;var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
@@ -1179,7 +1450,7 @@ internal static class DialogueRegressionTests
                 combo.Focus();WF.Application.DoEvents();
                 var click=new IntPtr(((drop.Top+drop.Height/2)<<16)|((drop.Left+drop.Width/2)&65535));
                 ExplorerMessage(combo.Handle,0x201,new IntPtr(1),click);ExplorerMessage(combo.Handle,0x202,IntPtr.Zero,click);WF.Application.DoEvents();
-                Check(combo.DroppedDown&&dropdownEvents==1,"clicking the supplied dropdown component opens the native list once");combo.DroppedDown=false;WF.Application.DoEvents();
+                Check(combo.DroppedDown&&dropdownEvents==1,"clicking the supplied dropdown component opens the owned popup list once");combo.DroppedDown=false;WF.Application.DoEvents();
                 combo.RightToLeft=WF.RightToLeft.Yes;drop=combo.ButtonBounds;combo.Focus();WF.Application.DoEvents();
                 click=new IntPtr(((drop.Top+drop.Height/2)<<16)|((drop.Left+drop.Width/2)&65535));ExplorerMessage(combo.Handle,0x201,new IntPtr(1),click);ExplorerMessage(combo.Handle,0x202,IntPtr.Zero,click);WF.Application.DoEvents();
                 Check(combo.DroppedDown&&dropdownEvents==2&&combo.Text=="Character C","right-to-left combo retains the actual dropdown target and selected text");combo.DroppedDown=false;combo.RightToLeft=WF.RightToLeft.No;WF.Application.DoEvents();
@@ -1211,16 +1482,16 @@ internal static class DialogueRegressionTests
                 }
                 sheet.Save(Path.Combine(directory,"scrollbar-states-"+theme+".png"));
                 host.ShowInTaskbar=false;host.StartPosition=WF.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.ClientSize=new System.Drawing.Size(800,440);
-                var panel=new UI.OdysseyPanel{AutoScroll=true};panel.SetBounds(10,10,240,180);panel.Controls.Add(new UI.OdysseyPanel{Width=900,Height=1200});host.Controls.Add(panel);
-                var text=new UI.OdysseyRichTextBox{WordWrap=false,ScrollBars=WF.RichTextBoxScrollBars.Both};text.SetBounds(265,10,250,180);text.Text=String.Join("\r\n",System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(System.Linq.Enumerable.Range(0,100),delegate(int n){return "Line "+n+" - a long screenplay line with horizontal and vertical scrollbars to exercise";})));host.Controls.Add(text);
-                var tree=new UI.OdysseyTreeView();tree.Dock=WF.DockStyle.None;tree.SetBounds(530,10,250,180);for(int i=0;i<60;i++)tree.Nodes.Add("Animation track "+i);host.Controls.Add(tree);
-                var grid=new UI.OdysseyDataGrid();grid.Dock=WF.DockStyle.None;grid.SetBounds(10,210,600,200);for(int i=0;i<8;i++)grid.Columns.Add("Column"+i,"Column "+i);for(int i=0;i<50;i++)grid.Rows.Add("Row "+i);host.Controls.Add(grid);
+                var panel=new UI.OdysseyPanel{AutoScroll=true};panel.SetBounds(10,10,240,180);panel.Controls.Add(new UI.OdysseyPanel{Width=900,Height=1200});host.Controls.Add(UI.OdysseyScrollHost.Wrap(panel));
+                var text=new UI.OdysseyRichTextBox{WordWrap=false,ScrollBars=WF.RichTextBoxScrollBars.Both};text.SetBounds(265,10,250,180);text.Text=String.Join("\r\n",System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(System.Linq.Enumerable.Range(0,100),delegate(int n){return "Line "+n+" - a long screenplay line with horizontal and vertical scrollbars to exercise";})));host.Controls.Add(UI.OdysseyScrollHost.Wrap(text));
+                var tree=new UI.OdysseyTreeView();tree.Dock=WF.DockStyle.None;tree.SetBounds(530,10,250,180);for(int i=0;i<60;i++)tree.Nodes.Add("Animation track "+i);host.Controls.Add(UI.OdysseyScrollHost.Wrap(tree));
+                var grid=new UI.OdysseyDataGrid();grid.Dock=WF.DockStyle.None;grid.SetBounds(10,210,600,200);for(int i=0;i<8;i++)grid.Columns.Add("Column"+i,"Column "+i);for(int i=0;i<50;i++)grid.Rows.Add("Row "+i);host.Controls.Add(UI.OdysseyScrollHost.Wrap(grid));
                 var horizontal=new UI.OdysseyHScrollBar{Minimum=0,Maximum=99,LargeChange=10,Value=25};horizontal.SetBounds(630,220,150,20);host.Controls.Add(horizontal);
                 var vertical=new UI.OdysseyVScrollBar{Minimum=0,Maximum=99,LargeChange=10,Value=25};vertical.SetBounds(650,255,20,150);host.Controls.Add(vertical);
                 UI.OdysseyThemeManager.Apply(host);host.Show();WF.Application.DoEvents();
-                var geometry=new NativeScrollbarInfo();geometry.Size=60;
-                Check(GetScrollBarInfo(panel.Handle,-5,ref geometry)&&geometry.Bottom-geometry.Top>geometry.Right-geometry.Left,"native vertical scrollbar geometry uses the vertical axis");
-                Check(panel.VerticalScroll.Visible&&panel.HorizontalScroll.Visible,"panel retains both native scrollbars");
+                var panelHost=UI.OdysseyScrollHost.Find(panel);panelHost.SyncFromContent();
+                Check(panelHost.VerticalBar.Visible&&panelHost.VerticalBar.Height>panelHost.VerticalBar.Width,"custom vertical scrollbar geometry uses the vertical axis");
+                Check(panelHost.VerticalBar.Visible&&panelHost.HorizontalBar.Visible,"panel exposes both custom scrollbar peers");
                 panel.AutoScrollPosition=new System.Drawing.Point(160,240);Check(panel.AutoScrollPosition.X==-160&&panel.AutoScrollPosition.Y==-240,"panel keeps native programmatic scrolling");
                 ExplorerMessage(panel.Handle,0x115,new IntPtr(7),IntPtr.Zero);Check(panel.AutoScrollPosition.Y < -240,"panel native bottom command scrolls content");
                 ExplorerMessage(text.Handle,0x115,new IntPtr(7),IntPtr.Zero);Check(ExplorerMessage(text.Handle,0xCE,IntPtr.Zero,IntPtr.Zero).ToInt32()>0,"text native bottom command scrolls content");
@@ -1628,12 +1899,21 @@ internal static class DialogueRegressionTests
             var session=(OdysseyLipSync.Application.DocumentSession)form.GetType().GetField("session_",flags).GetValue(form);
             var worker=(System.ComponentModel.BackgroundWorker)form.GetType().GetField("worker_",flags).GetValue(form);
             var wait=form.GetType().GetMethod("WaitForProjectLoad",flags);var execute=form.GetType().GetMethod("Execute",flags);
+            var production=(OdysseyLipSync.Controls.ProductionWorkflowControl)form.GetType().GetField("production_",flags).GetValue(form);
+            var dock=(UI.OdysseyDockManager)production.GetType().GetField("dock_",flags).GetValue(production);dock.PersistenceEnabled=false;
+            dock.FloatPanel("animation");dock.DockWith("inspector","animation");var detached=dock.Panels["animation"].Floating;
+            var disabledField=new UI.OdysseyTextBox{Enabled=false,Visible=false};dock.Panels["inspector"].Content.Controls.Add(disabledField);
+            Check(detached!=null&&dock.Panels["inspector"].Floating==detached,"background load exercises editors in a shared detached window");
             int ticks=0;long maxGap=0,last=0;var clock=System.Diagnostics.Stopwatch.StartNew();
             using(var pulse=new System.Windows.Forms.Timer()){
                 pulse.Interval=10;pulse.Tick+=delegate{long now=clock.ElapsedMilliseconds;maxGap=Math.Max(maxGap,now-last);last=now;ticks++;};pulse.Start();
                 var request=System.Diagnostics.Stopwatch.StartNew();form.OpenProject(path);long enqueue=request.ElapsedMilliseconds;
                 Check(worker.IsBusy,"Open starts a background project worker");Check(session.Project.Id!=source.Id,"background Open does not publish partial project state");
+                Check(!dock.Enabled&&!dock.Panels["animation"].Content.Enabled&&!dock.Panels["inspector"].Content.Enabled,"project loading locks docked and detached editors together");
+                Check(detached.Enabled,"loading leaves the detached window available to move or close");
+                Check((bool)form.GetType().GetMethod("CanCommand",flags).Invoke(form,new object[]{"cancel"}),"project loading keeps cancellation available outside the editor lock");
                 wait.Invoke(form,null);pulse.Stop();
+                Check(detached.Enabled&&dock.Enabled&&!disabledField.Enabled,"successful project loading releases editor locks while preserving child-specific disabled state");
                 Check(enqueue<150,"large project Open returns promptly: "+enqueue+" ms");Check(ticks>0,"UI timer continues while a large project is parsed");
                 Check(maxGap<750,"project load UI heartbeat remains responsive: "+maxGap+" ms");
                 Console.WriteLine("30,000-key project: Open enqueue "+enqueue+" ms; max UI heartbeat gap "+maxGap+" ms; "+ticks+" ticks");
@@ -1642,9 +1922,11 @@ internal static class DialogueRegressionTests
             Check(session.Audio!=null&&session.WaveformPeaks!=null&&session.WaveformPeaks.Length<=16000,"audio and bounded shared waveform cache restored together");
             Check(!session.FastIsDirty&&!session.IsDirty,"loaded project has a clean saved baseline");
             var original=session.Project;
-            form.OpenProject(path);execute.Invoke(form,new object[]{"cancel"});bool cancelled=false;
+            form.OpenProject(path);detached.Close();execute.Invoke(form,new object[]{"cancel"});bool cancelled=false;
             try{wait.Invoke(form,null);}catch(System.Reflection.TargetInvocationException error){cancelled=error.InnerException is OperationCanceledException;}
             Check(cancelled&&object.ReferenceEquals(original,session.Project),"cancelled load preserves the previous project");
+            Check(detached.IsDisposed&&dock.Panels["animation"].Floating==null&&dock.Panels["inspector"].Floating==null,"closing a disabled detached group returns its panels during loading");
+            Check(dock.Enabled&&dock.Panels["animation"].Content.Enabled&&dock.Panels["inspector"].Content.Enabled&&!disabledField.Enabled,"cancelled loading unlocks returned panels and preserves child-specific disabled state");
             string invalid=Path.Combine(root,"invalid.json");File.WriteAllText(invalid,"{\"Format\":\"odlg\"}");form.OpenProject(invalid);bool rejected=false;
             try{wait.Invoke(form,null);}catch(System.Reflection.TargetInvocationException error){rejected=error.InnerException is FormatException;}
             Check(rejected&&object.ReferenceEquals(original,session.Project),"failed background load preserves the previous project");
@@ -1701,6 +1983,42 @@ internal static class DialogueRegressionTests
             dock.SetLayout("Character Preview");Check(!dock.Documents.Panel1Collapsed&&dock.Documents.Panel2Collapsed,"character preset keeps the embedded preview visible and expands its row");dock.SetLayout("Default");Check(!dock.Documents.Panel2Collapsed,"default restores animation after character-only layout");
             foreach(string id in new[]{"project","pipeline","output","preview","inspector"})dock.HidePanel(id);
             dock.Size=new System.Drawing.Size(300,150);dock.SetLayout("Default");Check(dock.IsPanelVisible("project"),"small layout and empty regions recover");
+            using(var host=new WF.Form())
+            {
+                host.ShowInTaskbar=false;host.StartPosition=WF.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.ClientSize=new System.Drawing.Size(1280,750);dock.Dock=WF.DockStyle.Fill;host.Controls.Add(dock);host.Show();WF.Application.DoEvents();
+                foreach(var panel in dock.Panels.Values)
+                {
+                    var header=(WF.ToolStrip)Field(panel,"header_");var menu=(WF.ToolStripItem)Field(panel,"menu_");var close=(WF.ToolStripItem)Field(panel,"close_");
+                    Check(header.Height>=UI.OdysseyThemeManager.Scale(panel,40),panel.Id+" dock header fits the large control artwork");
+                    Check(menu.Available&&close.Available&&menu.Width>=UI.OdysseyThemeManager.Scale(panel,32)&&close.Width>=UI.OdysseyThemeManager.Scale(panel,32),panel.Id+" docking and hide actions retain their full hit areas");
+                    Check(Object.ReferenceEquals(header.GetItemAt(new System.Drawing.Point(menu.Bounds.Left+menu.Width/2,menu.Bounds.Top+menu.Height/2)),menu),panel.Id+" docking action hit point selects the painted item");
+                }
+                string headerTheme=UI.OdysseyThemeManager.Preset;
+                try
+                {
+                    foreach(string theme in new[]{headerTheme,headerTheme=="Dark"?"Light":"Dark"})
+                    {
+                        UI.OdysseyThemeManager.SetPreset(theme);UI.OdysseyThemeManager.Apply(host);WF.Application.DoEvents();
+                        foreach(var panel in dock.Panels.Values)foreach(string field in new[]{"menu_","close_"})
+                        {
+                            var action=(WF.ToolStripItem)Field(panel,field);int size=UI.OdysseyThemeManager.Scale(panel,32);
+                            Check(action.Image!=null&&action.Image.Width>=size&&action.Image.Height>=size&&action.DisplayStyle==WF.ToolStripItemDisplayStyle.Image,panel.Id+" retains full size "+field+" artwork after theme application in "+theme);
+                        }
+                    }
+                }
+                finally{UI.OdysseyThemeManager.SetPreset(headerTheme);UI.OdysseyThemeManager.Apply(host);}
+                var preview=dock.Panels["preview"];var inspector=dock.Panels["inspector"];var previewContent=preview.Content;var inspectorContent=inspector.Content;
+                dock.FloatPanel("preview");dock.DockWith("inspector","preview");WF.Application.DoEvents();var floating=preview.Floating;
+                Check(floating!=null&&inspector.Floating==floating&&((WF.TabControl)floating.Controls[0]).TabCount==2,"panels share a detached custom tab group");
+                dock.HidePanel("inspector");WF.Application.DoEvents();Check(!floating.IsDisposed&&preview.Floating==floating&&!dock.IsPanelVisible("inspector"),"hiding one floating tab preserves the other panel");
+                dock.ShowPanel("inspector");dock.DockWith("inspector","preview");dock.SaveLayout();dock.ReturnFloatingWindow(floating);dock.RestoreLayout();WF.Application.DoEvents();
+                floating=preview.Floating;Check(floating!=null&&inspector.Floating==floating&&((WF.TabControl)floating.Controls[0]).TabCount==2,"restoring saved layout reconstructs the shared floating group");
+                dock.DockWith("inspector","project");WF.Application.DoEvents();Check(inspector.Floating==null&&inspector.Region=="Left"&&!floating.IsDisposed,"one floating tab docks into an existing workspace group without closing its peer");
+                dock.ReturnPanel("inspector");floating.Close();WF.Application.DoEvents();
+                Check(preview.Floating==null&&inspector.Region==inspector.Home&&preview.Region==preview.Home,"closing the detached group and Return restore original regions");
+                Check(Object.ReferenceEquals(preview.Content,previewContent)&&Object.ReferenceEquals(inspector.Content,inspectorContent)&&!previewContent.IsDisposed&&!inspectorContent.IsDisposed,"docking preserves the existing control instances and their state");
+                host.Controls.Remove(dock);
+            }
             Check(dock.DockingEnabled,"reusable docking remains implemented");dock.DockingEnabled=false;dock.FloatPanel("preview");Check(dock.Panels["preview"].Floating==null,"disabled docking cannot float panels");
         }
         using(var grid=new OdysseyLipSync.UI.OdysseyDataGrid())
@@ -2074,7 +2392,7 @@ internal static class DialogueRegressionTests
                 host.ShowInTaskbar=false;host.StartPosition=System.Windows.Forms.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.ClientSize=new System.Drawing.Size(1400,900);host.Controls.Add(workspace);host.Show();System.Windows.Forms.Application.DoEvents();workspace.RefreshTransport(false,"");
                 var auto=(System.Windows.Forms.Button)Field(workspace,"autoKeyButton_");var directions=(System.Windows.Forms.Button)Field(workspace,"directionsButton_");var cancel=(System.Windows.Forms.Button)Field(workspace,"cancelButton_");
                 Check(auto.Left>=cancel.Right&&directions.Left>=auto.Right&&auto.Top==cancel.Top,"authoring buttons sit immediately after Cancel");
-                Check(auto.BackColor==OdysseyLipSync.UI.OdysseyThemeManager.Palette.Success,"enabled AutoKey uses semantic success green");auto.PerformClick();Check(!session.AutoKey&&auto.BackColor==OdysseyLipSync.UI.OdysseyThemeManager.Palette.Secondary,"AutoKey off uses neutral button surface");
+                Check(auto.BackColor==System.Drawing.Color.FromArgb(192,57,57),"armed AutoKey uses the requested red surface");auto.PerformClick();Check(!session.AutoKey&&auto.BackColor==System.Drawing.Color.FromArgb(8,122,88),"disarmed AutoKey uses the requested green surface");
                 directions.PerformClick();Check(session.UseDetectedDirections&&directions.Text=="Directions: On","direction button restores authored directions");Check(directions.BackColor==OdysseyLipSync.UI.OdysseyThemeManager.Palette.Accent,"enabled directions use the checked-control navy");
                 using(var bitmap=new System.Drawing.Bitmap(auto.Parent.Width,auto.Parent.Height)){auto.Parent.DrawToBitmap(bitmap,new System.Drawing.Rectangle(0,0,bitmap.Width,bitmap.Height));bitmap.Save(Path.Combine(directory,"autokey-transport.png"));}
             }

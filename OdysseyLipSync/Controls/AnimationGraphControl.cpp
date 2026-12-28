@@ -1,20 +1,22 @@
 #include "../UI/OdysseyUI.h"
 #include "AnimationGraphControl.h"
+#include "AnimationPlotColors.h"
 #include "../UI/OdysseyStandard.h"
 using namespace System::ComponentModel;
 namespace OdysseyLipSync { namespace Controls {
     AnimationGraphControl::AnimationGraphControl(Application::DocumentSession^ session)
     {
         session_=session;key_=-1;group_=gcnew Dictionary<int,HashSet<int>^>();groupOrigins_=gcnew Dictionary<int,Dictionary<int,Tuple<double,double>^>^>();channelIds_=gcnew List<int>();zoom_=vertical_=1;selected_=gcnew HashSet<int>();origins_=gcnew Dictionary<int,Tuple<double,double>^>();dirtyPlot_=true;
-        Dock=DockStyle::Fill;TabStop=true;BackColor=UI::OdysseyThemeManager::Palette->Panel;
+        Dock=DockStyle::Fill;TabStop=true;BackColor=AnimationPlotColors::Background;Padding=System::Windows::Forms::Padding(0,6,0,0);
         SetStyle(ControlStyles::AllPaintingInWmPaint|ControlStyles::UserPaint|ControlStyles::OptimizedDoubleBuffer|ControlStyles::ResizeRedraw|ControlStyles::Selectable,true);
-        auto trackPanel=gcnew OdysseyLipSync::UI::OdysseyPanel();trackPanel->Dock=DockStyle::Left;trackPanel->Width=190;Controls->Add(trackPanel);
+        auto trackPanel=gcnew OdysseyLipSync::UI::OdysseyPanel();trackPanel->Dock=DockStyle::None;trackPanel->Width=190;Controls->Add(trackPanel);
         channels_=gcnew OdysseyLipSync::UI::OdysseyListBox();channels_->Dock=DockStyle::Fill;channels_->DrawMode=DrawMode::OwnerDrawFixed;channels_->ItemHeight=24;channels_->DrawItem+=gcnew DrawItemEventHandler(this,&AnimationGraphControl::DrawTrack);channels_->Width=190;channels_->BackColor=BackColor;channels_->ForeColor=UI::OdysseyThemeManager::Palette->Text;channels_->HorizontalScrollbar=true;channels_->IntegralHeight=false;
-        channels_->SelectedIndexChanged+=gcnew EventHandler(this,&AnimationGraphControl::SelectChannel);trackPanel->Controls->Add(channels_);
-        trackTree_=gcnew UI::OdysseyTreeView();trackTree_->CheckBoxes=true;trackTree_->AfterSelect+=gcnew TreeViewEventHandler(this,&AnimationGraphControl::TrackSelected);trackTree_->AfterCheck+=gcnew TreeViewEventHandler(this,&AnimationGraphControl::TrackChecked);trackPanel->Controls->Add(trackTree_);trackTree_->BringToFront();channels_->Visible=false;auto trackMenu=gcnew OdysseyLipSync::UI::OdysseyContextMenu();trackMenu->Renderer=gcnew UI::OdysseyFlatRenderer();for each(String^ command in gcnew array<String^>{"Toggle lock","Isolate channel","Show all channels"}){auto item=gcnew OdysseyLipSync::UI::OdysseyMenuItem(command);item->Click+=gcnew EventHandler(this,&AnimationGraphControl::TrackAction);trackMenu->Items->Add(item);}trackTree_->ContextMenuStrip=trackMenu;
+        channels_->SelectedIndexChanged+=gcnew EventHandler(this,&AnimationGraphControl::SelectChannel);channelHost_=UI::OdysseyScrollHost::Wrap(channels_);trackPanel->Controls->Add(channelHost_);UI::OdysseyScrollHost::Find(channels_)->ViewportChanged+=gcnew EventHandler(this,&AnimationGraphControl::TracksScrolled);
+        trackTree_=gcnew UI::OdysseyTreeView();trackTree_->CheckBoxes=true;trackTree_->AfterSelect+=gcnew TreeViewEventHandler(this,&AnimationGraphControl::TrackSelected);trackTree_->AfterCheck+=gcnew TreeViewEventHandler(this,&AnimationGraphControl::TrackChecked);trackTreeHost_=UI::OdysseyScrollHost::Wrap(trackTree_);trackPanel->Controls->Add(trackTreeHost_);trackTreeHost_->BringToFront();channelHost_->Visible=false;auto trackMenu=gcnew OdysseyLipSync::UI::OdysseyContextMenu();trackMenu->Renderer=gcnew UI::OdysseyFlatRenderer();for each(String^ command in gcnew array<String^>{"Toggle lock","Isolate channel","Show all channels"}){auto item=gcnew OdysseyLipSync::UI::OdysseyMenuItem(command);item->Click+=gcnew EventHandler(this,&AnimationGraphControl::TrackAction);trackMenu->Items->Add(item);}trackTree_->ContextMenuStrip=trackMenu;
+        trackSpacer_=gcnew UI::OdysseyPanel();trackSpacer_->Dock=DockStyle::Top;trackSpacer_->Height=0;trackPanel->Controls->Add(trackSpacer_);channelHost_->Layout+=gcnew LayoutEventHandler(this,&AnimationGraphControl::TrackLayout);
         search_=gcnew OdysseyLipSync::UI::OdysseyTextBox();search_->Dock=DockStyle::Top;search_->Height=24;search_->BackColor=UI::OdysseyThemeManager::Palette->Secondary;search_->ForeColor=UI::OdysseyThemeManager::Palette->Text;search_->AccessibleName="Search animation tracks";search_->TextChanged+=gcnew EventHandler(this,&AnimationGraphControl::FilterTracks);trackPanel->Controls->Add(search_);
         auto trackTitle=gcnew Label();trackHeading_=trackTitle;trackTitle->Text="Animation tracks";trackTitle->Dock=DockStyle::Top;trackTitle->Height=22;trackTitle->ForeColor=UI::OdysseyThemeManager::Palette->Muted;trackPanel->Controls->Add(trackTitle);
-        auto bar=gcnew OdysseyLipSync::UI::OdysseyToolBar();mainBar_=bar;bar->BackColor=UI::OdysseyThemeManager::Palette->Header;bar->ForeColor=UI::OdysseyThemeManager::Palette->Text;bar->Renderer=gcnew UI::OdysseyFlatRenderer();bar->Dock=DockStyle::Top;bar->GripStyle=ToolStripGripStyle::Hidden;
+        auto bar=gcnew OdysseyLipSync::UI::OdysseyToolBar();mainBar_=bar;bar->BackColor=UI::OdysseyThemeManager::Palette->Header;bar->ForeColor=UI::OdysseyThemeManager::Palette->Text;bar->Renderer=gcnew UI::OdysseyFlatRenderer();bar->Dock=DockStyle::None;bar->AutoSize=false;bar->GripStyle=ToolStripGripStyle::Hidden;
         dope_=gcnew OdysseyLipSync::UI::OdysseyToolbarButton("Dope sheet");dope_->CheckOnClick=true;dope_->CheckedChanged+=gcnew EventHandler(this,&AnimationGraphControl::ViewChanged);bar->Items->Add(dope_);
         overlay_=gcnew OdysseyLipSync::UI::OdysseyToolbarButton("Overlay");overlay_->CheckOnClick=true;overlay_->ToolTipText="Show filtered source tracks together in their track colors.";overlay_->CheckedChanged+=gcnew EventHandler(this,&AnimationGraphControl::ViewChanged);bar->Items->Add(overlay_);
         auto fit=gcnew OdysseyLipSync::UI::OdysseyToolbarButton("Fit");fit->Click+=gcnew EventHandler(this,&AnimationGraphControl::FitTimeline);bar->Items->Add(fit);
@@ -48,14 +50,35 @@ namespace OdysseyLipSync { namespace Controls {
         arrangingChrome_=true;
         try
         {
+            int inset=UI::OdysseyThemeManager::Scale(this,6),gap=UI::OdysseyThemeManager::Scale(this,4);
+            auto padding=System::Windows::Forms::Padding(inset);
+            if(mainBar_->Padding!=padding)mainBar_->Padding=padding;
+            if(valuesBar_->Padding!=padding)valuesBar_->Padding=padding;
+            auto minimum=Drawing::Size(0,UI::OdysseyThemeManager::Scale(this,44));
+            if(mainBar_->MinimumSize!=minimum)mainBar_->MinimumSize=minimum;
+            if(valuesBar_->MinimumSize!=minimum)valuesBar_->MinimumSize=minimum;
+            auto contentPadding=System::Windows::Forms::Padding(0,inset,0,0);
+            if(Padding!=contentPadding)Padding=contentPadding;
+            int mainHeight=Math::Max(minimum.Height,mainBar_->GetPreferredSize(Drawing::Size(ClientSize.Width,0)).Height);
+            auto mainBounds=Rectangle(0,inset,ClientSize.Width,mainHeight);if(mainBar_->Bounds!=mainBounds)mainBar_->Bounds=mainBounds;
+            auto trackBounds=Rectangle(0,mainBar_->Bottom,Math::Min(ClientSize.Width,UI::OdysseyThemeManager::Scale(this,190)),Math::Max(0,ClientSize.Height-mainBar_->Bottom));
+            if(channelHost_->Parent!=nullptr&&channelHost_->Parent->Bounds!=trackBounds)channelHost_->Parent->Bounds=trackBounds;
             int left=Math::Min(ClientSize.Width,UI::OdysseyThemeManager::Scale(this,195));
             int width=Math::Max(0,ClientSize.Width-left);
-            int height=Math::Max(UI::OdysseyThemeManager::Scale(this,26),valuesBar_->GetPreferredSize(Drawing::Size(width,0)).Height);
-            auto bounds=Rectangle(left,mainBar_->Bottom,width,height);
+            int height=Math::Max(minimum.Height,valuesBar_->GetPreferredSize(Drawing::Size(width,0)).Height);
+            auto bounds=Rectangle(left,mainBar_->Bottom+gap,width,height);
             if(valuesBar_->Bounds!=bounds){valuesBar_->Bounds=bounds;Redraw();}
+            if(trackSpacer_!=nullptr&&channelHost_->Parent!=nullptr)
+            {
+                auto host=UI::OdysseyScrollHost::Find(channels_);
+                int border=host==nullptr?0:host->ViewportBounds.Top;
+                int spacer=Math::Max(0,UI::OdysseyThemeManager::Scale(this,PlotTop())-channelHost_->Parent->Top-trackHeading_->Height-search_->Height-border);
+                if(trackSpacer_->Height!=spacer)trackSpacer_->Height=spacer;
+            }
         }
         finally{arrangingChrome_=false;}
     }
+    void AnimationGraphControl::TrackLayout(Object^,LayoutEventArgs^){if(!arrangingChrome_&&IsHandleCreated)PerformLayout();}
     void AnimationGraphControl::SetView(bool dope,bool overlay,String^ filter){master_=false;dope_->Checked=dope;overlay_->Checked=overlay;search_->Text=filter;Redraw();}
     AnimationGraphControl::~AnimationGraphControl(){closing_=true;samples_=nullptr;before_=nullptr;if(!sampler_->IsBusy)delete sampler_;sampleTimer_->Stop();delete sampleTimer_;session_->CurvesChanged-=gcnew EventHandler(this,&AnimationGraphControl::RefreshData);session_->Changed-=gcnew EventHandler(this,&AnimationGraphControl::RefreshData);session_->PlayheadChanged-=gcnew EventHandler(this,&AnimationGraphControl::RefreshPosition);delete plot_;delete menu_;}
     int AnimationGraphControl::PlotWidth(){return Math::Max(1,CanvasWidth()-200);}
@@ -63,19 +86,29 @@ namespace OdysseyLipSync { namespace Controls {
     void AnimationGraphControl::ClearSelection(){group_->Clear();selected_=gcnew HashSet<int>();key_=-1;}
     void AnimationGraphControl::ActivateTrack(int index){curve_=index;if(!group_->ContainsKey(index))group_->Add(index,gcnew HashSet<int>());selected_=group_[index];key_=-1;for each(int i in selected_){key_=i;break;}}
     void AnimationGraphControl::SelectChannel(Object^,EventArgs^){if(listing_||channels_->SelectedIndex<0)return;master_=false;Commit();ClearSelection();ActivateTrack(channelIds_[channels_->SelectedIndex]);UpdateMode();Redraw();}
-    Color AnimationGraphControl::TrackColor(int index){return UI::OdysseyThemeManager::Track(index);}
+    Color AnimationGraphControl::TrackColor(int index){return AnimationPlotColors::Track(index);}
     void AnimationGraphControl::DrawTrack(Object^,DrawItemEventArgs^ e)
     {
         if(e->Index<0||e->Index>=channelIds_->Count)return;
         int index=channelIds_[e->Index];auto c=session_->Animation->Curves[index];
         auto foreground=UI::OdysseyStandardArtwork::ListItem(channels_,e);
-        auto brush=gcnew SolidBrush(TrackColor(index));e->Graphics->FillRectangle(brush,e->Bounds.X+6,e->Bounds.Y+6,3,12);delete brush;
+        int inset=UI::OdysseyThemeManager::Scale(this,6),markerHeight=UI::OdysseyThemeManager::Scale(this,12),textInset=UI::OdysseyThemeManager::Scale(this,14);
+        auto brush=gcnew SolidBrush(TrackColor(index));e->Graphics->FillRectangle(brush,e->Bounds.X+inset,e->Bounds.Y+(e->Bounds.Height-markerHeight)/2,UI::OdysseyThemeManager::Scale(this,3),markerHeight);delete brush;
         bool selected=(e->State&DrawItemState::Selected)==DrawItemState::Selected;
-        TextRenderer::DrawText(e->Graphics,safe_cast<String^>(channels_->Items[e->Index]),Font,Rectangle(e->Bounds.X+14,e->Bounds.Y+3,e->Bounds.Width-14,20),c->Visible||selected?foreground:SystemColors::GrayText,TextFormatFlags::EndEllipsis|TextFormatFlags::NoPrefix);
-        if(dope_->Checked)Invalidate();
+        TextRenderer::DrawText(e->Graphics,safe_cast<String^>(channels_->Items[e->Index]),Font,Rectangle(e->Bounds.X+textInset,e->Bounds.Y,Math::Max(0,e->Bounds.Width-textInset),e->Bounds.Height),c->Visible||selected?foreground:UI::OdysseyThemeManager::Palette->DisabledText,TextFormatFlags::EndEllipsis|TextFormatFlags::NoPrefix|TextFormatFlags::VerticalCenter|TextFormatFlags::PreserveGraphicsClipping);
+        TracksScrolled(nullptr,EventArgs::Empty);
+    }
+    void AnimationGraphControl::TracksScrolled(Object^,EventArgs^)
+    {
+        if(!closing_&&dope_!=nullptr&&dope_->Checked&&plottedTop_!=channels_->TopIndex)
+        {
+            plottedTop_=channels_->TopIndex;dirtyPlot_=true;
+            int left=UI::OdysseyThemeManager::Scale(this,195),top=UI::OdysseyThemeManager::Scale(this,PlotTop());
+            Invalidate(Rectangle(left,top,Math::Max(0,Width-left),Math::Max(0,Height-top)));
+        }
     }
     void AnimationGraphControl::FilterTracks(Object^,EventArgs^){if(dragging_)Commit();auto signature=gcnew System::Text::StringBuilder(search_->Text);if(session_->Animation!=nullptr)for each(auto c in session_->Animation->Curves)signature->Append(c->Channel)->Append(c->Visible)->Append(c->Locked)->Append(c->Manual);String^ key=signature->ToString();if(key==trackSignature_){UpdateMode();Redraw();return;}trackSignature_=key;listing_=true;channels_->BeginUpdate();trackTree_->BeginUpdate();auto expanded=gcnew HashSet<String^>();for each(TreeNode^ node in trackTree_->Nodes)if(node->IsExpanded)expanded->Add(node->Text);bool first=trackTree_->Nodes->Count==0;trackTree_->Nodes->Clear();auto master=trackTree_->Nodes->Add("Master — all curves");master->Tag=-1;master->Checked=true;auto categories=gcnew Dictionary<String^,TreeNode^>();channels_->Items->Clear();channelIds_->Clear();auto a=session_->Animation;if(a!=nullptr)for(int i=0;i<a->Curves->Count;++i){auto c=a->Curves[i];if(c->Channel->IndexOf(search_->Text,StringComparison::OrdinalIgnoreCase)<0)continue;String^ lower=c->Channel->ToLowerInvariant();String^ category=lower->StartsWith("ctrl_")?"FDS controls":lower->Contains("jaw")?"Jaw":lower->Contains("tongue")?"Tongue":lower->Contains("corner")?"Mouth corners":lower->Contains("brow")?"Eyebrows":lower->Contains("eye")||lower->Contains("lid")?"Eyes":lower->Contains("cheek")?"Cheeks":lower->Contains("lip")||lower->Contains("mouth")?"Lips":"Facial expressions";if(!categories->ContainsKey(category)){auto root=trackTree_->Nodes->Add(category);categories->Add(category,root);}auto leaf=categories[category]->Nodes->Add(c->Channel->Replace("CTRL_expressions_","FDS: ")+(c->Locked?" [locked]":""));leaf->Tag=i;leaf->Checked=c->Visible;leaf->ForeColor=TrackColor(i);if(i==curve_&&!master_)trackTree_->SelectedNode=leaf;channelIds_->Add(i);channels_->Items->Add(c->Channel->Replace("CTRL_expressions_","FDS: ")+(c->Locked?" [L]":c->Manual?" *":""));}int found=channelIds_->IndexOf(curve_);if(found>=0)channels_->SelectedIndex=found;else if(channelIds_->Count>0){channels_->SelectedIndex=0;ActivateTrack(channelIds_[0]);}channels_->EndUpdate();for each(TreeNode^ node in trackTree_->Nodes){bool all=true;for each(TreeNode^ child in node->Nodes)all=all&&child->Checked;node->Checked=all;if(first||expanded->Contains(node->Text)||search_->Text->Length>0)node->Expand();}if(master_)trackTree_->SelectedNode=master;trackTree_->EndUpdate();listing_=false;UpdateMode();Redraw();}
-    void AnimationGraphControl::ViewChanged(Object^,EventArgs^){Commit();channels_->Visible=dope_->Checked;trackTree_->Visible=!dope_->Checked;Redraw();}
+    void AnimationGraphControl::ViewChanged(Object^,EventArgs^){Commit();channelHost_->Visible=dope_->Checked;trackTreeHost_->Visible=!dope_->Checked;if(dope_->Checked)channelHost_->BringToFront();else trackTreeHost_->BringToFront();Redraw();}
     int AnimationGraphControl::DopeTrackAt(int y){int row=channels_->TopIndex+(y-PlotTop())/24;return row>=0&&row<channelIds_->Count?channelIds_[row]:-1;}
     PointF AnimationGraphControl::TrackKeyPoint(int track,FacialKey^ key){PointF p=KeyPoint(key);if(dope_->Checked)p.Y=static_cast<float>(PlotTop()+12+(channelIds_->IndexOf(track)-channels_->TopIndex)*24);return p;}
     Application::CurveEditState^ AnimationGraphControl::BeginSelectionEdit(){auto indices=gcnew List<int>();for each(auto pair in group_)if(pair.Value->Count>0&&!session_->Animation->Curves[pair.Key]->Locked)indices->Add(pair.Key);return session_->BeginCurveEdit(indices->ToArray());}
@@ -123,35 +156,35 @@ namespace OdysseyLipSync { namespace Controls {
     }
     void AnimationGraphControl::DrawKey(Graphics^ g,FacialKey^ key,PointF p,bool selected,Brush^ brush)
     {
-        float r=selected?5.0f:3.0f;Brush^ fill=selected?UI::OdysseyDrawing::Brush(UI::OdysseyThemeManager::Palette->Panel):brush;
+        float r=3.0f;Brush^ fill=brush;
         if(key->Interpolation==FacialInterpolation::Bezier||key->Interpolation==FacialInterpolation::Cubic||key->Interpolation==FacialInterpolation::AutoClamped)g->FillEllipse(fill,p.X-r,p.Y-r,2*r,2*r);
         else if(key->Interpolation==FacialInterpolation::Constant)g->FillRectangle(fill,p.X-r,p.Y-r,2*r,2*r);
         else {array<PointF>^ points=key->Interpolation==FacialInterpolation::Linear?gcnew array<PointF>{PointF(p.X,p.Y-r),PointF(p.X+r,p.Y),PointF(p.X,p.Y+r),PointF(p.X-r,p.Y)}:gcnew array<PointF>{PointF(p.X-r,p.Y-r),PointF(p.X+r,p.Y-r),PointF(p.X,p.Y),PointF(p.X+r,p.Y+r),PointF(p.X-r,p.Y+r),PointF(p.X,p.Y)};g->FillPolygon(fill,points);}
-        if(selected)g->DrawEllipse(UI::OdysseyDrawing::Pen(UI::OdysseyThemeManager::Palette->Geometry),p.X-7,p.Y-7,14.0f,14.0f);
+        if(selected)g->DrawEllipse(UI::OdysseyDrawing::Pen(AnimationPlotColors::Text),p.X-7,p.Y-7,14.0f,14.0f);
     }
     void AnimationGraphControl::DrawPlot(Graphics^ g)
     {
-        g->Clear(BackColor);g->SmoothingMode=System::Drawing::Drawing2D::SmoothingMode::AntiAlias;
+        g->Clear(AnimationPlotColors::Background);g->SmoothingMode=System::Drawing::Drawing2D::SmoothingMode::AntiAlias;
 
-        auto c=CurrentCurve();if(c==nullptr){g->DrawString("Create animation to edit its source curves.",Font,UI::OdysseyDrawing::Brush(UI::OdysseyThemeManager::Palette->Text),200.0f,static_cast<float>(PlotTop()-20));return;}
-        g->DrawString(master_?"MASTER • all source and FDS curves":(dope_->Checked?"DOPE SHEET  •  drag across rows to select keys  |  ":"CURVES  •  ")+c->Channel+(c->Locked?" [locked]":c->Manual?" (edited)":"")+"   "+selected_->Count.ToString()+" selected",Font,UI::OdysseyDrawing::Brush(UI::OdysseyThemeManager::Palette->Accent),195.0f,static_cast<float>(PlotTop()-20));
+        auto c=CurrentCurve();if(c==nullptr){g->DrawString("Create animation to edit its source curves.",Font,UI::OdysseyDrawing::Brush(AnimationPlotColors::Text),200.0f,static_cast<float>(PlotTop()-20));return;}
+        g->DrawString(master_?"MASTER • all source and FDS curves":(dope_->Checked?"DOPE SHEET  •  drag across rows to select keys  |  ":"CURVES  •  ")+c->Channel+(c->Locked?" [locked]":c->Manual?" (edited)":"")+"   "+selected_->Count.ToString()+" selected",Font,UI::OdysseyDrawing::Brush(AnimationPlotColors::Primary),195.0f,static_cast<float>(PlotTop()-20));
         float gh=static_cast<float>(Math::Max(1,CanvasHeight()-PlotTop()-25)*vertical_);double scale=PlotWidth()*zoom_/session_->Duration;
-        for(int i=0;i<=32;++i){float x=195+i*PlotWidth()/32.0f;g->DrawLine(UI::OdysseyDrawing::Pen(UI::OdysseyThemeManager::Palette->Background),x,static_cast<float>(PlotTop()),x,static_cast<float>(CanvasHeight()-25));}
-        for(int i=0;i<=8;++i){float x=195+i*PlotWidth()/8.0f;g->DrawLine(UI::OdysseyDrawing::Pen(UI::OdysseyThemeManager::Palette->Grid),x,static_cast<float>(PlotTop()),x,static_cast<float>(CanvasHeight()-25));g->DrawString((offset_+i*session_->Duration/zoom_/8).ToString("F2"),Font,UI::OdysseyDrawing::Brush(UI::OdysseyThemeManager::Palette->Muted),x,static_cast<float>(CanvasHeight()-22));}
-        if(!dope_->Checked)for(int i=0;i<=4;++i){float y=CanvasHeight()-25-static_cast<float>(i*.25-valueOffset_)*gh;if(y>=PlotTop()&&y<=CanvasHeight()-25){g->DrawLine(UI::OdysseyDrawing::Pen(UI::OdysseyThemeManager::Palette->Grid),195.0f,y,static_cast<float>(CanvasWidth()),y);g->DrawString((i*.25).ToString("F2"),Font,UI::OdysseyDrawing::Brush(UI::OdysseyThemeManager::Palette->Muted),196.0f,i==0?y-14:y);}}
+        for(int i=0;i<=32;++i){float x=195+i*PlotWidth()/32.0f;g->DrawLine(UI::OdysseyDrawing::Pen(Color::FromArgb(90,AnimationPlotColors::Grid)),x,static_cast<float>(PlotTop()),x,static_cast<float>(CanvasHeight()-25));}
+        for(int i=0;i<=8;++i){float x=195+i*PlotWidth()/8.0f;g->DrawLine(UI::OdysseyDrawing::Pen(AnimationPlotColors::Grid),x,static_cast<float>(PlotTop()),x,static_cast<float>(CanvasHeight()-25));g->DrawString((offset_+i*session_->Duration/zoom_/8).ToString("F2"),Font,UI::OdysseyDrawing::Brush(AnimationPlotColors::Text),x,static_cast<float>(CanvasHeight()-22));}
+        if(!dope_->Checked)for(int i=0;i<=4;++i){float y=CanvasHeight()-25-static_cast<float>(i*.25-valueOffset_)*gh;if(y>=PlotTop()&&y<=CanvasHeight()-25){g->DrawLine(UI::OdysseyDrawing::Pen(AnimationPlotColors::Grid),195.0f,y,static_cast<float>(CanvasWidth()),y);g->DrawString((i*.25).ToString("F2"),Font,UI::OdysseyDrawing::Brush(AnimationPlotColors::Text),196.0f,i==0?y-14:y);}}
         auto saved=g->Save();g->SetClip(Rectangle(195,PlotTop(),PlotWidth()+5,Math::Max(1,CanvasHeight()-PlotTop()-25)));
         if(dope_->Checked)
         {
-            for(int row=channels_->TopIndex;row<channelIds_->Count;++row){int index=channelIds_[row];float y=static_cast<float>(PlotTop()+(row-channels_->TopIndex)*24);if(y>CanvasHeight()-25)break;auto curve=session_->Animation->Curves[index];if((row%2)==0){auto stripe=gcnew SolidBrush(UI::OdysseyThemeManager::Palette->Secondary);g->FillRectangle(stripe,195.0f,y,static_cast<float>(PlotWidth()),24.0f);delete stripe;}g->DrawLine(UI::OdysseyDrawing::Pen(UI::OdysseyThemeManager::Palette->Grid),195.0f,y+24,static_cast<float>(CanvasWidth()),y+24);if(!curve->Visible)continue;auto brush=gcnew SolidBrush(TrackColor(index));DrawTrackKeys(g,index,curve,brush);delete brush;}
+            for(int row=channels_->TopIndex;row<channelIds_->Count;++row){int index=channelIds_[row];float y=static_cast<float>(PlotTop()+(row-channels_->TopIndex)*24);if(y>CanvasHeight()-25)break;auto curve=session_->Animation->Curves[index];if((row%2)==0){auto stripe=gcnew SolidBrush(Color::FromArgb(32,AnimationPlotColors::Grid));g->FillRectangle(stripe,195.0f,y,static_cast<float>(PlotWidth()),24.0f);delete stripe;}g->DrawLine(UI::OdysseyDrawing::Pen(AnimationPlotColors::Grid),195.0f,y+24,static_cast<float>(CanvasWidth()),y+24);if(!curve->Visible)continue;auto brush=gcnew SolidBrush(TrackColor(index));DrawTrackKeys(g,index,curve,brush);delete brush;}
         }
         else
         {
             if(samples_!=nullptr&&(displayVersion_==sampleVersion_||translatedSamples_))for each(auto pair in samples_){if(!master_&&pair.Key==curve_&&pair.Value->Length>1){auto fill=gcnew array<PointF>(pair.Value->Length+2);Array::Copy(pair.Value,fill,pair.Value->Length);fill[fill->Length-2]=PointF(pair.Value[pair.Value->Length-1].X,static_cast<float>(CanvasHeight()-25+valueOffset_*gh));fill[fill->Length-1]=PointF(pair.Value[0].X,static_cast<float>(CanvasHeight()-25+valueOffset_*gh));g->FillPolygon(UI::OdysseyDrawing::Brush(Color::FromArgb(36,TrackColor(pair.Key))),fill);}auto pen=gcnew Pen(TrackColor(pair.Key),pair.Key==curve_?2.0f:1.0f);g->DrawLines(pen,pair.Value);delete pen;}
             if(!master_&&c->Visible){auto brush=gcnew SolidBrush(TrackColor(curve_));DrawTrackKeys(g,curve_,c,brush);delete brush;
-                if(key_>=0&&key_<c->Keys->Count&&(c->Keys[key_]->Interpolation==FacialInterpolation::Bezier||c->Keys[key_]->Interpolation==FacialInterpolation::Cubic))for(int dir=-1;dir<=1;dir+=2){PointF h=HandlePoint(dir),k=KeyPoint(c->Keys[key_]);g->DrawLine(UI::OdysseyDrawing::Pen(UI::OdysseyThemeManager::Palette->Geometry),k,h);g->FillEllipse(UI::OdysseyDrawing::Brush(UI::OdysseyThemeManager::Palette->Geometry),h.X-4,h.Y-4,8.0f,8.0f);}}
+                if(key_>=0&&key_<c->Keys->Count&&(c->Keys[key_]->Interpolation==FacialInterpolation::Bezier||c->Keys[key_]->Interpolation==FacialInterpolation::Cubic))for(int dir=-1;dir<=1;dir+=2){PointF h=HandlePoint(dir),k=KeyPoint(c->Keys[key_]);g->DrawLine(UI::OdysseyDrawing::Pen(AnimationPlotColors::Primary),k,h);g->FillEllipse(UI::OdysseyDrawing::Brush(AnimationPlotColors::Primary),h.X-4,h.Y-4,8.0f,8.0f);}}
         }
         g->Restore(saved);
-        if(session_->SelectedLine!=nullptr)for each(auto marker in session_->SelectedLine->Markers){float x=static_cast<float>(195+(marker->Time-offset_)*scale);if(x>=195&&x<CanvasWidth()){g->DrawLine(UI::OdysseyDrawing::Pen(UI::OdysseyThemeManager::Palette->Accent),x,static_cast<float>(PlotTop()),x,static_cast<float>(CanvasHeight()-25));g->DrawString(marker->Name,Font,UI::OdysseyDrawing::Brush(UI::OdysseyThemeManager::Palette->Accent),x+3,static_cast<float>(PlotTop()));}}
+        if(session_->SelectedLine!=nullptr)for each(auto marker in session_->SelectedLine->Markers){float x=static_cast<float>(195+(marker->Time-offset_)*scale);if(x>=195&&x<CanvasWidth()){g->DrawLine(UI::OdysseyDrawing::Pen(AnimationPlotColors::Primary),x,static_cast<float>(PlotTop()),x,static_cast<float>(CanvasHeight()-25));g->DrawString(marker->Name,Font,UI::OdysseyDrawing::Brush(AnimationPlotColors::Primary),x+3,static_cast<float>(PlotTop()));}}
     }
     void AnimationGraphControl::OnPaint(PaintEventArgs^ e)
     {
@@ -160,8 +193,8 @@ namespace OdysseyLipSync { namespace Controls {
         if(plot_==nullptr||plot_->Size!=ClientSize){delete plot_;plot_=gcnew Bitmap(Width,Height);Redraw();}
         if(dope_->Checked&&plottedTop_!=channels_->TopIndex){plottedTop_=channels_->TopIndex;dirtyPlot_=true;}
         if(dirtyPlot_){auto g=Graphics::FromImage(plot_);try{g->ScaleTransform(DeviceDpi/96.0f,DeviceDpi/96.0f);DrawPlot(g);dirtyPlot_=false;}finally{delete g;}}
-        e->Graphics->DrawImageUnscaled(plot_,0,0);auto transform=e->Graphics->Save();e->Graphics->ScaleTransform(DeviceDpi/96.0f,DeviceDpi/96.0f);float x=static_cast<float>(195+(session_->Position-offset_)*PlotWidth()*zoom_/session_->Duration);paintedPlayhead_=x*DeviceDpi/96.0f;if(x>=195&&x<CanvasWidth())e->Graphics->DrawLine(UI::OdysseyDrawing::Pen(UI::OdysseyThemeManager::Palette->Playhead),x,static_cast<float>(PlotTop()),x,static_cast<float>(CanvasHeight()));
-        if(boxing_){auto brush=gcnew SolidBrush(Color::FromArgb(40,UI::OdysseyThemeManager::Palette->Accent));e->Graphics->FillRectangle(brush,box_);delete brush;e->Graphics->DrawRectangle(UI::OdysseyDrawing::Pen(UI::OdysseyThemeManager::Palette->Accent),box_);}e->Graphics->Restore(transform);
+        e->Graphics->DrawImageUnscaled(plot_,0,0);auto transform=e->Graphics->Save();e->Graphics->ScaleTransform(DeviceDpi/96.0f,DeviceDpi/96.0f);float x=static_cast<float>(195+(session_->Position-offset_)*PlotWidth()*zoom_/session_->Duration);paintedPlayhead_=x*DeviceDpi/96.0f;if(x>=195&&x<CanvasWidth())e->Graphics->DrawLine(UI::OdysseyDrawing::Pen(AnimationPlotColors::Playhead),x,static_cast<float>(PlotTop()),x,static_cast<float>(CanvasHeight()));
+        if(boxing_){auto brush=gcnew SolidBrush(Color::FromArgb(40,AnimationPlotColors::Primary));e->Graphics->FillRectangle(brush,box_);delete brush;e->Graphics->DrawRectangle(UI::OdysseyDrawing::Pen(AnimationPlotColors::Primary),box_);}e->Graphics->Restore(transform);
     }
     void AnimationGraphControl::OnMouseDown(MouseEventArgs^ e)
     {
@@ -215,7 +248,7 @@ namespace OdysseyLipSync { namespace Controls {
             for each(auto track in groupOrigins_){auto curve=session_->Animation->Curves[track.Key];auto selection=group_[track.Key];for each(auto entry in track.Value){int i=entry.Key;auto p=entry.Value;minT=Math::Max(minT,-p->Item1);maxT=Math::Min(maxT,session_->Animation->Duration-p->Item1);minV=Math::Max(minV,-p->Item2);maxV=Math::Min(maxV,1.0-p->Item2);if(i>0&&!selection->Contains(i-1))minT=Math::Max(minT,curve->Keys[i-1]->Time+Math::Min(1e-6,(p->Item1-curve->Keys[i-1]->Time)*.5)-p->Item1);if(i+1<curve->Keys->Count&&!selection->Contains(i+1))maxT=Math::Min(maxT,curve->Keys[i+1]->Time-Math::Min(1e-6,(curve->Keys[i+1]->Time-p->Item1)*.5)-p->Item1);}}
             dt=Math::Max(minT,Math::Min(maxT,dt));dv=Math::Max(minV,Math::Min(maxV,dv));for each(auto track in groupOrigins_){auto curve=session_->Animation->Curves[track.Key];for each(auto entry in track.Value){curve->Keys[entry.Key]->Time=entry.Value->Item1+dt;curve->Keys[entry.Key]->Value=entry.Value->Item2+dv;}if(track.Value->Count>0)curve->Manual=true;}
         }
-        c->Manual=true;session_->InvalidatePreview();Redraw();
+        c->Manual=true;session_->NotifyPreviewChanged();Redraw();
     }
     void AnimationGraphControl::Commit()
     {
@@ -243,7 +276,7 @@ namespace OdysseyLipSync { namespace Controls {
     void AnimationGraphControl::EditKey(Object^,EventArgs^)
     {
         auto c=CurrentCurve();if(c==nullptr||c->Locked||key_<0)return;auto k=c->Keys[key_];auto copy=gcnew FacialKey();copy->Time=k->Time;copy->Value=k->Value;copy->Interpolation=k->Interpolation;copy->InTangent=k->InTangent;copy->OutTangent=k->OutTangent;copy->InWeight=k->InWeight;copy->OutWeight=k->OutWeight;
-        auto dialog=gcnew Form();dialog->Text="Key values and Bezier handles";dialog->Size=Drawing::Size(400,400);dialog->StartPosition=FormStartPosition::CenterParent;auto grid=gcnew UI::OdysseyPropertyGrid();grid->Dock=DockStyle::Fill;grid->SelectedObject=copy;dialog->Controls->Add(grid);auto ok=gcnew OdysseyLipSync::UI::OdysseyButton();ok->Text="Apply";ok->Dock=DockStyle::Bottom;ok->DialogResult=DialogResult::OK;dialog->Controls->Add(ok);dialog->AcceptButton=ok;UI::OdysseyThemeManager::Apply(dialog);
+        auto dialog=gcnew Form();dialog->Text="Key values and Bezier handles";dialog->Size=Drawing::Size(400,400);dialog->StartPosition=FormStartPosition::CenterParent;auto grid=gcnew UI::OdysseyPropertyInspector();grid->Dock=DockStyle::Fill;grid->SelectedObject=copy;for each(System::ComponentModel::PropertyDescriptor^ property in System::ComponentModel::TypeDescriptor::GetProperties(copy))grid->ExpandCategory(property->Category);dialog->Controls->Add(grid);auto ok=gcnew OdysseyLipSync::UI::OdysseyButton();ok->Text="Apply";ok->Dock=DockStyle::Bottom;ok->DialogResult=DialogResult::OK;dialog->Controls->Add(ok);dialog->AcceptButton=ok;UI::OdysseyThemeManager::Apply(dialog);
         if(dialog->ShowDialog(FindForm())==DialogResult::OK){if(copy->Time<0||copy->Time>session_->Animation->Duration||(key_>0&&copy->Time<=c->Keys[key_-1]->Time)||(key_+1<c->Keys->Count&&copy->Time>=c->Keys[key_+1]->Time)||copy->Value<0||copy->Value>1||Double::IsNaN(copy->Time)||Double::IsNaN(copy->Value)||Double::IsInfinity(copy->Time)||Double::IsInfinity(copy->Value)||copy->InWeight<.001||copy->InWeight>1||copy->OutWeight<.001||copy->OutWeight>1||Double::IsNaN(copy->InWeight)||Double::IsNaN(copy->OutWeight)||Double::IsNaN(copy->InTangent)||Double::IsNaN(copy->OutTangent)||Double::IsInfinity(copy->InTangent)||Double::IsInfinity(copy->OutTangent))MessageBox::Show(dialog,"Keep time between neighbouring keys, value in 0–1, and handle weights in 0.001–1.");else{before_=session_->BeginCurveEdit(gcnew array<int>{curve_});c->Keys[key_]=copy;c->Manual=true;Commit();}}delete dialog;
     }
     bool AnimationGraphControl::IsInputKey(Keys data){return data==Keys::Delete||data==Keys::I||Control::IsInputKey(data);}

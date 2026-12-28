@@ -10,7 +10,7 @@ namespace OdysseyLipSync { namespace Forms {
         editorFont_ = gcnew System::Drawing::Font("Consolas", 11); editor_->Font = editorFont_; editor_->DetectUrls = false;
         Button^ apply = gcnew OdysseyLipSync::UI::OdysseyButton(); apply->Text = "Apply screenplay"; apply->Dock = DockStyle::Bottom; apply->Height = 34;
         apply->Click += gcnew EventHandler(this, &ScreenplayForm::Apply);
-        Controls->Add(editor_); Controls->Add(apply); FormClosing += gcnew FormClosingEventHandler(this, &ScreenplayForm::Closing);
+        Controls->Add(OdysseyLipSync::UI::OdysseyScrollHost::Wrap(editor_)); Controls->Add(apply); FormClosing += gcnew FormClosingEventHandler(this, &ScreenplayForm::Closing);
     }
     ScreenplayForm::~ScreenplayForm() { delete editor_; delete editorFont_; }
     void ScreenplayForm::Apply(Object^, EventArgs^)

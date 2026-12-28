@@ -46,6 +46,7 @@ public ref class OdysseyListBox : ListBox
 {
 public:
     OdysseyListBox();
+    ~OdysseyListBox();
 protected:
     virtual void WndProc(Message% m) override;
     virtual void OnDrawItem(DrawItemEventArgs^ e) override;
@@ -56,6 +57,6 @@ protected:
     virtual void OnMouseLeave(EventArgs^ e) override;
     virtual void OnMouseMove(MouseEventArgs^ e) override;
     virtual void OnEnabledChanged(EventArgs^ e) override;
-private: bool paintingFrame_; int hotItem_,automaticItemHeight_;
+private: bool paintingFrame_,paintingClient_,printingClient_; int hotItem_,automaticItemHeight_; BufferedGraphicsContext^ clientBuffer_;
 };
 }}

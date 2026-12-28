@@ -22,6 +22,7 @@ namespace OdysseyLipSync { namespace Rendering {
         [DllImport("OdysseyMetaHuman.dll",CallingConvention=CallingConvention::Cdecl,CharSet=CharSet::Ansi)] static int odmh_evaluate(IntPtr model,array<float>^ values,int count,array<float>^ head,StringBuilder^ error,int capacity);
         [DllImport("OdysseyMetaHuman.dll",CallingConvention=CallingConvention::Cdecl,CharSet=CharSet::Ansi)] static int odmh_capture(IntPtr model,IntPtr window,int width,int height,array<float>^ camera,int topology,int points,array<Byte>^ pixels,int length,StringBuilder^ error,int capacity);
         [DllImport("OdysseyMetaHuman.dll",CallingConvention=CallingConvention::Cdecl,CharSet=CharSet::Ansi)] static int odmh_capture_layers(IntPtr model,IntPtr window,int width,int height,array<float>^ camera,int mesh,int topology,int points,array<Byte>^ pixels,int length,StringBuilder^ error,int capacity);
+        [DllImport("OdysseyMetaHuman.dll",CallingConvention=CallingConvention::Cdecl,CharSet=CharSet::Ansi)] static int odmh_present(IntPtr model,IntPtr window,int width,int height,array<float>^ camera,int mesh,int topology,int points,int lashes,StringBuilder^ error,int capacity);
         [DllImport("user32.dll")] static bool SetWindowPos(IntPtr window,IntPtr after,int x,int y,int width,int height,UInt32 flags);
         [DllImport("OdysseyMetaHuman.dll",CallingConvention=CallingConvention::Cdecl,CharSet=CharSet::Ansi)] static int odmh_capture_options(IntPtr model,IntPtr window,int width,int height,array<float>^ camera,int mesh,int topology,int points,int lashes,float pixelScale,array<Byte>^ pixels,int length,StringBuilder^ error,int capacity);
     };
@@ -32,6 +33,9 @@ namespace OdysseyLipSync { namespace Rendering {
         MetaHumanModel(){gate_=gcnew Object();DetailLevel=1;Status="Loading local MetaHuman DNA…";}
         ~MetaHumanModel(){System::Threading::Monitor::Enter(gate_);try{Close();if(surface_!=nullptr){surface_->DestroyHandle();surface_=nullptr;}}finally{System::Threading::Monitor::Exit(gate_);}}
         property String^ Status;
+        property String^ RendererStatus;
+        property bool HardwareRendering;
+        property long long PresentedFrames;
         property bool Ready;
         property int Revision;
         property int DetailLevel;
@@ -82,6 +86,24 @@ namespace OdysseyLipSync { namespace Rendering {
             catch(Exception^ error){Ready=false;Status="MetaHuman preview: "+error->Message;}
             finally{System::Threading::Monitor::Exit(gate_);}
         }
+        // No per-frame pixel readback: the native device owns mesh, skinning,
+        // normals, depth and the swap chain. RigLogic evaluation stays on worker_.
+        bool Present(IntPtr window,int width,int height,SchematicCamera^ camera,bool mesh,bool topology,bool points,bool eyelashes)
+        {
+            if(!Ready||width<1||height<1)return false;
+            if(!System::Threading::Monitor::TryEnter(gate_))return HardwareRendering;
+            try
+            {
+                if(!Ready)return false;
+                if(DateTime::UtcNow<gpuRetryAt_)return false;
+                auto view=gcnew array<float>{static_cast<float>(camera->Yaw),static_cast<float>(camera->Pitch),static_cast<float>(camera->PanX),static_cast<float>(-camera->PanY),static_cast<float>(camera->FieldOfView),static_cast<float>(camera->Zoom)};
+                auto message=gcnew StringBuilder(2048);
+                if(!MetaHumanNative::odmh_present(native_,window,width,height,view,mesh?1:0,topology?1:0,points?1:0,eyelashes?1:0,message,message->Capacity))
+                {HardwareRendering=false;RendererStatus="CPU readback fallback: "+message->ToString();gpuRetryAt_=DateTime::UtcNow.AddSeconds(5);return false;}
+                HardwareRendering=true;RendererStatus=message->ToString();++PresentedFrames;return true;
+            }
+            finally{System::Threading::Monitor::Exit(gate_);}
+        }
         Bitmap^ Capture(int width,int height,SchematicCamera^ camera,bool topology,bool points)
         {return Capture(width,height,camera,true,topology,points);}
         Bitmap^ Capture(int width,int height,SchematicCamera^ camera,bool mesh,bool topology,bool points)
@@ -108,7 +130,7 @@ namespace OdysseyLipSync { namespace Rendering {
             finally{System::Threading::Monitor::Exit(gate_);}
         }
     private:
-        Object^ gate_;IntPtr native_;String^ path_;array<String^>^ names_;NativeWindow^ surface_;
-        void Close(){Ready=false;DetailLevelCount=0;if(native_!=IntPtr::Zero){MetaHumanNative::odmh_close(native_);native_=IntPtr::Zero;}}
+        DateTime gpuRetryAt_;Object^ gate_;IntPtr native_;String^ path_;array<String^>^ names_;NativeWindow^ surface_;
+        void Close(){Ready=false;HardwareRendering=false;gpuRetryAt_=DateTime::MinValue;DetailLevelCount=0;if(native_!=IntPtr::Zero){MetaHumanNative::odmh_close(native_);native_=IntPtr::Zero;}}
     };
 }}

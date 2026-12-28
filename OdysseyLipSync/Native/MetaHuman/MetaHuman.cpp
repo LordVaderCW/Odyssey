@@ -3,6 +3,10 @@
 #include <windows.h>
 #include <gl/GL.h>
 #include <gl/GLU.h>
+#include <d3d11.h>
+#include <d3dcompiler.h>
+#include <DirectXMath.h>
+#include <wrl/client.h>
 #include <riglogic/RigLogic.h>
 #include <algorithm>
 #include <cmath>
@@ -40,6 +44,7 @@ struct Delta {uint32_t vertex;V offset;};
 struct Shape {uint16_t channel;std::vector<Delta> deltas;};
 struct UV {float u,v;};
 struct Surface {std::string name;bool eye=false;std::vector<UV> eyeUV;V wire;std::vector<Vertex> vertices;std::vector<Shape> shapes;std::vector<unsigned> triangles,edges;std::vector<V> deformed,normals;};
+#include "GpuViewport.h"
 struct Model {
  rl4::ScopedPtr<rl4::BinaryStreamReader> reader;
  rl4::ScopedPtr<rl4::RigLogic> logic;
@@ -48,6 +53,7 @@ struct Model {
  std::vector<M> bind,inverseBind,world;std::vector<uint16_t> parents;
  std::vector<std::string> controls;std::vector<V> joints;std::mutex mutex;V pivot;float extent=1;int head=-1,neck=-1;
  HWND window=nullptr;HDC dc=nullptr;HGLRC rc=nullptr;std::string description;
+ std::unique_ptr<GpuViewport> gpu;std::vector<M> skin;std::vector<float> shapeValues;unsigned revision=0,cpuRevision=~0u;bool gpuPose=false;ULONGLONG retryGpuAt=0;std::string renderer="Not yet presented";
  ~Model(){releaseGL();}
  void releaseGL(){if(rc){wglMakeCurrent(nullptr,nullptr);wglDeleteContext(rc);rc=nullptr;}eyeTexture=0;if(dc){ReleaseDC(window,dc);dc=nullptr;}window=nullptr;}
  void load(const wchar_t* path){
@@ -77,7 +83,7 @@ struct Model {
    for(uint32_t f=0;f<reader->getFaceCount(index);++f){auto polygon=reader->getFaceVertexLayoutIndices(index,f);std::vector<unsigned> face;for(auto layout:polygon){unsigned v=reader->getVertexLayout(index,layout).position;if(v>=count)throw std::runtime_error("DNA face index is out of range.");face.push_back(v);}for(size_t j=1;j+1<face.size();++j){surface.triangles.insert(surface.triangles.end(),{face[0],face[j],face[j+1]});}for(size_t j=0;j<face.size();++j)surface.edges.insert(surface.edges.end(),{face[j],face[(j+1)%face.size()]});}
    // Each shared edge is drawn once: repeated alpha blending obscures iris detail.
    std::vector<std::pair<unsigned,unsigned>> edges;for(size_t e=0;e+1<surface.edges.size();e+=2)edges.emplace_back(std::min(surface.edges[e],surface.edges[e+1]),std::max(surface.edges[e],surface.edges[e+1]));std::sort(edges.begin(),edges.end());edges.erase(std::unique(edges.begin(),edges.end()),edges.end());surface.edges.clear();for(const auto& edge:edges)surface.edges.insert(surface.edges.end(),{edge.first,edge.second});
-   for(uint16_t s=0;s<reader->getBlendShapeTargetCount(index);++s){Shape shape;shape.channel=reader->getBlendShapeChannelIndex(index,s);auto ids=reader->getBlendShapeTargetVertexIndices(index,s);for(uint32_t d=0;d<ids.size();++d){if(ids[d]>=count)throw std::runtime_error("Invalid DNA corrective shape index.");auto v=reader->getBlendShapeTargetDelta(index,s,d);shape.deltas.push_back({ids[d],{v.x,v.y,v.z}});}surface.shapes.push_back(std::move(shape));}
+   for(uint16_t s=0;s<reader->getBlendShapeTargetCount(index);++s){Shape shape;shape.channel=reader->getBlendShapeChannelIndex(index,s);if(shape.channel>=instance->getBlendShapeOutputs().size())throw std::runtime_error("DNA corrective channel is out of range.");auto ids=reader->getBlendShapeTargetVertexIndices(index,s);for(uint32_t d=0;d<ids.size();++d){if(ids[d]>=count)throw std::runtime_error("Invalid DNA corrective shape index.");auto v=reader->getBlendShapeTargetDelta(index,s,d);shape.deltas.push_back({ids[d],{v.x,v.y,v.z}});}surface.shapes.push_back(std::move(shape));}
    surface.eye=surface.name.find("eyeLeft")!=std::string::npos||surface.name.find("eyeRight")!=std::string::npos;
    surface.wire=surface.eye?(surface.name.find("Left")!=std::string::npos?V{.25f,.95f,.65f}:V{1.f,.68f,.25f}):surface.name.find("teeth")!=std::string::npos?V{1.f,.88f,.55f}:surface.name.find("saliva")!=std::string::npos?V{.65f,.55f,1.f}:surface.name.find("eye")!=std::string::npos?V{.95f,.5f,.8f}:V{.38f,.65f,.76f};
    if(surface.eye){V a{1e10f,1e10f,1e10f},b{-1e10f,-1e10f,-1e10f};for(const auto& v:surface.vertices){a={std::min(a.x,v.bind.x),std::min(a.y,v.bind.y),std::min(a.z,v.bind.z)};b={std::max(b.x,v.bind.x),std::max(b.y,v.bind.y),std::max(b.z,v.bind.z)};}V centre=(a+b)*.5f;float diameter=std::max(b.x-a.x,b.y-a.y);for(const auto& v:surface.vertices)surface.eyeUV.push_back(v.bind.z>=centre.z&&diameter>0?UV{.5f+(v.bind.x-centre.x)/diameter,.5f+(v.bind.y-centre.y)/diameter}:UV{0,0});}
@@ -112,17 +118,19 @@ struct Model {
    if(static_cast<int>(i)==head)world[i]=compose(movement,world[i]);
    joints[i]=(world[i].t-pivot)*(1/extent);
   }
-  std::vector<M> skin(bind.size());for(size_t i=0;i<skin.size();++i)skin[i]=compose(world[i],inverseBind[i]);auto shapes=instance->getBlendShapeOutputs();
+  skin.resize(bind.size());for(size_t i=0;i<skin.size();++i)skin[i]=compose(world[i],inverseBind[i]);auto shapes=instance->getBlendShapeOutputs();shapeValues.assign(shapes.begin(),shapes.end());++revision;if(!gpuPose)deformCpu();
+ }
+ void deformCpu(){if(cpuRevision==revision)return;auto& surfaces=levels[lod];const auto& shapes=shapeValues;
   for(auto& surface:surfaces){for(size_t i=0;i<surface.vertices.size();++i)surface.deformed[i]=surface.vertices[i].bind;
    for(const auto& shape:surface.shapes){if(shape.channel>=shapes.size())throw std::runtime_error("DNA corrective channel is out of range.");float weight=shapes[shape.channel];if(std::abs(weight)<1e-7f)continue;for(const auto& d:shape.deltas)surface.deformed[d.vertex]=surface.deformed[d.vertex]+d.offset*weight;}
    for(size_t i=0;i<surface.vertices.size();++i){V p=surface.deformed[i],v{};const auto& weights=surface.vertices[i].weights;if(weights.empty())v=p;else for(const auto& w:weights)v=v+skin[w.joint].point(p)*w.weight;surface.deformed[i]=(v-pivot)*(1/extent);surface.normals[i]={};}
    for(size_t i=0;i<surface.triangles.size();i+=3){auto a=surface.triangles[i],b=surface.triangles[i+1],c=surface.triangles[i+2];V normal=cross(surface.deformed[b]-surface.deformed[a],surface.deformed[c]-surface.deformed[a]);for(unsigned id:{a,b,c})surface.normals[id]=surface.normals[id]+normal;}
    for(auto& n:surface.normals)n=unit(n);
-  }
+  }cpuRevision=revision;
  }
  void render(HWND handle,int width,int height,const float* camera,int topology,int points,unsigned char* pixels=nullptr,bool mesh=true,bool lashes=true,float pixelScale=1){
   std::lock_guard<std::mutex> lock(mutex);
-  const auto& surfaces=levels[lod];
+  deformCpu();const auto& surfaces=levels[lod];
   if(window!=handle){releaseGL();window=handle;}
   // A window DC must be released on the same thread that acquired it. DNA
   // replacement can dispose this model on the evaluator worker between frames.
@@ -158,10 +166,24 @@ API int __cdecl odmh_evaluate(void* handle,const float* controls,int count,const
 API int __cdecl odmh_render(void* handle,HWND window,int width,int height,const float* camera,int topology,int points,char* message,int cap){try{static_cast<Model*>(handle)->render(window,width,height,camera,topology,points);return 1;}catch(const std::exception& e){error(message,cap,e.what());return 0;}}
 API int __cdecl odmh_lod_count(void* handle){return static_cast<int>(static_cast<Model*>(handle)->levels.size());}
 API int __cdecl odmh_set_lod(void* handle,int lod,char* message,int cap){try{static_cast<Model*>(handle)->setLOD(lod);return 1;}catch(const std::exception& e){error(message,cap,e.what());return 0;}}
-API int __cdecl odmh_vertices(void* handle,float* values,int capacity){auto m=static_cast<Model*>(handle);std::lock_guard<std::mutex> lock(m->mutex);int n=0;for(const auto& s:m->levels[m->lod])for(auto v:s.deformed){if(values&&n+3<=capacity){values[n]=v.x;values[n+1]=v.y;values[n+2]=v.z;}n+=3;}return n;}
-API int __cdecl odmh_neutral_error(void* handle,float* value){auto m=static_cast<Model*>(handle);std::lock_guard<std::mutex> lock(m->mutex);float largest=0;for(const auto& s:m->levels[m->lod])for(size_t i=0;i<s.vertices.size();++i){V a=(s.vertices[i].bind-m->pivot)*(1/m->extent),b=s.deformed[i];largest=std::max({largest,std::abs(a.x-b.x),std::abs(a.y-b.y),std::abs(a.z-b.z)});}*value=largest;return 1;}
+API int __cdecl odmh_vertices(void* handle,float* values,int capacity){auto m=static_cast<Model*>(handle);std::lock_guard<std::mutex> lock(m->mutex);m->deformCpu();int n=0;for(const auto& s:m->levels[m->lod])for(auto v:s.deformed){if(values&&n+3<=capacity){values[n]=v.x;values[n+1]=v.y;values[n+2]=v.z;}n+=3;}return n;}
+API int __cdecl odmh_neutral_error(void* handle,float* value){auto m=static_cast<Model*>(handle);std::lock_guard<std::mutex> lock(m->mutex);m->deformCpu();float largest=0;for(const auto& s:m->levels[m->lod])for(size_t i=0;i<s.vertices.size();++i){V a=(s.vertices[i].bind-m->pivot)*(1/m->extent),b=s.deformed[i];largest=std::max({largest,std::abs(a.x-b.x),std::abs(a.y-b.y),std::abs(a.z-b.z)});}*value=largest;return 1;}
 
 API int __cdecl odmh_capture(void* handle,HWND window,int width,int height,const float* camera,int topology,int points,unsigned char* pixels,int length,char* message,int cap){if(width<1||height<1||width>4096||height>4096||length<width*height*4)return 0;try{static_cast<Model*>(handle)->render(window,width,height,camera,topology,points,pixels);return 1;}catch(const std::exception& e){error(message,cap,e.what());return 0;}}
 API int __cdecl odmh_capture_layers(void* handle,HWND window,int width,int height,const float* camera,int mesh,int topology,int points,unsigned char* pixels,int length,char* message,int cap){if(width<1||height<1||width>4096||height>4096||length<width*height*4)return 0;try{static_cast<Model*>(handle)->render(window,width,height,camera,topology,points,pixels,mesh!=0);return 1;}catch(const std::exception& e){error(message,cap,e.what());return 0;}}
 
 API int __cdecl odmh_capture_options(void* handle,HWND window,int width,int height,const float* camera,int mesh,int topology,int points,int lashes,float pixelScale,unsigned char* pixels,int length,char* message,int cap){if(width<1||height<1||width>4096||height>4096||length<width*height*4||!std::isfinite(pixelScale)||pixelScale<1||pixelScale>2)return 0;try{static_cast<Model*>(handle)->render(window,width,height,camera,topology,points,pixels,mesh!=0,lashes!=0,pixelScale);return 1;}catch(const std::exception& e){error(message,cap,e.what());return 0;}}
+
+// Direct presentation has no frame-sized managed arrays, pixel readback or CPU scaling.
+API int __cdecl odmh_present(void* handle,HWND window,int width,int height,const float* camera,int mesh,int topology,int points,int lashes,char* message,int cap){
+ if(!handle||!window||width<1||height<1||width>8192||height>8192)return 0;auto m=static_cast<Model*>(handle);
+ try{std::lock_guard<std::mutex> lock(m->mutex);if(m->gpu&&m->gpu->window!=window)m->gpu.reset();
+  if(!m->gpu){auto device=std::make_unique<GpuViewport>();device->initialize(window,m->bind.size(),m->shapeValues.size());device->upload(m->levels);m->gpu=std::move(device);}
+  m->gpu->solve(m->lod,m->revision,m->skin,m->shapeValues,m->joints,m->pivot,m->extent);m->gpu->drawLashes=lashes!=0;m->gpu->render(m->lod,width,height,camera,m->levels[m->lod],mesh!=0,topology!=0,points!=0);m->gpuPose=true;m->renderer="Direct3D 11 hardware / GPU skinning / "+m->gpu->adapter+" / Present "+std::to_string(m->gpu->presentStatus);error(message,cap,m->renderer.c_str());return 1;
+ }catch(const std::exception& e){m->gpu.reset();m->gpuPose=false;error(message,cap,e.what());return 0;}
+}
+API int __cdecl odmh_verify_gpu(void* handle,float* maxError,char* message,int cap){
+ auto m=static_cast<Model*>(handle);try{std::lock_guard<std::mutex> lock(m->mutex);if(!m->gpu)throw std::runtime_error("Present the hardware viewport before verifying GPU geometry.");m->gpu->solve(m->lod,m->revision,m->skin,m->shapeValues,m->joints,m->pivot,m->extent);std::vector<V> gpu;m->gpu->verifyVertices(m->lod,gpu);m->deformCpu();size_t i=0;float largest=0;for(const auto& surface:m->levels[m->lod])for(auto v:surface.deformed){if(i>=gpu.size())throw std::runtime_error("GPU vertex count mismatch.");auto g=gpu[i++];if(!std::isfinite(g.x)||!std::isfinite(g.y)||!std::isfinite(g.z))throw std::runtime_error("Nonfinite GPU geometry.");largest=std::max({largest,std::abs(v.x-g.x),std::abs(v.y-g.y),std::abs(v.z-g.z)});}*maxError=largest;return 1;}catch(const std::exception& e){error(message,cap,e.what());return 0;}
+}
+
+API int __cdecl odmh_gpu_frame(void* handle,unsigned char* pixels,int length,char* message,int cap){auto m=static_cast<Model*>(handle);try{std::lock_guard<std::mutex> lock(m->mutex);if(!m->gpu||length<m->gpu->width*m->gpu->height*4)throw std::runtime_error("GPU verification surface is unavailable.");auto& g=*m->gpu;GpuViewport::Ptr<ID3D11Texture2D> source;GpuViewport::check(g.swap->GetBuffer(0,IID_PPV_ARGS(&source)),"Frame readback source");D3D11_TEXTURE2D_DESC desc{};source->GetDesc(&desc);desc.BindFlags=0;desc.MiscFlags=0;desc.Usage=D3D11_USAGE_STAGING;desc.CPUAccessFlags=D3D11_CPU_ACCESS_READ;GpuViewport::Ptr<ID3D11Texture2D> target;GpuViewport::check(g.device->CreateTexture2D(&desc,nullptr,&target),"Frame readback target");g.context->CopyResource(target.Get(),source.Get());D3D11_MAPPED_SUBRESOURCE mapped{};GpuViewport::check(g.context->Map(target.Get(),0,D3D11_MAP_READ,0,&mapped),"Frame readback map");for(UINT y=0;y<desc.Height;++y)memcpy(pixels+y*desc.Width*4,static_cast<const unsigned char*>(mapped.pData)+y*mapped.RowPitch,desc.Width*4);g.context->Unmap(target.Get(),0);return 1;}catch(const std::exception& e){error(message,cap,e.what());return 0;}}

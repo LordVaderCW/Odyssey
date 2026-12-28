@@ -95,7 +95,7 @@ namespace OdysseyLipSync { namespace Forms {
         ListView^ dialogueList_;
         TextBox^ filter_;
         RichTextBox^ screenplay_;
-        PropertyGrid^ properties_;
+        OdysseyLipSync::UI::OdysseyPropertyInspector^ properties_;
         TextBox^ output_;
         ListView^ errors_;
         TextBox^ diagnostics_;
@@ -148,7 +148,7 @@ namespace OdysseyLipSync { namespace Forms {
         void RefreshStatus();
         void SelectionChanged(Object^ sender, EventArgs^ e);
         void FilterChanged(Object^ sender, EventArgs^ e);
-        void PropertiesChanged(Object^ sender, PropertyValueChangedEventArgs^ e);
+        void PropertiesChanged(Object^ sender, EventArgs^ e);
         void Tick(Object^ sender, EventArgs^ e);
         void Closing(Object^ sender, FormClosingEventArgs^ e);
         void LoadAudio(Object^ sender, DoWorkEventArgs^ e);

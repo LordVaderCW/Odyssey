@@ -36,6 +36,10 @@ namespace OdysseyLipSync { namespace Controls {
         int PlotTop(){return valuesBar_==nullptr?70:Math::Max(70,static_cast<int>(Math::Ceiling(valuesBar_->Bottom*96.0/DeviceDpi))+22);}
         ListBox^ channels_;
         TreeView^ trackTree_;
+        Control^ channelHost_;
+        Control^ trackTreeHost_;
+        Control^ trackSpacer_;
+        void TrackLayout(Object^ sender,LayoutEventArgs^ e);
         ToolStripButton^ timeSnap_;
         void TrackSelected(Object^ sender,TreeViewEventArgs^ e);
         void TrackChecked(Object^ sender,TreeViewEventArgs^ e);
@@ -56,6 +60,7 @@ namespace OdysseyLipSync { namespace Controls {
         bool closing_;
         void FilterTracks(Object^ sender,EventArgs^ e);
         void DrawTrack(Object^ sender,DrawItemEventArgs^ e);
+        void TracksScrolled(Object^ sender,EventArgs^ e);
         void ViewChanged(Object^ sender,EventArgs^ e);
         void NumericKey(Object^ sender,KeyEventArgs^ e);
         void Tangent(Object^ sender,EventArgs^ e);

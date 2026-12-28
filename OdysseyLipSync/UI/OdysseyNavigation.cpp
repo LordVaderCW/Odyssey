@@ -209,35 +209,9 @@ void OdysseyNavigationArtwork::ApplyColors(Control^ control)
         grid->DefaultCellStyle->ForeColor=grid->Enabled?palette->Text:palette->DisabledText;grid->DefaultCellStyle->SelectionBackColor=palette->Navy;grid->DefaultCellStyle->SelectionForeColor=grid->Enabled?Color::FromArgb(252,252,252):palette->DisabledText;
     }
 }
-// .NET Framework's grid exposes its scrollbar instances as protected getters but
-// provides no factory. Replace the two exact backing fields before the grid is
-// attached to a parent, retaining the framework's own event delegates and ranges.
-static void ReplaceGridScrollbar(DataGridView^ grid,ScrollBar^ original,ScrollBar^ replacement,String^ fieldName)
-{
-    auto flags=System::Reflection::BindingFlags::Instance|System::Reflection::BindingFlags::NonPublic;
-    auto field=DataGridView::typeid->GetField(fieldName,flags);
-    auto eventsProperty=System::ComponentModel::Component::typeid->GetProperty("Events",flags);
-    bool horizontal=dynamic_cast<HScrollBar^>(original)!=nullptr;
-    if(field==nullptr||field->IsInitOnly||field->FieldType!=(horizontal?HScrollBar::typeid:VScrollBar::typeid)||
-        !Object::ReferenceEquals(field->GetValue(grid),original)||eventsProperty==nullptr||original->Parent!=grid||original->IsHandleCreated)
-    {delete replacement;throw gcnew InvalidOperationException("The installed Windows Forms framework does not expose the expected DataGridView scrollbar ownership contract.");}
-    replacement->Visible=false;replacement->Minimum=original->Minimum;replacement->Maximum=original->Maximum;
-    replacement->LargeChange=original->LargeChange;replacement->SmallChange=original->SmallChange;replacement->Value=original->Value;
-    replacement->Name=original->Name;replacement->Bounds=original->Bounds;replacement->Anchor=original->Anchor;replacement->Dock=original->Dock;
-    replacement->Margin=original->Margin;replacement->TabIndex=original->TabIndex;replacement->TabStop=original->TabStop;
-    replacement->RightToLeft=original->RightToLeft;replacement->Enabled=original->Enabled;
-    bool visible=original->Visible;
-    auto originalEvents=safe_cast<System::ComponentModel::EventHandlerList^>(eventsProperty->GetValue(original,nullptr));
-    auto replacementEvents=safe_cast<System::ComponentModel::EventHandlerList^>(eventsProperty->GetValue(replacement,nullptr));
-    replacementEvents->AddHandlers(originalEvents);
-    field->SetValue(grid,replacement);grid->Controls->Add(replacement);grid->Controls->Remove(original);
-    delete originalEvents;delete original;replacement->Visible=visible;
-}
 OdysseyGridView::OdysseyGridView()
 {
     DoubleBuffered=true;SetStyle(ControlStyles::OptimizedDoubleBuffer|ControlStyles::AllPaintingInWmPaint,true);
-    ReplaceGridScrollbar(this,HorizontalScrollBar,gcnew OdysseyHScrollBar(),"horizScrollBar");
-    ReplaceGridScrollbar(this,VerticalScrollBar,gcnew OdysseyVScrollBar(),"vertScrollBar");
     OdysseyNavigationArtwork::Attach(this);
 }
 void OdysseyGridView::OnPaint(PaintEventArgs^ e)
@@ -315,6 +289,7 @@ void OdysseyListView::WndProc(Message% m)
         if(notice.Code==-12&&notice.Window==HeaderPaint::Send(Handle,0x101F,IntPtr::Zero,IntPtr::Zero))
         {headerDraw=safe_cast<HeaderCustomDraw>(Marshal::PtrToStructure(m.LParam,HeaderCustomDraw::typeid));ownsHeaderPaint=true;}
     }
+    if(m.Msg==0x85&&OdysseyScrollHost::Find(this)!=nullptr){OdysseyScrollHost::Notify(this);m.Result=IntPtr::Zero;return;}
     if(m.Msg==0x85&&IsHandleCreated&&!paintingFrame_)
     {
         paintingFrame_=true;
@@ -329,6 +304,7 @@ void OdysseyListView::WndProc(Message% m)
         m.Result=IntPtr::Zero;return;
     }
     ListView::WndProc(m);
+    if(m.Msg==0x114||m.Msg==0x115||m.Msg==0x20A||m.Msg==0x20E||m.Msg==0x5||m.Msg==0x100||(m.Msg>=0x1000&&m.Msg<0x1100))OdysseyScrollHost::Notify(this);
     if(ownsHeaderPaint)
     {
         if(headerDraw.Stage==1)m.Result=IntPtr(m.Result.ToInt64()|0x10); // CDRF_NOTIFYPOSTPAINT

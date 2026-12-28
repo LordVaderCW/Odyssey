@@ -191,6 +191,8 @@
     <ClInclude Include="Rendering\MouthWireTopology.h" />
     <ClInclude Include="Rendering\SchematicViewport.h" />
     <ClInclude Include="Rendering\MetaHumanModel.h" />
+    <ClInclude Include="Controls\AnimationPlotColors.h" />
+    <ClInclude Include="Native\MetaHuman\GpuViewport.h" />
     <ClInclude Include="Forms\ScreenplayForm.h" />
     <ClInclude Include="Forms\DiagnosticsForm.h" />
     <ClInclude Include="Controls\AnimationGraphControl.h" />
