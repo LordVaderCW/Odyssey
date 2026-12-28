@@ -1,5 +1,6 @@
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 #pragma once
+#include "../UI/OdysseyStandard.h"
 using namespace System;
 using namespace System::Windows::Forms;
 namespace OdysseyLipSync { namespace Controls {
@@ -10,7 +11,7 @@ namespace OdysseyLipSync { namespace Controls {
         System::Collections::Generic::List<Tuple<String^,String^,int,int>^>^ Speech;
     };
     /// <summary>Read-only screenplay typography over the original tagged or plain source.</summary>
-    public ref class ScreenplayReadingControl sealed : public RichTextBox
+    public ref class ScreenplayReadingControl sealed : public UI::OdysseyRichTextBox
     {
     public:
         ScreenplayReadingControl();

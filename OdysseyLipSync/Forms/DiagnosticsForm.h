@@ -9,7 +9,7 @@ namespace OdysseyLipSync { namespace Forms {
         DiagnosticsForm(Application::DocumentSession^ session)
         {
             Text = "Diagnostics — OdysseyLipSync"; Size = System::Drawing::Size(720, 420); MinimumSize = System::Drawing::Size(450, 260);
-            TextBox^ report = gcnew TextBox(); report->Multiline = true; report->ReadOnly = true; report->ScrollBars = ScrollBars::Both;
+            TextBox^ report = gcnew OdysseyLipSync::UI::OdysseyTextBox(); report->Multiline = true; report->ReadOnly = true; report->ScrollBars = ScrollBars::Both;
             report->Dock = DockStyle::Fill; report->Text = session->Diagnostic; Controls->Add(report);
         }
     };

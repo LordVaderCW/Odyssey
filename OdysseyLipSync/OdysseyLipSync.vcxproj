@@ -177,6 +177,7 @@
     <ClInclude Include="UI\OdysseyFields.h" />
     <ClInclude Include="UI\OdysseyStandard.h" />
     <ClInclude Include="UI\OdysseyLayoutArtwork.h" />
+    <ClInclude Include="UI\OdysseyArtworkRenderer.h" />
     <ClInclude Include="UI\OdysseyChromeArtwork.h" />
     <ClInclude Include="UI\OdysseyNavigation.h" />
     <ClInclude Include="UI\OdysseyDockManager.h" />
@@ -224,6 +225,7 @@
     <ClCompile Include="UI\OdysseyFields.cpp" />
     <ClCompile Include="UI\OdysseyStandard.cpp" />
     <ClCompile Include="UI\OdysseyLayoutArtwork.cpp" />
+    <ClCompile Include="UI\OdysseyArtworkRenderer.cpp" />
     <ClCompile Include="UI\OdysseyChromeArtwork.cpp" />
     <ClCompile Include="UI\OdysseyNavigation.cpp" />
     <ClCompile Include="UI\OdysseyDockManager.cpp" />

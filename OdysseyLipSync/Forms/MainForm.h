@@ -50,8 +50,7 @@ namespace OdysseyLipSync { namespace Forms {
         virtual void OnKeyUp(KeyEventArgs^ e) override;
         virtual void OnDeactivate(EventArgs^ e) override;
     private:
-        bool spaceHeld_;bool disposing_;bool interactiveMoveSize_;
-        UI::OdysseyLayoutBatch^ resizeBatch_;
+        bool spaceHeld_;bool disposing_;
         Object^ loadingProject_;
         long long loadingRevision_;
         Exception^ lastProjectError_;
@@ -83,7 +82,7 @@ namespace OdysseyLipSync { namespace Forms {
         StatusStrip^ status_;
         ToolStripStatusLabel^ statusText_;ToolStripStatusLabel^ versions_;String^ pluginVersion_;
         String^ versionPrefix_;String^ displayedPluginVersion_;
-        ToolStripProgressBar^ progress_;
+        UI::OdysseyToolStripProgressBar^ progress_;
         SplitContainer^ outer_;
         SplitContainer^ bottom_;
         SplitContainer^ inspectorSplit_;

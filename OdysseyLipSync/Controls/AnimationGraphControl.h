@@ -1,4 +1,5 @@
 #pragma once
+#include "../UI/OdysseyChromeArtwork.h"
 #include "../Application/DocumentSession.h"
 using namespace System::Windows::Forms;
 using namespace System::Drawing;
@@ -15,6 +16,7 @@ namespace OdysseyLipSync { namespace Controls {
         void UseWorkspaceTabs();
     protected:
         virtual void OnDpiChangedAfterParent(EventArgs^ e) override;
+        virtual void OnLayout(LayoutEventArgs^ e) override;
         virtual void OnPaint(PaintEventArgs^ e) override;
         virtual void OnMouseDown(MouseEventArgs^ e) override;
         virtual void OnMouseMove(MouseEventArgs^ e) override;
@@ -30,7 +32,8 @@ namespace OdysseyLipSync { namespace Controls {
         float paintedPlayhead_;
         bool compact_,master_;
         ToolStrip^ mainBar_;ToolStrip^ valuesBar_;Label^ trackHeading_;
-        int PlotTop(){return 70;}
+        bool arrangingChrome_;
+        int PlotTop(){return valuesBar_==nullptr?70:Math::Max(70,static_cast<int>(Math::Ceiling(valuesBar_->Bottom*96.0/DeviceDpi))+22);}
         ListBox^ channels_;
         TreeView^ trackTree_;
         ToolStripButton^ timeSnap_;
@@ -42,8 +45,8 @@ namespace OdysseyLipSync { namespace Controls {
         List<int>^ channelIds_;
         ToolStripButton^ dope_;
         ToolStripButton^ overlay_;
-        ToolStripTextBox^ timeBox_;
-        ToolStripTextBox^ valueBox_;
+        OdysseyLipSync::UI::OdysseyToolbarTextBox^ timeBox_;
+        OdysseyLipSync::UI::OdysseyToolbarTextBox^ valueBox_;
         Dictionary<int,HashSet<int>^>^ group_;
         Dictionary<int,Dictionary<int,Tuple<double,double>^>^>^ groupOrigins_;
         System::ComponentModel::BackgroundWorker^ sampler_;
@@ -70,7 +73,7 @@ namespace OdysseyLipSync { namespace Controls {
         ToolStripButton^ follow_;
         ToolStripButton^ boxTool_;
         ToolStripButton^ snap_;
-        ToolStripComboBox^ mode_;
+        OdysseyLipSync::UI::OdysseyToolbarComboBox^ mode_;
         System::Windows::Forms::ContextMenuStrip^ menu_;
         HashSet<int>^ selected_;
         Dictionary<int,Tuple<double,double>^>^ origins_;

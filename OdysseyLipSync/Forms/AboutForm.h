@@ -13,7 +13,7 @@ namespace OdysseyLipSync { namespace Forms {
             AutoScaleMode=System::Windows::Forms::AutoScaleMode::Dpi;AutoScaleDimensions=SizeF(96,96);
             ClientSize=Drawing::Size(560,290);MinimumSize=Drawing::Size(480,320);MaximizeBox=false;MinimizeBox=false;
             StartPosition=FormStartPosition::CenterParent;ShowInTaskbar=false;
-            auto layout=gcnew TableLayoutPanel();layout->Dock=DockStyle::Fill;layout->Padding=System::Windows::Forms::Padding(16);layout->ColumnCount=1;layout->RowCount=4;
+            auto layout=gcnew OdysseyLipSync::UI::OdysseyTableLayoutPanel();layout->Dock=DockStyle::Fill;layout->Padding=System::Windows::Forms::Padding(16);layout->ColumnCount=1;layout->RowCount=4;
             layout->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,100));layout->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,54));
             layout->RowStyles->Add(gcnew RowStyle(SizeType::Percent,100));layout->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,34));
             lip_=SdkBranding::CreateImage(OdysseyBrandAsset::LipSyncLogo);sdk_=SdkBranding::CreateImage(OdysseyBrandAsset::SdkLogo);

@@ -10,37 +10,37 @@ using namespace Odyssey::Classes::Systems::Dialogue::Serialization;
 namespace OdysseyLipSync { namespace Forms {
     namespace {
         NumericUpDown^ Number(double value,double maximum,int places)
-        { auto input=gcnew NumericUpDown(); input->DecimalPlaces=places; input->Maximum=Decimal(maximum); input->Value=Decimal(value); input->Increment=Decimal(.05); input->Width=85; return input; }
+        { auto input=gcnew OdysseyLipSync::UI::OdysseyNumericUpDown(); input->DecimalPlaces=places; input->Maximum=Decimal(maximum); input->Value=Decimal(value); input->Increment=Decimal(.05); input->Width=85; return input; }
         void Labelled(FlowLayoutPanel^ panel,String^ label,Control^ control)
         { auto text=gcnew Label(); text->Text=label; text->AutoSize=true; text->Margin=Padding(6,7,2,0); panel->Controls->Add(text); panel->Controls->Add(control); }
     }
     UpperFaceEditorForm::UpperFaceEditorForm(Application::DocumentSession^ session)
     {
         session_=session; Text="MetaHuman eyes and eyebrows — OdysseyLipSync"; Size=Drawing::Size(1280,800); MinimumSize=Drawing::Size(1000,700); StartPosition=FormStartPosition::CenterScreen;
-        auto split=gcnew SplitContainer(); split->Size=Drawing::Size(1250,580); split->SplitterDistance=650; split->Panel1MinSize=400; split->Panel2MinSize=440; split->Dock=DockStyle::Fill;
+        auto split=gcnew OdysseyLipSync::UI::OdysseySplitContainer(); split->Size=Drawing::Size(1250,580); split->SplitterDistance=650; split->Panel1MinSize=400; split->Panel2MinSize=440; split->Dock=DockStyle::Fill;
         split->Panel1->Controls->Add(gcnew OdysseyLipSync::Controls::FacialPreviewControl(session_));
         auto tabs=gcnew OdysseyLipSync::UI::OdysseyTabControl(); tabs->Dock=DockStyle::Fill;
         auto controls=gcnew TabPage("Eye / eyebrow controls"); auto bones=gcnew TabPage("MetaHuman bone map"); tabs->TabPages->Add(controls); tabs->TabPages->Add(bones);
-        grid_=gcnew DataGridView(); grid_->Dock=DockStyle::Fill; grid_->AllowUserToAddRows=false; grid_->AllowUserToDeleteRows=false; grid_->RowHeadersVisible=false;
+        grid_=gcnew OdysseyLipSync::UI::OdysseyGridView(); grid_->Dock=DockStyle::Fill; grid_->AllowUserToAddRows=false; grid_->AllowUserToDeleteRows=false; grid_->RowHeadersVisible=false;
         grid_->Columns->Add("Control","Expression control"); grid_->Columns->Add("L","Character L (0–1)"); grid_->Columns->Add("R","Character R (0–1)");
         grid_->Columns[0]->ReadOnly=true; grid_->Columns[0]->AutoSizeMode=DataGridViewAutoSizeColumnMode::Fill;
         grid_->Columns[1]->Width=125; grid_->Columns[2]->Width=125;
         for each(String^ stem in MetaHumanFaceMap::ControlStems) grid_->Rows->Add(gcnew array<Object^>{stem,0.0,0.0});
         grid_->CellValueChanged+=gcnew DataGridViewCellEventHandler(this,&UpperFaceEditorForm::PoseChanged); grid_->DataError+=gcnew DataGridViewDataErrorEventHandler(this,&UpperFaceEditorForm::InvalidCell);
         controls->Controls->Add(grid_);
-        auto map=gcnew DataGridView(); map->Dock=DockStyle::Fill; map->ReadOnly=true; map->AllowUserToAddRows=false; map->RowHeadersVisible=false;
+        auto map=gcnew OdysseyLipSync::UI::OdysseyGridView(); map->Dock=DockStyle::Fill; map->ReadOnly=true; map->AllowUserToAddRows=false; map->RowHeadersVisible=false;
         map->Columns->Add("Joint","MetaHuman joint"); map->Columns->Add("Role","Region"); map->Columns->Add("Controls","Related FDS controls (DNA determines deformation)");
         map->Columns[0]->Width=200; map->Columns[1]->Width=100; map->Columns[2]->Width=450;
         for each(auto bone in MetaHumanFaceMap::CreateProfile()->Bones) map->Rows->Add(gcnew array<Object^>{bone->Name,bone->Region,String::Join(", ",bone->Controls)});
         bones->Controls->Add(map); split->Panel2->Controls->Add(tabs);
-        auto top=gcnew FlowLayoutPanel(); top->Dock=DockStyle::Top; top->Height=42;
-        emotion_=gcnew ComboBox(); emotion_->DropDownStyle=ComboBoxStyle::DropDownList; emotion_->DataSource=Enum::GetNames(FacialEmotion::typeid); emotion_->Width=150;
+        auto top=gcnew OdysseyLipSync::UI::OdysseyFlowLayoutPanel(); top->Dock=DockStyle::Top; top->Height=42;
+        emotion_=gcnew OdysseyLipSync::UI::OdysseyComboBox(); emotion_->DropDownStyle=ComboBoxStyle::DropDownList; emotion_->DataSource=Enum::GetNames(FacialEmotion::typeid); emotion_->Width=150;
         intensity_=Number(.8,1,2); Labelled(top,"Preset",emotion_); Labelled(top,"Intensity",intensity_);
-        auto ranges=gcnew FlowLayoutPanel(); ranges->Dock=DockStyle::Top; ranges->Height=42;
+        auto ranges=gcnew OdysseyLipSync::UI::OdysseyFlowLayoutPanel(); ranges->Dock=DockStyle::Top; ranges->Height=42;
         start_=Number(session_->Position,86400,3); end_=Number(Math::Min(session_->Duration,session_->Position+4),86400,3); fade_=Number(.25,60,3);
         Labelled(ranges,"From (s)",start_); Labelled(ranges,"To (s)",end_); Labelled(ranges,"Transition (s)",fade_);
         loop_=gcnew OdysseyLipSync::UI::OdysseyCheckBox(); loop_->Text="Loop selected range"; loop_->AutoSize=true; ranges->Controls->Add(loop_);
-        auto buttons=gcnew FlowLayoutPanel(); buttons->Dock=DockStyle::Bottom; buttons->Height=42;
+        auto buttons=gcnew OdysseyLipSync::UI::OdysseyFlowLayoutPanel(); buttons->Dock=DockStyle::Bottom; buttons->Height=42;
         array<String^>^ labels=gcnew array<String^>{"Apply to range","Clear audition","Blink here","Undo","Redo","Save + export","Play / pause"};
         array<String^>^ actions=gcnew array<String^>{"apply","clear","blink","undo","redo","save","playpause"};
         for(int i=0;i<labels->Length;++i) { auto button=gcnew OdysseyLipSync::UI::OdysseyButton(); button->Text=labels[i]; button->Tag=actions[i]; button->AutoSize=true; button->Click+=gcnew EventHandler(this,&UpperFaceEditorForm::ButtonClick); buttons->Controls->Add(button); }

@@ -103,6 +103,7 @@ ref class OdysseyDockManager : UserControl
     property String ^ Preset;
     property Dictionary<String ^, OdysseyDockPanel ^> ^ Panels;
   property SplitContainer ^ Documents { SplitContainer ^ get() { return center_; } } private : SplitContainer ^ root_;
+    OdysseyPanel ^ upperViewport_;
     SplitContainer ^ right_;
     SplitContainer ^ leftStack_;
     SplitContainer ^ rightStack_;

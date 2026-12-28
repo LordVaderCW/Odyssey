@@ -29,11 +29,11 @@ namespace OdysseyLipSync { namespace Forms {
         StartPosition = FormStartPosition::CenterParent;
         auto summary = gcnew Label(); summary->Dock = DockStyle::Top; summary->Height = 65; summary->Padding = System::Windows::Forms::Padding(10);
         summary_=summary;
-        auto body = gcnew SplitContainer(); body->Size = Drawing::Size(1200,600); body->Dock = DockStyle::Fill; body->Orientation = Orientation::Horizontal; body->SplitterDistance = 370;
+        auto body = gcnew OdysseyLipSync::UI::OdysseySplitContainer(); body->Size = Drawing::Size(1200,600); body->Dock = DockStyle::Fill; body->Orientation = Orientation::Horizontal; body->SplitterDistance = 370;
         body->Panel1MinSize = 220; body->Panel2MinSize = 140;
-        auto top = gcnew SplitContainer(); top->Size = Drawing::Size(1200,370); top->Dock = DockStyle::Fill; top->SplitterDistance = 760;
+        auto top = gcnew OdysseyLipSync::UI::OdysseySplitContainer(); top->Size = Drawing::Size(1200,370); top->Dock = DockStyle::Fill; top->SplitterDistance = 760;
         top->Panel1MinSize = 450; top->Panel2MinSize = 300; body->Panel1->Controls->Add(top);
-        grid_ = gcnew DataGridView(); grid_->Dock = DockStyle::Fill; grid_->ReadOnly = true; grid_->AutoGenerateColumns = false;
+        grid_ = gcnew OdysseyLipSync::UI::OdysseyGridView(); grid_->Dock = DockStyle::Fill; grid_->ReadOnly = true; grid_->AutoGenerateColumns = false;
         grid_->AllowUserToAddRows = false; grid_->AllowUserToDeleteRows = false; grid_->MultiSelect = false; grid_->RowHeadersVisible = false;
         grid_->SelectionMode = DataGridViewSelectionMode::FullRowSelect; grid_->RowTemplate->Height = 28;
         for each (String^ name in gcnew array<String^>{"Character","Text","Start","End","NeedsReview"})
@@ -56,7 +56,7 @@ namespace OdysseyLipSync { namespace Forms {
         for (int i=0;i<views->Length;++i) { auto page=gcnew TabPage(titles[i]); views[i]->Dock=DockStyle::Fill; page->Controls->Add(views[i]); tabs->TabPages->Add(page); }
         body->Panel2->Controls->Add(tabs);
         caption_=gcnew Label(); caption_->Dock=DockStyle::Bottom; caption_->Height=70; caption_->Padding=System::Windows::Forms::Padding(10);
-        auto buttons=gcnew FlowLayoutPanel(); buttons->Dock=DockStyle::Bottom; buttons->Height=40;
+        auto buttons=gcnew OdysseyLipSync::UI::OdysseyFlowLayoutPanel(); buttons->Dock=DockStyle::Bottom; buttons->Height=40;
         auto play=gcnew OdysseyLipSync::UI::OdysseyButton(); play->Text="Play"; play->AutoSize=true; play->Click+=gcnew EventHandler(this,&RecordingPreviewForm::Play); buttons->Controls->Add(play);
         auto pause=gcnew OdysseyLipSync::UI::OdysseyButton();pause->Text="Pause";pause->AutoSize=true;pause->Click+=gcnew EventHandler(this,&RecordingPreviewForm::PausePlayback);buttons->Controls->Add(pause);
         auto stop=gcnew OdysseyLipSync::UI::OdysseyButton();stop->Text="Stop";stop->AutoSize=true;stop->Click+=gcnew EventHandler(this,&RecordingPreviewForm::StopPlayback);buttons->Controls->Add(stop);

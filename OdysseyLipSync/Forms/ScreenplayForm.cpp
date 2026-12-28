@@ -6,7 +6,7 @@ namespace OdysseyLipSync { namespace Forms {
         session_ = session; original_ = session->Project->Screenplay;
         Text = "Screenplay — OdysseyLipSync"; Size = System::Drawing::Size(900, 650); MinimumSize = System::Drawing::Size(520, 350);
         StartPosition = FormStartPosition::CenterParent;
-        editor_ = gcnew RichTextBox(); editor_->Dock = DockStyle::Fill; editor_->Text = original_; editor_->AcceptsTab = true;
+        editor_ = gcnew OdysseyLipSync::UI::OdysseyRichTextBox(); editor_->Dock = DockStyle::Fill; editor_->Text = original_; editor_->AcceptsTab = true;
         editorFont_ = gcnew System::Drawing::Font("Consolas", 11); editor_->Font = editorFont_; editor_->DetectUrls = false;
         Button^ apply = gcnew OdysseyLipSync::UI::OdysseyButton(); apply->Text = "Apply screenplay"; apply->Dock = DockStyle::Bottom; apply->Height = 34;
         apply->Click += gcnew EventHandler(this, &ScreenplayForm::Apply);

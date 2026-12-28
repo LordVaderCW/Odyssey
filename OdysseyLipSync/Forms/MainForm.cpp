@@ -48,10 +48,10 @@ namespace OdysseyLipSync { namespace Forms {
         }
         SplitContainer^ Split(Orientation orientation, int width, int height, int distance)
         {
-            auto split = gcnew SplitContainer(); split->Size = Drawing::Size(width, height); split->Orientation = orientation;
+            auto split = gcnew OdysseyLipSync::UI::OdysseySplitContainer(); split->Size = Drawing::Size(width, height); split->Orientation = orientation;
             split->SplitterDistance = distance; split->Dock = DockStyle::Fill; split->SplitterWidth = 5; return split;
         }
-        TextBox^ ReportBox() { auto box = gcnew TextBox(); box->Multiline = true; box->ReadOnly = true; box->ScrollBars = ScrollBars::Both; box->WordWrap = false; return box; }
+        TextBox^ ReportBox() { auto box = gcnew OdysseyLipSync::UI::OdysseyTextBox(); box->Multiline = true; box->ReadOnly = true; box->ScrollBars = ScrollBars::Both; box->WordWrap = false; return box; }
     }
     MainForm::MainForm()
     {
@@ -63,9 +63,9 @@ namespace OdysseyLipSync { namespace Forms {
         Text = "OdysseyLipSync"; Name = "OdysseyLipSyncMainForm"; Size = Drawing::Size(Math::Min(1680,Screen::PrimaryScreen->WorkingArea.Width-80),Math::Min(950,Screen::PrimaryScreen->WorkingArea.Height-80)); MinimumSize = Drawing::Size(1024, 640);
         StartPosition = FormStartPosition::CenterScreen; AutoScaleMode = System::Windows::Forms::AutoScaleMode::Dpi;
         commands_=gcnew OdysseyCommandManager();commands_->Checked=gcnew Func<String^,bool>(this,&MainForm::CommandChecked);Font=OdysseyThemeManager::Font;BackColor=OdysseyThemeManager::Palette->Background;
-        SuspendLayout(); BuildWorkspace(); BuildMenus();
-        status_ = gcnew StatusStrip(); statusText_ = gcnew ToolStripStatusLabel("Ready"); statusText_->Spring = true;statusText_->AutoToolTip=true; statusText_->TextAlign = ContentAlignment::MiddleLeft;
-        progress_ = gcnew ToolStripProgressBar(); progress_->Visible = true;progress_->Width=140;progress_->ToolTipText="Processing progress"; status_->Items->Add(progress_);status_->Items->Add(statusText_);versions_=gcnew ToolStripStatusLabel();pluginVersion_="unavailable";try{String^ descriptor=Path::Combine(Path::GetDirectoryName(unrealPreview_->Settings->Project),"Plugins/OdysseySDK/OdysseySDK.uplugin");if(File::Exists(descriptor)&&(gcnew FileInfo(descriptor))->Length<65536){auto metadata=(gcnew System::Web::Script::Serialization::JavaScriptSerializer())->Deserialize<System::Collections::Generic::Dictionary<String^,Object^>^>(File::ReadAllText(descriptor));Object^ value=nullptr;if(metadata->TryGetValue("VersionName",value))pluginVersion_=Convert::ToString(value);}}catch(Exception^){};status_->Items->Add(versions_);
+        BuildWorkspace(); BuildMenus();
+        status_ = gcnew OdysseyLipSync::UI::OdysseyStatusBar(); statusText_ = gcnew OdysseyLipSync::UI::OdysseyStatusItem("Ready"); statusText_->Spring = true;statusText_->AutoToolTip=true; statusText_->TextAlign = ContentAlignment::MiddleLeft;
+        progress_ = gcnew OdysseyLipSync::UI::OdysseyToolStripProgressBar(); progress_->Visible = true;progress_->Width=140;progress_->ToolTipText="Processing progress"; status_->Items->Add(progress_);status_->Items->Add(statusText_);versions_=gcnew OdysseyLipSync::UI::OdysseyStatusItem();pluginVersion_="unavailable";try{String^ descriptor=Path::Combine(Path::GetDirectoryName(unrealPreview_->Settings->Project),"Plugins/OdysseySDK/OdysseySDK.uplugin");if(File::Exists(descriptor)&&(gcnew FileInfo(descriptor))->Length<65536){auto metadata=(gcnew System::Web::Script::Serialization::JavaScriptSerializer())->Deserialize<System::Collections::Generic::Dictionary<String^,Object^>^>(File::ReadAllText(descriptor));Object^ value=nullptr;if(metadata->TryGetValue("VersionName",value))pluginVersion_=Convert::ToString(value);}}catch(Exception^){};status_->Items->Add(versions_);
         versionPrefix_="LipSync: "+System::Reflection::Assembly::GetExecutingAssembly()->GetName()->Version->ToString(3)+" | SDK: "+Odyssey::Classes::Systems::Dialogue::Script::DialogueProject::typeid->Assembly->GetName()->Version->ToString(3)+" | UE Plugin: ";
         Controls->Add(status_); Controls->Add(toolbar_); Controls->Add(menu_); MainMenuStrip = menu_;
         timer_ = gcnew Timer(); timer_->Interval = 100; timer_->Tick += gcnew EventHandler(this, &MainForm::Tick);
@@ -86,7 +86,7 @@ namespace OdysseyLipSync { namespace Forms {
         production_->ProjectOpenRequested=gcnew Action<String^>(this,&MainForm::OpenProject);
         production_->WorkspaceChanged+=gcnew EventHandler(this,&MainForm::RefreshDocument);
         Controls->Add(production_); Controls->SetChildIndex(production_,0); ShowProduction();
-        ResumeLayout(true);ResetLayout();RefreshStatus();
+        ResetLayout();RefreshStatus();
         Log("C++/CLI host connected directly to Odyssey.dll. Acoustic word matching uses the optional local speech worker.");
     }
     void MainForm::OnLoad(EventArgs^ e)
@@ -98,32 +98,11 @@ namespace OdysseyLipSync { namespace Forms {
         RefreshStatus();timer_->Start();
     }
     void MainForm::OnResizeBegin(EventArgs^ e)
-    {
-        // Hold visual work for both title-bar moves and resizing. Only batch
-        // child-window redraw after an actual size change; keep DWM visibility.
-        if(!interactiveMoveSize_&&!disposing_){interactiveMoveSize_=true;SuspendLayout();session_->VisualUpdatesSuspended=true;}
-        Form::OnResizeBegin(e);
-    }
+    { Form::OnResizeBegin(e); }
     void MainForm::OnResizeEnd(EventArgs^ e)
-    {
-        try {Form::OnResizeEnd(e);}
-        finally
-        {
-            if(interactiveMoveSize_)
-            {
-                interactiveMoveSize_=false;
-                ResumeLayout(false);
-                delete resizeBatch_;resizeBatch_=nullptr;
-                if(!disposing_){session_->VisualUpdatesSuspended=false;production_->UpdateFeedback(unrealPreview_->Feedback);UpdateTimerInterval();RefreshStatus();}
-            }
-        }
-    }
+    { Form::OnResizeEnd(e); }
     void MainForm::OnResize(EventArgs^ e)
-    {
-        bool batch=!disposing_&&resizeBatch_==nullptr&&IsHandleCreated&&Visible&&WindowState!=FormWindowState::Minimized;
-        if(batch)resizeBatch_=gcnew OdysseyLayoutBatch(this);
-        try {Form::OnResize(e);}finally {if(batch&&!interactiveMoveSize_){delete resizeBatch_;resizeBatch_=nullptr;}}
-    }
+    { Form::OnResize(e); }
     void MainForm::OnKeyDown(KeyEventArgs^ e)
     {
         if(e->KeyCode==Keys::Space && e->Modifiers==Keys::None)
@@ -212,12 +191,12 @@ namespace OdysseyLipSync { namespace Forms {
         for each(String^ path in recentProjects_->Paths)
         {
             String^ name=String::Equals(Path::GetFileName(path),"production.json",StringComparison::OrdinalIgnoreCase)?Path::GetFileName(Path::GetDirectoryName(path)):Path::GetFileNameWithoutExtension(path);
-            auto item=gcnew ToolStripMenuItem("&"+(++number).ToString()+" "+name->Replace("&","&&"));item->Tag=path;item->ToolTipText=path;
+            auto item=gcnew OdysseyLipSync::UI::OdysseyMenuItem("&"+(++number).ToString()+" "+name->Replace("&","&&"));item->Tag=path;item->ToolTipText=path;
             item->Enabled=File::Exists(path)&&(worker_==nullptr||!worker_->IsBusy)&&(production_==nullptr||!production_->IsBusy);
             item->Click+=gcnew EventHandler(this,&MainForm::OpenRecentProject);recentMenu_->DropDownItems->Add(item);
         }
-        if(number==0){auto empty=gcnew ToolStripMenuItem("No previous projects");empty->Enabled=false;recentMenu_->DropDownItems->Add(empty);}
-        else {recentMenu_->DropDownItems->Add(gcnew ToolStripSeparator());recentMenu_->DropDownItems->Add("Clear history",nullptr,gcnew EventHandler(this,&MainForm::ClearRecentProjects));}
+        if(number==0){auto empty=gcnew OdysseyLipSync::UI::OdysseyMenuItem("No previous projects");empty->Enabled=false;recentMenu_->DropDownItems->Add(empty);}
+        else {recentMenu_->DropDownItems->Add(gcnew OdysseyLipSync::UI::OdysseyMenuSeparator());recentMenu_->DropDownItems->Add("Clear history",nullptr,gcnew EventHandler(this,&MainForm::ClearRecentProjects));}
     }
     void MainForm::OpenRecentProject(Object^ sender,EventArgs^)
     { try { OpenProject(safe_cast<String^>(safe_cast<ToolStripItem^>(sender)->Tag)); } catch(Exception^ error){Report(error);} }
@@ -358,7 +337,7 @@ namespace OdysseyLipSync { namespace Forms {
     MainForm::~MainForm()
     {
         if(disposing_)return;
-        disposing_=true;delete resizeBatch_;resizeBatch_=nullptr;
+        disposing_=true;
         auto ownedIcon=Icon;Icon=nullptr;delete ownedIcon;
         disposing_=true;delete timer_;if(speechCancellation_!=nullptr)speechCancellation_->Cancel();if(worker_->IsBusy)worker_->CancelAsync();else{delete worker_;delete speechCancellation_;}loadingProject_=nullptr;generationSnapshot_=nullptr;lastMatch_=nullptr;lastMatchAudio_=nullptr;delete unrealPreview_;
         // Dispose views while their shared session is still alive.
@@ -369,23 +348,23 @@ namespace OdysseyLipSync { namespace Forms {
         session_->Changed -= gcnew EventHandler(this, &MainForm::RefreshDocument);
         session_->PositionChanged -= gcnew EventHandler(this, &MainForm::RefreshPosition); delete session_;
     }
-    ToolStripMenuItem^ MainForm::Menu(String^ text) { auto item = gcnew ToolStripMenuItem(text); menu_->Items->Add(item); return item; }
+    ToolStripMenuItem^ MainForm::Menu(String^ text) { auto item = gcnew OdysseyLipSync::UI::OdysseyMenuItem(text); menu_->Items->Add(item); return item; }
     void MainForm::Item(ToolStripMenuItem^ parent, String^ text, String^ command, Keys shortcut, bool enabled)
     {
-        auto item = gcnew ToolStripMenuItem(text); item->Tag = command; item->ShortcutKeys = shortcut; item->Enabled = enabled;
+        auto item = gcnew OdysseyLipSync::UI::OdysseyMenuItem(text); item->Tag = command; item->ShortcutKeys = shortcut; item->Enabled = enabled;
         commands_->Register(command,text,gcnew Action<String^>(this,&MainForm::RunCommand),gcnew Func<String^,bool>(this,&MainForm::CanCommand));commands_->Bind(item,command);parent->DropDownItems->Add(item);
         if (!enabled) item->ToolTipText = "Not implemented in this development stage.";
     }
     void MainForm::Button(String^ text, String^ command)
     {
-        auto button = gcnew ToolStripButton(text); button->Tag = command; button->DisplayStyle = ToolStripItemDisplayStyle::ImageAndText;button->Image=OdysseyIconRegistry::GetRibbon(command,24);button->ImageScaling=ToolStripItemImageScaling::None;button->TextImageRelation=TextImageRelation::ImageAboveText;button->AutoSize=true;button->Padding=System::Windows::Forms::Padding(3,3,3,3);button->Margin=System::Windows::Forms::Padding(1,0,1,0);button->ToolTipText=text;
+        auto button = gcnew OdysseyLipSync::UI::OdysseyToolbarButton(text); button->Tag = command; button->DisplayStyle = ToolStripItemDisplayStyle::ImageAndText;button->Image=OdysseyIconRegistry::GetRibbon(command,24);button->ImageScaling=ToolStripItemImageScaling::None;button->TextImageRelation=TextImageRelation::ImageAboveText;button->AutoSize=true;button->Padding=System::Windows::Forms::Padding(3,3,3,3);button->Margin=System::Windows::Forms::Padding(1,0,1,0);button->ToolTipText=text;
         commands_->Register(command,text,gcnew Action<String^>(this,&MainForm::RunCommand),gcnew Func<String^,bool>(this,&MainForm::CanCommand));commands_->Bind(button,command);toolbar_->Items->Add(button);
     }
     void MainForm::BuildMenus()
     {
         menu_ = gcnew OdysseyMenuBar(); toolbar_ = gcnew OdysseyToolBar(); toolbar_->GripStyle = ToolStripGripStyle::Hidden; safe_cast<OdysseyToolBar^>(toolbar_)->CommandRibbon=true;toolbar_->AutoSize=false;toolbar_->Height=82;toolbar_->Padding=System::Windows::Forms::Padding(6,5,6,22);
         auto file = Menu("&File"); Item(file, "&New project", "new", Keys::Control | Keys::N, true); Item(file, "&Open project…", "open", Keys::Control | Keys::O, true);
-        recentMenu_=gcnew ToolStripMenuItem("Previous Projects");recentMenu_->DropDownOpening+=gcnew EventHandler(this,&MainForm::RefreshRecentProjects);file->DropDownItems->Add(recentMenu_);RefreshRecentProjects(nullptr,EventArgs::Empty);
+        recentMenu_=gcnew OdysseyLipSync::UI::OdysseyMenuItem("Previous Projects");recentMenu_->DropDownOpening+=gcnew EventHandler(this,&MainForm::RefreshRecentProjects);file->DropDownItems->Add(recentMenu_);RefreshRecentProjects(nullptr,EventArgs::Empty);
         Item(file, "&Save", "save", Keys::Control | Keys::S, true); Item(file, "Save &as…", "saveAs", Keys::Control | Keys::Shift | Keys::S, true);
         Item(file, "Import screenplay…", "importScript", Keys::None, true); Item(file, "Export dialogue CSV…", "exportCsv", Keys::None, true); Item(file, "Exit", "exit", Keys::Alt | Keys::F4, true);
         auto edit = Menu("&Edit"); Item(edit, "Undo project edit", "undo", Keys::Control | Keys::Alt | Keys::Z, true); Item(edit, "Redo project edit", "redo", Keys::Control | Keys::Alt | Keys::Y, true);
@@ -423,10 +402,10 @@ namespace OdysseyLipSync { namespace Forms {
         for each(String^ name in gcnew array<String^>{"Default","Screenplay Editing","Phonetic Analysis","Animation Authoring","Character Preview","Unreal Engine Export"})Item(window,name,"workspace:"+name,Keys::None,true);
         for each(String^ name in gcnew array<String^>{"project","character","preview","inspector"})Item(window,"Toggle "+name+" panel","panel:"+name,Keys::None,true);
         Item(script,"Add / replace script…","workflow:script",Keys::None,true);Item(animation,"Import LIP…","workflow:lip",Keys::None,true);Item(audio,"Add recording…","workflow:audio",Keys::None,true);Item(audio,"Remove recording","workflow:remove",Keys::None,true);Item(audio,"Match script","workflow:match",Keys::None,true);Item(animation,"Generation settings…","workflow:timing",Keys::None,true);Item(animation,"Create animation","workflow:generate",Keys::None,true);Item(animation,"Edit animation","editAnimation",Keys::None,true);Item(unreal,"Export production to Unreal","workflow:export",Keys::None,true);Item(tools,"Settings","settings",Keys::None,true);Item(tools,"Plugins / providers","plugins",Keys::None,true);
-        Button("New","new");Button("Open","open");Button("Save","save");Button("Save All","saveAll");auto groupProject=gcnew ToolStripSeparator();groupProject->Tag="Project";toolbar_->Items->Add(groupProject);
-        Button("Add Script","workflow:script");Button("Add Audio","workflow:audio");Button("Match Script","workflow:match");Button("Generate","workflow:timing");auto groupPreparation=gcnew ToolStripSeparator();groupPreparation->Tag="Preparation";toolbar_->Items->Add(groupPreparation);
-        Button("Create Animation","workflow:generate");Button("Edit Animation","editAnimation");Button("Preview","workflow:listen");Button("Export","exportAnimation");auto groupAnimation=gcnew ToolStripSeparator();groupAnimation->Tag="Animation";toolbar_->Items->Add(groupAnimation);
-        Button("OdysseyDNA","metaHumanPreview");toolbar_->Items[toolbar_->Items->Count-1]->ToolTipText="Open or update the linked Unreal preview. Configure it in Settings > Unreal Engine.";Button("Import LIP","workflow:lip");Button("Unreal Export","workflow:export");auto groupIntegration=gcnew ToolStripSeparator();groupIntegration->Tag="Integration";toolbar_->Items->Add(groupIntegration);Button("Settings","settings");Button("Plugins","plugins");Button("Help","help");
+        Button("New","new");Button("Open","open");Button("Save","save");Button("Save All","saveAll");auto groupProject=gcnew OdysseyLipSync::UI::OdysseyMenuSeparator();groupProject->Tag="Project";toolbar_->Items->Add(groupProject);
+        Button("Add Script","workflow:script");Button("Add Audio","workflow:audio");Button("Match Script","workflow:match");Button("Generate","workflow:timing");auto groupPreparation=gcnew OdysseyLipSync::UI::OdysseyMenuSeparator();groupPreparation->Tag="Preparation";toolbar_->Items->Add(groupPreparation);
+        Button("Create Animation","workflow:generate");Button("Edit Animation","editAnimation");Button("Preview","workflow:listen");Button("Export","exportAnimation");auto groupAnimation=gcnew OdysseyLipSync::UI::OdysseyMenuSeparator();groupAnimation->Tag="Animation";toolbar_->Items->Add(groupAnimation);
+        Button("OdysseyDNA","metaHumanPreview");toolbar_->Items[toolbar_->Items->Count-1]->ToolTipText="Open or update the linked Unreal preview. Configure it in Settings > Unreal Engine.";Button("Import LIP","workflow:lip");Button("Unreal Export","workflow:export");auto groupIntegration=gcnew OdysseyLipSync::UI::OdysseyMenuSeparator();groupIntegration->Tag="Integration";toolbar_->Items->Add(groupIntegration);Button("Settings","settings");Button("Plugins","plugins");Button("Help","help");
 
     }
     void MainForm::BuildWorkspace()
@@ -440,17 +419,17 @@ namespace OdysseyLipSync { namespace Forms {
         dialogueList_->Columns->Add("Character", 85); dialogueList_->Columns->Add("Dialogue", 220); dialogueList_->Columns->Add("Status", 80);
         dialogueList_->SelectedIndexChanged += gcnew EventHandler(this, &MainForm::SelectionChanged);
         Page(explorers_, "Dialogue", dialogueList_); outer_->Panel1->Controls->Add(explorers_);
-        filter_ = gcnew TextBox(); filter_->Dock = DockStyle::Top; filter_->AccessibleName = "Filter dialogue"; filter_->TextChanged += gcnew EventHandler(this, &MainForm::FilterChanged);
+        filter_ = gcnew OdysseyLipSync::UI::OdysseyTextBox(); filter_->Dock = DockStyle::Top; filter_->AccessibleName = "Filter dialogue"; filter_->TextChanged += gcnew EventHandler(this, &MainForm::FilterChanged);
         outer_->Panel1->Controls->Add(filter_);
         bottom_ = Split(Orientation::Horizontal, 1000, 610, 450); bottom_->Panel1MinSize = 260; bottom_->Panel2MinSize = 90; outer_->Panel2->Controls->Add(bottom_);
         inspectorSplit_ = Split(Orientation::Vertical, 1000, 450, 740); inspectorSplit_->Panel1MinSize = 380; inspectorSplit_->Panel2MinSize = 200; inspectorSplit_->FixedPanel = FixedPanel::Panel2;
         bottom_->Panel1->Controls->Add(inspectorSplit_);
         workspace_ = gcnew OdysseyTabControl(); workspace_->Dock = DockStyle::Fill; inspectorSplit_->Panel1->Controls->Add(workspace_);
-        screenplay_ = gcnew RichTextBox(); screenplay_->AcceptsTab = true; screenplay_->DetectUrls = false; screenplay_->WordWrap = false;
+        screenplay_ = gcnew OdysseyLipSync::UI::OdysseyRichTextBox(); screenplay_->AcceptsTab = true; screenplay_->DetectUrls = false; screenplay_->WordWrap = false;
         screenplay_->Leave += gcnew EventHandler(this, &MainForm::ScreenplayLeave);
         Page(workspace_, "Screenplay", screenplay_);
         waveform_ = gcnew OdysseyLipSync::Controls::TimelineControl(session_, "Waveform — Ctrl+wheel zoom; wheel scroll; Shift+drag select", true); Page(workspace_, "Audio", waveform_);
-        auto timeline = gcnew TableLayoutPanel(); timeline->RowCount = 2; timeline->ColumnCount = 1;
+        auto timeline = gcnew OdysseyLipSync::UI::OdysseyTableLayoutPanel(); timeline->RowCount = 2; timeline->ColumnCount = 1;
         timeline->RowStyles->Add(gcnew RowStyle(SizeType::Percent, 50)); timeline->RowStyles->Add(gcnew RowStyle(SizeType::Percent, 50));
         timeline->Controls->Add(gcnew OdysseyLipSync::Controls::TimelineControl(session_, "Phonemes", false), 0, 0); timeline->Controls->Add(gcnew OdysseyLipSync::Controls::TimelineControl(session_, "Visemes", false), 0, 1);
         Page(workspace_, "Phonemes / visemes", timeline); Page(workspace_, "Animation graph", gcnew OdysseyLipSync::Controls::AnimationGraphControl(session_));
@@ -773,14 +752,13 @@ namespace OdysseyLipSync { namespace Forms {
         bool versionChanged=!String::Equals(displayedPluginVersion_,pluginVersion_,StringComparison::Ordinal);
         bool tooltipChanged=!String::Equals(statusText_->ToolTipText,text,StringComparison::Ordinal);
         if(!textChanged&&!versionChanged&&!tooltipChanged)return;
-        status_->SuspendLayout();
         try
         {
             if(textChanged)statusText_->Text=text;
             if(tooltipChanged)statusText_->ToolTipText=text;
             if(versionChanged){versions_->Text=versionPrefix_+pluginVersion_;displayedPluginVersion_=pluginVersion_;}
         }
-        finally {status_->ResumeLayout(true);}
+        finally {status_->PerformLayout();}
     }
     void MainForm::SelectionChanged(Object^, EventArgs^)
     {
@@ -798,12 +776,6 @@ namespace OdysseyLipSync { namespace Forms {
         {
             session_->Tick();
             unrealPreview_->Update();
-            if(interactiveMoveSize_)
-            {
-                // Keep recording returned animation while the desktop visuals rest.
-                production_->UpdateFeedback(unrealPreview_->Feedback);
-                return;
-            }
             commands_->Refresh();
             if(!progress_->Visible)progress_->Visible=true;
             if(!worker_->IsBusy)
@@ -1092,9 +1064,12 @@ namespace OdysseyLipSync { namespace Forms {
         session_->Redo(); session_->Undo(); session_->Seek(0.3); workspace_->SelectedIndex = 3;
         auto graph = safe_cast<OdysseyLipSync::Controls::AnimationGraphControl^>(workspace_->TabPages[3]->Controls[0]);
         auto target = session_->Animation->Curves[0]->Keys[3]; auto priorInterpolation = target->Interpolation;
-        int x = static_cast<int>(Math::Round(195+target->Time / session_->Duration * (graph->Width-200)));
-        int y = static_cast<int>(Math::Round(graph->Height-25-target->Value*Math::Max(1,graph->Height-95)));
         auto flags = System::Reflection::BindingFlags::Instance | System::Reflection::BindingFlags::NonPublic;
+        auto targetPoint=safe_cast<PointF>(graph->GetType()->GetMethod("KeyPoint",flags)->Invoke(graph,gcnew array<Object^>{target}));
+        int x=static_cast<int>(Math::Round(targetPoint.X*graph->DeviceDpi/96.0));
+        int y=static_cast<int>(Math::Round(targetPoint.Y*graph->DeviceDpi/96.0));
+        if(safe_cast<int>(graph->GetType()->GetMethod("HitKey",flags)->Invoke(graph,gcnew array<Object^>{Point(static_cast<int>(Math::Round(targetPoint.X)),static_cast<int>(Math::Round(targetPoint.Y)))}))!=3)
+            throw gcnew InvalidOperationException("Rendered graph key and input hit geometry disagree.");
         auto mouse = gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,x,y,0);
         graph->GetType()->GetMethod("OnMouseDown",flags)->Invoke(graph,gcnew array<Object^>{mouse});
         graph->GetType()->GetMethod("OnMouseUp",flags)->Invoke(graph,gcnew array<Object^>{mouse});
@@ -1125,21 +1100,26 @@ namespace OdysseyLipSync { namespace Forms {
             auto pannedKey=safe_cast<PointF>(graphType->GetMethod("KeyPoint",flags)->Invoke(editGraph,gcnew array<Object^>{source->Keys[1]}));
             double hitValue=safe_cast<double>(graphType->GetMethod("ValueAt",flags)->Invoke(editGraph,gcnew array<Object^>{static_cast<int>(Math::Round(pannedKey.Y))}));
             if(Math::Abs(hitValue-.3)>.005)throw gcnew InvalidOperationException("Panned key hit coordinates do not match the rendered value.");
-            up->Invoke(editGraph,gcnew array<Object^>{gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Middle,1,420,240,0)});
+            up->Invoke(editGraph,gcnew array<Object^>{gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Middle,1,static_cast<int>(420*dpiScale),static_cast<int>(240*dpiScale),0)});
             if(editGraph->Capture||safe_cast<bool>(graphType->GetField("panning_",flags)->GetValue(editGraph))||editSession->Position!=panPosition||editSession->Snapshot()!=beforePan||editSession->CanUndo!=panUndo)throw gcnew InvalidOperationException("Panning edited animation, moved time, or retained mouse capture.");
-            down->Invoke(editGraph,gcnew array<Object^>{gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Middle,1,500,200,0)});editGraph->Capture=false;
+            down->Invoke(editGraph,gcnew array<Object^>{gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Middle,1,static_cast<int>(500*dpiScale),static_cast<int>(200*dpiScale),0)});editGraph->Capture=false;
             if(safe_cast<bool>(graphType->GetField("panning_",flags)->GetValue(editGraph))||editGraph->Cursor!=Cursors::Default)throw gcnew InvalidOperationException("Losing mouse capture must end panning.");
             graphType->GetMethod("FitTimeline",flags)->Invoke(editGraph,gcnew array<Object^>{nullptr,EventArgs::Empty});
             if(safe_cast<double>(graphType->GetField("valueOffset_",flags)->GetValue(editGraph))!=0)throw gcnew InvalidOperationException("Fit must restore the curve value range after panning.");
-            int px=195+static_cast<int>((editGraph->Width-200)/4.0);int py=static_cast<int>(editGraph->Height-25-.3*(editGraph->Height-95));
-            auto initial=gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,px,py,0);auto dragged=gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,px+40,py-40,0);
+            auto firstPoint=safe_cast<PointF>(graphType->GetMethod("KeyPoint",flags)->Invoke(editGraph,gcnew array<Object^>{editSession->Animation->Curves[0]->Keys[1]}));
+            int px=static_cast<int>(Math::Round(firstPoint.X*dpiScale)),py=static_cast<int>(Math::Round(firstPoint.Y*dpiScale)),dragPixels=static_cast<int>(Math::Round(40*dpiScale));
+            auto initial=gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,px,py,0);auto dragged=gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,px+dragPixels,py-dragPixels,0);
             down->Invoke(editGraph,gcnew array<Object^>{initial});move->Invoke(editGraph,gcnew array<Object^>{dragged});up->Invoke(editGraph,gcnew array<Object^>{dragged});
             if(editSession->Animation->Curves[0]->Keys[1]->Time<=1||editSession->Animation->Curves[0]->Keys[1]->Value<=.3||!editSession->CanUndo)throw gcnew InvalidOperationException("Key drag did not commit time and value on release.");
             editSession->Undo();if(editSession->Animation->Curves[0]->Keys[1]->Time!=1)throw gcnew InvalidOperationException("Key drag undo failed.");editSession->Redo();editSession->Undo();
             safe_cast<ToolStripButton^>(editGraph->GetType()->GetField("boxTool_",flags)->GetValue(editGraph))->Checked=true;
-            down->Invoke(editGraph,gcnew array<Object^>{gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,px-25,100,0)});
-            move->Invoke(editGraph,gcnew array<Object^>{gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,px+225,py+20,0)});
-            up->Invoke(editGraph,gcnew array<Object^>{gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,px+225,py+20,0)});
+            firstPoint=safe_cast<PointF>(graphType->GetMethod("KeyPoint",flags)->Invoke(editGraph,gcnew array<Object^>{editSession->Animation->Curves[0]->Keys[1]}));
+            auto secondPoint=safe_cast<PointF>(graphType->GetMethod("KeyPoint",flags)->Invoke(editGraph,gcnew array<Object^>{editSession->Animation->Curves[0]->Keys[2]}));
+            int boxLeft=static_cast<int>(Math::Floor((Math::Min(firstPoint.X,secondPoint.X)-12)*dpiScale)),boxTop=static_cast<int>(Math::Floor((Math::Min(firstPoint.Y,secondPoint.Y)-12)*dpiScale));
+            int boxRight=static_cast<int>(Math::Ceiling((Math::Max(firstPoint.X,secondPoint.X)+12)*dpiScale)),boxBottom=static_cast<int>(Math::Ceiling((Math::Max(firstPoint.Y,secondPoint.Y)+12)*dpiScale));
+            down->Invoke(editGraph,gcnew array<Object^>{gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,boxLeft,boxTop,0)});
+            move->Invoke(editGraph,gcnew array<Object^>{gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,boxRight,boxBottom,0)});
+            up->Invoke(editGraph,gcnew array<Object^>{gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,boxRight,boxBottom,0)});
             auto selectedKeys=safe_cast<System::Collections::Generic::HashSet<int>^>(editGraph->GetType()->GetField("selected_",flags)->GetValue(editGraph));
             if(selectedKeys->Count!=2||!selectedKeys->Contains(1)||!selectedKeys->Contains(2))throw gcnew InvalidOperationException("Marquee must select exactly the enclosed keys.");
             auto applyMode=editGraph->GetType()->GetMethod("ApplyMode",flags);applyMode->Invoke(editGraph,gcnew array<Object^>{FacialInterpolation::EaseInOut});
@@ -1156,10 +1136,15 @@ namespace OdysseyLipSync { namespace Forms {
             // Multi-track dope sheet: box-select two rows, move together, and undo as one edit.
             auto second=FacialAnimationGenerator::Copy(editSession->Animation->Curves[0]);second->Channel="lipClose";second->Manual=false;editSession->Animation->Curves->Add(second);editSession->Notify();
             auto dope=safe_cast<ToolStripButton^>(editGraph->GetType()->GetField("dope_",flags)->GetValue(editGraph));dope->Checked=true;
-            down->Invoke(editGraph,gcnew array<Object^>{gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,370,72,0)});move->Invoke(editGraph,gcnew array<Object^>{gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,490,115,0)});up->Invoke(editGraph,gcnew array<Object^>{gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,490,115,0)});
+            auto trackPoint=graphType->GetMethod("TrackKeyPoint",flags);
+            firstPoint=safe_cast<PointF>(trackPoint->Invoke(editGraph,gcnew array<Object^>{safe_cast<Object^>(0),editSession->Animation->Curves[0]->Keys[1]}));
+            secondPoint=safe_cast<PointF>(trackPoint->Invoke(editGraph,gcnew array<Object^>{1,second->Keys[1]}));
+            boxLeft=static_cast<int>(Math::Floor((Math::Min(firstPoint.X,secondPoint.X)-14)*dpiScale));boxTop=static_cast<int>(Math::Floor((Math::Min(firstPoint.Y,secondPoint.Y)-10)*dpiScale));
+            boxRight=static_cast<int>(Math::Ceiling((Math::Max(firstPoint.X,secondPoint.X)+14)*dpiScale));boxBottom=static_cast<int>(Math::Ceiling((Math::Max(firstPoint.Y,secondPoint.Y)+10)*dpiScale));
+            down->Invoke(editGraph,gcnew array<Object^>{gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,boxLeft,boxTop,0)});move->Invoke(editGraph,gcnew array<Object^>{gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,boxRight,boxBottom,0)});up->Invoke(editGraph,gcnew array<Object^>{gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,boxRight,boxBottom,0)});
             auto group=safe_cast<System::Collections::Generic::Dictionary<int,System::Collections::Generic::HashSet<int>^>^>(editGraph->GetType()->GetField("group_",flags)->GetValue(editGraph));
             if(!group->ContainsKey(0)||!group->ContainsKey(1)||group[0]->Count!=1||group[1]->Count!=1)throw gcnew InvalidOperationException("Dope marquee did not select across tracks.");
-            double beforeTime=second->Keys[1]->Time;int keyX=195+static_cast<int>(beforeTime*200);down->Invoke(editGraph,gcnew array<Object^>{gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,keyX,82,0)});move->Invoke(editGraph,gcnew array<Object^>{gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,keyX+30,82,0)});up->Invoke(editGraph,gcnew array<Object^>{gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,keyX+30,82,0)});
+            double beforeTime=second->Keys[1]->Time;int keyX=static_cast<int>(Math::Round(firstPoint.X*dpiScale)),keyY=static_cast<int>(Math::Round(firstPoint.Y*dpiScale)),dopeDrag=static_cast<int>(Math::Round(30*dpiScale));down->Invoke(editGraph,gcnew array<Object^>{gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,keyX,keyY,0)});move->Invoke(editGraph,gcnew array<Object^>{gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,keyX+dopeDrag,keyY,0)});up->Invoke(editGraph,gcnew array<Object^>{gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,1,keyX+dopeDrag,keyY,0)});
             if(second->Keys[1]->Time<=beforeTime||Math::Abs(second->Keys[1]->Time-editSession->Animation->Curves[0]->Keys[1]->Time)>1e-9)throw gcnew InvalidOperationException("Dope group movement lost synchronization.");editSession->Undo();if(editSession->Animation->Curves[1]->Keys[1]->Time!=beforeTime)throw gcnew InvalidOperationException("Dope multi-track undo failed.");
             capture=gcnew Bitmap(editGraph->Width,editGraph->Height);editGraph->DrawToBitmap(capture,Rectangle(0,0,capture->Width,capture->Height));capture->Save(Path::Combine(evidenceDirectory,"dope-sheet.png"));delete capture;
             auto search=safe_cast<TextBox^>(editGraph->GetType()->GetField("search_",flags)->GetValue(editGraph));search->Text="lipClose";auto ids=safe_cast<System::Collections::Generic::List<int>^>(editGraph->GetType()->GetField("channelIds_",flags)->GetValue(editGraph));if(ids->Count!=1||ids[0]!=1)throw gcnew InvalidOperationException("Filtered track identity changed.");search->Clear();dope->Checked=false;
@@ -1400,7 +1385,7 @@ namespace OdysseyLipSync { namespace Forms {
             if(!window->session_->IsPlaying)throw gcnew InvalidOperationException("Held Space toggled playback repeatedly.");
             window->OnKeyUp(gcnew KeyEventArgs(Keys::Space));window->OnKeyDown(gcnew KeyEventArgs(Keys::Space));window->OnKeyUp(gcnew KeyEventArgs(Keys::Space));
             if(window->session_->IsPlaying)throw gcnew InvalidOperationException("Second Space press did not pause playback.");
-            auto input=gcnew TextBox();window->Controls->Add(input);input->BringToFront();input->Focus();space=gcnew KeyEventArgs(Keys::Space);window->OnKeyDown(space);
+            auto input=gcnew OdysseyLipSync::UI::OdysseyTextBox();window->Controls->Add(input);input->BringToFront();input->Focus();space=gcnew KeyEventArgs(Keys::Space);window->OnKeyDown(space);
             if(space->SuppressKeyPress||window->session_->IsPlaying)throw gcnew InvalidOperationException("Space shortcut intercepted text entry.");delete input;
             // Return to the original document for the invalid-open preservation checks below.
             window->OpenProject(legacyPath);window->WaitForProjectLoad();

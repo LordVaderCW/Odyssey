@@ -11,7 +11,7 @@ namespace OdysseyLipSync { namespace Controls {
         session_->CurvesChanged+=gcnew EventHandler(this,&TimelineControl::RefreshData);
         session_->Changed += gcnew EventHandler(this, &TimelineControl::RefreshData);
         session_->PlayheadChanged += gcnew EventHandler(this, &TimelineControl::RefreshPosition);
-        auto menu=gcnew System::Windows::Forms::ContextMenuStrip();menu->Renderer=gcnew UI::OdysseyFlatRenderer();menu->Items->Add("Loop selected range",nullptr,gcnew EventHandler(this,&TimelineControl::LoopRange));menu->Items->Add("Clear selection / loop region",nullptr,gcnew EventHandler(this,&TimelineControl::ClearRange));ContextMenuStrip=menu;
+        auto menu=gcnew OdysseyLipSync::UI::OdysseyContextMenu();menu->Renderer=gcnew UI::OdysseyFlatRenderer();menu->Items->Add("Loop selected range",nullptr,gcnew EventHandler(this,&TimelineControl::LoopRange));menu->Items->Add("Clear selection / loop region",nullptr,gcnew EventHandler(this,&TimelineControl::ClearRange));ContextMenuStrip=menu;
         RefreshData(this, EventArgs::Empty);
     }
     TimelineControl::~TimelineControl()

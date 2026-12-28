@@ -1,12 +1,12 @@
 #include "OdysseyStandard.h"
 #include "OdysseyUI.h"
-#include "OdysseyNavigation.h"
+#include "OdysseyArtworkRenderer.h"
+#include "OdysseyScrollbars.h"
 using namespace System::Runtime::InteropServices;
-using namespace System::Runtime::CompilerServices;
 namespace OdysseyLipSync { namespace UI {
 static void StandardPart(Graphics^ g,Image^ image,Rectangle source,Rectangle target)
 {
-    if(target.Width>0&&target.Height>0)g->DrawImage(image,target,source,GraphicsUnit::Pixel);
+    if(target.Width>0&&target.Height>0)OdysseyArtworkRenderer::DrawImage(g,image,target,source);
 }
 void OdysseyStandardArtwork::Surface(Graphics^ g,Rectangle bounds,String^ kind,String^ state)
 {
@@ -45,129 +45,192 @@ Color OdysseyStandardArtwork::ListItem(ListBox^ list,DrawItemEventArgs^ e)
     bool hot=list->ClientRectangle.Contains(list->PointToClient(Control::MousePosition))&&
         list->IndexFromPoint(list->PointToClient(Control::MousePosition))==e->Index;
     String^ state=!list->Enabled?"Disabled":selected?"Selected":focused?"Focused":hot?"Hovered":"Enabled";
-    e->Graphics->FillRectangle(OdysseyDrawing::Brush(Color::FromArgb(252,252,252)),e->Bounds);
+    e->Graphics->FillRectangle(OdysseyDrawing::Brush(list->BackColor),e->Bounds);
     Surface(e->Graphics,e->Bounds,"ListItem",state);
     if(selected&&focused&&list->Enabled)
         ControlPaint::DrawFocusRectangle(e->Graphics,Rectangle::Inflate(e->Bounds,-4,-2),Color::White,Color::FromArgb(13,48,78));
-    return !list->Enabled?SystemColors::GrayText:selected?Color::FromArgb(252,252,252):Color::FromArgb(13,48,78);
+    return !list->Enabled?OdysseyThemeManager::Palette->DisabledText:selected?OdysseyThemeManager::Palette->BrandWhite:list->ForeColor;
 }
-[StructLayout(LayoutKind::Sequential)] value struct StandardRect {int Left,Top,Right,Bottom;};
-ref class StandardWindow sealed : NativeWindow
+ref class StandardNative abstract sealed
 {
 public:
-    static ConditionalWeakTable<Control^,StandardWindow^>^ Windows=gcnew ConditionalWeakTable<Control^,StandardWindow^>();
-    StandardWindow(Control^ control)
-    {
-        control_=control;hotItem_=-1;
-        control->HandleCreated+=gcnew EventHandler(this,&StandardWindow::Created);
-        control->HandleDestroyed+=gcnew EventHandler(this,&StandardWindow::Destroyed);
-        control->Disposed+=gcnew EventHandler(this,&StandardWindow::Disposed);
-        control->MouseEnter+=gcnew EventHandler(this,&StandardWindow::Changed);
-        control->MouseLeave+=gcnew EventHandler(this,&StandardWindow::Changed);
-        control->EnabledChanged+=gcnew EventHandler(this,&StandardWindow::Changed);
-        control->MouseMove+=gcnew MouseEventHandler(this,&StandardWindow::Moved);
-        auto list=dynamic_cast<ListBox^>(control);
-        if(list!=nullptr&&list->DrawMode==DrawMode::Normal)
-        {
-            ownsItems_=true;list->DrawMode=DrawMode::OwnerDrawFixed;list->ItemHeight=Math::Max(18,list->Font->Height+4);
-            list->DrawItem+=gcnew DrawItemEventHandler(this,&StandardWindow::DrawItem);
-            list->FontChanged+=gcnew EventHandler(this,&StandardWindow::FontChanged);
-        }
-        OdysseyStandardArtwork::ApplyColors(control);
-        if(control->IsHandleCreated)Created(control,EventArgs::Empty);
-    }
-protected:
-    virtual void WndProc(Message% m) override
-    {
-        int message=m.Msg;
-        NativeWindow::WndProc(m);
-        if(message==0xA){control_->Invalidate();return;} // Coalesce enable-state painting across the workspace.
-        if(message==0x317)Paint(m.WParam);
-        else if(message==0xF||message==0x85||message==0x5||message==0x7||message==0x8)Paint(IntPtr::Zero);
-    }
-private:
-    Control^ control_;bool painting_,ownsItems_;int hotItem_;
-    [DllImport("user32.dll")] static IntPtr GetWindowDC(IntPtr window);
-    [DllImport("user32.dll")] static bool IsWindowVisible(IntPtr window);
-    [DllImport("user32.dll")] static int ReleaseDC(IntPtr window,IntPtr dc);
-    [DllImport("user32.dll")] static bool GetWindowRect(IntPtr window,StandardRect% bounds);
-    void Created(Object^,EventArgs^){if(Handle!=IntPtr::Zero)ReleaseHandle();AssignHandle(control_->Handle);}
-    void Destroyed(Object^,EventArgs^){ReleaseHandle();}
-    void Changed(Object^,EventArgs^){if(control_!=nullptr&&!control_->IsDisposed){hotItem_=-1;control_->Invalidate();}}
-    void FontChanged(Object^,EventArgs^){auto list=safe_cast<ListBox^>(control_);list->ItemHeight=Math::Max(18,list->Font->Height+4);}
-    void Moved(Object^,MouseEventArgs^ e)
-    {
-        auto list=dynamic_cast<ListBox^>(control_);if(list==nullptr)return;
-        int index=list->IndexFromPoint(e->Location);if(index==hotItem_)return;
-        int previous=hotItem_;hotItem_=index;
-        if(previous>=0&&previous<list->Items->Count)list->Invalidate(list->GetItemRectangle(previous));
-        if(index>=0)list->Invalidate(list->GetItemRectangle(index));
-    }
-    void DrawItem(Object^ sender,DrawItemEventArgs^ e)
-    {
-        auto list=safe_cast<ListBox^>(sender);if(e->Index<0||e->Index>=list->Items->Count)return;
-        auto color=OdysseyStandardArtwork::ListItem(list,e);
-        auto bounds=e->Bounds;bounds.X+=6;bounds.Width=Math::Max(0,bounds.Width-10);
-        TextRenderer::DrawText(e->Graphics,list->GetItemText(list->Items[e->Index]),list->Font,bounds,color,
-            TextFormatFlags::VerticalCenter|TextFormatFlags::NoPrefix|TextFormatFlags::EndEllipsis|
-            (list->RightToLeft==RightToLeft::Yes?TextFormatFlags::Right|TextFormatFlags::RightToLeft:TextFormatFlags::Left));
-    }
-    void Disposed(Object^ sender,EventArgs^)
-    {
-        auto control=safe_cast<Control^>(sender);
-        control->HandleCreated-=gcnew EventHandler(this,&StandardWindow::Created);control->HandleDestroyed-=gcnew EventHandler(this,&StandardWindow::Destroyed);
-        control->Disposed-=gcnew EventHandler(this,&StandardWindow::Disposed);control->MouseEnter-=gcnew EventHandler(this,&StandardWindow::Changed);
-        control->MouseLeave-=gcnew EventHandler(this,&StandardWindow::Changed);control->EnabledChanged-=gcnew EventHandler(this,&StandardWindow::Changed);
-        control->MouseMove-=gcnew MouseEventHandler(this,&StandardWindow::Moved);
-        auto list=dynamic_cast<ListBox^>(control);
-        if(list!=nullptr&&ownsItems_){list->DrawItem-=gcnew DrawItemEventHandler(this,&StandardWindow::DrawItem);list->FontChanged-=gcnew EventHandler(this,&StandardWindow::FontChanged);}
-        ReleaseHandle();control_=nullptr;Windows->Remove(control);
-    }
-    void Paint(IntPtr target)
-    {
-        if(painting_||control_==nullptr||control_->IsDisposed||!control_->IsHandleCreated||(target==IntPtr::Zero&&(!control_->Visible||!IsWindowVisible(control_->Handle))))return;
-        auto text=dynamic_cast<TextBoxBase^>(control_);auto list=dynamic_cast<ListBox^>(control_);
-        auto tree=dynamic_cast<TreeView^>(control_);auto view=dynamic_cast<ListView^>(control_);
-        auto style=text!=nullptr?text->BorderStyle:list!=nullptr?list->BorderStyle:tree!=nullptr?tree->BorderStyle:view->BorderStyle;
-        if(style==BorderStyle::None)return;
-        painting_=true;IntPtr dc=target;Graphics^ graphics=nullptr;
-        try
-        {
-            StandardRect window;if(!GetWindowRect(control_->Handle,window))return;
-            if(dc==IntPtr::Zero)dc=GetWindowDC(control_->Handle);if(dc==IntPtr::Zero)return;
-            graphics=Graphics::FromHdc(dc);auto saved=graphics->Save();
-            try
-            {
-                Rectangle bounds(0,0,window.Right-window.Left,window.Bottom-window.Top);
-                int edge=style==BorderStyle::FixedSingle?1:2;
-                // Paint only the native frame, leaving text, caret, IME and scrollbars untouched.
-                graphics->ExcludeClip(Rectangle::Inflate(bounds,-edge,-edge));
-                graphics->FillRectangle(OdysseyDrawing::Brush(control_->Parent==nullptr?control_->BackColor:control_->Parent->BackColor),bounds);
-                bool hot=control_->ClientRectangle.Contains(control_->PointToClient(Control::MousePosition));
-                String^ state=!control_->Enabled?"Disabled":control_->ContainsFocus?"Focused":hot?"Hovered":"Enabled";
-                if(tree!=nullptr||view!=nullptr)OdysseyNavigationArtwork::Surface(graphics,bounds,tree!=nullptr?"TreeView":"ListView",state);
-                else OdysseyStandardArtwork::Surface(graphics,bounds,list!=nullptr?"ListBox":"TextBox",state);
-            }
-            finally{graphics->Restore(saved);}
-        }
-        finally{delete graphics;if(target==IntPtr::Zero&&dc!=IntPtr::Zero)ReleaseDC(control_->Handle,dc);painting_=false;}
-    }
+    [DllImport("user32.dll")] static bool RedrawWindow(IntPtr window,IntPtr bounds,IntPtr region,unsigned int flags);
 };
+void OdysseyStandardArtwork::Frame(Control^ control,Graphics^ graphics,Rectangle bounds,String^ kind,int edge)
+{
+    if(edge<=0||bounds.Width<=0||bounds.Height<=0)return;
+    auto saved=graphics->Save();
+    try
+    {
+        graphics->ExcludeClip(Rectangle::Inflate(bounds,-edge,-edge));
+        auto background=control->Parent==nullptr?control->BackColor:control->Parent->BackColor;
+        graphics->FillRectangle(OdysseyDrawing::Brush(background),bounds);
+        bool hot=control->ClientRectangle.Contains(control->PointToClient(Control::MousePosition));
+        String^ state=!control->Enabled?"Disabled":control->ContainsFocus?"Focused":hot?"Hovered":"Enabled";
+        if(kind=="TreeView"||kind=="ListView")OdysseyNavigationArtwork::Surface(graphics,bounds,kind,state);
+        else Surface(graphics,bounds,kind,state);
+    }
+    finally{graphics->Restore(saved);}
+}
+void OdysseyStandardArtwork::InvalidateFrame(Control^ control)
+{
+    if(control!=nullptr&&!control->IsDisposed&&control->IsHandleCreated)
+        StandardNative::RedrawWindow(control->Handle,IntPtr::Zero,IntPtr::Zero,0x0401); // RDW_FRAME | RDW_INVALIDATE; coalesced by Windows.
+}
 void OdysseyStandardArtwork::ApplyColors(Control^ control)
 {
     if((dynamic_cast<TextBox^>(control)!=nullptr&&dynamic_cast<UpDownBase^>(control->Parent)==nullptr)||dynamic_cast<ListBox^>(control)!=nullptr)
     {
-        Color background=Color::FromArgb(252,252,252),foreground=Color::FromArgb(13,48,78);
-        if(control->BackColor!=background)control->BackColor=background;if(control->ForeColor!=foreground)control->ForeColor=foreground;
+        auto palette=OdysseyThemeManager::Palette;
+        if(control->BackColor!=palette->Panel)control->BackColor=palette->Panel;
+        if(control->ForeColor!=palette->Text)control->ForeColor=palette->Text;
     }
 }
 void OdysseyStandardArtwork::Attach(Control^ control)
 {
+    // Retained for existing theme callers. Every component owns its painting;
+    // no arbitrary HWND is subclassed and no post-paint overlay is installed.
     if(control==nullptr||control->IsDisposed)return;
-    // Numeric/combobox child edits belong to their field renderer.
-    bool supported=(dynamic_cast<TextBoxBase^>(control)!=nullptr&&dynamic_cast<UpDownBase^>(control->Parent)==nullptr&&dynamic_cast<ComboBox^>(control->Parent)==nullptr)||
-        (dynamic_cast<ListBox^>(control)!=nullptr&&dynamic_cast<CheckedListBox^>(control)==nullptr)||dynamic_cast<TreeView^>(control)!=nullptr||dynamic_cast<ListView^>(control)!=nullptr;
-    if(!supported)return;
-    StandardWindow^ existing;if(!StandardWindow::Windows->TryGetValue(control,existing))StandardWindow::Windows->Add(control,gcnew StandardWindow(control));
+    if(dynamic_cast<OdysseyTextBox^>(control)!=nullptr||dynamic_cast<OdysseyListBox^>(control)!=nullptr)ApplyColors(control);
 }
+OdysseyTextBox::OdysseyTextBox(){SetStyle(ControlStyles::ResizeRedraw,true);OdysseyStandardArtwork::ApplyColors(this);}
+OdysseyRichTextBox::OdysseyRichTextBox(){SetStyle(ControlStyles::ResizeRedraw,true);}
+OdysseyListBox::OdysseyListBox()
+{
+    hotItem_=-1;DrawMode=System::Windows::Forms::DrawMode::OwnerDrawFixed;
+    SetStyle(ControlStyles::ResizeRedraw,true);automaticItemHeight_=Math::Max(18,Font->Height+4);ItemHeight=automaticItemHeight_;OdysseyStandardArtwork::ApplyColors(this);
+}
+void OdysseyListBox::OnDrawItem(DrawItemEventArgs^ e)
+{
+    if(e->Index>=0&&e->Index<Items->Count)
+    {
+        auto color=OdysseyStandardArtwork::ListItem(this,e);
+        auto bounds=e->Bounds;bounds.X+=6;bounds.Width=Math::Max(0,bounds.Width-10);
+        TextRenderer::DrawText(e->Graphics,GetItemText(Items[e->Index]),Font,bounds,color,
+            TextFormatFlags::VerticalCenter|TextFormatFlags::NoPrefix|TextFormatFlags::EndEllipsis|
+            (RightToLeft==System::Windows::Forms::RightToLeft::Yes?TextFormatFlags::Right|TextFormatFlags::RightToLeft:TextFormatFlags::Left));
+    }
+    // Existing specialized row painters still receive the normal owner-draw event.
+    ListBox::OnDrawItem(e);
+}
+void OdysseyListBox::OnFontChanged(EventArgs^ e)
+{
+    int previous=ItemHeight;bool automatic=automaticItemHeight_==0||previous==automaticItemHeight_;
+    ListBox::OnFontChanged(e);automaticItemHeight_=Math::Max(18,Font->Height+4);
+    ItemHeight=automatic?automaticItemHeight_:previous;Invalidate();
+}
+void OdysseyListBox::OnMouseMove(MouseEventArgs^ e)
+{
+    ListBox::OnMouseMove(e);int index=IndexFromPoint(e->Location);if(index==hotItem_)return;
+    int previous=hotItem_;hotItem_=index;
+    if(previous>=0&&previous<Items->Count)Invalidate(GetItemRectangle(previous));
+    if(index>=0)Invalidate(GetItemRectangle(index));
+}
+void OdysseyTextBox::WndProc(Message% m)
+{
+    int message=m.Msg;
+    if(message==0x85&&!paintingFrame_&&IsHandleCreated)
+    {
+        paintingFrame_=true;OdysseyNonClientSurface^ surface=nullptr;
+        try
+        {
+            surface=gcnew OdysseyNonClientSurface(this);
+            Message native=Message::Create(Handle,0x317,surface->Hdc,IntPtr(2)); // PRF_NONCLIENT into the owned back buffer.
+            TextBox::WndProc(native);
+            OdysseyScrollbarArtwork::PaintEmbedded(this,surface->Hdc,false);
+            OdysseyStandardArtwork::Frame(this,surface->Graphics,surface->Bounds,"TextBox",BorderStyle==System::Windows::Forms::BorderStyle::None?0:BorderStyle==System::Windows::Forms::BorderStyle::FixedSingle?1:2);
+            surface->Commit();m.Result=IntPtr::Zero;
+        }
+        finally{delete surface;paintingFrame_=false;}
+        return;
+    }
+    TextBox::WndProc(m);
+    if(message==0x317&&m.WParam!=IntPtr::Zero&&!paintingFrame_&&(m.LParam.ToInt64()&2)!=0)
+    {
+        OdysseyScrollbarArtwork::PaintEmbedded(this,m.WParam,false);
+        auto graphics=Graphics::FromHdc(m.WParam);
+        try{OdysseyStandardArtwork::Frame(this,graphics,Rectangle(Point::Empty,Size),"TextBox",BorderStyle==System::Windows::Forms::BorderStyle::None?0:BorderStyle==System::Windows::Forms::BorderStyle::FixedSingle?1:2);}
+        finally{delete graphics;}
+    }
+    if(message==0x114||message==0x115||message==0x20A||message==0x20E||message==0x5||message==0xA)
+        OdysseyStandardArtwork::InvalidateFrame(this);
+}
+void OdysseyTextBox::OnGotFocus(EventArgs^ e){TextBox::OnGotFocus(e);OdysseyStandardArtwork::InvalidateFrame(this);}
+void OdysseyTextBox::OnLostFocus(EventArgs^ e){TextBox::OnLostFocus(e);OdysseyStandardArtwork::InvalidateFrame(this);}
+void OdysseyTextBox::OnMouseEnter(EventArgs^ e){TextBox::OnMouseEnter(e);OdysseyStandardArtwork::InvalidateFrame(this);}
+void OdysseyTextBox::OnMouseLeave(EventArgs^ e){TextBox::OnMouseLeave(e);OdysseyStandardArtwork::InvalidateFrame(this);}
+void OdysseyTextBox::OnEnabledChanged(EventArgs^ e){TextBox::OnEnabledChanged(e);OdysseyStandardArtwork::InvalidateFrame(this);}
+void OdysseyRichTextBox::WndProc(Message% m)
+{
+    int message=m.Msg;
+    if(message==0x85&&!paintingFrame_&&IsHandleCreated)
+    {
+        paintingFrame_=true;OdysseyNonClientSurface^ surface=nullptr;
+        try
+        {
+            surface=gcnew OdysseyNonClientSurface(this);
+            Message native=Message::Create(Handle,0x317,surface->Hdc,IntPtr(2)); // PRF_NONCLIENT into the owned back buffer.
+            RichTextBox::WndProc(native);
+            OdysseyScrollbarArtwork::PaintEmbedded(this,surface->Hdc,false);
+            OdysseyStandardArtwork::Frame(this,surface->Graphics,surface->Bounds,"TextBox",BorderStyle==System::Windows::Forms::BorderStyle::None?0:BorderStyle==System::Windows::Forms::BorderStyle::FixedSingle?1:2);
+            surface->Commit();m.Result=IntPtr::Zero;
+        }
+        finally{delete surface;paintingFrame_=false;}
+        return;
+    }
+    RichTextBox::WndProc(m);
+    if(message==0x317&&m.WParam!=IntPtr::Zero&&!paintingFrame_&&(m.LParam.ToInt64()&2)!=0)
+    {
+        OdysseyScrollbarArtwork::PaintEmbedded(this,m.WParam,false);
+        auto graphics=Graphics::FromHdc(m.WParam);
+        try{OdysseyStandardArtwork::Frame(this,graphics,Rectangle(Point::Empty,Size),"TextBox",BorderStyle==System::Windows::Forms::BorderStyle::None?0:BorderStyle==System::Windows::Forms::BorderStyle::FixedSingle?1:2);}
+        finally{delete graphics;}
+    }
+    // RichEdit also paints its native bar during programmatic scrolling and RTF layout.
+    // Queue the owning nonclient paint after those operations have updated the range.
+    if(message==0x114||message==0x115||message==0x20A||message==0x20E||message==0x5||message==0xA||
+        message==0xB5||message==0xB6||message==0xB7||message==0x4DE||message==0xC||message==0x449||message==0x447)
+        OdysseyStandardArtwork::InvalidateFrame(this);
+}
+void OdysseyRichTextBox::OnGotFocus(EventArgs^ e){RichTextBox::OnGotFocus(e);OdysseyStandardArtwork::InvalidateFrame(this);}
+void OdysseyRichTextBox::OnLostFocus(EventArgs^ e){RichTextBox::OnLostFocus(e);OdysseyStandardArtwork::InvalidateFrame(this);}
+void OdysseyRichTextBox::OnMouseEnter(EventArgs^ e){RichTextBox::OnMouseEnter(e);OdysseyStandardArtwork::InvalidateFrame(this);}
+void OdysseyRichTextBox::OnMouseLeave(EventArgs^ e){RichTextBox::OnMouseLeave(e);OdysseyStandardArtwork::InvalidateFrame(this);}
+void OdysseyRichTextBox::OnEnabledChanged(EventArgs^ e){RichTextBox::OnEnabledChanged(e);OdysseyStandardArtwork::InvalidateFrame(this);}
+void OdysseyRichTextBox::OnVScroll(EventArgs^ e){RichTextBox::OnVScroll(e);OdysseyStandardArtwork::InvalidateFrame(this);}
+void OdysseyRichTextBox::OnHScroll(EventArgs^ e){RichTextBox::OnHScroll(e);OdysseyStandardArtwork::InvalidateFrame(this);}
+void OdysseyListBox::WndProc(Message% m)
+{
+    int message=m.Msg;
+    if(message==0x85&&!paintingFrame_&&IsHandleCreated)
+    {
+        paintingFrame_=true;OdysseyNonClientSurface^ surface=nullptr;
+        try
+        {
+            surface=gcnew OdysseyNonClientSurface(this);
+            Message native=Message::Create(Handle,0x317,surface->Hdc,IntPtr(2)); // PRF_NONCLIENT into the owned back buffer.
+            ListBox::WndProc(native);
+            OdysseyScrollbarArtwork::PaintEmbedded(this,surface->Hdc,false);
+            OdysseyStandardArtwork::Frame(this,surface->Graphics,surface->Bounds,"ListBox",BorderStyle==System::Windows::Forms::BorderStyle::None?0:BorderStyle==System::Windows::Forms::BorderStyle::FixedSingle?1:2);
+            surface->Commit();m.Result=IntPtr::Zero;
+        }
+        finally{delete surface;paintingFrame_=false;}
+        return;
+    }
+    ListBox::WndProc(m);
+    if(message==0x317&&m.WParam!=IntPtr::Zero&&!paintingFrame_&&(m.LParam.ToInt64()&2)!=0)
+    {
+        OdysseyScrollbarArtwork::PaintEmbedded(this,m.WParam,false);
+        auto graphics=Graphics::FromHdc(m.WParam);
+        try{OdysseyStandardArtwork::Frame(this,graphics,Rectangle(Point::Empty,Size),"ListBox",BorderStyle==System::Windows::Forms::BorderStyle::None?0:BorderStyle==System::Windows::Forms::BorderStyle::FixedSingle?1:2);}
+        finally{delete graphics;}
+    }
+    if(message==0x114||message==0x115||message==0x20A||message==0x20E||message==0x5||message==0xA)
+        OdysseyStandardArtwork::InvalidateFrame(this);
+}
+void OdysseyListBox::OnGotFocus(EventArgs^ e){ListBox::OnGotFocus(e);OdysseyStandardArtwork::InvalidateFrame(this);}
+void OdysseyListBox::OnLostFocus(EventArgs^ e){ListBox::OnLostFocus(e);OdysseyStandardArtwork::InvalidateFrame(this);}
+void OdysseyListBox::OnMouseEnter(EventArgs^ e){ListBox::OnMouseEnter(e);OdysseyStandardArtwork::InvalidateFrame(this);}
+void OdysseyListBox::OnMouseLeave(EventArgs^ e){ListBox::OnMouseLeave(e);hotItem_=-1;Invalidate();OdysseyStandardArtwork::InvalidateFrame(this);}
+void OdysseyListBox::OnEnabledChanged(EventArgs^ e){ListBox::OnEnabledChanged(e);OdysseyStandardArtwork::InvalidateFrame(this);}
 }}

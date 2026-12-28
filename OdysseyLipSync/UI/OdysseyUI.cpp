@@ -52,45 +52,6 @@ void OdysseyControlSettings::Save(OdysseyControlPreferences^ preferences)
         (gcnew System::Web::Script::Serialization::JavaScriptSerializer())->Serialize(preferences));
     Apply(preferences);
 }
-OdysseyLayoutBatch::OdysseyLayoutBatch(Control^ root)
-{
-    root_=root;controls_=gcnew List<Control^>();windows_=gcnew List<KeyValuePair<Control^,IntPtr>>();
-    Collect(root);
-    for each(auto control in controls_)control->SuspendLayout();
-    // Capture visible handles first: WM_SETREDRAW changes native visibility.
-    for each(auto window in windows_)SendMessage(window.Value,0x000B,IntPtr::Zero,IntPtr::Zero);
-}
-void OdysseyLayoutBatch::Collect(Control^ control)
-{
-    if(control==nullptr||control->IsDisposed)return;
-    controls_->Add(control);
-    // Keep the top-level window visible to DWM throughout a move/resize.
-    // WM_SETREDRAW(FALSE) removes WS_VISIBLE; only suppress child windows.
-    if(control!=root_&&control->Visible&&control->IsHandleCreated)windows_->Add(KeyValuePair<Control^,IntPtr>(control,control->Handle));
-    for each(Control^ child in control->Controls)Collect(child);
-}
-OdysseyLayoutBatch::~OdysseyLayoutBatch()
-{
-    if(root_==nullptr)return;
-    try
-    {
-        for(int i=controls_->Count-1;i>=0;--i)if(!controls_[i]->IsDisposed)controls_[i]->ResumeLayout(false);
-        // Resolve final bounds from parents down while intermediate paints remain suppressed.
-        for each(auto control in controls_)if(!control->IsDisposed)control->PerformLayout();
-    }
-    finally
-    {
-        for each(auto window in windows_)
-            if(!window.Key->IsDisposed&&window.Key->IsHandleCreated&&window.Key->Handle==window.Value)
-            {
-                bool visible=window.Key->Visible;
-                SendMessage(window.Value,0x000B,IntPtr(1),IntPtr::Zero);
-                if(!visible)ShowWindow(window.Value,0);
-            }
-        if(!root_->IsDisposed&&root_->IsHandleCreated)RedrawWindow(root_->Handle,IntPtr::Zero,IntPtr::Zero,0x0485);
-        controls_->Clear();windows_->Clear();root_=nullptr;
-    }
-}
 void OdysseyUiDispatcher::StartWorker(BackgroundWorker^ worker,Object^ input)
 {
     if(System::Threading::Thread::CurrentThread->GetApartmentState()!=System::Threading::ApartmentState::STA)
@@ -210,7 +171,6 @@ void OdysseyThemeManager::ApplyWindowColors(Object^ sender, EventArgs^)
 }
 void OdysseyThemeManager::Apply(Control ^ c)
 {
-    OdysseyScrollbarArtwork::Attach(c);
     c->Font = dynamic_cast<String^>(c->Tag)=="output-log" ? gcnew Drawing::Font("Consolas",9) : Font;
     auto p = Palette;
     auto form=dynamic_cast<Form^>(c);
@@ -274,14 +234,9 @@ void OdysseyThemeManager::Apply(Control ^ c)
     else {c->BackColor=p->Panel;c->ForeColor=p->Text;}
     for each (Control ^ child in c->Controls)
         Apply(child);
-    OdysseyFieldArtwork::Attach(c);
     OdysseyFieldArtwork::ApplyColors(c);
-    OdysseyStandardArtwork::Attach(c);
     OdysseyStandardArtwork::ApplyColors(c);
-    OdysseyChromeArtwork::Attach(c);
-    OdysseyLayoutArtwork::Attach(c);
     OdysseyLayoutArtwork::ApplyColors(c);
-    OdysseyNavigationArtwork::Attach(c);
     OdysseyNavigationArtwork::ApplyColors(c);
     c->Invalidate();
 }
@@ -322,6 +277,9 @@ void OdysseyFlatRenderer::OnRenderToolStripBackground(ToolStripRenderEventArgs ^
         finally{g->Restore(state);delete path;}return;
     }
     String^ kind=dynamic_cast<ToolStripDropDown^>(e->ToolStrip)!=nullptr?"ContextMenu":dynamic_cast<MenuStrip^>(e->ToolStrip)!=nullptr?"MenuBar":dynamic_cast<StatusStrip^>(e->ToolStrip)!=nullptr?"StatusBar":"Toolbar";
+    auto palette=OdysseyThemeManager::Palette;
+    Color background=kind=="StatusBar"?palette->Status:kind=="MenuBar"?palette->Background:kind=="ContextMenu"?palette->Panel:palette->Secondary;
+    e->Graphics->FillRectangle(OdysseyDrawing::Brush(background),e->AffectedBounds);
     OdysseyChromeArtwork::Surface(e->Graphics,e->ToolStrip->ClientRectangle,kind,e->ToolStrip->Enabled?"Enabled":"Disabled");
 }
 void OdysseyFlatRenderer::OnRenderToolStripBorder(ToolStripRenderEventArgs ^ e)
@@ -350,7 +308,7 @@ static Color ItemForeground(ToolStripItem^ item)
     if(parent!=nullptr&&PanelHeader(parent))
     {
         if(!item->Enabled)return p->DisabledText;
-        if(dynamic_cast<ToolStripDropDownButton^>(item)!=nullptr)return item->Pressed||item->Selected?Color::FromArgb(252,252,252):Color::FromArgb(13,48,78);
+        if(dynamic_cast<ToolStripDropDownButton^>(item)!=nullptr)return item->Pressed||item->Selected?OdysseyThemeManager::Palette->BrandWhite:OdysseyThemeManager::Palette->Text;
         return p->BrandWhite;
     }
     return OdysseyChromeArtwork::Foreground(item);
@@ -359,6 +317,20 @@ void OdysseyFlatRenderer::OnRenderButtonBackground(ToolStripItemRenderEventArgs 
 {
     auto p=OdysseyThemeManager::Palette;
     bool active=ActiveItem(e->Item);
+    auto ribbon=dynamic_cast<OdysseyToolBar^>(e->ToolStrip);
+    if(ribbon!=nullptr&&ribbon->CommandRibbon)
+    {
+        // Leave the ribbon gradient visible through every normal/disabled face.
+        // Interaction feedback is translucent over that same continuous surface.
+        if(e->Item->Enabled&&(e->Item->Selected||e->Item->Pressed||active))
+        {
+            auto bounds=Rectangle(Point::Empty,e->Item->Size);bounds.Inflate(-1,-1);
+            auto overlay=Color::FromArgb(e->Item->Pressed?112:active?88:48,p->Accent);
+            e->Graphics->FillRectangle(OdysseyDrawing::Brush(overlay),bounds);
+            e->Graphics->DrawRectangle(OdysseyDrawing::Pen(p->Focus),bounds);
+        }
+        return;
+    }
     if(!PanelHeader(e->ToolStrip)&&!(active&&String::Equals(dynamic_cast<String^>(e->Item->Tag),"recording")))
     {
         auto bounds=Rectangle(Point::Empty,e->Item->Size);bounds.Inflate(-1,-1);
@@ -422,7 +394,6 @@ void OdysseyFlatRenderer::OnRenderItemCheck(ToolStripItemImageRenderEventArgs^ e
     auto menu=dynamic_cast<ToolStripMenuItem^>(e->Item);
     if(menu!=nullptr&&menu->CheckState==CheckState::Indeterminate){ToolStripProfessionalRenderer::OnRenderItemCheck(e);return;}
     auto image=OdysseyIconRegistry::GetSelectionComponent("Checkbox",e->Item->Enabled,true);
-    e->Graphics->FillRectangle(OdysseyDrawing::Brush(Color::FromArgb(252,252,252)),e->ImageRectangle);
     e->Graphics->DrawImage(image,e->ImageRectangle,Rectangle(22,22,212,212),GraphicsUnit::Pixel);
 }
 void OdysseyFlatRenderer::OnRenderItemText(ToolStripItemTextRenderEventArgs^ e)
@@ -455,10 +426,17 @@ void OdysseyFlatRenderer::OnRenderItemImage(ToolStripItemImageRenderEventArgs^ e
     auto ribbon=dynamic_cast<OdysseyToolBar^>(e->Item->Owner);
     if((ribbon!=nullptr&&ribbon->CommandRibbon)||(e->Image!=nullptr&&String::Equals(e->Image->Tag,"supplied-artwork")))
     {
-        if(ribbon==nullptr||!ribbon->CommandRibbon)e->Graphics->FillRectangle(OdysseyDrawing::Brush(Color::FromArgb(245,247,249)),e->ImageRectangle);
-        // Preserve the supplied full-colour artwork, including hover/selection.
-        // WinForms supplies the usual disabled-image treatment.
-        ToolStripProfessionalRenderer::OnRenderItemImage(e);
+        // Composite the original alpha directly; disabled artwork changes only
+        // opacity, so transparent pixels never acquire a colour-key backplate.
+        if(e->Image==nullptr)return;
+        auto bounds=PanelHeader(e->ToolStrip)&&dynamic_cast<ToolStripLabel^>(e->Item)!=nullptr?HeaderIconBounds(e->Item):e->ImageRectangle;
+        if(e->Item->Enabled)e->Graphics->DrawImage(e->Image,bounds);
+        else
+        {
+            auto attributes=gcnew Imaging::ImageAttributes();auto matrix=gcnew Imaging::ColorMatrix();matrix->Matrix33=.42f;
+            try{attributes->SetColorMatrix(matrix);e->Graphics->DrawImage(e->Image,bounds,0,0,e->Image->Width,e->Image->Height,GraphicsUnit::Pixel,attributes);}
+            finally{delete attributes;}
+        }
         return;
     }
     // Tint only the existing monochrome tool glyphs. The separate brand bitmap
@@ -490,6 +468,7 @@ void OdysseyFlatRenderer::OnRenderImageMargin(ToolStripRenderEventArgs ^)
 { /* Keep the supplied context-menu surface beneath native checks and icons. */ }
 OdysseyButton::OdysseyButton()
 {
+    SetStyle(ControlStyles::UserPaint|ControlStyles::AllPaintingInWmPaint|ControlStyles::OptimizedDoubleBuffer|ControlStyles::ResizeRedraw,true);
     Height = 28;
     MinimumSize = Drawing::Size(28, 28);
     FlatStyle = System::Windows::Forms::FlatStyle::Flat;
@@ -532,17 +511,23 @@ void OdysseyButton::OnPaint(PaintEventArgs ^ e)
     bool active=Primary||BackColor==p->Accent||BackColor==p->Success||BackColor==p->Error;
     bool down=pressed_&&(hot_||!Capture);
     auto fill=!Enabled?p->Disabled:down?p->Pressed:hot_?p->Hover:Primary?p->Accent:BackColor;
-    // The supplied navy artwork needs a light surface, including in Dark mode.
-    // Selected media controls use a blue inset border as well as a tinted fill.
-    if(PreserveImageColors)fill=ColorTranslator::FromHtml(!Enabled?"#EDF0F2":down?"#C4D7E5":hot_?"#DCE7EF":active?"#D5E5EF":"#F5F7F9");
     auto foreground=!Enabled?p->DisabledText:down||hot_?p->Icon:active?p->ActiveText:ForeColor;
     bool semantic=BackColor==p->Success||BackColor==p->Error;
-    if(!PreserveImageColors&&!semantic)
+    bool lightMedia=MediaPlaybackButton&&OdysseyThemeManager::Preset=="Dark";
+    if(lightMedia)
+    {
+        fill=!Enabled?Color::FromArgb(139,155,164):down?Color::FromArgb(164,199,216):hot_?Color::FromArgb(227,242,248):Color::FromArgb(199,218,229);
+        foreground=!Enabled?Color::FromArgb(75,94,106):p->Navy;
+        // The whole hit area is the light surface; the source icon keeps its alpha.
+        g->FillRectangle(OdysseyDrawing::Brush(fill),ClientRectangle);
+        g->DrawRectangle(OdysseyDrawing::Pen(Focused||active?p->Focus:p->Border),r);
+    }
+    else if(!PreserveImageColors&&!semantic)
     {
         String^ state=!Enabled?"Disabled":down||active?"Selected":hot_?"Hovered":Focused?"Focused":"Enabled";
         OdysseyStandardArtwork::Surface(g,ClientRectangle,"Button",state);
-        foreground=!Enabled?SystemColors::GrayText:down||active||hot_?Color::FromArgb(252,252,252):Color::FromArgb(13,48,78);
-        fill=down||active?Color::FromArgb(13,48,78):hot_?Color::FromArgb(7,80,106):Color::FromArgb(252,252,252);
+        foreground=!Enabled?p->DisabledText:down||active||hot_?p->BrandWhite:p->Text;
+        fill=down||active?p->Navy:hot_?Color::FromArgb(7,80,106):BackColor;
         if(Focused&&(down||active||hot_))
         {
             auto saved=g->Save();g->ExcludeClip(Rectangle::Inflate(ClientRectangle,-2,-2));
@@ -642,8 +627,6 @@ static void DrawSelectionGlyph(Graphics^ graphics, String^ kind, bool enabled, b
     auto state=graphics->Save();
     try
     {
-        // A light surface keeps the original navy outline legible in both themes.
-        graphics->FillRectangle(OdysseyDrawing::Brush(Color::FromArgb(252,252,252)),bounds);
         graphics->InterpolationMode=Drawing2D::InterpolationMode::HighQualityBicubic;
         graphics->PixelOffsetMode=Drawing2D::PixelOffsetMode::HighQuality;
         Rectangle source=kind=="ToggleSwitch"?Rectangle(13,65,230,126):Rectangle(22,22,212,212);
@@ -721,8 +704,13 @@ void OdysseyToggleSwitch::OnPaint(PaintEventArgs^ e)
     if(ThreeState||CheckState==System::Windows::Forms::CheckState::Indeterminate||Appearance==System::Windows::Forms::Appearance::Button){OdysseyCheckBox::OnPaint(e);return;}
     PaintSelection(this,e,"ToggleSwitch",Checked,CheckAlign,ShowFocusCues,ShowKeyboardCues);
 }
+ToolStripItem^ OdysseyToolBar::CreateDefaultItem(String^ text,Image^ image,EventHandler^ click)
+{return gcnew OdysseyToolbarButton(text,image,click);}
+ToolStripItem^ OdysseyMenuBar::CreateDefaultItem(String^ text,Image^ image,EventHandler^ click)
+{return gcnew OdysseyMenuItem(text,image,click);}
 OdysseyToolBar::OdysseyToolBar()
 {
+    DoubleBuffered=true;OdysseyChromeArtwork::Attach(this);
     GripStyle = ToolStripGripStyle::Hidden;
     Renderer = gcnew OdysseyFlatRenderer();
     BackColor = OdysseyThemeManager::Palette->Background;
@@ -734,6 +722,7 @@ OdysseyToolBar::OdysseyToolBar()
 }
 OdysseyMenuBar::OdysseyMenuBar()
 {
+    DoubleBuffered=true;OdysseyChromeArtwork::Attach(this);
     Renderer = gcnew OdysseyFlatRenderer();
     BackColor = OdysseyThemeManager::Palette->Background;
     ForeColor = OdysseyThemeManager::Palette->Text;
@@ -758,14 +747,16 @@ Rectangle OdysseyTabControl::DisplayRectangle::get()
     int border=HideSingleTab?0:2;
     return Rectangle(border, top + border, Math::Max(0, ClientSize.Width - 2*border), Math::Max(0, ClientSize.Height - top - 2*border));
 }
+int OdysseyTabControl::HeaderWidth(int index)
+{
+    return Math::Max(OdysseyThemeManager::Scale(this,70),TextRenderer::MeasureText(TabPages[index]->Text,Font).Width+OdysseyThemeManager::Scale(this,TabIcon(index)!=nullptr?50:24));
+}
 Rectangle OdysseyTabControl::TabBounds(int index)
 {
     int x = 0;
     for (int i = firstTab_; i <= index && i < TabCount; ++i)
     {
-        int w =
-            Math::Max(OdysseyThemeManager::Scale(this, 70),
-                      TextRenderer::MeasureText(TabPages[i]->Text, Font).Width + OdysseyThemeManager::Scale(this, TabIcon(i)!=nullptr?50:24));
+        int w=HeaderWidth(i);
         if (i == index)
             return Rectangle(x, 0, w, OdysseyThemeManager::Scale(this, 28));
         x += w;
@@ -776,18 +767,75 @@ Image^ OdysseyTabControl::TabIcon(int index)
 {
     return AnimationEditorIcons?OdysseyIconRegistry::GetEditorTab(TabPages[index]->Text,OdysseyThemeManager::Scale(this,20)):nullptr;
 }
+Rectangle OdysseyTabControl::OverflowBounds()
+{
+    if(TabCount==0||(HideSingleTab&&TabCount<=1)||(firstTab_==0&&TabBounds(TabCount-1).Right<=ClientSize.Width))return Rectangle::Empty;
+    int width=Math::Min(ClientSize.Width,OdysseyThemeManager::Scale(this,22));
+    return Rectangle(ClientSize.Width-width,0,width,OdysseyThemeManager::Scale(this,28));
+}
+Rectangle OdysseyTabControl::GetHeaderHitBounds(int index)
+{
+    if(index<firstTab_||index<0||index>=TabCount||(HideSingleTab&&TabCount<=1))return Rectangle::Empty;
+    auto overflow=OverflowBounds();int right=overflow.IsEmpty?ClientSize.Width:overflow.Left;
+    return Rectangle::Intersect(TabBounds(index),Rectangle(0,0,Math::Max(0,right),OdysseyThemeManager::Scale(this,28)));
+}
+int OdysseyTabControl::HeaderAt(Point location)
+{
+    if(OverflowBounds().Contains(location))return -2;
+    for(int i=firstTab_;i<TabCount;++i)if(GetHeaderHitBounds(i).Contains(location))return i;
+    return -1;
+}
+void OdysseyTabControl::HideNativeOverflow()
+{
+    if(!IsHandleCreated)return;
+    // The derived header has one overflow target; the native child uses another layout.
+    auto child=FindTabChild(Handle,IntPtr::Zero,"msctls_updown32",nullptr);
+    if(child!=IntPtr::Zero)ShowTabChild(child,0);
+}
+void OdysseyTabControl::WndProc(Message% message)
+{
+    int id=message.Msg;
+    if(id==0x201||id==0x203||id==0x202)
+    {
+        Point point((short)(message.LParam.ToInt64()&0xffff),(short)((message.LParam.ToInt64()>>16)&0xffff));
+        bool header=!(HideSingleTab&&TabCount<=1)&&Rectangle(0,0,ClientSize.Width,OdysseyThemeManager::Scale(this,28)).Contains(point);
+        if(header||headerPressed_)
+        {
+            if(id==0x202)
+            {
+                bool click=headerPressed_&&header&&Enabled;int clicks=headerClicks_;headerPressed_=false;Capture=false;
+                auto e=gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,Math::Max(1,clicks),point.X,point.Y,0);
+                if(click){if(clicks==2){OnDoubleClick(EventArgs::Empty);OnMouseDoubleClick(e);}else{OnClick(EventArgs::Empty);OnMouseClick(e);}}
+                OnMouseUp(e);
+            }
+            else if(Enabled)
+            {
+                Focus();headerClicks_=id==0x203?2:1;headerPressed_=true;Capture=true;
+                OnMouseDown(gcnew MouseEventArgs(System::Windows::Forms::MouseButtons::Left,headerClicks_,point.X,point.Y,0));
+            }
+            message.Result=IntPtr::Zero;return;
+        }
+    }
+    // Native keyboard navigation, validation, accessibility and page switching remain intact.
+    TabControl::WndProc(message);
+    if(id==0x5||id==0x47||id==0x210||(id>=0x1300&&id<=0x1340))HideNativeOverflow();
+}
 void OdysseyTabControl::OnLayout(LayoutEventArgs ^ e)
 {
     TabControl::OnLayout(e);
+    int total=0;for(int i=0;i<TabCount;++i)total+=HeaderWidth(i);
+    if(total<=ClientSize.Width)firstTab_=0;
     for each (TabPage ^ page in TabPages)
         page->Bounds = DisplayRectangle;
+    HideNativeOverflow();
     Invalidate();
 }
 void OdysseyTabControl::OnSelectedIndexChanged(EventArgs ^ e)
 {
     if (SelectedIndex < firstTab_)
         firstTab_ = Math::Max(0, SelectedIndex);
-    while (firstTab_ < SelectedIndex && TabBounds(SelectedIndex).Right > Width - 24)
+    auto overflow=OverflowBounds();int right=overflow.IsEmpty?ClientSize.Width:overflow.Left;
+    while (firstTab_ < SelectedIndex && TabBounds(SelectedIndex).Right > right)
         ++firstTab_;
     TabControl::OnSelectedIndexChanged(e);
     PerformLayout();
@@ -806,8 +854,10 @@ void OdysseyTabControl::OnPaint(PaintEventArgs ^ e)
     for (int i = firstTab_; i < TabCount; ++i)
     {
         auto r = TabBounds(i);
-        if (r.X > Width)
+        auto hit=GetHeaderHitBounds(i);
+        if (hit.IsEmpty)
             break;
+        auto clipped=g->Save();g->SetClip(hit,Drawing2D::CombineMode::Intersect);
         bool active = i == SelectedIndex;
         String^ state=!Enabled?"Disabled":active?"Selected":i==hotTab_?"Hovered":"Enabled";
         OdysseyNavigationArtwork::Surface(g,r,"TabHeader",state);
@@ -817,11 +867,7 @@ void OdysseyTabControl::OnPaint(PaintEventArgs ^ e)
         if(icon!=nullptr)
         {
             int x=r.X+OdysseyThemeManager::Scale(this,8),y=r.Y+(r.Height-icon->Height)/2;
-            // Keep the original navy/green artwork legible on selected and Dark tabs.
-            auto iconBounds=Rectangle(x,y,icon->Width,icon->Height);
-            iconBounds.Inflate(OdysseyThemeManager::Scale(this,1),OdysseyThemeManager::Scale(this,1));
-            auto surface=Color::FromArgb(245,247,249);
-            g->FillRectangle(OdysseyDrawing::Brush(surface),iconBounds);
+            auto surface=active?p->Navy:p->Panel;
             if(Enabled)g->DrawImage(icon,x,y,icon->Width,icon->Height);
             else ControlPaint::DrawImageDisabled(g,icon,x,y,surface);
             int inset=OdysseyThemeManager::Scale(this,34);
@@ -829,11 +875,13 @@ void OdysseyTabControl::OnPaint(PaintEventArgs ^ e)
         }
         TextRenderer::DrawText(g, TabPages[i]->Text, Font, textBounds, OdysseyNavigationArtwork::Foreground(state),
                                TextFormatFlags::HorizontalCenter | TextFormatFlags::VerticalCenter |
-                                   TextFormatFlags::EndEllipsis);
+                                   TextFormatFlags::EndEllipsis | TextFormatFlags::PreserveGraphicsClipping);
+        g->Restore(clipped);
     }
-    if (TabCount > 0 && (firstTab_ > 0 || TabBounds(TabCount - 1).Right > Width))
+    auto overflow=OverflowBounds();
+    if (!overflow.IsEmpty)
     {
-        auto r = Rectangle(Width - 22, 0, 22, body.Y - 1);
+        auto r = overflow;
         g->FillRectangle(OdysseyDrawing::Brush(p->Header), r);
         TextRenderer::DrawText(g, "›", Font, r, p->Text,
                                TextFormatFlags::HorizontalCenter | TextFormatFlags::VerticalCenter);
@@ -844,34 +892,25 @@ void OdysseyTabControl::OnDrawItem(DrawItemEventArgs ^)
 }
 void OdysseyTabControl::OnMouseDown(MouseEventArgs ^ e)
 {
-    if (HideSingleTab && TabCount <= 1)
-        return;
-    if (e->Y < DisplayRectangle.Y)
+    if(Enabled&&e->Button==System::Windows::Forms::MouseButtons::Left)
     {
-        if (e->X > Width - 22 && TabCount > 0 && (firstTab_ > 0 || TabBounds(TabCount - 1).Right > Width))
-        {
-            SelectedIndex = (SelectedIndex + 1) % TabCount;
-            return;
-        }
-        for (int i = firstTab_; i < TabCount; ++i)
-            if (TabBounds(i).Contains(e->Location))
-            {
-                SelectedIndex = i;
-                Focus();
-                return;
-            }
+        int hit=HeaderAt(e->Location);
+        if(hit==-2&&TabCount>0)SelectedIndex=(SelectedIndex+1)%TabCount;
+        else if(hit>=0)SelectedIndex=hit;
+        if(hit!=-1)Focus();
     }
     TabControl::OnMouseDown(e);
 }
 void OdysseyTabControl::OnMouseMove(MouseEventArgs^ e)
 {
-    int next=-1;
-    if(!(HideSingleTab&&TabCount<=1))for(int i=firstTab_;i<TabCount;++i)if(TabBounds(i).Contains(e->Location)){next=i;break;}
+    int next=HeaderAt(e->Location);if(next<0)next=-1;
     if(next!=hotTab_){hotTab_=next;Invalidate();}
     TabControl::OnMouseMove(e);
 }
 void OdysseyTabControl::OnMouseLeave(EventArgs^ e)
 { hotTab_=-1;Invalidate();TabControl::OnMouseLeave(e); }
+void OdysseyTabControl::OnMouseCaptureChanged(EventArgs^ e)
+{ if(!Capture)headerPressed_=false;TabControl::OnMouseCaptureChanged(e); }
 void OdysseyTabControl::OnMouseWheel(MouseEventArgs ^ e)
 {
     // Editor contents own wheel scrolling and zooming. Never change documents here.
@@ -908,7 +947,7 @@ OdysseyDataGrid::OdysseyDataGrid()
     ColumnHeadersDefaultCellStyle->ForeColor = OdysseyThemeManager::Palette->Text;
     Font = OdysseyThemeManager::Font;
     ClipboardCopyMode = DataGridViewClipboardCopyMode::EnableAlwaysIncludeHeaderText;
-    auto menu = gcnew System::Windows::Forms::ContextMenuStrip();
+    auto menu = gcnew OdysseyLipSync::UI::OdysseyContextMenu();
     menu->Renderer = gcnew OdysseyFlatRenderer();
     menu->Items->Add("Copy selected rows", nullptr, gcnew EventHandler(this, &OdysseyDataGrid::CopyRows));
     ContextMenuStrip = menu;
@@ -957,7 +996,7 @@ void OdysseyDataGrid::CopyRows(Object ^, EventArgs ^)
 }
 void OdysseyDataGrid::OnCellPainting(DataGridViewCellPaintingEventArgs^ e)
 {
-    DataGridView::OnCellPainting(e);
+    OdysseyGridView::OnCellPainting(e);
     if(e->Handled||e->RowIndex<0||e->ColumnIndex<0)return;
     auto cell=dynamic_cast<DataGridViewCheckBoxCell^>(Rows[e->RowIndex]->Cells[e->ColumnIndex]);
     if(cell==nullptr||cell->ThreeState)return;
@@ -1083,8 +1122,69 @@ void OdysseyDataGrid::SortedRows(Object ^, RunWorkerCompletedEventArgs ^ e)
     Columns[sorted_]->HeaderCell->SortGlyphDirection =
         descending_ ? System::Windows::Forms::SortOrder::Descending : System::Windows::Forms::SortOrder::Ascending;
 }
+void OdysseyTreeView::WndProc(Message% m)
+{
+    int message=m.Msg;
+    if(updatingNodes_&&(message==0x204E||message==0x4E)&&m.LParam!=IntPtr::Zero&&
+        System::Runtime::InteropServices::Marshal::ReadInt32(m.LParam,IntPtr::Size*2)==-12)
+    {
+        // StateImageList rebuilds native nodes synchronously. Framework custom
+        // draw must not inspect partially realized nodes during that transaction.
+        m.Result=IntPtr(4);return; // NM_CUSTOMDRAW / CDRF_SKIPDEFAULT.
+    }
+    if(message==0x201&&Enabled&&FullRowSelect)
+    {
+        Point point((short)(m.LParam.ToInt64()&0xffff),(short)((m.LParam.ToInt64()>>16)&0xffff));
+        auto hit=HitTest(point);
+        auto blank=TreeViewHitTestLocations::RightOfLabel|TreeViewHitTestLocations::Indent;
+        if(hit->Node!=nullptr&&(int)(hit->Location&blank)!=0)
+        {
+            // Native full-row selection is ignored when connector lines are enabled.
+            // Select the visible row while leaving native expander/state-image input alone.
+            rowMouseSelection_=true;
+            try{SelectedNode=hit->Node;}
+            finally{rowMouseSelection_=false;}
+        }
+    }
+    if(message==0x85&&!paintingFrame_&&IsHandleCreated)
+    {
+        paintingFrame_=true;OdysseyNonClientSurface^ surface=nullptr;
+        try
+        {
+            surface=gcnew OdysseyNonClientSurface(this);
+            Message native=Message::Create(Handle,0x317,surface->Hdc,IntPtr(2));
+            TreeView::WndProc(native);
+            OdysseyScrollbarArtwork::PaintEmbedded(this,surface->Hdc,false);
+            OdysseyStandardArtwork::Frame(this,surface->Graphics,surface->Bounds,"TreeView",BorderStyle==System::Windows::Forms::BorderStyle::None?0:BorderStyle==System::Windows::Forms::BorderStyle::FixedSingle?1:2);
+            surface->Commit();m.Result=IntPtr::Zero;
+        }
+        finally{delete surface;paintingFrame_=false;}
+        return;
+    }
+    TreeView::WndProc(m);
+    if(message==0x317&&m.WParam!=IntPtr::Zero&&!paintingFrame_&&(m.LParam.ToInt64()&2)!=0)
+    {
+        OdysseyScrollbarArtwork::PaintEmbedded(this,m.WParam,false);
+        auto graphics=Graphics::FromHdc(m.WParam);
+        try{OdysseyStandardArtwork::Frame(this,graphics,Rectangle(Point::Empty,Size),"TreeView",BorderStyle==System::Windows::Forms::BorderStyle::None?0:BorderStyle==System::Windows::Forms::BorderStyle::FixedSingle?1:2);}
+        finally{delete graphics;}
+    }
+    if(message==0x114||message==0x115||message==0x20A||message==0x20E||message==0x5||message==0xA)
+        OdysseyStandardArtwork::InvalidateFrame(this);
+}
+void OdysseyTreeView::OnBeforeSelect(TreeViewCancelEventArgs^ e)
+{
+    if(!rowMouseSelection_){TreeView::OnBeforeSelect(e);return;}
+    auto mouse=gcnew TreeViewCancelEventArgs(e->Node,e->Cancel,TreeViewAction::ByMouse);
+    TreeView::OnBeforeSelect(mouse);e->Cancel=mouse->Cancel;
+}
+void OdysseyTreeView::OnAfterSelect(TreeViewEventArgs^ e)
+{
+    TreeView::OnAfterSelect(rowMouseSelection_?gcnew TreeViewEventArgs(e->Node,TreeViewAction::ByMouse):e);
+}
 OdysseyTreeView::OdysseyTreeView()
 {
+    SetStyle(ControlStyles::OptimizedDoubleBuffer|ControlStyles::AllPaintingInWmPaint,true);
     Dock = DockStyle::Fill;
     BorderStyle = System::Windows::Forms::BorderStyle::Fixed3D;
     BackColor = OdysseyThemeManager::Palette->Panel;
@@ -1095,7 +1195,7 @@ OdysseyTreeView::OdysseyTreeView()
     DrawMode = TreeViewDrawMode::OwnerDrawAll;
     Font = OdysseyThemeManager::Font;
 }
-OdysseyTreeView::~OdysseyTreeView(){StateImageList=nullptr;delete checkImages_;checkImages_=nullptr;}
+OdysseyTreeView::~OdysseyTreeView(){updatingNodes_=true;StateImageList=nullptr;delete checkImages_;checkImages_=nullptr;}
 void OdysseyTreeView::RefreshCheckImages()
 {
     if(!CheckBoxes||!IsHandleCreated)return;
@@ -1104,13 +1204,24 @@ void OdysseyTreeView::RefreshCheckImages()
     for(int i=0;i<2;++i){auto bitmap=gcnew Bitmap(size,size);auto graphics=Graphics::FromImage(bitmap);
         DrawSelectionGlyph(graphics,"Checkbox",Enabled,i==1,Rectangle(0,0,size,size));delete graphics;
         checkImages_->Images->Add(bitmap);IntPtr handle=checkImages_->Handle;delete bitmap;}
-    StateImageList=checkImages_;delete previous;
+    bool updating=updatingNodes_;updatingNodes_=true;
+    try{StateImageList=checkImages_;delete previous;}
+    finally{updatingNodes_=updating;}
+    if(!updatingNodes_)Invalidate();
 }
 void OdysseyTreeView::OnHandleCreated(EventArgs^ e)
 {
-    TreeView::OnHandleCreated(e);RefreshCheckImages();
-    if(recreatingSelection_!=nullptr&&recreatingSelection_->TreeView==this)SelectedNode=recreatingSelection_;
-    recreatingSelection_=nullptr;
+    updatingNodes_=true;
+    try
+    {
+        TreeView::OnHandleCreated(e);
+        TreeMessage(Handle,0x112C,IntPtr(4),IntPtr(4)); // TVM_SETEXTENDEDSTYLE / TVS_EX_DOUBLEBUFFER.
+        RefreshCheckImages();
+        if(recreatingSelection_!=nullptr&&recreatingSelection_->TreeView==this)SelectedNode=recreatingSelection_;
+        recreatingSelection_=nullptr;
+    }
+    finally{updatingNodes_=false;}
+    Invalidate();
 }
 void OdysseyTreeView::OnHandleDestroyed(EventArgs^ e)
 {
@@ -1120,7 +1231,7 @@ void OdysseyTreeView::OnHandleDestroyed(EventArgs^ e)
 void OdysseyTreeView::OnEnabledChanged(EventArgs^ e)
 {
     // Native enable changes and state-image replacement otherwise repaint every node twice.
-    BeginUpdate();try{TreeView::OnEnabledChanged(e);RefreshCheckImages();}finally{EndUpdate();}
+    TreeView::OnEnabledChanged(e);RefreshCheckImages();Invalidate();
 }
 static void NavigationIcon(Graphics^ g,Image^ image,Rectangle bounds,Color color)
 {
@@ -1165,7 +1276,7 @@ void OdysseyTreeView::OnLostFocus(EventArgs^ e){TreeView::OnLostFocus(e);Invalid
 void OdysseyTreeView::OnDrawNode(DrawTreeNodeEventArgs ^ e)
 {
     auto state=NavigationTreeRow(this,e);int x=e->Node->Bounds.X,y=e->Node->Bounds.Y;
-    Color foreground=state=="Disabled"?SystemColors::GrayText:state=="Selected"?Color::FromArgb(252,252,252):Color::FromArgb(13,48,78);
+    Color foreground=state=="Disabled"?SystemColors::GrayText:state=="Selected"?OdysseyThemeManager::Palette->BrandWhite:OdysseyThemeManager::Palette->Text;
     if(!CheckBoxes)
     {
         String^ label=e->Node->Text->ToLowerInvariant();
@@ -1200,7 +1311,7 @@ void OdysseySidebarTreeView::OnDrawNode(DrawTreeNodeEventArgs^ e)
     auto state=NavigationTreeRow(this,e);
     auto row=Rectangle(0,e->Node->Bounds.Y,ClientSize.Width,ItemHeight);
     int textX=e->Node->Bounds.X;
-    Color foreground=state=="Disabled"?SystemColors::GrayText:state=="Selected"?Color::FromArgb(252,252,252):Color::FromArgb(13,48,78);
+    Color foreground=state=="Disabled"?SystemColors::GrayText:state=="Selected"?OdysseyThemeManager::Palette->BrandWhite:OdysseyThemeManager::Palette->Text;
     int padding=OdysseyThemeManager::Scale(this,4);textX+=padding;
     String^ label=e->Node->Text->ToLowerInvariant();
     String^ icon=e->Node->Level==0||label->Contains("screenplays")?"open"
@@ -1333,7 +1444,7 @@ OdysseyPropertyInspector::OdysseyPropertyInspector()
 {
     Dock = DockStyle::Fill;
     BackColor = OdysseyThemeManager::Palette->Panel;
-    rows_ = gcnew FlowLayoutPanel();
+    rows_ = gcnew OdysseyLipSync::UI::OdysseyFlowLayoutPanel();
     rows_->Dock = DockStyle::Fill;
     rows_->FlowDirection = FlowDirection::TopDown;
     rows_->WrapContents = false;
@@ -1360,7 +1471,6 @@ void OdysseyPropertyInspector::SelectedObject::set(Object ^ value)
     if (signature_ != signature->ToString())
     {
         updating_ = true;
-        rows_->SuspendLayout();
         try
         {
             while (rows_->Controls->Count > 0)
@@ -1375,11 +1485,11 @@ void OdysseyPropertyInspector::SelectedObject::set(Object ^ value)
             {
                 if (!bodies_->ContainsKey(prop->Category))
                 {
-                    auto section = gcnew Panel();
+                    auto section = gcnew OdysseyLipSync::UI::OdysseyPanel();
                     section->AutoSize = false;
                     section->Height = 28;
                     section->Margin = System::Windows::Forms::Padding(0, 0, 0, 8);
-                    auto body = gcnew Panel();
+                    auto body = gcnew OdysseyLipSync::UI::OdysseyPanel();
                     body->Location=Point(0,28);
                     body->Anchor=AnchorStyles::Top|AnchorStyles::Left|AnchorStyles::Right;
                     body->Height = 0;
@@ -1423,7 +1533,7 @@ void OdysseyPropertyInspector::SelectedObject::set(Object ^ value)
                 }
                 else if (type->IsEnum)
                 {
-                    auto c = gcnew ComboBox();
+                    auto c = gcnew OdysseyLipSync::UI::OdysseyComboBox();
                     c->DropDownStyle = ComboBoxStyle::DropDownList;
                     c->Items->AddRange(Enum::GetNames(type));
                     c->SelectedIndexChanged += gcnew EventHandler(this, &OdysseyPropertyInspector::Commit);
@@ -1432,7 +1542,7 @@ void OdysseyPropertyInspector::SelectedObject::set(Object ^ value)
                 else if (type == Int32::typeid || type == Double::typeid || type == Single::typeid ||
                          type == Decimal::typeid)
                 {
-                    auto c = gcnew NumericUpDown();
+                    auto c = gcnew OdysseyLipSync::UI::OdysseyNumericUpDown();
                     c->Minimum = Decimal(-1000000);
                     c->Maximum = Decimal(1000000);
                     c->DecimalPlaces = type == Int32::typeid ? 0 : 3;
@@ -1442,7 +1552,7 @@ void OdysseyPropertyInspector::SelectedObject::set(Object ^ value)
                 }
                 else if (type == String::typeid)
                 {
-                    auto c = gcnew TextBox();
+                    auto c = gcnew OdysseyLipSync::UI::OdysseyTextBox();
                     c->LostFocus += gcnew EventHandler(this, &OdysseyPropertyInspector::Commit);
                     editor = c;
                 }
@@ -1467,7 +1577,7 @@ void OdysseyPropertyInspector::SelectedObject::set(Object ^ value)
         }
         finally
         {
-            rows_->ResumeLayout(true);
+            rows_->PerformLayout();
             updating_ = false;
         }
     }
@@ -1690,29 +1800,76 @@ Image^ OdysseyIconRegistry::GetSelectionComponent(String^ kind,bool enabled,bool
     String^ state=kind=="Checkbox"?(selected?"Checked":"Unchecked"):kind=="RadioButton"?(selected?"Selected":"Unselected"):(selected?"On":"Off");
     return LoadArtwork("Selection/"+folder,kind+(enabled?"_Enabled_":"_Disabled_")+state,256);
 }
+Image^ OdysseyIconRegistry::LoadComponentArtwork(String^ folder,String^ file,bool neutralFace)
+{
+    auto original=LoadArtwork(folder,file,256);
+    if(!neutralFace||OdysseyThemeManager::Preset!="Dark")return original;
+    String^ key="component:Dark:"+folder+":"+file;Image^ cached;
+    if(images_->TryGetValue(key,cached))return cached;
+    auto bitmap=gcnew Bitmap(original->Width,original->Height,Imaging::PixelFormat::Format32bppArgb);
+    auto graphics=Graphics::FromImage(bitmap);
+    try{graphics->CompositingMode=Drawing2D::CompositingMode::SourceCopy;graphics->DrawImageUnscaled(original,0,0);}
+    finally{delete graphics;}
+    auto data=bitmap->LockBits(Rectangle(0,0,bitmap->Width,bitmap->Height),Imaging::ImageLockMode::ReadWrite,Imaging::PixelFormat::Format32bppArgb);
+    try
+    {
+        auto panel=OdysseyThemeManager::Palette->Panel;
+        bool scrollbarArrow=folder=="Scrollbars/Arrows";
+        auto glyph=file->EndsWith("_Disabled",StringComparison::Ordinal)?OdysseyThemeManager::Palette->DisabledText:OdysseyThemeManager::Palette->Text;
+        for(int y=0;y<bitmap->Height;++y)
+        {
+            auto pixels=static_cast<unsigned char*>(data->Scan0.ToPointer())+y*data->Stride;
+            for(int x=0;x<bitmap->Width;++x)
+            {
+                auto pixel=pixels+4*x;
+                // Recolour only the inner navy arrow ink, including its antialiased
+                // coverage against the authored 252 face. The outer frame is retained.
+                if(scrollbarArrow&&pixel[3]!=0&&x>=48&&x<208&&y>=48&&y<208)
+                {
+                    double coverage=(252.0-pixel[2])/239.0;
+                    if(coverage>0.01&&coverage<=1.01&&Math::Abs(pixel[1]-(252.0-204.0*coverage))<3&&Math::Abs(pixel[0]-(252.0-174.0*coverage))<3)
+                    {
+                        coverage=Math::Min(1.0,coverage);
+                        pixel[0]=(unsigned char)Math::Round(panel.B+(glyph.B-panel.B)*coverage);
+                        pixel[1]=(unsigned char)Math::Round(panel.G+(glyph.G-panel.G)*coverage);
+                        pixel[2]=(unsigned char)Math::Round(panel.R+(glyph.R-panel.R)*coverage);
+                        continue;
+                    }
+                }
+                // Only neutral control faces change. Preserve alpha, brand colours,
+                // and every selected white symbol (symbol folders bypass this path).
+                if(pixel[3]!=0&&pixel[0]>=248&&pixel[1]>=248&&pixel[2]>=248)
+                {pixel[0]=panel.B;pixel[1]=panel.G;pixel[2]=panel.R;}
+            }
+        }
+    }
+    finally{bitmap->UnlockBits(data);}
+    bitmap->Tag="supplied-artwork";images_->Add(key,bitmap);return bitmap;
+}
 Image^ OdysseyIconRegistry::GetChromeComponent(String^ folder,String^ name)
 {
-    return LoadArtwork("Chrome/"+folder,name,256);
+    return LoadComponentArtwork("Chrome/"+folder,name,folder=="ContextMenus"||folder=="ContextMenuItems"||folder=="MenuBars"||folder=="MenuBarItems"||folder=="StatusBars"||folder=="StatusItems"||folder=="Toolbars"||folder=="ToolbarButtons"||folder=="Tooltips");
 }
 Image^ OdysseyIconRegistry::GetLayoutComponent(String^ folder,String^ name)
 {
-    return LoadArtwork("Layout/"+folder,name,256);
+    return LoadComponentArtwork("Layout/"+folder,name,folder=="GroupBoxes"||folder=="Panels"||folder=="ProgressTracks"||folder=="Splitters");
 }
 Image^ OdysseyIconRegistry::GetNavigationComponent(String^ folder,String^ name)
 {
-    return LoadArtwork("Navigation/"+folder,name,256);
+    return LoadComponentArtwork("Navigation/"+folder,name,folder!="SortIndicators"&&folder!="TreeExpanders");
 }
 Image^ OdysseyIconRegistry::GetStandardComponent(String^ folder,String^ name)
 {
-    return LoadArtwork("Standard/"+folder,name,256);
+    return LoadComponentArtwork("Standard/"+folder,name,folder!="TextComponents");
 }
 Image^ OdysseyIconRegistry::GetFieldComponent(String^ folder,String^ name)
 {
-    return LoadArtwork("Fields/"+folder,name,256);
+    return LoadComponentArtwork("Fields/"+folder,name,folder!="Arrows");
 }
 Image^ OdysseyIconRegistry::GetScrollbarComponent(String^ folder,String^ name)
 {
-    return LoadArtwork("Scrollbars/"+folder,name,256);
+    // Thumb artwork is a coloured body with white grip ink, not a neutral face.
+    return LoadComponentArtwork("Scrollbars/"+folder,name,folder=="Tracks"||folder=="Arrows");
 }
 Image ^ OdysseyIconRegistry::GetSliderComponent(String ^ name)
 {
@@ -2022,29 +2179,31 @@ void OdysseyPipeline::OnMouseMove(MouseEventArgs ^ e)
 OdysseyOutputView::OdysseyOutputView()
 {
     Dock=DockStyle::Fill;entries_=gcnew List<array<String^>^>();
-    text_=gcnew RichTextBox();text_->Dock=DockStyle::Fill;text_->ReadOnly=true;
+    text_=gcnew OdysseyLipSync::UI::OdysseyRichTextBox();text_->Dock=DockStyle::Fill;text_->ReadOnly=true;
     text_->WordWrap=false;text_->DetectUrls=false;text_->HideSelection=false;
     text_->BorderStyle=System::Windows::Forms::BorderStyle::None;text_->ScrollBars=RichTextBoxScrollBars::Both;
     text_->AccessibleName="Output log";text_->Tag="output-log";text_->Font=gcnew Drawing::Font("Consolas",9);
     text_->KeyDown+=gcnew KeyEventHandler(this,&OdysseyOutputView::OutputKey);Controls->Add(text_);
     auto bar=gcnew OdysseyToolBar();bar->Dock=DockStyle::Top;
     bar->Items->Add(gcnew ToolStripLabel("Show output from:"));
-    auto source=gcnew ToolStripComboBox();source->DropDownStyle=ComboBoxStyle::DropDownList;
+    auto source=gcnew OdysseyLipSync::UI::OdysseyToolbarComboBox();source->DropDownStyle=ComboBoxStyle::DropDownList;
+    source->ComboBox->AccessibleName="Output source filter";
     source->Items->AddRange(gcnew array<String^>{"All sources","Processing","Application"});source->SelectedIndex=0;
     source_=source->ComboBox;source_->SelectedIndexChanged+=gcnew EventHandler(this,&OdysseyOutputView::Filter);bar->Items->Add(source);
-    auto filters=gcnew ToolStripComboBox();filters->DropDownStyle=ComboBoxStyle::DropDownList;filters->Width=78;
+    auto filters=gcnew OdysseyLipSync::UI::OdysseyToolbarComboBox();filters->DropDownStyle=ComboBoxStyle::DropDownList;filters->Width=78;
+    filters->ComboBox->AccessibleName="Output severity filter";
     filters->Items->AddRange(gcnew array<String^>{"All levels","Info","Warning","Error"});filters->SelectedIndex=0;
     filter_=filters->ComboBox;filter_->SelectedIndexChanged+=gcnew EventHandler(this,&OdysseyOutputView::Filter);bar->Items->Add(filters);
-    auto clear=gcnew ToolStripButton("Clear");clear->ToolTipText="Clear the selected output source";clear->Click+=gcnew EventHandler(this,&OdysseyOutputView::ClearLog);bar->Items->Add(clear);
-    auto copy=gcnew ToolStripButton("Copy");copy->Click+=gcnew EventHandler(this,&OdysseyOutputView::Copy);bar->Items->Add(copy);
-    wrap_=gcnew ToolStripButton("Wrap");wrap_->CheckOnClick=true;wrap_->Click+=gcnew EventHandler(this,&OdysseyOutputView::Wrap);bar->Items->Add(wrap_);
+    auto clear=gcnew OdysseyLipSync::UI::OdysseyToolbarButton("Clear");clear->ToolTipText="Clear the selected output source";clear->Click+=gcnew EventHandler(this,&OdysseyOutputView::ClearLog);bar->Items->Add(clear);
+    auto copy=gcnew OdysseyLipSync::UI::OdysseyToolbarButton("Copy");copy->Click+=gcnew EventHandler(this,&OdysseyOutputView::Copy);bar->Items->Add(copy);
+    wrap_=gcnew OdysseyLipSync::UI::OdysseyToolbarButton("Wrap");wrap_->CheckOnClick=true;wrap_->Click+=gcnew EventHandler(this,&OdysseyOutputView::Wrap);bar->Items->Add(wrap_);
     follow_=gcnew OdysseyLipSync::UI::OdysseyCheckBox();follow_->Text="Follow";follow_->Checked=true;follow_->AutoSize=true;bar->Items->Add(gcnew ToolStripControlHost(follow_));
     Controls->Add(bar);
     auto title=gcnew OdysseyToolBar();title->Dock=DockStyle::Top;title->Items->Add(gcnew ToolStripLabel("Output"));
-    auto gap=gcnew Panel();gap->Dock=DockStyle::Top;gap->Height=OdysseyThemeManager::Scale(this,4);gap->Tag="panel-shell";Controls->Add(gap);
-    auto close=gcnew ToolStripButton("×");close->Alignment=ToolStripItemAlignment::Right;close->ToolTipText="Hide Output (Esc)";close->Click+=gcnew EventHandler(this,&OdysseyOutputView::CloseOutput);title->Items->Add(close);
-    pin_=gcnew ToolStripButton("Pin");pin_->CheckOnClick=true;pin_->Checked=true;pin_->ToolTipText="Pin Output open; unpin to hide it when focus leaves";pin_->Alignment=ToolStripItemAlignment::Right;pin_->Click+=gcnew EventHandler(this,&OdysseyOutputView::PinOutput);title->Items->Add(pin_);Controls->Add(title);
-    auto menu=gcnew System::Windows::Forms::ContextMenuStrip();menu->Items->Add("Copy selection / output",nullptr,gcnew EventHandler(this,&OdysseyOutputView::Copy));menu->Items->Add("Clear output",nullptr,gcnew EventHandler(this,&OdysseyOutputView::ClearLog));text_->ContextMenuStrip=menu;
+    auto gap=gcnew OdysseyLipSync::UI::OdysseyPanel();gap->Dock=DockStyle::Top;gap->Height=OdysseyThemeManager::Scale(this,4);gap->Tag="panel-shell";Controls->Add(gap);
+    auto close=gcnew OdysseyLipSync::UI::OdysseyToolbarButton("×");close->Alignment=ToolStripItemAlignment::Right;close->ToolTipText="Hide Output (Esc)";close->Click+=gcnew EventHandler(this,&OdysseyOutputView::CloseOutput);title->Items->Add(close);
+    pin_=gcnew OdysseyLipSync::UI::OdysseyToolbarButton("Pin");pin_->CheckOnClick=true;pin_->Checked=true;pin_->ToolTipText="Pin Output open; unpin to hide it when focus leaves";pin_->Alignment=ToolStripItemAlignment::Right;pin_->Click+=gcnew EventHandler(this,&OdysseyOutputView::PinOutput);title->Items->Add(pin_);Controls->Add(title);
+    auto menu=gcnew OdysseyLipSync::UI::OdysseyContextMenu();menu->Items->Add("Copy selection / output",nullptr,gcnew EventHandler(this,&OdysseyOutputView::Copy));menu->Items->Add("Clear output",nullptr,gcnew EventHandler(this,&OdysseyOutputView::ClearLog));text_->ContextMenuStrip=menu;
     text_->VisibleChanged+=gcnew EventHandler(this,&OdysseyOutputView::RefreshWhenVisible);
 }
 OdysseyOutputView::~OdysseyOutputView(){closing_=true;}

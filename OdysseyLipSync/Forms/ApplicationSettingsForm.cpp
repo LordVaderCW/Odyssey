@@ -12,14 +12,14 @@ using namespace Odyssey::Classes::Global::Application;
 namespace OdysseyLipSync { namespace Forms {
     namespace {
         TableLayoutPanel^ SettingsPage(String^ title) {
-            auto page=gcnew TableLayoutPanel();page->Dock=DockStyle::Fill;page->AutoScroll=true;page->Padding=Padding(16);page->ColumnCount=3;
+            auto page=gcnew OdysseyLipSync::UI::OdysseyTableLayoutPanel();page->Dock=DockStyle::Fill;page->AutoScroll=true;page->Padding=Padding(16);page->ColumnCount=3;
             page->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Absolute,150));page->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Percent,100));page->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Absolute,84));
             auto heading=gcnew Label();heading->Text=title;heading->Dock=DockStyle::Fill;heading->TextAlign=ContentAlignment::MiddleLeft;page->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,40));page->Controls->Add(heading,0,0);page->SetColumnSpan(heading,3);return page;
         }
         void SettingRow(TableLayoutPanel^ page,int row,String^ label,Control^ editor){
             page->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,40));auto caption=gcnew Label();caption->Text=label;caption->Anchor=AnchorStyles::Left;caption->AutoSize=true;page->Controls->Add(caption,0,row);editor->Dock=DockStyle::Fill;editor->AccessibleName=label;page->Controls->Add(editor,1,row);
         }
-        ComboBox^ Choice(){auto c=gcnew ComboBox();c->DropDownStyle=ComboBoxStyle::DropDownList;return c;}
+        ComboBox^ Choice(){auto c=gcnew OdysseyLipSync::UI::OdysseyComboBox();c->DropDownStyle=ComboBoxStyle::DropDownList;return c;}
     }
     ApplicationSettingsForm::ApplicationSettingsForm(Application::DocumentSession^ session,Unreal::PreviewSettings^ settings)
     {
@@ -27,17 +27,16 @@ namespace OdysseyLipSync { namespace Forms {
         session_=session;settings_=settings->Copy();settingsProject_=session_->Project;originalFrameRate_=session_->Project->FramesPerSecond;
         Text="Application Settings";ownedIcon_=SdkBranding::CreateIcon();Icon=ownedIcon_;Size=Drawing::Size(960,660);MinimumSize=Drawing::Size(760,520);
         StartPosition=FormStartPosition::CenterParent;AutoScaleMode=System::Windows::Forms::AutoScaleMode::Dpi;
-        SuspendLayout();
-        auto layout=gcnew TableLayoutPanel();layout->Dock=DockStyle::Fill;layout->ColumnCount=2;layout->RowCount=2;
+        auto layout=gcnew OdysseyLipSync::UI::OdysseyTableLayoutPanel();layout->Dock=DockStyle::Fill;layout->ColumnCount=2;layout->RowCount=2;
         layout->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Absolute,230));layout->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Percent,100));
         layout->RowStyles->Add(gcnew RowStyle(SizeType::Percent,100));layout->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,76));
-        groups_=gcnew ListBox();groups_->Dock=DockStyle::Fill;groups_->BorderStyle=BorderStyle::None;groups_->IntegralHeight=false;
+        groups_=gcnew OdysseyLipSync::UI::OdysseyListBox();groups_->Dock=DockStyle::Fill;groups_->BorderStyle=BorderStyle::None;groups_->IntegralHeight=false;
         groups_->AccessibleName="Settings groups";groups_->DrawMode=DrawMode::OwnerDrawFixed;groups_->ItemHeight=OdysseyThemeManager::Scale(this,36);
         groups_->SelectedIndexChanged+=gcnew EventHandler(this,&ApplicationSettingsForm::GroupChanged);
         groups_->DrawItem+=gcnew DrawItemEventHandler(this,&ApplicationSettingsForm::DrawGroup);
         groupFont_=gcnew Drawing::Font(OdysseyThemeManager::Font,FontStyle::Bold);
         layout->Controls->Add(groups_,0,0);layout->SetRowSpan(groups_,2);
-        content_=gcnew Panel();content_->Dock=DockStyle::Fill;layout->Controls->Add(content_,1,0);
+        content_=gcnew OdysseyLipSync::UI::OdysseyPanel();content_->Dock=DockStyle::Fill;layout->Controls->Add(content_,1,0);
         pages_=gcnew System::Collections::Generic::Dictionary<String^,Control^>();navigation_=gcnew System::Collections::Generic::Dictionary<String^,String^>();sections_=gcnew System::Collections::Generic::HashSet<String^>();
         String^ application="Application Settings";String^ appearanceGroup="Appearance Settings";
         String^ unrealGroup="Unreal Engine";String^ lipsync="LipSync Settings";
@@ -45,7 +44,7 @@ namespace OdysseyLipSync { namespace Forms {
         auto paths=SettingsPage("Application paths");
         auto locations=gcnew array<String^>{AppDomain::CurrentDomain->BaseDirectory,Path::Combine(Environment::GetFolderPath(Environment::SpecialFolder::LocalApplicationData),"OdysseyLipSync"),String::IsNullOrEmpty(session_->FilePath)?"No project saved or opened":Path::GetDirectoryName(session_->FilePath)};
         auto pathLabels=gcnew array<String^>{"Application folder","User settings","Current document"};
-        for(int i=0;i<locations->Length;++i){auto field=gcnew TextBox();field->ReadOnly=true;field->Text=locations[i];SettingRow(paths,i+1,pathLabels[i],field);}
+        for(int i=0;i<locations->Length;++i){auto field=gcnew OdysseyLipSync::UI::OdysseyTextBox();field->ReadOnly=true;field->Text=locations[i];SettingRow(paths,i+1,pathLabels[i],field);}
         auto pathNote=gcnew Label();pathNote->Text="These locations follow the application installation and the current document. Choose a project location when creating or saving a project. Unreal paths are managed under Unreal Engine.";
         pathNote->Dock=DockStyle::Fill;paths->Controls->Add(pathNote,0,4);paths->SetColumnSpan(pathNote,3);paths->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,90));
         pages_["Paths"]=paths;AddPageNode(application,"Paths","Paths");
@@ -63,7 +62,7 @@ namespace OdysseyLipSync { namespace Forms {
         for each(auto choice in gcnew array<ComboBox^>{titleAlignment_,iconAlignment_})choice->Items->AddRange(gcnew array<String^>{"Left","Center","Right"});
         titleAlignment_->SelectedItem=preferences->TitleAlignment;iconAlignment_->SelectedItem=preferences->IconAlignment;
         SettingRow(controls,4,"Title position",titleAlignment_);SettingRow(controls,5,"Icon position",iconAlignment_);
-        titleHeight_=gcnew NumericUpDown();iconWidth_=gcnew NumericUpDown();iconHeight_=gcnew NumericUpDown();headerPadding_=gcnew NumericUpDown();headerMargin_=gcnew NumericUpDown();
+        titleHeight_=gcnew OdysseyLipSync::UI::OdysseyNumericUpDown();iconWidth_=gcnew OdysseyLipSync::UI::OdysseyNumericUpDown();iconHeight_=gcnew OdysseyLipSync::UI::OdysseyNumericUpDown();headerPadding_=gcnew OdysseyLipSync::UI::OdysseyNumericUpDown();headerMargin_=gcnew OdysseyLipSync::UI::OdysseyNumericUpDown();
         auto metrics=gcnew array<NumericUpDown^>{titleHeight_,iconWidth_,iconHeight_,headerPadding_,headerMargin_};
         auto metricNames=gcnew array<String^>{"Title height (px)","Icon width (px)","Icon height (px)","Padding (px)","Margin (px)"};
         auto values=gcnew array<int>{preferences->TitleHeight,preferences->IconWidth,preferences->IconHeight,preferences->HeaderPadding,preferences->HeaderMargin};
@@ -73,7 +72,7 @@ namespace OdysseyLipSync { namespace Forms {
         controlNote->Dock=DockStyle::Fill;controls->Controls->Add(controlNote,0,11);controls->SetColumnSpan(controlNote,3);controls->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,80));
         pages_["Control Customisations"]=controls;AddPageNode(appearanceGroup,"Control Customisations","Control Customisations");
 
-        editor_=gcnew TextBox();project_=gcnew TextBox();mesh_=gcnew TextBox();editor_->Text=settings_->Editor;project_->Text=settings_->Project;mesh_->Text=settings_->Mesh;
+        editor_=gcnew OdysseyLipSync::UI::OdysseyTextBox();project_=gcnew OdysseyLipSync::UI::OdysseyTextBox();mesh_=gcnew OdysseyLipSync::UI::OdysseyTextBox();editor_->Text=settings_->Editor;project_->Text=settings_->Project;mesh_->Text=settings_->Mesh;
         auto engine=SettingsPage("Unreal Engine / Engine Settings");SettingRow(engine,1,"Face mesh asset",mesh_);
         auto engineNote=gcnew Label();engineNote->Text="OdysseyDNA uses this Unreal face mesh object path. The preview opens the configured project or connects to its existing Unreal session. Set the executable and project under Engine Paths.";
         engineNote->Dock=DockStyle::Fill;engine->Controls->Add(engineNote,0,2);engine->SetColumnSpan(engineNote,3);engine->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,110));pages_["Engine Settings"]=engine;AddPageNode(unrealGroup,"Engine Settings","Engine Settings");
@@ -81,7 +80,7 @@ namespace OdysseyLipSync { namespace Forms {
         for(int i=0;i<2;++i){SettingRow(unreal,i+1,labels[i],fields[i]);auto browse=gcnew OdysseyButton();browse->Text="Browse…";browse->Dock=DockStyle::Fill;browse->Tag=fields[i];browse->Click+=gcnew EventHandler(this,&ApplicationSettingsForm::Browse);unreal->Controls->Add(browse,2,i+1);}
         pages_["Engine Paths"]=unreal;AddPageNode(unrealGroup,"Engine Paths","Engine Paths");
         auto plugin=SettingsPage("Unreal Engine / Plugin Management");pluginProject_=gcnew Label();pluginProject_->AutoEllipsis=true;pluginProject_->Text=project_->Text;SettingRow(plugin,1,"Preview project",pluginProject_);
-        pluginPackage_=gcnew TextBox();pluginPackage_->ReadOnly=true;SettingRow(plugin,2,"Built plugin package",pluginPackage_);
+        pluginPackage_=gcnew OdysseyLipSync::UI::OdysseyTextBox();pluginPackage_->ReadOnly=true;SettingRow(plugin,2,"Built plugin package",pluginPackage_);
         browsePackage_=gcnew OdysseyButton();browsePackage_->Text="Browse…";browsePackage_->Dock=DockStyle::Fill;browsePackage_->Click+=gcnew EventHandler(this,&ApplicationSettingsForm::BrowsePackage);plugin->Controls->Add(browsePackage_,2,2);
         installPlugin_=gcnew OdysseyButton();installPlugin_->Text="Install Odyssey SDK plugin";installPlugin_->Enabled=false;installPlugin_->AutoSize=true;installPlugin_->Click+=gcnew EventHandler(this,&ApplicationSettingsForm::InstallPlugin);SettingRow(plugin,3,"Project plugin",installPlugin_);
         pluginStatus_=gcnew Label();pluginStatus_->Text="Checking plugin installation…";pluginStatus_->Dock=DockStyle::Fill;plugin->Controls->Add(pluginStatus_,0,4);plugin->SetColumnSpan(pluginStatus_,3);plugin->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,60));
@@ -93,7 +92,7 @@ namespace OdysseyLipSync { namespace Forms {
         previewRate_=Choice();previewRate_->Items->AddRange(gcnew array<String^>{"30","60"});previewRate_->SelectedItem=session_->PreviewFramesPerSecond.ToString();SettingRow(rates,2,"Preview update FPS",previewRate_);
         auto rateNote=gcnew Label();rateNote->Text="Animation FPS updates the current project's generation settings. Regenerate animation to bake the new rate into existing curves. Preview update FPS controls this session's desktop and Unreal update cadence.";
         rateNote->Dock=DockStyle::Fill;rates->Controls->Add(rateNote,0,3);rates->SetColumnSpan(rateNote,3);rates->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,110));pages_["Frame Rate"]=rates;AddPageNode(lipsync,"Frame Rate","Frame Rate");
-        auto desktop=SettingsPage("Desktop character preview");dna_=gcnew TextBox();dna_->ReadOnly=true;dna_->Text=preferences->PreviewDnaPath;SettingRow(desktop,1,"Local head DNA",dna_);
+        auto desktop=SettingsPage("Desktop character preview");dna_=gcnew OdysseyLipSync::UI::OdysseyTextBox();dna_->ReadOnly=true;dna_->Text=preferences->PreviewDnaPath;SettingRow(desktop,1,"Local head DNA",dna_);
         importDna_=gcnew OdysseyButton();importDna_->Text="Import…";importDna_->Dock=DockStyle::Fill;importDna_->Click+=gcnew EventHandler(this,&ApplicationSettingsForm::ImportDna);desktop->Controls->Add(importDna_,2,1);
         auto defaultDna=gcnew OdysseyButton();defaultDna->Text="Use bundled MetaHuman template";defaultDna->AutoSize=true;defaultDna->Click+=gcnew EventHandler(this,&ApplicationSettingsForm::DefaultDna);SettingRow(desktop,2,"Default mesh",defaultDna);
         auto dnaNote=gcnew Label();dnaNote->Text="Preview facial animation using a local copy of your character's head DNA. Import checks the file and adds it to your Characters library. Unreal does not need to be installed or running.\r\n\r\nLeave the path empty to use the bundled MetaHuman template. For a precise match to your character, import its fully rigged head DNA. The preview shows the mesh and animation; hair and textures are not included.\r\n\r\nMiddle drag: pan. Ctrl + left drag: orbit. Ctrl + wheel: field of view. The topology button switches between shaded and shaded-with-wire views.";
@@ -102,11 +101,11 @@ namespace OdysseyLipSync { namespace Forms {
         dna_->TextChanged+=gcnew EventHandler(this,&ApplicationSettingsForm::PreviewGraphics);
         BuildRigPage();AddPageNode(lipsync,"Character Rig","Character Rig");AddPageNode(lipsync,"Bindings","Bindings");
         for each(auto page in pages_->Values){content_->Controls->Add(page);page->Visible=false;}
-        auto footer=gcnew Panel();footer->Dock=DockStyle::Fill;error_=gcnew Label();error_->Dock=DockStyle::Fill;error_->Text=settings_->LoadWarning;footer->Controls->Add(error_);
-        auto actions=gcnew FlowLayoutPanel();actions->Dock=DockStyle::Bottom;actions->Height=40;actions->Padding=System::Windows::Forms::Padding(4);actions->FlowDirection=FlowDirection::RightToLeft;
+        auto footer=gcnew OdysseyLipSync::UI::OdysseyPanel();footer->Dock=DockStyle::Fill;error_=gcnew Label();error_->Dock=DockStyle::Fill;error_->Text=settings_->LoadWarning;footer->Controls->Add(error_);
+        auto actions=gcnew OdysseyLipSync::UI::OdysseyFlowLayoutPanel();actions->Dock=DockStyle::Bottom;actions->Height=40;actions->Padding=System::Windows::Forms::Padding(4);actions->FlowDirection=FlowDirection::RightToLeft;
         auto cancel=gcnew OdysseyButton();cancel->Text="Cancel";cancel->DialogResult=System::Windows::Forms::DialogResult::Cancel;cancel->Click+=gcnew EventHandler(this,&ApplicationSettingsForm::CancelSettings);actions->Controls->Add(cancel);CancelButton=cancel;
         auto save=gcnew OdysseyButton();save->Text="Save";save->Click+=gcnew EventHandler(this,&ApplicationSettingsForm::Save);actions->Controls->Add(save);AcceptButton=save;footer->Controls->Add(actions);layout->Controls->Add(footer,1,1);Controls->Add(layout);
-        OdysseyThemeManager::Apply(this);error_->ForeColor=OdysseyThemeManager::Palette->Error;ShowGroup("Theme and Colour Palette");ResumeLayout(true);
+        OdysseyThemeManager::Apply(this);error_->ForeColor=OdysseyThemeManager::Palette->Error;ShowGroup("Theme and Colour Palette");PerformLayout();
         pluginWorker_=gcnew BackgroundWorker();pluginWorker_->DoWork+=gcnew DoWorkEventHandler(this,&ApplicationSettingsForm::PluginWork);pluginWorker_->RunWorkerCompleted+=gcnew RunWorkerCompletedEventHandler(this,&ApplicationSettingsForm::PluginReady);
         pluginProbe_=gcnew Timer();pluginProbe_->Interval=300;pluginProbe_->Tick+=gcnew EventHandler(this,&ApplicationSettingsForm::ProbePlugin);
         for each(auto choice in gcnew array<ComboBox^>{theme_,titleAlignment_,iconAlignment_})choice->SelectedIndexChanged+=gcnew EventHandler(this,&ApplicationSettingsForm::PreviewGraphics);
@@ -241,7 +240,7 @@ namespace OdysseyLipSync { namespace Forms {
     {
         if(pages_==nullptr||groups_->SelectedItem==nullptr)return;
         String^ page=navigation_[safe_cast<String^>(groups_->SelectedItem)];
-        content_->SuspendLayout();try{for each(auto pair in pages_)pair.Value->Visible=pair.Key==page;}finally{content_->ResumeLayout(true);}
+        try{for each(auto pair in pages_)pair.Value->Visible=pair.Key==page;}finally{content_->PerformLayout();}
     }
     void ApplicationSettingsForm::Browse(Object^ sender,EventArgs^){auto field=safe_cast<TextBox^>(safe_cast<Control^>(sender)->Tag);auto dialog=gcnew OpenFileDialog();try{dialog->Filter=field==editor_?"Unreal editor|UnrealEditor.exe":"Unreal project|*.uproject";if(dialog->ShowDialog(this)==System::Windows::Forms::DialogResult::OK)field->Text=dialog->FileName;}finally{delete dialog;}}
     void ApplicationSettingsForm::Save(Object^,EventArgs^)
@@ -265,13 +264,13 @@ namespace OdysseyLipSync { namespace Forms {
         }catch(Exception^ error){error_->Text=error->Message;}
     }
     void ApplicationSettingsForm::BuildRigPage(){
-        auto page=gcnew Panel();page->Dock=DockStyle::Fill;page->Padding=System::Windows::Forms::Padding(8);pages_["Character Rig"]=page;
-        auto map=gcnew Panel();map->Dock=DockStyle::Fill;map->Padding=System::Windows::Forms::Padding(8);pages_["Bindings"]=map;
+        auto page=gcnew OdysseyLipSync::UI::OdysseyPanel();page->Dock=DockStyle::Fill;page->Padding=System::Windows::Forms::Padding(8);pages_["Character Rig"]=page;
+        auto map=gcnew OdysseyLipSync::UI::OdysseyPanel();map->Dock=DockStyle::Fill;map->Padding=System::Windows::Forms::Padding(8);pages_["Bindings"]=map;
         auto heading=gcnew Label();heading->Text="Character curve bindings / RigLogic mapping";heading->Dock=DockStyle::Top;heading->Height=36;
         auto note=gcnew Label();note->Text="Shared character mappings used by preview and export. Source/target curves, scales and limits are saved with the project; Unreal evaluates the character's DNA through RigLogic.";note->Dock=DockStyle::Bottom;note->Height=64;
         bindings_=gcnew OdysseyDataGrid();bindings_->ReadOnly=false;bindings_->DataError+=gcnew DataGridViewDataErrorEventHandler(this,&ApplicationSettingsForm::BindingError);bindings_->AutoGenerateColumns=false;map->Controls->Add(bindings_);for each(String^ name in gcnew array<String^>{"Source","Target","Scale","Offset","Invert","Minimum","Maximum"}){DataGridViewColumn^ c=name=="Invert"?safe_cast<DataGridViewColumn^>(gcnew DataGridViewCheckBoxColumn()):safe_cast<DataGridViewColumn^>(gcnew DataGridViewTextBoxColumn());c->Name=name;c->HeaderText=name;c->DataPropertyName=name;c->Width=name=="Source"||name=="Target"?190:68;bindings_->Columns->Add(c);}bindings_->CellValueChanged+=gcnew DataGridViewCellEventHandler(this,&ApplicationSettingsForm::BindingChanged);map->Controls->Add(heading);map->Controls->Add(note);
         bones_=gcnew OdysseyDataGrid();bones_->ReadOnly=true;bones_->AutoGenerateColumns=false;for each(String^ name in gcnew array<String^>{"Name","Region","Side"}){auto c=gcnew DataGridViewTextBoxColumn();c->HeaderText=name;c->DataPropertyName=name;c->AutoSizeMode=DataGridViewAutoSizeColumnMode::Fill;bones_->Columns->Add(c);}page->Controls->Add(bones_);
-        auto bar=gcnew FlowLayoutPanel();bar->Dock=DockStyle::Top;bar->Height=64;rigPreset_=gcnew ComboBox();rigPreset_->DropDownStyle=ComboBoxStyle::DropDownList;rigPreset_->Width=340;rigPreset_->Items->AddRange(gcnew array<String^>{"Current character rig","MetaHuman — standard FDS mapping"});rigPreset_->SelectedIndex=0;rigPreset_->SelectedIndexChanged+=gcnew EventHandler(this,&ApplicationSettingsForm::RigChanged);bar->Controls->Add(rigPreset_);
+        auto bar=gcnew OdysseyLipSync::UI::OdysseyFlowLayoutPanel();bar->Dock=DockStyle::Top;bar->Height=64;rigPreset_=gcnew OdysseyLipSync::UI::OdysseyComboBox();rigPreset_->DropDownStyle=ComboBoxStyle::DropDownList;rigPreset_->Width=340;rigPreset_->Items->AddRange(gcnew array<String^>{"Current character rig","MetaHuman — standard FDS mapping"});rigPreset_->SelectedIndex=0;rigPreset_->SelectedIndexChanged+=gcnew EventHandler(this,&ApplicationSettingsForm::RigChanged);bar->Controls->Add(rigPreset_);
         for each(String^ text in gcnew array<String^>{"Import rig…","Export rig…"}){auto b=gcnew OdysseyButton();b->Text=text;b->AutoSize=true;b->Click+=gcnew EventHandler(this,&ApplicationSettingsForm::RigFile);bar->Controls->Add(b);}page->Controls->Add(bar);
         rig_=session_->Project->Rig==nullptr?MetaHumanFaceMap::CreatePreviewProfile():PerformanceResourceSerializer::ReadRig(PerformanceResourceSerializer::WriteRig(session_->Project->Rig));BindRig();
     }

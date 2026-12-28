@@ -1,7 +1,43 @@
 #include "OdysseyNavigation.h"
 #include "OdysseyUI.h"
+#include "OdysseyScrollbars.h"
+#include "OdysseyStandard.h"
+#include "OdysseyArtworkRenderer.h"
 using namespace System::Runtime::CompilerServices;
+using namespace System::Runtime::InteropServices;
 namespace OdysseyLipSync { namespace UI {
+[StructLayout(LayoutKind::Sequential)]
+value struct HeaderRectangle {int Left,Top,Right,Bottom;};
+[StructLayout(LayoutKind::Sequential)]
+value struct HeaderNotice {IntPtr Window;UIntPtr Id;int Code;};
+[StructLayout(LayoutKind::Sequential)]
+value struct HeaderCustomDraw
+{
+    HeaderNotice Notice;int Stage;IntPtr Dc;HeaderRectangle Bounds;UIntPtr Item;unsigned int State;IntPtr Data;
+};
+ref class HeaderPaint abstract sealed
+{
+public:
+    [DllImport("user32.dll",EntryPoint="SendMessageW")] static IntPtr Send(IntPtr window,int message,IntPtr parameter,IntPtr data);
+    [DllImport("user32.dll",EntryPoint="SendMessageW")] static IntPtr SendRect(IntPtr window,int message,IntPtr parameter,HeaderRectangle% bounds);
+    [DllImport("user32.dll")] static bool GetClientRect(IntPtr window,HeaderRectangle% bounds);
+    static void Tail(ListView^ list,HeaderCustomDraw draw)
+    {
+        if(draw.Dc==IntPtr::Zero)return;HeaderRectangle client;if(!GetClientRect(draw.Notice.Window,client))return;
+        auto graphics=Graphics::FromHdc(draw.Dc);
+        try
+        {
+            // Keep native column order and RTL geometry; only the unused header face is ours.
+            for(int i=0;i<list->Columns->Count;++i)
+            {
+                HeaderRectangle item;if(SendRect(draw.Notice.Window,0x1207,IntPtr(i),item)==IntPtr::Zero)return;
+                graphics->ExcludeClip(Rectangle::FromLTRB(item.Left,item.Top,item.Right,item.Bottom));
+            }
+            graphics->FillRectangle(OdysseyDrawing::Brush(list->BackColor),Rectangle::FromLTRB(client.Left,client.Top,client.Right,client.Bottom));
+        }
+        finally{delete graphics;}
+    }
+};
 static void RenderNavigationSurface(Graphics^ g,Rectangle bounds,String^ kind,String^ state)
 {
     if(bounds.Width<=0||bounds.Height<=0)return;
@@ -17,7 +53,6 @@ static void RenderNavigationSurface(Graphics^ g,Rectangle bounds,String^ kind,St
     auto saved=g->Save();
     try
     {
-        if(state=="Disabled")g->FillRectangle(OdysseyDrawing::Brush(Color::FromArgb(252,252,252)),bounds);
         g->InterpolationMode=Drawing2D::InterpolationMode::HighQualityBicubic;g->PixelOffsetMode=Drawing2D::PixelOffsetMode::HighQuality;
         for(int rowIndex=0;rowIndex<3;++rowIndex)for(int col=0;col<3;++col)
         {
@@ -30,7 +65,7 @@ static void RenderNavigationSurface(Graphics^ g,Rectangle bounds,String^ kind,St
             int dx=col==0?bounds.Left:col==1?bounds.Left+edge:bounds.Right-edge;
             int dy=rowIndex==0?bounds.Top:rowIndex==1?bounds.Top+edge:bounds.Bottom-edge;
             Rectangle target(dx,dy,col==1?bounds.Width-2*edge:edge,rowIndex==1?bounds.Height-2*edge:edge);
-            if(target.Width>0&&target.Height>0)g->DrawImage(image,target,Rectangle(sx,sy,sw,sh),GraphicsUnit::Pixel);
+            if(target.Width>0&&target.Height>0)OdysseyArtworkRenderer::DrawImage(g,image,target,Rectangle(sx,sy,sw,sh));
         }
     }
     finally{g->Restore(saved);}
@@ -48,7 +83,7 @@ void OdysseyNavigationArtwork::Surface(Graphics^ g,Rectangle bounds,String^ kind
     if(bounds.Width<=0||bounds.Height<=0)return;
     long long bytes=(long long)bounds.Width*bounds.Height*4;
     if(bytes>8*1024*1024){RenderNavigationSurface(g,bounds,kind,state);return;}
-    String^ key=kind+"/"+state+"/"+bounds.Width+"x"+bounds.Height;
+    String^ key=OdysseyThemeManager::Revision+"/"+kind+"/"+state+"/"+bounds.Width+"x"+bounds.Height;
     Bitmap^ image;
     if(!NavigationSurfaces::Images->TryGetValue(key,image))
     {
@@ -79,7 +114,7 @@ void OdysseyNavigationArtwork::Symbol(Graphics^ g,Rectangle bounds,String^ kind,
 }
 Color OdysseyNavigationArtwork::Foreground(String^ state)
 {
-    return state=="Disabled"?SystemColors::GrayText:state=="Selected"||state=="Hovered"?Color::FromArgb(252,252,252):Color::FromArgb(13,48,78);
+    return state=="Disabled"?OdysseyThemeManager::Palette->DisabledText:state=="Selected"||state=="Hovered"?Color::FromArgb(252,252,252):OdysseyThemeManager::Palette->Text;
 }
 void OdysseyNavigationArtwork::Header(Graphics^ g,Rectangle bounds,String^ text,Drawing::Font^ font,String^ state,SortOrder sort,HorizontalAlignment alignment)
 {
@@ -106,9 +141,20 @@ public:
         grid->MouseMove+=gcnew MouseEventHandler(this,&GridArtwork::Moved);
         grid->MouseLeave+=gcnew EventHandler(this,&GridArtwork::Leave);
         grid->EnabledChanged+=gcnew EventHandler(this,&GridArtwork::EnabledChanged);
+        grid->Disposed+=gcnew EventHandler(this,&GridArtwork::Disposed);
     }
 private:
     DataGridView^ grid_;int hotRow_,hotColumn_;
+    void Disposed(Object^ sender,EventArgs^)
+    {
+        auto grid=safe_cast<DataGridView^>(sender);
+        grid->CellPainting-=gcnew DataGridViewCellPaintingEventHandler(this,&GridArtwork::Cell);
+        grid->RowPrePaint-=gcnew DataGridViewRowPrePaintEventHandler(this,&GridArtwork::Row);
+        grid->MouseMove-=gcnew MouseEventHandler(this,&GridArtwork::Moved);
+        grid->MouseLeave-=gcnew EventHandler(this,&GridArtwork::Leave);
+        grid->EnabledChanged-=gcnew EventHandler(this,&GridArtwork::EnabledChanged);
+        grid->Disposed-=gcnew EventHandler(this,&GridArtwork::Disposed);Windows->Remove(grid);grid_=nullptr;
+    }
     void Moved(Object^,MouseEventArgs^ e)
     {
         auto hit=grid_->HitTest(e->X,e->Y);if(hit->RowIndex==hotRow_&&hit->ColumnIndex==hotColumn_)return;
@@ -142,25 +188,65 @@ private:
         String^ state=!grid_->Enabled?"Disabled":selected?"Selected":hotRow_==e->RowIndex?"Hovered":grid_->Focused&&grid_->CurrentCell!=nullptr&&grid_->CurrentCell->RowIndex==e->RowIndex?"Focused":"Enabled";
         auto bounds=e->RowBounds;if(grid_->RowHeadersVisible){bounds.X+=grid_->RowHeadersWidth;bounds.Width-=grid_->RowHeadersWidth;}
         auto saved=e->Graphics->Save();
-        try{e->Graphics->SetClip(e->ClipBounds,Drawing2D::CombineMode::Intersect);OdysseyNavigationArtwork::Surface(e->Graphics,bounds,"ListRow",state);}
+        try{e->Graphics->SetClip(e->ClipBounds,Drawing2D::CombineMode::Intersect);e->Graphics->FillRectangle(OdysseyDrawing::Brush(grid_->DefaultCellStyle->BackColor),bounds);OdysseyNavigationArtwork::Surface(e->Graphics,bounds,"ListRow",state);}
         finally{e->Graphics->Restore(saved);}
         e->PaintParts=e->PaintParts&~DataGridViewPaintParts::Background&~DataGridViewPaintParts::SelectionBackground;
     }
 };
 void OdysseyNavigationArtwork::Attach(Control^ control)
 {
-    auto grid=dynamic_cast<DataGridView^>(control);if(grid==nullptr||grid->IsDisposed)return;
+    auto grid=dynamic_cast<OdysseyGridView^>(control);if(grid==nullptr||grid->IsDisposed)return;
     GridArtwork^ existing;if(!GridArtwork::Windows->TryGetValue(control,existing))GridArtwork::Windows->Add(control,gcnew GridArtwork(grid));
 }
 void OdysseyNavigationArtwork::ApplyColors(Control^ control)
 {
-    auto white=Color::FromArgb(252,252,252),navy=Color::FromArgb(13,48,78);
-    if(dynamic_cast<TreeView^>(control)!=nullptr||dynamic_cast<ListView^>(control)!=nullptr){if(control->BackColor!=white)control->BackColor=white;if(control->ForeColor!=navy)control->ForeColor=navy;}
+    auto palette=OdysseyThemeManager::Palette;
+    if(dynamic_cast<TreeView^>(control)!=nullptr||dynamic_cast<ListView^>(control)!=nullptr){if(control->BackColor!=palette->Panel)control->BackColor=palette->Panel;if(control->ForeColor!=palette->Text)control->ForeColor=palette->Text;}
     auto grid=dynamic_cast<DataGridView^>(control);
     if(grid!=nullptr)
     {
-        grid->EnableHeadersVisualStyles=false;grid->BackgroundColor=white;grid->DefaultCellStyle->BackColor=white;grid->AlternatingRowsDefaultCellStyle->BackColor=white;
-        grid->DefaultCellStyle->ForeColor=grid->Enabled?navy:SystemColors::GrayText;grid->DefaultCellStyle->SelectionBackColor=navy;grid->DefaultCellStyle->SelectionForeColor=grid->Enabled?white:SystemColors::GrayText;
+        grid->EnableHeadersVisualStyles=false;grid->BackgroundColor=palette->Panel;grid->DefaultCellStyle->BackColor=palette->Panel;grid->AlternatingRowsDefaultCellStyle->BackColor=palette->Panel;
+        grid->DefaultCellStyle->ForeColor=grid->Enabled?palette->Text:palette->DisabledText;grid->DefaultCellStyle->SelectionBackColor=palette->Navy;grid->DefaultCellStyle->SelectionForeColor=grid->Enabled?Color::FromArgb(252,252,252):palette->DisabledText;
+    }
+}
+// .NET Framework's grid exposes its scrollbar instances as protected getters but
+// provides no factory. Replace the two exact backing fields before the grid is
+// attached to a parent, retaining the framework's own event delegates and ranges.
+static void ReplaceGridScrollbar(DataGridView^ grid,ScrollBar^ original,ScrollBar^ replacement,String^ fieldName)
+{
+    auto flags=System::Reflection::BindingFlags::Instance|System::Reflection::BindingFlags::NonPublic;
+    auto field=DataGridView::typeid->GetField(fieldName,flags);
+    auto eventsProperty=System::ComponentModel::Component::typeid->GetProperty("Events",flags);
+    bool horizontal=dynamic_cast<HScrollBar^>(original)!=nullptr;
+    if(field==nullptr||field->IsInitOnly||field->FieldType!=(horizontal?HScrollBar::typeid:VScrollBar::typeid)||
+        !Object::ReferenceEquals(field->GetValue(grid),original)||eventsProperty==nullptr||original->Parent!=grid||original->IsHandleCreated)
+    {delete replacement;throw gcnew InvalidOperationException("The installed Windows Forms framework does not expose the expected DataGridView scrollbar ownership contract.");}
+    replacement->Visible=false;replacement->Minimum=original->Minimum;replacement->Maximum=original->Maximum;
+    replacement->LargeChange=original->LargeChange;replacement->SmallChange=original->SmallChange;replacement->Value=original->Value;
+    replacement->Name=original->Name;replacement->Bounds=original->Bounds;replacement->Anchor=original->Anchor;replacement->Dock=original->Dock;
+    replacement->Margin=original->Margin;replacement->TabIndex=original->TabIndex;replacement->TabStop=original->TabStop;
+    replacement->RightToLeft=original->RightToLeft;replacement->Enabled=original->Enabled;
+    bool visible=original->Visible;
+    auto originalEvents=safe_cast<System::ComponentModel::EventHandlerList^>(eventsProperty->GetValue(original,nullptr));
+    auto replacementEvents=safe_cast<System::ComponentModel::EventHandlerList^>(eventsProperty->GetValue(replacement,nullptr));
+    replacementEvents->AddHandlers(originalEvents);
+    field->SetValue(grid,replacement);grid->Controls->Add(replacement);grid->Controls->Remove(original);
+    delete originalEvents;delete original;replacement->Visible=visible;
+}
+OdysseyGridView::OdysseyGridView()
+{
+    DoubleBuffered=true;SetStyle(ControlStyles::OptimizedDoubleBuffer|ControlStyles::AllPaintingInWmPaint,true);
+    ReplaceGridScrollbar(this,HorizontalScrollBar,gcnew OdysseyHScrollBar(),"horizScrollBar");
+    ReplaceGridScrollbar(this,VerticalScrollBar,gcnew OdysseyVScrollBar(),"vertScrollBar");
+    OdysseyNavigationArtwork::Attach(this);
+}
+void OdysseyGridView::OnPaint(PaintEventArgs^ e)
+{
+    DataGridView::OnPaint(e);
+    if(HorizontalScrollBar->Visible&&VerticalScrollBar->Visible)
+    {
+        auto horizontal=HorizontalScrollBar->Bounds,vertical=VerticalScrollBar->Bounds;
+        e->Graphics->FillRectangle(OdysseyDrawing::Brush(BackgroundColor),Rectangle(vertical.Left,horizontal.Top,vertical.Width,horizontal.Height));
     }
 }
 OdysseyListView::OdysseyListView(){OwnerDraw=true;DoubleBuffered=true;hotItem_=-1;}
@@ -179,7 +265,7 @@ void OdysseyListView::OnDrawItem(DrawListViewItemEventArgs^ e)
 {
     if(View!=System::Windows::Forms::View::Details){e->DrawDefault=true;ListView::OnDrawItem(e);return;}
     auto row=e->Bounds;if(FullRowSelect){row.X=0;row.Width=ClientSize.Width;}
-    OdysseyNavigationArtwork::Surface(e->Graphics,row,"ListRow",ItemState(e->Item));
+    e->Graphics->FillRectangle(OdysseyDrawing::Brush(BackColor),row);OdysseyNavigationArtwork::Surface(e->Graphics,row,"ListRow",ItemState(e->Item));
     ListView::OnDrawItem(e);
 }
 void OdysseyListView::OnDrawSubItem(DrawListViewSubItemEventArgs^ e)
@@ -192,7 +278,7 @@ void OdysseyListView::OnDrawSubItem(DrawListViewSubItemEventArgs^ e)
     {
         e->Graphics->SetClip(e->Bounds,Drawing2D::CombineMode::Intersect);
         auto row=e->Item->Bounds;if(FullRowSelect){row.X=0;row.Width=ClientSize.Width;}
-        OdysseyNavigationArtwork::Surface(e->Graphics,row,"ListRow",state);
+        e->Graphics->FillRectangle(OdysseyDrawing::Brush(BackColor),row);OdysseyNavigationArtwork::Surface(e->Graphics,row,"ListRow",state);
         if(e->ColumnIndex==0)
         {
             if(CheckBoxes)
@@ -206,7 +292,7 @@ void OdysseyListView::OnDrawSubItem(DrawListViewSubItemEventArgs^ e)
                 if(index>=0&&index<SmallImageList->Images->Count){int size=SmallImageList->ImageSize.Width;e->Graphics->DrawImage(SmallImageList->Images[index],text.X,text.Y+(text.Height-SmallImageList->ImageSize.Height)/2);text.X+=size+4;text.Width-=size+4;}
             }
         }
-        Color foreground=state=="Disabled"?SystemColors::GrayText:state=="Selected"?Color::FromArgb(252,252,252):e->SubItem->ForeColor;
+        Color foreground=state=="Disabled"?OdysseyThemeManager::Palette->DisabledText:state=="Selected"?Color::FromArgb(252,252,252):e->SubItem->ForeColor;
         TextRenderer::DrawText(e->Graphics,e->SubItem->Text,e->SubItem->Font,text,foreground,TextFormatFlags::VerticalCenter|TextFormatFlags::EndEllipsis|TextFormatFlags::NoPrefix|
             (e->Header->TextAlign==HorizontalAlignment::Right?TextFormatFlags::Right:e->Header->TextAlign==HorizontalAlignment::Center?TextFormatFlags::HorizontalCenter:TextFormatFlags::Left));
     }
@@ -214,8 +300,47 @@ void OdysseyListView::OnDrawSubItem(DrawListViewSubItemEventArgs^ e)
     ListView::OnDrawSubItem(e);
 }
 void OdysseyListView::OnMouseMove(MouseEventArgs^ e)
-{auto hit=GetItemAt(e->X,e->Y);int next=hit==nullptr?-1:hit->Index;if(next!=hotItem_){hotItem_=next;Invalidate();}ListView::OnMouseMove(e);}
-void OdysseyListView::OnMouseLeave(EventArgs^ e){hotItem_=-1;Invalidate();ListView::OnMouseLeave(e);}
-void OdysseyListView::OnGotFocus(EventArgs^ e){ListView::OnGotFocus(e);Invalidate();}
-void OdysseyListView::OnLostFocus(EventArgs^ e){ListView::OnLostFocus(e);Invalidate();}
+{auto hit=GetItemAt(e->X,e->Y);int next=hit==nullptr?-1:hit->Index;if(next!=hotItem_){hotItem_=next;OdysseyNonClientSurface::Invalidate(this);}ListView::OnMouseMove(e);}
+void OdysseyListView::OnMouseEnter(EventArgs^ e){ListView::OnMouseEnter(e);OdysseyNonClientSurface::Invalidate(this);}
+void OdysseyListView::OnMouseLeave(EventArgs^ e){hotItem_=-1;OdysseyNonClientSurface::Invalidate(this);ListView::OnMouseLeave(e);}
+void OdysseyListView::OnGotFocus(EventArgs^ e){ListView::OnGotFocus(e);OdysseyNonClientSurface::Invalidate(this);}
+void OdysseyListView::OnLostFocus(EventArgs^ e){ListView::OnLostFocus(e);OdysseyNonClientSurface::Invalidate(this);}
+void OdysseyListView::OnEnabledChanged(EventArgs^ e){ListView::OnEnabledChanged(e);OdysseyNavigationArtwork::ApplyColors(this);OdysseyNonClientSurface::Invalidate(this);}
+void OdysseyListView::WndProc(Message% m)
+{
+    HeaderCustomDraw headerDraw;bool ownsHeaderPaint=false;
+    if(m.Msg==0x4E&&m.LParam!=IntPtr::Zero&&View==System::Windows::Forms::View::Details)
+    {
+        auto notice=safe_cast<HeaderNotice>(Marshal::PtrToStructure(m.LParam,HeaderNotice::typeid));
+        if(notice.Code==-12&&notice.Window==HeaderPaint::Send(Handle,0x101F,IntPtr::Zero,IntPtr::Zero))
+        {headerDraw=safe_cast<HeaderCustomDraw>(Marshal::PtrToStructure(m.LParam,HeaderCustomDraw::typeid));ownsHeaderPaint=true;}
+    }
+    if(m.Msg==0x85&&IsHandleCreated&&!paintingFrame_)
+    {
+        paintingFrame_=true;
+        auto surface=gcnew OdysseyNonClientSurface(this);
+        try
+        {
+            auto print=Message::Create(Handle,0x317,surface->Hdc,IntPtr(2));ListView::WndProc(print);
+            OdysseyScrollbarArtwork::PaintEmbedded(this,surface->Hdc,false);
+            OdysseyStandardArtwork::Frame(this,surface->Graphics,surface->Bounds,"ListView",BorderStyle==System::Windows::Forms::BorderStyle::None?0:BorderStyle==System::Windows::Forms::BorderStyle::FixedSingle?1:2);surface->Commit();
+        }
+        finally{delete surface;paintingFrame_=false;}
+        m.Result=IntPtr::Zero;return;
+    }
+    ListView::WndProc(m);
+    if(ownsHeaderPaint)
+    {
+        if(headerDraw.Stage==1)m.Result=IntPtr(m.Result.ToInt64()|0x10); // CDRF_NOTIFYPOSTPAINT
+        else if(headerDraw.Stage==2)HeaderPaint::Tail(this,headerDraw);
+    }
+    if(m.Msg==0x317&&m.WParam!=IntPtr::Zero&&(m.LParam.ToInt64()&2)!=0)
+    {
+        OdysseyScrollbarArtwork::PaintEmbedded(this,m.WParam,false);
+        auto graphics=Graphics::FromHdc(m.WParam);
+        try{OdysseyStandardArtwork::Frame(this,graphics,Rectangle(Point::Empty,Size),"ListView",BorderStyle==System::Windows::Forms::BorderStyle::None?0:BorderStyle==System::Windows::Forms::BorderStyle::FixedSingle?1:2);}
+        finally{delete graphics;}
+    }
+    if(m.Msg==0x114||m.Msg==0x115||m.Msg==0x20A||m.Msg==0x20E||m.Msg==0x5||m.Msg==0xA)OdysseyNonClientSurface::Invalidate(this);
+}
 }}

@@ -1,4 +1,10 @@
-﻿#pragma once
+#pragma once
+#include "OdysseyFields.h"
+#include "OdysseyStandard.h"
+#include "OdysseyNavigation.h"
+#include "OdysseyLayoutArtwork.h"
+#include "OdysseyChromeArtwork.h"
+#include "OdysseyScrollbars.h"
 using namespace System;
 using namespace System::Drawing;
 using namespace System::Windows::Forms;
@@ -7,24 +13,6 @@ namespace OdysseyLipSync
 {
 namespace UI
 {
-/// <summary>Batches a control tree's layout and native redraw until resizing completes.</summary>
-public ref class OdysseyLayoutBatch sealed
-{
-public:
-    OdysseyLayoutBatch(Control^ root);
-    ~OdysseyLayoutBatch();
-private:
-    Control^ root_;
-    List<Control^>^ controls_;
-    List<KeyValuePair<Control^,IntPtr>>^ windows_;
-    void Collect(Control^ control);
-    [System::Runtime::InteropServices::DllImport("user32.dll",EntryPoint="SendMessageW")]
-    static IntPtr SendMessage(IntPtr window,int message,IntPtr parameter,IntPtr data);
-    [System::Runtime::InteropServices::DllImport("user32.dll")]
-    static bool RedrawWindow(IntPtr window,IntPtr rectangle,IntPtr region,unsigned int flags);
-    [System::Runtime::InteropServices::DllImport("user32.dll")]
-    static bool ShowWindow(IntPtr window,int command);
-};
 public ref class OdysseyUiDispatcher abstract sealed
 {
 public:
@@ -135,6 +123,7 @@ ref class OdysseyButton : Button
     OdysseyButton();
     property bool Primary;
     property bool PreserveImageColors;
+    property bool MediaPlaybackButton;
 
   protected:
     virtual void OnPaint(PaintEventArgs ^ e) override;
@@ -185,6 +174,7 @@ ref class OdysseyToolBar : ToolStrip
     property bool CommandRibbon {bool get(){return commandRibbon_;} void set(bool value);}
 
   protected:
+    virtual ToolStripItem^ CreateDefaultItem(String^ text,Image^ image,EventHandler^ click) override;
     virtual void OnPaint(PaintEventArgs ^ e) override;
   private:
     bool commandRibbon_;
@@ -195,6 +185,8 @@ ref class OdysseyMenuBar : MenuStrip
 {
   public:
     OdysseyMenuBar();
+  protected:
+    virtual ToolStripItem^ CreateDefaultItem(String^ text,Image^ image,EventHandler^ click) override;
 };
 public
 ref class OdysseyTabControl : TabControl
@@ -203,23 +195,36 @@ ref class OdysseyTabControl : TabControl
     OdysseyTabControl();
     property bool HideSingleTab;
     property bool AnimationEditorIcons;
+    System::Drawing::Rectangle GetHeaderHitBounds(int index);
     virtual property System::Drawing::Rectangle DisplayRectangle
     {
         System::Drawing::Rectangle get() override;
     }
 
   protected:
+    virtual void WndProc(Message% message) override;
     virtual void OnPaint(PaintEventArgs ^ e) override;
     virtual void OnMouseDown(MouseEventArgs ^ e) override;
     virtual void OnMouseWheel(MouseEventArgs ^ e) override;
     virtual void OnMouseMove(MouseEventArgs ^ e) override;
     virtual void OnMouseLeave(EventArgs ^ e) override;
+    virtual void OnMouseCaptureChanged(EventArgs^ e) override;
     virtual void OnSelectedIndexChanged(EventArgs ^ e) override;
     virtual void OnLayout(LayoutEventArgs ^ e) override;
 
   private:
     int firstTab_;
     int hotTab_ = -1;
+    bool headerPressed_;
+    int headerClicks_;
+    int HeaderAt(Point location);
+    void HideNativeOverflow();
+    [System::Runtime::InteropServices::DllImport("user32.dll",EntryPoint="FindWindowExW",CharSet=System::Runtime::InteropServices::CharSet::Unicode)]
+    static IntPtr FindTabChild(IntPtr parent,IntPtr after,String^ className,String^ title);
+    [System::Runtime::InteropServices::DllImport("user32.dll",EntryPoint="ShowWindow")]
+    static bool ShowTabChild(IntPtr window,int command);
+    System::Drawing::Rectangle OverflowBounds();
+    int HeaderWidth(int index);
     System::Drawing::Rectangle TabBounds(int index);
     Image^ TabIcon(int index);
 
@@ -227,7 +232,7 @@ ref class OdysseyTabControl : TabControl
     virtual void OnDrawItem(DrawItemEventArgs ^ e) override;
 };
 public
-ref class OdysseyDataGrid : DataGridView
+ref class OdysseyDataGrid : OdysseyGridView
 {
   public:
     OdysseyDataGrid();
@@ -263,6 +268,7 @@ ref class OdysseyTreeView : TreeView
     ~OdysseyTreeView();
 
   protected:
+    virtual void WndProc(Message% message) override;
     virtual void OnHandleCreated(EventArgs^ e) override;
     virtual void OnHandleDestroyed(EventArgs^ e) override;
     virtual void OnEnabledChanged(EventArgs^ e) override;
@@ -271,7 +277,14 @@ ref class OdysseyTreeView : TreeView
     virtual void OnMouseLeave(EventArgs^ e) override;
     virtual void OnGotFocus(EventArgs^ e) override;
     virtual void OnLostFocus(EventArgs^ e) override;
+    virtual void OnBeforeSelect(TreeViewCancelEventArgs^ e) override;
+    virtual void OnAfterSelect(TreeViewEventArgs^ e) override;
   private:
+    bool paintingFrame_;
+    bool rowMouseSelection_;
+    bool updatingNodes_;
+    [System::Runtime::InteropServices::DllImport("user32.dll",EntryPoint="SendMessageW")]
+    static IntPtr TreeMessage(IntPtr window,int message,IntPtr parameter,IntPtr data);
     TreeNode^ hotNode_;
     TreeNode^ recreatingSelection_;
     System::Windows::Forms::ImageList^ checkImages_;
@@ -361,6 +374,7 @@ ref class OdysseyIconRegistry abstract sealed
   private:
     static Dictionary<String ^, Image ^> ^ images_ = gcnew Dictionary<String ^, Image ^>();
     static Image ^ LoadArtwork(String ^ folder, String ^ file, int size);
+    static Image ^ LoadComponentArtwork(String^ folder,String^ file,bool neutralFace);
 };
 public
 ref class OdysseyCommand sealed

@@ -5,7 +5,7 @@ namespace OdysseyLipSync
 namespace UI
 {
 // Frame only the content. Keep the aligned title separate with a four-pixel gutter.
-ref class DockPanelBody sealed : Panel
+ref class DockPanelBody sealed : OdysseyPanel
 {
 public:
     DockPanelBody()
@@ -16,7 +16,7 @@ public:
     }
 };
 static SplitContainer ^ DockSplit(Orientation orientation, int width, int height, int distance) {
-    auto s = gcnew SplitContainer();
+    auto s = gcnew OdysseyLipSync::UI::OdysseySplitContainer();
     s->Dock = DockStyle::Fill;
     s->Orientation = orientation;
     s->Size = Drawing::Size(width, height);
@@ -58,7 +58,7 @@ OdysseyDockPanel::OdysseyDockPanel(String ^ id, String ^ title, Control ^ conten
     content->Dock = DockStyle::Fill;
     body_=gcnew DockPanelBody();body_->Controls->Add(content);
     Controls->Add(body_);
-    headerGap_=gcnew Panel();headerGap_->Dock=DockStyle::Top;
+    headerGap_=gcnew OdysseyLipSync::UI::OdysseyPanel();headerGap_->Dock=DockStyle::Top;
     headerGap_->Height=OdysseyThemeManager::Scale(this,4);
     Controls->Add(headerGap_);
     header_ = gcnew OdysseyToolBar();
@@ -74,7 +74,7 @@ OdysseyDockPanel::OdysseyDockPanel(String ^ id, String ^ title, Control ^ conten
     name->Image = OdysseyIconRegistry::Get(id == "project" ? "inverse:open" : id == "preview" ? "dna" : "settings", 16);
     name->Font = gcnew Drawing::Font(OdysseyThemeManager::Font, FontStyle::Bold);
     header_->Items->Add(name);
-    auto close = gcnew ToolStripButton("×");
+    auto close = gcnew OdysseyLipSync::UI::OdysseyToolbarButton("×");
     close_=close;
     close->ToolTipText = "Hide panel";
     close->Tag = "Hide";
@@ -83,13 +83,13 @@ OdysseyDockPanel::OdysseyDockPanel(String ^ id, String ^ title, Control ^ conten
     header_->Items->Add(close);
     header_->MouseDown += gcnew MouseEventHandler(this, &OdysseyDockPanel::HeaderDown);
     header_->MouseMove += gcnew MouseEventHandler(this, &OdysseyDockPanel::HeaderMove);
-    auto menu = gcnew ToolStripDropDownButton("⋮");
+    auto menu = gcnew OdysseyLipSync::UI::OdysseyToolbarDropDownButton("⋮");
     menu_=menu;
     menu->Alignment = ToolStripItemAlignment::Right;
     for each (String ^ command in gcnew array<String ^>{"Float", "Left", "LowerLeft", "BottomLeft", "Right",
                                                        "LowerRight", "Collapse", "Maximize", "Hide"})
     {
-        auto item = gcnew ToolStripMenuItem(command);
+        auto item = gcnew OdysseyLipSync::UI::OdysseyMenuItem(command);
         item->Tag = command;
         if(command=="Float")item->Image=OdysseyIconRegistry::GetViewport("Undock",16);
         else if(command=="Collapse")item->Image=OdysseyIconRegistry::GetViewport("Collapse",16);
@@ -112,7 +112,6 @@ void OdysseyDockPanel::ApplyHeaderPreferences(Object^,EventArgs^)
     auto preferences=OdysseyControlSettings::Current;
     Padding=System::Windows::Forms::Padding(0,OdysseyThemeManager::Scale(this,4),0,0);
     headerGap_->Height=OdysseyThemeManager::Scale(this,4);
-    header_->SuspendLayout();
     try
     {
         header_->Height=OdysseyThemeManager::Scale(this,Math::Max(preferences->TitleHeight,preferences->IconHeight+2*preferences->HeaderPadding)+2*preferences->HeaderMargin);
@@ -123,7 +122,7 @@ void OdysseyDockPanel::ApplyHeaderPreferences(Object^,EventArgs^)
         menu_->Available=Id!="dialogue"&&preferences->ShowPanelMenus;
         title_->DisplayStyle=preferences->ShowPanelIcons?ToolStripItemDisplayStyle::ImageAndText:ToolStripItemDisplayStyle::Text;
     }
-    finally{header_->ResumeLayout(true);}
+    finally{header_->PerformLayout();}
     ClipHeader(nullptr,EventArgs::Empty);
 }
 void OdysseyDockPanel::ClipHeader(Object^,EventArgs^)
@@ -260,7 +259,13 @@ OdysseyDockManager::OdysseyDockManager(Control ^ documents, Control ^ animation)
     right_->Panel2->Controls->Add(rightStack_);
     // All side panels belong to the upper workspace. Animation spans the full
     // lower row, including the space beneath the project explorer and inspector.
-    center_->Panel1->Controls->Add(root_);
+    // Keep the editor row within the host while narrow windows scroll the full
+    // upper workspace instead of crushing the document between fixed side panes.
+    upperViewport_=gcnew OdysseyPanel();upperViewport_->Dock=DockStyle::Fill;
+    upperViewport_->AutoScroll=true;
+    upperViewport_->AutoScrollMinSize=Drawing::Size(OdysseyThemeManager::Scale(this,1280),0);
+    upperViewport_->Controls->Add(root_);
+    center_->Panel1->Controls->Add(upperViewport_);
     topWorkspace_->Panel1->Controls->Add(documents);
     center_->Panel2->Controls->Add(animation);
     for each (String ^ key in gcnew array<String ^>{"Left", "LowerLeft", "BottomLeft", "Right", "LowerRight", "Character"})

@@ -1,11 +1,12 @@
+#include "../UI/OdysseyUI.h"
 #include "PhonemeEditorForm.h"
 using namespace Odyssey::Classes::Systems::Dialogue::Phonetics;
 namespace OdysseyLipSync { namespace Forms {
     PhonemeEditorForm::PhonemeEditorForm(Application::DocumentSession^ session)
     {
         session_ = session; Text = "Manual phoneme timing — OdysseyLipSync"; Size = Drawing::Size(720,480); MinimumSize = Drawing::Size(500,320);
-        auto split = gcnew SplitContainer(); split->Size = Drawing::Size(700,400); split->SplitterDistance = 350; split->Dock = DockStyle::Fill;
-        phones_ = gcnew ListBox(); phones_->Dock = DockStyle::Fill; properties_ = gcnew PropertyGrid(); properties_->Dock = DockStyle::Fill;
+        auto split = gcnew OdysseyLipSync::UI::OdysseySplitContainer(); split->Size = Drawing::Size(700,400); split->SplitterDistance = 350; split->Dock = DockStyle::Fill;
+        phones_ = gcnew OdysseyLipSync::UI::OdysseyListBox(); phones_->Dock = DockStyle::Fill; properties_ = gcnew PropertyGrid(); properties_->Dock = DockStyle::Fill;
         split->Panel1->Controls->Add(phones_); split->Panel2->Controls->Add(properties_); Controls->Add(split);
         auto label = gcnew Label(); label->Text = "Seconds are authoritative. Regenerate from existing phonemes after correction; manual curves are protected."; label->Dock = DockStyle::Bottom; label->Height = 36; Controls->Add(label);
         phones_->SelectedIndexChanged += gcnew EventHandler(this, &PhonemeEditorForm::SelectPhone);

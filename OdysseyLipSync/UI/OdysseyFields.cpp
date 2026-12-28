@@ -1,12 +1,16 @@
 #include "OdysseyFields.h"
 #include "OdysseyUI.h"
+#include "OdysseyArtworkRenderer.h"
 using namespace System::Runtime::InteropServices;
-using namespace System::Runtime::CompilerServices;
 namespace OdysseyLipSync { namespace UI {
 static String^ FieldState(bool enabled,bool selected){return !enabled?"_Disabled":selected?"_Selected":"_Enabled";}
 static void FieldPart(Graphics^ g,Image^ image,RectangleF source,RectangleF target)
 {
-    if(target.Width>0&&target.Height>0)g->DrawImage(image,target,source,GraphicsUnit::Pixel);
+    if(target.Width<=0||target.Height<=0)return;
+    // Round shared endpoints, so adjoining slices meet on the same device pixel.
+    Rectangle destination=Rectangle::FromLTRB((int)Math::Round(target.Left),(int)Math::Round(target.Top),(int)Math::Round(target.Right),(int)Math::Round(target.Bottom));
+    Rectangle pixels=Rectangle::FromLTRB((int)Math::Round(source.Left),(int)Math::Round(source.Top),(int)Math::Round(source.Right),(int)Math::Round(source.Bottom));
+    if(destination.Width>0&&destination.Height>0)OdysseyArtworkRenderer::DrawImage(g,image,destination,pixels);
 }
 static void FieldStrip(Graphics^ g,Image^ image,Rectangle source,Rectangle target,int left,int right)
 {
@@ -22,7 +26,6 @@ void OdysseyFieldArtwork::Field(Graphics^ g,Rectangle bounds,String^ kind,int bu
     auto saved=g->Save();
     try
     {
-        g->FillRectangle(OdysseyDrawing::Brush(Color::FromArgb(252,252,252)),bounds);
         g->InterpolationMode=Drawing2D::InterpolationMode::HighQualityBicubic;g->PixelOffsetMode=Drawing2D::PixelOffsetMode::HighQuality;
         String^ folder=kind=="ComboBox"?"ComboBoxes":kind=="NumericUpDown"?"NumericUpDown":"DropdownMenus";
         auto image=OdysseyIconRegistry::GetFieldComponent(folder,kind+FieldState(enabled,selected));
@@ -37,7 +40,6 @@ void OdysseyFieldArtwork::MenuItem(Graphics^ g,Rectangle bounds,bool enabled,boo
     auto saved=g->Save();
     try
     {
-        g->FillRectangle(OdysseyDrawing::Brush(Color::FromArgb(252,252,252)),bounds);
         g->InterpolationMode=Drawing2D::InterpolationMode::HighQualityBicubic;g->PixelOffsetMode=Drawing2D::PixelOffsetMode::HighQuality;
         auto image=OdysseyIconRegistry::GetFieldComponent("DropdownMenus","MenuItem"+FieldState(enabled,selected));
         FieldStrip(g,image,selected&&enabled?Rectangle(16,100,224,56):Rectangle(15,99,226,58),bounds,6,3);
@@ -52,7 +54,6 @@ void OdysseyFieldArtwork::MenuSurface(Graphics^ g,Rectangle bounds,bool enabled)
     try
     {
         auto image=OdysseyIconRegistry::GetFieldComponent("DropdownMenus","DropdownMenu"+FieldState(enabled,false));
-        g->FillRectangle(OdysseyDrawing::Brush(Color::FromArgb(252,252,252)),bounds);
         g->InterpolationMode=Drawing2D::InterpolationMode::HighQualityBicubic;g->PixelOffsetMode=Drawing2D::PixelOffsetMode::HighQuality;
         int edge=Math::Min(4,Math::Min(bounds.Width/2,bounds.Height/2));
         for(int row=0;row<3;++row)for(int col=0;col<3;++col)
@@ -68,136 +69,248 @@ void OdysseyFieldArtwork::MenuSurface(Graphics^ g,Rectangle bounds,bool enabled)
 }
 [StructLayout(LayoutKind::Sequential)] value struct FieldRect {int Left,Top,Right,Bottom;};
 [StructLayout(LayoutKind::Sequential)] value struct ComboGeometry {int Size;FieldRect Item,Button;unsigned int State;IntPtr Combo,Edit,List;};
-ref class FieldWindow sealed : NativeWindow
+ref class FieldNative abstract sealed
 {
 public:
-    static ConditionalWeakTable<Control^,FieldWindow^>^ Windows=gcnew ConditionalWeakTable<Control^,FieldWindow^>();
-    FieldWindow(Control^ control)
-    {
-        control_=control;pressed_=-1;
-        control->HandleCreated+=gcnew EventHandler(this,&FieldWindow::Created);
-        control->HandleDestroyed+=gcnew EventHandler(this,&FieldWindow::Destroyed);
-        control->Disposed+=gcnew EventHandler(this,&FieldWindow::Disposed);
-        control->Enter+=gcnew EventHandler(this,&FieldWindow::Changed);
-        control->Leave+=gcnew EventHandler(this,&FieldWindow::Changed);
-        control->EnabledChanged+=gcnew EventHandler(this,&FieldWindow::Changed);
-        auto combo=dynamic_cast<ComboBox^>(control);
-        if(combo!=nullptr&&combo->DrawMode==System::Windows::Forms::DrawMode::Normal)
-        {
-            ownsItems_=true;combo->DrawMode=System::Windows::Forms::DrawMode::OwnerDrawFixed;
-            combo->ItemHeight=Math::Max(16,combo->Font->Height+2);
-            combo->DrawItem+=gcnew DrawItemEventHandler(this,&FieldWindow::DrawItem);
-            combo->DropDown+=gcnew EventHandler(this,&FieldWindow::Changed);
-            combo->DropDownClosed+=gcnew EventHandler(this,&FieldWindow::Changed);
-        }
-        if(control->IsHandleCreated)Created(control,EventArgs::Empty);
-    }
-protected:
-    virtual void WndProc(Message% m) override
-    {
-        int message=m.Msg;
-        if(message==0x201&&IsButtons())pressed_=((short)((m.LParam.ToInt64()>>16)&0xffff)<control_->Height/2)?0:1;
-        if(message==0x202||message==0x215)pressed_=-1;
-        NativeWindow::WndProc(m);
-        if(message==0xA){control_->Invalidate();return;} // Coalesce enable-state painting across the workspace.
-        if(message==0x317||message==0x318)Paint(m.WParam);
-        else if(message==0xF||message==0x85||message==0x5||message==0x7||message==0x8||
-            message==0x200||message==0x2A3||message==0x201||message==0x202||message==0x215||message==0x14F)
-            Paint(IntPtr::Zero);
-    }
-private:
-    Control^ control_;bool painting_,ownsItems_;int pressed_;
-    [DllImport("user32.dll")] static bool IsWindowVisible(IntPtr window);
-    [DllImport("user32.dll")] static IntPtr GetDC(IntPtr window);
-    [DllImport("user32.dll")] static int ReleaseDC(IntPtr window,IntPtr dc);
     [DllImport("user32.dll")] static bool GetComboBoxInfo(IntPtr window,ComboGeometry% info);
-    bool IsButtons(){return control_!=nullptr&&control_->GetType()->Name=="UpDownButtons"&&dynamic_cast<NumericUpDown^>(control_->Parent)!=nullptr;}
-    void Created(Object^,EventArgs^){if(Handle!=IntPtr::Zero)ReleaseHandle();AssignHandle(control_->Handle);}
-    void Destroyed(Object^,EventArgs^){pressed_=-1;ReleaseHandle();}
-    void Changed(Object^,EventArgs^)
+    [DllImport("user32.dll",EntryPoint="SendMessageW")] static IntPtr SendMessage(IntPtr window,int message,IntPtr parameter,IntPtr data);
+    [DllImport("gdi32.dll")] static int SaveDC(IntPtr dc);
+    [DllImport("gdi32.dll")] static bool RestoreDC(IntPtr dc,int saved);
+    [DllImport("gdi32.dll")] static int IntersectClipRect(IntPtr dc,int left,int top,int right,int bottom);
+    [DllImport("gdi32.dll")] static bool OffsetViewportOrgEx(IntPtr dc,int x,int y,IntPtr previous);
+    [DllImport("gdi32.dll")] static IntPtr CreateSolidBrush(int color);
+    [DllImport("gdi32.dll")] static bool DeleteObject(IntPtr value);
+    [DllImport("gdi32.dll")] static int SetBkColor(IntPtr dc,int color);
+    [DllImport("gdi32.dll")] static int SetTextColor(IntPtr dc,int color);
+};
+OdysseyComboBox::OdysseyComboBox()
+{
+    SetStyle(ControlStyles::UserPaint|ControlStyles::AllPaintingInWmPaint|ControlStyles::OptimizedDoubleBuffer|ControlStyles::ResizeRedraw,true);
+    DrawMode=System::Windows::Forms::DrawMode::OwnerDrawFixed;
+    automaticItemHeight_=Math::Max(16,Font->Height+2);ItemHeight=automaticItemHeight_;
+    OdysseyFieldArtwork::ApplyColors(this);
+}
+Rectangle OdysseyComboBox::ButtonBounds::get()
+{
+    ComboGeometry info;info.Size=Marshal::SizeOf(ComboGeometry::typeid);
+    if(IsHandleCreated&&FieldNative::GetComboBoxInfo(Handle,info))return Rectangle(info.Button.Left,info.Button.Top,info.Button.Right-info.Button.Left,info.Button.Bottom-info.Button.Top);
+    int width=SystemInformation::VerticalScrollBarWidth;
+    return Rectangle(RightToLeft==System::Windows::Forms::RightToLeft::Yes?0:Math::Max(0,Width-width),0,Math::Min(width,Width),Height);
+}
+void OdysseyComboBox::WndProc(Message% m)
+{
+    if((m.Msg==0x133||m.Msg==0x138)&&m.WParam!=IntPtr::Zero)
     {
-        if(control_==nullptr||control_->IsDisposed)return;
-        control_->Invalidate();for each(Control^ child in control_->Controls)child->Invalidate();
+        // UserPaint bypasses the base combo's native editor color response.
+        // Supply the child editor with the same theme colors as our own surface.
+        int background=BackColor.R|(BackColor.G<<8)|(BackColor.B<<16);
+        if(editBackgroundBrush_==IntPtr::Zero||editBackgroundColor_!=background)
+        {
+            if(editBackgroundBrush_!=IntPtr::Zero)FieldNative::DeleteObject(editBackgroundBrush_);
+            editBackgroundBrush_=FieldNative::CreateSolidBrush(background);editBackgroundColor_=background;
+        }
+        auto foreground=Enabled?ForeColor:OdysseyThemeManager::Palette->DisabledText;
+        FieldNative::SetBkColor(m.WParam,background);
+        FieldNative::SetTextColor(m.WParam,foreground.R|(foreground.G<<8)|(foreground.B<<16));
+        m.Result=editBackgroundBrush_;return;
     }
-    void Disposed(Object^ sender,EventArgs^)
+    ComboBox::WndProc(m);
+    if(printingEdit_||DropDownStyle!=ComboBoxStyle::DropDown||m.WParam==IntPtr::Zero||
+        !(m.Msg==0x318||(m.Msg==0x317&&(m.LParam.ToInt64()&4)!=0)))return;
+    ComboGeometry info;info.Size=Marshal::SizeOf(ComboGeometry::typeid);
+    if(!IsHandleCreated||!FieldNative::GetComboBoxInfo(Handle,info)||info.Edit==IntPtr::Zero||info.Edit==Handle)return;
+    // DrawToBitmap does not enumerate the unmanaged native edit child. Ask that
+    // same editor to print into the supplied capture DC, retaining its text state.
+    int saved=FieldNative::SaveDC(m.WParam);if(saved==0)return;
+    printingEdit_=true;
+    try
     {
-        auto control=safe_cast<Control^>(sender);
-        control->HandleCreated-=gcnew EventHandler(this,&FieldWindow::Created);control->HandleDestroyed-=gcnew EventHandler(this,&FieldWindow::Destroyed);
-        control->Disposed-=gcnew EventHandler(this,&FieldWindow::Disposed);control->Enter-=gcnew EventHandler(this,&FieldWindow::Changed);
-        control->Leave-=gcnew EventHandler(this,&FieldWindow::Changed);control->EnabledChanged-=gcnew EventHandler(this,&FieldWindow::Changed);
-        auto combo=dynamic_cast<ComboBox^>(control);
-        if(combo!=nullptr&&ownsItems_){combo->DrawItem-=gcnew DrawItemEventHandler(this,&FieldWindow::DrawItem);combo->DropDown-=gcnew EventHandler(this,&FieldWindow::Changed);combo->DropDownClosed-=gcnew EventHandler(this,&FieldWindow::Changed);}
-        ReleaseHandle();control_=nullptr;Windows->Remove(control);
+        FieldNative::IntersectClipRect(m.WParam,info.Item.Left,info.Item.Top,info.Item.Right,info.Item.Bottom);
+        FieldNative::OffsetViewportOrgEx(m.WParam,info.Item.Left,info.Item.Top,IntPtr::Zero);
+        FieldNative::SendMessage(info.Edit,0x318,m.WParam,IntPtr(12));
     }
-    void DrawItem(Object^ sender,DrawItemEventArgs^ e)
+    finally{FieldNative::RestoreDC(m.WParam,saved);printingEdit_=false;}
+}
+void OdysseyComboBox::OnHandleDestroyed(EventArgs^ e)
+{
+    ComboBox::OnHandleDestroyed(e);
+    if(editBackgroundBrush_!=IntPtr::Zero){FieldNative::DeleteObject(editBackgroundBrush_);editBackgroundBrush_=IntPtr::Zero;}
+}
+void OdysseyComboBox::OnPaint(PaintEventArgs^ e)
+{
+    auto g=e->Graphics;auto saved=g->Save();
+    try
     {
-        auto combo=safe_cast<ComboBox^>(sender);bool selected=(e->State&DrawItemState::Selected)==DrawItemState::Selected;
-        OdysseyFieldArtwork::MenuItem(e->Graphics,e->Bounds,combo->Enabled,selected);
-        String^ text=e->Index>=0?combo->GetItemText(combo->Items[e->Index]):combo->Text;
-        auto bounds=e->Bounds;bounds.X+=4;bounds.Width=Math::Max(0,bounds.Width-8);
-        TextRenderer::DrawText(e->Graphics,text,combo->Font,bounds,!combo->Enabled?OdysseyThemeManager::Palette->DisabledText:selected?Color::FromArgb(252,252,252):Color::FromArgb(13,48,78),TextFormatFlags::VerticalCenter|TextFormatFlags::SingleLine|TextFormatFlags::EndEllipsis|TextFormatFlags::NoPrefix);
-        e->DrawFocusRectangle();
-    }
-    void Paint(IntPtr target)
-    {
-        if(painting_||control_==nullptr||control_->IsDisposed||Handle==IntPtr::Zero||(target==IntPtr::Zero&&(!control_->Visible||!IsWindowVisible(Handle))))return;
-        painting_=true;IntPtr window=Handle,dc=target;Graphics^ graphics=nullptr;
+        ComboGeometry info;info.Size=Marshal::SizeOf(ComboGeometry::typeid);
+        bool geometry=IsHandleCreated&&FieldNative::GetComboBoxInfo(Handle,info);
+        g->FillRectangle(OdysseyDrawing::Brush(BackColor),ClientRectangle);
+        auto component=g->Save();
         try
         {
-            OdysseyFieldArtwork::ApplyColors(control_);
-            if(dc==IntPtr::Zero)dc=GetDC(window);if(dc==IntPtr::Zero)return;
-            graphics=Graphics::FromHdc(dc);
-            auto combo=dynamic_cast<ComboBox^>(control_);auto number=dynamic_cast<NumericUpDown^>(control_);
-            if(combo!=nullptr)
-            {
-                if(combo->DropDownStyle==ComboBoxStyle::Simple)return;
-                ComboGeometry info;info.Size=Marshal::SizeOf(ComboGeometry::typeid);
-                if(!GetComboBoxInfo(window,info))return;
-                if(combo->DropDownStyle==ComboBoxStyle::DropDown)graphics->ExcludeClip(Rectangle(info.Item.Left,info.Item.Top,info.Item.Right-info.Item.Left,info.Item.Bottom-info.Item.Top));
-                OdysseyFieldArtwork::Field(graphics,combo->ClientRectangle,"ComboBox",combo->ClientSize.Width-info.Button.Left,combo->Enabled,combo->ContainsFocus||combo->DroppedDown);
-                if(combo->DropDownStyle==ComboBoxStyle::DropDownList)
-                {
-                    auto bounds=Rectangle(4,2,Math::Max(0,info.Button.Left-7),Math::Max(0,combo->Height-4));
-                    TextRenderer::DrawText(graphics,combo->Text,combo->Font,bounds,combo->Enabled?Color::FromArgb(13,48,78):OdysseyThemeManager::Palette->DisabledText,TextFormatFlags::VerticalCenter|TextFormatFlags::SingleLine|TextFormatFlags::EndEllipsis|TextFormatFlags::NoPrefix);
-                }
-            }
-            else if(number!=nullptr)
-            {
-                int button=SystemInformation::VerticalScrollBarWidth;
-                for each(Control^ child in number->Controls){graphics->ExcludeClip(child->Bounds);if(child->GetType()->Name=="UpDownButtons")button=number->Width-child->Left;}
-                OdysseyFieldArtwork::Field(graphics,number->ClientRectangle,"NumericUpDown",button,number->Enabled,number->ContainsFocus);
-            }
-            else if(IsButtons())
-            {
-                auto parent=safe_cast<NumericUpDown^>(control_->Parent);auto bounds=control_->ClientRectangle;
-                graphics->Clear(Color::FromArgb(252,252,252));graphics->InterpolationMode=Drawing2D::InterpolationMode::HighQualityBicubic;graphics->PixelOffsetMode=Drawing2D::PixelOffsetMode::HighQuality;
-                FieldPart(graphics,OdysseyIconRegistry::GetFieldComponent("NumericUpDown","NumericUpDown"+FieldState(parent->Enabled,parent->ContainsFocus)),RectangleF(190,100,48,56),bounds);
-                if(pressed_>=0&&parent->Enabled)
-                {
-                    int half=bounds.Height/2;String^ name=pressed_==0?"NumericUpButton_Selected":"NumericDownButton_Selected";
-                    FieldPart(graphics,OdysseyIconRegistry::GetFieldComponent("Buttons",name),RectangleF(22,77,212,102),Rectangle(0,pressed_==0?0:half,bounds.Width,pressed_==0?half:bounds.Height-half));
-                }
-            }
+            if(ButtonBounds.Left<Width/2){g->TranslateTransform((float)Width,0);g->ScaleTransform(-1,1);}
+            OdysseyFieldArtwork::Field(g,ClientRectangle,"ComboBox",ButtonBounds.Width,Enabled,ContainsFocus||DroppedDown);
         }
-        finally{delete graphics;if(target==IntPtr::Zero&&dc!=IntPtr::Zero)ReleaseDC(window,dc);painting_=false;}
+        finally{g->Restore(component);}
+        if(DropDownStyle==ComboBoxStyle::DropDownList)
+        {
+            auto bounds=geometry?Rectangle(info.Item.Left+4,info.Item.Top,Math::Max(0,info.Item.Right-info.Item.Left-8),Math::Max(0,info.Item.Bottom-info.Item.Top)):
+                Rectangle(ButtonBounds.Left<Width/2?ButtonBounds.Right+4:4,2,Math::Max(0,Width-ButtonBounds.Width-8),Math::Max(0,Height-4));
+            TextRenderer::DrawText(g,Text,Font,bounds,Enabled?ForeColor:OdysseyThemeManager::Palette->DisabledText,
+                TextFormatFlags::VerticalCenter|TextFormatFlags::SingleLine|TextFormatFlags::EndEllipsis|TextFormatFlags::NoPrefix|
+                (RightToLeft==System::Windows::Forms::RightToLeft::Yes?TextFormatFlags::Right|TextFormatFlags::RightToLeft:TextFormatFlags::Left));
+        }
+    }
+    finally{g->Restore(saved);}
+    ComboBox::OnPaint(e);
+}
+void OdysseyComboBox::OnDrawItem(DrawItemEventArgs^ e)
+{
+    bool selected=(e->State&DrawItemState::Selected)==DrawItemState::Selected;
+    e->Graphics->FillRectangle(OdysseyDrawing::Brush(BackColor),e->Bounds);
+    OdysseyFieldArtwork::MenuItem(e->Graphics,e->Bounds,Enabled,selected);
+    String^ text=e->Index>=0&&e->Index<Items->Count?GetItemText(Items[e->Index]):Text;
+    auto bounds=e->Bounds;bounds.X+=4;bounds.Width=Math::Max(0,bounds.Width-8);
+    TextRenderer::DrawText(e->Graphics,text,Font,bounds,!Enabled?OdysseyThemeManager::Palette->DisabledText:selected?OdysseyThemeManager::Palette->BrandWhite:ForeColor,
+        TextFormatFlags::VerticalCenter|TextFormatFlags::SingleLine|TextFormatFlags::EndEllipsis|TextFormatFlags::NoPrefix|
+        (RightToLeft==System::Windows::Forms::RightToLeft::Yes?TextFormatFlags::Right|TextFormatFlags::RightToLeft:TextFormatFlags::Left));
+    e->DrawFocusRectangle();ComboBox::OnDrawItem(e);
+}
+void OdysseyComboBox::OnFontChanged(EventArgs^ e)
+{
+    int previous=ItemHeight;bool automatic=automaticItemHeight_==0||previous==automaticItemHeight_;
+    ComboBox::OnFontChanged(e);automaticItemHeight_=Math::Max(16,Font->Height+2);
+    ItemHeight=automatic?automaticItemHeight_:previous;Invalidate();
+}
+void OdysseyComboBox::OnDropDownStyleChanged(EventArgs^ e)
+{
+    // A Simple combo retains its native embedded list; the drop-down variants own their outer surface.
+    SetStyle(ControlStyles::UserPaint|ControlStyles::AllPaintingInWmPaint|ControlStyles::OptimizedDoubleBuffer,DropDownStyle!=ComboBoxStyle::Simple);
+    ComboBox::OnDropDownStyleChanged(e);Invalidate();
+}
+void OdysseyComboBox::OnDropDown(EventArgs^ e){ComboBox::OnDropDown(e);Invalidate();}
+void OdysseyComboBox::OnDropDownClosed(EventArgs^ e){ComboBox::OnDropDownClosed(e);Invalidate();}
+void OdysseyComboBox::OnGotFocus(EventArgs^ e){ComboBox::OnGotFocus(e);Invalidate();}
+void OdysseyComboBox::OnLostFocus(EventArgs^ e){ComboBox::OnLostFocus(e);Invalidate();}
+void OdysseyComboBox::OnMouseEnter(EventArgs^ e){ComboBox::OnMouseEnter(e);Invalidate();}
+void OdysseyComboBox::OnMouseLeave(EventArgs^ e){ComboBox::OnMouseLeave(e);Invalidate();}
+
+// The public custom numeric control owns this visible child. The original button
+// window remains the input engine, including capture, validation and accelerated
+// repeat. It never paints on screen, so a native paint cannot flash through artwork.
+ref class OdysseySpinButtons sealed : Control
+{
+public:
+    OdysseySpinButtons(NumericUpDown^ owner,Control^ native)
+    {
+        owner_=owner;native_=native;pressed_=-1;active_=-1;TabStop=false;
+        SetStyle(ControlStyles::UserPaint|ControlStyles::AllPaintingInWmPaint|ControlStyles::OptimizedDoubleBuffer|ControlStyles::ResizeRedraw,true);
+        native_->MouseUp+=gcnew MouseEventHandler(this,&OdysseySpinButtons::Released);
+        native_->MouseCaptureChanged+=gcnew EventHandler(this,&OdysseySpinButtons::CaptureChanged);
+        native_->MouseMove+=gcnew MouseEventHandler(this,&OdysseySpinButtons::NativeMoved);
+    }
+    ~OdysseySpinButtons()
+    {
+        if(native_!=nullptr)
+        {
+            native_->MouseUp-=gcnew MouseEventHandler(this,&OdysseySpinButtons::Released);
+            native_->MouseCaptureChanged-=gcnew EventHandler(this,&OdysseySpinButtons::CaptureChanged);
+            native_->MouseMove-=gcnew MouseEventHandler(this,&OdysseySpinButtons::NativeMoved);
+            native_=nullptr;owner_=nullptr;
+        }
+    }
+protected:
+    virtual void OnPaint(PaintEventArgs^ e) override
+    {
+        auto g=e->Graphics;g->FillRectangle(OdysseyDrawing::Brush(owner_->BackColor),ClientRectangle);
+        g->InterpolationMode=Drawing2D::InterpolationMode::HighQualityBicubic;g->PixelOffsetMode=Drawing2D::PixelOffsetMode::HighQuality;
+        auto component=g->Save();
+        try
+        {
+            if(Left<owner_->Width/2){g->TranslateTransform((float)Width,0);g->ScaleTransform(-1,1);}
+            FieldPart(g,OdysseyIconRegistry::GetFieldComponent("NumericUpDown","NumericUpDown"+FieldState(owner_->Enabled,owner_->ContainsFocus)),RectangleF(190,100,48,56),ClientRectangle);
+        }
+        finally{g->Restore(component);}
+        if(pressed_>=0&&owner_->Enabled)
+        {
+            int half=Height/2;
+            FieldPart(g,OdysseyIconRegistry::GetFieldComponent("Buttons",pressed_==0?"NumericUpButton_Selected":"NumericDownButton_Selected"),RectangleF(22,77,212,102),Rectangle(0,pressed_==0?0:half,Width,pressed_==0?half:Height-half));
+        }
+        Control::OnPaint(e);
+    }
+    virtual void OnMouseDown(MouseEventArgs^ e) override
+    {
+        Control::OnMouseDown(e);if(e->Button!=System::Windows::Forms::MouseButtons::Left||!owner_->Enabled)return;
+        active_=e->Y<Height/2?0:1;pressed_=active_;Invalidate();
+        FieldNative::SendMessage(native_->Handle,0x201,IntPtr(1),IntPtr((e->Y<<16)|(e->X&0xffff)));
+    }
+    virtual void OnMouseLeave(EventArgs^ e) override{Control::OnMouseLeave(e);Invalidate();}
+private:
+    NumericUpDown^ owner_;Control^ native_;int pressed_,active_;
+    void Released(Object^,MouseEventArgs^){pressed_=-1;active_=-1;Invalidate();}
+    void CaptureChanged(Object^,EventArgs^){if(native_!=nullptr&&!native_->Capture){pressed_=-1;active_=-1;Invalidate();}}
+    void NativeMoved(Object^,MouseEventArgs^ e)
+    {
+        if(native_==nullptr||!native_->Capture)return;
+        int half=e->Y<Height/2?0:1;
+        int value=ClientRectangle.Contains(e->Location)&&half==active_?active_:-1;
+        if(pressed_!=value){pressed_=value;Invalidate();}
     }
 };
+OdysseyNumericUpDown::OdysseyNumericUpDown()
+{
+    SetStyle(ControlStyles::AllPaintingInWmPaint|ControlStyles::OptimizedDoubleBuffer|ControlStyles::ResizeRedraw,true);
+    for each(Control^ child in Controls)if(child->GetType()->Name=="UpDownButtons"){nativeButtons_=child;break;}
+    if(nativeButtons_!=nullptr)
+    {
+        buttons_=gcnew OdysseySpinButtons(this,nativeButtons_);buttons_->Name="OdysseySpinButtons";
+        buttons_->Bounds=nativeButtons_->Bounds;Controls->Add(buttons_);nativeButtons_->Visible=false;buttons_->BringToFront();
+    }
+    OdysseyFieldArtwork::ApplyColors(this);
+}
+Rectangle OdysseyNumericUpDown::ButtonBounds::get(){return buttons_==nullptr?Rectangle::Empty:buttons_->Bounds;}
+void OdysseyNumericUpDown::OnLayout(LayoutEventArgs^ e)
+{
+    NumericUpDown::OnLayout(e);if(arranging_||buttons_==nullptr||nativeButtons_==nullptr)return;
+    arranging_=true;
+    try{buttons_->Bounds=nativeButtons_->Bounds;nativeButtons_->Visible=false;buttons_->BringToFront();}
+    finally{arranging_=false;}
+}
+void OdysseyNumericUpDown::OnPaint(PaintEventArgs^ e)
+{
+    NumericUpDown::OnPaint(e);
+    auto g=e->Graphics;auto saved=g->Save();
+    try
+    {
+        for each(Control^ child in Controls)if(child->Visible)g->ExcludeClip(child->Bounds);
+        g->FillRectangle(OdysseyDrawing::Brush(BackColor),ClientRectangle);
+        if(!ButtonBounds.IsEmpty&&ButtonBounds.Left<Width/2){g->TranslateTransform((float)Width,0);g->ScaleTransform(-1,1);}
+        OdysseyFieldArtwork::Field(g,ClientRectangle,"NumericUpDown",ButtonBounds.Width,Enabled,ContainsFocus);
+    }
+    finally{g->Restore(saved);}
+    // The base paint event and the component frame share the same back buffer.
+}
+void OdysseyNumericUpDown::OnGotFocus(EventArgs^ e){NumericUpDown::OnGotFocus(e);Invalidate(true);}
+void OdysseyNumericUpDown::OnLostFocus(EventArgs^ e){NumericUpDown::OnLostFocus(e);Invalidate(true);}
+void OdysseyNumericUpDown::OnEnabledChanged(EventArgs^ e){NumericUpDown::OnEnabledChanged(e);Invalidate(true);}
 void OdysseyFieldArtwork::ApplyColors(Control^ control)
 {
-    if(dynamic_cast<ComboBox^>(control)!=nullptr||dynamic_cast<NumericUpDown^>(control)!=nullptr||dynamic_cast<NumericUpDown^>(control->Parent)!=nullptr)
+    if(dynamic_cast<ComboBox^>(control)!=nullptr||dynamic_cast<NumericUpDown^>(control)!=nullptr)
     {
-        Color background=Color::FromArgb(252,252,252),foreground=Color::FromArgb(13,48,78);
-        if(control->BackColor!=background)control->BackColor=background;if(control->ForeColor!=foreground)control->ForeColor=foreground;
-        if(dynamic_cast<NumericUpDown^>(control)!=nullptr)for each(Control^ child in control->Controls){if(child->BackColor!=background)child->BackColor=background;if(child->ForeColor!=foreground)child->ForeColor=foreground;}
+        auto palette=OdysseyThemeManager::Palette;
+        if(control->BackColor!=palette->Panel)control->BackColor=palette->Panel;
+        if(control->ForeColor!=palette->Text)control->ForeColor=palette->Text;
+        if(dynamic_cast<NumericUpDown^>(control)!=nullptr)for each(Control^ child in control->Controls)
+        {
+            if(child->BackColor!=palette->Panel)child->BackColor=palette->Panel;
+            if(child->ForeColor!=palette->Text)child->ForeColor=palette->Text;
+        }
     }
 }
 void OdysseyFieldArtwork::Attach(Control^ control)
 {
+    // Compatibility entry point for theme application. Rendering belongs to the
+    // derived control; discovery never subclasses arbitrary native windows.
     if(control==nullptr||control->IsDisposed)return;
-    bool supported=dynamic_cast<ComboBox^>(control)!=nullptr||dynamic_cast<NumericUpDown^>(control)!=nullptr||
-        (control->GetType()->Name=="UpDownButtons"&&dynamic_cast<NumericUpDown^>(control->Parent)!=nullptr);
-    if(!supported)return;
-    FieldWindow^ existing;if(!FieldWindow::Windows->TryGetValue(control,existing))FieldWindow::Windows->Add(control,gcnew FieldWindow(control));
-    if(dynamic_cast<NumericUpDown^>(control)!=nullptr)for each(Control^ child in control->Controls)Attach(child);
+    if(dynamic_cast<OdysseyComboBox^>(control)!=nullptr||dynamic_cast<OdysseyNumericUpDown^>(control)!=nullptr)ApplyColors(control);
 }
 }}

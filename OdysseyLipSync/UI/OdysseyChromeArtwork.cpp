@@ -1,11 +1,12 @@
 #include "OdysseyChromeArtwork.h"
 #include "OdysseyUI.h"
+#include "OdysseyArtworkRenderer.h"
 using namespace System::Collections::Generic;
 using namespace System::Runtime::CompilerServices;
 namespace OdysseyLipSync { namespace UI {
 static void ChromePart(Graphics^ g,Image^ image,Rectangle source,Rectangle target)
 {
-    if(target.Width>0&&target.Height>0)g->DrawImage(image,target,source,GraphicsUnit::Pixel);
+    if(target.Width>0&&target.Height>0)OdysseyArtworkRenderer::DrawImage(g,image,target,source);
 }
 static void RenderChrome(Graphics^ g,Rectangle bounds,String^ kind,String^ state)
 {
@@ -22,7 +23,6 @@ static void RenderChrome(Graphics^ g,Rectangle bounds,String^ kind,String^ state
     else {folder="Tooltips";source=Rectangle(16,91,224,74);edge=4;}
     auto image=OdysseyIconRegistry::GetChromeComponent(folder,kind+"_"+state);
     bool tip=folder=="Tooltips";
-    if(!tip)g->FillRectangle(OdysseyDrawing::Brush(Color::FromArgb(252,252,252)),bounds);
     Rectangle target=bounds;
     int pointer=kind=="TooltipPlain"||!tip?0:Math::Min(8,bounds.Height/3);
     if(pointer>0){target.Height-=pointer;if(kind=="TooltipPointerTop")target.Y+=pointer;}
@@ -60,7 +60,7 @@ void OdysseyChromeArtwork::Surface(Graphics^ g,Rectangle bounds,String^ kind,Str
     if(bounds.Width<=0||bounds.Height<=0)return;
     long long bytes=(long long)bounds.Width*bounds.Height*4;
     if(bytes>8*1024*1024){auto saved=g->Save();try{g->SetClip(bounds);RenderChrome(g,bounds,kind,state);}finally{g->Restore(saved);}return;}
-    String^ key=kind+"/"+state+"/"+bounds.Width+"x"+bounds.Height;
+    String^ key=OdysseyThemeManager::Preset+"/"+kind+"/"+state+"/"+bounds.Width+"x"+bounds.Height;
     Bitmap^ image;
     if(!ChromeCache::Images->TryGetValue(key,image))
     {
@@ -112,7 +112,7 @@ Color OdysseyChromeArtwork::Foreground(ToolStripItem^ item)
     auto state=State(item);
     bool context=dynamic_cast<ToolStripDropDown^>(item->GetCurrentParent())!=nullptr&&dynamic_cast<ToolStripMenuItem^>(item)!=nullptr;
     if(dynamic_cast<ToolStripLabel^>(item)!=nullptr&&dynamic_cast<ToolStripStatusLabel^>(item)==nullptr)state=item->Enabled?"Enabled":"Disabled";
-    return state=="Disabled"?SystemColors::GrayText:state=="Selected"||(state=="Hovered"&&!context)?Color::FromArgb(252,252,252):Color::FromArgb(13,48,78);
+    return state=="Disabled"?OdysseyThemeManager::Palette->DisabledText:state=="Selected"||(state=="Hovered"&&!context)?OdysseyThemeManager::Palette->BrandWhite:OdysseyThemeManager::Palette->Text;
 }
 ref class TipArtwork sealed
 {
@@ -134,9 +134,9 @@ private:
     void Draw(Object^,DrawToolTipEventArgs^ e)
     {
         bool enabled=e->AssociatedControl==nullptr||e->AssociatedControl->Enabled;
-        e->Graphics->FillRectangle(OdysseyDrawing::Brush(Color::FromArgb(252,252,252)),e->Bounds);
+        e->Graphics->FillRectangle(OdysseyDrawing::Brush(OdysseyThemeManager::Palette->Panel),e->Bounds);
         OdysseyChromeArtwork::Surface(e->Graphics,e->Bounds,"TooltipPlain",enabled?"Enabled":"Disabled");
-        auto bounds=Rectangle::Inflate(e->Bounds,-7,-5);auto font=e->Font;auto color=enabled?Color::FromArgb(252,252,252):Color::FromArgb(13,48,78);
+        auto bounds=Rectangle::Inflate(e->Bounds,-7,-5);auto font=e->Font;auto color=enabled?OdysseyThemeManager::Palette->BrandWhite:OdysseyThemeManager::Palette->DisabledText;
         if(!String::IsNullOrEmpty(tip_->ToolTipTitle))
         {
             auto bold=gcnew Drawing::Font(font,FontStyle::Bold);
@@ -195,9 +195,24 @@ void OdysseyChromeArtwork::Attach(Control^ control)
     auto tag=dynamic_cast<String^>(strip->Tag);
     if(tag!="panel-header"&&tag!="active-panel-header")
     {
-        Color back=Color::FromArgb(252,252,252),fore=Color::FromArgb(13,48,78);
+        Color back=OdysseyThemeManager::Palette->Panel,fore=OdysseyThemeManager::Palette->Text;
         if(strip->BackColor!=back)strip->BackColor=back;if(strip->ForeColor!=fore)strip->ForeColor=fore;
     }
     binding->Tooltips();
 }
+
+OdysseyContextMenu::OdysseyContextMenu()
+{ DoubleBuffered=true;OdysseyChromeArtwork::Attach(this); }
+OdysseyDropDownMenu::OdysseyDropDownMenu()
+{ DoubleBuffered=true;OdysseyChromeArtwork::Attach(this); }
+OdysseyStatusBar::OdysseyStatusBar()
+{ DoubleBuffered=true;OdysseyChromeArtwork::Attach(this); }
+ToolStripDropDown^ OdysseyMenuItem::CreateDefaultDropDown()
+{ auto menu=gcnew OdysseyDropDownMenu();menu->OwnerItem=this;return menu; }
+ToolStripDropDown^ OdysseyToolbarDropDownButton::CreateDefaultDropDown()
+{ auto menu=gcnew OdysseyDropDownMenu();menu->OwnerItem=this;return menu; }
+ToolStripItem^ OdysseyContextMenu::CreateDefaultItem(String^ text,System::Drawing::Image^ image,EventHandler^ click)
+{ return gcnew OdysseyMenuItem(text,image,click); }
+ToolStripItem^ OdysseyDropDownMenu::CreateDefaultItem(String^ text,System::Drawing::Image^ image,EventHandler^ click)
+{ return gcnew OdysseyMenuItem(text,image,click); }
 }}
