@@ -23,9 +23,45 @@ internal static class PreviewInteractionTests
     static void Check(bool value,string message){++assertions;if(!value)throw new Exception(message);}
     static void Pump(int milliseconds){var clock=Stopwatch.StartNew();while(clock.ElapsedMilliseconds<milliseconds){Application.DoEvents();Thread.Sleep(2);}}
     static void Mouse(FacialPreviewControl control,string method,MouseButtons buttons,int x,int y){control.GetType().GetMethod(method,Fields).Invoke(control,new object[]{new MouseEventArgs(buttons,1,x,y,0)});}
+    static Bitmap LiveFrame(FacialPreviewControl face)
+    {
+        face.Invalidate();face.Update();Pump(120);DwmFlush();var image=new Bitmap(face.Width,face.Height);
+        using(var graphics=Graphics.FromImage(image))graphics.CopyFromScreen(face.PointToScreen(Point.Empty),Point.Empty,image.Size);
+        return image;
+    }
+    static int ChangedPixels(Bitmap before,Bitmap after)
+    {
+        int changed=0;for(int y=30;y<before.Height-10;y++)for(int x=10;x<before.Width-10;x++)
+        {var a=before.GetPixel(x,y);var b=after.GetPixel(x,y);if(Math.Abs(a.R-b.R)+Math.Abs(a.G-b.G)+Math.Abs(a.B-b.B)>30)changed++;}
+        return changed;
+    }
+    static void LiveTheme(FacialPreviewControl face,Form form,string directory)
+    {
+        var original=OdysseyThemeManager.CaptureTheme();bool topology=face.ShowTopology,overlays=face.ShowOverlays;Bitmap before=null;
+        try
+        {
+            face.ResetCamera();face.ShowTopology=false;face.ShowOverlays=false;
+            var theme=original.Copy();theme.Name="GPU palette regression";theme.Colors["Viewport"]="#512034";
+            OdysseyThemeManager.ApplyTheme(theme);OdysseyThemeManager.Apply(form);before=LiveFrame(face);
+            Check(face.HardwareRendering,"theme changes retain the Direct3D hardware backend");
+            var background=before.GetPixel(8,before.Height-8);var expected=ColorTranslator.FromHtml("#512034");
+            Check(Math.Abs(background.R-expected.R)+Math.Abs(background.G-expected.G)+Math.Abs(background.B-expected.B)<=4,"live GPU clear color follows custom Viewport role");
+            foreach(var change in new[]{new[]{"MeshSurface","#25C570"},new[]{"MeshTeeth","#F02080"},new[]{"MeshIris","#F02010"},new[]{"MeshPupil","#F0E020"},new[]{"MeshHighlight","#2050F0"}})
+            {
+                theme.Colors[change[0]]=change[1];long frames=face.PresentedFrames;OdysseyThemeManager.ApplyTheme(theme);OdysseyThemeManager.Apply(form);
+                var after=LiveFrame(face);Check(face.HardwareRendering&&face.PresentedFrames>frames,"custom "+change[0]+" presents a new GPU frame");
+                int changed=ChangedPixels(before,after);Check(changed>3,"live GPU material responds to "+change[0]+"; changed pixels="+changed);
+                before.Dispose();before=after;
+            }
+            face.ShowTopology=true;before.Dispose();before=LiveFrame(face);
+            theme.Colors["Wireframe"]="#FF2040";theme.Colors["Geometry"]="#20FF40";OdysseyThemeManager.ApplyTheme(theme);OdysseyThemeManager.Apply(form);
+            using(var after=LiveFrame(face)){Check(ChangedPixels(before,after)>100,"live GPU topology follows wire and feature roles");after.Save(Path.Combine(directory,"preview-live-custom-theme.png"));}
+        }
+        finally{if(before!=null)before.Dispose();face.ShowTopology=topology;face.ShowOverlays=overlays;OdysseyThemeManager.ApplyTheme(original);OdysseyThemeManager.Apply(form);face.Invalidate();Pump(100);}
+    }
     public static int Run(string directory)
     {
-        assertions=0;string preset=OdysseyThemeManager.Preset;var preferences=OdysseyControlSettings.Current;var selected=preferences.Copy();selected.PreviewDnaPath=OdysseyLipSync.Rendering.MetaHumanModel.DefaultPath();OdysseyControlSettings.Apply(selected);
+        assertions=0;var preset=OdysseyThemeManager.CaptureTheme();var preferences=OdysseyControlSettings.Current;var selected=preferences.Copy();selected.PreviewDnaPath=OdysseyLipSync.Rendering.MetaHumanModel.DefaultPath();OdysseyControlSettings.Apply(selected);
         try
         {
             using(var session=new DocumentSession())using(var form=new Form())using(var face=new FacialPreviewControl(session))
@@ -55,6 +91,7 @@ internal static class PreviewInteractionTests
                 face.Invalidate();Pump(100);DwmFlush();using(var image=new Bitmap(face.Width,face.Height)){using(var g=Graphics.FromImage(image))g.CopyFromScreen(face.PointToScreen(Point.Empty),Point.Empty,image.Size);int navy=0,ink=0;for(int y=30;y<image.Height;y+=4)for(int x=0;x<image.Width;x+=4){var p=image.GetPixel(x,y);if(p.B>p.R+20)navy++;if(p.R>60&&p.G>90&&p.B>100)ink++;}Check(navy>10000&&ink>100,"actual WinForms GPU preview is visibly presented");image.Save(Path.Combine(directory,"preview-live-camera.png"));}
                 frames=face.PresentedFrames;form.WindowState=FormWindowState.Normal;face.Invalidate();Pump(150);
                 Check(face.HardwareRendering&&face.PresentedFrames>frames,"restoring maximized preview resizes its GPU buffers and continues presenting");
+                LiveTheme(face,form,directory);
                 form.Hide();
             }
             using(var session=new DocumentSession())using(var form=new Form())using(var workflow=new ProductionWorkflowControl(session))
@@ -73,7 +110,7 @@ internal static class PreviewInteractionTests
                 using(var output=new OdysseyOutputView()){output.Size=new Size(700,250);form.Controls.Add(output);output.BringToFront();output.Write("Success","Success marker");output.Write("Warning","Warning marker");output.Write("Error","Error marker");Pump(50);var text=(RichTextBox)Field(output,"text_");foreach(var pair in new[]{new object[]{"Success",Color.FromArgb(8,122,88)},new object[]{"Warning",Color.FromArgb(183,121,31)},new object[]{"Error",Color.FromArgb(192,57,57)}}){int index=text.Text.IndexOf("["+(string)pair[0]+"]",StringComparison.Ordinal);Check(index>=0,"output retains severity label");text.Select(index,3);Check(text.SelectionColor==(Color)pair[1],"output severity uses exact design color");}}
             }
         }
-        finally{OdysseyThemeManager.SetPreset(preset);OdysseyControlSettings.Apply(preferences);}
+        finally{OdysseyThemeManager.ApplyTheme(preset);OdysseyControlSettings.Apply(preferences);}
         Console.WriteLine("PASS: "+assertions+" preview, AutoKey, toolbar and severity assertions");return assertions;
     }
 }

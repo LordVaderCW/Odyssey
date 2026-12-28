@@ -40,6 +40,8 @@ namespace OdysseyLipSync { namespace Controls {
         Control^ trackTreeHost_;
         Control^ trackSpacer_;
         void TrackLayout(Object^ sender,LayoutEventArgs^ e);
+        void ControlMetricsChanged(Object^ sender,EventArgs^ e);
+        int TrackHeight();
         ToolStripButton^ timeSnap_;
         void TrackSelected(Object^ sender,TreeViewEventArgs^ e);
         void TrackChecked(Object^ sender,TreeViewEventArgs^ e);

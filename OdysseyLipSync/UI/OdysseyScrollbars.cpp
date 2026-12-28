@@ -383,7 +383,7 @@ OdysseyScrollBar::OdysseyScrollBar(bool vertical)
 {
     vertical_=vertical;minimum_=0;maximum_=100;small_=1;large_=10;value_=0;
     SetStyle(ControlStyles::UserPaint|ControlStyles::UserMouse|ControlStyles::AllPaintingInWmPaint|ControlStyles::OptimizedDoubleBuffer|ControlStyles::ResizeRedraw|ControlStyles::Selectable,true);
-    DoubleBuffered=true;TabStop=true;Size=vertical?Drawing::Size(SystemInformation::VerticalScrollBarWidth,160):Drawing::Size(160,SystemInformation::HorizontalScrollBarHeight);
+    DoubleBuffered=true;TabStop=true;int thickness=OdysseyThemeManager::Scale(this,OdysseyControlSettings::Current->ScrollBarWidth);Size=vertical?Drawing::Size(thickness,160):Drawing::Size(160,thickness);
     AccessibleRole=System::Windows::Forms::AccessibleRole::ScrollBar;
     behavior_=gcnew OdysseyScrollbarBehavior(this,gcnew Action<ScrollEventType,int>(this,&OdysseyScrollBar::ScrollTo));
 }
@@ -512,19 +512,59 @@ static ScrollBar^ GridModel(DataGridView^ grid,bool vertical)
     if(property==nullptr)throw gcnew InvalidOperationException("The Windows Forms grid scrollbar model is unavailable.");
     return safe_cast<ScrollBar^>(property->GetValue(grid,nullptr));
 }
+static void HostedScrollbarMetrics(Control^ content,DataGridView^ grid,bool% hasV,bool% hasH,int% nativeWidth,int% nativeHeight)
+{
+    hasV=false;hasH=false;if(!content->IsHandleCreated)return;
+    int style=ScrollNative::GetWindowLong(content->Handle,-16);
+    for(int axis=0;axis<2;++axis)
+    {
+        bool vertical=axis==1,present=false;int extent=0;
+        if(grid!=nullptr)
+        {
+            auto model=GridModel(grid,vertical);
+            // Visible inherits the parent's visibility, whereas this model must
+            // remain accurate while an inactive tab or startup form is hidden.
+            present=model->IsHandleCreated&&(ScrollNative::GetWindowLong(model->Handle,-16)&0x10000000)!=0;
+            if(present)extent=vertical?model->Width:model->Height;
+        }
+        else
+        {
+            present=(style&(vertical?0x00200000:0x00100000))!=0;
+            ScrollGeometry geometry;geometry.Size=60;
+            if(present&&ScrollNative::GetScrollBarInfo(content->Handle,vertical?-5:-6,geometry))
+                extent=vertical?geometry.Bounds.Right-geometry.Bounds.Left:geometry.Bounds.Bottom-geometry.Bounds.Top;
+        }
+        if(vertical){hasV=present;if(extent>0)nativeWidth=extent;}
+        else {hasH=present;if(extent>0)nativeHeight=extent;}
+    }
+}
 void OdysseyScrollHost::SyncFromContent()
 {
     scheduled_=false;if(arranging_||IsDisposed||content_==nullptr||content_->IsDisposed||viewport_==nullptr||content_->Parent!=viewport_||ClientSize.Width<=0||ClientSize.Height<=0)return;
     arranging_=true;
     try
     {
-        if(content_->Size!=ClientSize)content_->Size=ClientSize;
-        if(!content_->IsHandleCreated)content_->CreateControl();if(!content_->IsHandleCreated)return;
+        int thickness=OdysseyThemeManager::Scale(this,OdysseyControlSettings::Current->ScrollBarWidth);
+        auto grid=dynamic_cast<DataGridView^>(content_);
+        bool nativeV=false,nativeH=false;
+        int nativeWidth=SystemInformation::VerticalScrollBarWidth,nativeHeight=SystemInformation::HorizontalScrollBarHeight;
+        HostedScrollbarMetrics(content_,grid,nativeV,nativeH,nativeWidth,nativeHeight);
+        // Resizing one axis can reveal the other scrollbar. Resolve that change
+        // here because SizeChanged notifications are suppressed during layout.
+        for(int pass=0;pass<4;++pass)
+        {
+            bool beforeV=nativeV,beforeH=nativeH;int beforeWidth=nativeWidth,beforeHeight=nativeHeight;
+            auto contentSize=Drawing::Size(Math::Max(1,ClientSize.Width-(nativeV?thickness-nativeWidth:0)),Math::Max(1,ClientSize.Height-(nativeH?thickness-nativeHeight:0)));
+            if(content_->Size!=contentSize)content_->Size=contentSize;
+            if(!content_->IsHandleCreated)content_->CreateControl();if(!content_->IsHandleCreated)return;
+            HostedScrollbarMetrics(content_,grid,nativeV,nativeH,nativeWidth,nativeHeight);
+            if(nativeV==beforeV&&nativeH==beforeH&&nativeWidth==beforeWidth&&nativeHeight==beforeHeight)break;
+        }
         ScrollRect window;ScrollNative::GetWindowRect(content_->Handle,window);
-        auto client=content_->PointToScreen(Point::Empty);Point origin(client.X-window.Left,client.Y-window.Top);
-        Rectangle view(origin,content_->ClientSize);auto grid=dynamic_cast<DataGridView^>(content_);
+        auto client=content_->RectangleToScreen(content_->ClientRectangle).Location;Point origin(client.X-window.Left,client.Y-window.Top);
+        Rectangle view(origin,content_->ClientSize);
         Color background=content_->BackColor.A==255?content_->BackColor:ScrollBackground(Parent==nullptr?(Control^)this:Parent);
-        bool hasH=false,hasV=false;
+        bool hasH=false,hasV=false,leftBar=false;
         for(int axis=0;axis<2;++axis)
         {
             bool vertical=axis==1;OdysseyScrollBar^ bar=vertical?(OdysseyScrollBar^)vertical_:(OdysseyScrollBar^)horizontal_;
@@ -546,11 +586,20 @@ void OdysseyScrollHost::SyncFromContent()
                 else if(vertical)bounds=Rectangle(view.Right,view.Top,SystemInformation::VerticalScrollBarWidth,view.Height);
                 else bounds=Rectangle(view.Left,view.Bottom,view.Width,SystemInformation::HorizontalScrollBarHeight);
             }
+            if(vertical){if(present)leftBar=bounds.Left<view.Left;bounds.Width=thickness;}else bounds.Height=thickness;
             bar->Bounds=bounds;bar->Enabled=content_->Enabled;bar->BackColor=background;bar->SmallChange=small;bar->SetRange(minimum,maximum,page,value);
             bar->Visible=present&&bounds.Width>0&&bounds.Height>0;
             if(vertical)hasV=present;else hasH=present;
         }
-        viewport_->Bounds=view;content_->Location=Point(-view.Left,-view.Top);
+        Point contentOffset(-view.Left,-view.Top);
+        if(hasV&&leftBar)
+        {
+            int offset=thickness-nativeWidth;view.X+=offset;
+            if(hasH)horizontal_->Left+=offset;
+        }
+        // Keep the native crop offset separate from the destination: a wider
+        // left-side custom bar moves the viewport, not the first content pixel.
+        viewport_->Bounds=view;content_->Location=contentOffset;
         if(BackColor!=background)BackColor=background;if(viewport_->BackColor!=background)viewport_->BackColor=background;
         edge_=Math::Max(0,Math::Min(origin.X,origin.Y));
         int x=horizontal_->Value,y=vertical_->Value;

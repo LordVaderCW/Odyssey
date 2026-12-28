@@ -173,6 +173,7 @@
     <ClInclude Include="Forms\AnimationGenerationForm.h" />
     <ClInclude Include="Forms\NewProjectForm.h" />
     <ClInclude Include="UI\OdysseyUI.h" />
+    <ClInclude Include="UI\OdysseyThemes.h" />
     <ClInclude Include="UI\OdysseyScrollbars.h" />
     <ClInclude Include="UI\OdysseyFields.h" />
     <ClInclude Include="UI\OdysseyStandard.h" />
@@ -223,6 +224,8 @@
     <ClCompile Include="Forms\AnimationGenerationForm.cpp" />
     <ClCompile Include="Forms\NewProjectForm.cpp" />
     <ClCompile Include="UI\OdysseyUI.cpp" />
+    <ClCompile Include="UI\OdysseyThemes.cpp" />
+    <ClCompile Include="UI\OdysseyControlMetrics.cpp" />
     <ClCompile Include="UI\OdysseyScrollbars.cpp" />
     <ClCompile Include="UI\OdysseyFields.cpp" />
     <ClCompile Include="UI\OdysseyStandard.cpp" />

@@ -586,7 +586,18 @@ namespace OdysseyLipSync { namespace Controls {
         if(Width<900 || Height<400 || matches_->Width<260) throw gcnew InvalidOperationException("Production layout is clipped.");
         int originalTab=tabs_->SelectedIndex;
         tabs_->SelectedIndex=1;PerformLayout();
-        if(tabs_->TabPages[1]->Padding.Left<4||tabs_->TabPages[1]->Padding.Top<6)throw gcnew InvalidOperationException("Matched lines must retain the inset below their tabs.");
+        auto matchedPage=tabs_->TabPages[1];
+        int contentInset=OdysseyThemeManager::Scale(tabs_,OdysseyControlSettings::Current->ContentInset);
+        Control^ matchedHost=matches_;
+        while(matchedHost!=nullptr&&matchedHost->Parent!=matchedPage)matchedHost=matchedHost->Parent;
+        String^ matchedGeometry=String::Format("DPI={0}; configured inset={1}; padding={2}; tab body={3}; page={4}; grid host={5}",tabs_->DeviceDpi,contentInset,matchedPage->Padding,tabs_->DisplayRectangle,matchedPage->Bounds,matchedHost==nullptr?Rectangle::Empty:matchedHost->Bounds);
+        // Preset/collapsed layouts can leave an empty tab body. Padding still
+        // applies, but there is no drawable interior to contain the grid yet.
+        bool drawableBody=matchedPage->ClientSize.Width>2*contentInset&&matchedPage->ClientSize.Height>2*contentInset;
+        bool outsideInset=matchedHost!=nullptr&&drawableBody&&(matchedHost->Left!=contentInset||matchedHost->Top!=contentInset||matchedHost->Right>matchedPage->ClientSize.Width-contentInset||matchedHost->Bottom>matchedPage->ClientSize.Height-contentInset);
+        if(matchedPage->Padding!=System::Windows::Forms::Padding(contentInset)||matchedPage->Bounds!=tabs_->DisplayRectangle||matchedHost==nullptr||outsideInset)
+            throw gcnew InvalidOperationException("Matched lines must occupy the configured inset below their tabs. "+matchedGeometry);
+        File::WriteAllText(Path::Combine(directory,"matched-lines-layout.txt"),matchedGeometry);
         if(tabs_->TabPages->Count!=4||tabs_->TabPages[2]->Text!="LipSync Director Cues"||tabs_->TabPages[3]->Text!="Timing Tuning")throw gcnew InvalidOperationException("Unexpected document tab order.");
         auto matchedImage=gcnew Bitmap(Width,Height);try{DrawToBitmap(matchedImage,Rectangle(0,0,Width,Height));matchedImage->Save(Path::Combine(directory,"matched-lines-padding.png"));}finally{delete matchedImage;}
 
@@ -745,7 +756,7 @@ namespace OdysseyLipSync { namespace Controls {
     void ProductionWorkflowControl::SessionChanged(Object^,EventArgs^){if(!generationWorker_->IsBusy&&generationPending_==nullptr)BuildInspector();}
 
     void ProductionWorkflowControl::RefreshTransport(bool busy,String^ operation){
-        if(autoKeyButton_!=nullptr){autoKeyButton_->Enabled=!busy&&!HasBackgroundWork&&session_->Animation!=nullptr;autoKeyButton_->BackColor=session_->AutoKey?Color::FromArgb(192,57,57):Color::FromArgb(8,122,88);autoKeyButton_->ForeColor=Color::FromArgb(252,252,252);OdysseyThemeManager::SetAutoKeyCaption(FindForm(),session_->AutoKey);}
+        if(autoKeyButton_!=nullptr){autoKeyButton_->Enabled=!busy&&!HasBackgroundWork&&session_->Animation!=nullptr;autoKeyButton_->BackColor=session_->AutoKey?OdysseyThemeManager::Palette->AutoKeyOn:OdysseyThemeManager::Palette->AutoKeyOff;autoKeyButton_->ForeColor=OdysseyThemeManager::Palette->BrandWhite;OdysseyThemeManager::SetAutoKeyCaption(FindForm(),session_->AutoKey);}
         if(directionsButton_!=nullptr){directionsButton_->Enabled=!busy&&!HasBackgroundWork&&session_->Animation!=nullptr;directionsButton_->ForeColor=session_->UseDetectedDirections?OdysseyThemeManager::Palette->ActiveText:OdysseyThemeManager::Palette->Icon;directionsButton_->Text=session_->UseDetectedDirections?"Directions: On":"Directions: Off";directionsButton_->BackColor=session_->UseDetectedDirections?OdysseyThemeManager::Palette->Accent:OdysseyThemeManager::Palette->Secondary;}
         if(cancelButton_!=nullptr){cancelButton_->Enabled=busy||HasBackgroundWork;String^ text="Cancel ("+(busy?operation:OperationName)+")";if(tips_->GetToolTip(cancelButton_)!=text)tips_->SetToolTip(cancelButton_,text);}
         auto buttons=gcnew array<Button^>{subtitleButton_,followButton_,loopButton_};auto states=gcnew array<bool>{session_->ShowSubtitles,followDialogue_->Checked,session_->LoopPlayback};auto names=gcnew array<String^>{"subtitles","follow","loop"};

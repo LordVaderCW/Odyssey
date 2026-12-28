@@ -60,7 +60,7 @@ void OdysseyChromeArtwork::Surface(Graphics^ g,Rectangle bounds,String^ kind,Str
     if(bounds.Width<=0||bounds.Height<=0)return;
     long long bytes=(long long)bounds.Width*bounds.Height*4;
     if(bytes>8*1024*1024){auto saved=g->Save();try{g->SetClip(bounds);RenderChrome(g,bounds,kind,state);}finally{g->Restore(saved);}return;}
-    String^ key=OdysseyThemeManager::Preset+"/"+kind+"/"+state+"/"+bounds.Width+"x"+bounds.Height;
+    String^ key=OdysseyThemeManager::Revision+"/"+kind+"/"+state+"/"+bounds.Width+"x"+bounds.Height;
     Bitmap^ image;
     if(!ChromeCache::Images->TryGetValue(key,image))
     {

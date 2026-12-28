@@ -114,7 +114,7 @@ void OdysseyNavigationArtwork::Symbol(Graphics^ g,Rectangle bounds,String^ kind,
 }
 Color OdysseyNavigationArtwork::Foreground(String^ state)
 {
-    return state=="Disabled"?OdysseyThemeManager::Palette->DisabledText:state=="Selected"||state=="Hovered"?Color::FromArgb(252,252,252):OdysseyThemeManager::Palette->Text;
+    return state=="Disabled"?OdysseyThemeManager::Palette->DisabledText:state=="Selected"||state=="Hovered"?OdysseyThemeManager::Palette->BrandWhite:OdysseyThemeManager::Palette->Text;
 }
 void OdysseyNavigationArtwork::Header(Graphics^ g,Rectangle bounds,String^ text,Drawing::Font^ font,String^ state,SortOrder sort,HorizontalAlignment alignment)
 {
@@ -206,7 +206,7 @@ void OdysseyNavigationArtwork::ApplyColors(Control^ control)
     if(grid!=nullptr)
     {
         grid->EnableHeadersVisualStyles=false;grid->BackgroundColor=palette->Panel;grid->DefaultCellStyle->BackColor=palette->Panel;grid->AlternatingRowsDefaultCellStyle->BackColor=palette->Panel;
-        grid->DefaultCellStyle->ForeColor=grid->Enabled?palette->Text:palette->DisabledText;grid->DefaultCellStyle->SelectionBackColor=palette->Navy;grid->DefaultCellStyle->SelectionForeColor=grid->Enabled?Color::FromArgb(252,252,252):palette->DisabledText;
+        grid->DefaultCellStyle->ForeColor=grid->Enabled?palette->Text:palette->DisabledText;grid->DefaultCellStyle->SelectionBackColor=palette->Navy;grid->DefaultCellStyle->SelectionForeColor=grid->Enabled?OdysseyThemeManager::Palette->BrandWhite:palette->DisabledText;
     }
 }
 OdysseyGridView::OdysseyGridView()
@@ -266,7 +266,7 @@ void OdysseyListView::OnDrawSubItem(DrawListViewSubItemEventArgs^ e)
                 if(index>=0&&index<SmallImageList->Images->Count){int size=SmallImageList->ImageSize.Width;e->Graphics->DrawImage(SmallImageList->Images[index],text.X,text.Y+(text.Height-SmallImageList->ImageSize.Height)/2);text.X+=size+4;text.Width-=size+4;}
             }
         }
-        Color foreground=state=="Disabled"?OdysseyThemeManager::Palette->DisabledText:state=="Selected"?Color::FromArgb(252,252,252):e->SubItem->ForeColor;
+        Color foreground=state=="Disabled"?OdysseyThemeManager::Palette->DisabledText:state=="Selected"?OdysseyThemeManager::Palette->BrandWhite:e->SubItem->ForeColor;
         TextRenderer::DrawText(e->Graphics,e->SubItem->Text,e->SubItem->Font,text,foreground,TextFormatFlags::VerticalCenter|TextFormatFlags::EndEllipsis|TextFormatFlags::NoPrefix|
             (e->Header->TextAlign==HorizontalAlignment::Right?TextFormatFlags::Right:e->Header->TextAlign==HorizontalAlignment::Center?TextFormatFlags::HorizontalCenter:TextFormatFlags::Left));
     }

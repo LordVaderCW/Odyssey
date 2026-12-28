@@ -75,6 +75,7 @@ ref class FieldNative abstract sealed
 {
 public:
     [DllImport("user32.dll")] static bool ShowWindow(IntPtr window,int command);
+    [DllImport("user32.dll")] static bool SetWindowPos(IntPtr window,IntPtr after,int x,int y,int width,int height,unsigned int flags);
     [DllImport("user32.dll")] static bool GetComboBoxInfo(IntPtr window,ComboGeometry% info);
     [DllImport("user32.dll",EntryPoint="SendMessageW")] static IntPtr SendMessage(IntPtr window,int message,IntPtr parameter,IntPtr data);
     [DllImport("gdi32.dll")] static int SaveDC(IntPtr dc);
@@ -372,6 +373,7 @@ private:
 };
 OdysseyNumericUpDown::OdysseyNumericUpDown()
 {
+    AutoSize=false;SetStyle(ControlStyles::FixedHeight,false);
     SetStyle(ControlStyles::AllPaintingInWmPaint|ControlStyles::OptimizedDoubleBuffer|ControlStyles::ResizeRedraw,true);
     for each(Control^ child in Controls)if(child->GetType()->Name=="UpDownButtons"){nativeButtons_=child;break;}
     if(nativeButtons_!=nullptr)
@@ -382,11 +384,46 @@ OdysseyNumericUpDown::OdysseyNumericUpDown()
     OdysseyFieldArtwork::ApplyColors(this);
 }
 Rectangle OdysseyNumericUpDown::ButtonBounds::get(){return buttons_==nullptr?Rectangle::Empty:buttons_->Bounds;}
+void OdysseyNumericUpDown::SetBoundsCore(int x,int y,int width,int height,BoundsSpecified specified)
+{
+    if(sizing_)return;
+    if(requestedHeight_<=0||(specified&BoundsSpecified::Height)==BoundsSpecified::Height)requestedHeight_=height;
+    requestedHeight_=Math::Max(MinimumSize.Height,requestedHeight_);
+    if(MaximumSize.Height>0)requestedHeight_=Math::Min(requestedHeight_,MaximumSize.Height);
+    sizing_=true;
+    try{
+        Control::SetBoundsCore(x,y,width,height,specified);
+        // UpDownBase's internal ApplyBoundsConstraints forces its preferred
+        // height even with AutoSize off. The owned HWND supplies the custom
+        // outer extent; WM_WINDOWPOSCHANGED synchronizes managed bounds.
+        if(IsHandleCreated&&Height!=requestedHeight_)FieldNative::SetWindowPos(Handle,IntPtr::Zero,0,0,Width,requestedHeight_,0x16);
+    }finally{sizing_=false;}
+}
+void OdysseyNumericUpDown::OnHandleCreated(EventArgs^ e)
+{int height=requestedHeight_;NumericUpDown::OnHandleCreated(e);if(height>0)SetBoundsCore(Left,Top,Width,height,BoundsSpecified::Height);}
+void OdysseyNumericUpDown::OnFontChanged(EventArgs^ e)
+{
+    // UpDownBase updates the native edit font but also resets its outer height
+    // to PreferredHeight. Keep the caller's extent; later explicit DPI bounds
+    // still update requestedHeight_ through SetBoundsCore.
+    int height=requestedHeight_;NumericUpDown::OnFontChanged(e);
+    if(height>0)SetBoundsCore(Left,Top,Width,height,BoundsSpecified::Height);
+    PerformLayout();
+}
+void OdysseyNumericUpDown::OnTextBoxResize(Object^,EventArgs^){if(!arranging_&&!sizing_)PerformLayout();}
 void OdysseyNumericUpDown::OnLayout(LayoutEventArgs^ e)
 {
     NumericUpDown::OnLayout(e);if(arranging_||buttons_==nullptr||nativeButtons_==nullptr)return;
     arranging_=true;
-    try{buttons_->Bounds=nativeButtons_->Bounds;nativeButtons_->Visible=false;buttons_->BringToFront();}
+    try{
+        int inset=BorderStyle==System::Windows::Forms::BorderStyle::None?0:OdysseyThemeManager::Scale(this,2);
+        int spin=Math::Min(Math::Max(0,ClientSize.Width-inset*2),OdysseyThemeManager::Scale(this,18));
+        bool left=(UpDownAlign==LeftRightAlignment::Left)^(RightToLeft==System::Windows::Forms::RightToLeft::Yes);
+        nativeButtons_->Bounds=Rectangle(left?inset:ClientSize.Width-inset-spin,inset,spin,Math::Max(0,ClientSize.Height-inset*2));
+        for each(Control^ child in Controls)if(dynamic_cast<TextBox^>(child)!=nullptr)
+            child->Bounds=Rectangle(left?inset+spin:inset,Math::Max(inset,(ClientSize.Height-child->Height)/2),Math::Max(0,ClientSize.Width-inset*2-spin),child->Height);
+        buttons_->Bounds=nativeButtons_->Bounds;nativeButtons_->Visible=false;buttons_->BringToFront();
+    }
     finally{arranging_=false;}
 }
 void OdysseyNumericUpDown::OnPaint(PaintEventArgs^ e)

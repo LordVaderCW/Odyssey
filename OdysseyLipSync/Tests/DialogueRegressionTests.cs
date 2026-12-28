@@ -25,10 +25,41 @@ internal static class DialogueRegressionTests
     private static void Check(bool condition, string name) { ++assertions; if (!condition) throw new Exception(name); }
     private static void Near(double actual, double expected, double tolerance, string name) { Check(Math.Abs(actual-expected) <= tolerance, name + ": " + actual); }
     private static void Reject(Action action, string name) { bool rejected = false; try { action(); } catch (Exception ex) { if (ex is FormatException || ex is ArgumentException || ex is NotSupportedException || ex is InvalidOperationException || ex is EndOfStreamException) rejected = true; else throw; } Check(rejected, name); }
+    private static int ControlSettingsSubscribers()
+    {
+        int count=0;
+        foreach(var field in typeof(UI.OdysseyControlSettings).GetFields(System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic))
+        {
+            var handler=field.GetValue(null) as Delegate;
+            if(handler!=null)count+=handler.GetInvocationList().Length;
+        }
+        return count;
+    }
+    private static void Stage(string directory, string name, Action test)
+    {
+        var clock=System.Diagnostics.Stopwatch.StartNew();
+        using(var process=System.Diagnostics.Process.GetCurrentProcess())
+        {
+            var cpu=process.TotalProcessorTime;
+            string path=Path.Combine(directory,"regression-progress.log");
+            File.AppendAllText(path,DateTime.UtcNow.ToString("O")+" START "+name+" forms="+WF.Application.OpenForms.Count+" subscribers="+ControlSettingsSubscribers()+Environment.NewLine);
+            try { test(); }
+            finally
+            {
+                process.Refresh();
+                File.AppendAllText(path,DateTime.UtcNow.ToString("O")+" END "+name+" elapsed="+clock.Elapsed.TotalSeconds.ToString("F2",System.Globalization.CultureInfo.InvariantCulture)+" cpu="+(process.TotalProcessorTime-cpu).TotalSeconds.ToString("F2",System.Globalization.CultureInfo.InvariantCulture)+" forms="+WF.Application.OpenForms.Count+" privateMB="+(process.PrivateMemorySize64/1048576)+" subscribers="+ControlSettingsSubscribers()+Environment.NewLine);
+            }
+        }
+    }
     public static int Main(string[] args)
     {
         try
         {
+            if(args.Length>1&&args[1]=="--docking-interaction"){assertions+=DockingInteractionTests.Run(args[0]);Console.WriteLine("PASS: "+assertions+" docking interaction assertions");return 0;}
+            if(args.Length>1&&args[1]=="--desktop-framework"){DesktopFramework(args[0]);Console.WriteLine("PASS: "+assertions+" desktop framework assertions");return 0;}
+            if(args.Length>1&&args[1]=="--scrollbar-metrics"){assertions+=ScrollbarMetricsTests.Run(args[0]);Console.WriteLine("PASS: "+assertions+" scrollbar geometry assertions");return 0;}
+            if(args.Length>1&&args[1]=="--settings-appearance"){assertions+=SettingsAppearanceTests.Run(args[0]);Console.WriteLine("PASS: "+assertions+" settings appearance assertions");return 0;}
+            if(args.Length>1&&args[1]=="--appearance"){assertions+=ThemePersistenceTests.Run(args[0]);assertions+=SettingsAppearanceTests.Run(args[0]);assertions+=DockingInteractionTests.Run(args[0]);assertions+=ScrollbarMetricsTests.Run(args[0]);Console.WriteLine("PASS: "+assertions+" appearance and docking assertions");return 0;}
             if(args.Length>1&&args[1]=="--artwork-renderer"){assertions+=ArtworkRendererTests.Run(args[0]);Console.WriteLine("PASS: "+assertions+" artwork renderer assertions");return 0;}
             if(args.Length>1&&args[1]=="--custom-input"){assertions+=CustomControlInputTests.Run(args[0]);Console.WriteLine("PASS: "+assertions+" custom component input assertions");return 0;}
             if(args.Length>1&&args[1]=="--preview-interaction"){assertions+=PreviewInteractionTests.Run(args[0]);Console.WriteLine("PASS: "+assertions+" live preview interaction assertions");return 0;}
@@ -44,7 +75,7 @@ internal static class DialogueRegressionTests
             if(args.Length>1&&args[1]=="--dialogue"){ScreenplayEdits();DetectedDirectionsTab(args[0]);GuidedWorkspace(args[0]);Console.WriteLine("PASS: "+assertions+" dialogue system assertions");return 0;}
             if(args.Length>1&&args[1]=="--metahuman"){MetaHumanPreview(args[0]);Console.WriteLine("PASS: "+assertions+" local MetaHuman assertions");return 0;}
             if(args.Length>1&&args[1]=="--explorer"){SidebarExplorer(args[0]);Console.WriteLine("PASS: "+assertions+" explorer assertions");return 0;}
-            if(args.Length>1&&args[1]=="--controls"){Preview3D(args[0]);ControlCustomisations(args[0]);GuidedWorkspace(args[0]);Console.WriteLine("PASS: "+assertions+" control settings and workspace assertions");return 0;}
+            if(args.Length>1&&args[1]=="--controls"){Stage(args[0],"Preview3D",delegate { Preview3D(args[0]); });Stage(args[0],"ControlCustomisations",delegate { ControlCustomisations(args[0]); });Stage(args[0],"GuidedWorkspace",delegate { GuidedWorkspace(args[0]); });Console.WriteLine("PASS: "+assertions+" control settings and workspace assertions");return 0;}
             if(args.Length>1&&args[1]=="--theme"){ThemePresentation(args[0]);Console.WriteLine("PASS: "+assertions+" theme assertions");return 0;}
             if(args.Length>1&&args[1]=="--animation-layout"){AnimationCompositeLayout(args[0]);DopeTrackAlignment();Console.WriteLine("PASS: "+assertions+" animation composite assertions");return 0;}
             if(args.Length>1&&args[1]=="--physical-tabs"){PhysicalAnimationTabs();Console.WriteLine("PASS: "+assertions+" physical Animation tab assertions");return 0;}
@@ -55,12 +86,90 @@ internal static class DialogueRegressionTests
             if(args.Length>1&&args[1]=="--relocation"){BuildOutputPaths(args[0]);Console.WriteLine("PASS: "+assertions+" relocation assertions");return 0;}
             if(args.Length>1&&args[1]=="--authoring"){AutoKeyAndDirections(args[0]);Console.WriteLine("PASS: "+assertions+" authoring assertions");return 0;}
             if(args.Length>1&&args[1]=="--directiontiming"){DirectionTiming(args[0]);BasicDirectionAnimation();NamedDirectionControls();Console.WriteLine("PASS: "+assertions+" direction timing assertions");return 0;}
-            assertions+=ArtworkRendererTests.Run(args[0]);assertions+=CustomControlInputTests.Run(args[0]);assertions+=PreviewInteractionTests.Run(args[0]);CustomComponentOwnership(args[0]);ScreenplayEdits();WindowMoveUpdates();NewProjectCreation(args[0]);SpeechEnvelopeControls(args[0]);LinkedExpressionControls();AllPairedExpressionControls();CenteredExpressionControls(args[0]);ImmediateDragFeedback(args[0]);SliderArtworkPresentation(args[0]);SelectionArtworkPresentation(args[0]);ScrollbarArtworkPresentation(args[0]);FieldArtworkPresentation(args[0]);StandardArtworkPresentation(args[0]);NavigationArtworkPresentation(args[0]);LayoutArtworkPresentation(args[0]);ChromeArtworkPresentation(args[0]);LiveSliderTransport();BuildOutputPaths(args[0]);StatusBarUpdates();PluginInstallation(args[0]);
-            BackgroundProjectLoading(args[0]);GenerationSettingsResponsiveness(args[0]);FacialSetupLayers(args[0]);FeedbackRecording(args[0]);DesktopFramework(args[0]); GenerationCurveSettings(args[0]); CompactCurveHistory(args[0]); SourceCurveEditing(args[0]); PreviewEditorDiscovery(args[0]); FrameRateDefaults(); SpeechPreparation(); MouthArticulation(); ReadableScreenplay(); LegacyLipAndUnrealCsv(args[0], args[1]); Audio(); Script(); Phonetics(); Animation(); RigsAndExpressions(); Serialization(args[0]);
-            AcousticAlignmentAndWorkflow(args[0]); CharacterSelection(args[0]); RecordingRemoval(args[0]); WriterDirections(); DirectionTiming(args[0]); BasicDirectionAnimation(); NamedDirectionControls(); WordImport(args[0]); Mp3Import(args[0], args[1]); WordMatching(); WordTimedEstimates(); UpperFace(); ExternalProvider(args[0], args[1]);
-            MetaHumanPreview(args[0]);Preview3D(args[0]);ThemePresentation(args[0]);AnimationCompositeLayout(args[0]);DopeTrackAlignment();AnimationPlotPresentation(args[0]);LiveCurveDragPreview();StartupPresentation(args[0]);ControlCustomisations(args[0]);GuidedWorkspace(args[0]);SidebarExplorer(args[0]);DetectedDirectionsTab(args[0]);
-            DirectionReaderFormatting(args[0]);
-            AutoKeyAndDirections(args[0]);
+            File.WriteAllText(Path.Combine(args[0],"regression-progress.log"),String.Empty);
+            // Keep desktop-input checks together at the start of the idle window.
+            string suite=Environment.GetEnvironmentVariable("ODYSSEY_REGRESSION_SUITE")??"All";
+            if(suite!="All"&&suite!="Automated"&&suite!="Desktop")throw new ArgumentException("Unknown regression suite: "+suite);
+            if(suite!="Automated")
+            {
+                Stage(args[0],"DockingInteractionTests",delegate { assertions+=DockingInteractionTests.Run(args[0]); });
+                Stage(args[0],"CustomControlInputTests",delegate { assertions+=CustomControlInputTests.Run(args[0]); });
+            }
+            if(suite=="Desktop"){Console.WriteLine("PASS: "+assertions+" desktop input assertions (automated suite not run)");return 0;}
+            if(suite=="Automated")Console.WriteLine("Automated suite: desktop input checks must be verified separately.");
+            Stage(args[0],"ThemePersistenceTests",delegate { assertions+=ThemePersistenceTests.Run(args[0]); });
+            Stage(args[0],"SettingsAppearanceTests",delegate { assertions+=SettingsAppearanceTests.Run(args[0]); });
+            Stage(args[0],"ScrollbarMetricsTests",delegate { assertions+=ScrollbarMetricsTests.Run(args[0]); });
+            Stage(args[0],"ArtworkRendererTests",delegate { assertions+=ArtworkRendererTests.Run(args[0]); });
+            Stage(args[0],"PreviewInteractionTests",delegate { assertions+=PreviewInteractionTests.Run(args[0]); });
+            Stage(args[0],"CustomComponentOwnership",delegate { CustomComponentOwnership(args[0]); });
+            Stage(args[0],"ScreenplayEdits",delegate { ScreenplayEdits(); });
+            Stage(args[0],"WindowMoveUpdates",delegate { WindowMoveUpdates(); });
+            Stage(args[0],"NewProjectCreation",delegate { NewProjectCreation(args[0]); });
+            Stage(args[0],"SpeechEnvelopeControls",delegate { SpeechEnvelopeControls(args[0]); });
+            Stage(args[0],"LinkedExpressionControls",delegate { LinkedExpressionControls(); });
+            Stage(args[0],"AllPairedExpressionControls",delegate { AllPairedExpressionControls(); });
+            Stage(args[0],"CenteredExpressionControls",delegate { CenteredExpressionControls(args[0]); });
+            Stage(args[0],"ImmediateDragFeedback",delegate { ImmediateDragFeedback(args[0]); });
+            Stage(args[0],"SliderArtworkPresentation",delegate { SliderArtworkPresentation(args[0]); });
+            Stage(args[0],"SelectionArtworkPresentation",delegate { SelectionArtworkPresentation(args[0]); });
+            Stage(args[0],"ScrollbarArtworkPresentation",delegate { ScrollbarArtworkPresentation(args[0]); });
+            Stage(args[0],"FieldArtworkPresentation",delegate { FieldArtworkPresentation(args[0]); });
+            Stage(args[0],"StandardArtworkPresentation",delegate { StandardArtworkPresentation(args[0]); });
+            Stage(args[0],"NavigationArtworkPresentation",delegate { NavigationArtworkPresentation(args[0]); });
+            Stage(args[0],"LayoutArtworkPresentation",delegate { LayoutArtworkPresentation(args[0]); });
+            Stage(args[0],"ChromeArtworkPresentation",delegate { ChromeArtworkPresentation(args[0]); });
+            Stage(args[0],"LiveSliderTransport",delegate { LiveSliderTransport(); });
+            Stage(args[0],"BuildOutputPaths",delegate { BuildOutputPaths(args[0]); });
+            Stage(args[0],"StatusBarUpdates",delegate { StatusBarUpdates(); });
+            Stage(args[0],"PluginInstallation",delegate { PluginInstallation(args[0]); });
+            Stage(args[0],"BackgroundProjectLoading",delegate { BackgroundProjectLoading(args[0]); });
+            Stage(args[0],"GenerationSettingsResponsiveness",delegate { GenerationSettingsResponsiveness(args[0]); });
+            Stage(args[0],"FacialSetupLayers",delegate { FacialSetupLayers(args[0]); });
+            Stage(args[0],"FeedbackRecording",delegate { FeedbackRecording(args[0]); });
+            Stage(args[0],"DesktopFramework",delegate { DesktopFramework(args[0]); });
+            Stage(args[0],"GenerationCurveSettings",delegate { GenerationCurveSettings(args[0]); });
+            Stage(args[0],"CompactCurveHistory",delegate { CompactCurveHistory(args[0]); });
+            Stage(args[0],"SourceCurveEditing",delegate { SourceCurveEditing(args[0]); });
+            Stage(args[0],"PreviewEditorDiscovery",delegate { PreviewEditorDiscovery(args[0]); });
+            Stage(args[0],"FrameRateDefaults",delegate { FrameRateDefaults(); });
+            Stage(args[0],"SpeechPreparation",delegate { SpeechPreparation(); });
+            Stage(args[0],"MouthArticulation",delegate { MouthArticulation(); });
+            Stage(args[0],"ReadableScreenplay",delegate { ReadableScreenplay(); });
+            Stage(args[0],"LegacyLipAndUnrealCsv",delegate { LegacyLipAndUnrealCsv(args[0], args[1]); });
+            Stage(args[0],"Audio",delegate { Audio(); });
+            Stage(args[0],"Script",delegate { Script(); });
+            Stage(args[0],"Phonetics",delegate { Phonetics(); });
+            Stage(args[0],"Animation",delegate { Animation(); });
+            Stage(args[0],"RigsAndExpressions",delegate { RigsAndExpressions(); });
+            Stage(args[0],"Serialization",delegate { Serialization(args[0]); });
+            Stage(args[0],"AcousticAlignmentAndWorkflow",delegate { AcousticAlignmentAndWorkflow(args[0]); });
+            Stage(args[0],"CharacterSelection",delegate { CharacterSelection(args[0]); });
+            Stage(args[0],"RecordingRemoval",delegate { RecordingRemoval(args[0]); });
+            Stage(args[0],"WriterDirections",delegate { WriterDirections(); });
+            Stage(args[0],"DirectionTiming",delegate { DirectionTiming(args[0]); });
+            Stage(args[0],"BasicDirectionAnimation",delegate { BasicDirectionAnimation(); });
+            Stage(args[0],"NamedDirectionControls",delegate { NamedDirectionControls(); });
+            Stage(args[0],"WordImport",delegate { WordImport(args[0]); });
+            Stage(args[0],"Mp3Import",delegate { Mp3Import(args[0], args[1]); });
+            Stage(args[0],"WordMatching",delegate { WordMatching(); });
+            Stage(args[0],"WordTimedEstimates",delegate { WordTimedEstimates(); });
+            Stage(args[0],"UpperFace",delegate { UpperFace(); });
+            Stage(args[0],"ExternalProvider",delegate { ExternalProvider(args[0], args[1]); });
+            Stage(args[0],"MetaHumanPreview",delegate { MetaHumanPreview(args[0]); });
+            Stage(args[0],"Preview3D",delegate { Preview3D(args[0]); });
+            Stage(args[0],"ThemePresentation",delegate { ThemePresentation(args[0]); });
+            Stage(args[0],"AnimationCompositeLayout",delegate { AnimationCompositeLayout(args[0]); });
+            Stage(args[0],"DopeTrackAlignment",delegate { DopeTrackAlignment(); });
+            Stage(args[0],"AnimationPlotPresentation",delegate { AnimationPlotPresentation(args[0]); });
+            Stage(args[0],"LiveCurveDragPreview",delegate { LiveCurveDragPreview(); });
+            Stage(args[0],"StartupPresentation",delegate { StartupPresentation(args[0]); });
+            Stage(args[0],"ControlCustomisations",delegate { ControlCustomisations(args[0]); });
+            Stage(args[0],"GuidedWorkspace",delegate { GuidedWorkspace(args[0]); });
+            Stage(args[0],"SidebarExplorer",delegate { SidebarExplorer(args[0]); });
+            Stage(args[0],"DetectedDirectionsTab",delegate { DetectedDirectionsTab(args[0]); });
+            Stage(args[0],"DirectionReaderFormatting",delegate { DirectionReaderFormatting(args[0]); });
+            Stage(args[0],"AutoKeyAndDirections",delegate { AutoKeyAndDirections(args[0]); });
             Console.WriteLine("PASS: " + assertions + " assertions"); return 0;
         }
         catch (Exception error) { Console.Error.WriteLine(error); return 1; }
@@ -249,8 +358,10 @@ internal static class DialogueRegressionTests
                 var main=(WF.ToolStrip)Field(graph,"mainBar_");var values=(WF.ToolStrip)Field(graph,"valuesBar_");
                 var headerWidth=tabs.GetType().GetMethod("HeaderWidth",flags);int totalHeaderWidth=0;for(int index=0;index<tabs.TabCount;index++)totalHeaderWidth+=(int)headerWidth.Invoke(tabs,new object[]{index});
                 Check(main.Bottom<=values.Top&&!main.Bounds.IntersectsWith(values.Bounds),"actual Animation editor toolbar rows do not overlap at "+width);
-                Check(main.Top>=UI.OdysseyThemeManager.Scale(graph,6)&&values.Top-main.Bottom>=UI.OdysseyThemeManager.Scale(graph,4),"Animation toolbars are inset beneath the tabs with separated rows; main="+main.Bounds+", values="+values.Bounds+", graphPadding="+graph.Padding+", DPI="+graph.DeviceDpi);
-                Check(main.Height>=UI.OdysseyThemeManager.Scale(graph,44)&&values.Height>=UI.OdysseyThemeManager.Scale(graph,44),"Animation toolbar rows retain comfortable height for native fields");
+                var graphMetrics=UI.OdysseyControlSettings.Current;
+                Check(main.Top==UI.OdysseyThemeManager.Scale(graph,graphMetrics.CommandPadding)&&values.Top-main.Bottom==UI.OdysseyThemeManager.Scale(graph,graphMetrics.ContentInset),"Animation toolbars follow configured inset and row separation; main="+main.Bounds+", values="+values.Bounds+", graphPadding="+graph.Padding+", DPI="+graph.DeviceDpi);
+                int commandMinimum=UI.OdysseyThemeManager.Scale(graph,graphMetrics.CommandRowHeight);
+                Check(main.Height==Math.Max(commandMinimum,main.GetPreferredSize(new System.Drawing.Size(graph.ClientSize.Width,0)).Height)&&values.Height==Math.Max(commandMinimum,values.GetPreferredSize(new System.Drawing.Size(values.Width,0)).Height),"Animation toolbar rows follow configured minimum and measured field height");
                 Check(graph.ClientRectangle.Contains(values.Bounds),"actual Animation value toolbar stays inside the graph at "+width);
                 Check(values.Height>=values.GetPreferredSize(new System.Drawing.Size(values.Width,0)).Height,"actual value toolbar accommodates its native text fields at "+width);
                 int plotTop=(int)graph.GetType().GetMethod("PlotTop",flags).Invoke(graph,null);
@@ -635,8 +746,8 @@ internal static class DialogueRegressionTests
                 {
                     foreach(WF.ToolStripItem item in previewBar.Items)if(item.Tag!=null&&item.Tag.ToString().StartsWith("LOD"))
                     {
-                        int targetSize=UI.OdysseyThemeManager.Scale(previewBar,32),level=Int32.Parse(item.Tag.ToString().Substring(3));
-                        Check(item.Width>=targetSize&&item.Height>=targetSize,"LOD command retains its 32-pixel target: "+item.Tag);
+                        int targetSize=UI.OdysseyThemeManager.Scale(previewBar,UI.OdysseyControlSettings.Current.ToolbarButtonSize),level=Int32.Parse(item.Tag.ToString().Substring(3));
+                        Check(item.Width==targetSize&&item.Height==targetSize,"LOD command retains its configured target dimensions: "+item.Tag);
                         WF.ToolStrip commandParent;
                         if(item.Placement==WF.ToolStripItemPlacement.Main)
                         {
@@ -651,7 +762,7 @@ internal static class DialogueRegressionTests
                             Check(commandParent.Visible&&item.Visible&&item.GetCurrentParent()==commandParent&&commandParent.ClientRectangle.Contains(item.Bounds),"open overflow owns the visible LOD target: "+item.Tag);
                         }
                         var bounds=item.Bounds;var point=new System.Drawing.Point(bounds.Left+bounds.Width/2,bounds.Top+bounds.Height/2);
-                        Check(bounds.Width>=targetSize&&bounds.Height>=targetSize&&commandParent.GetItemAt(point)==item&&commandParent.GetItemAt(new System.Drawing.Point(bounds.Left+1,bounds.Top+1))==item&&commandParent.GetItemAt(new System.Drawing.Point(bounds.Right-2,bounds.Bottom-2))==item,"LOD painting and hit areas cover the same 32-pixel target: "+item.Tag);
+                        Check(bounds.Width==targetSize&&bounds.Height==targetSize&&commandParent.GetItemAt(point)==item&&commandParent.GetItemAt(new System.Drawing.Point(bounds.Left+1,bounds.Top+1))==item&&commandParent.GetItemAt(new System.Drawing.Point(bounds.Right-2,bounds.Bottom-2))==item,"LOD painting and hit areas cover the same configured target: "+item.Tag);
                         int commandCount=0;EventHandler clicked=delegate{commandCount++;};item.Click+=clicked;
                         try
                         {
@@ -671,14 +782,16 @@ internal static class DialogueRegressionTests
                 var lower=dock.RectangleToClient(animationPanel.RectangleToScreen(animationPanel.ClientRectangle));
                 Check(lower.Left==UI.OdysseyThemeManager.Scale(dock,4)&&lower.Right==dock.ClientSize.Width-UI.OdysseyThemeManager.Scale(dock,4)&&lower.Bottom==dock.ClientSize.Height-UI.OdysseyThemeManager.Scale(dock,4),"animation fills the lower workspace inside four-pixel outer side and bottom gutters at "+form.Size);
                 var content=animationPanel.RectangleToClient(animation.RectangleToScreen(animation.ClientRectangle));
-                Check(animationPanel.ClientRectangle.Contains(content)&&content.Top>=UI.OdysseyThemeManager.Scale(animationPanel,32),"Animation tabs remain below their owned dock title and inside the panel");
+                var animationBody=(WF.Control)Field(animationPanel,"body_");var animationHeader=(WF.Control)Field(animationPanel,"header_");
+                Check(animationPanel.ClientRectangle.Contains(content)&&content.Top==animationBody.Top+animationBody.DisplayRectangle.Top&&animationBody.Top==animationHeader.Bottom+UI.OdysseyThemeManager.Scale(animationPanel,UI.OdysseyControlSettings.Current.HeaderInset),"Animation tabs fill the padded body below their owned dock title and configured inset");
                 foreach(string id in new[]{"project","preview","character","inspector"})
                 {
                     var panel=dock.Panels[id];var bounds=dock.RectangleToClient(panel.RectangleToScreen(panel.ClientRectangle));
                     Check(bounds.Bottom<=lower.Top,"upper panel stops above animation: "+id);
                     var header=(WF.Control)Field(panel,"header_");var body=(WF.Control)Field(panel,"body_");
-                    Check(((WF.Control)panel).Region!=null&&!((WF.Control)panel).Region.IsVisible(panel.Width-1,0)&&((WF.Control)panel).Region.IsVisible(2,header.Height/2),"rounded title cutout is outside the window region: "+id);
-                    Check(header.Top==UI.OdysseyThemeManager.Scale(panel,4)&&header.Left==0&&header.Width==panel.ClientSize.Width&&body.Top==header.Bottom+UI.OdysseyThemeManager.Scale(panel,4),"title has four-pixel top and bottom gutters: "+id);
+                    Check(((WF.Control)panel).Region!=null&&!((WF.Control)panel).Region.IsVisible(panel.Width-1,0)&&((WF.Control)panel).Region.IsVisible(2,header.Top+header.Height/2),"rounded title cutout is outside the window region: "+id);
+                    int headerInset=UI.OdysseyThemeManager.Scale(panel,UI.OdysseyControlSettings.Current.HeaderInset);
+                    Check(header.Top==headerInset&&header.Left==0&&header.Width==panel.ClientSize.Width&&body.Top==header.Bottom+headerInset,"title follows configured top and bottom gutters: "+id);
                     var group=(UI.OdysseyTabControl)panel.Parent.Parent;
                     Check(group.DisplayRectangle.Location==System.Drawing.Point.Empty&&panel.PointToScreen(System.Drawing.Point.Empty)==group.PointToScreen(System.Drawing.Point.Empty),"dock group adds no surrounding title inset: "+id);
                 }
@@ -835,20 +948,20 @@ internal static class DialogueRegressionTests
     private static void ControlCustomisations(string directory)
     {
         string previousPath=UI.OdysseyControlSettings.StoragePath,previousTheme=UI.OdysseyThemeManager.Preset;
-        var previous=UI.OdysseyControlSettings.Current;
+        var previous=UI.OdysseyControlSettings.Current;var previousPalette=UI.OdysseyThemeManager.CaptureTheme();string previousThemeLibrary=UI.OdysseyThemeManager.ThemeStorageDirectory;
         string path=Path.Combine(directory,"controls-"+Guid.NewGuid().ToString("N")+".json");
         var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
         try
         {
-            UI.OdysseyControlSettings.StoragePath=path;UI.OdysseyControlSettings.Load();
+            UI.OdysseyControlSettings.StoragePath=path;UI.OdysseyControlSettings.Load();UI.OdysseyThemeManager.ThemeStorageDirectory=path+"-themes";
             var defaults=UI.OdysseyControlSettings.Current;
-            Check(defaults.ShowPanelIcons&&!defaults.ShowPanelMenus&&!defaults.ShowPanelCloseButtons,"missing preferences use clean panel headers");
-            defaults.ShowPanelMenus=true;
-            Check(!UI.OdysseyControlSettings.Current.ShowPanelMenus,"current preferences are a defensive copy");
+            Check(defaults.ShowPanelIcons&&defaults.ShowPanelMenus&&defaults.ShowPanelCloseButtons,"missing preferences show panel icons, options and close buttons");
+            defaults.ShowPanelMenus=false;
+            Check(UI.OdysseyControlSettings.Current.ShowPanelMenus,"current preferences are a defensive copy");
             foreach(string invalid in new[]{"{broken","null","{\"Version\":99,\"ShowPanelMenus\":true}",new string('x',65537)})
             {
                 File.WriteAllText(path,invalid);UI.OdysseyControlSettings.Load();
-                Check(!UI.OdysseyControlSettings.Current.ShowPanelMenus&&UI.OdysseyControlSettings.Current.ShowPanelIcons,"unreadable or unsupported preferences fall back safely");
+                Check(UI.OdysseyControlSettings.Current.ShowPanelMenus&&UI.OdysseyControlSettings.Current.ShowPanelCloseButtons&&UI.OdysseyControlSettings.Current.ShowPanelIcons,"unreadable or unsupported preferences fall back safely");
             }
             File.Delete(path);
             using(var dock=new UI.OdysseyDockManager(new UI.OdysseyPanel(),new UI.OdysseyPanel()))
@@ -857,12 +970,12 @@ internal static class DialogueRegressionTests
                 dock.PersistenceEnabled=false;dock.DockingEnabled=false;
                 var panel=dock.AddPanel("project","Project",new UI.OdysseyPanel(),"Left");
                 var header=(WF.ToolStrip)Field(panel,"header_");var menu=(WF.ToolStripItem)Field(panel,"menu_");var close=(WF.ToolStripItem)Field(panel,"close_");var title=(WF.ToolStripItem)Field(panel,"title_");
-                Check(!menu.Available&&!close.Available&&!header.CanOverflow,"default headers have no menu, close or overflow button");
-                var prefs=new UI.OdysseyControlPreferences{ShowPanelMenus=true,ShowPanelIcons=false};UI.OdysseyControlSettings.Apply(prefs);
+                Check(menu.Available&&close.Available&&!header.CanOverflow,"default headers expose options and close without overflow");
+                var prefs=new UI.OdysseyControlPreferences{ShowPanelMenus=true,ShowPanelCloseButtons=false,ShowPanelIcons=false};UI.OdysseyControlSettings.Apply(prefs);
                 Check(menu.Available&&!close.Available&&title.DisplayStyle==WF.ToolStripItemDisplayStyle.Text,"menu and title icon visibility update independently");
                 prefs.ShowPanelMenus=false;prefs.ShowPanelCloseButtons=true;UI.OdysseyControlSettings.Apply(prefs);
                 Check(!menu.Available&&close.Available,"close visibility updates independently");
-                dock.HidePanel("project");UI.OdysseyControlSettings.Apply(new UI.OdysseyControlPreferences());dock.ShowPanel("project");
+                dock.HidePanel("project");UI.OdysseyControlSettings.Apply(new UI.OdysseyControlPreferences{ShowPanelMenus=false,ShowPanelCloseButtons=false});dock.ShowPanel("project");
                 Check(!menu.Available&&!close.Available&&dock.IsPanelVisible("project"),"hidden panels keep preferences and remain restorable");
                 int originalFps=session.Project.FramesPerSecond,originalPreview=session.PreviewFramesPerSecond;
                 string previewPath=Path.Combine(directory,"controls-preview-"+Guid.NewGuid().ToString("N")+".json");
@@ -872,18 +985,19 @@ internal static class DialogueRegressionTests
                     settings.ShowInTaskbar=false;settings.StartPosition=WF.FormStartPosition.Manual;settings.Location=new System.Drawing.Point(-30000,-30000);settings.Show();
                     var sidebar=(WF.ListBox)Field(settings,"groups_");var pages=(Dictionary<string,WF.Control>)Field(settings,"pages_");
                     var navigation=(Dictionary<string,string>)Field(settings,"navigation_");var sections=(HashSet<string>)Field(settings,"sections_");
-                    string[] roots={"Application Settings","Appearance Settings","Unreal Engine","LipSync Settings"};int[] counts={1,2,4,4};int offset=0;
-                    Check(sections.Count==4&&sidebar.Items.Count==15,"four expanded sections retain the flat settings sidebar");
+                    string[] roots={"Application Settings","Appearance Settings","Unreal Engine","LipSync Settings"};int[] counts={1,2,4,3};int offset=0;
+                    Check(sections.Count==4&&sidebar.Items.Count==14,"four expanded sections retain one entry per settings page");
                     for(int i=0;i<roots.Length;i++){Check((string)sidebar.Items[offset]==roots[i]&&sections.Contains(roots[i]),"settings section: "+roots[i]);offset+=counts[i]+1;}
                     for(int index=0;index<sidebar.Items.Count;index++)
                     {
-                        string name=(string)sidebar.Items[index];
+                        string name=(string)sidebar.Items[index];int selectedBefore=sidebar.SelectedIndex;
                         sidebar.SelectedItem=name;WF.Application.DoEvents();
+                        if(sections.Contains(name)){Check(sidebar.SelectedIndex==selectedBefore,"settings section is not selectable: "+name);continue;}
                         Check(pages[navigation[name]].Visible,"settings page opens: "+name);
                         int visible=0;foreach(var page in pages.Values)if(page.Visible)visible++;
                         Check(visible==1,"only the selected settings page is visible: "+name);
                     }
-                    Check(navigation["RigLogic Bindings"]==navigation["Bindings"],"RigLogic and LipSync bindings share the same editor");
+                    Check(!sidebar.Items.Contains("Bindings")&&navigation["RigLogic Bindings"]==navigation["Bindings"],"Bindings remains an alias without a duplicate sidebar entry");settings.ShowGroup("Bindings");Check((string)sidebar.SelectedItem=="RigLogic Bindings","legacy Bindings navigation opens the retained editor");
                     settings.ShowGroup("Character Preview");WF.Application.DoEvents();
                     using(var bitmap=new System.Drawing.Bitmap(settings.Width,settings.Height)){settings.DrawToBitmap(bitmap,new System.Drawing.Rectangle(0,0,bitmap.Width,bitmap.Height));bitmap.Save(Path.Combine(directory,"settings-character-preview.png"));}
                     settings.ShowGroup("Control Customisations");
@@ -892,7 +1006,7 @@ internal static class DialogueRegressionTests
                         UI.OdysseyThemeManager.SetPreset(theme);UI.OdysseyThemeManager.Apply(settings);WF.Application.DoEvents();
                         using(var bitmap=new System.Drawing.Bitmap(settings.Width,settings.Height)){settings.DrawToBitmap(bitmap,new System.Drawing.Rectangle(0,0,bitmap.Width,bitmap.Height));bitmap.Save(Path.Combine(directory,"settings-controls-"+theme+".png"));}
                     }
-                    UI.OdysseyThemeManager.SetPreset(previousTheme);UI.OdysseyThemeManager.Apply(settings);
+                    UI.OdysseyThemeManager.ApplyTheme(previousPalette);UI.OdysseyThemeManager.Apply(settings);
                     settings.Size=settings.MinimumSize;WF.Application.DoEvents();
                     var checkbox=(WF.CheckBox)Field(settings,"showPanelClose_");
                     Check(checkbox.ClientSize.Width>160&&checkbox.Visible,"control switches fit at minimum window size");
@@ -901,8 +1015,8 @@ internal static class DialogueRegressionTests
                     ((WF.ComboBox)Field(settings,"frameRate_")).SelectedItem=originalFps==60?"30":"60";
                     ((WF.ComboBox)Field(settings,"previewRate_")).SelectedItem=originalPreview==60?"30":"60";
                     Check(menu.Available&&session.Project.FramesPerSecond==originalFps,"graphics preview immediately while project settings remain a draft");
-                    var themeChoice=(WF.ComboBox)Field(settings,"theme_");Check(themeChoice.Items.Count==2,"only two theme bases are offered");
-                    themeChoice.SelectedItem=previousTheme=="Dark"?"Light":"Dark";Check(UI.OdysseyThemeManager.Preset==(string)themeChoice.SelectedItem,"theme previews before Save");
+                    var themeChoice=(WF.ComboBox)Field(settings,"theme_");var baseChoice=(WF.ComboBox)Field(settings,"baseTheme_");Check(themeChoice.Items.Contains("Light")&&themeChoice.Items.Contains("Dark")&&baseChoice.Items.Count==2&&baseChoice.Items.Contains("Light")&&baseChoice.Items.Contains("Dark"),"saved theme choices retain the two supported cloning bases");
+                    themeChoice.SelectedItem=previousPalette.BasePreset=="Dark"?"Light":"Dark";Check(UI.OdysseyThemeManager.Preset==(string)themeChoice.SelectedItem,"theme previews before Save");
                     ((WF.ComboBox)Field(settings,"titleAlignment_")).SelectedItem="Right";
                     ((WF.ComboBox)Field(settings,"iconAlignment_")).SelectedItem="Center";
                     ((WF.NumericUpDown)Field(settings,"titleHeight_")).Value=48;
@@ -911,7 +1025,8 @@ internal static class DialogueRegressionTests
                     Check(UI.OdysseyControlSettings.Current.TitleAlignment=="Right"&&header.Height>=48,"alignment and height preview immediately");
                     settings.CancelButton.PerformClick();
                 }
-                Check(UI.OdysseyThemeManager.Preset==previousTheme&&UI.OdysseyControlSettings.Current.TitleHeight==28,"Cancel restores original theme and dimensions");
+                Check(UI.OdysseyThemeManager.Preset==previousTheme&&UI.OdysseyControlSettings.Current.TitleHeight==36,"Cancel restores original theme and dimensions");
+                var restoredPalette=UI.OdysseyThemeManager.CaptureTheme();foreach(var role in previousPalette.Colors)Check(restoredPalette.Colors[role.Key]==role.Value,"Cancel restores custom palette role: "+role.Key);
                 Check(string.IsNullOrEmpty(UI.OdysseyControlSettings.Current.PreviewDnaPath),"Cancel restores the previous DNA selection");
                 Check(!File.Exists(path)&&!menu.Available&&session.Project.FramesPerSecond==originalFps&&session.PreviewFramesPerSecond==originalPreview,"Cancel leaves persisted and live settings unchanged");
                 using(var settings=new OdysseyLipSync.Forms.ApplicationSettingsForm(session,preview))
@@ -948,7 +1063,7 @@ internal static class DialogueRegressionTests
             UI.OdysseyControlSettings.Apply(new UI.OdysseyControlPreferences());
             Check(true,"preferences may change after subscribed panels are disposed");
         }
-        finally{UI.OdysseyControlSettings.StoragePath=previousPath;UI.OdysseyControlSettings.Apply(previous);UI.OdysseyThemeManager.SetPreset(previousTheme);if(File.Exists(path))File.Delete(path);}
+        finally{UI.OdysseyControlSettings.StoragePath=previousPath;UI.OdysseyControlSettings.Apply(previous);UI.OdysseyThemeManager.ThemeStorageDirectory=previousThemeLibrary;UI.OdysseyThemeManager.ApplyTheme(previousPalette);if(File.Exists(path))File.Delete(path);}
     }
     private static void StartupPresentation(string directory)
     {
@@ -1390,7 +1505,7 @@ internal static class DialogueRegressionTests
                 list.Focus();list.SelectedIndex=0;int changes=0;list.SelectedIndexChanged+=delegate{changes++;};ExplorerMessage(list.Handle,0x100,new IntPtr((int)WF.Keys.Down),IntPtr.Zero);Check(list.SelectedIndex==1&&changes==1,"list native keyboard selects once");Check((string)list.SelectedItem=="Second item","list data binding retained");
                 list.SelectionMode=WF.SelectionMode.MultiExtended;list.SetSelected(0,true);list.SetSelected(2,true);Check(list.SelectedIndices.Contains(0)&&list.SelectedIndices.Contains(2),"list multiple selection retained");list.SelectionMode=WF.SelectionMode.One;list.SelectedIndex=1;
                 list.GetType().GetMethod("RecreateHandle",flags).Invoke(list,null);Check(list.SelectedIndex==1,"list survives handle recreation");
-                Check(custom.DrawMode==WF.DrawMode.OwnerDrawFixed&&custom.ItemHeight==26,"custom list owner drawing and row height retained");capture(custom,500,10);Check(customDraws>0,"custom list content still draws");
+                Check(custom.DrawMode==WF.DrawMode.OwnerDrawFixed&&custom.ItemHeight==UI.OdysseyThemeManager.Scale(custom,UI.OdysseyControlSettings.Current.RowHeight),"custom list retains owner drawing and follows configured row height");capture(custom,500,10);Check(customDraws>0,"custom list content still draws");
                 Check(rich.Rtf==formatted,"standard frame does not alter screenplay formatting");Check(text.BackColor==UI.OdysseyThemeManager.Palette.Panel&&list.ForeColor==UI.OdysseyThemeManager.Palette.Text,"standard fields preserve theme colors in "+theme);
                 capture(list,250,10);capture(multi,10,100);capture(rich,500,110);text.Focus();text.Select(0,8);capture(text,10,60);capture(button,10,10);
                 string[] states={"Enabled","Focused","Hovered","Selected","Disabled"};
@@ -1989,9 +2104,11 @@ internal static class DialogueRegressionTests
                 foreach(var panel in dock.Panels.Values)
                 {
                     var header=(WF.ToolStrip)Field(panel,"header_");var menu=(WF.ToolStripItem)Field(panel,"menu_");var close=(WF.ToolStripItem)Field(panel,"close_");
-                    Check(header.Height>=UI.OdysseyThemeManager.Scale(panel,40),panel.Id+" dock header fits the large control artwork");
-                    Check(menu.Available&&close.Available&&menu.Width>=UI.OdysseyThemeManager.Scale(panel,32)&&close.Width>=UI.OdysseyThemeManager.Scale(panel,32),panel.Id+" docking and hide actions retain their full hit areas");
-                    Check(Object.ReferenceEquals(header.GetItemAt(new System.Drawing.Point(menu.Bounds.Left+menu.Width/2,menu.Bounds.Top+menu.Height/2)),menu),panel.Id+" docking action hit point selects the painted item");
+                    var metrics=UI.OdysseyControlSettings.Current;var actionSize=new System.Drawing.Size(UI.OdysseyThemeManager.Scale(panel,metrics.IconWidth+2*metrics.HeaderButtonPadding),UI.OdysseyThemeManager.Scale(panel,metrics.IconHeight+2*metrics.HeaderButtonPadding));
+                    int headerContent=Math.Max(metrics.TitleHeight,Math.Max(metrics.ShowPanelIcons?metrics.IconHeight:0,metrics.ShowPanelMenus||metrics.ShowPanelCloseButtons?metrics.IconHeight+2*metrics.HeaderButtonPadding:0));
+                    Check(header.Height==UI.OdysseyThemeManager.Scale(panel,headerContent+2*metrics.HeaderPadding+2*metrics.HeaderMargin),panel.Id+" dock header follows configured content height and padding");
+                    Check(menu.Available==metrics.ShowPanelMenus&&close.Available==metrics.ShowPanelCloseButtons&&menu.Size==actionSize&&close.Size==actionSize,panel.Id+" docking and hide visibility and hit areas follow configured preferences");
+                    foreach(var action in new[]{menu,close})if(action.Visible)Check(Object.ReferenceEquals(header.GetItemAt(new System.Drawing.Point(action.Bounds.Left+action.Width/2,action.Bounds.Top+action.Height/2)),action),panel.Id+" visible header action hit point selects the painted item");
                 }
                 string headerTheme=UI.OdysseyThemeManager.Preset;
                 try
@@ -2001,8 +2118,8 @@ internal static class DialogueRegressionTests
                         UI.OdysseyThemeManager.SetPreset(theme);UI.OdysseyThemeManager.Apply(host);WF.Application.DoEvents();
                         foreach(var panel in dock.Panels.Values)foreach(string field in new[]{"menu_","close_"})
                         {
-                            var action=(WF.ToolStripItem)Field(panel,field);int size=UI.OdysseyThemeManager.Scale(panel,32);
-                            Check(action.Image!=null&&action.Image.Width>=size&&action.Image.Height>=size&&action.DisplayStyle==WF.ToolStripItemDisplayStyle.Image,panel.Id+" retains full size "+field+" artwork after theme application in "+theme);
+                            var action=(WF.ToolStripItem)Field(panel,field);var metrics=UI.OdysseyControlSettings.Current;int size=UI.OdysseyThemeManager.Scale(panel,Math.Max(metrics.IconWidth,metrics.IconHeight));
+                            Check(action.Image!=null&&action.Image.Width==size&&action.Image.Height==size&&action.DisplayStyle==WF.ToolStripItemDisplayStyle.Image,panel.Id+" retains configured "+field+" artwork dimensions after theme application in "+theme);
                         }
                     }
                 }
@@ -2039,7 +2156,7 @@ internal static class DialogueRegressionTests
                 host.ShowInTaskbar=false;host.StartPosition=System.Windows.Forms.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.Controls.Add(inspector);host.Show();
                 foreach(int width in new[]{220,360,240}){
                     host.ClientSize=new System.Drawing.Size(width,480);inspector.ExpandCategory("Facial articulation");host.PerformLayout();
-                    Check(editor.Visible&&editor.Width>100&&editor.Parent.Top>=28,"expanded inspector editor visible beneath header");
+                    Check(editor.Visible&&editor.Width>100&&editor.Parent.Top==UI.OdysseyThemeManager.Scale(inspector,UI.OdysseyControlSettings.Current.ButtonHeight),"expanded inspector editor is visible beneath the configured header height");
                     Check(editor.Parent.ClientRectangle.Contains(editor.Bounds),"inspector does not clip its field");
                 }
                 foreach(string theme in new[]{"Light","Dark"}){

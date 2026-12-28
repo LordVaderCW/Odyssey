@@ -33,12 +33,20 @@ ref class OdysseyDockPanel : UserControl
     void ClipHeader(Object^,EventArgs^);
     void Action(Object ^ sender, EventArgs ^ e);
     void PrepareMenu(Object^ sender,EventArgs^ e);
-    void ContinueDrag(Object^ sender,QueryContinueDragEventArgs^ e);
     Point dragStart_;
-    bool dragCancelled_;
+    Point dragGrab_;
+    bool dragArmed_;
+    bool transferringCapture_;
     Drawing::Size expandedSize_;
     void HeaderDown(Object ^ sender, MouseEventArgs ^ e);
     void HeaderMove(Object ^ sender, MouseEventArgs ^ e);
+    void HeaderUp(Object ^ sender, MouseEventArgs ^ e);
+    void HeaderCaptureChanged(Object^ sender,EventArgs^ e);
+
+  internal:
+    void CaptureHeader(bool capture);
+    bool RouteHeaderMouse(Message% message);
+    property int HeaderExtent { int get(){return Padding.Top+header_->Height+headerGap_->Height;} }
 
   public:
     void Float();
@@ -94,6 +102,12 @@ ref class OdysseyDockManager : UserControl
     void ReturnPanel(String^ id);
     void ReturnFloatingWindow(Form^ window);
     void RegisterDropTarget(Control^ control,String^ destination);
+    void BeginPanelDrag(String^ id,Point screenPosition,Point grabOffset);
+    void UpdatePanelDrag(Point screenPosition);
+    void EndPanelDrag(bool cancel);
+    property bool IsDragging { bool get(){return dragging_!=nullptr;} }
+    property String^ DockPreviewTarget { String^ get(){return dragTarget_;} }
+    property Rectangle DockPreviewBounds { Rectangle get(){return dragPreviewBounds_;} }
     void TogglePanel(String ^ id);
     void CollapseChanged(String ^ id);
     void SetLayout(String ^ name);
@@ -122,6 +136,24 @@ ref class OdysseyDockManager : UserControl
     Dictionary<Form^,OdysseyTabControl^>^ floatingGroups_;
     Dictionary<Form^,String^>^ floatingIds_;
     Dictionary<Control^,String^>^ dropTargets_;
+    OdysseyDockPanel^ dragging_;
+    Form^ dragOriginWindow_;
+    String^ dragOriginRegion_;
+    String^ dragOriginSelection_;
+    int dragOriginIndex_;
+    Rectangle dragOriginBounds_;
+    FormWindowState dragOriginState_;
+    Point dragOffset_;
+    String^ dragTarget_;
+    Rectangle dragPreviewBounds_;
+    Form^ dragPreview_;
+    bool creatingDrag_;
+    Drawing::Size dragInitialSize_;
+    Point dragInitialLocation_;
+    void FindDragTarget(Point screenPosition);
+    void SetDragTarget(String^ target,Rectangle bounds);
+    Rectangle RegionPreview(String^ region,Rectangle workspace);
+    void DragAvailabilityChanged(Object^ sender,EventArgs^ e);
     void RemoveFromGroup(OdysseyDockPanel^ panel);
     void AddToGroup(OdysseyDockPanel^ panel,OdysseyTabControl^ group);
     void DockInWindow(String^ id,Form^ window);

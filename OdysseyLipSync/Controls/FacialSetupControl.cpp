@@ -45,7 +45,7 @@ namespace OdysseyLipSync { namespace Controls {
     int OdysseyStrengthSlider::TrackInset(){return Math::Min(Math::Max(1,Width/2),OdysseyThemeManager::Scale(this,6));}
     void OdysseyStrengthSlider::OnPaint(PaintEventArgs^ e)
     {
-        auto g=e->Graphics;g->Clear(Color::FromArgb(245,247,249));
+        auto g=e->Graphics;g->Clear(OdysseyThemeManager::Palette->Secondary);
         if(Width<4||Height<4)return;
         auto state=g->Save();auto attributes=gcnew Imaging::ImageAttributes();
         try

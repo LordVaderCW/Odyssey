@@ -59,6 +59,10 @@ public:
     OdysseyNumericUpDown();
     property System::Drawing::Rectangle ButtonBounds { System::Drawing::Rectangle get(); }
 protected:
+    virtual void SetBoundsCore(int x,int y,int width,int height,BoundsSpecified specified) override;
+    virtual void OnHandleCreated(EventArgs^ e) override;
+    virtual void OnFontChanged(EventArgs^ e) override;
+    virtual void OnTextBoxResize(Object^ sender,EventArgs^ e) override;
     virtual void OnLayout(LayoutEventArgs^ e) override;
     virtual void OnPaint(PaintEventArgs^ e) override;
     virtual void OnGotFocus(EventArgs^ e) override;
@@ -67,6 +71,7 @@ protected:
 private:
     Control^ nativeButtons_;
     OdysseySpinButtons^ buttons_;
-    bool arranging_;
+    bool arranging_,sizing_;
+    int requestedHeight_;
 };
 }}

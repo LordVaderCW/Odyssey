@@ -48,7 +48,7 @@ Color OdysseyStandardArtwork::ListItem(ListBox^ list,DrawItemEventArgs^ e)
     e->Graphics->FillRectangle(OdysseyDrawing::Brush(list->BackColor),e->Bounds);
     Surface(e->Graphics,e->Bounds,"ListItem",state);
     if(selected&&focused&&list->Enabled)
-        ControlPaint::DrawFocusRectangle(e->Graphics,Rectangle::Inflate(e->Bounds,-4,-2),Color::White,Color::FromArgb(13,48,78));
+        ControlPaint::DrawFocusRectangle(e->Graphics,Rectangle::Inflate(e->Bounds,-4,-2),OdysseyThemeManager::Palette->BrandWhite,OdysseyThemeManager::Palette->Navy);
     return !list->Enabled?OdysseyThemeManager::Palette->DisabledText:selected?OdysseyThemeManager::Palette->BrandWhite:list->ForeColor;
 }
 [StructLayout(LayoutKind::Sequential)]

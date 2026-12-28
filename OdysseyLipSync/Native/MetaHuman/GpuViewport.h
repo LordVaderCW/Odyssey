@@ -1,6 +1,17 @@
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 // Included after the DNA model types. Geometry, deformation and presentation stay
 // on the hardware device. Readback is exposed only to the regression verifier.
+struct ViewportPalette {
+ enum Role {Background,Wire,Feature,SurfaceColor,Teeth,Iris,Pupil,Highlight,Tongue,Point,Count};
+ V colors[Count]={{8/255.f,36/255.f,55/255.f},{140/255.f,165/255.f,184/255.f},{64/255.f,191/255.f,239/255.f},{112/255.f,130/255.f,145/255.f},{204/255.f,208/255.f,191/255.f},{50/255.f,135/255.f,137/255.f},{4/255.f,6/255.f,8/255.f},{235/255.f,240/255.f,232/255.f},{144/255.f,238/255.f,144/255.f},{229/255.f,185/255.f,92/255.f}};
+ V wire(const Surface& surface)const {
+  // Keep the DNA's identifying surface accents, tinting them by the editable role.
+  const bool feature=surface.eye||surface.name.find("eye")!=std::string::npos;
+  const V tint=colors[feature?Feature:Wire],base=feature?V{64/255.f,191/255.f,239/255.f}:V{140/255.f,165/255.f,184/255.f};
+  return {std::min(1.f,surface.wire.x*tint.x/base.x),std::min(1.f,surface.wire.y*tint.y/base.y),std::min(1.f,surface.wire.z*tint.z/base.z)};
+ }
+ V material(const Surface& surface)const {return colors[surface.name.find("teeth")!=std::string::npos?Teeth:surface.name.find("tongue")!=std::string::npos?Tongue:SurfaceColor];}
+};
 struct GpuViewport {
  template<class T> using Ptr=Microsoft::WRL::ComPtr<T>;
  struct Buffer {Ptr<ID3D11Buffer> data;Ptr<ID3D11ShaderResourceView> view;Ptr<ID3D11UnorderedAccessView> output;UINT count=0;};
@@ -9,7 +20,7 @@ struct GpuViewport {
  struct Morph {unsigned channel;V offset;};
  struct Matrix {float rows[12];};
  struct Geometry {Buffer bind,ranges,weights,morphRanges,morphs,adjRanges,adjacency,triangles,edges,uv,positions,normals;unsigned revision=~0u;};
- struct Constants {DirectX::XMFLOAT4X4 transform;float pivot[4];float color[4];unsigned count,mode,eye,pad;};
+ struct Constants {DirectX::XMFLOAT4X4 transform;float pivot[4];float color[4];unsigned count,mode,eye,pad;float iris[4],pupil[4],highlight[4];};
  Ptr<ID3D11Device> device;Ptr<ID3D11DeviceContext> context;Ptr<IDXGISwapChain> swap;
  Ptr<ID3D11RenderTargetView> target;Ptr<ID3D11DepthStencilView> depth;
  Ptr<ID3D11ComputeShader> deform,normals;Ptr<ID3D11VertexShader> vertex;Ptr<ID3D11PixelShader> pixel;
@@ -19,7 +30,7 @@ struct GpuViewport {
  HWND window=nullptr;int width=0,height=0;unsigned poseRevision=~0u;std::string adapter;unsigned long long frames=0;HRESULT presentStatus=S_OK;
  static void check(HRESULT result,const char* operation){if(FAILED(result))throw std::runtime_error(std::string(operation)+" ("+std::to_string(static_cast<unsigned>(result))+")");}
  static constexpr const char* shader=R"HLSL(
-cbuffer Frame : register(b0) {float4x4 transform;float4 pivot;float4 color;uint count;uint mode;uint eye;uint padding;}
+cbuffer Frame : register(b0) {float4x4 transform;float4 pivot;float4 color;uint count;uint mode;uint eye;uint padding;float4 iris;float4 pupil;float4 highlight;}
 struct Range {uint start;uint count;};struct Weight {uint joint;float amount;};struct Morph {uint channel;float3 offset;};
 struct Matrix {float4 row0;float4 row1;float4 row2;};
 StructuredBuffer<float3> bindPose:register(t0);StructuredBuffer<Range> influences:register(t1);
@@ -44,7 +55,7 @@ struct Out {float4 position:SV_Position;float3 normal:NORMAL;float2 uv:TEXCOORD0
 Out Vertex(uint id:SV_VertexID){Out o;o.position=mul(float4(vertexPositions[id],1),transform);o.normal=mode==2?float3(0,0,1):vertexNormals[id];o.uv=eye!=0?uv[id]:float2(0,0);return o;}
 float4 Pixel(Out i):SV_Target {
  if(mode!=0)return color;float light=.28+.72*abs(dot(normalize(i.normal),normalize(float3(-.6,.7,1))));float3 surface=color.rgb;
- if(eye!=0){float2 p=i.uv-.5;float r=length(p);surface=float3(.92,.94,.91);if(r<.23){float fibre=.5+.5*sin(atan2(p.y,p.x)*73+sin(r*180)*2);surface=float3(.12+.10*fibre,.30+.23*fibre,.32+.22*fibre);if(r>.21)surface*=.45;if(r<.09)surface=float3(.015,.025,.03);}}
+ if(eye!=0){float2 p=i.uv-.5;float r=length(p);surface=highlight.rgb;if(r<.23){float fibre=.5+.5*sin(atan2(p.y,p.x)*73+sin(r*180)*2);surface=iris.rgb*(.57+.43*fibre);if(r>.21)surface*=.45;if(r<.09)surface=pupil.rgb;}}
  return float4(surface*light,1);
 }
 )HLSL";
@@ -97,13 +108,15 @@ float4 Pixel(Out i):SV_Target {
    ID3D11ShaderResourceView* normalInputs[]={g.positions.view.Get(),g.adjRanges.view.Get(),g.adjacency.view.Get(),g.triangles.view.Get()};context->CSSetShaderResources(0,4,normalInputs);out=g.normals.output.Get();context->CSSetUnorderedAccessViews(0,1,&out,nullptr);context->CSSetShader(normals.Get(),nullptr,0);context->Dispatch((c.count+127)/128,1,1);context->CSSetUnorderedAccessViews(0,1,&noOutput,nullptr);context->CSSetShaderResources(0,7,empty);g.revision=revision;
   }context->CSSetShader(nullptr,nullptr,0);
  }
- void render(int lod,int w,int h,const float* camera,const std::vector<Surface>& surfaces,bool mesh,bool topology,bool points) {
-  resize(w,h);float clear[]={8/255.f,36/255.f,55/255.f,1};context->ClearRenderTargetView(target.Get(),clear);context->ClearDepthStencilView(depth.Get(),D3D11_CLEAR_DEPTH|D3D11_CLEAR_STENCIL,1,0);auto t=target.Get();context->OMSetRenderTargets(1,&t,depth.Get());D3D11_VIEWPORT viewport{0,0,static_cast<float>(w),static_cast<float>(h),0,1};context->RSSetViewports(1,&viewport);context->RSSetState(raster.Get());context->IASetInputLayout(nullptr);context->VSSetShader(vertex.Get(),nullptr,0);context->PSSetShader(pixel.Get(),nullptr,0);
+ void render(int lod,int w,int h,const float* camera,const std::vector<Surface>& surfaces,const ViewportPalette& palette,bool mesh,bool topology,bool points) {
+  resize(w,h);V background=palette.colors[ViewportPalette::Background];float clear[]={background.x,background.y,background.z,1};context->ClearRenderTargetView(target.Get(),clear);context->ClearDepthStencilView(depth.Get(),D3D11_CLEAR_DEPTH|D3D11_CLEAR_STENCIL,1,0);auto t=target.Get();context->OMSetRenderTargets(1,&t,depth.Get());D3D11_VIEWPORT viewport{0,0,static_cast<float>(w),static_cast<float>(h),0,1};context->RSSetViewports(1,&viewport);context->RSSetState(raster.Get());context->IASetInputLayout(nullptr);context->VSSetShader(vertex.Get(),nullptr,0);context->PSSetShader(pixel.Get(),nullptr,0);
   using namespace DirectX;auto view=XMMatrixRotationY(camera[0])*XMMatrixRotationX(camera[1])*XMMatrixTranslation(camera[2],camera[3],-2/std::clamp(camera[5],.5f,2.f));auto projection=XMMatrixPerspectiveFovRH(std::clamp(camera[4],15.f,90.f)*.01745329252f,static_cast<float>(w)/h,.02f,30.f);Constants c{};XMStoreFloat4x4(&c.transform,XMMatrixTranspose(view*projection));
+  auto copyColor=[](float* target,V color){target[0]=color.x;target[1]=color.y;target[2]=color.z;target[3]=1;};
+  copyColor(c.iris,palette.colors[ViewportPalette::Iris]);copyColor(c.pupil,palette.colors[ViewportPalette::Pupil]);copyColor(c.highlight,palette.colors[ViewportPalette::Highlight]);
   for(int pass=0;pass<(topology?2:1);++pass){context->OMSetDepthStencilState(pass?lineDepth.Get():nullptr,0);context->OMSetBlendState(!mesh&&pass==0?depthOnly.Get():nullptr,nullptr,~0u);context->IASetPrimitiveTopology(pass?D3D11_PRIMITIVE_TOPOLOGY_LINELIST:D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-   for(size_t s=0;s<surfaces.size();++s){const auto& surface=surfaces[s];if(surface.name.find("eyeshell")!=std::string::npos||(!drawLashes&&surface.name.find("eyelashes")!=std::string::npos))continue;auto& g=levels[lod][s];bool teeth=surface.name.find("teeth")!=std::string::npos;V color=pass?surface.wire:surface.eye?V{1,1,1}:teeth?V{.80f,.81f,.75f}:V{.44f,.51f,.57f};c.color[0]=color.x;c.color[1]=color.y;c.color[2]=color.z;c.color[3]=1;c.mode=pass;c.eye=surface.eye?1:0;setConstants(c);ID3D11ShaderResourceView* inputs[]={g.positions.view.Get(),g.normals.view.Get(),g.uv.view.Get()};context->VSSetShaderResources(0,3,inputs);auto& index=pass?g.edges:g.triangles;context->IASetIndexBuffer(index.data.Get(),DXGI_FORMAT_R32_UINT,0);context->DrawIndexed(index.count,0,0);}
+   for(size_t s=0;s<surfaces.size();++s){const auto& surface=surfaces[s];if(surface.name.find("eyeshell")!=std::string::npos||(!drawLashes&&surface.name.find("eyelashes")!=std::string::npos))continue;auto& g=levels[lod][s];V color=pass?palette.wire(surface):palette.material(surface);copyColor(c.color,color);c.mode=pass;c.eye=surface.eye?1:0;setConstants(c);ID3D11ShaderResourceView* inputs[]={g.positions.view.Get(),g.normals.view.Get(),g.uv.view.Get()};context->VSSetShaderResources(0,3,inputs);auto& index=pass?g.edges:g.triangles;context->IASetIndexBuffer(index.data.Get(),DXGI_FORMAT_R32_UINT,0);context->DrawIndexed(index.count,0,0);}
   }
-  if(points){c.mode=2;c.eye=0;c.color[0]=.95f;c.color[1]=.73f;c.color[2]=.3f;setConstants(c);context->OMSetBlendState(nullptr,nullptr,~0u);context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_POINTLIST);ID3D11ShaderResourceView* p=jointPoints.view.Get();context->VSSetShaderResources(0,1,&p);context->Draw(jointPoints.count,0);}
+  if(points){c.mode=2;c.eye=0;copyColor(c.color,palette.colors[ViewportPalette::Point]);setConstants(c);context->OMSetBlendState(nullptr,nullptr,~0u);context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_POINTLIST);ID3D11ShaderResourceView* p=jointPoints.view.Get();context->VSSetShaderResources(0,1,&p);context->Draw(jointPoints.count,0);}
   // Present without a vertical-blank wait; playback is driven by the shared clock.
   HRESULT hr=swap->Present(0,0);presentStatus=hr;check(hr,"Present GPU preview");++frames;
  }

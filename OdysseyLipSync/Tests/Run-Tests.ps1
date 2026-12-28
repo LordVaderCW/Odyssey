@@ -1,4 +1,4 @@
-param([ValidateSet('Debug','Release')][string]$Configuration='Release', [ValidateSet('x64','x86')][string]$Platform='x86', [string]$OutputDirectory='', [string]$EvidenceDirectory='')
+param([ValidateSet('Debug','Release')][string]$Configuration='Release', [ValidateSet('x64','x86')][string]$Platform='x86', [string]$OutputDirectory='', [string]$EvidenceDirectory='', [ValidateSet('All','Automated','Desktop','Integration')][string]$Suite='All')
 $ErrorActionPreference='Stop'
 $repo=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 $locator=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
@@ -28,18 +28,28 @@ $buildOptions=@('/t:Build',"/p:Configuration=$Configuration","/p:Platform=$cppPl
 if($LASTEXITCODE -ne 0){throw 'Application build failed.'}
 New-Item -ItemType Directory -Force -Path $evidence | Out-Null
 $compiler=Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+if($Suite -ne 'Integration') {
 $test=Join-Path $evidence 'OdysseyLipSync.RegressionTests.exe'
-& $compiler /nologo /langversion:4 "/platform:$Platform" "/out:$test" "/reference:${env:ProgramFiles(x86)}/Reference Assemblies/Microsoft/Framework/.NETFramework/v4.0/WindowsBase.dll" "/reference:$output/Odyssey.dll" "/reference:$output/OdysseyLipSync.exe" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll (Join-Path $PSScriptRoot 'DialogueRegressionTests.cs') (Join-Path $PSScriptRoot 'CustomControlInputTests.cs') (Join-Path $PSScriptRoot 'CustomComboInputTests.cs') (Join-Path $PSScriptRoot 'PreviewInteractionTests.cs') (Join-Path $PSScriptRoot 'ArtworkRendererTests.cs')
+& $compiler /nologo /langversion:4 "/platform:$Platform" "/out:$test" "/reference:${env:ProgramFiles(x86)}/Reference Assemblies/Microsoft/Framework/.NETFramework/v4.0/WindowsBase.dll" "/reference:$output/Odyssey.dll" "/reference:$output/OdysseyLipSync.exe" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll (Join-Path $PSScriptRoot 'DialogueRegressionTests.cs') (Join-Path $PSScriptRoot 'CustomControlInputTests.cs') (Join-Path $PSScriptRoot 'CustomComboInputTests.cs') (Join-Path $PSScriptRoot 'PreviewInteractionTests.cs') (Join-Path $PSScriptRoot 'ArtworkRendererTests.cs') (Join-Path $PSScriptRoot 'ThemePersistenceTests.cs') (Join-Path $PSScriptRoot 'SettingsAppearanceTests.cs') (Join-Path $PSScriptRoot 'DockingInteractionTests.cs') (Join-Path $PSScriptRoot 'ScrollbarMetricsTests.cs')
 if($LASTEXITCODE -ne 0){throw 'Test compilation failed.'}
 # A mixed native/managed EXE must host its own interoperability tests.
-$report=Join-Path $evidence 'sdk-tests.log'
+$report=Join-Path $evidence $(if($Suite -eq 'Desktop'){'desktop-input-tests.log'}else{'sdk-tests.log'})
 if(Test-Path -LiteralPath $report){Remove-Item -LiteralPath $report}
-$process=Start-Process -FilePath (Join-Path $output 'OdysseyLipSync.exe') -ArgumentList @('--run-regressions',('"'+$report+'"'),('"'+(Join-Path $PSScriptRoot 'Fixtures')+'"')) -WindowStyle Hidden -PassThru
-# Includes repeated 30,000-key loads, cancellation, disposal and UI rendering stress cases.
+# Keep desktop verification independently repeatable without making the user
+# reserve their pointer for the remaining native, layout and compatibility work.
+Write-Output "Running $Suite suite. All remains the default; Automated and Desktop are complementary phases."
+$previousSuite=$env:ODYSSEY_REGRESSION_SUITE
+try {
+    $env:ODYSSEY_REGRESSION_SUITE=$Suite
+    $process=Start-Process -FilePath (Join-Path $output 'OdysseyLipSync.exe') -ArgumentList @('--run-regressions',('"'+$report+'"'),('"'+(Join-Path $PSScriptRoot 'Fixtures')+'"')) -WindowStyle Hidden -PassThru
+} finally { $env:ODYSSEY_REGRESSION_SUITE=$previousSuite }
+# Includes theme save/rollback and docking input matrices in addition to repeated
+# 30,000-key loads, cancellation, disposal and UI rendering stress cases.
 # UI responsiveness has its own measured heartbeat assertion inside the suite.
-if(!$process.WaitForExit(120000)){ $process.Kill(); throw 'Regression tests timed out.' }
+if(!$process.WaitForExit(360000)){ $process.Kill(); throw 'Regression tests timed out.' }
 if(Test-Path $report){ Get-Content $report }
 if($process.ExitCode -ne 0){throw 'SDK / native import regressions failed.'}
+if($Suite -eq 'Desktop'){return}
 $nativeTest=Join-Path $evidence 'MetaHumanNativeTests.exe'
 & $compiler /nologo "/platform:$Platform" "/out:$nativeTest" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll (Join-Path $PSScriptRoot 'MetaHumanNativeTests.cs')
 if($LASTEXITCODE -ne 0){throw 'Native mesh test compilation failed.'}
@@ -50,11 +60,19 @@ $gpuTest=Join-Path $evidence 'MetaHumanGpuTests.exe'
 if($LASTEXITCODE -ne 0){throw 'Hardware viewport test compilation failed.'}
 & $gpuTest (Join-Path $output 'OdysseyMetaHuman.dll') (Join-Path $output 'Resources/MetaHuman/face.dna') $evidence | Tee-Object -FilePath (Join-Path $evidence 'metahuman-gpu.log')
 if($LASTEXITCODE -ne 0){throw 'Hardware viewport regressions failed.'}
+} else {
+    Write-Output 'Integration phase only: interoperability, complete layout/editing and .NET 4.0 compatibility. Application and GPU regressions must be verified separately.'
+}
 foreach($mode in @('--interop-test','--verify-layout')){
     $report=Join-Path $evidence ($mode.Substring(2)+'.txt')
     if(Test-Path -LiteralPath $report){Remove-Item -LiteralPath $report}
     $process=Start-Process -FilePath (Join-Path $output 'OdysseyLipSync.exe') -ArgumentList @($mode,('"'+$report+'"')) -WindowStyle Hidden -PassThru
-    if(!$process.WaitForExit(30000)){ $process.Kill(); throw "$mode timed out." }
+    # Layout verification renders seven window sizes through 4K, then exercises
+    # generation, exports, curve editing, all settings pages in three themes,
+    # editor lifetimes and asynchronous playback. Its outer watchdog covers the
+    # complete workload; individual responsiveness deadlines remain unchanged.
+    $verificationTimeout=if($mode -eq '--verify-layout'){180000}else{30000}
+    if(!$process.WaitForExit($verificationTimeout)){ $process.Kill(); throw "$mode timed out." }
     if($process.ExitCode -ne 0){if(Test-Path $report){Get-Content $report};throw "$mode failed."}
     "PASS: $mode" | Set-Content -LiteralPath $report
 }

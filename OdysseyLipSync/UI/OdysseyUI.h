@@ -5,6 +5,7 @@
 #include "OdysseyLayoutArtwork.h"
 #include "OdysseyChromeArtwork.h"
 #include "OdysseyScrollbars.h"
+#include "OdysseyThemes.h"
 using namespace System;
 using namespace System::Drawing;
 using namespace System::Windows::Forms;
@@ -26,13 +27,17 @@ ref class OdysseyPalette sealed
         Error, Grid, ViewportText;
     Color Navy, BrandWhite, LipSyncGreen, SecondaryText, ActiveText, Icon, Status, Separator,
         Hover, Pressed, Disabled, DisabledText, Focus, ViewportGrid, Wireframe, Geometry, Playhead, Waveform;
+    Color AutoKeyOff, AutoKeyOn, PreviewSelected, PlaybackFace, LogSuccess, LogWarning, LogError;
+    Color PlotBackground, PlotGrid, PlotText, PlotPrimary, PlotPlayhead;
+    Color MeshSurface, MeshTeeth, MeshIris, MeshPupil, MeshHighlight, MeshTongue;
     array<Color> ^ Tracks;
+    array<Color> ^ PlotTracks;
 };
 /// <summary>Application-wide visibility of optional dock-header controls.</summary>
 public ref class OdysseyControlPreferences sealed
 {
 public:
-    OdysseyControlPreferences(){Version=1;ShowPanelIcons=true;TitleAlignment="Left";IconAlignment="Left";TitleHeight=28;IconWidth=16;IconHeight=16;HeaderPadding=4;HeaderMargin=0;}
+    OdysseyControlPreferences(){Version=1;ShowPanelIcons=true;ShowPanelMenus=true;ShowPanelCloseButtons=true;TitleAlignment="Left";IconAlignment="Left";TitleHeight=36;IconWidth=22;IconHeight=22;HeaderPadding=4;HeaderMargin=0;HeaderInset=4;HeaderButtonPadding=4;ToolbarButtonSize=32;ToolbarIconSize=24;ToolbarHeight=40;ToolbarPadding=4;RibbonButtonHeight=56;RibbonIconSize=24;RibbonPadding=4;TabHeight=30;TabPaddingX=12;TabPaddingY=4;ContentInset=4;CommandRowHeight=44;CommandPadding=6;ButtonHeight=28;FieldHeight=26;RowHeight=24;ScrollBarWidth=18;SplitterWidth=5;}
     property String^ PreviewDnaPath;
     property String^ TitleAlignment;
     property String^ IconAlignment;
@@ -41,6 +46,26 @@ public:
     property int IconHeight;
     property int HeaderPadding;
     property int HeaderMargin;
+    property int HeaderInset;
+    property int HeaderButtonPadding;
+    property int ToolbarButtonSize;
+    property int ToolbarIconSize;
+    property int ToolbarHeight;
+    property int ToolbarPadding;
+    property int RibbonButtonHeight;
+    property int RibbonIconSize;
+    property int RibbonPadding;
+    property int TabHeight;
+    property int TabPaddingX;
+    property int TabPaddingY;
+    property int ContentInset;
+    property int CommandRowHeight;
+    property int CommandPadding;
+    property int ButtonHeight;
+    property int FieldHeight;
+    property int RowHeight;
+    property int ScrollBarWidth;
+    property int SplitterWidth;
     void Validate();
     property int Version;
     property bool ShowPanelIcons;
@@ -57,6 +82,8 @@ public:
     static void Load();
     static void Save(OdysseyControlPreferences^ preferences);
     static void Apply(OdysseyControlPreferences^ preferences);
+    static void ApplyMetrics(Control^ root);
+    static void ApplyControlMetrics(Control^ control);
 private:
     static OdysseyControlPreferences^ current_=gcnew OdysseyControlPreferences();
     static String^ Path();
@@ -70,7 +97,16 @@ ref class OdysseyThemeManager abstract sealed
     static int Scale(Control ^ control, int logical);
     static Color Track(int index);
     static property String^ Preset {String^ get(){return preset_;}}
+    static property String^ BasePreset {String^ get(){return basePreset_;}}
+    /// <summary>Optional directory override; also isolates startup selection in tests.</summary>
+    static property String^ ThemeStorageDirectory;
     static property int Revision {int get(){return revision_;}}
+    static OdysseyThemeDefinition^ CaptureTheme();
+    static void ApplyTheme(OdysseyThemeDefinition^ definition);
+    static OdysseyThemeDefinition^ LoadTheme(String^ path);
+    static void SaveTheme(String^ path,OdysseyThemeDefinition^ definition);
+    static void SaveCustomTheme(OdysseyThemeDefinition^ definition);
+    static array<String^>^ ThemeNames();
     static void SetPreset(String^ name);
     static void LoadSettings();
     static void SavePreset(String^ name);
@@ -81,7 +117,12 @@ ref class OdysseyThemeManager abstract sealed
     static Drawing::Font ^ font_;
     static Drawing::Font ^ toolbarFont_;
     static String^ preset_="Light";
+    static String^ basePreset_="Light";
     static int revision_;
+    static OdysseyPalette^ CreatePalette(String^ basePreset);
+    static String^ ThemeDirectory();
+    static String^ SelectionPath();
+    static OdysseyThemeDefinition^ FindTheme(String^ name);
     static System::Runtime::CompilerServices::ConditionalWeakTable<Form^,Object^>^ autoKeyCaptions_=gcnew System::Runtime::CompilerServices::ConditionalWeakTable<Form^,Object^>();
     static void ApplyWindowColors(Object^ sender, EventArgs^ e);
     [System::Runtime::InteropServices::DllImport("dwmapi.dll")]
@@ -220,7 +261,8 @@ ref class OdysseyTabControl : TabControl
     int hotTab_ = -1;
     bool headerPressed_;
     int headerClicks_;
-    int HeaderAt(Point location);
+      int HeaderAt(Point location);
+      int HeaderHeight(){auto p=OdysseyControlSettings::Current;return Math::Max(OdysseyThemeManager::Scale(this,p->TabHeight),Font->Height+2*OdysseyThemeManager::Scale(this,p->TabPaddingY));}
     void HideNativeOverflow();
     [System::Runtime::InteropServices::DllImport("user32.dll",EntryPoint="FindWindowExW",CharSet=System::Runtime::InteropServices::CharSet::Unicode)]
     static IntPtr FindTabChild(IntPtr parent,IntPtr after,String^ className,String^ title);
@@ -341,10 +383,11 @@ ref class OdysseyPropertyInspector : UserControl
         SelectedObject { Object ^ get() { return target_; } void set(Object ^ value); } event EventHandler ^ BeforeEdit;
     event EventHandler ^ Edited;
     void ExpandCategory(String ^ category);
+    void ReflowMetrics();
 
   private:
     Object ^ target_;
-    bool updating_;
+    bool updating_,reflowing_;
     FlowLayoutPanel ^ rows_;
     Dictionary<String ^, Control ^> ^ editors_;
     Dictionary<String ^, System::ComponentModel::PropertyDescriptor ^> ^ descriptors_;

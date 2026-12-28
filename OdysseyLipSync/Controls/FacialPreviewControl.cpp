@@ -82,8 +82,9 @@ namespace OdysseyLipSync { namespace Controls {
         {
             bool current=mesh_->DnaPath==(String::IsNullOrWhiteSpace(requestedDna_)?MetaHumanModel::DefaultPath():requestedDna_);
             renderStatus_->Visible=ShowOverlays&&current&&mesh_->Ready;renderStatus_->Text=mesh_->Status;
+            renderStatus_->BackColor=UI::OdysseyThemeManager::Palette->Viewport;renderStatus_->ForeColor=UI::OdysseyThemeManager::Palette->ViewportText;
             if(!printing_&&current&&mesh_->Ready&&mesh_->Present(Handle,Width,Height,camera_,ShowMesh,ShowTopology,ShowBoneMap,ShowEyelashes))return;
-            String^ key=String::Join("|",gcnew array<Object^>{Width,Height,mesh_->Revision,camera_->Yaw,camera_->Pitch,camera_->PanX,camera_->PanY,camera_->FieldOfView,camera_->Zoom,ShowMesh,ShowTopology,ShowBoneMap,ShowEyelashes});
+            String^ key=String::Join("|",gcnew array<Object^>{Width,Height,mesh_->Revision,UI::OdysseyThemeManager::Revision,camera_->Yaw,camera_->Pitch,camera_->PanX,camera_->PanY,camera_->FieldOfView,camera_->Zoom,ShowMesh,ShowTopology,ShowBoneMap,ShowEyelashes});
             if(current&&key!=frameKey_){auto next=mesh_->Capture(Width,Height,camera_,ShowMesh,ShowTopology,ShowBoneMap,ShowEyelashes);if(next!=nullptr){delete background_;background_=next;frameKey_=key;}}
             if(current&&mesh_->Ready&&background_!=nullptr&&background_->Size==ClientSize)e->Graphics->DrawImageUnscaled(background_,0,0);else e->Graphics->Clear(UI::OdysseyThemeManager::Palette->Viewport);
             auto color=UI::OdysseyThemeManager::Palette->ViewportText;
@@ -173,7 +174,7 @@ namespace OdysseyLipSync { namespace Controls {
                 {
                     auto upper=MouthWireTopology::Lip(c,true),lower=MouthWireTopology::Lip(c,false);
                     auto outline=gcnew array<PointF>(50);for(int i=0;i<25;++i){outline[i]=Project(SchematicGeometry::Face(upper[i]),c,1);outline[25+i]=Project(SchematicGeometry::Face(lower[24-i]),c,1);}
-                    auto aperture=gcnew Drawing2D::GraphicsPath();auto state=g->Save();auto teeth=gcnew Pen(Color::WhiteSmoke,1);auto tongue=gcnew Pen(Color::LightGreen,1);
+                    auto aperture=gcnew Drawing2D::GraphicsPath();auto state=g->Save();auto teeth=gcnew Pen(UI::OdysseyThemeManager::Palette->MeshTeeth,1);auto tongue=gcnew Pen(UI::OdysseyThemeManager::Palette->MeshTongue,1);
                     try{aperture->AddPolygon(outline);g->SetClip(aperture,Drawing2D::CombineMode::Intersect);
                         for(int i=0;i<8;++i){double x=-.12+i*.03;Wire(g,teeth,SchematicPoint(x,.15,.285),SchematicPoint(x,.185,.285),c,1);Wire(g,teeth,SchematicPoint(x,.185,.285),SchematicPoint(x+.03,.185,.285),c,1);}
                         double up=SchematicGeometry::Value(c,"CTRL_expressions_tongueUp")*.055;

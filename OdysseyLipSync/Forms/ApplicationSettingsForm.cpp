@@ -10,27 +10,83 @@ using namespace System::IO;
 using namespace System::ComponentModel;
 using namespace Odyssey::Classes::Global::Application;
 namespace OdysseyLipSync { namespace Forms {
+    // Native list geometry and buffered drawing are retained; section labels do
+    // not participate in mouse, keyboard or programmatic selection.
+    ref class SettingsNavigationList sealed : OdysseyListBox {
+    public:
+        SettingsNavigationList(){lastSelection_=-1;Tag="settings-navigation";}
+        property System::Collections::Generic::HashSet<String^>^ SectionTitles;
+    protected:
+        virtual void OnDrawItem(DrawItemEventArgs^ e) override{ListBox::OnDrawItem(e);}
+        virtual void OnMouseMove(MouseEventArgs^ e) override{ListBox::OnMouseMove(e);}
+        virtual void OnMouseEnter(EventArgs^ e) override{ListBox::OnMouseEnter(e);}
+        virtual void OnMouseLeave(EventArgs^ e) override{ListBox::OnMouseLeave(e);}
+        virtual void OnSelectedIndexChanged(EventArgs^ e) override{
+            if(selecting_)return;
+            if(IsSection(SelectedIndex)){selecting_=true;try{SelectedIndex=lastSelection_;}finally{selecting_=false;}return;}
+            lastSelection_=SelectedIndex;ListBox::OnSelectedIndexChanged(e);
+        }
+        virtual void OnKeyDown(KeyEventArgs^ e) override{
+            int direction=0,target=SelectedIndex;
+            if(e->KeyCode==Keys::Up){direction=-1;--target;}
+            else if(e->KeyCode==Keys::Down){direction=1;++target;}
+            else if(e->KeyCode==Keys::Home){direction=1;target=0;}
+            else if(e->KeyCode==Keys::End){direction=-1;target=Items->Count-1;}
+            else if(e->KeyCode==Keys::PageUp){direction=-1;target=Math::Max(0,target-Math::Max(1,ClientSize.Height/Math::Max(1,ItemHeight)));}
+            else if(e->KeyCode==Keys::PageDown){direction=1;target=Math::Min(Items->Count-1,target+Math::Max(1,ClientSize.Height/Math::Max(1,ItemHeight)));}
+            if(direction!=0){while(target>=0&&target<Items->Count&&IsSection(target))target+=direction;if(target>=0&&target<Items->Count)SelectedIndex=target;e->Handled=true;e->SuppressKeyPress=true;}
+            ListBox::OnKeyDown(e);
+        }
+        virtual void WndProc(Message% m) override{
+            if(m.Msg==0x201||m.Msg==0x203||(m.Msg==0x200&&Capture)){
+                long long position=m.LParam.ToInt64();int index=IndexFromPoint(Point((short)(position&65535),(short)((position>>16)&65535)));
+                if(IsSection(index)){m.Result=IntPtr::Zero;return;}
+            }
+            OdysseyListBox::WndProc(m);
+        }
+    private:
+        int lastSelection_;bool selecting_;
+        bool IsSection(int index){return index>=0&&index<Items->Count&&SectionTitles!=nullptr&&SectionTitles->Contains(safe_cast<String^>(Items[index]));}
+    };
+    ref class SettingsColorSwatch sealed : OdysseyButton {
+    public:
+        property Color Swatch;
+    protected:
+        virtual void OnPaint(PaintEventArgs^ e) override{
+            e->Graphics->Clear(Parent==nullptr?OdysseyThemeManager::Palette->Panel:Parent->BackColor);
+            auto bounds=Drawing::Rectangle::Inflate(ClientRectangle,-2,-2);
+            e->Graphics->FillRectangle(OdysseyDrawing::Brush(Swatch),bounds);
+            e->Graphics->DrawRectangle(OdysseyDrawing::Pen(Focused?OdysseyThemeManager::Palette->Focus:OdysseyThemeManager::Palette->Border),Drawing::Rectangle(bounds.X,bounds.Y,Math::Max(0,bounds.Width-1),Math::Max(0,bounds.Height-1)));
+        }
+    };
     namespace {
         TableLayoutPanel^ SettingsPage(String^ title) {
             auto page=gcnew OdysseyLipSync::UI::OdysseyTableLayoutPanel();page->Dock=DockStyle::Fill;page->AutoScroll=true;page->Padding=Padding(16);page->ColumnCount=3;
-            page->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Absolute,150));page->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Percent,100));page->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Absolute,84));
+            page->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Absolute,150));page->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Percent,100));page->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Absolute,100));
             auto heading=gcnew Label();heading->Text=title;heading->Dock=DockStyle::Fill;heading->TextAlign=ContentAlignment::MiddleLeft;page->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,40));page->Controls->Add(heading,0,0);page->SetColumnSpan(heading,3);return page;
         }
         void SettingRow(TableLayoutPanel^ page,int row,String^ label,Control^ editor){
-            page->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,40));auto caption=gcnew Label();caption->Text=label;caption->Anchor=AnchorStyles::Left;caption->AutoSize=true;page->Controls->Add(caption,0,row);editor->Dock=DockStyle::Fill;editor->AccessibleName=label;page->Controls->Add(editor,1,row);
+            page->RowStyles->Add(gcnew RowStyle(SizeType::AutoSize));auto caption=gcnew Label();caption->Text=label;caption->Anchor=AnchorStyles::Left;caption->AutoSize=true;caption->MaximumSize=Drawing::Size(OdysseyThemeManager::Scale(page,144),0);page->Controls->Add(caption,0,row);editor->AccessibleName=label;editor->Margin=Padding(3,5,3,5);
+            if(dynamic_cast<ComboBox^>(editor)!=nullptr||dynamic_cast<NumericUpDown^>(editor)!=nullptr){editor->Dock=DockStyle::None;editor->Anchor=AnchorStyles::Left;editor->Width=OdysseyThemeManager::Scale(page,dynamic_cast<NumericUpDown^>(editor)!=nullptr?100:200);}
+            else editor->Dock=DockStyle::Fill;
+            page->Controls->Add(editor,1,row);
         }
         ComboBox^ Choice(){auto c=gcnew OdysseyLipSync::UI::OdysseyComboBox();c->DropDownStyle=ComboBoxStyle::DropDownList;return c;}
+        void SettingsSection(TableLayoutPanel^ page,int row,String^ title){auto caption=gcnew Label();caption->Text=title;caption->Dock=DockStyle::Fill;caption->TextAlign=ContentAlignment::MiddleLeft;page->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,36));page->Controls->Add(caption,0,row);page->SetColumnSpan(caption,3);}
+        bool ThemeHex(String^ text,Color% color){int value=0;if(text==nullptr)return false;text=text->Trim();if(text->StartsWith("#"))text=text->Substring(1);if(text->Length!=6||!Int32::TryParse(text,System::Globalization::NumberStyles::HexNumber,System::Globalization::CultureInfo::InvariantCulture,value))return false;color=Color::FromArgb((value>>16)&255,(value>>8)&255,value&255);return true;}
+        String^ ColorHex(Color color){return String::Format("#{0:X2}{1:X2}{2:X2}",color.R,color.G,color.B);}
+        bool BuiltInTheme(String^ name){return String::Equals(name,"Light",StringComparison::OrdinalIgnoreCase)||String::Equals(name,"Dark",StringComparison::OrdinalIgnoreCase)||String::Equals(name,"Slate",StringComparison::OrdinalIgnoreCase);}
     }
     ApplicationSettingsForm::ApplicationSettingsForm(Application::DocumentSession^ session,Unreal::PreviewSettings^ settings)
     {
-        originalTheme_=OdysseyThemeManager::Preset;originalControls_=OdysseyControlSettings::Current;
+        originalTheme_=OdysseyThemeManager::Preset;originalPalette_=OdysseyThemeManager::CaptureTheme();originalControls_=OdysseyControlSettings::Current;
         session_=session;settings_=settings->Copy();settingsProject_=session_->Project;originalFrameRate_=session_->Project->FramesPerSecond;
         Text="Application Settings";ownedIcon_=SdkBranding::CreateIcon();Icon=ownedIcon_;Size=Drawing::Size(960,660);MinimumSize=Drawing::Size(760,520);
         StartPosition=FormStartPosition::CenterParent;AutoScaleMode=System::Windows::Forms::AutoScaleMode::Dpi;
         auto layout=gcnew OdysseyLipSync::UI::OdysseyTableLayoutPanel();layout->Dock=DockStyle::Fill;layout->ColumnCount=2;layout->RowCount=2;
         layout->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Absolute,230));layout->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Percent,100));
         layout->RowStyles->Add(gcnew RowStyle(SizeType::Percent,100));layout->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,76));
-        groups_=gcnew OdysseyLipSync::UI::OdysseyListBox();groups_->Dock=DockStyle::Fill;groups_->BorderStyle=BorderStyle::None;groups_->IntegralHeight=false;
+        groups_=gcnew SettingsNavigationList();groups_->Dock=DockStyle::Fill;groups_->BorderStyle=BorderStyle::None;groups_->IntegralHeight=false;
         groups_->AccessibleName="Settings groups";groups_->DrawMode=DrawMode::OwnerDrawFixed;groups_->ItemHeight=OdysseyThemeManager::Scale(this,36);
         groups_->SelectedIndexChanged+=gcnew EventHandler(this,&ApplicationSettingsForm::GroupChanged);
         groups_->DrawItem+=gcnew DrawItemEventHandler(this,&ApplicationSettingsForm::DrawGroup);
@@ -38,6 +94,7 @@ namespace OdysseyLipSync { namespace Forms {
         auto groupsHost=OdysseyScrollHost::Wrap(groups_);layout->Controls->Add(groupsHost,0,0);layout->SetRowSpan(groupsHost,2);
         content_=gcnew OdysseyLipSync::UI::OdysseyPanel();content_->Dock=DockStyle::Fill;layout->Controls->Add(content_,1,0);
         pages_=gcnew System::Collections::Generic::Dictionary<String^,Control^>();navigation_=gcnew System::Collections::Generic::Dictionary<String^,String^>();sections_=gcnew System::Collections::Generic::HashSet<String^>();
+        safe_cast<SettingsNavigationList^>(groups_)->SectionTitles=sections_;
         String^ application="Application Settings";String^ appearanceGroup="Appearance Settings";
         String^ unrealGroup="Unreal Engine";String^ lipsync="LipSync Settings";
 
@@ -49,11 +106,10 @@ namespace OdysseyLipSync { namespace Forms {
         pathNote->Dock=DockStyle::Fill;paths->Controls->Add(pathNote,0,4);paths->SetColumnSpan(pathNote,3);paths->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,90));
         pages_["Paths"]=paths;AddPageNode(application,"Paths","Paths");
 
-        auto appearance=SettingsPage("Application appearance");theme_=Choice();theme_->Items->AddRange(gcnew array<String^>{"Light","Dark"});theme_->SelectedItem=OdysseyThemeManager::Preset;SettingRow(appearance,1,"Theme preset",theme_);
-        auto themeNote=gcnew Label();themeNote->Text="Changes preview immediately throughout the application. Save remembers your choices; Cancel, Escape or closing this window restores the previous appearance.";
-        themeNote->Dock=DockStyle::Fill;appearance->Controls->Add(themeNote,0,2);appearance->SetColumnSpan(themeNote,3);appearance->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,90));
+        auto appearance=BuildThemePage();
         pages_["Theme and Colour Palette"]=appearance;AddPageNode(appearanceGroup,"Theme and Colour Palette","Theme and Colour Palette");
         auto controls=SettingsPage("Control Customisations / Panel headers");auto preferences=OdysseyControlSettings::Current;
+        geometryFields_=gcnew System::Collections::Generic::Dictionary<String^,NumericUpDown^>();
         showPanelIcons_=gcnew OdysseyLipSync::UI::OdysseyCheckBox();showPanelIcons_->Text="Show title icons";showPanelIcons_->Checked=preferences->ShowPanelIcons;
         showPanelMenus_=gcnew OdysseyLipSync::UI::OdysseyCheckBox();showPanelMenus_->Text="Show options menus (⋮)";showPanelMenus_->Checked=preferences->ShowPanelMenus;
         showPanelClose_=gcnew OdysseyLipSync::UI::OdysseyCheckBox();showPanelClose_->Text="Show close buttons (×)";showPanelClose_->Checked=preferences->ShowPanelCloseButtons;
@@ -67,9 +123,21 @@ namespace OdysseyLipSync { namespace Forms {
         auto metricNames=gcnew array<String^>{"Title height (px)","Icon width (px)","Icon height (px)","Padding (px)","Margin (px)"};
         auto values=gcnew array<int>{preferences->TitleHeight,preferences->IconWidth,preferences->IconHeight,preferences->HeaderPadding,preferences->HeaderMargin};
         auto minimums=gcnew array<int>{24,8,8,0,0};auto maximums=gcnew array<int>{96,64,64,24,16};
-        for(int i=0;i<metrics->Length;++i){metrics[i]->Minimum=minimums[i];metrics[i]->Maximum=maximums[i];metrics[i]->Value=values[i];SettingRow(controls,6+i,metricNames[i],metrics[i]);}
+        auto propertyNames=gcnew array<String^>{"TitleHeight","IconWidth","IconHeight","HeaderPadding","HeaderMargin"};
+        for(int i=0;i<metrics->Length;++i){metrics[i]->Minimum=minimums[i];metrics[i]->Maximum=maximums[i];metrics[i]->Value=values[i];SettingRow(controls,6+i,metricNames[i],metrics[i]);geometryFields_[propertyNames[i]]=metrics[i];}
+        auto extraNames=gcnew array<String^>{"HeaderInset","HeaderButtonPadding","ToolbarButtonSize","ToolbarIconSize","ToolbarHeight","ToolbarPadding","RibbonButtonHeight","RibbonIconSize","RibbonPadding","TabHeight","TabPaddingX","TabPaddingY","ContentInset","CommandRowHeight","CommandPadding","ButtonHeight","FieldHeight","RowHeight","ScrollBarWidth","SplitterWidth"};
+        auto extraLabels=gcnew array<String^>{"Header inset (px)","Header button padding (px)","Toolbar button size (px)","Toolbar icon size (px)","Toolbar height (px)","Toolbar padding (px)","Ribbon button height (px)","Ribbon icon size (px)","Ribbon padding (px)","Tab height (px)","Tab horizontal padding (px)","Tab vertical padding (px)","Content inset (px)","Command row height (px)","Command padding (px)","Button height (px)","Field height (px)","Row height (px)","Scrollbar width (px)","Splitter width (px)"};
+        auto extraMinimums=gcnew array<int>{0,0,16,8,20,0,32,8,0,18,0,0,0,24,0,20,20,16,12,3};
+        auto extraMaximums=gcnew array<int>{24,24,72,64,120,24,100,64,24,72,40,24,24,100,24,72,64,72,40,24};
+        int controlRow=11;
+        for(int i=0;i<extraNames->Length;++i){
+            if(i==2)SettingsSection(controls,controlRow++,"Toolbars and command ribbons");
+            else if(i==9)SettingsSection(controls,controlRow++,"Tabs and content");
+            else if(i==13)SettingsSection(controls,controlRow++,"Controls and scrolling");
+            auto metric=gcnew OdysseyLipSync::UI::OdysseyNumericUpDown();metric->Minimum=extraMinimums[i];metric->Maximum=extraMaximums[i];metric->Value=safe_cast<int>(OdysseyControlPreferences::typeid->GetProperty(extraNames[i])->GetValue(preferences,nullptr));geometryFields_[extraNames[i]]=metric;SettingRow(controls,controlRow++,extraLabels[i],metric);
+        }
         auto controlNote=gcnew Label();controlNote->Text="Live preview. Heights expand to fit the icon and padding. Values scale with display DPI. Use the Window menu to show hidden panels.";
-        controlNote->Dock=DockStyle::Fill;controls->Controls->Add(controlNote,0,11);controls->SetColumnSpan(controlNote,3);controls->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,80));
+        controlNote->Dock=DockStyle::Fill;controls->Controls->Add(controlNote,0,controlRow);controls->SetColumnSpan(controlNote,3);controls->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,80));
         pages_["Control Customisations"]=controls;AddPageNode(appearanceGroup,"Control Customisations","Control Customisations");
 
         editor_=gcnew OdysseyLipSync::UI::OdysseyTextBox();project_=gcnew OdysseyLipSync::UI::OdysseyTextBox();mesh_=gcnew OdysseyLipSync::UI::OdysseyTextBox();editor_->Text=settings_->Editor;project_->Text=settings_->Project;mesh_->Text=settings_->Mesh;
@@ -99,7 +167,7 @@ namespace OdysseyLipSync { namespace Forms {
         dnaNote->Dock=DockStyle::Fill;desktop->Controls->Add(dnaNote,0,3);desktop->SetColumnSpan(dnaNote,3);desktop->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,260));pages_["Character Preview"]=desktop;AddPageNode(lipsync,"Character Preview","Character Preview");
         dnaWorker_=gcnew BackgroundWorker();dnaWorker_->DoWork+=gcnew DoWorkEventHandler(this,&ApplicationSettingsForm::DnaWork);dnaWorker_->RunWorkerCompleted+=gcnew RunWorkerCompletedEventHandler(this,&ApplicationSettingsForm::DnaReady);
         dna_->TextChanged+=gcnew EventHandler(this,&ApplicationSettingsForm::PreviewGraphics);
-        BuildRigPage();AddPageNode(lipsync,"Character Rig","Character Rig");AddPageNode(lipsync,"Bindings","Bindings");
+        BuildRigPage();AddPageNode(lipsync,"Character Rig","Character Rig");navigation_["Bindings"]="Bindings";
         for each(auto key in gcnew System::Collections::Generic::List<String^>(pages_->Keys)){auto page=pages_[key];auto scrollable=dynamic_cast<ScrollableControl^>(page);if(scrollable!=nullptr&&scrollable->AutoScroll)page=OdysseyScrollHost::Wrap(page);pages_[key]=page;content_->Controls->Add(page);page->Visible=false;}
         auto footer=gcnew OdysseyLipSync::UI::OdysseyPanel();footer->Dock=DockStyle::Fill;error_=gcnew Label();error_->Dock=DockStyle::Fill;error_->Text=settings_->LoadWarning;footer->Controls->Add(error_);
         auto actions=gcnew OdysseyLipSync::UI::OdysseyFlowLayoutPanel();actions->Dock=DockStyle::Bottom;actions->Height=40;actions->Padding=System::Windows::Forms::Padding(4);actions->FlowDirection=FlowDirection::RightToLeft;
@@ -108,29 +176,135 @@ namespace OdysseyLipSync { namespace Forms {
         OdysseyThemeManager::Apply(this);error_->ForeColor=OdysseyThemeManager::Palette->Error;ShowGroup("Theme and Colour Palette");PerformLayout();
         pluginWorker_=gcnew BackgroundWorker();pluginWorker_->DoWork+=gcnew DoWorkEventHandler(this,&ApplicationSettingsForm::PluginWork);pluginWorker_->RunWorkerCompleted+=gcnew RunWorkerCompletedEventHandler(this,&ApplicationSettingsForm::PluginReady);
         pluginProbe_=gcnew Timer();pluginProbe_->Interval=300;pluginProbe_->Tick+=gcnew EventHandler(this,&ApplicationSettingsForm::ProbePlugin);
-        for each(auto choice in gcnew array<ComboBox^>{theme_,titleAlignment_,iconAlignment_})choice->SelectedIndexChanged+=gcnew EventHandler(this,&ApplicationSettingsForm::PreviewGraphics);
-        for each(auto metric in metrics)metric->ValueChanged+=gcnew EventHandler(this,&ApplicationSettingsForm::PreviewGraphics);
+        theme_->SelectedIndexChanged+=gcnew EventHandler(this,&ApplicationSettingsForm::ThemeChanged);
+        for each(auto choice in gcnew array<ComboBox^>{titleAlignment_,iconAlignment_})choice->SelectedIndexChanged+=gcnew EventHandler(this,&ApplicationSettingsForm::PreviewGraphics);
+        for each(auto metric in geometryFields_->Values)metric->ValueChanged+=gcnew EventHandler(this,&ApplicationSettingsForm::PreviewGraphics);
         for each(auto toggle in gcnew array<CheckBox^>{showPanelIcons_,showPanelMenus_,showPanelClose_})toggle->CheckedChanged+=gcnew EventHandler(this,&ApplicationSettingsForm::PreviewGraphics);
         graphicsReady_=true;
         project_->TextChanged+=gcnew EventHandler(this,&ApplicationSettingsForm::QueuePluginProbe);FormClosing+=gcnew FormClosingEventHandler(this,&ApplicationSettingsForm::SettingsClosing);QueuePluginProbe(nullptr,EventArgs::Empty);
     }
+    TableLayoutPanel^ ApplicationSettingsForm::BuildThemePage()
+    {
+        auto page=SettingsPage("Theme and Colour Palette");
+        themeDrafts_=gcnew System::Collections::Generic::Dictionary<String^,OdysseyThemeDefinition^>(StringComparer::OrdinalIgnoreCase);
+        colorFields_=gcnew System::Collections::Generic::Dictionary<String^,TextBox^>();colorSwatches_=gcnew System::Collections::Generic::Dictionary<String^,Control^>();
+        theme_=Choice();theme_->Items->AddRange(OdysseyThemeManager::ThemeNames());SettingRow(page,1,"Theme",theme_);
+        themeName_=gcnew OdysseyTextBox();SettingRow(page,2,"Theme name",themeName_);themeName_->Dock=DockStyle::None;themeName_->Anchor=AnchorStyles::Left;themeName_->Width=200;themeName_->MaxLength=80;themeName_->Leave+=gcnew EventHandler(this,&ApplicationSettingsForm::ThemeNameChanged);
+        baseTheme_=Choice();baseTheme_->Items->AddRange(gcnew array<String^>{"Light","Dark"});SettingRow(page,3,"New theme base",baseTheme_);
+        auto create=gcnew OdysseyButton();create->Text="New theme";create->Dock=DockStyle::Fill;create->Click+=gcnew EventHandler(this,&ApplicationSettingsForm::NewTheme);page->Controls->Add(create,2,3);
+        auto files=gcnew OdysseyFlowLayoutPanel();files->Dock=DockStyle::Fill;files->WrapContents=false;files->Margin=System::Windows::Forms::Padding(0);
+        for each(String^ action in gcnew array<String^>{"Import theme…","Export theme…"}){auto button=gcnew OdysseyButton();button->Text=action;button->AutoSize=true;button->Tag=action->StartsWith("Import")?"import":"export";button->Click+=gcnew EventHandler(this,&ApplicationSettingsForm::ThemeFile);files->Controls->Add(button);}
+        page->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,40));page->Controls->Add(files,1,4);page->SetColumnSpan(files,2);
+        auto note=gcnew Label();note->Text="Choose a swatch or enter a hex colour to preview changes. New theme clones the selected Light or Dark base. Save stores your theme; Cancel, Escape and closing restore the complete previous palette. Imported themes remain a draft until Save.";note->Dock=DockStyle::Fill;page->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,84));page->Controls->Add(note,0,5);page->SetColumnSpan(note,3);
+        SettingsSection(page,6,"Palette colours");
+        auto names=gcnew System::Collections::Generic::List<String^>(originalPalette_->Colors->Keys);names->Sort(StringComparer::Ordinal);
+        int row=7;
+        for each(String^ name in names){
+            auto cell=gcnew OdysseyFlowLayoutPanel();cell->WrapContents=false;cell->AutoSize=true;cell->AutoSizeMode=System::Windows::Forms::AutoSizeMode::GrowAndShrink;cell->Margin=System::Windows::Forms::Padding(0);cell->Padding=System::Windows::Forms::Padding(0);
+            auto swatch=gcnew SettingsColorSwatch();swatch->Tag=name;swatch->Size=Drawing::Size(44,28);swatch->AccessibleName="Choose "+name+" colour";swatch->Click+=gcnew EventHandler(this,&ApplicationSettingsForm::PickThemeColor);cell->Controls->Add(swatch);colorSwatches_[name]=swatch;
+            auto value=gcnew OdysseyTextBox();value->Tag=name;value->Width=106;value->MaxLength=7;value->AccessibleName=name+" hex colour";value->TextChanged+=gcnew EventHandler(this,&ApplicationSettingsForm::ThemeColorChanged);cell->Controls->Add(value);colorFields_[name]=value;
+            String^ label=System::Text::RegularExpressions::Regex::Replace(name,"([a-z])([A-Z])","$1 $2");SettingRow(page,row++,label,cell);
+        }
+        LoadThemeDraft(originalPalette_,false);return page;
+    }
+    void ApplicationSettingsForm::LoadThemeDraft(OdysseyThemeDefinition^ definition,bool preview)
+    {
+        // Imported documents may specify only overrides. Expand their declared
+        // base before filling editors, so omitted roles never inherit stale UI.
+        OdysseyThemeManager::ApplyTheme(definition);auto complete=OdysseyThemeManager::CaptureTheme();
+        bindingTheme_=true;
+        try{
+            draftTheme_=complete;loadedThemeName_=draftTheme_->Name;themeDrafts_[draftTheme_->Name]=draftTheme_->Copy();
+            if(!theme_->Items->Contains(draftTheme_->Name))theme_->Items->Add(draftTheme_->Name);
+            theme_->SelectedItem=draftTheme_->Name;themeName_->Text=draftTheme_->Name;baseTheme_->SelectedItem=draftTheme_->BasePreset;
+            for each(auto pair in colorFields_){Color color;if(!draftTheme_->Colors->ContainsKey(pair.Key)||!ThemeHex(draftTheme_->Colors[pair.Key],color))continue;pair.Value->Text=ColorHex(color);safe_cast<SettingsColorSwatch^>(colorSwatches_[pair.Key])->Swatch=color;colorSwatches_[pair.Key]->Invalidate();}
+        }finally{bindingTheme_=false;}
+        if(preview)PreviewTheme();
+    }
+    OdysseyThemeDefinition^ ApplicationSettingsForm::ReadThemeDraft()
+    {
+        auto result=draftTheme_->Copy();result->Name=themeName_->Text->Trim();
+        if(String::IsNullOrWhiteSpace(result->Name)||result->Name->Length>80)throw gcnew FormatException("Enter a theme name between 1 and 80 characters.");
+        for each(wchar_t character in result->Name)if(Char::IsControl(character))throw gcnew FormatException("Theme names cannot contain control characters.");
+        if(BuiltInTheme(result->Name)&&!String::Equals(result->Name,draftTheme_->Name,StringComparison::OrdinalIgnoreCase))throw gcnew InvalidOperationException("Choose a new theme name; Light and Dark are built-in themes.");
+        for each(auto pair in colorFields_){Color color;if(!ThemeHex(pair.Value->Text,color))throw gcnew FormatException("Enter a six-digit hex colour for "+pair.Key+", for example #17384A.");result->Colors[pair.Key]=ColorHex(color);}
+        return result;
+    }
+    String^ ApplicationSettingsForm::NewThemeName(String^ baseName)
+    {
+        auto names=gcnew System::Collections::Generic::HashSet<String^>(OdysseyThemeManager::ThemeNames(),StringComparer::OrdinalIgnoreCase);for each(String^ name in themeDrafts_->Keys)names->Add(name);
+        String^ stem=baseName+" Custom";String^ candidate=stem;int suffix=2;while(names->Contains(candidate))candidate=String::Format("{0} {1}",stem,suffix++);return candidate;
+    }
+    void ApplicationSettingsForm::PreviewTheme()
+    {
+        auto theme=ReadThemeDraft();OdysseyThemeManager::ApplyTheme(theme);draftTheme_=theme;
+        themeDrafts_[theme->Name]=theme->Copy();bindingTheme_=true;try{if(!theme_->Items->Contains(theme->Name))theme_->Items->Add(theme->Name);theme_->SelectedItem=theme->Name;}finally{bindingTheme_=false;}
+        bool appliedSettings=false;
+        for each(Form^ form in System::Windows::Forms::Application::OpenForms)if(!form->IsDisposed){OdysseyThemeManager::Apply(form);if(Object::ReferenceEquals(form,this))appliedSettings=true;}
+        if(!appliedSettings&&!IsDisposed)OdysseyThemeManager::Apply(this);
+        if(error_!=nullptr){error_->ForeColor=OdysseyThemeManager::Palette->Error;error_->Text="";}
+        for each(auto swatch in colorSwatches_->Values)swatch->Invalidate();
+    }
+    void ApplicationSettingsForm::ThemeChanged(Object^,EventArgs^)
+    {
+        if(bindingTheme_||!graphicsReady_||closing_||graphicsSaved_||graphicsRestored_||theme_->SelectedItem==nullptr)return;
+        try{
+            String^ name=safe_cast<String^>(theme_->SelectedItem);auto previous=ReadThemeDraft();themeDrafts_[previous->Name]=previous;OdysseyThemeDefinition^ next;
+            if(!theme_->Items->Contains(previous->Name))theme_->Items->Add(previous->Name);
+            if(!themeDrafts_->TryGetValue(name,next)){OdysseyThemeManager::SetPreset(name);next=OdysseyThemeManager::CaptureTheme();}
+            LoadThemeDraft(next,true);
+        }catch(Exception^ error){bindingTheme_=true;try{theme_->SelectedItem=draftTheme_->Name;}finally{bindingTheme_=false;}error_->Text=error->Message;}
+    }
+    void ApplicationSettingsForm::ThemeNameChanged(Object^,EventArgs^)
+    {
+        if(bindingTheme_||!graphicsReady_||closing_||graphicsSaved_||graphicsRestored_||draftTheme_->Name==themeName_->Text->Trim())return;
+        try{PreviewTheme();}catch(Exception^ error){error_->Text=error->Message;}
+    }
+    void ApplicationSettingsForm::NewTheme(Object^,EventArgs^)
+    {
+        try{String^ basis=safe_cast<String^>(baseTheme_->SelectedItem);String^ name=themeName_->Text->Trim();if(String::IsNullOrWhiteSpace(name)||BuiltInTheme(name)||name==loadedThemeName_)name=NewThemeName(basis);OdysseyThemeManager::SetPreset(basis);auto next=OdysseyThemeManager::CaptureTheme();next->Name=name;LoadThemeDraft(next,true);}
+        catch(Exception^ error){error_->Text=error->Message;}
+    }
+    void ApplicationSettingsForm::ThemeColorChanged(Object^ sender,EventArgs^)
+    {
+        if(bindingTheme_||!graphicsReady_||closing_||graphicsSaved_||graphicsRestored_)return;auto field=safe_cast<TextBox^>(sender);Color color;
+        if(!ThemeHex(field->Text,color)){error_->Text="Enter a six-digit hex colour, for example #17384A.";return;}
+        try{
+            if(BuiltInTheme(themeName_->Text->Trim()))themeName_->Text=NewThemeName(draftTheme_->BasePreset);
+            safe_cast<SettingsColorSwatch^>(colorSwatches_[safe_cast<String^>(field->Tag)])->Swatch=color;
+            PreviewTheme();
+        }catch(Exception^ error){error_->Text=error->Message;}
+    }
+    void ApplicationSettingsForm::PickThemeColor(Object^ sender,EventArgs^)
+    {
+        String^ name=safe_cast<String^>(safe_cast<Control^>(sender)->Tag);auto dialog=gcnew ColorDialog();
+        try{Color color;if(ThemeHex(colorFields_[name]->Text,color))dialog->Color=color;dialog->FullOpen=true;dialog->SolidColorOnly=true;if(dialog->ShowDialog(this)==System::Windows::Forms::DialogResult::OK)colorFields_[name]->Text=ColorHex(dialog->Color);}
+        finally{delete dialog;}
+    }
+    void ApplicationSettingsForm::ThemeFile(Object^ sender,EventArgs^)
+    {
+        bool importing=safe_cast<String^>(safe_cast<Control^>(sender)->Tag)=="import";FileDialog^ dialog=importing?safe_cast<FileDialog^>(gcnew OpenFileDialog()):safe_cast<FileDialog^>(gcnew SaveFileDialog());
+        try{dialog->Filter="Odyssey theme|*.odml";dialog->DefaultExt="odml";dialog->AddExtension=true;if(dialog->ShowDialog(this)!=System::Windows::Forms::DialogResult::OK)return;if(importing){auto previous=ReadThemeDraft();themeDrafts_[previous->Name]=previous;auto imported=OdysseyThemeManager::LoadTheme(dialog->FileName);if(BuiltInTheme(imported->Name))imported->Name=NewThemeName(imported->BasePreset);LoadThemeDraft(imported,true);}else{OdysseyThemeManager::SaveTheme(dialog->FileName,ReadThemeDraft());error_->Text="Theme exported.";}}
+        catch(Exception^ error){error_->Text=error->Message;}finally{delete dialog;}
+    }
     OdysseyControlPreferences^ ApplicationSettingsForm::ReadControls()
     {
-        auto p=gcnew OdysseyControlPreferences();p->PreviewDnaPath=dna_->Text;p->ShowPanelIcons=showPanelIcons_->Checked;p->ShowPanelMenus=showPanelMenus_->Checked;p->ShowPanelCloseButtons=showPanelClose_->Checked;
+        auto p=originalControls_->Copy();p->PreviewDnaPath=dna_->Text;p->ShowPanelIcons=showPanelIcons_->Checked;p->ShowPanelMenus=showPanelMenus_->Checked;p->ShowPanelCloseButtons=showPanelClose_->Checked;
         p->TitleAlignment=safe_cast<String^>(titleAlignment_->SelectedItem);p->IconAlignment=safe_cast<String^>(iconAlignment_->SelectedItem);
-        p->TitleHeight=Decimal::ToInt32(titleHeight_->Value);p->IconWidth=Decimal::ToInt32(iconWidth_->Value);p->IconHeight=Decimal::ToInt32(iconHeight_->Value);p->HeaderPadding=Decimal::ToInt32(headerPadding_->Value);p->HeaderMargin=Decimal::ToInt32(headerMargin_->Value);return p;
+        for each(auto pair in geometryFields_)OdysseyControlPreferences::typeid->GetProperty(pair.Key)->SetValue(p,Decimal::ToInt32(pair.Value->Value),nullptr);return p;
     }
-    void ApplicationSettingsForm::ApplyGraphics(String^ theme,OdysseyControlPreferences^ preferences)
+    void ApplicationSettingsForm::ApplyGraphics(OdysseyThemeDefinition^ theme,OdysseyControlPreferences^ preferences)
     {
-        bool changed=theme!=OdysseyThemeManager::Preset;
-        if(changed)OdysseyThemeManager::SetPreset(theme);
+        OdysseyThemeManager::ApplyTheme(theme);
         OdysseyControlSettings::Apply(preferences);
-        if(changed){for each(Form^ form in System::Windows::Forms::Application::OpenForms)OdysseyThemeManager::Apply(form);OdysseyThemeManager::Apply(this);}
+        bool appliedSettings=false;
+        for each(Form^ form in System::Windows::Forms::Application::OpenForms)if(!form->IsDisposed){OdysseyThemeManager::Apply(form);if(Object::ReferenceEquals(form,this))appliedSettings=true;}
+        if(!appliedSettings&&!IsDisposed)OdysseyThemeManager::Apply(this);
     }
     void ApplicationSettingsForm::PreviewGraphics(Object^,EventArgs^)
-    {if(graphicsReady_&&!disposed_)ApplyGraphics(safe_cast<String^>(theme_->SelectedItem),ReadControls());}
+    {if(graphicsReady_&&!disposed_&&!closing_&&!graphicsSaved_&&!graphicsRestored_)OdysseyControlSettings::Apply(ReadControls());}
     void ApplicationSettingsForm::RestoreGraphics()
-    {if(!graphicsReady_||graphicsSaved_||graphicsRestored_)return;graphicsRestored_=true;ApplyGraphics(originalTheme_,originalControls_);}
+    {if(!graphicsReady_||graphicsSaved_||graphicsRestored_)return;graphicsRestored_=true;ApplyGraphics(originalPalette_,originalControls_);}
     void ApplicationSettingsForm::ImportDna(Object^,EventArgs^)
     {
         if(dnaWorker_->IsBusy)return;auto dialog=gcnew OpenFileDialog();
@@ -216,13 +390,13 @@ namespace OdysseyLipSync { namespace Forms {
     }
     void ApplicationSettingsForm::CancelSettings(Object^,EventArgs^){Close();}
     void ApplicationSettingsForm::SettingsClosing(Object^,FormClosingEventArgs^ e)
-    {if(installingPlugin_){e->Cancel=true;error_->Text="Plugin installation is in progress. Wait for it to finish before closing Settings.";}else RestoreGraphics();}
+    {if(installingPlugin_){e->Cancel=true;error_->Text="Plugin installation is in progress. Wait for it to finish before closing Settings.";}else{closing_=true;RestoreGraphics();}}
     void ApplicationSettingsForm::ShowGroup(String^ name)
     {
         // Retain existing menu/test entry points while exposing the grouped navigation.
         if(name=="Appearance"||name=="Appearance Settings")name="Theme and Colour Palette";
         else if(name=="Unreal Engine")name="Plugin Management";
-        else if(name=="Rig and bindings")name="Bindings";
+        else if(name=="Rig and bindings"||name=="Bindings")name="RigLogic Bindings";
         else if(name=="Application Settings")name="Paths";
         else if(name=="LipSync Settings")name="Frame Rate";
         if(!navigation_->ContainsKey(name))throw gcnew ArgumentException("Unknown settings page: "+name);
@@ -232,13 +406,17 @@ namespace OdysseyLipSync { namespace Forms {
     {
         if(e->Index<0)return;
         String^ title=safe_cast<String^>(groups_->Items[e->Index]);bool section=sections_->Contains(title);
-        auto bounds=e->Bounds;auto foreground=OdysseyStandardArtwork::ListItem(groups_,e);
+        auto bounds=e->Bounds;bool selected=!section&&(e->State&DrawItemState::Selected)==DrawItemState::Selected;
+        e->Graphics->FillRectangle(OdysseyDrawing::Brush(groups_->BackColor),bounds);
+        if(selected)OdysseyStandardArtwork::Surface(e->Graphics,bounds,"ListItem","Selected");
+        auto foreground=!groups_->Enabled?OdysseyThemeManager::Palette->DisabledText:section?OdysseyThemeManager::Palette->Muted:selected?OdysseyThemeManager::Palette->BrandWhite:OdysseyThemeManager::Palette->Text;
+        if(selected&&groups_->Focused)ControlPaint::DrawFocusRectangle(e->Graphics,Drawing::Rectangle::Inflate(bounds,-4,-3),OdysseyThemeManager::Palette->Focus,groups_->BackColor);
         bounds.X+=section?16:30;bounds.Width-=section?20:34;
         TextRenderer::DrawText(e->Graphics,title,section?groupFont_:groups_->Font,bounds,foreground,TextFormatFlags::Left|TextFormatFlags::VerticalCenter|TextFormatFlags::EndEllipsis);
     }
     void ApplicationSettingsForm::GroupChanged(Object^,EventArgs^)
     {
-        if(pages_==nullptr||groups_->SelectedItem==nullptr)return;
+        if(pages_==nullptr||groups_->SelectedItem==nullptr||sections_->Contains(safe_cast<String^>(groups_->SelectedItem)))return;
         String^ page=navigation_[safe_cast<String^>(groups_->SelectedItem)];
         try{for each(auto pair in pages_)pair.Value->Visible=pair.Key==page;}finally{content_->PerformLayout();}
     }
@@ -251,10 +429,11 @@ namespace OdysseyLipSync { namespace Forms {
             int fps=Int32::Parse(safe_cast<String^>(frameRate_->SelectedItem));
             if((rigDirty_||fps!=originalFrameRate_)&&session_->Project!=settingsProject_)throw gcnew InvalidOperationException("The active project changed. Reopen Settings before editing its rig or frame rate.");
             auto generation=session_->CaptureGenerationSettings();generation->FramesPerSecond=fps;generation->Validate();
+            auto theme=ReadThemeDraft();OdysseyThemeManager::ApplyTheme(theme);themeDrafts_[theme->Name]=theme;
             auto next=settings_->Copy();next->Editor=editor_->Text;next->Project=project_->Text;next->Mesh=mesh_->Text;
             if(editor_->Text!=settings_->Editor||project_->Text!=settings_->Project||mesh_->Text!=settings_->Mesh)next->Save();
-            String^ theme=safe_cast<String^>(theme_->SelectedItem);
-            if(theme!=originalTheme_)OdysseyThemeManager::SavePreset(theme);
+            for each(auto draft in themeDrafts_->Values)if(!BuiltInTheme(draft->Name))OdysseyThemeManager::SaveCustomTheme(draft);
+            OdysseyThemeManager::SavePreset(theme->Name);
             auto preferences=ReadControls();
             OdysseyControlSettings::Save(preferences);
             if(rigDirty_){String^ before=session_->Snapshot();session_->Project->Rig=PerformanceResourceSerializer::ReadRig(PerformanceResourceSerializer::WriteRig(rig_));session_->CommitProperties(before);}
@@ -270,7 +449,7 @@ namespace OdysseyLipSync { namespace Forms {
         auto note=gcnew Label();note->Text="Shared character mappings used by preview and export. Source/target curves, scales and limits are saved with the project; Unreal evaluates the character's DNA through RigLogic.";note->Dock=DockStyle::Bottom;note->Height=64;
         bindings_=gcnew OdysseyDataGrid();bindings_->ReadOnly=false;bindings_->DataError+=gcnew DataGridViewDataErrorEventHandler(this,&ApplicationSettingsForm::BindingError);bindings_->AutoGenerateColumns=false;map->Controls->Add(OdysseyScrollHost::Wrap(bindings_));for each(String^ name in gcnew array<String^>{"Source","Target","Scale","Offset","Invert","Minimum","Maximum"}){DataGridViewColumn^ c=name=="Invert"?safe_cast<DataGridViewColumn^>(gcnew DataGridViewCheckBoxColumn()):safe_cast<DataGridViewColumn^>(gcnew DataGridViewTextBoxColumn());c->Name=name;c->HeaderText=name;c->DataPropertyName=name;c->Width=name=="Source"||name=="Target"?190:68;bindings_->Columns->Add(c);}bindings_->CellValueChanged+=gcnew DataGridViewCellEventHandler(this,&ApplicationSettingsForm::BindingChanged);map->Controls->Add(heading);map->Controls->Add(note);
         bones_=gcnew OdysseyDataGrid();bones_->ReadOnly=true;bones_->AutoGenerateColumns=false;for each(String^ name in gcnew array<String^>{"Name","Region","Side"}){auto c=gcnew DataGridViewTextBoxColumn();c->HeaderText=name;c->DataPropertyName=name;c->AutoSizeMode=DataGridViewAutoSizeColumnMode::Fill;bones_->Columns->Add(c);}page->Controls->Add(OdysseyScrollHost::Wrap(bones_));
-        auto bar=gcnew OdysseyLipSync::UI::OdysseyFlowLayoutPanel();bar->Dock=DockStyle::Top;bar->Height=64;rigPreset_=gcnew OdysseyLipSync::UI::OdysseyComboBox();rigPreset_->DropDownStyle=ComboBoxStyle::DropDownList;rigPreset_->Width=340;rigPreset_->Items->AddRange(gcnew array<String^>{"Current character rig","MetaHuman — standard FDS mapping"});rigPreset_->SelectedIndex=0;rigPreset_->SelectedIndexChanged+=gcnew EventHandler(this,&ApplicationSettingsForm::RigChanged);bar->Controls->Add(rigPreset_);
+        auto bar=gcnew OdysseyLipSync::UI::OdysseyFlowLayoutPanel();bar->Dock=DockStyle::Top;bar->Height=64;rigPreset_=gcnew OdysseyLipSync::UI::OdysseyComboBox();rigPreset_->DropDownStyle=ComboBoxStyle::DropDownList;rigPreset_->Width=220;rigPreset_->DropDownWidth=360;rigPreset_->Items->AddRange(gcnew array<String^>{"Current character rig","MetaHuman — standard FDS mapping"});rigPreset_->SelectedIndex=0;rigPreset_->SelectedIndexChanged+=gcnew EventHandler(this,&ApplicationSettingsForm::RigChanged);bar->Controls->Add(rigPreset_);
         for each(String^ text in gcnew array<String^>{"Import rig…","Export rig…"}){auto b=gcnew OdysseyButton();b->Text=text;b->AutoSize=true;b->Click+=gcnew EventHandler(this,&ApplicationSettingsForm::RigFile);bar->Controls->Add(b);}page->Controls->Add(bar);
         rig_=session_->Project->Rig==nullptr?MetaHumanFaceMap::CreatePreviewProfile():PerformanceResourceSerializer::ReadRig(PerformanceResourceSerializer::WriteRig(session_->Project->Rig));BindRig();
     }

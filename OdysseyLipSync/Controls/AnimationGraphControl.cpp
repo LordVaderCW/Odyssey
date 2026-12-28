@@ -39,10 +39,10 @@ namespace OdysseyLipSync { namespace Controls {
         for each(String^ name in Enum::GetNames(FacialInterpolation::typeid)){auto item=gcnew OdysseyLipSync::UI::OdysseyMenuItem(name);item->Tag=Enum::Parse(FacialInterpolation::typeid,name);item->Click+=gcnew EventHandler(this,&AnimationGraphControl::ChangeMode);interpolation->DropDownItems->Add(item);}menu_->Items->Add(interpolation);
         menu_->Items->Add("Key values / Bezier handles...",nullptr,gcnew EventHandler(this,&AnimationGraphControl::EditKey));
         menu_->Items->Add("Select all keys",nullptr,gcnew EventHandler(this,&AnimationGraphControl::SelectAll));menu_->Items->Add("Delete selected keys",nullptr,gcnew EventHandler(this,&AnimationGraphControl::DeleteSelection));
-        session_->CurvesChanged+=gcnew EventHandler(this,&AnimationGraphControl::RefreshData);session_->Changed+=gcnew EventHandler(this,&AnimationGraphControl::RefreshData);session_->PlayheadChanged+=gcnew EventHandler(this,&AnimationGraphControl::RefreshPosition);RefreshData(this,EventArgs::Empty);
+        UI::OdysseyControlSettings::Changed+=gcnew EventHandler(this,&AnimationGraphControl::ControlMetricsChanged);session_->CurvesChanged+=gcnew EventHandler(this,&AnimationGraphControl::RefreshData);session_->Changed+=gcnew EventHandler(this,&AnimationGraphControl::RefreshData);session_->PlayheadChanged+=gcnew EventHandler(this,&AnimationGraphControl::RefreshPosition);RefreshData(this,EventArgs::Empty);
     }
     void AnimationGraphControl::UseWorkspaceTabs(){if(compact_)return;compact_=true;dope_->Visible=false;overlay_->Visible=false;valuesBar_->Visible=true;trackHeading_->Visible=true;Redraw();}
-    void AnimationGraphControl::OnDpiChangedAfterParent(EventArgs^ e){Control::OnDpiChangedAfterParent(e);channels_->ItemHeight=UI::OdysseyThemeManager::Scale(this,24);PerformLayout();Redraw();}
+    void AnimationGraphControl::OnDpiChangedAfterParent(EventArgs^ e){Control::OnDpiChangedAfterParent(e);channels_->ItemHeight=UI::OdysseyThemeManager::Scale(this,TrackHeight());PerformLayout();Redraw();}
     void AnimationGraphControl::OnLayout(LayoutEventArgs^ e)
     {
         Control::OnLayout(e);
@@ -50,11 +50,11 @@ namespace OdysseyLipSync { namespace Controls {
         arrangingChrome_=true;
         try
         {
-            int inset=UI::OdysseyThemeManager::Scale(this,6),gap=UI::OdysseyThemeManager::Scale(this,4);
+            auto preferences=UI::OdysseyControlSettings::Current;int inset=UI::OdysseyThemeManager::Scale(this,preferences->CommandPadding),gap=UI::OdysseyThemeManager::Scale(this,preferences->ContentInset);
             auto padding=System::Windows::Forms::Padding(inset);
             if(mainBar_->Padding!=padding)mainBar_->Padding=padding;
             if(valuesBar_->Padding!=padding)valuesBar_->Padding=padding;
-            auto minimum=Drawing::Size(0,UI::OdysseyThemeManager::Scale(this,44));
+            auto minimum=Drawing::Size(0,UI::OdysseyThemeManager::Scale(this,preferences->CommandRowHeight));
             if(mainBar_->MinimumSize!=minimum)mainBar_->MinimumSize=minimum;
             if(valuesBar_->MinimumSize!=minimum)valuesBar_->MinimumSize=minimum;
             auto contentPadding=System::Windows::Forms::Padding(0,inset,0,0);
@@ -78,9 +78,11 @@ namespace OdysseyLipSync { namespace Controls {
         }
         finally{arrangingChrome_=false;}
     }
+    int AnimationGraphControl::TrackHeight(){return UI::OdysseyControlSettings::Current->RowHeight;}
+    void AnimationGraphControl::ControlMetricsChanged(Object^,EventArgs^){if(closing_)return;UI::OdysseyControlSettings::ApplyMetrics(this);PerformLayout();Redraw();}
     void AnimationGraphControl::TrackLayout(Object^,LayoutEventArgs^){if(!arrangingChrome_&&IsHandleCreated)PerformLayout();}
     void AnimationGraphControl::SetView(bool dope,bool overlay,String^ filter){master_=false;dope_->Checked=dope;overlay_->Checked=overlay;search_->Text=filter;Redraw();}
-    AnimationGraphControl::~AnimationGraphControl(){closing_=true;samples_=nullptr;before_=nullptr;if(!sampler_->IsBusy)delete sampler_;sampleTimer_->Stop();delete sampleTimer_;session_->CurvesChanged-=gcnew EventHandler(this,&AnimationGraphControl::RefreshData);session_->Changed-=gcnew EventHandler(this,&AnimationGraphControl::RefreshData);session_->PlayheadChanged-=gcnew EventHandler(this,&AnimationGraphControl::RefreshPosition);delete plot_;delete menu_;}
+    AnimationGraphControl::~AnimationGraphControl(){UI::OdysseyControlSettings::Changed-=gcnew EventHandler(this,&AnimationGraphControl::ControlMetricsChanged);closing_=true;samples_=nullptr;before_=nullptr;if(!sampler_->IsBusy)delete sampler_;sampleTimer_->Stop();delete sampleTimer_;session_->CurvesChanged-=gcnew EventHandler(this,&AnimationGraphControl::RefreshData);session_->Changed-=gcnew EventHandler(this,&AnimationGraphControl::RefreshData);session_->PlayheadChanged-=gcnew EventHandler(this,&AnimationGraphControl::RefreshPosition);delete plot_;delete menu_;}
     int AnimationGraphControl::PlotWidth(){return Math::Max(1,CanvasWidth()-200);}
     void AnimationGraphControl::Redraw(){translatedSamples_=false;dirtyPlot_=true;++sampleVersion_;if(sampleTimer_!=nullptr&&!closing_)sampleTimer_->Start();Invalidate();}
     void AnimationGraphControl::ClearSelection(){group_->Clear();selected_=gcnew HashSet<int>();key_=-1;}
@@ -109,8 +111,8 @@ namespace OdysseyLipSync { namespace Controls {
     }
     void AnimationGraphControl::FilterTracks(Object^,EventArgs^){if(dragging_)Commit();auto signature=gcnew System::Text::StringBuilder(search_->Text);if(session_->Animation!=nullptr)for each(auto c in session_->Animation->Curves)signature->Append(c->Channel)->Append(c->Visible)->Append(c->Locked)->Append(c->Manual);String^ key=signature->ToString();if(key==trackSignature_){UpdateMode();Redraw();return;}trackSignature_=key;listing_=true;channels_->BeginUpdate();trackTree_->BeginUpdate();auto expanded=gcnew HashSet<String^>();for each(TreeNode^ node in trackTree_->Nodes)if(node->IsExpanded)expanded->Add(node->Text);bool first=trackTree_->Nodes->Count==0;trackTree_->Nodes->Clear();auto master=trackTree_->Nodes->Add("Master — all curves");master->Tag=-1;master->Checked=true;auto categories=gcnew Dictionary<String^,TreeNode^>();channels_->Items->Clear();channelIds_->Clear();auto a=session_->Animation;if(a!=nullptr)for(int i=0;i<a->Curves->Count;++i){auto c=a->Curves[i];if(c->Channel->IndexOf(search_->Text,StringComparison::OrdinalIgnoreCase)<0)continue;String^ lower=c->Channel->ToLowerInvariant();String^ category=lower->StartsWith("ctrl_")?"FDS controls":lower->Contains("jaw")?"Jaw":lower->Contains("tongue")?"Tongue":lower->Contains("corner")?"Mouth corners":lower->Contains("brow")?"Eyebrows":lower->Contains("eye")||lower->Contains("lid")?"Eyes":lower->Contains("cheek")?"Cheeks":lower->Contains("lip")||lower->Contains("mouth")?"Lips":"Facial expressions";if(!categories->ContainsKey(category)){auto root=trackTree_->Nodes->Add(category);categories->Add(category,root);}auto leaf=categories[category]->Nodes->Add(c->Channel->Replace("CTRL_expressions_","FDS: ")+(c->Locked?" [locked]":""));leaf->Tag=i;leaf->Checked=c->Visible;leaf->ForeColor=TrackColor(i);if(i==curve_&&!master_)trackTree_->SelectedNode=leaf;channelIds_->Add(i);channels_->Items->Add(c->Channel->Replace("CTRL_expressions_","FDS: ")+(c->Locked?" [L]":c->Manual?" *":""));}int found=channelIds_->IndexOf(curve_);if(found>=0)channels_->SelectedIndex=found;else if(channelIds_->Count>0){channels_->SelectedIndex=0;ActivateTrack(channelIds_[0]);}channels_->EndUpdate();for each(TreeNode^ node in trackTree_->Nodes){bool all=true;for each(TreeNode^ child in node->Nodes)all=all&&child->Checked;node->Checked=all;if(first||expanded->Contains(node->Text)||search_->Text->Length>0)node->Expand();}if(master_)trackTree_->SelectedNode=master;trackTree_->EndUpdate();listing_=false;UpdateMode();Redraw();}
     void AnimationGraphControl::ViewChanged(Object^,EventArgs^){Commit();channelHost_->Visible=dope_->Checked;trackTreeHost_->Visible=!dope_->Checked;if(dope_->Checked)channelHost_->BringToFront();else trackTreeHost_->BringToFront();Redraw();}
-    int AnimationGraphControl::DopeTrackAt(int y){int row=channels_->TopIndex+(y-PlotTop())/24;return row>=0&&row<channelIds_->Count?channelIds_[row]:-1;}
-    PointF AnimationGraphControl::TrackKeyPoint(int track,FacialKey^ key){PointF p=KeyPoint(key);if(dope_->Checked)p.Y=static_cast<float>(PlotTop()+12+(channelIds_->IndexOf(track)-channels_->TopIndex)*24);return p;}
+    int AnimationGraphControl::DopeTrackAt(int y){int row=channels_->TopIndex+(y-PlotTop())/TrackHeight();return row>=0&&row<channelIds_->Count?channelIds_[row]:-1;}
+    PointF AnimationGraphControl::TrackKeyPoint(int track,FacialKey^ key){PointF p=KeyPoint(key);if(dope_->Checked)p.Y=static_cast<float>(PlotTop()+TrackHeight()/2.0+(channelIds_->IndexOf(track)-channels_->TopIndex)*TrackHeight());return p;}
     Application::CurveEditState^ AnimationGraphControl::BeginSelectionEdit(){auto indices=gcnew List<int>();for each(auto pair in group_)if(pair.Value->Count>0&&!session_->Animation->Curves[pair.Key]->Locked)indices->Add(pair.Key);return session_->BeginCurveEdit(indices->ToArray());}
     void AnimationGraphControl::CaptureOrigins(){groupOrigins_->Clear();for each(auto pair in group_)if(!session_->Animation->Curves[pair.Key]->Locked){auto times=gcnew Dictionary<int,Tuple<double,double>^>();for each(int i in pair.Value){auto k=session_->Animation->Curves[pair.Key]->Keys[i];times->Add(i,gcnew Tuple<double,double>(k->Time,k->Value));}groupOrigins_->Add(pair.Key,times);}}
     void AnimationGraphControl::FitTimeline(Object^ sender,EventArgs^){auto button=dynamic_cast<ToolStripButton^>(sender);zoom_=button!=nullptr&&button->Tag!=nullptr?Math::Max(1.0,session_->Duration/8.0):1;vertical_=1;valueOffset_=0;offset_=Math::Max(0.0,Math::Min(session_->Position,session_->Duration-session_->Duration/zoom_));Redraw();}
@@ -175,7 +177,7 @@ namespace OdysseyLipSync { namespace Controls {
         auto saved=g->Save();g->SetClip(Rectangle(195,PlotTop(),PlotWidth()+5,Math::Max(1,CanvasHeight()-PlotTop()-25)));
         if(dope_->Checked)
         {
-            for(int row=channels_->TopIndex;row<channelIds_->Count;++row){int index=channelIds_[row];float y=static_cast<float>(PlotTop()+(row-channels_->TopIndex)*24);if(y>CanvasHeight()-25)break;auto curve=session_->Animation->Curves[index];if((row%2)==0){auto stripe=gcnew SolidBrush(Color::FromArgb(32,AnimationPlotColors::Grid));g->FillRectangle(stripe,195.0f,y,static_cast<float>(PlotWidth()),24.0f);delete stripe;}g->DrawLine(UI::OdysseyDrawing::Pen(AnimationPlotColors::Grid),195.0f,y+24,static_cast<float>(CanvasWidth()),y+24);if(!curve->Visible)continue;auto brush=gcnew SolidBrush(TrackColor(index));DrawTrackKeys(g,index,curve,brush);delete brush;}
+            for(int row=channels_->TopIndex;row<channelIds_->Count;++row){int index=channelIds_[row];float y=static_cast<float>(PlotTop()+(row-channels_->TopIndex)*TrackHeight());if(y>CanvasHeight()-25)break;auto curve=session_->Animation->Curves[index];if((row%2)==0){auto stripe=gcnew SolidBrush(Color::FromArgb(32,AnimationPlotColors::Grid));g->FillRectangle(stripe,195.0f,y,static_cast<float>(PlotWidth()),static_cast<float>(TrackHeight()));delete stripe;}g->DrawLine(UI::OdysseyDrawing::Pen(AnimationPlotColors::Grid),195.0f,y+TrackHeight(),static_cast<float>(CanvasWidth()),y+TrackHeight());if(!curve->Visible)continue;auto brush=gcnew SolidBrush(TrackColor(index));DrawTrackKeys(g,index,curve,brush);delete brush;}
         }
         else
         {
@@ -226,7 +228,7 @@ namespace OdysseyLipSync { namespace Controls {
         {
             double oldOffset=offset_,oldValue=valueOffset_;
             offset_=Math::Max(0.0,Math::Min(session_->Duration-session_->Duration/zoom_,panOffset_-(e->X-panStart_.X)*session_->Duration/(PlotWidth()*zoom_)));
-            if(dope_->Checked){if(channelIds_->Count>0)channels_->TopIndex=Math::Max(0,Math::Min(channelIds_->Count-1,panTop_-(e->Y-panStart_.Y)/24));}
+            if(dope_->Checked){if(channelIds_->Count>0)channels_->TopIndex=Math::Max(0,Math::Min(channelIds_->Count-1,panTop_-(e->Y-panStart_.Y)/TrackHeight()));}
             else valueOffset_=panValueOffset_+(e->Y-panStart_.Y)/(Math::Max(1,CanvasHeight()-PlotTop()-25)*vertical_);
             // Keep cached curves attached to the pointer while the new visible range samples in the worker.
             bool translated=samples_!=nullptr&&(displayVersion_==sampleVersion_||translatedSamples_);

@@ -1,5 +1,6 @@
 #pragma once
 #include "SchematicViewport.h"
+#include "../UI/OdysseyUI.h"
 using namespace System;
 using namespace System::IO;
 using namespace System::Text;
@@ -15,6 +16,7 @@ namespace OdysseyLipSync { namespace Rendering {
         [DllImport("OdysseyMetaHuman.dll",CallingConvention=CallingConvention::Cdecl,CharSet=CharSet::Ansi)]
         static IntPtr odmh_open([MarshalAs(UnmanagedType::LPWStr)] String^ path,StringBuilder^ error,int capacity);
         [DllImport("OdysseyMetaHuman.dll",CallingConvention=CallingConvention::Cdecl)] static void odmh_close(IntPtr model);
+        [DllImport("OdysseyMetaHuman.dll",CallingConvention=CallingConvention::Cdecl,CharSet=CharSet::Ansi)] static int odmh_set_palette(IntPtr model,array<int>^ colors,int count,StringBuilder^ error,int capacity);
         [DllImport("OdysseyMetaHuman.dll",CallingConvention=CallingConvention::Cdecl)] static int odmh_control_count(IntPtr model);
         [DllImport("OdysseyMetaHuman.dll",CallingConvention=CallingConvention::Cdecl)] static int odmh_lod_count(IntPtr model);
         [DllImport("OdysseyMetaHuman.dll",CallingConvention=CallingConvention::Cdecl)] static int odmh_set_lod(IntPtr model,int lod,StringBuilder^ error,int capacity);
@@ -30,7 +32,7 @@ namespace OdysseyLipSync { namespace Rendering {
     public ref class MetaHumanModel sealed
     {
     public:
-        MetaHumanModel(){gate_=gcnew Object();DetailLevel=1;Status="Loading local MetaHuman DNA…";}
+        MetaHumanModel(){gate_=gcnew Object();paletteRevision_=-1;DetailLevel=1;Status="Loading local MetaHuman DNA…";}
         ~MetaHumanModel(){System::Threading::Monitor::Enter(gate_);try{Close();if(surface_!=nullptr){surface_->DestroyHandle();surface_=nullptr;}}finally{System::Threading::Monitor::Exit(gate_);}}
         property String^ Status;
         property String^ RendererStatus;
@@ -95,6 +97,7 @@ namespace OdysseyLipSync { namespace Rendering {
             try
             {
                 if(!Ready)return false;
+                if(!UpdatePalette())return false;
                 if(DateTime::UtcNow<gpuRetryAt_)return false;
                 auto view=gcnew array<float>{static_cast<float>(camera->Yaw),static_cast<float>(camera->Pitch),static_cast<float>(camera->PanX),static_cast<float>(-camera->PanY),static_cast<float>(camera->FieldOfView),static_cast<float>(camera->Zoom)};
                 auto message=gcnew StringBuilder(2048);
@@ -114,6 +117,7 @@ namespace OdysseyLipSync { namespace Rendering {
             try
             {
                 if(!Ready)return nullptr;
+                if(!UpdatePalette())return nullptr;
                 int scale=width<=2048&&height<=2048?2:1,rw=width*scale,rh=height*scale;
                 if(surface_==nullptr){surface_=gcnew NativeWindow();auto p=gcnew CreateParams();p->Caption="Odyssey local DNA render surface";p->X=-30000;p->Y=-30000;p->Width=width;p->Height=height;p->Style=static_cast<int>(0x80000000);p->ExStyle=0x80;surface_->CreateHandle(p);}
                 MetaHumanNative::SetWindowPos(surface_->Handle,IntPtr::Zero,-30000,-30000,rw,rh,0x14);
@@ -130,7 +134,16 @@ namespace OdysseyLipSync { namespace Rendering {
             finally{System::Threading::Monitor::Exit(gate_);}
         }
     private:
-        DateTime gpuRetryAt_;Object^ gate_;IntPtr native_;String^ path_;array<String^>^ names_;NativeWindow^ surface_;
-        void Close(){Ready=false;HardwareRendering=false;gpuRetryAt_=DateTime::MinValue;DetailLevelCount=0;if(native_!=IntPtr::Zero){MetaHumanNative::odmh_close(native_);native_=IntPtr::Zero;}}
+        DateTime gpuRetryAt_;Object^ gate_;IntPtr native_;String^ path_;array<String^>^ names_;NativeWindow^ surface_;int paletteRevision_;
+        bool UpdatePalette()
+        {
+            int revision=UI::OdysseyThemeManager::Revision;if(paletteRevision_==revision)return true;
+            auto p=UI::OdysseyThemeManager::Palette;
+            auto colors=gcnew array<int>{p->Viewport.ToArgb(),p->Wireframe.ToArgb(),p->Geometry.ToArgb(),p->MeshSurface.ToArgb(),p->MeshTeeth.ToArgb(),p->MeshIris.ToArgb(),p->MeshPupil.ToArgb(),p->MeshHighlight.ToArgb(),p->MeshTongue.ToArgb(),p->Playhead.ToArgb()};
+            auto error=gcnew StringBuilder(256);
+            if(!MetaHumanNative::odmh_set_palette(native_,colors,colors->Length,error,error->Capacity)){HardwareRendering=false;RendererStatus="Viewport palette: "+error->ToString();return false;}
+            paletteRevision_=revision;return true;
+        }
+        void Close(){Ready=false;HardwareRendering=false;paletteRevision_=-1;gpuRetryAt_=DateTime::MinValue;DetailLevelCount=0;if(native_!=IntPtr::Zero){MetaHumanNative::odmh_close(native_);native_=IntPtr::Zero;}}
     };
 }}
