@@ -10,6 +10,7 @@ ref class OdysseyDockPanel : UserControl
 {
   public:
     OdysseyDockPanel(String ^ id, String ^ title, Control ^ content, OdysseyDockManager ^ manager);
+    ~OdysseyDockPanel();
     String ^ Id;
     String ^ Title;
     String ^ Region;
@@ -21,6 +22,11 @@ ref class OdysseyDockPanel : UserControl
   private:
     OdysseyDockManager ^ manager_;
     OdysseyToolBar ^ header_;
+    ToolStripLabel^ title_;
+    ToolStripButton^ close_;
+    ToolStripDropDownButton^ menu_;
+    void ApplyHeaderPreferences(Object^ sender,EventArgs^ e);
+    void HeaderLayout(Object^,LayoutEventArgs^);
     void Action(Object ^ sender, EventArgs ^ e);
     void FloatClosing(Object ^ sender, FormClosingEventArgs ^ e);
     Point dragStart_;

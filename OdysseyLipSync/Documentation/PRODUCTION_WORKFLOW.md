@@ -1,16 +1,18 @@
-﻿# Speech animation workspace
+# Speech animation workspace
 
-The guided workspace is the default. **Guided workflow** opens an editor
+The guided workspace is the sole application layout
 with recordings on the left, Screenplay / Matched lines / Detected directions /
 Words / timing / Output tabs in the centre, a schematic preview on the right, and a shared waveform
-and transport below. **Full editor** returns to all existing editing tools.
+and transport below. The Advanced Editor / Full editor switch is retired.
+**Edit > Find dialogue** opens a focused Dialogue resources tab; source editing
+remains available through **Screenplay > Open independent screenplay editor**.
 The actual MetaHuman remains in the native shaded/topology preview window.
 
 Use **File > Open**, **Ctrl+O**, or the guided workspace's **Open** button to
 open a saved project. Open `<ProjectName>.odyl` in the project's root folder to
 restore the recording queue and its generated resources. The loader reads the
-file's format: production manifests open the guided workspace, and dialogue JSON
-or older `.odlg` files open the full editor. Copy the entire project folder when
+file's format: production manifests, dialogue JSON and older `.odlg` files all
+open in the guided workspace. Copy the entire project folder when
 relocating a workspace; resource paths remain relative.
 
 **File > New / Ctrl+N** opens the New Project window. Enter a project name and
@@ -45,7 +47,7 @@ LipSync Directions use compact Segoe UI text, a bold accent-colored label, and
 subtle shading. Both `LipSync Directions:` and `[lipsync]` use this style; playback
 highlights the following spoken dialogue, never the animation instructions.
 Editorial notes and branches remain readable; internal tags and persistent IDs are
-hidden. The original source is retained for parsing and the full editor. Opening a
+hidden. The original source is retained for parsing and the independent screenplay editor. Opening a
 workspace starts on this reading tab; matching results have their own tab.
 **Follow dialogue** selects and scrolls the active matched line and screenplay
 paragraph during playback or scrubbing. Disable it to browse independently.
@@ -300,9 +302,9 @@ scrubbing backwards or pausing. Source animation exports remain unchanged.
 
 ## Speech preparation (2026-12-17)
 
-Use **Speech timing...** beside Full editor to set preparation from 0 to 200 ms
+Use **Animation > Generation settings…** to set preparation from 0 to 200 ms
 (default 80 ms), then **Create animation**, followed by **Preview MetaHuman**.
-In the full editor, Project properties exposes **Speech preparation (seconds)**.
+**Project > Project properties** exposes **Speech preparation (seconds)**.
 The duration is a tunable articulation setting, not a measured audiovisual offset.
 Short contiguous phonemes cap their incoming preparation to half the preceding
 phoneme duration. F/V lip-to-teeth contact is prepared before acoustic onset and
@@ -372,8 +374,40 @@ controls for the selected character. Unsupported prose and unresolved targets ar
 reported for directed authoring; see the supported vocabulary in the guide.
 
 The transport's **AutoKey** button records manual Facial Expression Control
-adjustments at the current animation frame; red is armed and green is off.
+adjustments at the current animation frame; green is enabled and neutral is off.
 **Directions: On/Off** controls generated screenplay acting without deleting it.
 The switch is saved with the recording and applies to preview and export.
 See [AutoKey and camera performance](AUTO_KEY_AND_CAMERA.md) for linked controls,
 undo, tuning curves, and MetaHuman camera recording in the Unreal plugin.
+
+
+## Settings and panel controls
+
+Open **Tools > Settings**. Application paths, appearance, Unreal integration and
+LipSync settings now have separate sidebar groups and pages. Under **Appearance
+Settings > Control Customisations**, choose whether panel headers display title
+icons, options menus or close buttons. Options menus and close buttons start
+hidden. Title/icon alignment, title height, icon dimensions, padding and margin
+are customisable here too. All panel titles use navy with white text/icons.
+Appearance changes preview immediately; Save remembers them on the next launch.
+Cancel, Escape or closing Settings restores the previous appearance. Only Light
+and Dark theme bases are offered. Use the **Window** menu to
+show or hide panels even when their header buttons are hidden.
+
+**LipSync Settings > Frame Rate** sets the project's animation rate and the
+current session's preview update rate. Regenerate existing animation to bake a
+new animation rate. **Character Rig** and **Bindings** share the same editable rig
+with **Unreal Engine > RigLogic Bindings**. The existing LipSync logo is retained.
+
+
+Character Preview uses a local MetaHuman DNA mesh with standalone RigLogic.
+Middle drag pans, Ctrl + left drag orbits, Ctrl + wheel changes FOV, and ordinary
+wheel zooms. Reset restores the camera. Playback and timeline scrubbing evaluate
+expression and authored head controls on the mesh without launching Unreal.
+
+Under **LipSync Settings > Character Preview**, import a fully rigged character
+head DNA. The app validates it and keeps its own copy in the local Characters
+library. The bundled template works immediately; use the target character's own
+DNA for identity-specific animation review. Selection previews immediately and
+Cancel/Escape restores the previous selection. This viewport shows geometry and
+rig deformation; it does not reproduce Unreal materials, hair or clothing.

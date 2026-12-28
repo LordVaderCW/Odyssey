@@ -42,6 +42,7 @@ namespace OdysseyLipSync { namespace Forms {
         /// <summary>Exercises the real background recognition and match-review window on explicitly supplied fixtures.</summary>
         Odyssey::Classes::Systems::Dialogue::Alignment::DialogueAudioMatchReport^ VerifyMatching(String^ projectPath, String^ audioPath);
     protected:
+        virtual void OnLoad(EventArgs^ e) override;
         virtual void OnResizeBegin(EventArgs^ e) override;
         virtual void OnResizeEnd(EventArgs^ e) override;
         virtual void OnResize(EventArgs^ e) override;
@@ -58,9 +59,10 @@ namespace OdysseyLipSync { namespace Forms {
         void WaitForProjectLoad();
         Application::DocumentSession^ session_;
         OdysseyLipSync::Controls::ProductionWorkflowControl^ production_;
-        void ShowProduction(bool visible);
+        void ShowProduction();
+        void ShowDialogueTools();
+        Control^ dialogueTools_;
         void VerifyProjectOpening(String^ evidenceDirectory);
-        void AdvancedRequested(Object^ sender, EventArgs^ e);
         void ProductionPreview(Object^ sender, EventArgs^ e);
         void BeginProductionPreview(Object^ sender, EventArgs^ e);
         bool pendingProductionPlay_;
@@ -77,7 +79,6 @@ namespace OdysseyLipSync { namespace Forms {
         void RunCommand(String^ command);
         bool CanCommand(String^ command);
         bool CommandChecked(String^ command);
-        void RestoreWorkspace(Object^ sender,EventArgs^ e);
 
         StatusStrip^ status_;
         ToolStripStatusLabel^ statusText_;ToolStripStatusLabel^ versions_;String^ pluginVersion_;

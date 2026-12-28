@@ -1,9 +1,51 @@
-#include "OdysseyUI.h"
+﻿#include "OdysseyUI.h"
 using namespace System::ComponentModel;
 namespace OdysseyLipSync
 {
 namespace UI
 {
+String^ OdysseyControlSettings::Path()
+{
+    return String::IsNullOrWhiteSpace(StoragePath)?System::IO::Path::Combine(
+        Environment::GetFolderPath(Environment::SpecialFolder::LocalApplicationData),"OdysseyLipSync/control-settings.json"):StoragePath;
+}
+void OdysseyControlPreferences::Validate()
+{
+    if(Version!=1||(TitleAlignment!="Left"&&TitleAlignment!="Center"&&TitleAlignment!="Right")||
+       (IconAlignment!="Left"&&IconAlignment!="Center"&&IconAlignment!="Right")||
+       TitleHeight<24||TitleHeight>96||IconWidth<8||IconWidth>64||IconHeight<8||IconHeight>64||
+       HeaderPadding<0||HeaderPadding>24||HeaderMargin<0||HeaderMargin>16)
+        throw gcnew ArgumentException("Invalid panel header preferences.");
+}
+void OdysseyControlSettings::Apply(OdysseyControlPreferences^ preferences)
+{
+    if(preferences==nullptr||preferences->Version!=1)throw gcnew ArgumentException("Unsupported control preferences.");
+    preferences->Validate();current_=preferences->Copy();Changed(nullptr,EventArgs::Empty);
+}
+void OdysseyControlSettings::Load()
+{
+    auto preferences=gcnew OdysseyControlPreferences();
+    try
+    {
+        String^ path=Path();
+        if(System::IO::File::Exists(path)&&(gcnew System::IO::FileInfo(path))->Length<=65536)
+        {
+            auto saved=(gcnew System::Web::Script::Serialization::JavaScriptSerializer())->Deserialize<OdysseyControlPreferences^>(System::IO::File::ReadAllText(path));
+            if(saved!=nullptr&&saved->Version==1){saved->Validate();preferences=saved;}
+        }
+    }
+    catch(Exception^) { }
+    Apply(preferences);
+}
+void OdysseyControlSettings::Save(OdysseyControlPreferences^ preferences)
+{
+    if(preferences==nullptr||preferences->Version!=1)throw gcnew ArgumentException("Unsupported control preferences.");
+    preferences->Validate();String^ path=System::IO::Path::GetFullPath(Path());
+    System::IO::Directory::CreateDirectory(System::IO::Path::GetDirectoryName(path));
+    Odyssey::Classes::Systems::Dialogue::Serialization::DialogueProjectSerializer::WriteAtomic(path,
+        (gcnew System::Web::Script::Serialization::JavaScriptSerializer())->Serialize(preferences));
+    Apply(preferences);
+}
 OdysseyLayoutBatch::OdysseyLayoutBatch(Control^ root)
 {
     root_=root;controls_=gcnew List<Control^>();windows_=gcnew List<KeyValuePair<Control^,IntPtr>>();
@@ -56,27 +98,43 @@ OdysseyPalette ^ OdysseyThemeManager::Palette::get()
     if (palette_ == nullptr)
     {
         auto p = gcnew OdysseyPalette();
-        p->Background = Color::White;
-        p->Panel = Color::White;
-        p->Secondary = Color::White;
-        p->Header = Color::White;
-        p->Border = ColorTranslator::FromHtml("#B8BEC6");
-        p->Text = ColorTranslator::FromHtml("#20252B");
-        p->Muted = ColorTranslator::FromHtml("#606873");
-        p->Accent = ColorTranslator::FromHtml("#0078D4");
-        p->Selected = ColorTranslator::FromHtml("#D5E8FA");
-        p->Viewport = ColorTranslator::FromHtml("#252930");
-        p->Success = ColorTranslator::FromHtml("#398A24");
-        p->Warning = ColorTranslator::FromHtml("#C58B19");
-        p->Error = ColorTranslator::FromHtml("#C42B1C");
-        p->Grid = ColorTranslator::FromHtml("#E8EAED");
-        p->ViewportText = ColorTranslator::FromHtml("#DAE0E7");
-        p->Tracks = gcnew array<Color>{ColorTranslator::FromHtml("#009DB5"),
-                                       p->Error,
-                                       p->Success,
-                                       p->Warning,
-                                       ColorTranslator::FromHtml("#6954B9"),
-                                       ColorTranslator::FromHtml("#BC3B86")};
+        // Odyssey Light colour specification; semantic roles stay distinct.
+        p->Navy = ColorTranslator::FromHtml("#0D304E");
+        p->BrandWhite = ColorTranslator::FromHtml("#FCFCFC");
+        p->LipSyncGreen = ColorTranslator::FromHtml("#16B85C");
+        p->Background = ColorTranslator::FromHtml("#F0F3F5");
+        p->Panel = ColorTranslator::FromHtml("#FCFCFC");
+        p->Secondary = ColorTranslator::FromHtml("#F5F7F9");
+        p->Header = ColorTranslator::FromHtml("#E8EDF1");
+        p->Border = ColorTranslator::FromHtml("#B8C4CE");
+        p->Text = ColorTranslator::FromHtml("#182B3A");
+        p->SecondaryText = ColorTranslator::FromHtml("#526575");
+        p->Muted = ColorTranslator::FromHtml("#788B99");
+        p->Accent = ColorTranslator::FromHtml("#0D304E");
+        p->ActiveText = ColorTranslator::FromHtml("#FCFCFC");
+        p->Icon = ColorTranslator::FromHtml("#0D304E");
+        p->Selected = ColorTranslator::FromHtml("#D5E5EF");
+        p->Status = ColorTranslator::FromHtml("#E8EDF1");
+        p->Separator = ColorTranslator::FromHtml("#D0D9E0");
+        p->Hover = ColorTranslator::FromHtml("#DCE7EF");
+        p->Pressed = ColorTranslator::FromHtml("#C4D7E5");
+        p->Disabled = ColorTranslator::FromHtml("#EDF0F2");
+        p->DisabledText = ColorTranslator::FromHtml("#98A5AF");
+        p->Focus = ColorTranslator::FromHtml("#07506A");
+        p->Viewport = ColorTranslator::FromHtml("#082437");
+        p->ViewportGrid = ColorTranslator::FromHtml("#29465B");
+        p->Wireframe = ColorTranslator::FromHtml("#8CA5B8");
+        p->ViewportText = ColorTranslator::FromHtml("#DCE7EF");
+        p->Geometry = ColorTranslator::FromHtml("#40BFEF");
+        p->Playhead = ColorTranslator::FromHtml("#E5B95C");
+        p->Waveform = ColorTranslator::FromHtml("#527F9F");
+        p->Success = ColorTranslator::FromHtml("#087A58");
+        p->Warning = ColorTranslator::FromHtml("#B7791F");
+        p->Error = ColorTranslator::FromHtml("#C03939");
+        p->Grid = ColorTranslator::FromHtml("#D0D9E0");
+        p->Tracks = gcnew array<Color>{p->Geometry, ColorTranslator::FromHtml("#32D583"),
+                                       ColorTranslator::FromHtml("#D88CDE"), p->Playhead,
+                                       ColorTranslator::FromHtml("#F28C70"), ColorTranslator::FromHtml("#9694E8")};
         palette_ = p;
     }
     return palette_;
@@ -89,17 +147,21 @@ Drawing::Font ^ OdysseyThemeManager::Font::get()
 }
 void OdysseyThemeManager::SetPreset(String^ name)
 {
-    if(name!="Light"&&name!="Dark"&&name!="Slate")throw gcnew ArgumentException("Unknown theme preset.");
+    if(name=="Slate")name="Dark"; // Migrate the retired preset.
+    if(name!="Light"&&name!="Dark")throw gcnew ArgumentException("Unknown theme preset.");
     preset_=name;palette_=nullptr;auto p=Palette;
     if(name!="Light")
     {
-        p->Background=ColorTranslator::FromHtml(name=="Dark"?"#202226":"#293541");
-        p->Panel=ColorTranslator::FromHtml(name=="Dark"?"#292C31":"#344454");
-        p->Secondary=ColorTranslator::FromHtml(name=="Dark"?"#32363D":"#3B4C5D");
-        p->Header=ColorTranslator::FromHtml(name=="Dark"?"#383D45":"#43576B");
+        p->Background=ColorTranslator::FromHtml("#202226");
+        p->Panel=ColorTranslator::FromHtml("#292C31");
+        p->Secondary=ColorTranslator::FromHtml("#32363D");
+        p->Header=ColorTranslator::FromHtml("#383D45");
         p->Border=ColorTranslator::FromHtml("#66717D");p->Text=ColorTranslator::FromHtml("#EDF1F5");p->Muted=ColorTranslator::FromHtml("#B5C0CB");
         p->Selected=ColorTranslator::FromHtml("#245A80");p->Grid=ColorTranslator::FromHtml("#46515D");p->Accent=ColorTranslator::FromHtml("#45AEFF");
         p->Success=ColorTranslator::FromHtml("#80CA67");p->Warning=ColorTranslator::FromHtml("#E6B851");p->Error=ColorTranslator::FromHtml("#FF8980");
+        p->SecondaryText=p->Muted;p->Icon=p->Text;p->ActiveText=p->Navy;
+        p->Status=p->Header;p->Separator=p->Grid;p->Hover=p->Header;p->Pressed=p->Selected;
+        p->Disabled=p->Secondary;p->DisabledText=p->Muted;p->Focus=p->Accent;
     }
     ++revision_;
 }
@@ -109,7 +171,8 @@ void OdysseyThemeManager::LoadSettings()
 }
 void OdysseyThemeManager::SavePreset(String^ name)
 {
-    if(name!="Light"&&name!="Dark"&&name!="Slate")throw gcnew ArgumentException("Unknown theme preset.");
+    if(name=="Slate")name="Dark"; // Migrate the retired preset.
+    if(name!="Light"&&name!="Dark")throw gcnew ArgumentException("Unknown theme preset.");
     auto path=System::IO::Path::Combine(Environment::GetFolderPath(Environment::SpecialFolder::LocalApplicationData),"OdysseyLipSync/theme.txt");
     System::IO::Directory::CreateDirectory(System::IO::Path::GetDirectoryName(path));
     Odyssey::Classes::Systems::Dialogue::Serialization::DialogueProjectSerializer::WriteAtomic(path,name);
@@ -123,10 +186,33 @@ Color OdysseyThemeManager::Track(int i)
     auto colors = Palette->Tracks;
     return colors[Math::Abs(i) % colors->Length];
 }
+void OdysseyThemeManager::ApplyWindowColors(Object^ sender, EventArgs^)
+{
+    auto form=dynamic_cast<Form^>(sender);
+    if(form==nullptr||form->IsDisposed||!form->IsHandleCreated)return;
+    auto p=Palette;
+    int caption=ColorTranslator::ToWin32(p->Navy), text=ColorTranslator::ToWin32(p->BrandWhite);
+    try
+    {
+        // Windows 11 DWM colours preserve the native caption and window behaviour.
+        // Unsupported attributes return a failure code and leave the OS caption intact.
+        DwmSetWindowAttribute(form->Handle,35,caption,4);
+        DwmSetWindowAttribute(form->Handle,36,text,4);
+    }
+    catch(System::DllNotFoundException^) { }
+    catch(System::EntryPointNotFoundException^) { }
+}
 void OdysseyThemeManager::Apply(Control ^ c)
 {
     c->Font = Font;
     auto p = Palette;
+    auto form=dynamic_cast<Form^>(c);
+    if(form!=nullptr)
+    {
+        form->HandleCreated-=gcnew EventHandler(&OdysseyThemeManager::ApplyWindowColors);
+        form->HandleCreated+=gcnew EventHandler(&OdysseyThemeManager::ApplyWindowColors);
+        ApplyWindowColors(form,EventArgs::Empty);
+    }
     if(dynamic_cast<DataGridView^>(c)!=nullptr)
     {
         auto g=safe_cast<DataGridView^>(c);g->BackgroundColor=p->Panel;g->GridColor=p->Grid;g->DefaultCellStyle->BackColor=p->Panel;g->DefaultCellStyle->ForeColor=p->Text;g->DefaultCellStyle->SelectionBackColor=p->Selected;g->DefaultCellStyle->SelectionForeColor=p->Text;g->AlternatingRowsDefaultCellStyle->BackColor=p->Background;g->ColumnHeadersDefaultCellStyle->BackColor=p->Header;g->ColumnHeadersDefaultCellStyle->ForeColor=p->Text;
@@ -145,8 +231,9 @@ void OdysseyThemeManager::Apply(Control ^ c)
         }
         s->Renderer = gcnew OdysseyFlatRenderer();
         auto tag = dynamic_cast<String ^>(s->Tag);
-        s->BackColor = tag == "active-panel-header" ? p->Accent : tag == "panel-header" ? p->Header : p->Background;
-        s->ForeColor = tag == "active-panel-header" ? p->Panel : p->Text;
+        s->BackColor = (tag == "active-panel-header" || tag == "panel-header") ? p->Navy :
+            dynamic_cast<StatusStrip^>(s)!=nullptr ? p->Status : dynamic_cast<MenuStrip^>(s)!=nullptr ? p->Background : p->Secondary;
+        s->ForeColor = (tag == "active-panel-header" || tag == "panel-header") ? p->BrandWhite : p->Icon;
         for each(ToolStripItem^ item in s->Items){item->ForeColor=s->ForeColor;if(item->Image!=nullptr&&dynamic_cast<String^>(item->Tag)!=nullptr)item->Image=OdysseyIconRegistry::Get(safe_cast<String^>(item->Tag),ribbon!=nullptr&&ribbon->CommandRibbon?24:16);}
     }
     else if (dynamic_cast<Button ^>(c) != nullptr)
@@ -155,15 +242,17 @@ void OdysseyThemeManager::Apply(Control ^ c)
         b->FlatStyle = System::Windows::Forms::FlatStyle::Flat;
         b->FlatAppearance->BorderSize = 1;
         b->FlatAppearance->BorderColor = p->Border;
-        b->BackColor = p->Panel;
-        b->ForeColor = p->Text;
+        b->FlatAppearance->MouseOverBackColor=p->Hover;
+        b->FlatAppearance->MouseDownBackColor=p->Pressed;
+        b->BackColor = p->Secondary;
+        b->ForeColor = p->Icon;
     }
-    else if (dynamic_cast<Form ^>(c) != nullptr || dynamic_cast<Panel ^>(c) != nullptr ||
-             dynamic_cast<TabPage ^>(c) != nullptr || dynamic_cast<UserControl ^>(c) != nullptr)
-    {
-        c->BackColor = p->Background;
-        c->ForeColor = p->Text;
-    }
+    else if (dynamic_cast<SplitContainer^>(c)!=nullptr)
+    { c->BackColor=p->Separator;c->ForeColor=p->Text; }
+    else if (dynamic_cast<Form^>(c)!=nullptr)
+    { c->BackColor=p->Background;c->ForeColor=p->Text; }
+    else if (dynamic_cast<Panel ^>(c) != nullptr || dynamic_cast<TabPage ^>(c) != nullptr || dynamic_cast<UserControl ^>(c) != nullptr)
+    { c->BackColor=p->Panel;c->ForeColor=p->Text; }
     else if (dynamic_cast<Label ^>(c) != nullptr || dynamic_cast<CheckBox ^>(c) != nullptr)
     {
         c->ForeColor = p->Text;
@@ -193,46 +282,121 @@ Drawing::Pen ^ OdysseyDrawing::Pen(Color color)
         pens_->Add(key, gcnew Drawing::Pen(color));
     return pens_[key];
 }
+static bool PanelHeader(ToolStrip^ strip)
+{auto tag=dynamic_cast<String^>(strip->Tag);return tag=="panel-header"||tag=="active-panel-header";}
+static Rectangle HeaderIconBounds(ToolStripItem^ item)
+{
+    auto p=OdysseyControlSettings::Current;int w=OdysseyThemeManager::Scale(item->Owner,p->IconWidth),h=OdysseyThemeManager::Scale(item->Owner,p->IconHeight);
+    w=Math::Min(w,item->Width);h=Math::Min(h,item->Height);
+    if(p->IconAlignment=="Center"&&p->TitleAlignment=="Center")
+    {int text=Math::Min(Math::Max(0,item->Width-w-6),TextRenderer::MeasureText(item->Text,item->Font).Width);return Rectangle(Math::Max(0,(item->Width-w-6-text)/2),(item->Height-h)/2,w,h);}
+    return Rectangle(p->IconAlignment=="Right"?item->Width-w:p->IconAlignment=="Center"?(item->Width-w)/2:0,(item->Height-h)/2,w,h);
+}
 void OdysseyFlatRenderer::OnRenderToolStripBackground(ToolStripRenderEventArgs ^ e)
 {
-    e->Graphics->Clear(e->ToolStrip->BackColor);
+    if(PanelHeader(e->ToolStrip))
+    {
+        auto g=e->Graphics;g->Clear(OdysseyThemeManager::Palette->Panel);
+        float margin=static_cast<float>(OdysseyThemeManager::Scale(e->ToolStrip,OdysseyControlSettings::Current->HeaderMargin));
+        float w=e->ToolStrip->Width-1.0f-2*margin,h=e->ToolStrip->Height-1.0f-2*margin,r=Math::Min(10.0f,h/2);
+        if(w<=r||h<=r)return;
+        auto path=gcnew Drawing2D::GraphicsPath();auto state=g->Save();
+        try{g->SmoothingMode=Drawing2D::SmoothingMode::AntiAlias;g->TranslateTransform(margin,margin);path->AddLine(0.0f,0.0f,w-r,0.0f);path->AddArc(w-2*r,0.0f,2*r,2*r,270.0f,90.0f);path->AddArc(w-2*r,h-2*r,2*r,2*r,0,90);path->AddLine(w-r,h,0.0f,h);path->CloseFigure();g->FillPath(OdysseyDrawing::Brush(OdysseyThemeManager::Palette->Navy),path);}
+        finally{g->Restore(state);delete path;}return;
+    }
+    e->Graphics->Clear(dynamic_cast<ToolStripDropDown^>(e->ToolStrip)!=nullptr?OdysseyThemeManager::Palette->Panel:e->ToolStrip->BackColor);
 }
 void OdysseyFlatRenderer::OnRenderToolStripBorder(ToolStripRenderEventArgs ^ e)
 {
-    auto pen = gcnew Pen(OdysseyThemeManager::Palette->Border);
+    if(PanelHeader(e->ToolStrip))return;
+    auto pen = gcnew Pen(OdysseyThemeManager::Palette->Separator);
     e->Graphics->DrawLine(pen, 0, e->ToolStrip->Height - 1, e->ToolStrip->Width, e->ToolStrip->Height - 1);
     delete pen;
 }
+static bool ActiveItem(ToolStripItem^ item)
+{
+    auto button=dynamic_cast<ToolStripButton^>(item);
+    return button!=nullptr&&button->Checked;
+}
+static Color ItemForeground(ToolStripItem^ item)
+{
+    auto p=OdysseyThemeManager::Palette;
+    if(!item->Enabled)return p->DisabledText;
+    if(item->Pressed||item->Selected)return p->Icon;
+    if(item->Owner!=nullptr&&PanelHeader(item->Owner))return p->BrandWhite;
+    if(ActiveItem(item))return p->ActiveText;
+    return item->Owner!=nullptr&&String::Equals(dynamic_cast<String^>(item->Owner->Tag),"active-panel-header")?p->ActiveText:
+        dynamic_cast<StatusStrip^>(item->Owner)!=nullptr?p->Text:p->Icon;
+}
 void OdysseyFlatRenderer::OnRenderButtonBackground(ToolStripItemRenderEventArgs ^ e)
 {
-    auto b = dynamic_cast<ToolStripButton ^>(e->Item);
-    auto p = OdysseyThemeManager::Palette;
-    auto toolbar = dynamic_cast<OdysseyToolBar ^>(e->ToolStrip);
-    bool header = dynamic_cast<String ^>(e->ToolStrip->Tag) != nullptr;
-    if (e->Item->Selected || (b != nullptr && b->Checked) ||
-        (!header && (toolbar == nullptr || !toolbar->CommandRibbon)))
+    auto p=OdysseyThemeManager::Palette;
+    bool active=ActiveItem(e->Item);
+    auto toolbar=dynamic_cast<OdysseyToolBar^>(e->ToolStrip);
+    bool header=dynamic_cast<String^>(e->ToolStrip->Tag)!=nullptr;
+    if(!e->Item->Enabled||e->Item->Selected||e->Item->Pressed||active||(!header&&(toolbar==nullptr||!toolbar->CommandRibbon)))
     {
-        auto rect = Rectangle(1, 1, Math::Max(1, e->Item->Width - 3), Math::Max(1, e->Item->Height - 3));
-        e->Graphics->FillRectangle(
-            OdysseyDrawing::Brush(e->Item->Selected || (b != nullptr && b->Checked) ? p->Selected : p->Panel), rect);
-        e->Graphics->DrawRectangle(OdysseyDrawing::Pen(e->Item->Selected ? p->Accent : p->Border), rect);
+        Color fill=!e->Item->Enabled?p->Disabled:e->Item->Pressed?p->Pressed:e->Item->Selected?p->Hover:
+            active?(String::Equals(dynamic_cast<String^>(e->Item->Tag),"recording")?p->Error:p->Accent):p->Secondary;
+        auto rect=Rectangle(1,1,Math::Max(1,e->Item->Width-3),Math::Max(1,e->Item->Height-3));
+        e->Graphics->FillRectangle(OdysseyDrawing::Brush(fill),rect);
+        e->Graphics->DrawRectangle(OdysseyDrawing::Pen(e->Item->Selected?p->Focus:p->Border),rect);
     }
 }
+void OdysseyFlatRenderer::OnRenderDropDownButtonBackground(ToolStripItemRenderEventArgs^ e)
+{ OnRenderButtonBackground(e); }
 void OdysseyFlatRenderer::OnRenderMenuItemBackground(ToolStripItemRenderEventArgs ^ e)
 {
-    if (e->Item->Selected)
+    if(e->Item->Selected||e->Item->Pressed)
+        e->Graphics->FillRectangle(OdysseyDrawing::Brush(e->Item->Pressed?OdysseyThemeManager::Palette->Pressed:OdysseyThemeManager::Palette->Hover),Rectangle(Point::Empty,e->Item->Size));
+}
+void OdysseyFlatRenderer::OnRenderItemText(ToolStripItemTextRenderEventArgs^ e)
+{
+    e->TextColor=ItemForeground(e->Item);
+    if(PanelHeader(e->ToolStrip)&&dynamic_cast<ToolStripLabel^>(e->Item)!=nullptr)
     {
-        auto brush = gcnew SolidBrush(OdysseyThemeManager::Palette->Selected);
-        e->Graphics->FillRectangle(brush, Rectangle(Point::Empty, e->Item->Size));
-        delete brush;
+        auto p=OdysseyControlSettings::Current;auto area=Rectangle(0,0,e->Item->Width,e->Item->Height);
+        auto flags=TextFormatFlags::VerticalCenter|TextFormatFlags::EndEllipsis|TextFormatFlags::SingleLine|TextFormatFlags::NoPrefix;
+        if(p->ShowPanelIcons)
+        {
+            auto icon=HeaderIconBounds(e->Item);int gap=6;
+            if(p->IconAlignment=="Left"){area.X=icon.Right+gap;area.Width-=area.X;}
+            else if(p->IconAlignment=="Right")area.Width=Math::Max(0,icon.Left-gap);
+            else if(p->TitleAlignment=="Center") {area.X=icon.Right+gap;area.Width=Math::Max(0,e->Item->Width-2*icon.Left-icon.Width-gap);}
+            else if(p->TitleAlignment=="Right"){area.X=icon.Right+gap;area.Width-=area.X;}
+            else area.Width=Math::Max(0,icon.Left-gap);
+        }
+        flags=flags|(p->TitleAlignment=="Center"?TextFormatFlags::HorizontalCenter:p->TitleAlignment=="Right"?TextFormatFlags::Right:TextFormatFlags::Left);
+        if(area.Width>0)TextRenderer::DrawText(e->Graphics,e->Text,e->TextFont,area,e->TextColor,flags);return;
     }
+    // The stock renderer substitutes system grey for disabled item text.
+    // Paint the existing text/font/bounds directly to honour the disabled token.
+    if(e->TextDirection==ToolStripTextDirection::Horizontal)
+        TextRenderer::DrawText(e->Graphics,e->Text,e->TextFont,e->TextRectangle,e->TextColor,e->TextFormat);
+    else ToolStripProfessionalRenderer::OnRenderItemText(e);
+}
+void OdysseyFlatRenderer::OnRenderItemImage(ToolStripItemImageRenderEventArgs^ e)
+{
+    // Tint only the existing monochrome tool glyphs. The separate brand bitmap
+    // in OdysseyToolBar::OnPaint is never recoloured or replaced.
+    if(e->Image==nullptr)return;
+    Color color=ItemForeground(e->Item);
+    auto matrix=gcnew Imaging::ColorMatrix();matrix->Matrix00=0;matrix->Matrix11=0;matrix->Matrix22=0;
+    matrix->Matrix40=color.R/255.0f;matrix->Matrix41=color.G/255.0f;matrix->Matrix42=color.B/255.0f;
+    auto attributes=gcnew Imaging::ImageAttributes();
+    try{attributes->SetColorMatrix(matrix);e->Graphics->DrawImage(e->Image,PanelHeader(e->ToolStrip)&&dynamic_cast<ToolStripLabel^>(e->Item)!=nullptr?HeaderIconBounds(e->Item):e->ImageRectangle,0,0,e->Image->Width,e->Image->Height,GraphicsUnit::Pixel,attributes);}
+    finally{delete attributes;}
+}
+void OdysseyFlatRenderer::OnRenderArrow(ToolStripArrowRenderEventArgs^ e)
+{ e->ArrowColor=ItemForeground(e->Item);ToolStripProfessionalRenderer::OnRenderArrow(e); }
+void OdysseyFlatRenderer::OnRenderSeparator(ToolStripSeparatorRenderEventArgs^ e)
+{
+    auto p=OdysseyDrawing::Pen(OdysseyThemeManager::Palette->Separator);
+    if(e->Vertical)e->Graphics->DrawLine(p,e->Item->Width/2,3,e->Item->Width/2,e->Item->Height-4);
+    else e->Graphics->DrawLine(p,3,e->Item->Height/2,e->Item->Width-4,e->Item->Height/2);
 }
 void OdysseyFlatRenderer::OnRenderImageMargin(ToolStripRenderEventArgs ^ e)
-{
-    auto brush = gcnew SolidBrush(OdysseyThemeManager::Palette->Secondary);
-    e->Graphics->FillRectangle(brush, e->AffectedBounds);
-    delete brush;
-}
+{ e->Graphics->FillRectangle(OdysseyDrawing::Brush(OdysseyThemeManager::Palette->Secondary),e->AffectedBounds); }
 OdysseyButton::OdysseyButton()
 {
     Height = 28;
@@ -240,8 +404,8 @@ OdysseyButton::OdysseyButton()
     FlatStyle = System::Windows::Forms::FlatStyle::Flat;
     FlatAppearance->BorderSize = 1;
     FlatAppearance->BorderColor = OdysseyThemeManager::Palette->Border;
-    BackColor = OdysseyThemeManager::Palette->Panel;
-    ForeColor = OdysseyThemeManager::Palette->Text;
+    BackColor = OdysseyThemeManager::Palette->Secondary;
+    ForeColor = OdysseyThemeManager::Palette->Icon;
     Font = OdysseyThemeManager::Font;
 }
 void OdysseyButton::OnMouseEnter(EventArgs ^ e)
@@ -256,24 +420,39 @@ void OdysseyButton::OnMouseLeave(EventArgs ^ e)
     Invalidate();
     Button::OnMouseLeave(e);
 }
+void OdysseyButton::OnMouseDown(MouseEventArgs^ e)
+{ if(e->Button==System::Windows::Forms::MouseButtons::Left){pressed_=true;Invalidate();}Button::OnMouseDown(e); }
+void OdysseyButton::OnMouseUp(MouseEventArgs^ e)
+{ pressed_=false;Invalidate();Button::OnMouseUp(e); }
+void OdysseyButton::OnMouseCaptureChanged(EventArgs^ e)
+{ if(!Capture){pressed_=false;Invalidate();}Button::OnMouseCaptureChanged(e); }
+void OdysseyButton::OnKeyDown(KeyEventArgs^ e)
+{ if(e->KeyCode==Keys::Space){pressed_=true;Invalidate();}Button::OnKeyDown(e); }
+void OdysseyButton::OnKeyUp(KeyEventArgs^ e)
+{ pressed_=false;Invalidate();Button::OnKeyUp(e); }
+void OdysseyButton::OnLostFocus(EventArgs^ e)
+{ pressed_=false;Invalidate();Button::OnLostFocus(e); }
 void OdysseyButton::OnPaint(PaintEventArgs ^ e)
 {
     auto p = OdysseyThemeManager::Palette;
     auto g = e->Graphics;
     g->Clear(Parent == nullptr ? p->Background : Parent->BackColor);
     auto r = Rectangle(0, 0, Width - 1, Height - 1);
-    auto fill = Primary ? p->Accent : hot_ ? p->Selected : BackColor;
-    g->FillRectangle(OdysseyDrawing::Brush(fill), r);
-    g->DrawRectangle(OdysseyDrawing::Pen(hot_ || Focused ? p->Accent : p->Border), r);
-    g->DrawLine(OdysseyDrawing::Pen(p->Panel), 1, 1, Width - 2, 1);
+    bool active=Primary||BackColor==p->Accent||BackColor==p->Success||BackColor==p->Error;
+    bool down=pressed_&&(hot_||!Capture);
+    auto fill=!Enabled?p->Disabled:down?p->Pressed:hot_?p->Hover:Primary?p->Accent:BackColor;
+    auto foreground=!Enabled?p->DisabledText:down||hot_?p->Icon:active?p->ActiveText:ForeColor;
+    g->FillRectangle(OdysseyDrawing::Brush(fill),r);
+    g->DrawRectangle(OdysseyDrawing::Pen(Focused?p->Focus:p->Border),r);
     if (Image != nullptr)
     {
         int x = Text->Length == 0 ? (Width - Image->Width) / 2 : 8;
         int y = (Height - Image->Height) / 2;
-        if (Enabled)
-            g->DrawImage(Image, x, y, Image->Width, Image->Height);
-        else
-            ControlPaint::DrawImageDisabled(g, Image, x, y, fill);
+        auto matrix=gcnew Imaging::ColorMatrix();matrix->Matrix00=0;matrix->Matrix11=0;matrix->Matrix22=0;
+        matrix->Matrix40=foreground.R/255.0f;matrix->Matrix41=foreground.G/255.0f;matrix->Matrix42=foreground.B/255.0f;
+        auto attributes=gcnew Imaging::ImageAttributes();
+        try{attributes->SetColorMatrix(matrix);g->DrawImage(Image,Rectangle(x,y,Image->Width,Image->Height),0,0,Image->Width,Image->Height,GraphicsUnit::Pixel,attributes);}
+        finally{delete attributes;}
     }
     auto text = r;
     if (Image != nullptr && Text->Length > 0)
@@ -281,14 +460,14 @@ void OdysseyButton::OnPaint(PaintEventArgs ^ e)
         text.X += Image->Width + 12;
         text.Width -= Image->Width + 16;
     }
-    TextRenderer::DrawText(g, Text, Font, text, Enabled ? (Primary ? p->Panel : ForeColor) : p->Muted,
+    TextRenderer::DrawText(g, Text, Font, text, foreground,
                            (TextAlign == ContentAlignment::MiddleLeft
                                 ? TextFormatFlags::Left | TextFormatFlags::LeftAndRightPadding
                                 : TextFormatFlags::HorizontalCenter) |
                                TextFormatFlags::VerticalCenter | TextFormatFlags::EndEllipsis |
                                (Text->Length == 1 && Width < Height ? TextFormatFlags::NoPadding : TextFormatFlags::Default));
     if (Focused && ShowFocusCues)
-        ControlPaint::DrawFocusRectangle(g, Rectangle(3, 3, Width - 6, Height - 6), p->Text, fill);
+        ControlPaint::DrawFocusRectangle(g, Rectangle(3, 3, Width - 6, Height - 6), foreground, fill);
 }
 void OdysseyToolBar::OnPaint(PaintEventArgs ^ e)
 {
@@ -307,7 +486,7 @@ void OdysseyToolBar::OnPaint(PaintEventArgs ^ e)
                 auto caption = dynamic_cast<String ^>(item->Tag);
                 if (caption != nullptr)
                     TextRenderer::DrawText(e->Graphics, caption, Font,
-                                           Rectangle(start, Height - 20, Math::Max(1, end - start - 6), 18), p->Muted,
+                                           Rectangle(start, Height - 20, Math::Max(1, end - start - 6), 18), p->SecondaryText,
                                            TextFormatFlags::HorizontalCenter | TextFormatFlags::VerticalCenter);
                 start = end + 4;
                 ++groupIndex;
@@ -318,7 +497,7 @@ void OdysseyToolBar::OnPaint(PaintEventArgs ^ e)
         TextRenderer::DrawText(e->Graphics,
                                (gcnew array<String ^>{"Project", "Preparation", "Animation", "Integration",
                                                       "Tools"})[Math::Min(4, groupIndex)],
-                               Font, Rectangle(start, Height - 20, end - start, 18), p->Muted,
+                               Font, Rectangle(start, Height - 20, end - start, 18), p->SecondaryText,
                                TextFormatFlags::HorizontalCenter | TextFormatFlags::VerticalCenter);
     if (brandLogo_!=nullptr && Width - end > OdysseyThemeManager::Scale(this,210))
     {
@@ -421,9 +600,9 @@ void OdysseyTabControl::OnPaint(PaintEventArgs ^ e)
         if (r.X > Width)
             break;
         bool active = i == SelectedIndex;
-        g->FillRectangle(OdysseyDrawing::Brush(active ? p->Accent : p->Secondary), r);
+        g->FillRectangle(OdysseyDrawing::Brush(!Enabled ? p->Disabled : active ? p->Accent : i==hotTab_ ? p->Hover : p->Background), r);
         g->DrawRectangle(OdysseyDrawing::Pen(p->Border), r.X, r.Y, r.Width - 1, r.Height - 1);
-        TextRenderer::DrawText(g, TabPages[i]->Text, Font, r, active ? p->Panel : p->Text,
+        TextRenderer::DrawText(g, TabPages[i]->Text, Font, r, !Enabled ? p->DisabledText : active ? p->ActiveText : p->Icon,
                                TextFormatFlags::HorizontalCenter | TextFormatFlags::VerticalCenter |
                                    TextFormatFlags::EndEllipsis);
     }
@@ -459,6 +638,15 @@ void OdysseyTabControl::OnMouseDown(MouseEventArgs ^ e)
     }
     TabControl::OnMouseDown(e);
 }
+void OdysseyTabControl::OnMouseMove(MouseEventArgs^ e)
+{
+    int next=-1;
+    if(!(HideSingleTab&&TabCount<=1))for(int i=firstTab_;i<TabCount;++i)if(TabBounds(i).Contains(e->Location)){next=i;break;}
+    if(next!=hotTab_){hotTab_=next;Invalidate();}
+    TabControl::OnMouseMove(e);
+}
+void OdysseyTabControl::OnMouseLeave(EventArgs^ e)
+{ hotTab_=-1;Invalidate();TabControl::OnMouseLeave(e); }
 void OdysseyTabControl::OnMouseWheel(MouseEventArgs ^ e)
 {
     // Editor contents own wheel scrolling and zooming. Never change documents here.
@@ -697,6 +885,55 @@ void OdysseyTreeView::OnDrawNode(DrawTreeNodeEventArgs ^ e)
     TextRenderer::DrawText(e->Graphics, e->Node->Text, Font,
                            Rectangle(x, e->Bounds.Y, Math::Max(0, Width - x), ItemHeight), p->Text,
                            TextFormatFlags::VerticalCenter | TextFormatFlags::EndEllipsis);
+}
+OdysseySidebarTreeView::OdysseySidebarTreeView()
+{
+    ShowLines=false;ShowRootLines=true;ShowPlusMinus=true;
+    DrawMode=TreeViewDrawMode::OwnerDrawAll;
+    ItemHeight=OdysseyThemeManager::Scale(this,36);Indent=OdysseyThemeManager::Scale(this,16);
+    AccessibleName="Project Explorer";
+    if(headingFont_==nullptr)headingFont_=gcnew Drawing::Font(Font,FontStyle::Bold);
+}
+OdysseySidebarTreeView::~OdysseySidebarTreeView(){delete headingFont_;headingFont_=nullptr;}
+System::Windows::Forms::CreateParams^ OdysseySidebarTreeView::CreateParams::get()
+{
+    auto parameters=TreeView::CreateParams;
+    parameters->Style|=0x8000; // TVS_NOHSCROLL: long asset names use ellipsis, like sidebar entries.
+    return parameters;
+}
+void OdysseySidebarTreeView::OnFontChanged(EventArgs^ e)
+{
+    OdysseyTreeView::OnFontChanged(e);
+    delete headingFont_;headingFont_=gcnew Drawing::Font(Font,FontStyle::Bold);
+}
+void OdysseySidebarTreeView::OnDrawNode(DrawTreeNodeEventArgs^ e)
+{
+    auto palette=OdysseyThemeManager::Palette;
+    bool selected=e->Node==SelectedNode;
+    auto row=Rectangle(0,e->Bounds.Y,ClientSize.Width,ItemHeight);
+    e->Graphics->FillRectangle(OdysseyDrawing::Brush(selected?palette->Selected:palette->Panel),row);
+    if(selected)e->Graphics->FillRectangle(OdysseyDrawing::Brush(palette->Accent),Rectangle(0,row.Y,OdysseyThemeManager::Scale(this,3),row.Height));
+    // Use native node bounds so the drawn disclosure arrow shares the native hit target.
+    int textX=e->Node->Bounds.X;
+    if(e->Node->Nodes->Count>0)
+    {
+        int x=textX-Indent/2,y=row.Y+row.Height/2,r=OdysseyThemeManager::Scale(this,3);
+        auto points=e->Node->IsExpanded?gcnew array<Point>{Point(x-r,y-r/2),Point(x,y+r/2+1),Point(x+r,y-r/2)}
+            :gcnew array<Point>{Point(x-r/2,y-r),Point(x+r/2+1,y),Point(x-r/2,y+r)};
+        e->Graphics->DrawLines(OdysseyDrawing::Pen(Enabled?palette->Text:palette->DisabledText),points);
+    }
+    int padding=OdysseyThemeManager::Scale(this,4);textX+=padding;
+    String^ label=e->Node->Text->ToLowerInvariant();
+    String^ icon=e->Node->Level==0||label->Contains("screenplays")?"open"
+        :label->Contains("audio")||e->Node->Parent!=nullptr&&e->Node->Parent->Text=="Audio recordings"?"audio"
+        :label->Contains("animation")?"animation":label->Contains("character")?"dna"
+        :label->Contains("export")?"export":"script";
+    int iconSize=OdysseyThemeManager::Scale(this,16);
+    e->Graphics->DrawImage(OdysseyIconRegistry::Get(icon,iconSize),textX,row.Y+(row.Height-iconSize)/2,iconSize,iconSize);
+    textX+=iconSize+OdysseyThemeManager::Scale(this,6);
+    TextRenderer::DrawText(e->Graphics,e->Node->Text,e->Node->Level<=1?headingFont_:Font,
+        Rectangle(textX,row.Y,Math::Max(0,row.Width-textX-padding),row.Height),Enabled?palette->Text:palette->DisabledText,
+        TextFormatFlags::VerticalCenter|TextFormatFlags::EndEllipsis|TextFormatFlags::NoPrefix);
 }
 ref class SectionProperty sealed : PropertyDescriptor
 {
@@ -1096,8 +1333,8 @@ Image ^ OdysseyIconRegistry::Get(String ^ command, int size)
         return images_[key];
     auto bitmap = gcnew Bitmap(size, size);
     auto g = Graphics::FromImage(bitmap);
-    auto pen = gcnew Pen(command->StartsWith("inverse:") ? OdysseyThemeManager::Palette->Panel
-                                                         : OdysseyThemeManager::Palette->Text,
+    auto pen = gcnew Pen(command->StartsWith("inverse:") ? OdysseyThemeManager::Palette->ActiveText
+                                                         : OdysseyThemeManager::Palette->Icon,
                          1.7f);
     g->SmoothingMode = Drawing2D::SmoothingMode::AntiAlias;
     g->ScaleTransform(size / 24.0f, size / 24.0f);

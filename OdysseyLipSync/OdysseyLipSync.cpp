@@ -34,7 +34,11 @@ int main(array<String^>^ arguments)
     }
     Application::EnableVisualStyles();
     Application::SetCompatibleTextRenderingDefault(false);
-    if(arguments->Length==0||(!arguments[0]->StartsWith("--verify-")&&arguments[0]!="--run-regressions"))OdysseyLipSync::UI::OdysseyThemeManager::LoadSettings();
+    if(arguments->Length==0||(!arguments[0]->StartsWith("--verify-")&&arguments[0]!="--run-regressions"))
+    {
+        OdysseyLipSync::UI::OdysseyThemeManager::LoadSettings();
+        OdysseyLipSync::UI::OdysseyControlSettings::Load();
+    }
     // Projects can begin loading before Application.Run installs its message-loop context.
     // BackgroundWorker completions must already target this STA, not the thread pool.
     System::Threading::SynchronizationContext::SetSynchronizationContext(gcnew WindowsFormsSynchronizationContext());

@@ -1,4 +1,4 @@
-// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
+﻿// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 // Standalone console regression harness, never part of the Windows Forms application.
 using System;
 using System.Collections.Generic;
@@ -6,6 +6,8 @@ using System.IO;
 using System.IO.Packaging;
 using System.Text;
 using System.Threading;
+using WF = System.Windows.Forms;
+using UI = OdysseyLipSync.UI;
 using Odyssey.Classes.Systems.Dialogue.Script;
 using Odyssey.Classes.Systems.Dialogue.Audio;
 using Odyssey.Classes.Systems.Dialogue.Phonetics;
@@ -27,6 +29,11 @@ internal static class DialogueRegressionTests
     {
         try
         {
+            if(args.Length>1&&args[1]=="--metahuman"){MetaHumanPreview(args[0]);Console.WriteLine("PASS: "+assertions+" local MetaHuman assertions");return 0;}
+            if(args.Length>1&&args[1]=="--explorer"){SidebarExplorer(args[0]);Console.WriteLine("PASS: "+assertions+" explorer assertions");return 0;}
+            if(args.Length>1&&args[1]=="--controls"){Preview3D(args[0]);ControlCustomisations(args[0]);GuidedWorkspace(args[0]);Console.WriteLine("PASS: "+assertions+" control settings and workspace assertions");return 0;}
+            if(args.Length>1&&args[1]=="--theme"){ThemePresentation(args[0]);Console.WriteLine("PASS: "+assertions+" theme assertions");return 0;}
+            if(args.Length>1&&args[1]=="--startup"){StartupPresentation(args[0]);Console.WriteLine("PASS: "+assertions+" startup assertions");return 0;}
             if(args.Length>1&&args[1]=="--window-move"){WindowMoveUpdates();Console.WriteLine("PASS: "+assertions+" window move assertions");return 0;}
             if(args.Length>1&&args[1]=="--relocation"){BuildOutputPaths(args[0]);Console.WriteLine("PASS: "+assertions+" relocation assertions");return 0;}
             if(args.Length>1&&args[1]=="--authoring"){AutoKeyAndDirections(args[0]);Console.WriteLine("PASS: "+assertions+" authoring assertions");return 0;}
@@ -34,16 +41,436 @@ internal static class DialogueRegressionTests
             WindowMoveUpdates();NewProjectCreation(args[0]);SpeechEnvelopeControls(args[0]);LinkedExpressionControls();AllPairedExpressionControls();CenteredExpressionControls(args[0]);ImmediateDragFeedback(args[0]);LiveSliderTransport();BuildOutputPaths(args[0]);StatusBarUpdates();PluginInstallation(args[0]);
             BackgroundProjectLoading(args[0]);GenerationSettingsResponsiveness(args[0]);FacialSetupLayers(args[0]);FeedbackRecording(args[0]);DesktopFramework(args[0]); GenerationCurveSettings(args[0]); CompactCurveHistory(args[0]); SourceCurveEditing(args[0]); PreviewEditorDiscovery(args[0]); FrameRateDefaults(); SpeechPreparation(); MouthArticulation(); ReadableScreenplay(); LegacyLipAndUnrealCsv(args[0], args[1]); Audio(); Script(); Phonetics(); Animation(); RigsAndExpressions(); Serialization(args[0]);
             AcousticAlignmentAndWorkflow(args[0]); CharacterSelection(args[0]); RecordingRemoval(args[0]); WriterDirections(); DirectionTiming(args[0]); BasicDirectionAnimation(); NamedDirectionControls(); WordImport(args[0]); Mp3Import(args[0], args[1]); WordMatching(); WordTimedEstimates(); UpperFace(); ExternalProvider(args[0], args[1]);
-            DetectedDirectionsTab(args[0]);
+            MetaHumanPreview(args[0]);Preview3D(args[0]);ThemePresentation(args[0]);StartupPresentation(args[0]);ControlCustomisations(args[0]);GuidedWorkspace(args[0]);SidebarExplorer(args[0]);DetectedDirectionsTab(args[0]);
             DirectionReaderFormatting(args[0]);
             AutoKeyAndDirections(args[0]);
             Console.WriteLine("PASS: " + assertions + " assertions"); return 0;
         }
         catch (Exception error) { Console.Error.WriteLine(error); return 1; }
     }
+    [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="SendMessageW")]
+    private static extern IntPtr ExplorerMessage(IntPtr window,int message,IntPtr parameter,IntPtr data);
+    [System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="PostMessageW")]
+    private static extern bool PostExplorerMessage(IntPtr window,int message,IntPtr parameter,IntPtr data);
+    private static void SidebarExplorer(string directory)
+    {
+        string previous=UI.OdysseyThemeManager.Preset;
+        try
+        {
+            using(var host=new WF.Form())using(var tree=new UI.OdysseySidebarTreeView())
+            {
+                host.ShowInTaskbar=false;host.StartPosition=WF.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.ClientSize=new System.Drawing.Size(280,600);host.Controls.Add(tree);
+                var root=tree.Nodes.Add("Example project");var script=root.Nodes.Add("Script");script.Nodes.Add("Screenplay.docx");
+                var audio=root.Nodes.Add("Audio");var clip=audio.Nodes.Add("Dialogue take");clip.Tag="recording-1";
+                root.Nodes.Add("Matched dialogue");root.Nodes.Add("Animation Assets");root.Nodes.Add("Characters");root.Nodes.Add("Reference Videos");
+                root.Nodes.Add("Exported Assets").Nodes.Add("Dialogue take / curves with a long filename.csv");tree.ExpandAll();tree.SelectedNode=clip;host.Show();WF.Application.DoEvents();
+                Check(!tree.ShowLines&&tree.FullRowSelect&&tree.ItemHeight==36,"explorer uses sidebar spacing and omits connector lines");
+                Check(clip.Bounds.X>audio.Bounds.X&&audio.Bounds.X>root.Bounds.X,"tree hierarchy retains indentation");
+                foreach(string theme in new[]{"Light","Dark"})
+                {
+                    UI.OdysseyThemeManager.SetPreset(theme);UI.OdysseyThemeManager.Apply(host);WF.Application.DoEvents();
+                    using(var bitmap=new System.Drawing.Bitmap(tree.Width,tree.Height))
+                    {
+                        tree.DrawToBitmap(bitmap,tree.ClientRectangle);int y=clip.Bounds.Y+tree.ItemHeight-5;
+                        Check(bitmap.GetPixel(1,y).ToArgb()==UI.OdysseyThemeManager.Palette.Accent.ToArgb(),"selection has sidebar accent edge: "+theme);
+                        Check(bitmap.GetPixel(tree.ClientSize.Width-5,y).ToArgb()==UI.OdysseyThemeManager.Palette.Selected.ToArgb(),"selection spans the entire row: "+theme);
+                        bitmap.Save(Path.Combine(directory,"project-explorer-"+theme+".png"));
+                    }
+                }
+                int arrowX=audio.Bounds.X-tree.Indent/2,arrowY=audio.Bounds.Y+tree.ItemHeight/2;
+                Check((tree.HitTest(arrowX,arrowY).Location&WF.TreeViewHitTestLocations.PlusMinus)!=0,"painted disclosure arrow matches native click target");
+                // Queue both halves before pumping: native tree drag detection may
+                // run a nested message loop while handling the button-down message.
+                Action<int,int> click=delegate(int x,int y){var point=new IntPtr((y<<16)|(x&65535));if(!PostExplorerMessage(tree.Handle,0x201,new IntPtr(1),point)||!PostExplorerMessage(tree.Handle,0x202,IntPtr.Zero,point))throw new InvalidOperationException("Could not queue explorer click.");WF.Application.DoEvents();};
+                click(arrowX,arrowY);Check(!audio.IsExpanded,"disclosure click collapses a group");
+                click(arrowX,arrowY);Check(audio.IsExpanded,"disclosure click expands a group");
+                click(tree.ClientSize.Width-8,clip.Bounds.Y+tree.ItemHeight/2);
+                Check(tree.SelectedNode==clip&&(string)tree.SelectedNode.Tag=="recording-1","row whitespace selects the original tagged asset");
+                tree.SelectedNode=audio;tree.Focus();ExplorerMessage(tree.Handle,0x100,new IntPtr((int)WF.Keys.Left),IntPtr.Zero);Check(!audio.IsExpanded,"keyboard Left collapses groups");
+                ExplorerMessage(tree.Handle,0x100,new IntPtr((int)WF.Keys.Right),IntPtr.Zero);Check(audio.IsExpanded,"keyboard Right expands groups");
+                host.ClientSize=new System.Drawing.Size(180,350);tree.SelectedNode=clip;WF.Application.DoEvents();
+                using(var bitmap=new System.Drawing.Bitmap(tree.Width,tree.Height)){tree.DrawToBitmap(bitmap,tree.ClientRectangle);bitmap.Save(Path.Combine(directory,"project-explorer-narrow.png"));}
+                Check(tree.SelectedNode==clip,"narrow explorer preserves asset selection");
+            }
+        }
+        finally{UI.OdysseyThemeManager.SetPreset(previous);}
+    }
+    private static void ThemePresentation(string directory)
+    {
+        string previous=OdysseyLipSync.UI.OdysseyThemeManager.Preset;
+        var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+        try
+        {
+            OdysseyLipSync.UI.OdysseyThemeManager.SetPreset("Light");
+            var palette=OdysseyLipSync.UI.OdysseyThemeManager.Palette;
+            string[] tokens={"Navy:0D304E","BrandWhite:FCFCFC","LipSyncGreen:16B85C","Background:F0F3F5","Panel:FCFCFC","Secondary:F5F7F9","Header:E8EDF1","Status:E8EDF1","Border:B8C4CE","Separator:D0D9E0","Text:182B3A","SecondaryText:526575","Muted:788B99","Accent:0D304E","ActiveText:FCFCFC","Icon:0D304E","Selected:D5E5EF","Hover:DCE7EF","Pressed:C4D7E5","Disabled:EDF0F2","DisabledText:98A5AF","Focus:07506A","Viewport:082437","ViewportGrid:29465B","Wireframe:8CA5B8","ViewportText:DCE7EF","Geometry:40BFEF","Playhead:E5B95C","Waveform:527F9F","Success:087A58","Warning:B7791F","Error:C03939"};
+            foreach(string token in tokens)
+            {
+                string[] parts=token.Split(':');var actual=(System.Drawing.Color)palette.GetType().GetField(parts[0]).GetValue(palette);
+                Check(actual.ToArgb()==System.Drawing.ColorTranslator.FromHtml("#"+parts[1]).ToArgb(),"specified colour token "+parts[0]);
+            }
+            Check(palette.Tracks[0]==palette.Geometry&&palette.Tracks[1].ToArgb()==System.Drawing.ColorTranslator.FromHtml("#32D583").ToArgb()&&palette.Tracks[2].ToArgb()==System.Drawing.ColorTranslator.FromHtml("#D88CDE").ToArgb(),"animation channel colours remain distinct from status colours");
+            using(var host=new System.Windows.Forms.Form())using(var button=new OdysseyLipSync.UI.OdysseyButton())
+            using(var sheet=new System.Drawing.Bitmap(1000,95))using(var graphics=System.Drawing.Graphics.FromImage(sheet))
+            {
+                host.ShowInTaskbar=false;host.StartPosition=System.Windows.Forms.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);
+                button.Size=new System.Drawing.Size(110,32);button.Text="Action";host.Controls.Add(button);OdysseyLipSync.UI.OdysseyThemeManager.Apply(host);host.Show();
+                var bounds=button.Bounds;var font=button.Font;int sample=0;
+                graphics.Clear(palette.Panel);
+                Action<string,System.Drawing.Color> capture=delegate(string name,System.Drawing.Color expected)
+                {
+                    using(var bitmap=new System.Drawing.Bitmap(button.Width,button.Height))
+                    {
+                        button.DrawToBitmap(bitmap,button.ClientRectangle);
+                        Check(bitmap.GetPixel(5,button.Height-6).ToArgb()==expected.ToArgb(),"button paints "+name+" surface");
+                        graphics.DrawImageUnscaled(bitmap,sample*124+5,34);
+                        System.Windows.Forms.TextRenderer.DrawText(graphics,name,button.Font,new System.Drawing.Rectangle(sample*124+5,7,120,24),palette.Text);
+                        sample++;
+                    }
+                    Check(button.Bounds==bounds&&object.ReferenceEquals(button.Font,font),"colour state preserves button geometry and font: "+name);
+                };
+                capture("Default",palette.Secondary);
+                button.GetType().GetMethod("OnMouseEnter",flags).Invoke(button,new object[]{EventArgs.Empty});capture("Hover",palette.Hover);
+                button.GetType().GetMethod("OnMouseDown",flags).Invoke(button,new object[]{new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.Left,1,12,12,0)});capture("Pressed",palette.Pressed);
+                button.GetType().GetMethod("OnMouseUp",flags).Invoke(button,new object[]{new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.Left,1,12,12,0)});
+                button.GetType().GetMethod("OnMouseLeave",flags).Invoke(button,new object[]{EventArgs.Empty});button.Primary=true;capture("Active",palette.Accent);
+                button.Enabled=false;capture("Disabled",palette.Disabled);button.Enabled=true;button.Primary=false;
+                button.BackColor=palette.Success;capture("AutoKey",palette.Success);
+                button.BackColor=palette.Error;capture("Recording",palette.Error);
+                button.BackColor=palette.Secondary;button.Focus();capture("Focus",palette.Secondary);
+                using(var bitmap=new System.Drawing.Bitmap(button.Width,button.Height)){button.DrawToBitmap(bitmap,button.ClientRectangle);Check(bitmap.GetPixel(0,button.Height/2).ToArgb()==palette.Focus.ToArgb(),"focused button border uses petrol blue");}
+                sheet.Save(Path.Combine(directory,"theme-button-states.png"));
+            }
+            using(var tabs=new OdysseyLipSync.UI.OdysseyTabControl())using(var host=new System.Windows.Forms.Form())
+            {
+                host.ShowInTaskbar=false;host.StartPosition=System.Windows.Forms.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);
+                host.ClientSize=new System.Drawing.Size(450,100);host.Controls.Add(tabs);tabs.TabPages.Add("Active");tabs.TabPages.Add("Inactive");host.Show();
+                var tabBounds=(System.Drawing.Rectangle)tabs.GetType().GetMethod("TabBounds",flags).Invoke(tabs,new object[]{1});
+                using(var bitmap=new System.Drawing.Bitmap(tabs.Width,tabs.Height))
+                {
+                    tabs.DrawToBitmap(bitmap,tabs.ClientRectangle);Check(bitmap.GetPixel(3,4).ToArgb()==palette.Accent.ToArgb(),"active tab paints navy");
+                    Check(bitmap.GetPixel(tabBounds.X+3,4).ToArgb()==palette.Background.ToArgb(),"inactive tab paints shell colour");
+                    tabs.GetType().GetMethod("OnMouseMove",flags).Invoke(tabs,new object[]{new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.None,0,tabBounds.X+5,5,0)});
+                    tabs.DrawToBitmap(bitmap,tabs.ClientRectangle);Check(bitmap.GetPixel(tabBounds.X+3,4).ToArgb()==palette.Hover.ToArgb(),"tab hover paints hover token without selecting the tab");
+                    Check(tabs.SelectedIndex==0,"tab colour change preserves selection");
+                }
+            }
+            using(var strip=new OdysseyLipSync.UI.OdysseyToolBar())using(var item=new System.Windows.Forms.ToolStripButton("MMMM"))
+            using(var bitmap=new System.Drawing.Bitmap(130,40))using(var graphics=System.Drawing.Graphics.FromImage(bitmap))
+            {
+                strip.Items.Add(item);item.AutoSize=false;item.Size=new System.Drawing.Size(130,40);item.Enabled=false;
+                graphics.Clear(palette.Disabled);
+                strip.Renderer.DrawItemText(new System.Windows.Forms.ToolStripItemTextRenderEventArgs(graphics,item,item.Text,new System.Drawing.Rectangle(0,0,130,40),palette.Text,strip.Font,System.Windows.Forms.TextFormatFlags.HorizontalCenter|System.Windows.Forms.TextFormatFlags.VerticalCenter));
+                bool found=false;for(int y=0;y<40;y++)for(int x=0;x<130;x++)if(bitmap.GetPixel(x,y).ToArgb()==palette.DisabledText.ToArgb())found=true;
+                Check(found,"disabled toolbar text uses specified grey rather than system grey");
+                item.Enabled=true;item.Checked=true;item.Tag="recording";
+                strip.Renderer.DrawButtonBackground(new System.Windows.Forms.ToolStripItemRenderEventArgs(graphics,item));
+                Check(bitmap.GetPixel(5,5).ToArgb()==palette.Error.ToArgb(),"recording toolbar state uses red");
+                item.Tag=null;strip.Renderer.DrawButtonBackground(new System.Windows.Forms.ToolStripItemRenderEventArgs(graphics,item));
+                Check(bitmap.GetPixel(5,5).ToArgb()==palette.Accent.ToArgb(),"ordinary checked toolbar state uses navy");
+            }
+            using(var form=new OdysseyLipSync.Forms.MainForm())
+            {
+                form.GetType().GetField("verificationMode_",flags).SetValue(form,true);
+                form.ShowInTaskbar=false;form.StartPosition=System.Windows.Forms.FormStartPosition.Manual;form.Location=new System.Drawing.Point(-30000,-30000);
+                form.Size=new System.Drawing.Size(1680,950);form.Show();System.Windows.Forms.Application.DoEvents();
+                var workflow=(System.Windows.Forms.Control)Field(form,"production_");var original=workflow.Bounds;
+                foreach(string preset in new[]{"Light","Dark","Light"})
+                {
+                    OdysseyLipSync.UI.OdysseyThemeManager.SetPreset(preset);OdysseyLipSync.UI.OdysseyThemeManager.Apply(form);
+                    ((OdysseyLipSync.Controls.ProductionWorkflowControl)workflow).RefreshTransport(false,"");System.Windows.Forms.Application.DoEvents();
+                    Check(workflow.Bounds==original,"theme switch preserves workspace geometry: "+preset);
+                    using(var bitmap=new System.Drawing.Bitmap(form.Width,form.Height)){form.DrawToBitmap(bitmap,new System.Drawing.Rectangle(0,0,bitmap.Width,bitmap.Height));bitmap.Save(Path.Combine(directory,"theme-workspace-"+preset+".png"));}
+                }
+            }
+        }
+        finally {OdysseyLipSync.UI.OdysseyThemeManager.SetPreset(previous);}
+    }
+    private static void GuidedWorkspace(string directory)
+    {
+        var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+        using(var form=new OdysseyLipSync.Forms.MainForm())
+        {
+            form.GetType().GetField("verificationMode_",flags).SetValue(form,true);
+            form.ShowInTaskbar=false;form.StartPosition=WF.FormStartPosition.Manual;form.Location=new System.Drawing.Point(-30000,-30000);form.Show();
+            var workflow=(OdysseyLipSync.Controls.ProductionWorkflowControl)Field(form,"production_");
+            Check(Field(workflow,"assets_") is UI.OdysseySidebarTreeView,"guided project explorer uses the sidebar presentation");
+            var tabs=(WF.TabControl)Field(workflow,"tabs_");var menu=(WF.MenuStrip)Field(form,"menu_");
+            foreach(WF.ToolStripMenuItem category in menu.Items)foreach(WF.ToolStripItem item in category.DropDownItems)
+                Check((string)item.Tag!="advanced"&&item.Text!="Guided production workflow","menus have no workspace mode switch");
+            Check(!(bool)form.GetType().GetMethod("CanCommand",flags).Invoke(form,new object[]{"advanced"})&&!workflow.CanCommand("advanced"),"retired advanced commands are unavailable");
+            Action<string> execute=delegate(string command){form.GetType().GetMethod("Execute",flags).Invoke(form,new object[]{command});WF.Application.DoEvents();};
+            int initial=tabs.TabPages.Count;
+            execute("find");var page=tabs.SelectedTab;
+            Check(page.Text=="Dialogue resources"&&((WF.Control)Field(form,"filter_")).Focused,"Find opens the guided dialogue tab and focuses search");
+            execute("find");Check(tabs.TabPages.Count==initial+1&&tabs.SelectedTab==page,"dialogue tab is created once and reused");
+            execute("projectProperties");Check(((WF.PropertyGrid)Field(form,"properties_")).Visible,"project properties remain editable in the guided tab");
+            execute("characters");Check(workflow.PanelVisible("character"),"character selection remains accessible");
+            execute("output");Check(tabs.SelectedTab.Text=="Output","Output command selects the existing guided document");
+            execute("advanced");Check(workflow.Visible&&!((WF.Control)Field(form,"outer_")).Visible,"obsolete command cannot reveal the retired workspace");
+            workflow.SetWorkspace("Default");
+            using(var bitmap=new System.Drawing.Bitmap(form.Width,form.Height)){form.DrawToBitmap(bitmap,new System.Drawing.Rectangle(0,0,bitmap.Width,bitmap.Height));bitmap.Save(Path.Combine(directory,"guided-workspace.png"));}
+        }
+    }
+    private static string PreviewPixels(OdysseyLipSync.Controls.FacialPreviewControl face, Dictionary<string,double> values, string file)
+    {
+        face.GetType().GetField("controls_",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).SetValue(face,values);
+        using(var bitmap=new System.Drawing.Bitmap(face.Width,face.Height))using(var stream=new MemoryStream())
+        {face.DrawToBitmap(bitmap,new System.Drawing.Rectangle(0,0,bitmap.Width,bitmap.Height));if(file!=null)bitmap.Save(file);bitmap.Save(stream,System.Drawing.Imaging.ImageFormat.Png);return Convert.ToBase64String(stream.ToArray());}
+    }
+    private static void MetaHumanPreview(string directory)
+    {
+        string dna=OdysseyLipSync.Rendering.MetaHumanModel.DefaultPath();
+        Check(File.Exists(dna),"local template DNA is packaged beside the application");
+        var previous=UI.OdysseyControlSettings.Current;
+        try
+        {
+            var preferences=UI.OdysseyControlSettings.Current;preferences.PreviewDnaPath=dna;UI.OdysseyControlSettings.Apply(preferences);
+            using(var session=new OdysseyLipSync.Application.DocumentSession())
+            using(var face=new OdysseyLipSync.Controls.FacialPreviewControl(session))
+            using(var host=new WF.Form())
+            {
+                Check(!face.UseSchematic,"actual MetaHuman geometry is the default preview");
+                host.ShowInTaskbar=false;host.StartPosition=WF.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.ClientSize=new System.Drawing.Size(540,640);host.Controls.Add(face);face.ShowOverlays=false;face.ShowBoneMap=false;host.Show();
+                var mesh=(OdysseyLipSync.Rendering.MetaHumanModel)Field(face,"mesh_");
+                var watch=System.Diagnostics.Stopwatch.StartNew();
+                while((!mesh.Ready||((System.ComponentModel.BackgroundWorker)Field(face,"worker_")).IsBusy)&&watch.ElapsedMilliseconds<15000){WF.Application.DoEvents();Thread.Sleep(10);}
+                Check(mesh.Ready,"preview worker loads local DNA: "+mesh.Status);
+                string neutral=PreviewPixels(face,new Dictionary<string,double>(),Path.Combine(directory,"metahuman-desktop-neutral.png"));
+                using(var frame=mesh.Capture(540,640,new OdysseyLipSync.Rendering.SchematicCamera(),true,false))
+                {
+                    Check(frame!=null,"hidden OpenGL surface captures successfully: "+mesh.Status);
+                    int changed=0;int background=frame.GetPixel(0,0).ToArgb();
+                    for(int y=40;y<600;y+=8)for(int x=20;x<520;x+=8)if(frame.GetPixel(x,y).ToArgb()!=background)changed++;
+                    Check(changed>100,"captured frame contains visible mesh geometry");
+                }
+                foreach(string control in new[]{"CTRL_expressions_jawOpen","CTRL_expressions_eyeBlinkL","CTRL_expressions_browRaiseInL","ODYSSEY_head_HeadDirection_Lookleft","ODYSSEY_head_HeadDirection_Lookup","ODYSSEY_head_HeadAngle_Tiltright","ODYSSEY_head_HeadPosition_Forward"})
+                {
+                    mesh.Evaluate(dna,new Dictionary<string,double>{{control,.8}});
+                    Check(mesh.Ready&&PreviewPixels(face,new Dictionary<string,double>(),null)!=neutral,"real mesh responds to "+control);
+                }
+                mesh.Evaluate(dna,new Dictionary<string,double>{{"CTRL_expressions_jawOpen",.5},{"ODYSSEY_head_HeadDirection_Lookleft",.5}});
+                var camera=(OdysseyLipSync.Rendering.SchematicCamera)Field(face,"camera_");camera.Orbit(70,-10);
+                string orbit=PreviewPixels(face,new Dictionary<string,double>(),Path.Combine(directory,"metahuman-desktop-orbit.png"));
+                camera.Pan(30,15,540,640);Check(PreviewPixels(face,new Dictionary<string,double>(),null)!=orbit,"real mesh viewport pans");
+                camera.Lens(120);Check(PreviewPixels(face,new Dictionary<string,double>(),null)!=orbit,"real mesh viewport changes field of view");
+                face.ResetCamera();mesh.Evaluate(dna,new Dictionary<string,double>());
+                Check(PreviewPixels(face,new Dictionary<string,double>(),null)==neutral,"neutral pose and camera reset restore exact frame");
+                mesh.Evaluate(Path.Combine(directory,"missing-head.dna"),new Dictionary<string,double>());
+                Check(!mesh.Ready&&mesh.Status.Contains("Local DNA is missing"),"missing asset reports a useful error");
+                mesh.Evaluate(dna,new Dictionary<string,double>());Check(mesh.Ready,"valid local DNA recovers after a missing asset");
+            }
+        }
+        finally{UI.OdysseyControlSettings.Apply(previous);}
+        string invalid=Path.Combine(directory,"invalid-head.dna");File.WriteAllBytes(invalid,new byte[256]);
+        try{Reject(delegate{OdysseyLipSync.Rendering.MetaHumanModel.Import(invalid);},"invalid DNA is rejected before import");}finally{File.Delete(invalid);}
+        string source=Path.Combine(directory,"import-source-"+Guid.NewGuid().ToString("N")+".dna"),imported=null;
+        try
+        {
+            File.Copy(dna,source);imported=OdysseyLipSync.Rendering.MetaHumanModel.Import(source);File.Delete(source);
+            Check(Path.GetFullPath(imported).StartsWith(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"OdysseyLipSync","Characters")+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase),"import uses the independent local Characters library");
+            using(var model=new OdysseyLipSync.Rendering.MetaHumanModel()){model.Evaluate(imported,new Dictionary<string,double>());Check(model.Ready,"import remains usable after its source file is removed");}
+        }
+        finally{if(File.Exists(source))File.Delete(source);if(imported!=null&&File.Exists(imported))File.Delete(imported);}
+    }
+    private static void Preview3D(string directory)
+    {
+        var camera=new OdysseyLipSync.Rendering.SchematicCamera();var origin=new OdysseyLipSync.Rendering.SchematicPoint(0,0,0);
+        var pivot=camera.Project(origin,400,500);camera.Orbit(100,50);var rotated=camera.Project(origin,400,500);
+        Near(pivot.X,rotated.X,.001,"orbit keeps the head centre fixed horizontally");Near(pivot.Y,rotated.Y,.001,"orbit keeps the head centre fixed vertically");
+        camera.Pan(40,-20,400,500);var moved=camera.Project(origin,400,500);Check(moved.X>pivot.X&&moved.Y<pivot.Y,"camera pans independently of orbit");
+        camera.Lens(120000);Near(camera.FieldOfView,15,0,"FOV lower bound");camera.Lens(-120000);Near(camera.FieldOfView,90,0,"FOV upper bound");camera.Reset();
+        var near=camera.Project(new OdysseyLipSync.Rendering.SchematicPoint(.1,0,.3),400,500);var far=camera.Project(new OdysseyLipSync.Rendering.SchematicPoint(.1,0,-.3),400,500);Check(near.X>far.X,"perspective projects nearer geometry larger");
+        using(var session=new OdysseyLipSync.Application.DocumentSession())using(var face=new OdysseyLipSync.Controls.FacialPreviewControl(session))
+        {
+            face.UseSchematic=true;face.Size=new System.Drawing.Size(360,460);face.ShowOverlays=false;
+            var baseline=new Dictionary<string,double>{{"CTRL_expressions_jawOpen",.3}};string neutral=PreviewPixels(face,baseline,Path.Combine(directory,"preview-3d-front.png"));
+            foreach(var definition in FacialLayerAuthoring.Definitions)
+            {
+                if(definition.Id=="Neutral")continue;
+                var controls=new Dictionary<string,double>(baseline);foreach(var pair in definition.Pose)controls[pair.Key]=pair.Value;
+                Check(PreviewPixels(face,controls,null)!=neutral,"3D preview responds to expression: "+definition.Id);
+            }
+            var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+            var view=(OdysseyLipSync.Rendering.SchematicCamera)Field(face,"camera_");view.Orbit(85,-15);
+            string orbit=PreviewPixels(face,baseline,Path.Combine(directory,"preview-3d-orbit.png"));Check(orbit!=neutral,"orbit renders a distinct 3D view");
+            view.Orbit(230,0);PreviewPixels(face,baseline,Path.Combine(directory,"preview-3d-back.png"));
+            face.ResetCamera();Check(PreviewPixels(face,baseline,null)==neutral,"Reset restores complete camera state");
+            face.GetType().GetMethod("OnMouseDown",flags).Invoke(face,new object[]{new WF.MouseEventArgs(WF.MouseButtons.Middle,1,100,100,0)});
+            face.GetType().GetMethod("OnMouseMove",flags).Invoke(face,new object[]{new WF.MouseEventArgs(WF.MouseButtons.Middle,0,140,120,0)});
+            Check(view.PanX>0&&view.PanY>0,"middle mouse drag pans preview");
+            face.GetType().GetMethod("OnMouseUp",flags).Invoke(face,new object[]{new WF.MouseEventArgs(WF.MouseButtons.Middle,1,140,120,0)});
+            Check((int)Field(face,"dragMode_")==0,"mouse release ends camera capture");face.ResetCamera();
+            var cycle=new Dictionary<string,double>(baseline){{"ODYSSEY_head_HeadDirection_Lookleft",.65},{"ODYSSEY_head_HeadAngle_Tiltright",.4},{"ODYSSEY_head_HeadPosition_Up",.5}};
+            string posed=PreviewPixels(face,cycle,Path.Combine(directory,"preview-3d-head-motion.png"));Check(posed!=neutral,"combined head and neck pose renders");
+            using(var bitmap=new System.Drawing.Bitmap(face.Width,face.Height))
+            {
+                var watch=System.Diagnostics.Stopwatch.StartNew();
+                for(int i=0;i<60;i++){var sample=new Dictionary<string,double>(baseline){{"ODYSSEY_head_HeadDirection_Lookleft",i/60.0}};face.GetType().GetField("controls_",flags).SetValue(face,sample);face.DrawToBitmap(bitmap,face.ClientRectangle);}
+                Console.WriteLine("3D schematic: 60 changed 360 x 460 frames, mean "+(watch.Elapsed.TotalMilliseconds/60).ToString("F2")+" ms (offscreen render)");
+            }
+        }
+    }
+    private static void ControlCustomisations(string directory)
+    {
+        string previousPath=UI.OdysseyControlSettings.StoragePath,previousTheme=UI.OdysseyThemeManager.Preset;
+        var previous=UI.OdysseyControlSettings.Current;
+        string path=Path.Combine(directory,"controls-"+Guid.NewGuid().ToString("N")+".json");
+        var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+        try
+        {
+            UI.OdysseyControlSettings.StoragePath=path;UI.OdysseyControlSettings.Load();
+            var defaults=UI.OdysseyControlSettings.Current;
+            Check(defaults.ShowPanelIcons&&!defaults.ShowPanelMenus&&!defaults.ShowPanelCloseButtons,"missing preferences use clean panel headers");
+            defaults.ShowPanelMenus=true;
+            Check(!UI.OdysseyControlSettings.Current.ShowPanelMenus,"current preferences are a defensive copy");
+            foreach(string invalid in new[]{"{broken","null","{\"Version\":99,\"ShowPanelMenus\":true}",new string('x',65537)})
+            {
+                File.WriteAllText(path,invalid);UI.OdysseyControlSettings.Load();
+                Check(!UI.OdysseyControlSettings.Current.ShowPanelMenus&&UI.OdysseyControlSettings.Current.ShowPanelIcons,"unreadable or unsupported preferences fall back safely");
+            }
+            File.Delete(path);
+            using(var dock=new UI.OdysseyDockManager(new WF.Panel(),new WF.Panel()))
+            using(var session=new OdysseyLipSync.Application.DocumentSession())
+            {
+                dock.PersistenceEnabled=false;
+                var panel=dock.AddPanel("project","Project",new WF.Panel(),"Left");
+                var header=(WF.ToolStrip)Field(panel,"header_");var menu=(WF.ToolStripItem)Field(panel,"menu_");var close=(WF.ToolStripItem)Field(panel,"close_");var title=(WF.ToolStripItem)Field(panel,"title_");
+                Check(!menu.Available&&!close.Available&&!header.CanOverflow,"default headers have no menu, close or overflow button");
+                var prefs=new UI.OdysseyControlPreferences{ShowPanelMenus=true,ShowPanelIcons=false};UI.OdysseyControlSettings.Apply(prefs);
+                Check(menu.Available&&!close.Available&&title.DisplayStyle==WF.ToolStripItemDisplayStyle.Text,"menu and title icon visibility update independently");
+                prefs.ShowPanelMenus=false;prefs.ShowPanelCloseButtons=true;UI.OdysseyControlSettings.Apply(prefs);
+                Check(!menu.Available&&close.Available,"close visibility updates independently");
+                dock.HidePanel("project");UI.OdysseyControlSettings.Apply(new UI.OdysseyControlPreferences());dock.ShowPanel("project");
+                Check(!menu.Available&&!close.Available&&dock.IsPanelVisible("project"),"hidden panels keep preferences and remain restorable");
+                int originalFps=session.Project.FramesPerSecond,originalPreview=session.PreviewFramesPerSecond;
+                string previewPath=Path.Combine(directory,"controls-preview-"+Guid.NewGuid().ToString("N")+".json");
+                var preview=new OdysseyLipSync.Unreal.PreviewSettings(previewPath);
+                using(var settings=new OdysseyLipSync.Forms.ApplicationSettingsForm(session,preview))
+                {
+                    settings.ShowInTaskbar=false;settings.StartPosition=WF.FormStartPosition.Manual;settings.Location=new System.Drawing.Point(-30000,-30000);settings.Show();
+                    var sidebar=(WF.ListBox)Field(settings,"groups_");var pages=(Dictionary<string,WF.Control>)Field(settings,"pages_");
+                    var navigation=(Dictionary<string,string>)Field(settings,"navigation_");var sections=(HashSet<string>)Field(settings,"sections_");
+                    string[] roots={"Application Settings","Appearance Settings","Unreal Engine","LipSync Settings"};int[] counts={1,2,4,4};int offset=0;
+                    Check(sections.Count==4&&sidebar.Items.Count==15,"four expanded sections retain the flat settings sidebar");
+                    for(int i=0;i<roots.Length;i++){Check((string)sidebar.Items[offset]==roots[i]&&sections.Contains(roots[i]),"settings section: "+roots[i]);offset+=counts[i]+1;}
+                    for(int index=0;index<sidebar.Items.Count;index++)
+                    {
+                        string name=(string)sidebar.Items[index];
+                        sidebar.SelectedItem=name;WF.Application.DoEvents();
+                        Check(pages[navigation[name]].Visible,"settings page opens: "+name);
+                        int visible=0;foreach(var page in pages.Values)if(page.Visible)visible++;
+                        Check(visible==1,"only the selected settings page is visible: "+name);
+                    }
+                    Check(navigation["RigLogic Bindings"]==navigation["Bindings"],"RigLogic and LipSync bindings share the same editor");
+                    settings.ShowGroup("Character Preview");WF.Application.DoEvents();
+                    using(var bitmap=new System.Drawing.Bitmap(settings.Width,settings.Height)){settings.DrawToBitmap(bitmap,new System.Drawing.Rectangle(0,0,bitmap.Width,bitmap.Height));bitmap.Save(Path.Combine(directory,"settings-character-preview.png"));}
+                    settings.ShowGroup("Control Customisations");
+                    foreach(string theme in new[]{"Light","Dark"})
+                    {
+                        UI.OdysseyThemeManager.SetPreset(theme);UI.OdysseyThemeManager.Apply(settings);WF.Application.DoEvents();
+                        using(var bitmap=new System.Drawing.Bitmap(settings.Width,settings.Height)){settings.DrawToBitmap(bitmap,new System.Drawing.Rectangle(0,0,bitmap.Width,bitmap.Height));bitmap.Save(Path.Combine(directory,"settings-controls-"+theme+".png"));}
+                    }
+                    UI.OdysseyThemeManager.SetPreset(previousTheme);UI.OdysseyThemeManager.Apply(settings);
+                    settings.Size=settings.MinimumSize;WF.Application.DoEvents();
+                    var checkbox=(WF.CheckBox)Field(settings,"showPanelClose_");
+                    Check(checkbox.ClientSize.Width>160&&checkbox.Visible,"control switches fit at minimum window size");
+                    using(var bitmap=new System.Drawing.Bitmap(settings.Width,settings.Height)){settings.DrawToBitmap(bitmap,new System.Drawing.Rectangle(0,0,bitmap.Width,bitmap.Height));bitmap.Save(Path.Combine(directory,"settings-controls-minimum.png"));}
+                    ((WF.CheckBox)Field(settings,"showPanelMenus_")).Checked=true;
+                    ((WF.ComboBox)Field(settings,"frameRate_")).SelectedItem=originalFps==60?"30":"60";
+                    ((WF.ComboBox)Field(settings,"previewRate_")).SelectedItem=originalPreview==60?"30":"60";
+                    Check(menu.Available&&session.Project.FramesPerSecond==originalFps,"graphics preview immediately while project settings remain a draft");
+                    var themeChoice=(WF.ComboBox)Field(settings,"theme_");Check(themeChoice.Items.Count==2,"only two theme bases are offered");
+                    themeChoice.SelectedItem=previousTheme=="Dark"?"Light":"Dark";Check(UI.OdysseyThemeManager.Preset==(string)themeChoice.SelectedItem,"theme previews before Save");
+                    ((WF.ComboBox)Field(settings,"titleAlignment_")).SelectedItem="Right";
+                    ((WF.ComboBox)Field(settings,"iconAlignment_")).SelectedItem="Center";
+                    ((WF.NumericUpDown)Field(settings,"titleHeight_")).Value=48;
+                    ((WF.TextBox)Field(settings,"dna_")).Text=OdysseyLipSync.Rendering.MetaHumanModel.DefaultPath();
+                    Check(UI.OdysseyControlSettings.Current.PreviewDnaPath==OdysseyLipSync.Rendering.MetaHumanModel.DefaultPath(),"DNA selection previews immediately");
+                    Check(UI.OdysseyControlSettings.Current.TitleAlignment=="Right"&&header.Height>=48,"alignment and height preview immediately");
+                    settings.CancelButton.PerformClick();
+                }
+                Check(UI.OdysseyThemeManager.Preset==previousTheme&&UI.OdysseyControlSettings.Current.TitleHeight==28,"Cancel restores original theme and dimensions");
+                Check(string.IsNullOrEmpty(UI.OdysseyControlSettings.Current.PreviewDnaPath),"Cancel restores the previous DNA selection");
+                Check(!File.Exists(path)&&!menu.Available&&session.Project.FramesPerSecond==originalFps&&session.PreviewFramesPerSecond==originalPreview,"Cancel leaves persisted and live settings unchanged");
+                using(var settings=new OdysseyLipSync.Forms.ApplicationSettingsForm(session,preview))
+                {
+                    ((WF.CheckBox)Field(settings,"showPanelMenus_")).Checked=true;((WF.CheckBox)Field(settings,"showPanelClose_")).Checked=true;((WF.CheckBox)Field(settings,"showPanelIcons_")).Checked=false;
+                    ((WF.ComboBox)Field(settings,"frameRate_")).SelectedItem=originalFps==60?"30":"60";
+                    ((WF.ComboBox)Field(settings,"previewRate_")).SelectedItem=originalPreview==60?"30":"60";
+                    ((WF.NumericUpDown)Field(settings,"iconWidth_")).Value=24;((WF.NumericUpDown)Field(settings,"headerMargin_")).Value=3;
+                    ((WF.TextBox)Field(settings,"dna_")).Text=OdysseyLipSync.Rendering.MetaHumanModel.DefaultPath();
+                    settings.GetType().GetMethod("Save",flags).Invoke(settings,new object[]{null,EventArgs.Empty});
+                    Check(settings.DialogResult==WF.DialogResult.OK,"settings Save succeeds");
+                }
+                Check(File.Exists(path)&&menu.Available&&close.Available&&title.DisplayStyle==WF.ToolStripItemDisplayStyle.Text,"Save persists and immediately updates existing headers");
+                Check(session.Project.FramesPerSecond!=originalFps&&session.PreviewFramesPerSecond!=originalPreview,"Save commits project and preview frame rates");
+                Check(!File.Exists(previewPath),"unchanged Unreal paths are not rewritten");
+                UI.OdysseyControlSettings.Apply(new UI.OdysseyControlPreferences());UI.OdysseyControlSettings.Load();
+                Check(menu.Available&&close.Available&&!UI.OdysseyControlSettings.Current.ShowPanelIcons,"preferences round trip and update open panels");
+                Check(UI.OdysseyControlSettings.Current.IconWidth==24&&UI.OdysseyControlSettings.Current.HeaderMargin==3,"header dimensions persist");
+                Check(UI.OdysseyControlSettings.Current.PreviewDnaPath==OdysseyLipSync.Rendering.MetaHumanModel.DefaultPath(),"DNA selection persists across settings reload");
+                for(int dismiss=0;dismiss<2;dismiss++)using(var cancelled=new OdysseyLipSync.Forms.ApplicationSettingsForm(session,preview))
+                {
+                    cancelled.ShowInTaskbar=false;cancelled.StartPosition=WF.FormStartPosition.Manual;cancelled.Location=new System.Drawing.Point(-30000,-30000);cancelled.Show();
+                    ((WF.NumericUpDown)Field(cancelled,"iconWidth_")).Value=32;
+                    ((WF.TextBox)Field(cancelled,"dna_")).Text="";
+                    if(dismiss==0)cancelled.GetType().GetMethod("ProcessDialogKey",flags).Invoke(cancelled,new object[]{WF.Keys.Escape});else cancelled.Close();
+                    Check(UI.OdysseyControlSettings.Current.IconWidth==24,"Escape and close both roll back graphics");
+                    Check(UI.OdysseyControlSettings.Current.PreviewDnaPath==OdysseyLipSync.Rendering.MetaHumanModel.DefaultPath(),"Escape and close restore DNA selection");
+                }
+                var second=dock.AddPanel("inspector","Inspector",new WF.Panel(),"LowerRight");
+                Check(((WF.ToolStripItem)Field(second,"menu_")).Available,"new panels inherit saved settings");
+                using(var reopened=new OdysseyLipSync.Forms.ApplicationSettingsForm(session,preview))
+                    Check(((WF.CheckBox)Field(reopened,"showPanelMenus_")).Checked&&((WF.CheckBox)Field(reopened,"showPanelClose_")).Checked&&!((WF.CheckBox)Field(reopened,"showPanelIcons_")).Checked,"reopened settings reflect saved choices");
+            }
+            UI.OdysseyControlSettings.Apply(new UI.OdysseyControlPreferences());
+            Check(true,"preferences may change after subscribed panels are disposed");
+        }
+        finally{UI.OdysseyControlSettings.StoragePath=previousPath;UI.OdysseyControlSettings.Apply(previous);UI.OdysseyThemeManager.SetPreset(previousTheme);if(File.Exists(path))File.Delete(path);}
+    }
+    private static void StartupPresentation(string directory)
+    {
+        var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+        string layoutPath=Path.Combine(directory,"startup-layout.json");
+        // Exercise normal startup without reading or overwriting the user's workspace.
+        var layout=new OdysseyLipSync.UI.DockLayout{Preset="Screenplay Editing"};
+        layout.Panels.Add(new OdysseyLipSync.UI.DockPlacement{Id="inspector",Region="LowerRight",Hidden=true});
+        File.WriteAllText(layoutPath,new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(layout));
+        var watch=System.Diagnostics.Stopwatch.StartNew();
+        using(var form=new OdysseyLipSync.Forms.MainForm())
+        {
+            long constructed=watch.ElapsedMilliseconds;
+            var workflow=(OdysseyLipSync.Controls.ProductionWorkflowControl)form.GetType().GetField("production_",flags).GetValue(form);
+            var dock=(OdysseyLipSync.UI.OdysseyDockManager)workflow.GetType().GetField("dock_",flags).GetValue(workflow);
+            dock.LayoutPath=layoutPath;
+            form.ShowInTaskbar=false;form.StartPosition=System.Windows.Forms.FormStartPosition.Manual;form.Location=new System.Drawing.Point(-30000,-30000);
+            bool visible=false,restoredBeforeVisible=false;int lateLayouts=0;
+            form.VisibleChanged+=delegate
+            {
+                if(!form.Visible)return;
+                visible=true;
+                restoredBeforeVisible=dock.Preset=="Screenplay Editing"&&!dock.IsPanelVisible("inspector")&&dock.Documents.Panel2Collapsed;
+            };
+            workflow.Layout+=delegate{if(visible)lateLayouts++;};
+            form.Show();System.Windows.Forms.Application.DoEvents();
+            Console.WriteLine("Startup: constructor "+constructed+" ms; through first display "+watch.ElapsedMilliseconds+" ms; workspace layouts after visible "+lateLayouts);
+            Check(visible&&restoredBeforeVisible,"saved workspace is restored before the main window becomes visible");
+            Check(!((System.Windows.Forms.Control)form.GetType().GetField("outer_",flags).GetValue(form)).Visible,"startup keeps the advanced editor hidden");
+            var page=dock.Panels["project"].Parent;
+            dock.Move("project","Left");
+            Check(object.ReferenceEquals(page,dock.Panels["project"].Parent)&&!page.IsDisposed,"selecting an already docked panel reuses its tab");
+            dock.HidePanel("project");dock.ShowPanel("project");
+            Check(dock.IsPanelVisible("project")&&dock.Panels["project"].Parent!=null,"hidden panel can still be restored");
+            dock.Move("project","LowerLeft");
+            Check(dock.Panels["project"].Region=="LowerLeft","moving a panel to a different region still works");
+            form.Hide();form.Show();System.Windows.Forms.Application.DoEvents();
+            Check(dock.Panels["project"].Region=="LowerLeft","reshowing the window does not restore startup layout again");
+        }
+    }
     private static void NewProjectCreation(string directory)
     {
-        string root=Path.Combine(directory,"project-creation-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);
+        string root=Path.Combine(directory,"project-creation-"+Guid.NewGuid().ToString("N").Substring(0,8));Directory.CreateDirectory(root);
         foreach(string invalid in new[]{"", "..", "../outside", "CON", "NUL.txt", "COM1", "name.", " name", "bad:name"})
             Reject(delegate{OdysseyLipSync.Application.ProductionWorkflow.PlanNewProject(root,invalid,true);},"invalid project name "+invalid);
         Reject(delegate{OdysseyLipSync.Application.ProductionWorkflow.PlanNewProject("C:relative","Valid",true);},"drive-relative project location rejected");
@@ -297,7 +724,7 @@ internal static class DialogueRegressionTests
             form.Location=new System.Drawing.Point(-30000,-30000);form.Show();
             var timer=(System.Windows.Forms.Timer)type.GetField("timer_",flags).GetValue(form);timer.Stop();
             var workflow=(OdysseyLipSync.Controls.ProductionWorkflowControl)type.GetField("production_",flags).GetValue(form);
-            var face=(OdysseyLipSync.Controls.FacialPreviewControl)workflow.GetType().GetField("face_",flags).GetValue(workflow);
+            var face=(OdysseyLipSync.Controls.FacialPreviewControl)workflow.GetType().GetField("face_",flags).GetValue(workflow);face.UseSchematic=true;
             var session=(OdysseyLipSync.Application.DocumentSession)type.GetField("session_",flags).GetValue(form);
             var tick=type.GetMethod("Tick",flags);
             Action frame=delegate{tick.Invoke(form,new object[]{null,EventArgs.Empty});};
@@ -437,12 +864,12 @@ internal static class DialogueRegressionTests
                 }
             }
             frame();Check(label.Text==workflow.WorkspaceStatus&&progress.Value==0,"workflow status resumes when processing completes");
-            type.GetMethod("ShowProduction",flags).Invoke(form,new object[]{false});frame();changes=0;
+            type.GetMethod("ShowProduction",flags).Invoke(form,new object[0]);frame();changes=0;
             for(int i=0;i<20;i++){session.Seek(i*.01);frame();}
-            Check(changes==0&&label.Text.Contains("Project:")&&label.Text.EndsWith("Ready"),"advanced editor summary stays stable while scrubbing");
-            session.Play();position.Invoke(form,new object[]{null,EventArgs.Empty});Check(label.Text.EndsWith("Playing"),"advanced status still reflects playback start");
-            session.Pause();Check(label.Text.EndsWith("Ready"),"advanced status still reflects pause");
-            type.GetMethod("ShowProduction",flags).Invoke(form,new object[]{true});frame();
+            Check(changes==0&&label.Text==workflow.WorkspaceStatus,"guided status stays stable while scrubbing");
+            session.Play();position.Invoke(form,new object[]{null,EventArgs.Empty});Check(session.IsPlaying&&label.Text==workflow.WorkspaceStatus,"guided transport preserves workspace status on play");
+            session.Pause();Check(!session.IsPlaying&&label.Text==workflow.WorkspaceStatus,"guided transport preserves workspace status on pause");
+            frame();
             int layouts=0;workflow.Layout+=delegate{layouts++;};
             var before=workflow.Bounds;var begin=type.GetMethod("OnResizeBegin",flags);var end=type.GetMethod("OnResizeEnd",flags);
             using(var visibility=new System.Windows.Forms.Panel())
@@ -469,7 +896,8 @@ internal static class DialogueRegressionTests
     private static extern bool IsWindowVisible(IntPtr window);
     private static void PluginInstallation(string directory)
     {
-        string root=Path.Combine(directory,"plugin-install-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);
+        // Leave room for the installer's staging suffix under the canonical evidence path.
+        string root=Path.Combine(directory,"pi-"+Guid.NewGuid().ToString("N").Substring(0,8));Directory.CreateDirectory(root);
         string package=Path.Combine(root,"package"),project=Path.Combine(root,"Project.uproject");Directory.CreateDirectory(package);
         string projectText="{\"FileVersion\":3,\"EngineAssociation\":\"5.6\",\"Description\":\"Keep my settings\"}";File.WriteAllText(project,projectText);
         foreach(string file in Odyssey.Classes.Global.Application.UnrealPluginInstaller.MissingPackageFiles(package))
@@ -514,7 +942,7 @@ internal static class DialogueRegressionTests
     }
     private static void BackgroundProjectLoading(string directory)
     {
-        string root=Path.Combine(directory,"background-open-"+Guid.NewGuid().ToString("N"));
+        string root=Path.Combine(directory,"background-open-"+Guid.NewGuid().ToString("N").Substring(0,8));
         OdysseyLipSync.Application.ProductionWorkflow.Create(root);
         var source=new DialogueProject();source.Name="Background load";source.Screenplay="ALEX: Loading.";source.Lines=ScreenplayParser.Parse(source.Screenplay,null);
         var line=source.Lines[0];line.AudioPath="voice.wav";line.Animation=new FacialAnimation{DialogueId=line.Id,Duration=100,FramesPerSecond=60};
@@ -579,7 +1007,7 @@ internal static class DialogueRegressionTests
     {return new WeakReference(session.Audio);}
     private static void DesktopFramework(string directory)
     {
-        string historyFile=Path.Combine(directory,"recent-"+Guid.NewGuid().ToString("N"),"projects.json");
+        string historyFile=Path.Combine(directory,"recent-"+Guid.NewGuid().ToString("N").Substring(0,8),"projects.json");
         var history=new OdysseyLipSync.Application.RecentProjects(historyFile);
         for(int i=0;i<15;i++)history.Remember(Path.Combine(directory,"Previous "+i+".json"));
         Check(history.Paths.Count==12&&history.Paths[0].EndsWith("Previous 14.json"),"recent projects retain twelve entries newest first");
@@ -596,7 +1024,7 @@ internal static class DialogueRegressionTests
             Check(tabs.SelectedIndex==0,"mouse wheel must not switch editors");
         }
         var palette=OdysseyLipSync.UI.OdysseyThemeManager.Palette;
-        Check(palette.Accent.ToArgb()==System.Drawing.ColorTranslator.FromHtml("#0078D4").ToArgb(),"central desktop accent");
+        Check(palette.Accent.ToArgb()==System.Drawing.ColorTranslator.FromHtml("#0D304E").ToArgb(),"central desktop accent");
         using(var dock=new OdysseyLipSync.UI.OdysseyDockManager(new System.Windows.Forms.Panel(),new System.Windows.Forms.Panel()))
         {
             dock.Size=new System.Drawing.Size(1100,600);dock.LayoutPath=Path.Combine(directory,"workspace-layout-test.json");
@@ -636,7 +1064,7 @@ internal static class DialogueRegressionTests
                     Check(editor.Visible&&editor.Width>100&&editor.Parent.Top>=28,"expanded inspector editor visible beneath header");
                     Check(editor.Parent.ClientRectangle.Contains(editor.Bounds),"inspector does not clip its field");
                 }
-                foreach(string theme in new[]{"Light","Dark","Slate"}){
+                foreach(string theme in new[]{"Light","Dark"}){
                     OdysseyLipSync.UI.OdysseyThemeManager.SetPreset(theme);OdysseyLipSync.UI.OdysseyThemeManager.Apply(host);
                     Check(editor.BackColor==OdysseyLipSync.UI.OdysseyThemeManager.Palette.Panel,"inspector theme applied: "+theme);
                     using(var capture=new System.Drawing.Bitmap(host.Width,host.Height)){host.DrawToBitmap(capture,new System.Drawing.Rectangle(0,0,host.Width,host.Height));capture.Save(Path.Combine(directory,"inspector-"+theme+".png"));}
@@ -704,7 +1132,7 @@ internal static class DialogueRegressionTests
         for(int i=0;i<raw.Curves.Count;++i){var expected=FacialAnimationGenerator.Copy(raw.Curves[i]);FacialAnimationGenerator.ConfigureCurve(expected,FacialInterpolation.Bezier,settings);for(int n=0;n<50;++n)Near(expected.Evaluate(n*.016),raw.Curves[i].Evaluate(n*.016),1e-10,"preview/generation evaluator parity");}
         raw.Curves[0].Locked=true;var protectedCurve=FacialAnimationGenerator.Generate(phones,60,1,raw,.08,FacialInterpolation.EaseOut,fitted);Near(protectedCurve.Curves[0].Keys[0].OutWeight,raw.Curves[0].Keys[0].OutWeight,0,"custom generation protects locked tracks");
         foreach(double invalid in new[]{double.NaN,double.PositiveInfinity,-.1,.1}){var bad=settings.Copy();bad.ReductionTolerance=invalid;Reject(bad.Validate,"invalid fitting tolerance");}
-        string workspace=Path.Combine(directory,"generation-options-"+Guid.NewGuid().ToString("N"));var workflow=OdysseyLipSync.Application.ProductionWorkflow.Create(workspace);workflow.Manifest.GenerationSettings=settings;workflow.Save();Check(OdysseyLipSync.Application.ProductionWorkflow.Open(workflow.ProjectFilePath).Manifest.GenerationSettings.Matches(settings),"workspace settings persisted");
+        string workspace=Path.Combine(directory,"generation-options-"+Guid.NewGuid().ToString("N").Substring(0,8));var workflow=OdysseyLipSync.Application.ProductionWorkflow.Create(workspace);workflow.Manifest.GenerationSettings=settings;workflow.Save();Check(OdysseyLipSync.Application.ProductionWorkflow.Open(workflow.ProjectFilePath).Manifest.GenerationSettings.Matches(settings),"workspace settings persisted");
     }
     private static void GenerationSettingsResponsiveness(string directory)
     {
@@ -722,7 +1150,7 @@ internal static class DialogueRegressionTests
             using(var host=new System.Windows.Forms.Form())using(var workflow=new OdysseyLipSync.Controls.ProductionWorkflowControl(session))
             {
                 host.ShowInTaskbar=false;host.StartPosition=System.Windows.Forms.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.Controls.Add(workflow);host.Show();
-                string folder=Path.Combine(directory,"async-generation-"+Guid.NewGuid().ToString("N"));var model=OdysseyLipSync.Application.ProductionWorkflow.Create(folder);string path=model.ProjectFilePath;workflow.OpenProduction(path);
+                string folder=Path.Combine(directory,"async-generation-"+Guid.NewGuid().ToString("N").Substring(0,8));var model=OdysseyLipSync.Application.ProductionWorkflow.Create(folder);string path=model.ProjectFilePath;workflow.OpenProduction(path);
                 // Populate after constructing the UI: measure the settings path, not document loading.
                 var dense=session.Animation.Curves[0];dense.Keys.Clear();for(int i=0;i<30000;i++)dense.Keys.Add(new FacialKey{Time=i/300.0,Value=(i%100)/100.0});
                 var flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;
@@ -991,8 +1419,8 @@ internal static class DialogueRegressionTests
                 host.ShowInTaskbar=false;host.StartPosition=System.Windows.Forms.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.ClientSize=new System.Drawing.Size(1400,900);host.Controls.Add(workspace);host.Show();System.Windows.Forms.Application.DoEvents();workspace.RefreshTransport(false,"");
                 var auto=(System.Windows.Forms.Button)Field(workspace,"autoKeyButton_");var directions=(System.Windows.Forms.Button)Field(workspace,"directionsButton_");var cancel=(System.Windows.Forms.Button)Field(workspace,"cancelButton_");
                 Check(auto.Left>=cancel.Right&&directions.Left>=auto.Right&&auto.Top==cancel.Top,"authoring buttons sit immediately after Cancel");
-                Check(auto.BackColor.R>auto.BackColor.G,"armed AutoKey is red");auto.PerformClick();Check(!session.AutoKey&&auto.BackColor.G>auto.BackColor.R,"AutoKey off is mellow green");
-                directions.PerformClick();Check(session.UseDetectedDirections&&directions.Text=="Directions: On","direction button restores authored directions");
+                Check(auto.BackColor==OdysseyLipSync.UI.OdysseyThemeManager.Palette.Success,"enabled AutoKey uses semantic success green");auto.PerformClick();Check(!session.AutoKey&&auto.BackColor==OdysseyLipSync.UI.OdysseyThemeManager.Palette.Secondary,"AutoKey off uses neutral button surface");
+                directions.PerformClick();Check(session.UseDetectedDirections&&directions.Text=="Directions: On","direction button restores authored directions");Check(directions.BackColor==OdysseyLipSync.UI.OdysseyThemeManager.Palette.Accent,"enabled directions use the checked-control navy");
                 using(var bitmap=new System.Drawing.Bitmap(auto.Parent.Width,auto.Parent.Height)){auto.Parent.DrawToBitmap(bitmap,new System.Drawing.Rectangle(0,0,bitmap.Width,bitmap.Height));bitmap.Save(Path.Combine(directory,"autokey-transport.png"));}
             }
         }
@@ -1117,7 +1545,7 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
     }
     private static void LegacyLipAndUnrealCsv(string directory,string fixtures)
     {
-        string root=Path.Combine(directory,"legacy-"+Guid.NewGuid().ToString("N")); Directory.CreateDirectory(root);
+        string root=Path.Combine(directory,"legacy-"+Guid.NewGuid().ToString("N").Substring(0,8)); Directory.CreateDirectory(root);
         string lip=Path.Combine(root,"old.lip");
         using(var writer=new BinaryWriter(File.Create(lip))) { writer.Write(Encoding.ASCII.GetBytes("LIP V1.0")); writer.Write(.25f); writer.Write(3u); writer.Write(0f);writer.Write((byte)0);writer.Write(.125f);writer.Write((byte)11);writer.Write(.25f);writer.Write((byte)3); }
         var animation=LegacyLipReader.Load(lip); Near(animation.Evaluate("lipClose",.125),1,1e-9,"LIP MPB closure"); Near(animation.Evaluate("jawOpen",.25),.85,1e-9,"LIP open pose");
@@ -1206,7 +1634,7 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
                 Check(caught && clock.Elapsed.TotalSeconds<10,"external acoustic process-tree cancellation");
             }
         }
-        string root=Path.Combine(directory,"production-"+Guid.NewGuid().ToString("N"));
+        string root=Path.Combine(directory,"production-"+Guid.NewGuid().ToString("N").Substring(0,8));
         var model=OdysseyLipSync.Application.ProductionWorkflow.Create(root);
         string script=Path.Combine(root,"source.txt"), audio=Path.Combine(root,"source.wav"); File.WriteAllText(script,"ALEX: Ah."); File.WriteAllBytes(audio,new PcmAudio(8000,1,new float[2000]).ToWave());
         model.ImportScript(script,CancellationToken.None); string originalId=DialogueProjectSerializer.Load(model.ScriptPath).Lines[0].Id;
@@ -1270,7 +1698,7 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
         var canceled=new CancellationTokenSource();canceled.Cancel();bool canceledImport=false;
         try{model.ImportScript(script,canceled.Token);}catch(OperationCanceledException){canceledImport=true;}finally{canceled.Dispose();}
         Check(canceledImport && File.ReadAllText(model.ScriptPath)==scriptBefore,"cancelled script replacement preserves screenplay");
-        string existingRoot=Path.Combine(directory,"existing-root-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(existingRoot);
+        string existingRoot=Path.Combine(directory,"existing-root-"+Guid.NewGuid().ToString("N").Substring(0,8));Directory.CreateDirectory(existingRoot);
         File.WriteAllText(Path.Combine(existingRoot,"script.txt"),"ALEX: Ah.");
         var existing=OdysseyLipSync.Application.ProductionWorkflow.Create(existingRoot);
         Check(File.Exists(existing.ProjectFilePath) && File.ReadAllText(Path.Combine(existingRoot,"script.txt"))=="ALEX: Ah.","workspace uses selected root and preserves source files");
@@ -1309,7 +1737,7 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
         Check(phones.Items[1].Symbol=="AA" && scoped.Items[1].Symbol=="SIL","original alignment remains unmodified");
         Reject(delegate{DialogueAudioMatcher.MatchCharacter(lines,words,"",CancellationToken.None);},"missing character rejected");
         Reject(delegate{DialogueAudioMatcher.MatchCharacter(lines,words,"UNKNOWN",CancellationToken.None);},"unknown character rejected");
-        var root=Path.Combine(directory,"character-"+Guid.NewGuid().ToString("N"));
+        var root=Path.Combine(directory,"character-"+Guid.NewGuid().ToString("N").Substring(0,8));
         var model=OdysseyLipSync.Application.ProductionWorkflow.Create(root);
         string script=Path.Combine(root,"script.txt");File.WriteAllText(script,"[speaker] VITIATE\n[lipsync] VITIATE | Eyes | Down\n[speech] Revan.\nGUARD: Wait outside.\nVITIATE: No.\nGUARD: Shall I go?\nVITIATE: Yes.");
         model.ImportScript(script,CancellationToken.None);
@@ -1520,7 +1948,7 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
     }
     private static void DetectedDirectionsTab(string directory)
     {
-        string root=Path.Combine(directory,"detected-directions-"+Guid.NewGuid().ToString("N"));
+        string root=Path.Combine(directory,"detected-directions-"+Guid.NewGuid().ToString("N").Substring(0,8));
         var model=OdysseyLipSync.Application.ProductionWorkflow.Create(root);
         string audio=Path.Combine(root,"source.wav");File.WriteAllBytes(audio,new PcmAudio(8000,1,new float[80000]).ToWave());
         model.AddAudio(new[]{audio,audio},CancellationToken.None);model.Manifest.Character="VITIATE";model.Save();
@@ -1564,7 +1992,7 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
     }
     private static void RecordingRemoval(string directory)
     {
-        string root=Path.Combine(directory,"remove-recording-"+Guid.NewGuid().ToString("N"));
+        string root=Path.Combine(directory,"remove-recording-"+Guid.NewGuid().ToString("N").Substring(0,8));
         var model=OdysseyLipSync.Application.ProductionWorkflow.Create(root);
         string audio=Path.Combine(root,"source.wav");File.WriteAllBytes(audio,new PcmAudio(8000,1,new float[8000]).ToWave());
         model.AddAudio(new[]{audio,audio},CancellationToken.None);

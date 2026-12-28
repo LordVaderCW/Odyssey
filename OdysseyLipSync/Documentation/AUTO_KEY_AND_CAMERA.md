@@ -8,8 +8,8 @@ time); vertical movement shifts the value view. The Dope Sheet pans time and
 scrolls track rows. Panning turns Follow off without changing the playhead,
 selection or animation. **Ctrl + middle click** or **Fit** restores the view.
 
-AutoKey sits immediately after Cancel in the playback controls. Green means off;
-red means armed. Enable the desired facial controls, turn on AutoKey, move the
+AutoKey sits immediately after Cancel in the playback controls. Neutral means off;
+green means enabled. Enable the desired facial controls, turn on AutoKey, move the
 playhead, and adjust a slider. Each completed drag or keyboard adjustment writes
 an undoable key at that animation frame. Linked left/right controls key together.
 Adjusting an enable checkbox also keys its state. Scrubbing alone creates no keys.

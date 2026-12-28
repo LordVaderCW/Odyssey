@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 using namespace System;
 using namespace System::Drawing;
 using namespace System::Windows::Forms;
@@ -36,7 +36,42 @@ ref class OdysseyPalette sealed
   public:
     Color Background, Panel, Secondary, Header, Border, Text, Muted, Accent, Selected, Viewport, Success, Warning,
         Error, Grid, ViewportText;
+    Color Navy, BrandWhite, LipSyncGreen, SecondaryText, ActiveText, Icon, Status, Separator,
+        Hover, Pressed, Disabled, DisabledText, Focus, ViewportGrid, Wireframe, Geometry, Playhead, Waveform;
     array<Color> ^ Tracks;
+};
+/// <summary>Application-wide visibility of optional dock-header controls.</summary>
+public ref class OdysseyControlPreferences sealed
+{
+public:
+    OdysseyControlPreferences(){Version=1;ShowPanelIcons=true;TitleAlignment="Left";IconAlignment="Left";TitleHeight=28;IconWidth=16;IconHeight=16;HeaderPadding=4;HeaderMargin=0;}
+    property String^ PreviewDnaPath;
+    property String^ TitleAlignment;
+    property String^ IconAlignment;
+    property int TitleHeight;
+    property int IconWidth;
+    property int IconHeight;
+    property int HeaderPadding;
+    property int HeaderMargin;
+    void Validate();
+    property int Version;
+    property bool ShowPanelIcons;
+    property bool ShowPanelMenus;
+    property bool ShowPanelCloseButtons;
+    OdysseyControlPreferences^ Copy(){return safe_cast<OdysseyControlPreferences^>(MemberwiseClone());}
+};
+public ref class OdysseyControlSettings abstract sealed
+{
+public:
+    static property OdysseyControlPreferences^ Current {OdysseyControlPreferences^ get(){return current_->Copy();}}
+    static property String^ StoragePath;
+    static event EventHandler^ Changed;
+    static void Load();
+    static void Save(OdysseyControlPreferences^ preferences);
+    static void Apply(OdysseyControlPreferences^ preferences);
+private:
+    static OdysseyControlPreferences^ current_=gcnew OdysseyControlPreferences();
+    static String^ Path();
 };
 public
 ref class OdysseyThemeManager abstract sealed
@@ -58,6 +93,9 @@ ref class OdysseyThemeManager abstract sealed
     static Drawing::Font ^ toolbarFont_;
     static String^ preset_="Light";
     static int revision_;
+    static void ApplyWindowColors(Object^ sender, EventArgs^ e);
+    [System::Runtime::InteropServices::DllImport("dwmapi.dll")]
+    static int DwmSetWindowAttribute(IntPtr window, int attribute, int% value, int size);
 };
 public
 ref class OdysseyDrawing abstract sealed
@@ -79,6 +117,11 @@ ref class OdysseyFlatRenderer sealed : ToolStripProfessionalRenderer
     virtual void OnRenderButtonBackground(ToolStripItemRenderEventArgs ^ e) override;
     virtual void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs ^ e) override;
     virtual void OnRenderImageMargin(ToolStripRenderEventArgs ^ e) override;
+    virtual void OnRenderItemText(ToolStripItemTextRenderEventArgs ^ e) override;
+    virtual void OnRenderItemImage(ToolStripItemImageRenderEventArgs ^ e) override;
+    virtual void OnRenderSeparator(ToolStripSeparatorRenderEventArgs ^ e) override;
+    virtual void OnRenderArrow(ToolStripArrowRenderEventArgs ^ e) override;
+    virtual void OnRenderDropDownButtonBackground(ToolStripItemRenderEventArgs ^ e) override;
 };
 public
 ref class OdysseyButton : Button
@@ -91,9 +134,16 @@ ref class OdysseyButton : Button
     virtual void OnPaint(PaintEventArgs ^ e) override;
     virtual void OnMouseEnter(EventArgs ^ e) override;
     virtual void OnMouseLeave(EventArgs ^ e) override;
+    virtual void OnMouseDown(MouseEventArgs ^ e) override;
+    virtual void OnMouseUp(MouseEventArgs ^ e) override;
+    virtual void OnMouseCaptureChanged(EventArgs ^ e) override;
+    virtual void OnKeyDown(KeyEventArgs ^ e) override;
+    virtual void OnKeyUp(KeyEventArgs ^ e) override;
+    virtual void OnLostFocus(EventArgs ^ e) override;
 
   private:
     bool hot_;
+    bool pressed_;
 };
 public
 ref class OdysseyToolBar : ToolStrip
@@ -130,11 +180,14 @@ ref class OdysseyTabControl : TabControl
     virtual void OnPaint(PaintEventArgs ^ e) override;
     virtual void OnMouseDown(MouseEventArgs ^ e) override;
     virtual void OnMouseWheel(MouseEventArgs ^ e) override;
+    virtual void OnMouseMove(MouseEventArgs ^ e) override;
+    virtual void OnMouseLeave(EventArgs ^ e) override;
     virtual void OnSelectedIndexChanged(EventArgs ^ e) override;
     virtual void OnLayout(LayoutEventArgs ^ e) override;
 
   private:
     int firstTab_;
+    int hotTab_ = -1;
     System::Drawing::Rectangle TabBounds(int index);
 
   protected:
@@ -176,6 +229,21 @@ ref class OdysseyTreeView : TreeView
 
   protected:
     virtual void OnDrawNode(DrawTreeNodeEventArgs ^ e) override;
+};
+/// <summary>Flat sidebar presentation with native tree navigation and asset events.</summary>
+public ref class OdysseySidebarTreeView sealed : OdysseyTreeView
+{
+public:
+    OdysseySidebarTreeView();
+    ~OdysseySidebarTreeView();
+protected:
+    virtual void OnDrawNode(DrawTreeNodeEventArgs^ e) override;
+    virtual void OnFontChanged(EventArgs^ e) override;
+    virtual property System::Windows::Forms::CreateParams^ CreateParams {
+        System::Windows::Forms::CreateParams^ get() override;
+    }
+private:
+    Drawing::Font^ headingFont_;
 };
 public
 ref class OdysseyPropertySections sealed : System::ComponentModel::CustomTypeDescriptor

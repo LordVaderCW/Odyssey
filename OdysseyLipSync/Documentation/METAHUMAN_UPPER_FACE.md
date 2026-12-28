@@ -1,5 +1,9 @@
 # MetaHuman eyes and eyebrows
 
+Current desktop preview: real local DNA geometry and standalone RigLogic are now
+the default; see [local mesh setup](../Native/README.md). The semantic-map and
+schematic notes below document the earlier diagnostic view and export contract.
+
 Target verified locally: Unreal Engine 5.6.1 (changelist 44394996). The schematic
 uses a semantic map of 22 named MetaHuman joints and 26 independent left/right
 expression inputs. Character left appears on the viewer's right.
@@ -9,8 +13,8 @@ IdentityTemplate/SKM_Face.dna. Control names were checked against
 MetaHumanSDKEditor/Private/Verification/VerifyMetaHumanCharacter.cpp and
 MetaHumanCoreTech/Private/GuiToRawControlsUtils.cpp. Run
 Tests/Verify-MetaHumanMap.ps1 with the engine directory, generated .orig profile
-and report path to reproduce the name audit. No Epic DNA, engine code, mesh or
-character geometry is copied into OdysseySDK or this application.
+and report path to reproduce the name audit. The name-audit tool does not copy character assets. The newer local mesh preview
+uses a separately supplied, Git-excluded copy of the user's head DNA.
 
 ## Mapping and limits
 
@@ -80,7 +84,7 @@ actual form to upper-face-preview.png. Commands use the same handlers as buttons
 ## Local recording validation
 
 A separate copy of the user's Scene 3 performance is under
-Build/Presentations/Scene3-Expressions-20261213-132511. Four explicitly authored
+Build/Diagnostics/Presentations/Scene3-Expressions-20261213-132511. Four explicitly authored
 illustrative presets span 0-7 (Confused), 8-15 (Angry), 16-23 (Surprised), and
 24-31 seconds (Sad), at intensity 0.8, with blinks at 3, 11 and 19 seconds.
 These choices demonstrate the controls, not the manuscript's intended acting.

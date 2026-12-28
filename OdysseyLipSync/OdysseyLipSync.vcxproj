@@ -182,6 +182,8 @@
     <ClInclude Include="Unreal\FacePreviewBridge.h" /><ClInclude Include="Unreal\FaceFeedback.h" /><ClInclude Include="Controls\UnrealFeedbackControl.h" /><ClInclude Include="Controls\FacialSetupControl.h" />
     <ClInclude Include="Rendering\MetaHumanSchematicPose.h" />
     <ClInclude Include="Rendering\MouthWireTopology.h" />
+    <ClInclude Include="Rendering\SchematicViewport.h" />
+    <ClInclude Include="Rendering\MetaHumanModel.h" />
     <ClInclude Include="Forms\ScreenplayForm.h" />
     <ClInclude Include="Forms\DiagnosticsForm.h" />
     <ClInclude Include="Controls\AnimationGraphControl.h" />
@@ -301,4 +303,8 @@
   </Target>
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
+  <Target Name="BuildLocalMetaHuman" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup><MetaHumanPlatform Condition="'$(Platform)' == 'Win32'">x86</MetaHumanPlatform><MetaHumanPlatform Condition="'$(Platform)' == 'x64'">x64</MetaHumanPlatform></PropertyGroup>
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(ProjectDir)Native\Build-MetaHuman.ps1&quot; -Platform $(MetaHumanPlatform) -Configuration $(Configuration)" />
+  </Target>
 </Project>

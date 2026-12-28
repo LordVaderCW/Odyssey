@@ -1,0 +1,143 @@
+// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
+// Local DNA evaluation uses Epic's MIT-licensed OpenRigLogic. No Unreal runtime.
+#include <windows.h>
+#include <gl/GL.h>
+#include <gl/GLU.h>
+#include <riglogic/RigLogic.h>
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <memory>
+#include <mutex>
+#include <stdexcept>
+#include <string>
+#include <vector>
+#define API extern "C" __declspec(dllexport)
+namespace {
+struct V {float x=0,y=0,z=0; V operator+(V b)const{return {x+b.x,y+b.y,z+b.z};} V operator-(V b)const{return {x-b.x,y-b.y,z-b.z};} V operator*(float s)const{return {x*s,y*s,z*s};}};
+V cross(V a,V b){return {a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};}
+V unit(V a){float n=std::sqrt(a.x*a.x+a.y*a.y+a.z*a.z);return n>1e-10f?a*(1/n):V{0,0,1};}
+struct Q {float x=0,y=0,z=0,w=1;};
+Q mul(Q a,Q b){return {a.w*b.x+a.x*b.w+a.y*b.z-a.z*b.y,a.w*b.y-a.x*b.z+a.y*b.w+a.z*b.x,a.w*b.z+a.x*b.y-a.y*b.x+a.z*b.w,a.w*b.w-a.x*b.x-a.y*b.y-a.z*b.z};}
+Q axis(float x,float y,float z,float degrees){float h=degrees*.00872664625997165f,s=std::sin(h);return {x*s,y*s,z*s,std::cos(h)};}
+struct M {
+ float a[3][3]={{1,0,0},{0,1,0},{0,0,1}}; V t;
+ V vector(V v)const{return {a[0][0]*v.x+a[0][1]*v.y+a[0][2]*v.z,a[1][0]*v.x+a[1][1]*v.y+a[1][2]*v.z,a[2][0]*v.x+a[2][1]*v.y+a[2][2]*v.z};}
+ V point(V v)const{return vector(v)+t;}
+};
+M matrix(Q q,V t,V s={1,1,1}){M m;float x=q.x,y=q.y,z=q.z,w=q.w;
+ m.a[0][0]=1-2*(y*y+z*z);m.a[0][1]=2*(x*y-z*w);m.a[0][2]=2*(x*z+y*w);
+ m.a[1][0]=2*(x*y+z*w);m.a[1][1]=1-2*(x*x+z*z);m.a[1][2]=2*(y*z-x*w);
+ m.a[2][0]=2*(x*z-y*w);m.a[2][1]=2*(y*z+x*w);m.a[2][2]=1-2*(x*x+y*y);
+ for(int r=0;r<3;++r){m.a[r][0]*=s.x;m.a[r][1]*=s.y;m.a[r][2]*=s.z;}m.t=t;return m;}
+M compose(const M& p,const M& c){M m;for(int r=0;r<3;++r)for(int k=0;k<3;++k){m.a[r][k]=0;for(int j=0;j<3;++j)m.a[r][k]+=p.a[r][j]*c.a[j][k];}m.t=p.point(c.t);return m;}
+M inverse(const M& m){M r;float d=m.a[0][0]*(m.a[1][1]*m.a[2][2]-m.a[1][2]*m.a[2][1])-m.a[0][1]*(m.a[1][0]*m.a[2][2]-m.a[1][2]*m.a[2][0])+m.a[0][2]*(m.a[1][0]*m.a[2][1]-m.a[1][1]*m.a[2][0]);if(std::abs(d)<1e-12f)throw std::runtime_error("DNA has a singular bind transform.");for(int i=0;i<3;++i)for(int j=0;j<3;++j)r.a[j][i]=(m.a[(i+1)%3][(j+1)%3]*m.a[(i+2)%3][(j+2)%3]-m.a[(i+1)%3][(j+2)%3]*m.a[(i+2)%3][(j+1)%3])/d;r.t=r.vector(m.t)*-1;return r;}
+std::string utf8(const wchar_t* s){int n=WideCharToMultiByte(CP_UTF8,0,s,-1,nullptr,0,nullptr,nullptr);std::string r(n,'\0');WideCharToMultiByte(CP_UTF8,0,s,-1,&r[0],n,nullptr,nullptr);return r;}
+void error(char* dst,int cap,const char* value){if(dst&&cap>0){strncpy_s(dst,cap,value,_TRUNCATE);}}
+struct Influence {uint16_t joint;float weight;};
+struct Vertex {V bind;std::vector<Influence> weights;};
+struct Delta {uint32_t vertex;V offset;};
+struct Shape {uint16_t channel;std::vector<Delta> deltas;};
+struct Surface {std::string name;std::vector<Vertex> vertices;std::vector<Shape> shapes;std::vector<unsigned> triangles,edges;std::vector<V> deformed,normals;};
+struct Model {
+ rl4::ScopedPtr<rl4::BinaryStreamReader> reader;
+ rl4::ScopedPtr<rl4::RigLogic> logic;
+ rl4::ScopedPtr<rl4::RigInstance> instance;
+ std::vector<Surface> surfaces;std::vector<M> bind,inverseBind,world;std::vector<uint16_t> parents;
+ std::vector<std::string> controls;std::vector<V> joints;std::mutex mutex;V pivot;float extent=1;int head=-1,neck=-1;
+ HWND window=nullptr;HDC dc=nullptr;HGLRC rc=nullptr;std::string description;
+ ~Model(){releaseGL();}
+ void releaseGL(){if(rc){wglMakeCurrent(nullptr,nullptr);wglDeleteContext(rc);rc=nullptr;}if(dc){ReleaseDC(window,dc);dc=nullptr;}window=nullptr;}
+ void load(const wchar_t* path){
+  auto stream=rl4::makeScoped<rl4::FileStream>(utf8(path).c_str(),rl4::FileStream::AccessMode::Read,rl4::FileStream::OpenMode::Binary);
+  dna::Configuration config;config.maxLOD=0;config.minLOD=0;config.coordinateSystemTransformPolicy=dna::CoordinateSystemTransformPolicy::Transform;
+  config.coordinateSystem={dna::Direction::left,dna::Direction::up,dna::Direction::front};
+  reader=rl4::makeScoped<rl4::BinaryStreamReader>(stream.get(),config);reader->read();
+  if(!rl4::Status::isOk())throw std::runtime_error(rl4::Status::get().message);
+  if(reader->getJointCount()==0||reader->getRawControlCount()==0||reader->getMeshCount()==0)throw std::runtime_error("A fully rigged head DNA with geometry and behavior is required.");
+  rl4::Configuration options;options.rotationType=rl4::RotationType::Quaternions;options.floatingPointType=rl4::FloatingPointType::Float;
+  logic=rl4::makeScoped<rl4::RigLogic>(reader.get(),options);instance=rl4::makeScoped<rl4::RigInstance>(logic.get());instance->setLOD(0);
+  for(uint16_t i=0;i<reader->getRawControlCount();++i){auto n=reader->getRawControlName(i);std::string name(n.data(),n.size());if(name.find("CTRL_expressions_")!=0){auto dot=name.find('.');if(dot!=std::string::npos)name=name.substr(dot+1);name="CTRL_expressions_"+name;}controls.push_back(name);}
+  const auto neutral=logic->getNeutralJointValues();size_t count=reader->getJointCount();if(neutral.size()!=count*10)throw std::runtime_error("Unsupported DNA joint output format.");
+  bind.resize(count);inverseBind.resize(count);world.resize(count);parents.resize(count);joints.resize(count);int leftEar=-1,rightEar=-1,nose=-1;
+  for(uint16_t i=0;i<count;++i){auto name=reader->getJointName(i);std::string n(name.data(),name.size());if(n=="head"||(head<0&&n=="FACIAL_C_FacialRoot"))head=i;if(n=="neck_01")neck=i;
+   if(n=="FACIAL_L_Ear")leftEar=i;if(n=="FACIAL_R_Ear")rightEar=i;if(n=="FACIAL_C_Nose")nose=i;
+   const float* v=neutral.data()+i*10;M local=matrix({v[3],v[4],v[5],v[6]},{v[0],v[1],v[2]},{v[7],v[8],v[9]});uint16_t parent=reader->getJointParentIndex(i);parents[i]=parent;
+   if(parent!=i&&parent>=i)throw std::runtime_error("DNA joints must use parent-first ordering.");bind[i]=parent==i?local:compose(bind[parent],local);inverseBind[i]=inverse(bind[i]);}
+  V lo{1e10f,1e10f,1e10f},hi{-1e10f,-1e10f,-1e10f};size_t total=0,faces=0;
+  for(auto index:reader->getMeshIndicesForLOD(0)){
+   Surface surface;auto name=reader->getMeshName(index);surface.name.assign(name.data(),name.size());uint32_t count=reader->getVertexPositionCount(index);if(count>2000000||total+count>4000000)throw std::runtime_error("DNA exceeds the desktop geometry limit.");surface.vertices.resize(count);
+   bool skin=surface.name.find("head")!=std::string::npos;
+   for(uint32_t v=0;v<count;++v){auto pos=reader->getVertexPosition(index,v);surface.vertices[v].bind={pos.x,pos.y,pos.z};if(skin){lo={std::min(lo.x,pos.x),std::min(lo.y,pos.y),std::min(lo.z,pos.z)};hi={std::max(hi.x,pos.x),std::max(hi.y,pos.y),std::max(hi.z,pos.z)};}
+    auto weights=reader->getSkinWeightsValues(index,v);auto ids=reader->getSkinWeightsJointIndices(index,v);if(weights.size()!=ids.size())throw std::runtime_error("Invalid DNA skin weights.");for(size_t w=0;w<weights.size();++w){if(ids[w]>=bind.size()||!std::isfinite(weights[w]))throw std::runtime_error("Invalid DNA skin influence.");surface.vertices[v].weights.push_back({ids[w],weights[w]});}}
+   for(uint32_t f=0;f<reader->getFaceCount(index);++f){auto polygon=reader->getFaceVertexLayoutIndices(index,f);std::vector<unsigned> face;for(auto layout:polygon){unsigned v=reader->getVertexLayout(index,layout).position;if(v>=count)throw std::runtime_error("DNA face index is out of range.");face.push_back(v);}for(size_t j=1;j+1<face.size();++j){surface.triangles.insert(surface.triangles.end(),{face[0],face[j],face[j+1]});}for(size_t j=0;j<face.size();++j)surface.edges.insert(surface.edges.end(),{face[j],face[(j+1)%face.size()]});}
+   for(uint16_t s=0;s<reader->getBlendShapeTargetCount(index);++s){Shape shape;shape.channel=reader->getBlendShapeChannelIndex(index,s);auto ids=reader->getBlendShapeTargetVertexIndices(index,s);for(uint32_t d=0;d<ids.size();++d){if(ids[d]>=count)throw std::runtime_error("Invalid DNA corrective shape index.");auto v=reader->getBlendShapeTargetDelta(index,s,d);shape.deltas.push_back({ids[d],{v.x,v.y,v.z}});}surface.shapes.push_back(std::move(shape));}
+   surface.deformed.resize(count);surface.normals.resize(count);total+=count;faces+=surface.triangles.size()/3;surfaces.push_back(std::move(surface));
+  }
+  if(total==0)throw std::runtime_error("The DNA contains no LOD 0 mesh vertices.");
+  if(lo.x>hi.x){lo={-10,0,-10};hi={10,25,10};}extent=std::max({hi.x-lo.x,hi.y-lo.y,hi.z-lo.z});pivot=(lo+hi)*.5f;
+  if(head>=0){pivot.x=bind[head].t.x;pivot.z=(bind[head].t.z+pivot.z)*.5f;}
+  if(leftEar>=0&&rightEar>=0){pivot=(bind[leftEar].t+bind[rightEar].t)*.5f;if(nose>=0)pivot=pivot*.75f+bind[nose].t*.25f;}
+  description="MetaHuman DNA | "+std::to_string(total)+" vertices | "+std::to_string(faces)+" triangles | LOD 0";
+  std::vector<float> values(controls.size(),0);float motion[6]={};evaluate(values.data(),static_cast<int>(values.size()),motion);
+ }
+ void evaluate(const float* values,int count,const float* motion){
+  std::lock_guard<std::mutex> lock(mutex);if(count!=static_cast<int>(controls.size()))throw std::runtime_error("DNA raw control count mismatch.");
+  for(int i=0;i<count;++i)instance->setRawControl(static_cast<uint16_t>(i),std::isfinite(values[i])?std::clamp(values[i],0.f,1.f):0.f);logic->calculate(instance.get());
+  auto neutral=logic->getNeutralJointValues();auto outputs=instance->getJointOutputs();
+  // Match the plugin's character-space yaw/pitch/roll order and translation
+  // envelope (20% of the head's parent-local reference bone length).
+  Q turn=mul(axis(0,1,0,motion[0]*45),mul(axis(1,0,0,motion[1]*30),axis(0,0,1,motion[2]*25)));
+  const float* reference=head>=0?neutral.data()+head*10:nullptr;
+  float length=reference?std::sqrt(reference[0]*reference[0]+reference[1]*reference[1]+reference[2]*reference[2]):0;
+  M movement=matrix(turn,{motion[3]*length*.2f,motion[4]*length*.2f,motion[5]*length*.2f});
+  V rotationPivot=head>=0?bind[head].t:pivot;movement.t=movement.t+rotationPivot-movement.vector(rotationPivot);
+  for(size_t i=0;i<bind.size();++i){const float* n=neutral.data()+i*10;const float* d=outputs.data()+i*10;
+   M local=matrix(mul({n[3],n[4],n[5],n[6]},{d[3],d[4],d[5],d[6]}),{n[0]+d[0],n[1]+d[1],n[2]+d[2]},{n[7]+d[7],n[8]+d[8],n[9]+d[9]});
+   world[i]=parents[i]==i?local:compose(world[parents[i]],local);
+   // Apply the authored motion once in component space to the head chain.
+   if(static_cast<int>(i)==head)world[i]=compose(movement,world[i]);
+   joints[i]=(world[i].t-pivot)*(1/extent);
+  }
+  std::vector<M> skin(bind.size());for(size_t i=0;i<skin.size();++i)skin[i]=compose(world[i],inverseBind[i]);auto shapes=instance->getBlendShapeOutputs();
+  for(auto& surface:surfaces){for(size_t i=0;i<surface.vertices.size();++i)surface.deformed[i]=surface.vertices[i].bind;
+   for(const auto& shape:surface.shapes){if(shape.channel>=shapes.size())throw std::runtime_error("DNA corrective channel is out of range.");float weight=shapes[shape.channel];if(std::abs(weight)<1e-7f)continue;for(const auto& d:shape.deltas)surface.deformed[d.vertex]=surface.deformed[d.vertex]+d.offset*weight;}
+   for(size_t i=0;i<surface.vertices.size();++i){V p=surface.deformed[i],v{};const auto& weights=surface.vertices[i].weights;if(weights.empty())v=p;else for(const auto& w:weights)v=v+skin[w.joint].point(p)*w.weight;surface.deformed[i]=(v-pivot)*(1/extent);surface.normals[i]={};}
+   for(size_t i=0;i<surface.triangles.size();i+=3){auto a=surface.triangles[i],b=surface.triangles[i+1],c=surface.triangles[i+2];V normal=cross(surface.deformed[b]-surface.deformed[a],surface.deformed[c]-surface.deformed[a]);for(unsigned id:{a,b,c})surface.normals[id]=surface.normals[id]+normal;}
+   for(auto& n:surface.normals)n=unit(n);
+  }
+ }
+ void render(HWND handle,int width,int height,const float* camera,int topology,int points,unsigned char* pixels=nullptr){
+  std::lock_guard<std::mutex> lock(mutex);
+  if(window!=handle){releaseGL();window=handle;}
+  // A window DC must be released on the same thread that acquired it. DNA
+  // replacement can dispose this model on the evaluator worker between frames.
+  dc=GetDC(window);if(!dc)throw std::runtime_error("Cannot acquire the mesh viewport surface.");
+  struct FrameContext {Model* model;~FrameContext(){wglMakeCurrent(nullptr,nullptr);ReleaseDC(model->window,model->dc);model->dc=nullptr;}} frameContext{this};
+  if(!rc){PIXELFORMATDESCRIPTOR p{};p.nSize=sizeof(p);p.nVersion=1;p.dwFlags=PFD_DRAW_TO_WINDOW|PFD_SUPPORT_OPENGL|PFD_DOUBLEBUFFER;p.iPixelType=PFD_TYPE_RGBA;p.cColorBits=24;p.cDepthBits=24;p.iLayerType=PFD_MAIN_PLANE;int format=GetPixelFormat(dc);if(!format){format=ChoosePixelFormat(dc,&p);if(!format||!SetPixelFormat(dc,format,&p))throw std::runtime_error("Cannot create the mesh viewport pixel format.");}rc=wglCreateContext(dc);if(!rc)throw std::runtime_error("OpenGL viewport is unavailable.");}
+  if(!wglMakeCurrent(dc,rc))throw std::runtime_error("Cannot activate the mesh viewport.");
+  glViewport(0,0,width,height);glClearColor(.031f,.141f,.216f,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);glEnable(GL_DEPTH_TEST);glDisable(GL_CULL_FACE);
+  glMatrixMode(GL_PROJECTION);glLoadIdentity();gluPerspective(std::clamp(camera[4],15.f,90.f),static_cast<double>(width)/std::max(1,height),.02,30);
+  glMatrixMode(GL_MODELVIEW);glLoadIdentity();glTranslatef(camera[2],camera[3],-2/std::clamp(camera[5],.5f,2.f));glRotatef(camera[1]*57.29578f,1,0,0);glRotatef(camera[0]*57.29578f,0,1,0);
+  const float ambient[]={.28f,.28f,.30f,1},diffuse[]={.8f,.8f,.8f,1},light[]={-.6f,.7f,1,0};glEnable(GL_LIGHTING);glEnable(GL_LIGHT0);glLightfv(GL_LIGHT0,GL_AMBIENT,ambient);glLightfv(GL_LIGHT0,GL_DIFFUSE,diffuse);glLightfv(GL_LIGHT0,GL_POSITION,light);glLightModeli(GL_LIGHT_MODEL_TWO_SIDE,GL_TRUE);glEnable(GL_COLOR_MATERIAL);glColorMaterial(GL_FRONT_AND_BACK,GL_AMBIENT_AND_DIFFUSE);
+  glEnableClientState(GL_VERTEX_ARRAY);glEnableClientState(GL_NORMAL_ARRAY);
+  for(const auto& surface:surfaces){glVertexPointer(3,GL_FLOAT,sizeof(V),surface.deformed.data());glNormalPointer(GL_FLOAT,sizeof(V),surface.normals.data());bool eye=surface.name.find("eye")!=std::string::npos,teeth=surface.name.find("teeth")!=std::string::npos;glColor3f(eye?.65f:teeth?.80f:.44f,eye?.72f:teeth?.81f:.51f,eye?.76f:teeth?.75f:.57f);glEnable(GL_POLYGON_OFFSET_FILL);glPolygonOffset(1,1);glDrawElements(GL_TRIANGLES,static_cast<GLsizei>(surface.triangles.size()),GL_UNSIGNED_INT,surface.triangles.data());glDisable(GL_POLYGON_OFFSET_FILL);}
+  glDisable(GL_LIGHTING);glDisableClientState(GL_NORMAL_ARRAY);
+  if(topology){glColor3f(.549f,.647f,.722f);for(const auto& surface:surfaces){glVertexPointer(3,GL_FLOAT,sizeof(V),surface.deformed.data());glDrawElements(GL_LINES,static_cast<GLsizei>(surface.edges.size()),GL_UNSIGNED_INT,surface.edges.data());}}
+  if(points){glColor3f(.95f,.73f,.3f);glPointSize(3);glVertexPointer(3,GL_FLOAT,sizeof(V),joints.data());glDrawArrays(GL_POINTS,0,static_cast<GLsizei>(joints.size()));}
+  glDisableClientState(GL_VERTEX_ARRAY);glFlush();
+  if(pixels){std::vector<unsigned char> image(static_cast<size_t>(width)*height*4);glReadPixels(0,0,width,height,GL_RGBA,GL_UNSIGNED_BYTE,image.data());for(int y=0;y<height;++y)for(int x=0;x<width;++x){size_t dst=(static_cast<size_t>(y)*width+x)*4,src=(static_cast<size_t>(height-1-y)*width+x)*4;pixels[dst]=image[src+2];pixels[dst+1]=image[src+1];pixels[dst+2]=image[src];pixels[dst+3]=255;}}
+  SwapBuffers(dc);wglMakeCurrent(nullptr,nullptr);
+ }
+};
+}
+API void* __cdecl odmh_open(const wchar_t* path,char* message,int cap){try{auto model=std::make_unique<Model>();model->load(path);error(message,cap,model->description.c_str());return model.release();}catch(const std::exception& e){error(message,cap,e.what());return nullptr;}catch(...){error(message,cap,"Cannot read this DNA file.");return nullptr;}}
+API void __cdecl odmh_close(void* handle){delete static_cast<Model*>(handle);}
+API int __cdecl odmh_control_count(void* handle){return static_cast<int>(static_cast<Model*>(handle)->controls.size());}
+API int __cdecl odmh_control_name(void* handle,int i,char* value,int cap){auto m=static_cast<Model*>(handle);if(i<0||i>=static_cast<int>(m->controls.size()))return 0;error(value,cap,m->controls[i].c_str());return 1;}
+API int __cdecl odmh_evaluate(void* handle,const float* controls,int count,const float* head,char* message,int cap){try{static_cast<Model*>(handle)->evaluate(controls,count,head);return 1;}catch(const std::exception& e){error(message,cap,e.what());return 0;}}
+API int __cdecl odmh_render(void* handle,HWND window,int width,int height,const float* camera,int topology,int points,char* message,int cap){try{static_cast<Model*>(handle)->render(window,width,height,camera,topology,points);return 1;}catch(const std::exception& e){error(message,cap,e.what());return 0;}}
+API int __cdecl odmh_vertices(void* handle,float* values,int capacity){auto m=static_cast<Model*>(handle);std::lock_guard<std::mutex> lock(m->mutex);int n=0;for(const auto& s:m->surfaces)for(auto v:s.deformed){if(values&&n+3<=capacity){values[n]=v.x;values[n+1]=v.y;values[n+2]=v.z;}n+=3;}return n;}
+API int __cdecl odmh_neutral_error(void* handle,float* value){auto m=static_cast<Model*>(handle);float largest=0;for(const auto& s:m->surfaces)for(size_t i=0;i<s.vertices.size();++i){V a=(s.vertices[i].bind-m->pivot)*(1/m->extent),b=s.deformed[i];largest=std::max({largest,std::abs(a.x-b.x),std::abs(a.y-b.y),std::abs(a.z-b.z)});}*value=largest;return 1;}
+
+API int __cdecl odmh_capture(void* handle,HWND window,int width,int height,const float* camera,int topology,int points,unsigned char* pixels,int length,char* message,int cap){if(width<1||height<1||width>4096||height>4096||length<width*height*4)return 0;try{static_cast<Model*>(handle)->render(window,width,height,camera,topology,points,pixels);return 1;}catch(const std::exception& e){error(message,cap,e.what());return 0;}}

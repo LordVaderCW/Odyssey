@@ -41,3 +41,7 @@
 /OdysseyDesktop/Tests
 /Documentation/handbook
 /tmp
+
+# User-owned local MetaHuman data, copied into app resources during packaging.
+/Game/MetaHuman/
+AGENTS.md

@@ -1,4 +1,4 @@
-﻿#include "../UI/OdysseyUI.h"
+#include "../UI/OdysseyUI.h"
 #include "TimelineControl.h"
 using namespace System::ComponentModel;
 namespace OdysseyLipSync { namespace Controls {
@@ -51,7 +51,7 @@ namespace OdysseyLipSync { namespace Controls {
     {
         g->Clear(BackColor); int width = ClientSize.Width, height = ClientSize.Height; if (width <= 0 || height <= 0) return;
         double span = session_->Duration / zoom_, scale = width / span;
-        Pen^ grid = gcnew Pen(UI::OdysseyThemeManager::Palette->Grid); Pen^ wave = gcnew Pen(UI::OdysseyThemeManager::Palette->Accent); Pen^ cursor = gcnew Pen(UI::OdysseyThemeManager::Palette->Warning, 2);
+        Pen^ grid = gcnew Pen(UI::OdysseyThemeManager::Palette->Grid); Pen^ wave = gcnew Pen(UI::OdysseyThemeManager::Palette->Waveform); Pen^ cursor = gcnew Pen(UI::OdysseyThemeManager::Palette->Playhead, 2);
         SolidBrush^ text = gcnew SolidBrush(ForeColor); SolidBrush^ selection = gcnew SolidBrush(Color::FromArgb(55,UI::OdysseyThemeManager::Palette->Accent));
         try
         {
@@ -113,7 +113,7 @@ namespace OdysseyLipSync { namespace Controls {
         e->Graphics->DrawImageUnscaled(plot_,0,0);double scale=Width*zoom_/session_->Duration;
         if(SelectionEnd>SelectionStart&&Height>PlotTop()){auto brush=gcnew SolidBrush(Color::FromArgb(55,UI::OdysseyThemeManager::Palette->Accent));e->Graphics->FillRectangle(brush,static_cast<float>((SelectionStart-offset_)*scale),static_cast<float>(PlotTop()),static_cast<float>((SelectionEnd-SelectionStart)*scale),static_cast<float>(Height-PlotTop()));delete brush;}
         if(session_->LoopSelection&&session_->LoopEnd>session_->LoopStart){float left=static_cast<float>((session_->LoopStart-offset_)*scale),right=static_cast<float>((session_->LoopEnd-offset_)*scale);e->Graphics->FillRectangle(UI::OdysseyDrawing::Brush(UI::OdysseyThemeManager::Palette->Accent),left,0.0f,right-left,3.0f);}
-        float x=static_cast<float>((session_->Position-offset_)*scale);paintedPlayhead_=x;auto pen=gcnew Pen(UI::OdysseyThemeManager::Palette->Warning,2);e->Graphics->DrawLine(pen,x,0.0f,x,static_cast<float>(Height));delete pen;
+        float x=static_cast<float>((session_->Position-offset_)*scale);paintedPlayhead_=x;auto pen=gcnew Pen(UI::OdysseyThemeManager::Palette->Playhead,2);e->Graphics->DrawLine(pen,x,0.0f,x,static_cast<float>(Height));delete pen;
     }
     void TimelineControl::OnMouseDown(MouseEventArgs^ e)
     {

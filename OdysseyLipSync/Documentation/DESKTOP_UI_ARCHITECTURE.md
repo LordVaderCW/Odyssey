@@ -10,11 +10,13 @@ The overhaul retains those boundaries, project/resource formats and integrations
 
 `UI/OdysseyUI.h/.cpp` contains the centralized palette and typography, flat strip renderer, command/icon registries, themed buttons/toolbars/menus/tabs, tree, data grid, property sections, structured output and pipeline controls. `UI/OdysseyDockManager.h/.cpp` owns reusable dock groups and floating windows. Existing editor controls are extended rather than duplicated. Native Windows input/accessibility behavior remains available for text, numeric, combo, grid and property editing.
 
-The supplied palette is centralized in `OdysseyThemeManager`. Custom curve and timeline rendering uses semantic palette roles. Application Settings > Appearance provides Light, Dark and Slate presets, persisted in `%LOCALAPPDATA%/OdysseyLipSync/theme.txt`. Palette revisions invalidate cached graph, waveform and icon rendering. The schematic preview retains its dark viewport background. Icons are cached antialiased monochrome drawings, with compact transport icons and 24-pixel main-toolbar icons. Drawing brushes and pens are cached for the application lifetime; temporary graphics paths, bitmaps and owned graphics objects are explicitly disposed.
+The supplied palette is centralized in `OdysseyThemeManager`. Custom curve and timeline rendering uses semantic palette roles. Application Settings > Appearance Settings > Theme and Colour Palette provides Light and Dark preset bases (legacy Slate preferences migrate to Dark), persisted in `%LOCALAPPDATA%/OdysseyLipSync/theme.txt`. Palette revisions invalidate cached graph, waveform and icon rendering. The schematic preview retains its dark viewport background. Icons are cached antialiased monochrome drawings, with compact transport icons and 24-pixel main-toolbar icons. Drawing brushes and pens are cached for the application lifetime; temporary graphics paths, bitmaps and owned graphics objects are explicitly disposed.
 
-The thirteen menu groups remain. `OdysseyCommandManager` binds toolbar and menu entries to the same action and availability predicate. It updates contextual and checked states. Legacy commands that need their original editing surface reveal it instead of silently operating on hidden controls. View > Advanced Editor remains available by explicit request; startup and project opening default to the guided workspace.
+The thirteen menu groups remain. `OdysseyCommandManager` binds toolbar and menu entries to the same action and availability predicate. It updates contextual and checked states. The guided workspace is the sole application layout. The Advanced Editor switch and Full editor shortcut are retired, including automatic switches from older commands. Find dialogue, extraction, line editing and project properties use a lazily created Dialogue resources document tab; character selection and output use their existing guided surfaces. Internal compatibility controls remain for older processing handlers and verification, but cannot be exposed as a second workspace.
 
 ## Workspace and docking
+
+Project Explorer uses the settings sidebar's flat presentation: 36-pixel logical rows, a full-width selection surface with a navy accent edge, indented labels and bold project/category headings. Existing asset icons are retained. Small disclosure chevrons replace native plus/minus boxes and connector lines are omitted. The underlying TreeView retains native keyboard navigation, selection, context menus, double-click activation and file drops. Long labels use ellipsis with vertical scrolling available. This presentation is scoped to Project Explorer; channel trees keep their checkboxes and track colours.
 
 Five independent panels are provided: Project Explorer, Generation Pipeline, Output / Diagnostics, Character Preview and Facial Setup / Properties. The docking implementation is retained, but the guided shell sets `DockingEnabled=false`: header dragging, floating and user-initiated dock moves are disabled, including floating restoration. Splitter resizing, visibility, collapse and predefined layouts remain available. The reusable manager defaults to enabled for future callers; it has not been removed.
 
@@ -28,7 +30,7 @@ The main document tabs are Screenplay, Matched lines, Detected directions, Words
 
 The Screenplay document contains the complete formatted reader. The duplicate Dialogue grid subtab has been removed; Matched lines remains the single guided dialogue grid. Match and word grids retain their existing SDK object bindings, resizable/sortable columns, multi-selection, keyboard navigation and row-copy menus. Review cells receive semantic warning/success presentation. Follow dialogue uses the common playhead and actual half-open match intervals. RichEdit pixel scrolling centers the spoken paragraph; viewport-sized document margins let the first and last paragraphs center too.
 
-Words / timing permits inline start/end edits before and after forced alignment. Validation rejects nonfinite, reversed, overlapping and out-of-recording intervals. After alignment, word text stays protected while timings remain editable. Saving runs off the UI thread, backs up prior resources, remaps phonemes through edited word and gap intervals, rematches dialogue and invalidates generated animation. Create animation applies the saved timing overrides again and preserves manual/locked tracks. Source screenplay editing remains in the Advanced Editor, preserving identity tags and rematching semantics.
+Words / timing permits inline start/end edits before and after forced alignment. Validation rejects nonfinite, reversed, overlapping and out-of-recording intervals. After alignment, word text stays protected while timings remain editable. Saving runs off the UI thread, backs up prior resources, remaps phonemes through edited word and gap intervals, rematches dialogue and invalidates generated animation. Create animation applies the saved timing overrides again and preserves manual/locked tracks. Source screenplay editing is available through Screenplay > Open independent screenplay editor, preserving identity tags and rematching semantics.
 
 `OdysseyPropertyInspector` uses reusable collapsible sections and text, numeric, enum and checkbox editors, retaining control instances when bindings refresh. Its edit events pass through session validation/undo; complex values use the existing property editor. Compact Output keeps its filtering/copy/clear commands in the context menu, while the Output document retains its full toolbar.
 
@@ -38,7 +40,7 @@ The inspector uses reusable category descriptors that write through to the actua
 
 Selecting the Animation document expands the existing authoring workspace into that document; leaving it restores the lower editor. Animation data is no longer presented as a generic property box. The same graph/session is reparented, so key editing, undo and playback remain shared.
 
-The status bar retains a progress indicator, including guided background jobs and Unreal connection startup. Application Settings uses a left navigation list and a fill-docked options region. Facial Setup section bodies explicitly reserve their header height and recalculate editor bounds during resize, fixing hidden fields inside expanded categories.
+The status bar retains a progress indicator, including guided background jobs and Unreal connection startup. Application Settings retains the original flat sidebar design with section headings and indented pages and a fill-docked options region. Facial Setup section bodies explicitly reserve their header height and recalculate editor bounds during resize, fixing hidden fields inside expanded categories.
 
 Track navigation groups Jaw, Lips, Tongue, Mouth corners, Cheeks, Eyes, Eyebrows, Facial expressions and FDS controls. Search, visibility checkboxes, group visibility, channel isolation and locking operate on real curves. The dope sheet keeps aligned flat track rows. Track metadata is cached so editing key values does not rebuild native tree nodes.
 
@@ -48,13 +50,22 @@ Existing key insertion, drag/release, multi-track box selection, numeric editing
 
 Opening a guided workspace now loads its selected recording and saved animation through the background audio path without starting playback or launching Unreal. The project title uses explicit workspace state rather than inherited window visibility.
 
-The Integration toolbar's single OdysseyDNA command directly opens or reconnects to the configured preview host. It requires no matched script or generated animation and leaves playback unchanged. Menu and viewport entry points use the same command. The former preview microform and redundant Launch Unreal button have been removed.
+The Integration toolbar's single OdysseyDNA command directly opens or reconnects to the configured preview host. It requires no matched script or generated animation and leaves playback unchanged. The menu uses the same command; the redundant viewport launcher and maximise button are removed. The former preview microform and redundant Launch Unreal button have been removed.
 
 Application Settings > Unreal Engine owns the editor executable, preview project and face mesh configuration. Existing `%LOCALAPPDATA%/OdysseyLipSync/metahuman-preview.json` values are retained. Changes are validated and saved atomically; closing without saving leaves the Unreal configuration unchanged. The non-visual PreviewController owns connection lifetime and sends the shared session's live frames. Unreal process discovery/startup run on a worker, with connection completion marshaled to the Forms thread. Connection status and failures appear in the main application's status/output rather than another window.
 
 When a saved bundled preview-host path no longer exists after moving the installation, settings resolve the host relative to the running application and persist the recovered path. Existing project paths and missing custom projects retain their explicit selection. A missing Unreal editor can recover from the configured engine installation. Interactive launches respect Unreal's Live Coding configuration.
 
-Application Settings uses the application's branded icon and contains Appearance, Unreal Engine, and Rig and bindings. Playback speed, looping, subtitles and preview frame-rate commands remain in the main workspace; saving application settings does not change playback state.
+Application Settings retains the branded icon and groups pages as follows:
+
+- Application Settings: Paths (read-only installation, user settings and current-document locations).
+- Appearance Settings: Theme and Colour Palette; Control Customisations.
+- Unreal Engine: Engine Settings; Engine Paths; Plugin Management; RigLogic Bindings.
+- LipSync Settings: Frame Rate; Character Rig; Bindings.
+
+RigLogic Bindings and LipSync Bindings open the same draft mapping editor. Animation FPS updates the active project's generation settings; preview FPS controls the current session's update cadence. Save applies changes; Cancel discards the draft. Playback speed, looping and subtitles remain in the main workspace.
+
+Control Customisations independently switches panel title icons, options menus and close buttons, and configures title/icon alignment (Left, Center, Right), title height, icon width/height, padding and margin in DPI-scaled logical pixels. All workspace panel titles use navy with white text/icons and rounded right corners. Heights expand when required to fit the icon and padding. Menus and close buttons default to hidden; title icons stay visible. Preferences are atomically stored in `%LOCALAPPDATA%/OdysseyLipSync/control-settings.json`, loaded before window construction and applied to all existing and future panel headers. Invalid or unsupported files fall back to defaults. Headers suppress the overflow chevron. Window panel commands remain available regardless of header visibility. Graphical changes preview across open windows immediately. Save persists them; Cancel, Escape, closing or disposing the settings window restores the original theme and controls. The LipSync logo assets are unchanged.
 
 `--verify-unreal <evidence-directory> <project>` exercises the real command, seeks, native acknowledgements and repeated connection against a configured Unreal host. Run this exclusive stream test only when another desktop instance is not writing to that host. `Tests/Verify-RunningUnrealPreview.ps1` instead verifies repeated reopen requests against the current editor without replacing its desktop stream, restarting either app or changing playback. A running-session test does not establish cold-start behavior.
 
@@ -84,6 +95,18 @@ OdysseyDNA also has Record animation, Stop recording, an animation name and Save
 Small command-state checks, view-model snapshots, property validation, native control layout and painting remain on the UI thread. Existing project open/save/history serialization has not been replaced with a new transactional storage engine; exceptionally large project saves can still block while committing. This is a remaining performance boundary, not a claim that all application code is now asynchronous.
 
 ## DPI and validation
+
+### Odyssey Light branding
+
+The Light preset follows `OdysseyLipSync_Colour_Theme_Specification.pdf` and its expanded companion: Odyssey Navy (`#0D304E`), Smoky White (`#FCFCFC`), cool shell/workspace surfaces, and separate tokens for hover, pressed, disabled, focus, selection, status, viewport geometry, animation curves, playhead and waveform. `OdysseyPalette` remains the shared source; application controls consume semantic roles rather than local RGB literals. Dark and Slate remain available with suitable foregrounds for their active surfaces. Existing logo assets and the ribbon's logo drawing path are unchanged.
+
+The existing button, tab and toolstrip renderers apply the state colours without changing layout, fonts, docking or command wiring. AutoKey uses success green and enabled directions use navy; the active return-recording stop button uses recording red. Curve swatches retain their specified colours while track names use readable text. The native caption receives navy/white through DWM on supported Windows versions; unsupported versions retain their native caption. WinForms `DrawToBitmap` captures do not reproduce the DWM-composited title bar.
+
+The `--theme` regression selector checks the specified tokens, rendered button/tab/toolbar states and unchanged geometry across Light/Dark/Slate switches. Full-window and state captures are written alongside the test report in `Build/ls-theme`. Existing native input widgets retain their OS-rendered borders, checkbox glyphs and disabled rendering; the application does not replace them with a new control framework.
+
+Startup restores the saved workspace in `MainForm::OnLoad`, after initial scaling and before the window becomes visible. Construction holds the host layout until both workspaces are attached, themes each workspace once, and leaves the advanced editor hidden. The UI timer starts after restoration. Docking reuses an existing tab when selecting a panel already in the requested region, avoiding control recreation during preset and restoration passes. The main form also buffers its background painting.
+
+The `--startup` regression selector checks restoration before visibility, tab reuse, hidden-panel recovery, moving between regions and preserving changes across hide/show. On 28 December 2026, the local offscreen constructor-through-first-display check measured 1.643 seconds before this change and 1.238–1.359 seconds across three fresh-process checks afterward. These timings exclude process/CLR startup and do not measure physical display flicker. The Release/x86 build passed 14,572 assertions, layout verification, native interoperability and .NET 4.0 compatibility checks; evidence is in `Build/ls-startup`.
 
 The Windows 10 compatibility manifest and .NET Framework PerMonitorV2 configuration follow [Microsoft's Windows Forms high-DPI guidance](https://learn.microsoft.com/en-us/dotnet/desktop/winforms/high-dpi-support-in-windows-forms). The shell uses DPI-aware Forms/container scaling, layout panels, splitters and overflow toolbars. Curve plotting and hit testing use logical coordinates and physical-resolution backing bitmaps.
 
@@ -124,7 +147,7 @@ Screenplay opens the original formatted, scrolling reader without a duplicate gr
 
 Opening a root dialogue document uses its populated companion production workspace when available. Standalone documents remain in guided mode, select an associated recording and load it asynchronously. Ancestor manifests are accepted only when the document belongs to one of their recording assets, preventing unrelated parent workspaces from taking over. Successful opens and saves populate File > Previous Projects. The reusable RecentProjects store retains twelve normalized, deduplicated paths in `%LOCALAPPDATA%/OdysseyLipSync/recent-projects.json`; history writes are atomic and unavailable entries remain visible but disabled.
 
-Unmodified Space toggles the existing play/pause commands and common playback clock. Held-key repeats do not retrigger transport. Editable text, numeric, combo and property inputs retain normal keyboard behavior. Guided mode is the default; View > Advanced Editor explicitly reveals the advanced interface.
+Unmodified Space toggles the existing play/pause commands and common playback clock. Held-key repeats do not retrigger transport. Editable text, numeric, combo and property inputs retain normal keyboard behavior. The guided workspace is the only application layout; the former Advanced Editor switch is retired.
 
 `OdysseyUiDispatcher::StartWorker` ensures background workers capture the Windows Forms synchronization context on their owning STA thread. Audio, catalog, production, curve sampling, waveform, generation preview and grid sorting use this shared entry point. This fixes completion callbacks reaching native grids from a pool thread when workers started before the normal message-loop context was installed. Verification enables illegal-cross-thread checks and propagates unhandled UI exceptions instead of showing a modal dialog.
 
@@ -133,25 +156,25 @@ The latest staged Release build passed **12,775 regression assertions**, native 
 
 ## Facial setup, layers and shared subtitle state
 
-`FacialSetupControl` replaces the generic guided property inspector and its duplicated section selector. It reuses themed collapsible sections and the custom `OdysseyStrengthSlider`. The character selector remains outside it. FPS and speech lead use compact editors (milliseconds in the UI, seconds in the model); the pair wraps as a unit when the sidebar narrows. Generation controls write the same validated `CurveGenerationSettings` used by both guided and advanced Create Animation. The phoneme dropdown exposes the installed English profile; it does not advertise unsupported alignment languages.
+`FacialSetupControl` replaces the generic guided property inspector and its duplicated section selector. It reuses themed collapsible sections and the custom `OdysseyStrengthSlider`. The character selector remains outside it. FPS and speech lead use compact editors (milliseconds in the UI, seconds in the model); the pair wraps as a unit when the sidebar narrows. Generation controls write the same validated `CurveGenerationSettings` used by the workspace and compatibility generation commands. The phoneme dropdown exposes the installed English profile; it does not advertise unsupported alignment languages.
 
 `FacialLayerAuthoring` in the SDK defines expression, eye, eyelid, brow, mouth, jaw, cheek, forehead and head layers. Weight and enabled channels are ordinary manual animation curves named `ODYSSEY_layer_*` and `*_enabled`. Enabled state uses constant interpolation. Slider movement auditions a transient layer through the existing playback/preview state; release creates one undoable edit. A new layer activates on first drag; later strength edits preserve an existing layer's enabled state. Existing locked tracks reject edits. Manual layers survive regeneration and JSON round trips. The displayed intensity follows the playback cursor. Neutral attenuates facial controls; other layers add normalized strengths with clamping.
 
 Preview and export share the layer compositor. Automatic FDS bake caches are ignored while source layers are present, preventing double application. Native `ODYSSEY_head_*` channels map to reference-relative head motion: yaw ±45°, pitch ±30°, roll ±25°, and translation up to 20% of the reference head-bone length per direction. OdysseyDNA composes these with its existing head animation. The native CSV importer writes a real head bone track in the resulting UAnimSequence. The desktop schematic remains an articulation guide, not a fully posed character mesh.
 
-Application Settings > Rig and bindings edits a cloned rig through explicit binding columns, topology rows, preset selection and JSON import/export. Save validates and commits the clone; Cancel preserves the project. The duplicate export/curve collection property boxes are removed; the existing animation editor and export commands remain accessible.
+Application Settings > LipSync Settings > Character Rig and Bindings edit a cloned rig through explicit binding columns, topology rows, preset selection and JSON import/export. Save validates and commits the clone; Cancel preserves the project. The duplicate export/curve collection property boxes are removed; the existing animation editor and export commands remain accessible.
 
 The transport uses the existing custom buttons for zoom, follow and cancellation as well as playback. Cancellation is an octagon with an X and an operation tooltip. Document grids receive a two-logical-pixel inset. Alignment and pronunciation-review details appear in the Output log. The bottom status bar contains only the progress control at the left, the current operation status, and version labels at the right. Plugin version comes from the configured project descriptor and is refreshed from the running plugin's feedback; app and SDK versions use their actual assembly metadata, displayed as three-part semantic versions: `LipSync: [Version] | SDK: [Version] | UE Plugin: [Version]`. `Version.h` supplies LipSync's version to both managed assembly attributes and native Windows version resources, keeping Explorer, About and the status bar consistent. The initial status is simply Ready. Alignment summaries are loaded with the selected recording's processing log, so timer updates do not append duplicate messages.
 
-Status messages are resolved by `MainForm::RefreshStatus` for both playback-position events and the UI timer. Active operation progress takes priority, followed by guided background work and Unreal connection/startup errors, then the current workspace message or advanced-editor summary. Unchanged text is not republished; related label changes share one layout pass. Assembly versions are read once and the plugin label changes only when its reported version changes. Playback no longer replaces the guided message with the project summary on every frame.
+Status messages are resolved by `MainForm::RefreshStatus` for both playback-position events and the UI timer. Active operation progress takes priority, followed by guided background work and Unreal connection/startup errors, then the current guided workspace message. Unchanged text is not republished; related label changes share one layout pass. Assembly versions are read once and the plugin label changes only when its reported version changes. Playback no longer replaces the guided message with the project summary on every frame.
 
-The status regression counts actual label changes during repeated playback ticks and seeks, checks that operation percentages and Unreal errors retain priority, and verifies the advanced editor still reports play/pause transitions. The Release/x86 run passed 12,893 assertions plus layout, interoperability and .NET 4.0 API-compatibility checks.
+The status regression counts actual label changes during repeated playback ticks and seeks, checks that operation percentages and Unreal errors retain priority, and verifies guided transport retains the workspace status during play/pause transitions. The Release/x86 run passed 12,893 assertions plus layout, interoperability and .NET 4.0 API-compatibility checks.
 
 Interactive window resizing uses the reusable `OdysseyLayoutBatch` after the first actual size change: suspend layouts and child-window redraw, then resolve final bounds and invalidate once at the end of the drag. Title-bar moves suspend the form layout and session visual notifications, without batching child redraw or recomputing workspace layout unless its size changes. The top-level window retains native visibility throughout; `WM_SETREDRAW` is only applied to its children. Programmatic resize, restore and maximize also batch their layout pass. Disposal restores redraw and releases the captured controls; hidden controls remain hidden. The playback clock and background operations continue during resizing. `TransportPositionChanged` continues to drive Unreal at the selected cadence while `PlayheadChanged` and UI `PositionChanged` are held. On release, visual listeners catch up once to the latest position. Feedback recording continues to consume returned frames while its trace painting is held.
 
 The main timer runs at the selected preview cadence while playing or connected to Unreal, and at 100 ms while idle. Playback state changes update the interval immediately. Facial preview feedback invalidates only for a new frame or the transition from expired feedback back to the authored pose; repeated and absent feedback do not repaint the schematic. Hidden facial panes do not queue pose evaluations. The static schematic guide is rasterized into one reusable RAM bitmap per pane, rebuilt only for size, zoom, topology, font or theme changes and disposed with the control. Waveform and curve playback reuse their plot bitmaps and invalidate only the playhead strip; playback paints are coalesced, while paused scrubbing retains immediate feedback.
 
-Settings > Unreal Engine includes the built plugin package path, installation status and an Install Odyssey SDK plugin button. Detection and installation use a background worker. The shared SDK `UnrealPluginInstaller` also backs the terminal's existing `unreal install` command. It validates dependencies and the UE 5.6 project, copies into a private staging directory, excludes top-level build-host/intermediate files, and publishes only the completed folder. Existing installations and project descriptors are preserved. After installation, enable Odyssey SDK in Unreal's Plugins window and restart Unreal. Closing Settings waits for an active install; application disposal cancels the copy and cleans its staging files.
+Settings > Unreal Engine > Plugin Management includes the built plugin package path, installation status and an Install Odyssey SDK plugin button. Detection and installation use a background worker. The shared SDK `UnrealPluginInstaller` also backs the terminal's existing `unreal install` command. It validates dependencies and the UE 5.6 project, copies into a private staging directory, excludes top-level build-host/intermediate files, and publishes only the completed folder. Existing installations and project descriptors are preserved. After installation, enable Odyssey SDK in Unreal's Plugins window and restart Unreal. Closing Settings waits for an active install; application disposal cancels the copy and cleans its staging files.
 
 The resize/settings update passed 12,911 application assertions, layout/interoperability and .NET 4.0 checks, 322 terminal assertions, and a real packaged-plugin installation into an isolated test project. The tests verify resize layout counts and visibility, matching native/managed versions, asynchronous Settings installation, cancellation cleanup and protection of existing plugin files.
 
@@ -391,3 +414,35 @@ cached plots immediately. Master-track dragging now captures the mouse throughou
 the gesture. Audio device work and Unreal sampling retain their existing latest
 request mailboxes. Position sampling uses one channel lookup table rather than
 repeated full animation scans.
+
+
+## Standalone MetaHuman mesh preview (28 December 2026)
+
+Character Preview now defaults to real LOD 0 DNA geometry, evaluated by the pinned
+OpenRigLogic library through OdysseyMetaHuman.dll. The native evaluator applies
+neutral joint transforms, quaternion RigLogic outputs, corrective blendshapes and
+skin weights. It renders shaded surfaces, topology and optional joint markers
+with depth testing. The former schematic remains only for diagnostic tests.
+
+The local template lives in Resources/MetaHuman/face.dna beside the application.
+Settings > LipSync Settings > Character Preview imports a fully rigged head DNA
+into the user's local Characters library. Selection previews immediately; Cancel,
+Escape or closing Settings restores the previous selection. Imported library
+copies are retained. Character-specific precision requires that character's DNA.
+The template is explicitly labelled as a template, not the selected screenplay
+character. No Unreal installation or running editor is needed for this viewport.
+
+All DNA raw expression channels are mapped by name. Authored head position,
+direction and angle controls use the plugin's envelopes: yaw 45 degrees, pitch 30,
+roll 25 and translation scaled to 20% of the reference head bone length. These
+controls act on the head joint and its descendants; separate Unreal animation
+assets containing neck tracks are not loaded by the desktop DNA renderer.
+
+Middle drag pans. Ctrl + left drag orbits around the head centre, behind the nose.
+Ctrl + wheel changes field of view (15–90 degrees); ordinary wheel changes distance.
+Reset restores all camera state. Gestures never author animation. Evaluation uses
+the existing background worker and latest-request mailbox; unchanged paint events
+reuse the captured bitmap. A missing or invalid DNA displays an actionable status.
+
+This is a geometry and rig preview. Textures, grooms, wrinkle materials and clothing
+remain outside its scope. See ../Native/README.md for dependency and data packaging.

@@ -291,7 +291,7 @@ source x64 Release passed the same checks; an initially unqualified DialogResult
 enum collision in the new close handler was corrected and rebuilt successfully.
 The supplied inputs were run through the actual visible x64 Debug application,
 including fresh local recognition, not a cached transcript or off-screen-only
-fixture. Real run output: Build/Presentations/Scene3-20261213-130831.
+fixture. Real run output: Build/Diagnostics/Presentations/Scene3-20261213-130831.
 
 Observed results: 2230 manuscript dialogue paragraphs, 61 candidate matches,
 563/567 recognised words matched (99.2945%), seven candidates needing review,
@@ -361,7 +361,7 @@ Save/export writes the combined project and lip-sync resource, a .orig bone map,
 and .ofac upper-face curves using exact MetaHuman FDS target names. These remain
 engine-independent JSON resources, not imported Unreal animation assets.
 
-Actual on-screen run: Build/Presentations/Scene3-Expressions-20261213-132511,
+Actual on-screen run: Build/Diagnostics/Presentations/Scene3-Expressions-20261213-132511,
 using a copy of the earlier Scene3 project/audio. The older recording window was
 paused by its application command, not closed or modified. The new editor was
 launched visibly and operated through expression.command, without computer use.
@@ -778,7 +778,7 @@ Validation:
   coverage), acoustically aligned 567 words into 2,255 phoneme/silence intervals,
   and baked 40 FDS curves (45,223 keys). Native-decoded recording duration is
   223.64843537414967 seconds; animation includes its neutral tail.
-- Results: `Build/Presentations/Scene3-Guided-20261213-172240/production.olwf` and
+- Results: `Build/Diagnostics/Presentations/Scene3-Guided-20261213-172240/production.olwf` and
   its clip resources. The original manuscript/audio and earlier presentation project
   were not modified. The real guided UI verification loaded the saved acoustic
   project and advanced the actual MP3 playback clock, then captured the workspace.
@@ -880,7 +880,7 @@ Validation:
 - Fresh user DOCX + Scene 3 MP3 processed through the UI: 2,230 screenplay lines,
   61 matched candidate passages, 567 acoustically aligned words, 2,255 phoneme/silence
   intervals and forty FDS plus six abstract curves. Saved standard workspace:
-  Build/Presentations/Scene3-Standard-20261213-174947/production.json.
+  Build/Diagnostics/Presentations/Scene3-Standard-20261213-174947/production.json.
 - Final reading-view verification loaded that workspace and advanced the audio
   clock from 20.5 seconds. Manuscript and Scene 3 screenshots inspected at the
   actual application layout. Evidence: Build/Diagnostics/LipSync/ReadableScreenplay.
@@ -1037,7 +1037,7 @@ obsolete build directories and subsequently rejected an inventoried, hash-checke
 bulk file cleanup. Individual deletion of the stale FormatReview and Validation
 OdysseyLipSync executables succeeded. Old test binaries, content copies and
 directories still remain; complete directory removal was not achieved. Preserved
-content archives are Build/PreservedContent/DesktopOutputData.zip and
+content archives are Build/Backups/PreservedContent/DesktopOutputData.zip and
 RemainingDesktopContent.zip; their contents were SHA-256 verified. The latter's
 598 content entries and 232 generated files remaining at inventory time are
 recorded in Build/Diagnostics/BuildCleanup/stale-files.json. Saved production
@@ -1840,3 +1840,10 @@ through the same endpoint. No user recording/project was rewritten by this fix.
 - Reused the existing graph controls for selection, creation, opening Unreal's Blueprint editor, scene overrides, curve inspection and baking. Both control surfaces share the same graph model. Hide/restore and character reconstruction include the new manager; the paired Viewports tab remains together. Existing workspace layout version is retained.
 - UE 5.6 build passed. Native docking test passed with no errors or warnings, including manager persistence and independent close/reopen. Isolated rendered-preview commands verified open/close, hide/restore, unchanged graph enable state, retained selection, paired viewports and opening an existing Blueprint editor. Reviewed toolbar and native Blueprint editor screenshots; no physical drag gesture or toolbar mouse click was automated. A first smoke assertion read stale status after bypass; waiting for status confirmed the graph remained disabled.
 - Installed 34 changed files with SHA-256 verification. Backup: Build/Backups/GraphManager-20261221-221844. Evidence: Build/Diagnostics/GraphManager/verification.json and Visual/verification.json. Only the owned offscreen verification editor was stopped; the user's existing Unreal session needs reopening to load the new module.
+## 2026-12-28 - Local MetaHuman DNA preview
+
+- Character Preview now renders real LOD 0 MetaHuman DNA geometry using pinned OpenRigLogic, corrective blendshapes and skin weights. The user's local template contains 33,845 vertices and 64,094 triangles. No Unreal DLL or editor process is needed by this renderer.
+- Settings > LipSync Settings > Character Preview validates and copies head DNA into the local Characters library. Selection previews immediately; Save persists it and Cancel/Escape restores it. The template remains clearly labelled; matching a specific character requires its fully rigged head DNA. Hair, textures and Unreal animation assets are not imported.
+- Retained pan/orbit/FOV/zoom/reset controls. Authored head motion follows plugin angular envelopes and reference-bone translation scale. Camera pivot uses ear and nose joints. Joint markers start hidden and remain available from Points. The existing LipSync logo is unchanged.
+- Reused Build/x86 and Build/obj. Build-MetaHuman.ps1 installs pinned source in Build/Tools and packages the user's Git-excluded Game/MetaHuman/Template/face.dna into Resources/MetaHuman. No new application output folder was introduced.
+- Run-Tests.ps1 passed 14,914 assertions, native neutral/jaw/blink and six-axis head checks, interoperability, layout and .NET 4 compatibility. Verified import after deleting its source, missing-asset recovery, settings rollback, actual OpenGL capture and camera reset. Native 60-pose solve test: 192 ms total on this machine (not a frame-rate guarantee). Reports and rendered evidence: Build/Diagnostics/LipSync/x86/Release.

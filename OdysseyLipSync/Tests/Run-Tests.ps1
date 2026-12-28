@@ -5,12 +5,27 @@ $locator=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/v
 $msbuild=& $locator -latest -products '*' -version '[17.0,18.0)' -requires Microsoft.Component.MSBuild -find 'MSBuild/Current/Bin/MSBuild.exe' | Select-Object -First 1
 if(!$msbuild){throw 'Visual Studio 2022 MSBuild is required.'}
 $cppPlatform=if($Platform -eq 'x86'){'Win32'}else{'x64'}
-$output=if($OutputDirectory){[IO.Path]::GetFullPath($OutputDirectory)}elseif($Configuration -eq 'Debug'){Join-Path $repo "Build/$Platform/Debug"}else{Join-Path $repo "Build/$Platform"}
+$output=if($Configuration -eq 'Debug'){Join-Path $repo "Build/$Platform/Debug"}else{Join-Path $repo "Build/$Platform"}
+if($OutputDirectory -and [IO.Path]::GetFullPath($OutputDirectory).TrimEnd('\','/') -ne $output.TrimEnd('\','/')){
+    throw "Use the canonical build output '$output'. Close applications using that build instead of creating another staging folder."
+}
+$diagnostics=[IO.Path]::GetFullPath((Join-Path $repo 'Build/Diagnostics'))
+$evidence=if($EvidenceDirectory){[IO.Path]::GetFullPath($EvidenceDirectory)}else{Join-Path $diagnostics "LipSync/$Platform/$Configuration"}
+if(!$evidence.StartsWith($diagnostics+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)){
+    throw "Test evidence must be in a subdirectory of '$diagnostics'."
+}
+# A running host can lock both the EXE and SDK. Fail before building rather than
+# accumulating alternate runnable copies of the application.
+foreach($name in @('OdysseyLipSync.exe','Odyssey.dll')){
+    $binary=Join-Path $output $name
+    if(Test-Path -LiteralPath $binary){
+        try{$probe=[IO.File]::Open($binary,[IO.FileMode]::Open,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None);$probe.Dispose()}
+        catch{throw "Close the application using '$binary', then rerun the tests. The canonical output will be reused."}
+    }
+}
 $buildOptions=@('/t:Build',"/p:Configuration=$Configuration","/p:Platform=$cppPlatform",'/p:OdysseyCopyGameContent=false','/nologo','/v:minimal')
-if($OutputDirectory){$buildOptions+=@("/p:OutDir=$output/","/p:OutputPath=$output/")}
 & $msbuild (Join-Path $repo 'OdysseyLipSync/OdysseyLipSync.vcxproj') @buildOptions
 if($LASTEXITCODE -ne 0){throw 'Application build failed.'}
-$evidence=if($EvidenceDirectory){[IO.Path]::GetFullPath($EvidenceDirectory)}else{Join-Path $repo "Build/Diagnostics/LipSync/$Platform/$Configuration"}
 New-Item -ItemType Directory -Force -Path $evidence | Out-Null
 $compiler=Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 $test=Join-Path $evidence 'OdysseyLipSync.RegressionTests.exe'
@@ -20,11 +35,16 @@ if($LASTEXITCODE -ne 0){throw 'Test compilation failed.'}
 $report=Join-Path $evidence 'sdk-tests.log'
 if(Test-Path -LiteralPath $report){Remove-Item -LiteralPath $report}
 $process=Start-Process -FilePath (Join-Path $output 'OdysseyLipSync.exe') -ArgumentList @('--run-regressions',('"'+$report+'"'),('"'+(Join-Path $PSScriptRoot 'Fixtures')+'"')) -WindowStyle Hidden -PassThru
-# Includes repeated 30,000-key loads, cancellation and disposal stress cases.
+# Includes repeated 30,000-key loads, cancellation, disposal and UI rendering stress cases.
 # UI responsiveness has its own measured heartbeat assertion inside the suite.
-if(!$process.WaitForExit(60000)){ $process.Kill(); throw 'Regression tests timed out.' }
+if(!$process.WaitForExit(120000)){ $process.Kill(); throw 'Regression tests timed out.' }
 if(Test-Path $report){ Get-Content $report }
 if($process.ExitCode -ne 0){throw 'SDK / native import regressions failed.'}
+$nativeTest=Join-Path $evidence 'MetaHumanNativeTests.exe'
+& $compiler /nologo "/platform:$Platform" "/out:$nativeTest" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll (Join-Path $PSScriptRoot 'MetaHumanNativeTests.cs')
+if($LASTEXITCODE -ne 0){throw 'Native mesh test compilation failed.'}
+& $nativeTest (Join-Path $output 'OdysseyMetaHuman.dll') (Join-Path $output 'Resources/MetaHuman/face.dna') $evidence | Tee-Object -FilePath (Join-Path $evidence 'metahuman-native.log')
+if($LASTEXITCODE -ne 0){throw 'Standalone MetaHuman regressions failed.'}
 foreach($mode in @('--interop-test','--verify-layout')){
     $report=Join-Path $evidence ($mode.Substring(2)+'.txt')
     if(Test-Path -LiteralPath $report){Remove-Item -LiteralPath $report}

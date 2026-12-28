@@ -11,7 +11,7 @@ static SplitContainer ^ DockSplit(Orientation orientation, int width, int height
     s->Size = Drawing::Size(width, height);
     s->SplitterWidth = 5;
     s->SplitterDistance = distance;
-    s->BackColor = OdysseyThemeManager::Palette->Border;
+    s->BackColor = OdysseyThemeManager::Palette->Separator;
     return s;
 } static void SetDistance(SplitContainer ^ split, int requested)
 {
@@ -45,16 +45,20 @@ OdysseyDockPanel::OdysseyDockPanel(String ^ id, String ^ title, Control ^ conten
     content->Dock = DockStyle::Fill;
     Controls->Add(content);
     header_ = gcnew OdysseyToolBar();
+    header_->CanOverflow=false;
     header_->Tag = id == "project" ? "active-panel-header" : "panel-header";
     header_->AutoSize = false;
     header_->Height = 28;
     header_->Padding = System::Windows::Forms::Padding(2);
     header_->Dock = DockStyle::Top;
     auto name = gcnew ToolStripLabel(title);
+    title_=name;name->AutoSize=false;name->AccessibleName=title;
+    header_->Layout+=gcnew LayoutEventHandler(this,&OdysseyDockPanel::HeaderLayout);
     name->Image = OdysseyIconRegistry::Get(id == "project" ? "inverse:open" : id == "preview" ? "dna" : "settings", 16);
     name->Font = gcnew Drawing::Font(OdysseyThemeManager::Font, FontStyle::Bold);
     header_->Items->Add(name);
     auto close = gcnew ToolStripButton("×");
+    close_=close;
     close->ToolTipText = "Hide panel";
     close->Tag = "Hide";
     close->Alignment = ToolStripItemAlignment::Right;
@@ -63,6 +67,7 @@ OdysseyDockPanel::OdysseyDockPanel(String ^ id, String ^ title, Control ^ conten
     header_->MouseDown += gcnew MouseEventHandler(this, &OdysseyDockPanel::HeaderDown);
     header_->MouseMove += gcnew MouseEventHandler(this, &OdysseyDockPanel::HeaderMove);
     auto menu = gcnew ToolStripDropDownButton("⋮");
+    menu_=menu;
     menu->Alignment = ToolStripItemAlignment::Right;
     for each (String ^ command in gcnew array<String ^>{"Float", "Left", "LowerLeft", "BottomLeft", "Right",
                                                        "LowerRight", "Collapse", "Maximize", "Hide"})
@@ -75,6 +80,37 @@ OdysseyDockPanel::OdysseyDockPanel(String ^ id, String ^ title, Control ^ conten
     }
     header_->Items->Add(menu);
     Controls->Add(header_);
+    OdysseyControlSettings::Changed+=gcnew EventHandler(this,&OdysseyDockPanel::ApplyHeaderPreferences);
+    ApplyHeaderPreferences(nullptr,EventArgs::Empty);
+}
+OdysseyDockPanel::~OdysseyDockPanel()
+{ OdysseyControlSettings::Changed-=gcnew EventHandler(this,&OdysseyDockPanel::ApplyHeaderPreferences); }
+void OdysseyDockPanel::ApplyHeaderPreferences(Object^,EventArgs^)
+{
+    if(IsDisposed||Disposing)return;
+    auto preferences=OdysseyControlSettings::Current;
+    header_->SuspendLayout();
+    try
+    {
+        header_->Height=OdysseyThemeManager::Scale(this,Math::Max(preferences->TitleHeight,preferences->IconHeight+2*preferences->HeaderPadding)+2*preferences->HeaderMargin);
+        header_->Padding=System::Windows::Forms::Padding(OdysseyThemeManager::Scale(this,preferences->HeaderPadding+preferences->HeaderMargin));
+        title_->Margin=System::Windows::Forms::Padding(0);
+        header_->ImageScalingSize=Drawing::Size(OdysseyThemeManager::Scale(this,preferences->IconWidth),OdysseyThemeManager::Scale(this,preferences->IconHeight));
+        close_->Available=preferences->ShowPanelCloseButtons;
+        menu_->Available=preferences->ShowPanelMenus;
+        title_->DisplayStyle=preferences->ShowPanelIcons?ToolStripItemDisplayStyle::ImageAndText:ToolStripItemDisplayStyle::Text;
+    }
+    finally{header_->ResumeLayout(true);}
+}
+void OdysseyDockPanel::HeaderLayout(Object^,LayoutEventArgs^)
+{
+    if(close_==nullptr||menu_==nullptr)return;
+    int width=header_->DisplayRectangle.Width-10;
+    if(close_->Available)width-=close_->Width+close_->Margin.Horizontal;
+    if(menu_->Available)width-=menu_->Width+menu_->Margin.Horizontal;
+    auto size=Drawing::Size(Math::Max(1,width),Math::Max(1,header_->Height-header_->Padding.Vertical));
+    if(title_->Size!=size)title_->Size=size;
+    header_->Invalidate();
 }
 void OdysseyDockPanel::Action(Object ^ sender, EventArgs ^)
 {
@@ -231,6 +267,17 @@ void OdysseyDockManager::Move(String ^ id, String ^ region)
     if (!Panels->ContainsKey(id) || !groups_->ContainsKey(region))
         return;
     auto panel = Panels[id];
+    // Preset/restoration passes often select a panel already in this group.
+    // Retain its tab and native children instead of removing and rebuilding them.
+    auto existing = dynamic_cast<TabPage ^>(panel->Parent);
+    if (panel->Floating == nullptr && existing != nullptr && existing->Parent == groups_[region])
+    {
+        groups_[region]->SelectedTab = existing;
+        panel->Visible = true;
+        visibility_[id] = true;
+        Visibility();
+        return;
+    }
     for each (auto tabs in groups_->Values)
         for (int i = tabs->TabPages->Count - 1; i >= 0; --i)
             if (String::Equals(dynamic_cast<String ^>(tabs->TabPages[i]->Tag), id, StringComparison::Ordinal))
@@ -250,6 +297,7 @@ void OdysseyDockManager::Move(String ^ id, String ^ region)
     panel->Region = region;
     auto tab = gcnew TabPage(panel->Title);
     tab->Tag = id;
+    tab->BackColor=OdysseyThemeManager::Palette->Panel;tab->ForeColor=OdysseyThemeManager::Palette->Text;
     tab->Controls->Add(panel);
     groups_[region]->TabPages->Add(tab);
     groups_[region]->SelectedTab = tab;

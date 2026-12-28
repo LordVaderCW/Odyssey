@@ -122,6 +122,8 @@ From the repository root:
 
 The default build is **Release / x86**. You can also open `Odyssey.sln` and select **Release / x86** in Visual Studio. `Build/x86/` contains `Odyssey.dll`, `OdysseyLipSync.exe`, `OdysseyDesktop.exe`, and `OdysseyDeveloperTerminal.exe`, together with their runtime dependencies. Debug x86 uses `Build/x86/Debug/`; compiler state stays separate under `Build/obj/`. The bundled FMOD playback backend requires x86; other platforms remain explicitly selectable.
 
+Reuse these output locations for each change. Do not create feature-specific staging builds or nested `Release` folders. If an application locks the output, close it and rebuild in place. LipSync tests use the same binaries and keep reports under `Build/Diagnostics/LipSync/<platform>/<configuration>/`; custom evidence locations must remain under `Build/Diagnostics/`. Unreal packages and test hosts belong under `Build/Unreal/`. `Build/Tools/` contains local speech/alignment dependencies, and `Build/Backups/` holds preserved content; neither is disposable compiler output.
+
 Release builds omit debug symbols and C++/CLI `.metagen` files, and remove obsolete per-project debug/linker sidecars left by older builds. Configuration files, speech providers, licences, SDK XML documentation, offline help, and examples remain available to the applications. Debug builds retain their existing symbols and build settings.
 
 ### Windows project file associations

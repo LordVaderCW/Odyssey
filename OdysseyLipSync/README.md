@@ -1,4 +1,4 @@
-﻿# OdysseyLipSync
+# OdysseyLipSync
 
 ![Odyssey LipSync](../Odyssey/Resources/Branding/OdysseyLipSyncLogo.png)
 
@@ -44,17 +44,19 @@ not separately launched parts of LipSync. `Odyssey.dll` is the referenced SDK.
 
 ## Guided recording workflow
 
-The professional guided workspace is the default interface. Its preparation toolbar runs **screenplay → audio clips → automatic script
+The professional guided workspace is the sole application layout. Its preparation toolbar runs **screenplay → audio clips → automatic script
 matching → acoustic word/phoneme alignment → saved MetaHuman curves → preview
 with sound**. Install the optional local speech and alignment providers, then add
 your DOCX and WAV/MP3 recordings. Full instructions and the distinction between
 recognized words and acoustically aligned phonemes are in
 [Production workflow](Documentation/PRODUCTION_WORKFLOW.md).
 
-## Advanced authoring workflow
+## Dialogue authoring tools
 
-Choose **View > Full editor** for the legacy document-authoring surfaces below.
-Both workspaces use the same session and preserve the existing command implementations.
+Use **Edit > Find dialogue** to open the **Dialogue resources** tab within the
+guided workspace. Source screenplay editing is available through **Screenplay >
+Open independent screenplay editor**. The former Advanced Editor / Full editor
+switch has been retired. These tools share the workspace session.
 
 1. Enter or import a text/Fountain or Word `.docx` screenplay. The supported grammar is documented
    in [resource specifications](Documentation/RESOURCE_FORMATS.md).
@@ -62,7 +64,7 @@ Both workspaces use the same session and preserve the existing command implement
    screenplay**. Keep these GUID tags when revising or reordering dialogue.
    Untagged exact-text matching retains IDs where unambiguous; arbitrary rewrites
    of untagged dialogue cannot reliably preserve identity.
-3. Select a line in the Dialogue explorer. Edit speaker, scene, chapter, language,
+3. Select a line in the Dialogue resources tab. Edit speaker, scene, chapter, language,
    directions, emotion, intensity, pauses, takes, branches and production status in
    Properties. Project properties expose FPS and estimated words per minute.
 4. Save `.odlg` before associating WAV or MP3 files stored within its directory. Open audio
@@ -100,10 +102,11 @@ Both workspaces use the same session and preserve the existing command implement
     Export `.ophn`, `.olip`, `.orig`, or dialogue CSV. Projects themselves are JSON.
 
 F5 plays/pauses; Shift+F5 stops. The waveform, phoneme/viseme timeline, graph and
-schematic face share double-precision playback seconds. Decoded WAV/MP3 playback uses the
+MetaHuman preview share double-precision playback seconds. Decoded WAV/MP3 playback uses the
 existing SDK `WindowsAudioPlaybackBackend`, including its owned temporary copy.
-The schematic face visualizes jaw opening, closure, rounding and stretching. It is
-**not a model renderer or MetaHuman preview**.
+Character Preview renders a local MetaHuman DNA mesh with standalone RigLogic.
+Import a character head under Settings > LipSync Settings > Character Preview;
+the bundled template is available immediately. See [local mesh setup](Native/README.md).
 
 The starting window is 1280×720, with a 1024×640 minimum. All 13 requested menu
 categories are present. Features without implementations are disabled and labelled.
@@ -220,7 +223,8 @@ and [small.en model](https://huggingface.co/Systran/faster-whisper-small.en).
   scene/chapter scope, retry/recovery, batch alignment and batch export are pending.
 * Character definitions are currently speaker names derived from dialogue, not a
   full character database. Profile authoring UI, multiple rig management and
-  calibrated MetaHuman mappings are pending. No actual model renderer exists.
+  calibrated performance presets remain pending. The desktop now renders actual
+  local DNA geometry; see [local mesh setup](Native/README.md).
 * Unreal 5.6.1 and MetaHuman Animator are installed, but no Unreal code is modified
   in this increment. AnimationSequence/Control Rig/Sequencer/Blueprint import and
   external preview remain pending; they are not claimed unavailable or tested.

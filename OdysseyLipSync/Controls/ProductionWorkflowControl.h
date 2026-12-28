@@ -16,7 +16,6 @@ namespace OdysseyLipSync { namespace Controls {
     public:
         ProductionWorkflowControl(Application::DocumentSession^ session);
         ~ProductionWorkflowControl();
-        event EventHandler^ AdvancedRequested;
         event EventHandler^ PreviewRequested;
         event EventHandler^ WorkspaceChanged;
         property String^ WorkspaceName { String^ get(); }
@@ -35,6 +34,9 @@ namespace OdysseyLipSync { namespace Controls {
         void RestoreLayout();
         void ShowAnimation();
         void ShowScreenplay();
+        void ShowDocument(String^ title,Control^ content);
+        void ShowCharacter(){dock_->ShowPanel("character");character_->Focus();}
+        void ShowOutput(){tabs_->SelectedTab=outputPage_;dock_->Documents->Panel1Collapsed=false;}
         void ShowProperties(){dock_->ShowPanel("inspector");BuildInspector();}
         event Action<String^>^ EditorCommand;
 
