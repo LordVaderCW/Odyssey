@@ -389,7 +389,7 @@ namespace OdysseyLipSync { namespace Forms {
         Item(file, "Import screenplay…", "importScript", Keys::None, true); Item(file, "Export dialogue CSV…", "exportCsv", Keys::None, true); Item(file, "Exit", "exit", Keys::Alt | Keys::F4, true);
         auto edit = Menu("&Edit"); Item(edit, "Undo project edit", "undo", Keys::Control | Keys::Alt | Keys::Z, true); Item(edit, "Redo project edit", "redo", Keys::Control | Keys::Alt | Keys::Y, true);
         Item(edit, "Find dialogue", "find", Keys::Control | Keys::F, true);
-        auto view = Menu("&View"); Item(view, "Project explorers", "explorers", Keys::None, true); Item(view, "Properties inspector", "properties", Keys::F4, true); Item(view, "Output / errors", "output", Keys::None, true); Item(view, "Diagnostics", "diagnostics", Keys::None, true);
+        auto view = Menu("&View"); Item(view, "Project explorers", "explorers", Keys::None, true); Item(view, "Properties inspector", "properties", Keys::F4, true); Item(view, "Output", "output", Keys::Control | Keys::Alt | Keys::O, true); Item(view, "Diagnostics", "diagnostics", Keys::None, true);
         Item(view, "Preview at 60 FPS (default)", "preview60", Keys::None, true); Item(view, "Preview at 30 FPS (legacy hardware)", "preview30", Keys::None, true);
         auto project = Menu("&Project"); Item(project, "Project properties", "projectProperties", Keys::None, true); Item(project, "Validate project", "validate", Keys::F7, true);
         auto script = Menu("&Screenplay"); Item(script, "Extract dialogue", "extract", Keys::Control | Keys::E, true); Item(script, "Write identity tags into screenplay", "tag", Keys::None, true);
@@ -484,7 +484,7 @@ namespace OdysseyLipSync { namespace Forms {
         if(command=="advanced")return; // Retired command; never exposes a second workspace.
         if(command=="editAnimation"){ShowProduction();production_->ShowAnimation();return;}
         if(command=="explorers"||command=="properties"){production_->TogglePanel(command=="explorers"?"project":"inspector");return;}
-        if(command=="output"){production_->ShowOutput();return;}
+        if(command=="output"){production_->ToggleOutput();return;}
         if(command=="characters"){production_->ShowCharacter();return;}
         if(command=="projectProperties"){ShowDialogueTools();properties_->SelectedObject=session_->Project;propertySnapshot_=session_->Snapshot();return;}
         if(production_->Visible&&command=="importScript"){production_->ExecuteCommand("script");return;}

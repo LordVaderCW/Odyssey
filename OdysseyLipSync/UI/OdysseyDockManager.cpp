@@ -4,12 +4,29 @@ namespace OdysseyLipSync
 {
 namespace UI
 {
+// Frame only the content. Keep the aligned title separate with a four-pixel gutter.
+ref class DockPanelBody sealed : Panel
+{
+public:
+    DockPanelBody()
+    {
+        Dock=DockStyle::Fill;Padding=System::Windows::Forms::Padding(1);
+        SetStyle(ControlStyles::UserPaint|ControlStyles::AllPaintingInWmPaint|
+                 ControlStyles::OptimizedDoubleBuffer|ControlStyles::ResizeRedraw,true);
+    }
+protected:
+    virtual void OnPaint(PaintEventArgs^ e) override
+    {
+        Panel::OnPaint(e);
+        if(Width>0&&Height>0)e->Graphics->DrawRectangle(OdysseyDrawing::Pen(OdysseyThemeManager::Palette->Border),0,0,Width-1,Height-1);
+    }
+};
 static SplitContainer ^ DockSplit(Orientation orientation, int width, int height, int distance) {
     auto s = gcnew SplitContainer();
     s->Dock = DockStyle::Fill;
     s->Orientation = orientation;
     s->Size = Drawing::Size(width, height);
-    s->SplitterWidth = 5;
+    s->SplitterWidth = OdysseyThemeManager::Scale(s,4);
     s->SplitterDistance = distance;
     s->BackColor = OdysseyThemeManager::Palette->Separator;
     return s;
@@ -23,6 +40,7 @@ static SplitContainer ^ DockSplit(Orientation orientation, int width, int height
 DockLayout::DockLayout()
 {
     Version = 3;
+    DialogueOutputPinned=true;DialogueOutputHeight=150;
     OutputRatio = .63;
     PreviewWidth = 300;
     LeftRatio = .55;
@@ -42,8 +60,13 @@ OdysseyDockPanel::OdysseyDockPanel(String ^ id, String ^ title, Control ^ conten
     manager_ = manager;
     Dock = DockStyle::Fill;
     MinimumSize = Drawing::Size(100, 28);
+    Tag="panel-shell";
     content->Dock = DockStyle::Fill;
-    Controls->Add(content);
+    body_=gcnew DockPanelBody();body_->Controls->Add(content);
+    Controls->Add(body_);
+    headerGap_=gcnew Panel();headerGap_->Dock=DockStyle::Top;
+    headerGap_->Height=OdysseyThemeManager::Scale(this,4);
+    Controls->Add(headerGap_);
     header_ = gcnew OdysseyToolBar();
     header_->CanOverflow=false;
     header_->Tag = id == "project" ? "active-panel-header" : "panel-header";
@@ -80,6 +103,7 @@ OdysseyDockPanel::OdysseyDockPanel(String ^ id, String ^ title, Control ^ conten
     }
     header_->Items->Add(menu);
     Controls->Add(header_);
+    SizeChanged+=gcnew EventHandler(this,&OdysseyDockPanel::ClipHeader);
     OdysseyControlSettings::Changed+=gcnew EventHandler(this,&OdysseyDockPanel::ApplyHeaderPreferences);
     ApplyHeaderPreferences(nullptr,EventArgs::Empty);
 }
@@ -89,6 +113,7 @@ void OdysseyDockPanel::ApplyHeaderPreferences(Object^,EventArgs^)
 {
     if(IsDisposed||Disposing)return;
     auto preferences=OdysseyControlSettings::Current;
+    headerGap_->Height=OdysseyThemeManager::Scale(this,4);
     header_->SuspendLayout();
     try
     {
@@ -96,11 +121,28 @@ void OdysseyDockPanel::ApplyHeaderPreferences(Object^,EventArgs^)
         header_->Padding=System::Windows::Forms::Padding(OdysseyThemeManager::Scale(this,preferences->HeaderPadding+preferences->HeaderMargin));
         title_->Margin=System::Windows::Forms::Padding(0);
         header_->ImageScalingSize=Drawing::Size(OdysseyThemeManager::Scale(this,preferences->IconWidth),OdysseyThemeManager::Scale(this,preferences->IconHeight));
-        close_->Available=preferences->ShowPanelCloseButtons;
-        menu_->Available=preferences->ShowPanelMenus;
+        close_->Available=Id!="dialogue"&&preferences->ShowPanelCloseButtons;
+        menu_->Available=Id!="dialogue"&&preferences->ShowPanelMenus;
         title_->DisplayStyle=preferences->ShowPanelIcons?ToolStripItemDisplayStyle::ImageAndText:ToolStripItemDisplayStyle::Text;
     }
     finally{header_->ResumeLayout(true);}
+    ClipHeader(nullptr,EventArgs::Empty);
+}
+void OdysseyDockPanel::ClipHeader(Object^,EventArgs^)
+{
+    if(header_==nullptr||Width<=0||Height<=0)return;
+    float margin=static_cast<float>(OdysseyThemeManager::Scale(this,OdysseyControlSettings::Current->HeaderMargin));
+    float w=Width-2*margin,h=header_->Height-2*margin,r=Math::Min(10.0f,h/2);
+    if(w<=r||h<=r)return;
+    auto path=gcnew Drawing2D::GraphicsPath();
+    path->AddLine(margin,margin,margin+w-r,margin);
+    path->AddArc(margin+w-2*r,margin,2*r,2*r,270,90);
+    path->AddArc(margin+w-2*r,margin+h-2*r,2*r,2*r,0,90);
+    path->AddLine(margin+w-r,margin+h,margin,margin+h);path->CloseFigure();
+    auto region=gcnew Drawing::Region(path);delete path;
+    int contentTop=header_->Height+headerGap_->Height;
+    if(Height>contentTop)region->Union(Rectangle(0,contentTop,Width,Height-contentTop));
+    auto old=Control::Region;Control::Region=region;if(old!=nullptr)delete old;
 }
 void OdysseyDockPanel::HeaderLayout(Object^,LayoutEventArgs^)
 {
@@ -131,6 +173,7 @@ void OdysseyDockPanel::ToggleCollapse()
 {
     Collapsed = !Collapsed;
     Content->Visible = !Collapsed;
+    body_->Visible = !Collapsed;
     if (Floating != nullptr)
     {
         if (Collapsed)
@@ -203,14 +246,16 @@ OdysseyDockManager::OdysseyDockManager(Control ^ documents, Control ^ animation)
     rightStack_ = DockSplit(Orientation::Horizontal, 210, 500, 260);
     lowerLeft_ = DockSplit(Orientation::Horizontal, 240, 300, 190);
     topWorkspace_ = DockSplit(Orientation::Vertical, 800, 260, 550);
-    center_ = DockSplit(Orientation::Horizontal, 750, 500, 225);
+    center_ = DockSplit(Orientation::Horizontal, 1280, 500, 240);
     root_->FixedPanel = FixedPanel::Panel1;
     right_->FixedPanel = FixedPanel::Panel2;
     root_->Panel1->Controls->Add(leftStack_);
     root_->Panel2->Controls->Add(right_);
-    right_->Panel1->Controls->Add(center_);
+    right_->Panel1->Controls->Add(topWorkspace_);
     right_->Panel2->Controls->Add(rightStack_);
-    center_->Panel1->Controls->Add(topWorkspace_);
+    // All side panels belong to the upper workspace. Animation spans the full
+    // lower row, including the space beneath the project explorer and inspector.
+    center_->Panel1->Controls->Add(root_);
     topWorkspace_->Panel1->Controls->Add(documents);
     center_->Panel2->Controls->Add(animation);
     for each (String ^ key in gcnew array<String ^>{"Left", "LowerLeft", "BottomLeft", "Right", "LowerRight", "Character"})
@@ -233,7 +278,7 @@ OdysseyDockManager::OdysseyDockManager(Control ^ documents, Control ^ animation)
     rightStack_->FixedPanel = FixedPanel::Panel1;
     rightStack_->Panel1->Controls->Add(groups_["Character"]);
     rightStack_->Panel2->Controls->Add(groups_["LowerRight"]);
-    Controls->Add(root_);
+    Controls->Add(center_);
     Resize += gcnew EventHandler(this, &OdysseyDockManager::ResizeLayout);
     leftStack_->SizeChanged += gcnew EventHandler(this, &OdysseyDockManager::ResizeLayout);
     right_->SizeChanged += gcnew EventHandler(this, &OdysseyDockManager::ResizeLayout);
@@ -296,6 +341,7 @@ void OdysseyDockManager::Move(String ^ id, String ^ region)
     }
     panel->Region = region;
     auto tab = gcnew TabPage(panel->Title);
+    tab->Padding=System::Windows::Forms::Padding(0);
     tab->Tag = id;
     tab->BackColor=OdysseyThemeManager::Palette->Panel;tab->ForeColor=OdysseyThemeManager::Palette->Text;
     tab->Controls->Add(panel);
@@ -532,6 +578,7 @@ void OdysseyDockManager::SaveLayout()
     if (!PersistenceEnabled)
         return;
     auto layout = gcnew DockLayout();
+    layout->DialogueOutputVisible=DialogueOutputVisible;layout->DialogueOutputPinned=DialogueOutputPinned;layout->DialogueOutputHeight=DialogueOutputHeight;
     layout->Preset = Preset;
     layout->PreviewWidth = topWorkspace_->Panel2->Width;
     layout->OutputRatio =
@@ -588,6 +635,7 @@ void OdysseyDockManager::RestoreLayout()
             return;
         }
         SetLayout(layout->Preset);
+        DialogueOutputVisible=layout->DialogueOutputVisible;DialogueOutputPinned=layout->DialogueOutputPinned;DialogueOutputHeight=Math::Max(60,Math::Min(600,layout->DialogueOutputHeight));
         for each (auto p in layout->Panels)
             if (Panels->ContainsKey(p->Id) && groups_->ContainsKey(p->Region))
             {

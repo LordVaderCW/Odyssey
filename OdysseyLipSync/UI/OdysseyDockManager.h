@@ -21,12 +21,15 @@ ref class OdysseyDockPanel : UserControl
 
   private:
     OdysseyDockManager ^ manager_;
+    Panel^ body_;
+    Panel^ headerGap_;
     OdysseyToolBar ^ header_;
     ToolStripLabel^ title_;
     ToolStripButton^ close_;
     ToolStripDropDownButton^ menu_;
     void ApplyHeaderPreferences(Object^ sender,EventArgs^ e);
     void HeaderLayout(Object^,LayoutEventArgs^);
+    void ClipHeader(Object^,EventArgs^);
     void Action(Object ^ sender, EventArgs ^ e);
     void FloatClosing(Object ^ sender, FormClosingEventArgs ^ e);
     Point dragStart_;
@@ -68,6 +71,9 @@ ref class DockLayout sealed
     property double RightRatio;
     property double OutputRatio;
     property int PreviewWidth;
+    property bool DialogueOutputVisible;
+    property bool DialogueOutputPinned;
+    property int DialogueOutputHeight;
 };
 public
 ref class OdysseyDockManager : UserControl
@@ -87,6 +93,9 @@ ref class OdysseyDockManager : UserControl
     void RestoreLayout();
     void MaximizePanel(String ^ id);
     property String ^ LayoutPath;
+    property bool DialogueOutputVisible;
+    property bool DialogueOutputPinned;
+    property int DialogueOutputHeight;
     bool IsPanelVisible(String ^ id);
     property bool PersistenceEnabled;
     /// <summary>Disables user rearrangement while retaining the docking implementation.</summary>

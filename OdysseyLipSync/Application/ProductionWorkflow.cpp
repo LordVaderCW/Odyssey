@@ -303,6 +303,44 @@ namespace OdysseyLipSync { namespace Application {
         }
         result->Words=WordRecognitionResult::FromJson(codec->Serialize(words));result->Phonemes->Items=phones;result->Validate();return result;
     }
+    void ProductionWorkflow::SaveDialogueEdits(ProductionClip^ clip,String^ expectedScript,String^ expectedReport,DialogueProject^ revised,DialogueAudioMatchReport^ report)
+    {
+        // Validate everything before writing, then roll back every touched file if a write fails.
+        if(DialogueProjectSerializer::Serialize(DialogueProjectSerializer::Load(ScriptPath))!=expectedScript ||
+           DialogueAudioMatchReport::FromJson(PerformanceResourceSerializer::ReadFile(ClipPath(clip,"matches.json")))->ToJson()!=expectedReport)
+            throw gcnew IOException("The script or recording changed since it was opened. Reload before saving these edits.");
+        String^ revisedJson=DialogueProjectSerializer::Serialize(revised);
+        auto lines=gcnew Dictionary<String^,DialogueLine^>();for each(auto line in revised->Lines)lines[line->Id]=line;
+        auto oldLines=gcnew Dictionary<String^,String^>();for each(auto line in DialogueProjectSerializer::Deserialize(expectedScript)->Lines)oldLines[line->Id]=line->Text;
+        auto reports=gcnew Dictionary<String^,DialogueAudioMatchReport^>();
+        for each(auto recording in Manifest->Clips)
+        {
+            String^ path=ClipPath(recording,"matches.json");if(!File::Exists(path))continue;
+            auto updated=recording->Id==clip->Id?DialogueAudioMatchReport::FromJson(report->ToJson()):DialogueAudioMatchReport::FromJson(PerformanceResourceSerializer::ReadFile(path));
+            for each(auto match in updated->Matches)
+            {
+                DialogueLine^ line;if(!lines->TryGetValue(match->DialogueId,line))continue;
+                if(match->Text!=line->Text||(oldLines->ContainsKey(line->Id)&&oldLines[line->Id]!=line->Text)){match->Text=line->Text;match->NeedsReview=true;match->MatchedWords=0;match->ScriptWords=0;match->Coverage=0;}
+            }
+            reports[path]=DialogueAudioMatchReport::FromJson(updated->ToJson());
+        }
+        auto originals=gcnew Dictionary<String^,String^>();originals[ScriptPath]=File::ReadAllText(ScriptPath);
+        for each(auto entry in reports)originals[entry.Key]=File::ReadAllText(entry.Key);
+        for each(auto recording in Manifest->Clips){auto path=ClipPath(recording,"generation.txt");originals[path]=File::Exists(path)?File::ReadAllText(path):nullptr;}
+        String^ history=Path::Combine(DirectoryPath,"History","Dialogue-"+Guid::NewGuid().ToString("N"));Directory::CreateDirectory(history);
+        File::Copy(ScriptPath,Path::Combine(history,"screenplay.json"));for each(auto recording in Manifest->Clips)if(File::Exists(ClipPath(recording,"matches.json")))File::Copy(ClipPath(recording,"matches.json"),Path::Combine(history,recording->Id+"-matches.json"));
+        try
+        {
+            DialogueProjectSerializer::WriteAtomic(ScriptPath,revisedJson);String^ revision=Hash(ScriptPath);
+            for each(auto entry in reports){entry.Value->ScreenplaySha256=revision;DialogueProjectSerializer::WriteAtomic(entry.Key,entry.Value->ToJson());}
+            for each(auto recording in Manifest->Clips)File::Delete(ClipPath(recording,"generation.txt"));
+        }
+        catch(Exception^)
+        {
+            for each(auto entry in originals){if(entry.Value==nullptr)File::Delete(entry.Key);else DialogueProjectSerializer::WriteAtomic(entry.Key,entry.Value);}throw;
+        }
+        Log("Saved Dialogue Sync / LipSync Director Cues to the project screenplay. Regenerate animation to apply the changes.");
+    }
     void ProductionWorkflow::SaveTranscript(ProductionClip^ clip,WordRecognitionResult^ words)
     {
         RequireCharacter(); words->Validate(); auto script=DialogueProjectSerializer::Load(ScriptPath);

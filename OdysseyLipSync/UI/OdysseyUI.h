@@ -377,22 +377,32 @@ ref class OdysseyOutputView : UserControl
     void SetCompact();
 
   private:
-    void CompactFilter(Object ^ sender, EventArgs ^ e);
-    bool pendingRows_;
-    bool refreshingRows_;
     bool closing_;
+    bool pendingRows_;
     bool ReadyForRows();
-    void RefreshWhenVisible(Object ^ sender, EventArgs ^ e);
+    void RefreshWhenVisible(Object^,EventArgs^);
+    RichTextBox^ text_;
+    ComboBox^ filter_;
+    ComboBox^ source_;
+    CheckBox^ follow_;
+    ToolStripButton^ wrap_;
+    ToolStripButton^ pin_;
+    List<array<String^>^>^ entries_;
+    String^ log_;
+    void Filter(Object^,EventArgs^);
+    void ClearLog(Object^,EventArgs^);
+    void Copy(Object^,EventArgs^);
+    void Wrap(Object^,EventArgs^);
+    void CloseOutput(Object^,EventArgs^);
+    void PinOutput(Object^,EventArgs^);
+    void OutputKey(Object^,KeyEventArgs^);
+    [System::Runtime::InteropServices::DllImport("user32.dll",EntryPoint="SendMessageW")]
+    static IntPtr ScrollMessage(IntPtr window,int message,IntPtr parameter,Drawing::Point% point);
+  public:
+    event EventHandler^ CloseRequested;
+    event EventHandler^ PinChanged;
+    property bool Pinned { bool get(){return pin_->Checked;} void set(bool value){pin_->Checked=value;} }
 
-  private:
-    OdysseyDataGrid ^ grid_;
-    ComboBox ^ filter_;
-    CheckBox ^ follow_;
-    List<array<String ^> ^> ^ entries_;
-    String ^ log_;
-    void Filter(Object ^ sender, EventArgs ^ e);
-    void ClearLog(Object ^ sender, EventArgs ^ e);
-    void Copy(Object ^ sender, EventArgs ^ e);
 };
 } // namespace UI
 } // namespace OdysseyLipSync

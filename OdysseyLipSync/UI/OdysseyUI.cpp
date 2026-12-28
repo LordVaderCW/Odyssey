@@ -204,7 +204,7 @@ void OdysseyThemeManager::ApplyWindowColors(Object^ sender, EventArgs^)
 }
 void OdysseyThemeManager::Apply(Control ^ c)
 {
-    c->Font = Font;
+    c->Font = dynamic_cast<String^>(c->Tag)=="output-log" ? gcnew Drawing::Font("Consolas",9) : Font;
     auto p = Palette;
     auto form=dynamic_cast<Form^>(c);
     if(form!=nullptr)
@@ -252,7 +252,8 @@ void OdysseyThemeManager::Apply(Control ^ c)
     else if (dynamic_cast<Form^>(c)!=nullptr)
     { c->BackColor=p->Background;c->ForeColor=p->Text; }
     else if (dynamic_cast<Panel ^>(c) != nullptr || dynamic_cast<TabPage ^>(c) != nullptr || dynamic_cast<UserControl ^>(c) != nullptr)
-    { c->BackColor=p->Panel;c->ForeColor=p->Text; }
+    { c->BackColor=dynamic_cast<String^>(c->Tag)=="panel-shell"||
+          (dynamic_cast<TabPage^>(c)!=nullptr&&c->Controls->Count==1&&dynamic_cast<String^>(c->Controls[0]->Tag)=="panel-shell")?p->Separator:p->Panel;c->ForeColor=p->Text; }
     else if (dynamic_cast<Label ^>(c) != nullptr || dynamic_cast<CheckBox ^>(c) != nullptr)
     {
         c->ForeColor = p->Text;
@@ -296,12 +297,12 @@ void OdysseyFlatRenderer::OnRenderToolStripBackground(ToolStripRenderEventArgs ^
 {
     if(PanelHeader(e->ToolStrip))
     {
-        auto g=e->Graphics;g->Clear(OdysseyThemeManager::Palette->Panel);
+        auto g=e->Graphics;g->Clear(e->ToolStrip->Parent==nullptr?OdysseyThemeManager::Palette->Separator:e->ToolStrip->Parent->BackColor);
         float margin=static_cast<float>(OdysseyThemeManager::Scale(e->ToolStrip,OdysseyControlSettings::Current->HeaderMargin));
-        float w=e->ToolStrip->Width-1.0f-2*margin,h=e->ToolStrip->Height-1.0f-2*margin,r=Math::Min(10.0f,h/2);
+        float w=e->ToolStrip->Width-2*margin,h=e->ToolStrip->Height-2*margin,r=Math::Min(10.0f,h/2);
         if(w<=r||h<=r)return;
         auto path=gcnew Drawing2D::GraphicsPath();auto state=g->Save();
-        try{g->SmoothingMode=Drawing2D::SmoothingMode::AntiAlias;g->TranslateTransform(margin,margin);path->AddLine(0.0f,0.0f,w-r,0.0f);path->AddArc(w-2*r,0.0f,2*r,2*r,270.0f,90.0f);path->AddArc(w-2*r,h-2*r,2*r,2*r,0,90);path->AddLine(w-r,h,0.0f,h);path->CloseFigure();g->FillPath(OdysseyDrawing::Brush(OdysseyThemeManager::Palette->Navy),path);}
+        try{g->SmoothingMode=Drawing2D::SmoothingMode::AntiAlias;g->TranslateTransform(margin-.5f,margin-.5f);path->AddLine(0.0f,0.0f,w-r,0.0f);path->AddArc(w-2*r,0.0f,2*r,2*r,270.0f,90.0f);path->AddArc(w-2*r,h-2*r,2*r,2*r,0,90);path->AddLine(w-r,h,0.0f,h);path->CloseFigure();g->FillPath(OdysseyDrawing::Brush(OdysseyThemeManager::Palette->Navy),path);}
         finally{g->Restore(state);delete path;}return;
     }
     e->Graphics->Clear(dynamic_cast<ToolStripDropDown^>(e->ToolStrip)!=nullptr?OdysseyThemeManager::Palette->Panel:e->ToolStrip->BackColor);
@@ -550,7 +551,10 @@ OdysseyTabControl::OdysseyTabControl()
 Rectangle OdysseyTabControl::DisplayRectangle::get()
 {
     int top = HideSingleTab && TabCount <= 1 ? 0 : OdysseyThemeManager::Scale(this, 28);
-    return Rectangle(1, top + 1, Math::Max(0, ClientSize.Width - 2), Math::Max(0, ClientSize.Height - top - 2));
+    // Dock groups carry panels with their own content frame and title cap.
+    // A second frame here would inset the title inside the container.
+    int border=HideSingleTab?0:1;
+    return Rectangle(border, top + border, Math::Max(0, ClientSize.Width - 2*border), Math::Max(0, ClientSize.Height - top - 2*border));
 }
 Rectangle OdysseyTabControl::TabBounds(int index)
 {
@@ -590,7 +594,7 @@ void OdysseyTabControl::OnPaint(PaintEventArgs ^ e)
     g->Clear(p->Background);
     auto body = DisplayRectangle;
     g->FillRectangle(OdysseyDrawing::Brush(p->Panel), body);
-    g->DrawRectangle(OdysseyDrawing::Pen(p->Border),
+    if(!HideSingleTab)g->DrawRectangle(OdysseyDrawing::Pen(p->Border),
                      Rectangle(0, body.Y - 1, Math::Max(0, Width - 1), Math::Max(0, Height - body.Y)));
     if (HideSingleTab && TabCount <= 1)
         return;
@@ -1616,172 +1620,70 @@ void OdysseyPipeline::OnMouseMove(MouseEventArgs ^ e)
 }
 OdysseyOutputView::OdysseyOutputView()
 {
-    Dock = DockStyle::Fill;
-    entries_ = gcnew List<array<String ^> ^>();
-    grid_ = gcnew OdysseyDataGrid();
-    grid_->ReadOnly = true;
-    grid_->Columns->Add("Time", "Time");
-    grid_->Columns->Add("Level", "Level");
-    grid_->Columns->Add("Message", "Message");
-    grid_->Columns[0]->Width = 62;
-    grid_->Columns[1]->Width = 60;
-    grid_->Columns[2]->AutoSizeMode = DataGridViewAutoSizeColumnMode::Fill;
-    Controls->Add(grid_);
-    auto bar = gcnew OdysseyToolBar();
-    bar->Dock = DockStyle::Top;
-    auto filters = gcnew ToolStripComboBox();
-    filters->DropDownStyle = ComboBoxStyle::DropDownList;
-    filters->Items->AddRange(gcnew array<String ^>{"All", "Info", "Warning", "Error"});
-    filters->SelectedIndex = 0;
-    filter_ = filters->ComboBox;
-    filter_->SelectedIndexChanged += gcnew EventHandler(this, &OdysseyOutputView::Filter);
-    bar->Items->Add(filters);
-    auto clear = gcnew ToolStripButton("Clear");
-    clear->Click += gcnew EventHandler(this, &OdysseyOutputView::ClearLog);
-    bar->Items->Add(clear);
-    auto copy = gcnew ToolStripButton("Copy");
-    copy->Click += gcnew EventHandler(this, &OdysseyOutputView::Copy);
-    bar->Items->Add(copy);
-    follow_ = gcnew CheckBox();
-    follow_->Text = "Follow";
-    follow_->Checked = true;
-    follow_->AutoSize = true;
-    bar->Items->Add(gcnew ToolStripControlHost(follow_));
+    Dock=DockStyle::Fill;entries_=gcnew List<array<String^>^>();
+    text_=gcnew RichTextBox();text_->Dock=DockStyle::Fill;text_->ReadOnly=true;
+    text_->WordWrap=false;text_->DetectUrls=false;text_->HideSelection=false;
+    text_->BorderStyle=System::Windows::Forms::BorderStyle::None;text_->ScrollBars=RichTextBoxScrollBars::Both;
+    text_->AccessibleName="Output log";text_->Tag="output-log";text_->Font=gcnew Drawing::Font("Consolas",9);
+    text_->KeyDown+=gcnew KeyEventHandler(this,&OdysseyOutputView::OutputKey);Controls->Add(text_);
+    auto bar=gcnew OdysseyToolBar();bar->Dock=DockStyle::Top;
+    bar->Items->Add(gcnew ToolStripLabel("Show output from:"));
+    auto source=gcnew ToolStripComboBox();source->DropDownStyle=ComboBoxStyle::DropDownList;
+    source->Items->AddRange(gcnew array<String^>{"All sources","Processing","Application"});source->SelectedIndex=0;
+    source_=source->ComboBox;source_->SelectedIndexChanged+=gcnew EventHandler(this,&OdysseyOutputView::Filter);bar->Items->Add(source);
+    auto filters=gcnew ToolStripComboBox();filters->DropDownStyle=ComboBoxStyle::DropDownList;filters->Width=78;
+    filters->Items->AddRange(gcnew array<String^>{"All levels","Info","Warning","Error"});filters->SelectedIndex=0;
+    filter_=filters->ComboBox;filter_->SelectedIndexChanged+=gcnew EventHandler(this,&OdysseyOutputView::Filter);bar->Items->Add(filters);
+    auto clear=gcnew ToolStripButton("Clear");clear->ToolTipText="Clear the selected output source";clear->Click+=gcnew EventHandler(this,&OdysseyOutputView::ClearLog);bar->Items->Add(clear);
+    auto copy=gcnew ToolStripButton("Copy");copy->Click+=gcnew EventHandler(this,&OdysseyOutputView::Copy);bar->Items->Add(copy);
+    wrap_=gcnew ToolStripButton("Wrap");wrap_->CheckOnClick=true;wrap_->Click+=gcnew EventHandler(this,&OdysseyOutputView::Wrap);bar->Items->Add(wrap_);
+    follow_=gcnew CheckBox();follow_->Text="Follow";follow_->Checked=true;follow_->AutoSize=true;bar->Items->Add(gcnew ToolStripControlHost(follow_));
     Controls->Add(bar);
-    grid_->VisibleChanged += gcnew EventHandler(this, &OdysseyOutputView::RefreshWhenVisible);
-    grid_->SizeChanged += gcnew EventHandler(this, &OdysseyOutputView::RefreshWhenVisible);
+    auto title=gcnew OdysseyToolBar();title->Dock=DockStyle::Top;title->Items->Add(gcnew ToolStripLabel("Output"));
+    auto gap=gcnew Panel();gap->Dock=DockStyle::Top;gap->Height=OdysseyThemeManager::Scale(this,4);gap->Tag="panel-shell";Controls->Add(gap);
+    auto close=gcnew ToolStripButton("×");close->Alignment=ToolStripItemAlignment::Right;close->ToolTipText="Hide Output (Esc)";close->Click+=gcnew EventHandler(this,&OdysseyOutputView::CloseOutput);title->Items->Add(close);
+    pin_=gcnew ToolStripButton("Pin");pin_->CheckOnClick=true;pin_->Checked=true;pin_->ToolTipText="Pin Output open; unpin to hide it when focus leaves";pin_->Alignment=ToolStripItemAlignment::Right;pin_->Click+=gcnew EventHandler(this,&OdysseyOutputView::PinOutput);title->Items->Add(pin_);Controls->Add(title);
+    auto menu=gcnew System::Windows::Forms::ContextMenuStrip();menu->Items->Add("Copy selection / output",nullptr,gcnew EventHandler(this,&OdysseyOutputView::Copy));menu->Items->Add("Clear output",nullptr,gcnew EventHandler(this,&OdysseyOutputView::ClearLog));text_->ContextMenuStrip=menu;
+    text_->VisibleChanged+=gcnew EventHandler(this,&OdysseyOutputView::RefreshWhenVisible);
 }
-OdysseyOutputView::~OdysseyOutputView()
+OdysseyOutputView::~OdysseyOutputView(){closing_=true;}
+void OdysseyOutputView::SetCompact(){for each(Control^ c in Controls)if(dynamic_cast<ToolStrip^>(c)!=nullptr)c->Visible=false;}
+bool OdysseyOutputView::ReadyForRows(){return !closing_&&!Disposing&&!IsDisposed&&!text_->IsDisposed&&!text_->Disposing&&text_->Visible;}
+void OdysseyOutputView::RefreshWhenVisible(Object^,EventArgs^){if(pendingRows_&&ReadyForRows())Filter(nullptr,EventArgs::Empty);}
+void OdysseyOutputView::Write(String^ level,String^ message)
 {
-    closing_ = true;
-    grid_->VisibleChanged -= gcnew EventHandler(this, &OdysseyOutputView::RefreshWhenVisible);
-    grid_->SizeChanged -= gcnew EventHandler(this, &OdysseyOutputView::RefreshWhenVisible);
-    filter_->SelectedIndexChanged -= gcnew EventHandler(this, &OdysseyOutputView::Filter);
+    if(closing_||Disposing||IsDisposed)return;
+    entries_->Add(gcnew array<String^>{DateTime::Now.ToString("HH:mm:ss"),level,message,"Application"});
+    if(entries_->Count>5000)entries_->RemoveAt(0);Filter(nullptr,EventArgs::Empty);
 }
-void OdysseyOutputView::SetCompact()
+void OdysseyOutputView::LoadLog(String^ text)
 {
-    grid_->Columns[0]->Visible = false;
-    grid_->Columns[1]->Visible = false;
-    grid_->ColumnHeadersVisible = false;
-    grid_->RowTemplate->Height = 24;
-    for each (Control ^ c in Controls)
-        if (dynamic_cast<ToolStrip ^>(c) != nullptr)
-            c->Visible = false;
-    auto menu = grid_->ContextMenuStrip;
-    menu->Items->Add("Copy output", nullptr, gcnew EventHandler(this, &OdysseyOutputView::Copy));
-    menu->Items->Add("Clear output", nullptr, gcnew EventHandler(this, &OdysseyOutputView::ClearLog));
-    for each (String ^ level in gcnew array<String ^>{"All", "Info", "Warning", "Error"})
-    {
-        auto item = gcnew ToolStripMenuItem("Show " + level);
-        item->Tag = level;
-        item->Click += gcnew EventHandler(this, &OdysseyOutputView::CompactFilter);
-        menu->Items->Add(item);
-    }
+    if(closing_||Disposing||IsDisposed||text==log_)return;log_=text;
+    for(int i=entries_->Count-1;i>=0;--i)if(entries_[i][3]=="Processing")entries_->RemoveAt(i);
+    for each(String^ line in text->Split('\n'))if(!String::IsNullOrWhiteSpace(line))
+    {String^ level=line->IndexOf("error",StringComparison::OrdinalIgnoreCase)>=0?"Error":line->IndexOf("review",StringComparison::OrdinalIgnoreCase)>=0?"Warning":"Info";entries_->Add(gcnew array<String^>{"",level,line->TrimEnd(),"Processing"});}
+    while(entries_->Count>5000)entries_->RemoveAt(0);Filter(nullptr,EventArgs::Empty);
 }
-void OdysseyOutputView::CompactFilter(Object ^ sender, EventArgs ^)
+void OdysseyOutputView::Filter(Object^,EventArgs^)
 {
-    filter_->SelectedItem = safe_cast<ToolStripItem ^>(sender)->Tag;
+    if(!ReadyForRows()){pendingRows_=true;return;}pendingRows_=false;
+    auto value=gcnew System::Text::StringBuilder();
+    for each(auto entry in entries_)if((source_->SelectedIndex==0||source_->Text==entry[3])&&(filter_->SelectedIndex==0||filter_->Text==entry[1]))
+        value->AppendLine((entry[0]->Length>0?entry[0]+"  ["+entry[1]+"] ":"")+entry[2]);
+    auto next=value->ToString();if(next==text_->Text)return;
+    int start=text_->SelectionStart,length=text_->SelectionLength;
+    auto scroll=Drawing::Point();ScrollMessage(text_->Handle,0x0400+221,IntPtr::Zero,scroll);
+    // Append in place to preserve selection and manual scroll position while follow is off.
+    if(next->StartsWith(text_->Text,StringComparison::Ordinal)){text_->AppendText(next->Substring(text_->TextLength));}
+    else text_->Text=next;
+    if(follow_->Checked&&length==0){text_->Select(text_->TextLength,0);text_->ScrollToCaret();}
+    else {text_->Select(Math::Min(start,text_->TextLength),Math::Min(length,Math::Max(0,text_->TextLength-start)));ScrollMessage(text_->Handle,0x0400+222,IntPtr::Zero,scroll);}
 }
-bool OdysseyOutputView::ReadyForRows()
-{
-    return !closing_ && !Disposing && !IsDisposed && !grid_->Disposing && !grid_->IsDisposed &&
-           grid_->ColumnCount == 3 && grid_->Visible && grid_->ClientSize.Width >= 80 &&
-           grid_->ClientSize.Height >= 32;
-}
-void OdysseyOutputView::RefreshWhenVisible(Object ^, EventArgs ^)
-{
-    if (pendingRows_ && !refreshingRows_ && ReadyForRows())
-        Filter(nullptr, EventArgs::Empty);
-}
-void OdysseyOutputView::Write(String ^ level, String ^ message)
-{
-    if (closing_ || Disposing || IsDisposed)
-        return;
-    entries_->Add(gcnew array<String ^>{DateTime::Now.ToString("HH:mm:ss"), level, message});
-    if (entries_->Count > 5000)
-        entries_->RemoveAt(0);
-    if (!ReadyForRows())
-    {
-        pendingRows_ = true;
-        return;
-    }
-    if (pendingRows_)
-    {
-        Filter(nullptr, EventArgs::Empty);
-        return;
-    }
-    if (filter_->SelectedIndex == 0 || filter_->Text == level)
-    {
-        grid_->Rows->Add(gcnew array<Object ^>{entries_[entries_->Count - 1][0], level, message});
-        if (grid_->Rows->Count > 5000)
-            grid_->Rows->RemoveAt(0);
-        if (follow_->Checked && grid_->Visible &&
-            grid_->Height > grid_->ColumnHeadersHeight + grid_->RowTemplate->Height + 24 && grid_->Rows->Count > 0)
-            grid_->FirstDisplayedScrollingRowIndex = grid_->Rows->Count - 1;
-    }
-}
-void OdysseyOutputView::LoadLog(String ^ text)
-{
-    if (closing_ || Disposing || IsDisposed)
-        return;
-    if (text == log_)
-        return;
-    log_ = text;
-    entries_->Clear();
-    for each (String ^ line in text->Split(gcnew array<wchar_t>{'\n'}))
-        if (!String::IsNullOrWhiteSpace(line))
-        {
-            String ^ level = line->IndexOf("error", StringComparison::OrdinalIgnoreCase) >= 0    ? "Error"
-                             : line->IndexOf("review", StringComparison::OrdinalIgnoreCase) >= 0 ? "Warning"
-                                                                                                 : "Info";
-            entries_->Add(gcnew array<String ^>{"", level, line->Trim()});
-        }
-    while (entries_->Count > 5000)
-        entries_->RemoveAt(0);
-    Filter(nullptr, EventArgs::Empty);
-}
-void OdysseyOutputView::Filter(Object ^, EventArgs ^)
-{
-    if (!ReadyForRows() || refreshingRows_)
-    {
-        pendingRows_ = true;
-        return;
-    }
-    refreshingRows_ = true;
-    pendingRows_ = false;
-    grid_->SuspendLayout();
-    try
-    {
-        grid_->Rows->Clear();
-        for each (auto entry in entries_)
-            if (filter_->SelectedIndex == 0 || entry[1] == filter_->Text)
-                grid_->Rows->Add(gcnew array<Object ^>{entry[0], entry[1], entry[2]});
-        if (follow_->Checked && grid_->Visible &&
-            grid_->Height > grid_->ColumnHeadersHeight + grid_->RowTemplate->Height + 24 && grid_->Rows->Count > 0)
-            grid_->FirstDisplayedScrollingRowIndex = grid_->Rows->Count - 1;
-    }
-    finally
-    {
-        grid_->ResumeLayout();
-        refreshingRows_ = false;
-    }
-}
-void OdysseyOutputView::ClearLog(Object ^, EventArgs ^)
-{
-    entries_->Clear();
-    if (ReadyForRows())
-        grid_->Rows->Clear();
-    else
-        pendingRows_ = true;
-}
-void OdysseyOutputView::Copy(Object ^, EventArgs ^)
-{
-    auto text = gcnew System::Text::StringBuilder();
-    for each (auto entry in entries_)
-        if (filter_->SelectedIndex == 0 || filter_->Text == entry[1])
-            text->AppendLine(entry[0] + "  " + entry[1] + "  " + entry[2]);
-    if (text->Length > 0)
-        Clipboard::SetText(text->ToString());
-}
+void OdysseyOutputView::ClearLog(Object^,EventArgs^){for(int i=entries_->Count-1;i>=0;--i)if(source_->SelectedIndex==0||entries_[i][3]==source_->Text)entries_->RemoveAt(i);Filter(nullptr,EventArgs::Empty);}
+void OdysseyOutputView::Copy(Object^,EventArgs^){String^ value=text_->SelectionLength>0?text_->SelectedText:text_->Text;if(value->Length>0)Clipboard::SetText(value);}
+void OdysseyOutputView::Wrap(Object^,EventArgs^){text_->WordWrap=wrap_->Checked;}
+void OdysseyOutputView::CloseOutput(Object^,EventArgs^){CloseRequested(this,EventArgs::Empty);}
+void OdysseyOutputView::PinOutput(Object^,EventArgs^){PinChanged(this,EventArgs::Empty);}
+void OdysseyOutputView::OutputKey(Object^,KeyEventArgs^ e){if(e->KeyCode==Keys::Escape){CloseRequested(this,EventArgs::Empty);e->SuppressKeyPress=true;}}
 } // namespace UI
 } // namespace OdysseyLipSync

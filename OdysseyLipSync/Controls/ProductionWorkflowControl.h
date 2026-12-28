@@ -29,14 +29,15 @@ namespace OdysseyLipSync { namespace Controls {
         void TogglePanel(String^ id);
         bool PanelVisible(String^ id){return dock_->IsPanelVisible(id);}
         property String^ WorkspaceLayout {String^ get(){return dock_->Preset;}}
-        void WriteOutput(String^ level,String^ message){outputView_->Write(level,message);outputDocument_->Write(level,message);}
+        void WriteOutput(String^ level,String^ message){outputDocument_->Write(level,message);}
         void SaveLayout();
         void RestoreLayout();
         void ShowAnimation();
         void ShowScreenplay();
         void ShowDocument(String^ title,Control^ content);
         void ShowCharacter(){dock_->ShowPanel("character");character_->Focus();}
-        void ShowOutput(){tabs_->SelectedTab=outputPage_;dock_->Documents->Panel1Collapsed=false;}
+        void ShowOutput();
+        void ToggleOutput();
         void ShowProperties(){dock_->ShowPanel("inspector");BuildInspector();}
         event Action<String^>^ EditorCommand;
 
@@ -139,7 +140,26 @@ namespace OdysseyLipSync { namespace Controls {
         DataGridView^ matches_;
         DataGridView^ directions_;
         Label^ directionsStatus_;
-        TabPage^ outputPage_;
+        SplitContainer^ dialogueSplit_;
+        Button^ outputToggle_;
+        int outputHeight_;
+        void HideOutput(Object^,EventArgs^);
+        void ToggleOutputClick(Object^,EventArgs^);
+        void OutputLeave(Object^,EventArgs^);
+        void AutoHideOutput();
+        Button^ saveDialogue_;
+        Button^ saveCues_;
+        bool dialogueDirty_;
+        String^ scriptSnapshot_;
+        String^ reportSnapshot_;
+        String^ editingClipId_;
+        Odyssey::Classes::Systems::Dialogue::Alignment::DialogueAudioMatchReport^ editReport_;
+        void EditDialogue(Object^,DataGridViewCellEventArgs^);
+        void ValidateDialogueCell(Object^,DataGridViewCellValidatingEventArgs^);
+        void DialogueDataError(Object^,DataGridViewDataErrorEventArgs^);
+        void SaveDialogueClick(Object^,EventArgs^);
+        void RevertDialogueClick(Object^,EventArgs^);
+        void SaveDialogue();
         DataGridView^ transcript_;
         Button^ saveTranscript_;
         TimelineControl^ waveform_;

@@ -29,6 +29,7 @@ internal static class DialogueRegressionTests
     {
         try
         {
+            if(args.Length>1&&args[1]=="--dialogue"){ScreenplayEdits();DetectedDirectionsTab(args[0]);GuidedWorkspace(args[0]);Console.WriteLine("PASS: "+assertions+" dialogue system assertions");return 0;}
             if(args.Length>1&&args[1]=="--metahuman"){MetaHumanPreview(args[0]);Console.WriteLine("PASS: "+assertions+" local MetaHuman assertions");return 0;}
             if(args.Length>1&&args[1]=="--explorer"){SidebarExplorer(args[0]);Console.WriteLine("PASS: "+assertions+" explorer assertions");return 0;}
             if(args.Length>1&&args[1]=="--controls"){Preview3D(args[0]);ControlCustomisations(args[0]);GuidedWorkspace(args[0]);Console.WriteLine("PASS: "+assertions+" control settings and workspace assertions");return 0;}
@@ -38,7 +39,7 @@ internal static class DialogueRegressionTests
             if(args.Length>1&&args[1]=="--relocation"){BuildOutputPaths(args[0]);Console.WriteLine("PASS: "+assertions+" relocation assertions");return 0;}
             if(args.Length>1&&args[1]=="--authoring"){AutoKeyAndDirections(args[0]);Console.WriteLine("PASS: "+assertions+" authoring assertions");return 0;}
             if(args.Length>1&&args[1]=="--directiontiming"){DirectionTiming(args[0]);BasicDirectionAnimation();NamedDirectionControls();Console.WriteLine("PASS: "+assertions+" direction timing assertions");return 0;}
-            WindowMoveUpdates();NewProjectCreation(args[0]);SpeechEnvelopeControls(args[0]);LinkedExpressionControls();AllPairedExpressionControls();CenteredExpressionControls(args[0]);ImmediateDragFeedback(args[0]);LiveSliderTransport();BuildOutputPaths(args[0]);StatusBarUpdates();PluginInstallation(args[0]);
+            ScreenplayEdits();WindowMoveUpdates();NewProjectCreation(args[0]);SpeechEnvelopeControls(args[0]);LinkedExpressionControls();AllPairedExpressionControls();CenteredExpressionControls(args[0]);ImmediateDragFeedback(args[0]);LiveSliderTransport();BuildOutputPaths(args[0]);StatusBarUpdates();PluginInstallation(args[0]);
             BackgroundProjectLoading(args[0]);GenerationSettingsResponsiveness(args[0]);FacialSetupLayers(args[0]);FeedbackRecording(args[0]);DesktopFramework(args[0]); GenerationCurveSettings(args[0]); CompactCurveHistory(args[0]); SourceCurveEditing(args[0]); PreviewEditorDiscovery(args[0]); FrameRateDefaults(); SpeechPreparation(); MouthArticulation(); ReadableScreenplay(); LegacyLipAndUnrealCsv(args[0], args[1]); Audio(); Script(); Phonetics(); Animation(); RigsAndExpressions(); Serialization(args[0]);
             AcousticAlignmentAndWorkflow(args[0]); CharacterSelection(args[0]); RecordingRemoval(args[0]); WriterDirections(); DirectionTiming(args[0]); BasicDirectionAnimation(); NamedDirectionControls(); WordImport(args[0]); Mp3Import(args[0], args[1]); WordMatching(); WordTimedEstimates(); UpperFace(); ExternalProvider(args[0], args[1]);
             MetaHumanPreview(args[0]);Preview3D(args[0]);ThemePresentation(args[0]);StartupPresentation(args[0]);ControlCustomisations(args[0]);GuidedWorkspace(args[0]);SidebarExplorer(args[0]);DetectedDirectionsTab(args[0]);
@@ -206,10 +207,43 @@ internal static class DialogueRegressionTests
             execute("find");Check(tabs.TabPages.Count==initial+1&&tabs.SelectedTab==page,"dialogue tab is created once and reused");
             execute("projectProperties");Check(((WF.PropertyGrid)Field(form,"properties_")).Visible,"project properties remain editable in the guided tab");
             execute("characters");Check(workflow.PanelVisible("character"),"character selection remains accessible");
-            execute("output");Check(tabs.SelectedTab.Text=="Output","Output command selects the existing guided document");
+            execute("output");Check(!((WF.SplitContainer)Field(workflow,"dialogueSplit_")).Panel2Collapsed&&tabs.SelectedTab==page,"Output command opens the bottom log without switching documents");execute("output");Check(((WF.SplitContainer)Field(workflow,"dialogueSplit_")).Panel2Collapsed,"Output command toggles the bottom log closed");
             execute("advanced");Check(workflow.Visible&&!((WF.Control)Field(form,"outer_")).Visible,"obsolete command cannot reveal the retired workspace");
             workflow.SetWorkspace("Default");
+            var dock=(UI.OdysseyDockManager)Field(workflow,"dock_");
+            var animation=(WF.Control)Field(workflow,"animationModes_");
+            Action checkLayout=delegate
+            {
+                WF.Application.DoEvents();
+                var lower=dock.RectangleToClient(animation.RectangleToScreen(animation.ClientRectangle));
+                Check(lower.Left==0&&lower.Right==dock.ClientSize.Width&&lower.Bottom==dock.ClientSize.Height,"animation fills the complete lower workspace at "+form.Size);
+                foreach(string id in new[]{"project","preview","character","inspector"})
+                {
+                    var panel=dock.Panels[id];var bounds=dock.RectangleToClient(panel.RectangleToScreen(panel.ClientRectangle));
+                    Check(bounds.Bottom<=lower.Top,"upper panel stops above animation: "+id);
+                    var header=(WF.Control)Field(panel,"header_");var body=(WF.Control)Field(panel,"body_");
+                    Check(((WF.Control)panel).Region!=null&&!((WF.Control)panel).Region.IsVisible(panel.Width-1,0)&&((WF.Control)panel).Region.IsVisible(2,header.Height/2),"rounded title cutout is outside the window region: "+id);
+                    Check(header.Top==0&&header.Left==0&&header.Width==panel.ClientSize.Width&&body.Top==header.Bottom+UI.OdysseyThemeManager.Scale(panel,4),"title stays aligned with a four-pixel content gutter: "+id);
+                    var group=(UI.OdysseyTabControl)panel.Parent.Parent;
+                    Check(group.DisplayRectangle.Location==System.Drawing.Point.Empty&&panel.PointToScreen(System.Drawing.Point.Empty)==group.PointToScreen(System.Drawing.Point.Empty),"dock group adds no surrounding title inset: "+id);
+                }
+            };
+            foreach(var size in new[]{new System.Drawing.Size(1680,950),new System.Drawing.Size(1280,720),new System.Drawing.Size(1024,640)}){form.Size=size;workflow.SetWorkspace("Default");checkLayout();}
+            form.Size=new System.Drawing.Size(1680,950);workflow.SetWorkspace("Default");checkLayout();
+            dock.Documents.SplitterDistance=dock.Documents.Height*55/100;checkLayout();
+            dock.HidePanel("project");dock.ShowPanel("project");checkLayout();
+            string savedLayout=Path.Combine(directory,"full-width-workspace.json");dock.LayoutPath=savedLayout;dock.PersistenceEnabled=true;
+            dock.SaveLayout();workflow.SetWorkspace("Screenplay Editing");Check(dock.Documents.Panel2Collapsed,"screenplay preset still expands the upper workspace");dock.RestoreLayout();checkLayout();dock.PersistenceEnabled=false;
+            foreach(string preset in new[]{"Animation Authoring","Character Preview","Phonetic Analysis"}){workflow.SetWorkspace(preset);workflow.SetWorkspace("Default");checkLayout();}
+            ((WF.TabControl)animation).SelectedIndex=1;form.Refresh();WF.Application.DoEvents();
             using(var bitmap=new System.Drawing.Bitmap(form.Width,form.Height)){form.DrawToBitmap(bitmap,new System.Drawing.Rectangle(0,0,bitmap.Width,bitmap.Height));bitmap.Save(Path.Combine(directory,"guided-workspace.png"));}
+            using(var bitmap=new System.Drawing.Bitmap(dock.Panels["project"].Width,dock.Panels["project"].Height))
+            {
+                var panel=dock.Panels["project"];panel.DrawToBitmap(bitmap,panel.ClientRectangle);
+                bitmap.Save(Path.Combine(directory,"flush-project-title.png"));
+                Check(bitmap.GetPixel(0,5).ToArgb()==UI.OdysseyThemeManager.Palette.Navy.ToArgb(),"navy title starts at the panel's outer edge: "+bitmap.GetPixel(0,5));
+                Check(bitmap.GetPixel(0,((WF.Control)Field(panel,"body_")).Top+2).ToArgb()==UI.OdysseyThemeManager.Palette.Border.ToArgb(),"content frame begins below the title");
+            }
         }
     }
     private static string PreviewPixels(OdysseyLipSync.Controls.FacialPreviewControl face, Dictionary<string,double> values, string file)
@@ -1094,22 +1128,17 @@ internal static class DialogueRegressionTests
 
             }
         }
-        using(var output=new OdysseyLipSync.UI.OdysseyOutputView())using(var host=new System.Windows.Forms.Form()){
-            host.ShowInTaskbar=false;host.StartPosition=System.Windows.Forms.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.Size=new System.Drawing.Size(350,180);host.Controls.Add(output);
-            var field=typeof(OdysseyLipSync.UI.OdysseyOutputView).GetField("grid_",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance);var grid=(System.Windows.Forms.DataGridView)field.GetValue(output);output.Write("Info","Hidden diagnostic");Check(grid.Rows.Count==0,"hidden diagnostics defer native row layout");host.Show();System.Windows.Forms.Application.DoEvents();Check(grid.Rows.Count==1,"showing diagnostics flushes cached messages");host.Hide();output.Write("Warning","Deferred warning");Check(grid.Rows.Count==1,"logging into a hidden existing grid stays deferred");host.Show();System.Windows.Forms.Application.DoEvents();Check(grid.Rows.Count==2,"restoring output keeps every cached diagnostic");host.Close();
-        }
-        using(var output=new OdysseyLipSync.UI.OdysseyOutputView()){
-            var flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;
-            var grid=(System.Windows.Forms.DataGridView)output.GetType().GetField("grid_",flags).GetValue(output);
-            output.Size=new System.Drawing.Size(350,180);grid.Size=new System.Drawing.Size(350,180);
-            grid.Columns.Clear();output.Write("Info","Late diagnostic during column teardown");
-            output.GetType().GetMethod("RefreshWhenVisible",flags).Invoke(output,new object[]{grid,EventArgs.Empty});
-            Check(grid.Rows.Count==0,"diagnostic refresh cannot add rows after columns are removed");
-            grid.Dispose();output.Write("Info","Late diagnostic during child disposal");
-            output.GetType().GetMethod("RefreshWhenVisible",flags).Invoke(output,new object[]{grid,EventArgs.Empty});
-            Check(grid.IsDisposed,"diagnostic refresh tolerates a disposed child grid");
-            output.Dispose();output.Write("Info","Late diagnostic after output disposal");output.LoadLog("Late log");
-            Check(output.IsDisposed,"late diagnostics cannot recreate a disposed output view");
+        using(var output=new UI.OdysseyOutputView())using(var host=new WF.Form())
+        {
+            host.ShowInTaskbar=false;host.StartPosition=WF.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.Size=new System.Drawing.Size(650,240);host.Controls.Add(output);
+            var text=(WF.RichTextBox)Field(output,"text_");output.Write("Info","Hidden diagnostic");Check(text.TextLength==0,"hidden output defers rendering");host.Show();WF.Application.DoEvents();Check(text.Text.Contains("Hidden diagnostic"),"showing output flushes cached messages");
+            output.LoadLog("Processing line 1\nProcessing line 2");Check(text.Text.Contains("Hidden diagnostic")&&text.Text.Contains("Processing line 2"),"loading processing output preserves application diagnostics");
+            var source=(WF.ComboBox)Field(output,"source_");source.SelectedItem="Processing";Check(!text.Text.Contains("Hidden diagnostic")&&text.Text.Contains("Processing line 1"),"output source selection filters text");source.SelectedItem="Application";
+            output.Write("Error","Visible error");((WF.ComboBox)Field(output,"filter_")).SelectedItem="Error";Check(text.Text.Contains("Visible error")&&!text.Text.Contains("Hidden diagnostic"),"output severity filter works");
+            ((WF.ToolStripButton)Field(output,"wrap_")).PerformClick();Check(text.WordWrap,"output toggles word wrapping");
+            bool closed=false;output.CloseRequested+=delegate{closed=true;};output.GetType().GetMethod("OutputKey",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).Invoke(output,new object[]{text,new WF.KeyEventArgs(WF.Keys.Escape)});Check(closed,"Escape requests output hiding");
+            host.Hide();output.Write("Warning","Deferred warning");Check(!text.Text.Contains("Deferred warning"),"hidden output stays deferred");((WF.ComboBox)Field(output,"filter_")).SelectedIndex=0;host.Show();WF.Application.DoEvents();Check(text.Text.Contains("Deferred warning"),"restoring output retains cached diagnostics");
+            text.Dispose();output.Write("Info","Late child diagnostic");output.Dispose();output.Write("Info","Late diagnostic");output.LoadLog("Late log");Check(output.IsDisposed,"late diagnostics do not recreate disposed output");
         }
         var manager=new OdysseyLipSync.UI.OdysseyCommandManager();int calls=0;bool enabled=true;manager.Register("save","Save",delegate(string id){calls++;},delegate(string id){return enabled;});using(var menu=new System.Windows.Forms.ToolStripMenuItem())using(var button=new System.Windows.Forms.ToolStripButton()){manager.Bind(menu,"save");manager.Bind(button,"save");menu.PerformClick();button.PerformClick();enabled=false;manager.Refresh();manager.Invoke("save");Check(calls==2&&!menu.Enabled&&!button.Enabled,"shared menu/toolbar command and availability");}
         using(var session=new OdysseyLipSync.Application.DocumentSession())
@@ -1946,6 +1975,27 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
         var shortForm=ScreenplayParser.Parse("[speaker] VITIATE\n[lipsync] VITIATE | HEAD DIRECTION LOOK LEFT 30%\n[speech] Revan.",null);
         Check(shortForm.Count==1&&shortForm[0].Text=="Revan.","single named control imports without a redundant emotion field");
     }
+    private static void ScreenplayEdits()
+    {
+        string source="# Chapter\r\n[stage] Preserve this note.\r\n[speaker] ALEX\r\n[lipsync] ALEX | HEAD DIRECTION LOOK UP 20%\r\n[speech] Same words.\r\n\r\n[branch] Alternate\r\n[speaker] ALEX\r\n[lipsync] ALEX | HEAD DIRECTION LOOK UP 20%\r\n[speech] Same words.\r\n";
+        var project=new DialogueProject{Screenplay=source};project.Lines=ScreenplayParser.Parse(source,null);string first=project.Lines[0].Id,second=project.Lines[1].Id;
+        var changed=ScreenplayParser.Edit(project,second,"Corrected words.",-1,null);
+        Check(changed.Screenplay==source.Substring(0,source.LastIndexOf("Same words."))+source.Substring(source.LastIndexOf("Same words.")).Replace("Same words.","Corrected words."),"only the identified duplicate dialogue span changes, preserving CRLF and notes");
+        Check(changed.Lines[0].Id==first&&changed.Lines[1].Id==second&&project.Screenplay==source,"edits preserve identities and do not mutate the source project");
+        changed=ScreenplayParser.Edit(changed,second,null,0,"ALEX | HEAD DIRECTION LOOK DOWN 35%");
+        Check(changed.Lines[0].Direction.Contains("UP 20%")&&changed.Lines[1].Direction.Contains("DOWN 35%"),"identical cues in separate branches edit independently");
+        Check(changed.Screenplay.StartsWith(source.Substring(0,source.IndexOf("[branch]"))),"all source before the edited branch remains identical");
+        Reject(delegate{ScreenplayParser.Edit(project,second,null,0,"OTHER | HEAD DIRECTION LOOK UP 20%");},"cue cannot change speaker");
+        Reject(delegate{ScreenplayParser.Edit(project,second,"new\nOTHER: text",-1,null);},"dialogue edits cannot inject screenplay structure");
+        var prefix=new DialogueProject{Screenplay="[speaker] ALEX\n[speech] speech\n\nBOB: BOB\n"};prefix.Lines=ScreenplayParser.Parse(prefix.Screenplay,null);
+        var prefixEdit=ScreenplayParser.Edit(prefix,prefix.Lines[0].Id,"dialogue",-1,null);prefixEdit=ScreenplayParser.Edit(prefixEdit,prefix.Lines[1].Id,"Changed.",-1,null);Check(prefixEdit.Screenplay=="[speaker] ALEX\n[speech] dialogue\n\nBOB: Changed.\n","source mapping excludes matching words in structural prefixes");
+        var spacing=new DialogueProject{Screenplay="ALEX\nLipSync Directions:   ALEX | HEAD DIRECTION LOOK UP 20%  \nSpoken words.\n"};spacing.Lines=ScreenplayParser.Parse(spacing.Screenplay,null);
+        var spaced=ScreenplayParser.Edit(spacing,spacing.Lines[0].Id,null,0,"ALEX | HEAD DIRECTION LOOK UP 30%");Check(spaced.Screenplay==spacing.Screenplay.Replace("UP 20%","UP 30%"),"cue editing preserves label spacing and trailing whitespace");
+        var canonical=new DialogueProject{Screenplay=ScreenplayParser.ToTaggedText(changed.Lines),Lines=changed.Lines};
+        var canonicalEdit=ScreenplayParser.Edit(canonical,second,null,0,"ALEX | HEAD DIRECTION LOOK UP 10%");Check(canonicalEdit.Lines[1].Direction.Contains("UP 10%"),"canonical delivery tags retain editable cue source ranges");
+        var multi=new DialogueProject{Screenplay="ALEX\nHello [quietly] there,\nmy friend.\n\nBOB: Leave this alone.\n"};multi.Lines=ScreenplayParser.Parse(multi.Screenplay,null);
+        var multiEdit=ScreenplayParser.Edit(multi,multi.Lines[0].Id,"Good evening.",-1,null);Check(multiEdit.Lines[0].Text=="Good evening."&&multiEdit.Lines[0].Direction==multi.Lines[0].Direction&&multiEdit.Screenplay.EndsWith("BOB: Leave this alone.\n"),"multiline edit preserves inline directions and unrelated paragraphs");
+    }
     private static void DetectedDirectionsTab(string directory)
     {
         string root=Path.Combine(directory,"detected-directions-"+Guid.NewGuid().ToString("N").Substring(0,8));
@@ -1970,9 +2020,9 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
             Action wait=delegate{var watch=System.Diagnostics.Stopwatch.StartNew();while(workflow.HasBackgroundWork&&watch.Elapsed.TotalSeconds<5){System.Windows.Forms.Application.DoEvents();Thread.Sleep(5);}Check(!workflow.HasBackgroundWork,"direction catalog finishes");};
             workflow.OpenProduction(model.ProjectFilePath);wait();
             var tabs=(System.Windows.Forms.TabControl)Field(workflow,"tabs_");var grid=(System.Windows.Forms.DataGridView)Field(workflow,"directions_");
-            Check(tabs.TabPages.Count==5&&tabs.TabPages[1].Text=="Matched lines"&&tabs.TabPages[2].Text=="Detected directions"&&tabs.TabPages[3].Text=="Words / timing"&&tabs.TabPages[4].Text=="Output","direction tab inserted without replacing existing tabs");
+            Check(tabs.TabPages.Count==4&&tabs.TabPages[1].Text=="Dialogue Sync"&&tabs.TabPages[2].Text=="LipSync Director Cues"&&tabs.TabPages[3].Text=="Timing Tuning","Dialogue System has four named documents and a separate output pane");
             tabs.SelectedIndex=2;System.Windows.Forms.Application.DoEvents();
-            Check(grid.ReadOnly&&grid.RowCount==3,"only explicit matched directions displayed, including repeated takes");
+            Check(!grid.ReadOnly&&!grid.Columns["Directions"].ReadOnly&&grid.Columns["Text"].ReadOnly&&grid.RowCount==3,"only explicit matched directions displayed, including repeated takes");
             Check(Convert.ToString(grid.Rows[0].Cells["Character"].Value)=="VITIATE"&&Convert.ToString(grid.Rows[1].Cells["Character"].Value)=="SITH LORD","direction review retains both speakers");
             Check(Convert.ToString(grid.Rows[0].Cells["Directions"].Value).Contains("EYES EYE LOOK BOTH LEFT 15%"),"paired eye direction and strength retained");
             Near(Convert.ToDouble(grid.Rows[1].Cells["Start"].Value),3,0,"direction start comes from recording match");
@@ -1984,7 +2034,23 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
             Near(session.Position,3,.001,"double click direction seeks even for other speaker");
             session.Seek(4.5);Check(grid.SelectedRows.Count==0,"direction selection clears during silence");
             using(var bitmap=new System.Drawing.Bitmap(workflow.Width,workflow.Height)){workflow.DrawToBitmap(bitmap,new System.Drawing.Rectangle(0,0,bitmap.Width,bitmap.Height));bitmap.Save(Path.Combine(directory,"detected-directions.png"));}
-            workflow.SetWorkspace("Unreal Engine Export");Check(tabs.SelectedTab.Text=="Output","export workspace still opens output");
+            workflow.SetWorkspace("Unreal Engine Export");Check(!((WF.SplitContainer)Field(workflow,"dialogueSplit_")).Panel2Collapsed,"export workspace still opens output");
+            var sync=(WF.DataGridView)Field(workflow,"matches_");tabs.SelectedIndex=1;
+            sync.Rows[0].Cells["Text"].Value="You came back.";sync.Rows[0].Cells["Start"].Value=1.1;sync.Rows[0].Cells["End"].Value=2.2;
+            tabs.SelectedIndex=2;grid.Rows[0].Cells["Directions"].Value="VITIATE | EYES EYE LOOK BOTH LEFT 30%";
+            workflow.SavePendingEdits();wait();
+            var persisted=DialogueProjectSerializer.Load(model.ScriptPath);var persistedReport=DialogueAudioMatchReport.FromJson(File.ReadAllText(model.ClipPath(model.Manifest.Clips[0],"matches.json")));
+            Check(persisted.Lines[0].Text=="You came back."&&persisted.Lines[0].Direction.Contains("LEFT 30%")&&persisted.Lines[1].Text==script.Lines[1].Text,"UI Save persists targeted dialogue and cue changes without changing another speaker");
+            Near(persistedReport.Matches[0].Start,1.1,0,"edited dialogue start persists");Near(persistedReport.Matches[0].End,2.2,0,"edited dialogue end persists");
+            Check(persistedReport.Matches[3].Text=="You came back."&&persistedReport.Matches[3].Start==7,"shared script text updates every take without retiming other takes");
+            workflow.OpenProduction(model.ProjectFilePath);wait();Check(Convert.ToString(sync.Rows[0].Cells["Text"].Value)=="You came back."&&Convert.ToString(grid.Rows[0].Cells["Directions"].Value).Contains("30%"),"reopening retains saved edits");
+            sync.Rows[0].Cells["Text"].Value="Unsaved";workflow.GetType().GetMethod("RevertDialogueClick",flags).Invoke(workflow,new object[]{null,EventArgs.Empty});Check(Convert.ToString(sync.Rows[0].Cells["Text"].Value)=="You came back.","Revert restores saved dialogue");
+            string reportBefore=File.ReadAllText(model.ClipPath(model.Manifest.Clips[0],"matches.json")),scriptBefore=File.ReadAllText(model.ScriptPath);
+            sync.Rows[0].Cells["Text"].Value="A pending edit.";var external=DialogueProjectSerializer.Load(model.ScriptPath);external.Name="Externally changed";DialogueProjectSerializer.Save(external,model.ScriptPath);bool conflict=false;try{workflow.SavePendingEdits();}catch(IOException){conflict=true;}
+            Check(conflict&&File.ReadAllText(model.ClipPath(model.Manifest.Clips[0],"matches.json"))==reportBefore&&DialogueProjectSerializer.Load(model.ScriptPath).Name=="Externally changed","external script changes reject the save without overwriting either resource");
+            File.WriteAllText(model.ScriptPath,scriptBefore);workflow.GetType().GetMethod("RevertDialogueClick",flags).Invoke(workflow,new object[]{null,EventArgs.Empty});
+            sync.Rows[0].Cells["End"].Value=11.0;Reject(delegate{workflow.SavePendingEdits();},"out-of-recording dialogue time cannot be saved");Check(File.ReadAllText(model.ClipPath(model.Manifest.Clips[0],"matches.json"))==reportBefore,"invalid dialogue timing leaves the saved report intact");workflow.GetType().GetMethod("RevertDialogueClick",flags).Invoke(workflow,new object[]{null,EventArgs.Empty});
+            workflow.ShowOutput();workflow.WriteOutput("Info","Dialogue and cue edits saved.");using(var bitmap=new System.Drawing.Bitmap(workflow.Width,workflow.Height)){workflow.DrawToBitmap(bitmap,new System.Drawing.Rectangle(0,0,bitmap.Width,bitmap.Height));bitmap.Save(Path.Combine(directory,"dialogue-system.png"));}
             var queue=(System.Windows.Forms.DataGridView)Field(workflow,"queue_");queue.CurrentCell=queue.Rows[1].Cells[0];wait();
             Check(grid.RowCount==0&&((System.Windows.Forms.Label)Field(workflow,"directionsStatus_")).Text.Contains("Match a recording"),"unmatched recording clears previous directions: rows="+grid.RowCount+", status="+((System.Windows.Forms.Label)Field(workflow,"directionsStatus_")).Text+", selected="+Field(workflow,"selectedId_")+", current="+queue.CurrentRow.Index+", error="+workflow.WorkspaceStatus);
             workflow.ResetWorkspace();wait();Check(grid.RowCount==0,"workspace reset clears directions");
