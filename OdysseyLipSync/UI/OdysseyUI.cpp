@@ -17,7 +17,7 @@ String^ OdysseyControlSettings::Path()
 }
 void OdysseyControlPreferences::Validate()
 {
-    if(Version!=3||(TitleAlignment!="Left"&&TitleAlignment!="Center"&&TitleAlignment!="Right")||
+    if(Version!=4||(TitleAlignment!="Left"&&TitleAlignment!="Center"&&TitleAlignment!="Right")||
        (IconAlignment!="Left"&&IconAlignment!="Center"&&IconAlignment!="Right")||
        TitleHeight<24||TitleHeight>96||IconWidth<8||IconWidth>64||IconHeight<8||IconHeight>64||
        HeaderPadding<0||HeaderPadding>24||HeaderMargin<0||HeaderMargin>16||HeaderInset<0||HeaderInset>24||HeaderButtonPadding<0||HeaderButtonPadding>24||
@@ -25,12 +25,14 @@ void OdysseyControlPreferences::Validate()
        RibbonButtonHeight<32||RibbonButtonHeight>100||RibbonIconSize<8||RibbonIconSize>64||RibbonPadding<0||RibbonPadding>24||
        TabHeight<18||TabHeight>72||TabPaddingX<0||TabPaddingX>40||TabPaddingY<0||TabPaddingY>24||ContentInset<0||ContentInset>24||
        CommandRowHeight<24||CommandRowHeight>100||CommandPadding<0||CommandPadding>24||ButtonHeight<20||ButtonHeight>72||FieldHeight<20||FieldHeight>64||
-       RowHeight<16||RowHeight>72||ScrollBarWidth<12||ScrollBarWidth>40||SplitterWidth<3||SplitterWidth>24)
+       RowHeight<16||RowHeight>72||ScrollBarWidth<10||ScrollBarWidth>40||SplitterWidth<3||SplitterWidth>24)
         throw gcnew ArgumentException("Invalid control dimensions.");
+    if(SectionTransitionMs<0||SectionTransitionMs>5000)
+        throw gcnew ArgumentException("Dropdown transition time must be between 0 and 5000 milliseconds.");
 }
 void OdysseyControlSettings::Apply(OdysseyControlPreferences^ preferences)
 {
-    if(preferences==nullptr||preferences->Version!=3)throw gcnew ArgumentException("Unsupported control preferences.");
+    if(preferences==nullptr||preferences->Version!=4)throw gcnew ArgumentException("Unsupported control preferences.");
     preferences->Validate();
     bool equal=true;
     for each(auto property in OdysseyControlPreferences::typeid->GetProperties())
@@ -59,6 +61,11 @@ void OdysseyControlSettings::Load()
                     if(saved->SplitterWidth==previousDefault)saved->SplitterWidth=10;
                     saved->Version=3;
                 }
+                if(saved->Version==3)
+                {
+                    if(saved->ScrollBarWidth==18)saved->ScrollBarWidth=10;
+                    saved->Version=4;
+                }
                 saved->Validate();preferences=saved;
             }
         }
@@ -68,7 +75,7 @@ void OdysseyControlSettings::Load()
 }
 void OdysseyControlSettings::Save(OdysseyControlPreferences^ preferences)
 {
-    if(preferences==nullptr||preferences->Version!=3)throw gcnew ArgumentException("Unsupported control preferences.");
+    if(preferences==nullptr||preferences->Version!=4)throw gcnew ArgumentException("Unsupported control preferences.");
     preferences->Validate();String^ path=System::IO::Path::GetFullPath(Path());
     System::IO::Directory::CreateDirectory(System::IO::Path::GetDirectoryName(path));
     Odyssey::Classes::Systems::Dialogue::Serialization::DialogueProjectSerializer::WriteAtomic(path,
@@ -916,9 +923,8 @@ void OdysseyTabControl::OnPaint(PaintEventArgs ^ e)
         g->FillRectangle(OdysseyDrawing::Brush(p->Panel),e->ClipRectangle);
         return;
     }
-    g->Clear(p->Background);
+    g->FillRectangle(OdysseyDrawing::Brush(p->Panel),e->ClipRectangle);
     auto body = DisplayRectangle;
-    g->FillRectangle(OdysseyDrawing::Brush(p->Panel), body);
     if(!HideSingleTab)OdysseyNavigationArtwork::Surface(g,Rectangle(0,body.Y-2,Width,Math::Max(0,Height-body.Y+2)),"TabControl",!Enabled?"Disabled":ContainsFocus||SelectedIndex>=0?"Selected":hotTab_>=0?"Hovered":"Enabled");
     for (int i = firstTab_; i < TabCount; ++i)
     {

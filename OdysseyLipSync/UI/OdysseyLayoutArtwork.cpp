@@ -37,6 +37,10 @@ void OdysseyLayoutArtwork::Frame(Graphics^ g,System::Drawing::Rectangle bounds,S
 void OdysseyLayoutArtwork::Splitter(Graphics^ g,System::Drawing::Rectangle bounds,bool vertical,String^ state)
 {
     if(bounds.Width<=0||bounds.Height<=0)return;
+    // Keep the native splitter hit area; only its visible grip is shortened.
+    int extent=static_cast<int>(Math::Round(100*(vertical?g->DpiY:g->DpiX)/96.0));
+    if(vertical){int height=Math::Min(bounds.Height,extent);bounds.Y+=(bounds.Height-height)/2;bounds.Height=height;}
+    else{int width=Math::Min(bounds.Width,extent);bounds.X+=(bounds.Width-width)/2;bounds.Width=width;}
     auto image=OdysseyIconRegistry::GetLayoutComponent("Splitters","Splitter"+(vertical?"Vertical":"Horizontal")+"_"+state);
     int length=vertical?bounds.Height:bounds.Width;
     // Five slices preserve both end caps and the centered grip without repeating it.

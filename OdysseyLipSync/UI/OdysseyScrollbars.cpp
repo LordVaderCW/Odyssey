@@ -393,7 +393,12 @@ void OdysseyScrollBar::Maximum::set(int value){maximum_=value;if(minimum_>value)
 void OdysseyScrollBar::SmallChange::set(int value){if(value<0)throw gcnew ArgumentOutOfRangeException("value");small_=value;}
 void OdysseyScrollBar::LargeChange::set(int value){if(value<0)throw gcnew ArgumentOutOfRangeException("value");large_=value;Invalidate();}
 void OdysseyScrollBar::Value::set(int value){if(value<minimum_||value>maximum_)throw gcnew ArgumentOutOfRangeException("value");if(value_==value)return;value_=value;ValueChanged(this,EventArgs::Empty);Invalidate();}
-void OdysseyScrollBar::SetRange(int minimum,int maximum,int page,int value){minimum_=minimum;maximum_=Math::Max(minimum,maximum);large_=Math::Max(0,page);Value=Math::Max(minimum_,Math::Min(maximum_,value));Invalidate();}
+void OdysseyScrollBar::SetRange(int minimum,int maximum,int page,int value)
+{
+    maximum=Math::Max(minimum,maximum);page=Math::Max(0,page);value=Math::Max(minimum,Math::Min(maximum,value));
+    if(minimum_==minimum&&maximum_==maximum&&large_==page&&value_==value)return;
+    minimum_=minimum;maximum_=maximum;large_=page;Value=value;Invalidate();
+}
 void OdysseyScrollBar::OnTabStopChanged(EventArgs^ e){SetStyle(ControlStyles::Selectable,TabStop);Control::OnTabStopChanged(e);}
 void OdysseyScrollBar::OnPaint(PaintEventArgs^ e){DrawOwnedScrollbar(this,e->Graphics,behavior_!=nullptr&&behavior_->Dragging);Control::OnPaint(e);}
 bool OdysseyScrollBar::IsInputKey(Keys key){switch(key&Keys::KeyCode){case Keys::Left:case Keys::Right:case Keys::Up:case Keys::Down:case Keys::Home:case Keys::End:case Keys::PageUp:case Keys::PageDown:return true;default:return Control::IsInputKey(key);}}
@@ -426,7 +431,8 @@ OdysseyScrollHost::OdysseyScrollHost(Control^ content)
     MinimumSize=content->MinimumSize;MaximumSize=content->MaximumSize;RightToLeft=content->RightToLeft;
     viewport_=gcnew OdysseyPanel();viewport_->TabStop=false;viewport_->BackColor=BackColor;
     horizontal_=gcnew OdysseyHScrollBar();vertical_=gcnew OdysseyVScrollBar();horizontal_->TabStop=false;vertical_->TabStop=false;
-    horizontal_->Visible=false;vertical_->Visible=false;
+    horizontal_->Enabled=false;vertical_->Enabled=false;
+    horizontal_->Visible=false;
     Controls->Add(viewport_);Controls->Add(horizontal_);Controls->Add(vertical_);
     content->Dock=DockStyle::None;content->Anchor=AnchorStyles::Top|AnchorStyles::Left;content->Margin=System::Windows::Forms::Padding(0);
     viewport_->Controls->Add(content);
@@ -550,14 +556,20 @@ void OdysseyScrollHost::SyncFromContent()
         bool nativeV=false,nativeH=false;
         int nativeWidth=SystemInformation::VerticalScrollBarWidth,nativeHeight=SystemInformation::HorizontalScrollBarHeight;
         HostedScrollbarMetrics(content_,grid,nativeV,nativeH,nativeWidth,nativeHeight);
-        // Resizing one axis can reveal the other scrollbar. Resolve that change
-        // here because SizeChanged notifications are suppressed during layout.
+        // Reserve the vertical track only. Compensate for the hidden native
+        // bars as they appear/disappear; the visible content viewport stays stable.
         for(int pass=0;pass<4;++pass)
         {
             bool beforeV=nativeV,beforeH=nativeH;int beforeWidth=nativeWidth,beforeHeight=nativeHeight;
-            auto contentSize=Drawing::Size(Math::Max(1,ClientSize.Width-(nativeV?thickness-nativeWidth:0)),Math::Max(1,ClientSize.Height-(nativeH?thickness-nativeHeight:0)));
-            if(content_->Size!=contentSize)content_->Size=contentSize;
+            // Resolve width first: a newly visible native vertical bar can
+            // temporarily cause horizontal overflow. Compensating both axes
+            // together makes near-threshold panels oscillate between two sizes.
+            int contentWidth=Math::Max(1,ClientSize.Width-thickness+(nativeV?nativeWidth:0));
+            if(content_->Width!=contentWidth)content_->Width=contentWidth;
             if(!content_->IsHandleCreated)content_->CreateControl();if(!content_->IsHandleCreated)return;
+            HostedScrollbarMetrics(content_,grid,nativeV,nativeH,nativeWidth,nativeHeight);
+            int contentHeight=Math::Max(1,ClientSize.Height+(nativeH?nativeHeight:0));
+            if(content_->Height!=contentHeight)content_->Height=contentHeight;
             HostedScrollbarMetrics(content_,grid,nativeV,nativeH,nativeWidth,nativeHeight);
             if(nativeV==beforeV&&nativeH==beforeH&&nativeWidth==beforeWidth&&nativeHeight==beforeHeight)break;
         }
@@ -565,7 +577,7 @@ void OdysseyScrollHost::SyncFromContent()
         auto client=content_->RectangleToScreen(content_->ClientRectangle).Location;Point origin(client.X-window.Left,client.Y-window.Top);
         Rectangle view(origin,content_->ClientSize);
         Color background=content_->BackColor.A==255?content_->BackColor:ScrollBackground(Parent==nullptr?(Control^)this:Parent);
-        bool hasH=false,hasV=false,leftBar=false;
+        bool leftBar=(ScrollNative::GetWindowLong(content_->Handle,-20)&0x00404000)!=0||(grid!=nullptr&&content_->RightToLeft==System::Windows::Forms::RightToLeft::Yes);
         for(int axis=0;axis<2;++axis)
         {
             bool vertical=axis==1;OdysseyScrollBar^ bar=vertical?(OdysseyScrollBar^)vertical_:(OdysseyScrollBar^)horizontal_;
@@ -587,25 +599,31 @@ void OdysseyScrollHost::SyncFromContent()
                 else if(vertical)bounds=Rectangle(view.Right,view.Top,SystemInformation::VerticalScrollBarWidth,view.Height);
                 else bounds=Rectangle(view.Left,view.Bottom,view.Width,SystemInformation::HorizontalScrollBarHeight);
             }
-            if(vertical){if(present)leftBar=bounds.Left<view.Left;bounds.Width=thickness;}else bounds.Height=thickness;
-            bar->Bounds=bounds;bar->Enabled=content_->Enabled;bar->BackColor=background;bar->SmallChange=small;bar->SetRange(minimum,maximum,page,value);
-            bar->Visible=present&&bounds.Width>0&&bounds.Height>0;
-            if(vertical)hasV=present;else hasH=present;
+            if(vertical&&present)leftBar=bounds.Left<view.Left;
+            if(!present){minimum=maximum=value=0;page=1;}
+            bar->BackColor=background;bar->SmallChange=small;bar->SetRange(minimum,maximum,page,value);
+            bar->Enabled=vertical&&content_->Enabled&&present&&bar->ReachableMaximum>bar->Minimum;
         }
         Point contentOffset(-view.Left,-view.Top);
-        if(hasV&&leftBar)
-        {
-            int offset=thickness-nativeWidth;view.X+=offset;
-            if(hasH)horizontal_->Left+=offset;
-        }
+        // Native client metrics can lag a layout/overflow change by one message.
+        // They determine the crop offset, never the owned track's destination:
+        // keep the visible viewport and track pinned to the host's border budget.
+        int borderX=Math::Max(0,origin.X-(grid==nullptr&&nativeV&&leftBar?nativeWidth:0));
+        int borderY=Math::Max(0,origin.Y);
+        view=Rectangle(borderX+(leftBar?thickness:0),borderY,
+            Math::Max(0,ClientSize.Width-2*borderX-thickness),Math::Max(0,ClientSize.Height-2*borderY));
+        Rectangle verticalBounds(leftBar?view.Left-thickness:view.Right,view.Top,thickness,view.Height);
+        Rectangle horizontalBounds=Rectangle::Empty;
+        bool layoutChanged=viewport_->Bounds!=view||vertical_->Bounds!=verticalBounds||horizontal_->Bounds!=horizontalBounds;
+        vertical_->Bounds=verticalBounds;horizontal_->Bounds=horizontalBounds;
         // Keep the native crop offset separate from the destination: a wider
         // left-side custom bar moves the viewport, not the first content pixel.
         viewport_->Bounds=view;content_->Location=contentOffset;
-        if(BackColor!=background)BackColor=background;if(viewport_->BackColor!=background)viewport_->BackColor=background;
-        edge_=Math::Max(0,Math::Min(origin.X,origin.Y));
+        if(BackColor!=background){BackColor=background;layoutChanged=true;}if(viewport_->BackColor!=background)viewport_->BackColor=background;
+        int edge=Math::Max(0,Math::Min(origin.X,origin.Y));if(edge_!=edge){edge_=edge;layoutChanged=true;}
         int x=horizontal_->Value,y=vertical_->Value;
         bool moved=x!=lastX_||y!=lastY_;lastX_=x;lastY_=y;
-        Invalidate();if(moved)ViewportChanged(this,EventArgs::Empty);
+        if(layoutChanged)Invalidate();if(moved)ViewportChanged(this,EventArgs::Empty);
     }
     finally{arranging_=false;}
 }

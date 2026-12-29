@@ -55,6 +55,16 @@ internal static class DialogueRegressionTests
     {
         try
         {
+            if(args.Length>1&&args[1]=="--workspace"){
+                Stage(args[0],"FixedWorkspace",delegate{assertions+=DockingInteractionTests.RunCharacterPanel(args[0]);});
+                Stage(args[0],"GuidedWorkspace",delegate{GuidedWorkspace(args[0]);});
+                Stage(args[0],"StartupPresentation",delegate{StartupPresentation(args[0]);});
+                Stage(args[0],"BackgroundProjectLoading",delegate{BackgroundProjectLoading(args[0]);});
+                Stage(args[0],"WindowMoveUpdates",delegate{WindowMoveUpdates();});
+                Stage(args[0],"FacialSetupLayers",delegate{FacialSetupLayers(args[0]);});
+                Stage(args[0],"AutoKeyAndDirections",delegate{AutoKeyAndDirections(args[0]);});
+                Console.WriteLine("PASS: "+assertions+" workspace and standalone authoring assertions");return 0;
+            }
             if(args.Length>1&&args[1]=="--character-panel"){assertions+=DockingInteractionTests.RunCharacterPanel(args[0]);Console.WriteLine("PASS: "+assertions+" fixed character panel assertions");return 0;}
             if(args.Length>1&&args[1]=="--splitter-drag")
             {
@@ -356,13 +366,13 @@ internal static class DialogueRegressionTests
                 Check(upperHost!=null&&upperHost.Parent.ClientRectangle.Contains(upperHost.Bounds),"upper workspace scroll host remains inside its panel at "+width);
                 if(upper.ClientSize.Width<upper.AutoScrollMinSize.Width)
                 {
-                    Check(upperHost.HorizontalBar.Visible&&!upperHost.VerticalBar.Visible,"narrow workspace exposes only the custom horizontal scrollbar");
+                    Check(!upperHost.HorizontalBar.Visible&&!upperHost.VerticalBar.Enabled&&upperHost.HorizontalBar.ReachableMaximum>upperHost.HorizontalBar.Minimum,"narrow workspace retains native horizontal navigation without a visible track");
                     ExplorerMessage(upper.Handle,0x114,new IntPtr(7),IntPtr.Zero);WF.Application.DoEvents();
                     Check(upper.AutoScrollPosition.X<0,"native horizontal scrollbar reaches the clipped workspace controls");
                     ExplorerMessage(upper.Handle,0x114,new IntPtr(6),IntPtr.Zero);WF.Application.DoEvents();
                     Check(upper.AutoScrollPosition.X==0,"native horizontal scrollbar returns to the workspace start");
                 }
-                else Check(!upperHost.HorizontalBar.Visible&&!upperHost.VerticalBar.Visible&&upper.AutoScrollPosition.X==0,"wide workspace removes scrolling and resets its origin");
+                else Check(!!upperHost.HorizontalBar.Visible&&!upperHost.VerticalBar.Enabled&&upperHost.HorizontalBar.ReachableMaximum>upperHost.HorizontalBar.Minimum&&upper.AutoScrollPosition.X==0,"wide workspace disables scrolling and resets its origin");
                 var main=(WF.ToolStrip)Field(graph,"mainBar_");var values=(WF.ToolStrip)Field(graph,"valuesBar_");
                 var headerWidth=tabs.GetType().GetMethod("HeaderWidth",flags);int totalHeaderWidth=0;for(int index=0;index<tabs.TabCount;index++)totalHeaderWidth+=(int)headerWidth.Invoke(tabs,new object[]{index});
                 Check(main.Bottom<=values.Top&&!main.Bounds.IntersectsWith(values.Bounds),"actual Animation editor toolbar rows do not overlap at "+width);
@@ -746,7 +756,7 @@ internal static class DialogueRegressionTests
             var animation=(WF.Control)Field(workflow,"animationModes_");
             Action checkLayout=delegate
             {
-                WF.Application.DoEvents();
+                dock.ShowPanel("preview");WF.Application.DoEvents();
                 var previewBar=(WF.ToolStrip)Field(workflow,"viewportBar_");int lodButtons=0;
                 var preview=(OdysseyLipSync.Controls.FacialPreviewControl)Field(workflow,"face_");int previousDetailLevel=preview.DetailLevel;
                 Check(!previewBar.ShowItemToolTips,"preview toolbar does not obscure the viewport with tooltips");
@@ -786,22 +796,19 @@ internal static class DialogueRegressionTests
                 }
                 finally{previewBar.OverflowButton.DropDown.Close();preview.SelectDetailLevel(previousDetailLevel);workflow.GetType().GetMethod("ViewportLevelsChanged",flags).Invoke(workflow,new object[]{null,EventArgs.Empty});}
                 Check(lodButtons==4,"all four LOD controls are present");
-                var animationPanel=dock.Panels["animation"];
-                var lower=dock.RectangleToClient(animationPanel.RectangleToScreen(animationPanel.ClientRectangle));
-                Check(lower.Left==UI.OdysseyThemeManager.Scale(dock,4)&&lower.Right==dock.ClientSize.Width-UI.OdysseyThemeManager.Scale(dock,4)&&lower.Bottom==dock.ClientSize.Height-UI.OdysseyThemeManager.Scale(dock,4),"animation fills the lower workspace inside four-pixel outer side and bottom gutters at "+form.Size);
-                var content=animationPanel.RectangleToClient(animation.RectangleToScreen(animation.ClientRectangle));
-                var animationBody=(WF.Control)Field(animationPanel,"body_");var animationHeader=(WF.Control)Field(animationPanel,"header_");
-                Check(animationPanel.ClientRectangle.Contains(content)&&content.Top==animationBody.Top+animationBody.DisplayRectangle.Top&&animationBody.Top==animationHeader.Bottom+UI.OdysseyThemeManager.Scale(animationPanel,UI.OdysseyControlSettings.Current.HeaderInset),"Animation tabs fill the padded body below their owned dock title and configured inset");
-                foreach(string id in new[]{"project","preview","character","inspector"})
+                workflow.ShowAnimation();var editor=(WF.Form)Field(workflow,"animationWindow_");
+                Check(editor.Visible&&editor.TopLevel&&!editor.Modal&&animation.FindForm()==editor,"animation tabs occupy their modeless top-level window at "+form.Size);
+                Check(animation.Bounds==editor.ClientRectangle&&dock.Documents.Panel2Collapsed,"animation fills its own window and reserves no bottom workspace");
+                foreach(string id in new[]{"project","speech","preview","inspector"})
                 {
                     var panel=dock.Panels[id];var bounds=dock.RectangleToClient(panel.RectangleToScreen(panel.ClientRectangle));
-                    Check(bounds.Bottom<=lower.Top,"upper panel stops above animation: "+id);
+                    Check(bounds.Bottom<=dock.ClientSize.Height,"workspace panel stays within the main window: "+id);
                     var header=(WF.Control)Field(panel,"header_");var body=(WF.Control)Field(panel,"body_");
                     Check(((WF.Control)panel).Region!=null&&!((WF.Control)panel).Region.IsVisible(panel.Width-1,0)&&((WF.Control)panel).Region.IsVisible(2,header.Top+header.Height/2),"rounded title cutout is outside the window region: "+id);
                     int headerInset=UI.OdysseyThemeManager.Scale(panel,UI.OdysseyControlSettings.Current.HeaderInset);
                     Check(header.Top==headerInset&&header.Left==0&&header.Width==panel.ClientSize.Width&&body.Top==header.Bottom+headerInset,"title follows configured top and bottom gutters: "+id);
-                    var group=(UI.OdysseyTabControl)panel.Parent.Parent;
-                    Check(group.DisplayRectangle.Location==System.Drawing.Point.Empty&&panel.PointToScreen(System.Drawing.Point.Empty)==group.PointToScreen(System.Drawing.Point.Empty),"dock group adds no surrounding title inset: "+id);
+                    var group=panel.Parent.Parent as UI.OdysseyTabControl;
+                    if(group!=null)Check(panel.PointToScreen(System.Drawing.Point.Empty)==group.PointToScreen(group.DisplayRectangle.Location),"dock title begins below the group tab strip: "+id);
                 }
             };
             foreach(var size in new[]{new System.Drawing.Size(1680,950),new System.Drawing.Size(1280,720),new System.Drawing.Size(1024,640)}){form.Size=size;workflow.SetWorkspace("Default");checkLayout();}
@@ -1094,7 +1101,7 @@ internal static class DialogueRegressionTests
             {
                 if(!form.Visible)return;
                 visible=true;
-                restoredBeforeVisible=dock.Preset=="Screenplay Editing"&&!dock.IsPanelVisible("inspector")&&!dock.IsPanelVisible("animation")&&dock.Documents.Panel2Collapsed;
+                restoredBeforeVisible=dock.Preset=="Screenplay Editing"&&dock.IsPanelVisible("inspector")&&dock.Panels["inspector"].Fixed&&!dock.IsPanelVisible("animation")&&dock.Documents.Panel2Collapsed;
             };
             workflow.Layout+=delegate{if(visible)lateLayouts++;};
             form.Show();System.Windows.Forms.Application.DoEvents();
@@ -1109,11 +1116,11 @@ internal static class DialogueRegressionTests
             dock.HidePanel("project");dock.ShowPanel("project");
             Check(dock.IsPanelVisible("project")&&dock.Panels["project"].Parent!=null,"hidden panel can still be restored");
             dock.Move("project","LowerLeft");
-            Check(dock.Panels["project"].Region=="LowerLeft","moving a panel to a different region still works");
+            Check(dock.Panels["project"].Region=="Fixed","project explorer cannot be moved out of its fixed column");
             form.Hide();form.Show();System.Windows.Forms.Application.DoEvents();
-            Check(dock.Panels["project"].Region=="LowerLeft","reshowing the window does not restore startup layout again");
-            dock.SetLayout("Animation Authoring");
-            Check(dock.Documents.Panel1Collapsed&&dock.IsPanelVisible("animation")&&!dock.IsPanelVisible("project")&&!dock.IsPanelVisible("dialogue"),"animation preset hides its registered upper panels");
+            Check(dock.Panels["project"].Region=="Fixed","reshowing keeps the fixed explorer in place");
+            workflow.SetWorkspace("Animation Authoring");
+            Check(!dock.Documents.Panel1Collapsed&&workflow.PanelVisible("animation")&&dock.IsPanelVisible("project")&&dock.IsPanelVisible("dialogue"),"animation preset opens the editor and keeps the main workspace available");
             dock.ShowPanel("project");
             Check(!dock.Documents.Panel1Collapsed&&dock.IsPanelVisible("project"),"showing a dock panel reveals its previously collapsed workspace region");
         }
@@ -1614,7 +1621,7 @@ internal static class DialogueRegressionTests
                 UI.OdysseyThemeManager.Apply(host);host.Show();WF.Application.DoEvents();
                 var panelHost=UI.OdysseyScrollHost.Find(panel);panelHost.SyncFromContent();
                 Check(panelHost.VerticalBar.Visible&&panelHost.VerticalBar.Height>panelHost.VerticalBar.Width,"custom vertical scrollbar geometry uses the vertical axis");
-                Check(panelHost.VerticalBar.Visible&&panelHost.HorizontalBar.Visible,"panel exposes both custom scrollbar peers");
+                Check(panelHost.VerticalBar.Visible&&!panelHost.HorizontalBar.Visible,"panel exposes only its vertical scrollbar peer");
                 panel.AutoScrollPosition=new System.Drawing.Point(160,240);Check(panel.AutoScrollPosition.X==-160&&panel.AutoScrollPosition.Y==-240,"panel keeps native programmatic scrolling");
                 ExplorerMessage(panel.Handle,0x115,new IntPtr(7),IntPtr.Zero);Check(panel.AutoScrollPosition.Y < -240,"panel native bottom command scrolls content");
                 ExplorerMessage(text.Handle,0x115,new IntPtr(7),IntPtr.Zero);Check(ExplorerMessage(text.Handle,0xCE,IntPtr.Zero,IntPtr.Zero).ToInt32()>0,"text native bottom command scrolls content");
@@ -1778,6 +1785,7 @@ internal static class DialogueRegressionTests
             form.Location=new System.Drawing.Point(-30000,-30000);form.Show();
             var timer=(System.Windows.Forms.Timer)type.GetField("timer_",flags).GetValue(form);timer.Stop();
             var workflow=(OdysseyLipSync.Controls.ProductionWorkflowControl)type.GetField("production_",flags).GetValue(form);
+            ((UI.OdysseyDockManager)Field(workflow,"dock_")).ShowPanel("preview");
             var face=(OdysseyLipSync.Controls.FacialPreviewControl)workflow.GetType().GetField("face_",flags).GetValue(workflow);face.UseSchematic=true;
             var session=(OdysseyLipSync.Application.DocumentSession)type.GetField("session_",flags).GetValue(form);
             var tick=type.GetMethod("Tick",flags);
@@ -2024,15 +2032,15 @@ internal static class DialogueRegressionTests
             var wait=form.GetType().GetMethod("WaitForProjectLoad",flags);var execute=form.GetType().GetMethod("Execute",flags);
             var production=(OdysseyLipSync.Controls.ProductionWorkflowControl)form.GetType().GetField("production_",flags).GetValue(form);
             var dock=(UI.OdysseyDockManager)production.GetType().GetField("dock_",flags).GetValue(production);dock.PersistenceEnabled=false;
-            dock.FloatPanel("animation");dock.DockWith("inspector","animation");var detached=dock.Panels["animation"].Floating;
+            production.ShowAnimation();var editor=(WF.Form)Field(production,"animationWindow_");var animationTabs=(WF.Control)Field(production,"animationModes_");dock.FloatPanel("preview");dock.DockWith("dialogue","preview");var detached=dock.Panels["preview"].Floating;
             var disabledField=new UI.OdysseyTextBox{Enabled=false,Visible=false};dock.Panels["inspector"].Content.Controls.Add(disabledField);
-            Check(detached!=null&&dock.Panels["inspector"].Floating==detached,"background load exercises editors in a shared detached window");
+            Check(detached!=null&&dock.Panels["dialogue"].Floating==detached&&dock.Panels["inspector"].Fixed,"background load exercises shared detached editors alongside fixed facial controls");
             int ticks=0;long maxGap=0,last=0;var clock=System.Diagnostics.Stopwatch.StartNew();
             using(var pulse=new System.Windows.Forms.Timer()){
                 pulse.Interval=10;pulse.Tick+=delegate{long now=clock.ElapsedMilliseconds;maxGap=Math.Max(maxGap,now-last);last=now;ticks++;};pulse.Start();
                 var request=System.Diagnostics.Stopwatch.StartNew();form.OpenProject(path);long enqueue=request.ElapsedMilliseconds;
                 Check(worker.IsBusy,"Open starts a background project worker");Check(session.Project.Id!=source.Id,"background Open does not publish partial project state");
-                Check(!dock.Enabled&&!dock.Panels["animation"].Content.Enabled&&!dock.Panels["inspector"].Content.Enabled,"project loading locks docked and detached editors together");
+                Check(!dock.Enabled&&!animationTabs.Enabled&&!dock.Panels["preview"].Content.Enabled&&!dock.Panels["inspector"].Content.Enabled,"project loading locks docked and detached editors together");
                 Check(detached.Enabled,"loading leaves the detached window available to move or close");
                 Check((bool)form.GetType().GetMethod("CanCommand",flags).Invoke(form,new object[]{"cancel"}),"project loading keeps cancellation available outside the editor lock");
                 wait.Invoke(form,null);pulse.Stop();
@@ -2048,8 +2056,8 @@ internal static class DialogueRegressionTests
             form.OpenProject(path);detached.Close();execute.Invoke(form,new object[]{"cancel"});bool cancelled=false;
             try{wait.Invoke(form,null);}catch(System.Reflection.TargetInvocationException error){cancelled=error.InnerException is OperationCanceledException;}
             Check(cancelled&&object.ReferenceEquals(original,session.Project),"cancelled load preserves the previous project");
-            Check(detached.IsDisposed&&dock.Panels["animation"].Floating==null&&dock.Panels["inspector"].Floating==null,"closing a disabled detached group returns its panels during loading");
-            Check(dock.Enabled&&dock.Panels["animation"].Content.Enabled&&dock.Panels["inspector"].Content.Enabled&&!disabledField.Enabled,"cancelled loading unlocks returned panels and preserves child-specific disabled state");
+            Check(detached.IsDisposed&&dock.Panels["preview"].Floating==null&&dock.Panels["inspector"].Floating==null,"closing a disabled detached group returns its panels during loading");
+            Check(dock.Enabled&&animationTabs.Enabled&&dock.Panels["preview"].Content.Enabled&&dock.Panels["inspector"].Content.Enabled&&!disabledField.Enabled,"cancelled loading unlocks returned panels and preserves child-specific disabled state");
             string invalid=Path.Combine(root,"invalid.json");File.WriteAllText(invalid,"{\"Format\":\"odlg\"}");form.OpenProject(invalid);bool rejected=false;
             try{wait.Invoke(form,null);}catch(System.Reflection.TargetInvocationException error){rejected=error.InnerException is FormatException;}
             Check(rejected&&object.ReferenceEquals(original,session.Project),"failed background load preserves the previous project");
@@ -2586,7 +2594,8 @@ internal static class DialogueRegressionTests
             using(var host=new System.Windows.Forms.Form())using(var setup=new OdysseyLipSync.Controls.FacialSetupControl(session)){
                 host.ShowInTaskbar=false;host.StartPosition=System.Windows.Forms.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.Controls.Add(setup);host.ClientSize=new System.Drawing.Size(390,740);host.Show();setup.BindGeneration(60,.09,FacialInterpolation.Bezier,new CurveGenerationSettings{CustomBezier=true,InWeight=.2,OutWeight=.7});Near(setup.LeadSeconds,.09,1e-9,"speech lead shows milliseconds but keeps seconds in data");Near(setup.GenerationSettings.OutWeight,.7,1e-9,"generation handle settings bind actual model");
                 var flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;var sections=(System.Windows.Forms.FlowLayoutPanel)setup.GetType().GetField("sections_",flags).GetValue(setup);
-                foreach(System.Windows.Forms.Control group in sections.Controls)foreach(System.Windows.Forms.Control control in group.Controls){var button=control as System.Windows.Forms.Button;if(button!=null&&(button.Text.EndsWith("Eyelids")||button.Text.EndsWith("Interpolation Settings")))button.PerformClick();}
+                foreach(System.Windows.Forms.Control group in sections.Controls)foreach(System.Windows.Forms.Control control in group.Controls){var button=control as System.Windows.Forms.Button;if(button!=null&&(button.Text.EndsWith("Eyelids")||button.Text.EndsWith("Facial Articulation")))button.PerformClick();}
+                DockingInteractionTests.WaitForSections(setup);
                 var layerRows=(System.Collections.IEnumerable)setup.GetType().GetField("rows_",flags).GetValue(setup);
                 foreach(object row in layerRows){
                     var definition=(FacialLayerDefinition)row.GetType().GetField("Definition").GetValue(row);if(definition.Id!=blink.Id)continue;

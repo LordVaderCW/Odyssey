@@ -156,7 +156,7 @@ namespace OdysseyLipSync { namespace Forms {
         for(int i=0;i<metrics->Length;++i){metrics[i]->Minimum=minimums[i];metrics[i]->Maximum=maximums[i];metrics[i]->Value=values[i];SettingRow(controls,7+i,metricNames[i],metrics[i]);geometryFields_[propertyNames[i]]=metrics[i];}
         auto extraNames=gcnew array<String^>{"HeaderInset","HeaderButtonPadding","ToolbarButtonSize","ToolbarIconSize","ToolbarHeight","ToolbarPadding","RibbonButtonHeight","RibbonIconSize","RibbonPadding","TabHeight","TabPaddingX","TabPaddingY","ContentInset","CommandRowHeight","CommandPadding","ButtonHeight","FieldHeight","RowHeight","ScrollBarWidth","SplitterWidth"};
         auto extraLabels=gcnew array<String^>{"Header inset (px)","Header button padding (px)","Toolbar button size (px)","Toolbar icon size (px)","Toolbar height (px)","Toolbar padding (px)","Ribbon button height (px)","Ribbon icon size (px)","Ribbon padding (px)","Tab height (px)","Tab horizontal padding (px)","Tab vertical padding (px)","Content inset (px)","Command row height (px)","Command padding (px)","Button height (px)","Field height (px)","Row height (px)","Scrollbar width (px)","Splitter width (px)"};
-        auto extraMinimums=gcnew array<int>{0,0,16,8,20,0,32,8,0,18,0,0,0,24,0,20,20,16,12,3};
+        auto extraMinimums=gcnew array<int>{0,0,16,8,20,0,32,8,0,18,0,0,0,24,0,20,20,16,10,3};
         auto extraMaximums=gcnew array<int>{24,24,72,64,120,24,100,64,24,72,40,24,24,100,24,72,64,72,40,24};
         int controlRow=12;
         for(int i=0;i<extraNames->Length;++i){
@@ -165,7 +165,13 @@ namespace OdysseyLipSync { namespace Forms {
             else if(i==13)SettingsSection(controls,controlRow++,"Controls and scrolling");
             auto metric=gcnew OdysseyLipSync::UI::OdysseyNumericUpDown();metric->Minimum=extraMinimums[i];metric->Maximum=extraMaximums[i];metric->Value=safe_cast<int>(OdysseyControlPreferences::typeid->GetProperty(extraNames[i])->GetValue(preferences,nullptr));geometryFields_[extraNames[i]]=metric;SettingRow(controls,controlRow++,extraLabels[i],metric);
         }
-        auto controlNote=gcnew Label();controlNote->Text="Live preview. Heights expand to fit the icon and padding. Values scale with display DPI. Use the Window menu to show hidden panels.";
+        SettingsSection(controls,controlRow++,"Section transitions");
+        auto transition=gcnew OdysseyNumericUpDown();transition->Minimum=0;transition->Maximum=5000;transition->Increment=25;
+        transition->Value=preferences->SectionTransitionMs;transition->AccessibleName="Dropdown transition time in milliseconds";
+        geometryFields_["SectionTransitionMs"]=transition;SettingRow(controls,controlRow++,"Dropdown transition (ms)",transition);
+        auto transitionNote=gcnew Label();transitionNote->Text="Speech and facial section dropdowns. 250 ms = 0.25 seconds. Set 0 for instant opening and closing.";
+        transitionNote->Dock=DockStyle::Fill;controls->Controls->Add(transitionNote,0,controlRow++);controls->SetColumnSpan(transitionNote,3);controls->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,56));
+        auto controlNote=gcnew Label();controlNote->Text="Live preview. Heights expand to fit the icon and padding. Pixel dimensions scale with display DPI. Use the Window menu to show hidden panels.";
         controlNote->Dock=DockStyle::Fill;controls->Controls->Add(controlNote,0,controlRow);controls->SetColumnSpan(controlNote,3);controls->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,80));
         pages_["Control Customisations"]=controls;AddPageNode(appearanceGroup,"Control Customisations","Control Customisations");
 

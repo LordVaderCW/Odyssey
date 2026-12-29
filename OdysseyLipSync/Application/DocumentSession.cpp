@@ -106,7 +106,7 @@ namespace OdysseyLipSync { namespace Application {
     }
     void DocumentSession::NewProject()
     {
-        AutoKey=false;
+        AutoKey=false;upperFacePreview_=nullptr;layerPreview_=nullptr;
         Stop(); audio_ = nullptr; waveformPeaks_=nullptr; player_->SetAudio(nullptr); matches_=nullptr; project_ = gcnew DialogueProject(); path_ = ""; SelectedIndex = -1;
         undo_->Clear(); redo_->Clear(); baseline_ = Snapshot(); savedRevision_=revision_; Notify();
     }
@@ -191,6 +191,19 @@ namespace OdysseyLipSync { namespace Application {
     }
     void DocumentSession::AdoptTaggedText() { SetScreenplay(ScreenplayParser::ToTaggedText(project_->Lines)); }
     void DocumentSession::AddLine() { Remember(Snapshot()); project_->Lines->Add(gcnew DialogueLine()); SelectedIndex = project_->Lines->Count - 1; Notify(); }
+    void DocumentSession::EnsureManualAnimation()
+    {
+        if(Animation!=nullptr)return;
+        double duration=Duration;
+        Remember(Snapshot());
+        if(SelectedLine==nullptr){project_->Lines->Add(gcnew DialogueLine());SelectedIndex=project_->Lines->Count-1;}
+        auto animation=gcnew FacialAnimation();
+        animation->DialogueId=SelectedLine->Id;
+        animation->Duration=duration;
+        animation->FramesPerSecond=project_->FramesPerSecond;
+        SelectedLine->Animation=animation;
+        Notify();
+    }
     void DocumentSession::DeleteSelectedLine()
     {
         if (SelectedLine == nullptr) return;

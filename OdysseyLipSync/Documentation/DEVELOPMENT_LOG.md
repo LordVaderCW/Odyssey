@@ -2164,3 +2164,119 @@ Validation/deployment:
 - Inspected Build/Diagnostics/CharacterPanel146/Tests/fixed-character-panel.png: the compact framed Character label/dropdown sits immediately above Project Explorer, with no selector header or docking buttons and no blue-grey shell surround.
 - File/Product/assembly metadata and About/status agree on 1.4.6. Evidence: Build/Diagnostics/CharacterPanel146/Version/result.log. Relaunched the normal interactive app from Build/x86; the current interactive process responds with version 1.4.6.0.
 - Full suite, x64 and high-DPI checks were not run. git diff --check passed. No resize algorithm changes were made in this update.
+
+## 2026-12-29 - LipSync 1.4.7: fixed workspace sections and standalone facial authoring
+
+- Version review: LipSync 1.4.6 -> 1.4.7, one final-component increment for this combined user-requested layout/authoring update. Managed and native Windows metadata uses 1.4.7.0. SDK, IDE and Unreal plugin versions are unchanged.
+- Merge Facial Articulation and interpolation settings under one expander; rename Face to Face Expression; remove Configuration. Reparent the existing vowel, consonant and phoneme sections into Speech Controls, preserving their settings and event bindings.
+- Keep the title-free Character selector above a fixed Project Explorer. Size the explorer to its visible tree rows, capped to leave space for Speech Controls underneath; overflow remains scrollable. Project Explorer and Speech Controls have no detach, close, maximize or collapse commands and cannot move via docking APIs or old saved placements.
+- Default Character Preview and Dialogue System to neighboring tabs; both remain detachable. Layout schema 4 ignores legacy fixed-panel/animation placements and migrates the former split preview/documents arrangement. Preserve subsequent movable-panel customizations.
+- Host all Animation Editor tabs in one reusable modeless top-level form owned by the main window. Open it from Animation > Animation Editor, retain the shared document/history/playback, hide on user close, and dispose with the workspace. Project loading locks its content alongside detached editors while leaving the window movable and closable.
+- Center visible splitter artwork at 100 logical pixels along its long axis, scaling for DPI, while retaining the full native hit area and the restored 1.3.10 drag/layout implementation. Tab hosts use a single plain panel fill, removing the remaining grey-blue exposed header background.
+- Enable facial sliders, enable checkboxes, explicit key insertion and AutoKey in an empty workspace. Posing only changes transient preview state. First key/influence/timing edits create an unsaved manual animation without a script or recording; key and document creation participate in undo. Manual animation plays with the shared transport and saves as the existing JSON document format. New/open documents clear transient poses.
+- Expand the focused workspace suite to cover layout migration, fixed/detachable panels, window close/reopen, plain backgrounds, grip size at 96/144 DPI, independent authoring, empty-project reset, save/reload, native workspace sizing, project-load locking and shared playback. Update earlier fixtures to explicitly select tabbed preview content and address the standalone animation window.
+
+Validation/deployment results are recorded below after final verification.
+
+Validation/deployment:
+- Canonical Build/x86 Release build succeeded. Run-Tests.ps1 -Suite Workspace passed 624 assertions, including empty-workspace posing/keying, AutoKey, silent playback, undo, JSON round-trip, fixed-panel guards, legacy layout migration, editor reuse, project-load locking and layout sizes. Evidence: Build/Diagnostics/Workspace147/Focused/workspace-tests.log; build log: Build/Diagnostics/workspace-147-focused.log.
+- Run-Tests.ps1 -Suite Splitters passed 336 native splitter layout, scrollbar and artwork assertions. The workspace suite additionally verifies centered grip pixels at 96/144 DPI. Evidence: Build/Diagnostics/Workspace147/Splitters/splitter-drag-tests.log.
+- Run-Tests.ps1 -Suite Integration passed interoperability, full layout/editing verification through 4K, standalone-window keyboard playback/text-entry exclusions, and C# 4/.NET 4.0 API compatibility. Evidence: Build/Diagnostics/Workspace147/Integration. Hidden-tab layout fixtures now select the content before asserting its live geometry.
+- Inspected fixed-workspace.png, animation-window.png and facial-articulation.png captures. The left explorer ends just after Exported Assets; Speech Controls sits directly below it; the articulation expander displays generation and interpolation together; editor tabs occupy a native top-level window.
+- An initial broad Automated run stopped at an older fixture that assumed Character Preview was always visible. That fixture now selects the preview tab and passes in the focused Workspace suite. The full Automated/Desktop suites and x64 were not completed for this update; no physical mixed-monitor/drag frame-time claim is made.
+- Version probe confirms File/Product/assembly metadata 1.4.7.0 and About/status 1.4.7, with SDK 1.2.2, IDE 1.0.2 and UE plugin 0.4.3 unchanged. Evidence: Build/Diagnostics/Workspace147/Version/result.log.
+- Relaunched the normal interactive Build/x86/OdysseyLipSync.exe, verified it responds and reports 1.4.7.0. git diff --check passed.
+
+## 2026-12-29 - LipSync 1.4.8: scrolling explorer and compact speech sections
+
+- Version review: LipSync 1.4.7 -> 1.4.8, one final-component increment for the requested panel sizing refinement; native/managed metadata is 1.4.8.0. Other product versions are unchanged.
+- Project Explorer retains a compact viewport sized for its root and seven category rows. Expanding/collapsing assets no longer changes its height; the existing themed scrollbar handles overflowing tree entries. Very short windows still cap the viewport to leave space for speech controls.
+- Speech Controls uses the combined height of its current expanders and body chrome, capped to the remaining left-column height. Opening sections grows the panel; closing them shrinks it back to its headers. Overflow remains scrollable.
+- Both speech and facial-expression expanders fill their flow panel's actual client width, minus only real padding/margins. The client area already excludes the native scrollbar, so remove the duplicate reserved scrollbar gutter and update widths when that client area changes.
+- Extend workspace checks with a 30-recording tree, thumb scrolling, stable explorer height, speech expand/collapse and overflow, and width checks at three column widths. Preserve the 1.3.10 native resizing behavior and existing authoring/window behavior.
+
+Validation/deployment:
+- Canonical x86 Release build succeeded. Run-Tests.ps1 -Suite Workspace passed 756 assertions, including the new scrollbar, stable-height, content-fit and collapse/overflow cases. Evidence: Build/Diagnostics/Workspace148/Focused/workspace-tests.log; build log: Build/Diagnostics/workspace-148-focused.log.
+- Inspected fixed-explorer-scroll.png, expanded-speech-scroll.png and fixed-workspace.png: the explorer scrolls inside its compact frame, expanded speech stays within available space, collapsed speech ends immediately after its headers, and expanders fill the available width in both panels.
+- File/Product/assembly metadata 1.4.8.0 and About/status 1.4.8 agree; SDK/IDE/Unreal versions remain unchanged. Evidence: Build/Diagnostics/Workspace148/Version/result.log. Relaunched the normal canonical x86 app and verified it responds with version 1.4.8.0.
+- git diff --check passed. Full Automated/Desktop, x64 and physical mixed-monitor DPI checks were not rerun for this sizing-only update.
+
+## 2026-12-29 - LipSync 1.4.9: compact collapsed workspace
+
+- Version review: LipSync 1.4.8 -> 1.4.9, one final-component increment for the requested workspace-root sizing behavior; native/managed metadata is 1.4.9.0. Other products are unchanged.
+- Collapsing the workspace root shrinks Project Explorer to its single root row and moves Speech Controls directly beneath it. Expanding the root restores the existing fixed, scrollable viewport. Child expansion/collapse does not resize the explorer.
+- Root-only tree notifications reuse the existing left-column sizing function; native drag/resizing behavior remains unchanged.
+- Add repeated root collapse/expand checks with overflowing child assets to verify compact height, root visibility, scrollbar restoration and adjacent speech positioning.
+Validation/deployment:
+- Canonical x86 Release build succeeded. Run-Tests.ps1 -Suite CharacterPanel passed 221 assertions, including three root collapse/expand cycles with overflowing child assets. Evidence: Build/Diagnostics/Workspace149/Focused/character-panel-tests.log; build log: Build/Diagnostics/workspace-149-focused.log.
+- Inspected collapsed-workspace.png: the explorer ends below the root row and Speech Controls moves directly underneath.
+- File/Product/assembly metadata 1.4.9.0 and About/status 1.4.9 agree. Evidence: Build/Diagnostics/Workspace149/Version/result.log. Relaunched the canonical interactive x86 app and verified it responds with version 1.4.9.0.
+- git diff --check passed. Broader suites, x64 and physical mixed-monitor checks were not rerun for this focused root-collapse update.
+
+## 2026-12-29 - LipSync 1.4.10: fixed facial control width
+
+- Version review: LipSync 1.4.9 -> 1.4.10, one final-component increment for the fixed facial panel and compact articulation layout. Native/managed metadata is 1.4.10.0; unrelated products are unchanged.
+- Facial Expression Control is a fixed right-hand panel with a 380 logical-pixel width. Disable its divider dragging and docking/window actions; preserve its width across window resizing, presets and legacy layout restoration. Old right-side docking placements for movable panels return to the document area.
+- Keep FPS and Speech Lead on one row and remove 48 logical pixels of unused height above interpolation, shifting the remaining articulation controls upward with the group height reduced accordingly.
+- Extend workspace checks for fixed right-side placement, legacy detached/hidden inspector settings, row fit, compact interpolation spacing and scrollbar behavior. Shared detached-editor load checks now use Preview and Dialogue alongside the fixed inspector.
+- Include the follow-up numeric-border fix in this same release: replace the 24-pixel numeric row with the configured field height (minimum 26), so the articulation and direction fields retain their bottom border. The single-row FPS/Speech Lead fields already fit their flow layout.
+
+Validation/deployment:
+- Canonical x86 Release build succeeded. Run-Tests.ps1 -Suite Workspace passed 800 assertions covering fixed placement/width, presets, legacy restoration, independent authoring and background load locks. Evidence: Build/Diagnostics/Workspace1410/Focused/workspace-tests.log.
+- An initial workspace run identified the startup fixture's old expectation that the inspector could be hidden; updated it to verify that legacy hide settings leave the new fixed inspector visible, then reran successfully.
+- After the numeric-row follow-up, Run-Tests.ps1 -Suite CharacterPanel passed 277 assertions, including complete numeric bounds and field height. Evidence: Build/Diagnostics/Workspace1410/NumericRows/character-panel-tests.log. Inspected facial-articulation.png there: FPS/lead remain on one row, interpolation sits immediately below, and every numeric bottom border is visible.
+- File/Product/assembly metadata 1.4.10.0 and About/status 1.4.10 agree. Evidence: Build/Diagnostics/Workspace1410/Version/result.log. Relaunched the canonical interactive x86 app and confirmed it responds with version 1.4.10.0.
+- git diff --check passed. Full Automated/Desktop, x64 and physical mixed-monitor checks were not rerun for this layout update.
+
+## 2026-12-29 - LipSync 1.5.0: persistent scrollbar tracks
+
+- Version review: LipSync 1.4.10 -> 1.5.0, the required middle-component rollover after final component .10. This is one combined UI update; native/managed metadata is 1.5.0.0 and other products remain unchanged.
+- Every shared scroll host reserves horizontal and vertical tracks permanently. Native content remains clipped behind the custom controls; each bar is enabled only when its native model has a reachable overflow range and the content is enabled. Empty models reset to a disabled full-range thumb.
+- Preserve the same content viewport and bar geometry as native overflow appears/disappears, including RTL trees/grids. Skip scrollbar range repaint and host-frame invalidation when state/geometry is unchanged.
+- Account for the permanent horizontal track when sizing the compact project/speech panels and dropdown popup height. Route the New Project destination preview through the same scroll host.
+- Update overflow assertions to check Enabled instead of visibility. Add transitions for rich/plain text, lists, trees, grids and settings panels, including empty content, RTL, large thumb ranges, configured bar widths and idle repaint checks.
+- Final panel verification caught a native/client-width feedback loop in the flow expanders. Facial and speech sections now calculate their width directly from the reserved host viewport instead of transient native client dimensions; both tracks remain inside each panel.
+
+Validation/deployment:
+- Canonical x86 Release build succeeded. Run-Tests.ps1 -Suite Splitters passed 373 native splitter, scrollbar and artwork assertions. Evidence: Build/Diagnostics/Workspace150/Scrollbars/splitter-drag-tests.log. Tests cover enabled/disabled overflow transitions, stable LTR/RTL bounds, native scrolling, and zero extra host/bar invalidations from unchanged synchronization.
+- Run-Tests.ps1 -Suite Workspace passed 817 workspace and standalone authoring assertions, including root collapse, speech expand/collapse, fixed facial width and background loading. Evidence: Build/Diagnostics/Workspace150/Workspace/workspace-tests.log.
+- After the flow-width correction, Run-Tests.ps1 -Suite CharacterPanel passed 291 assertions with added track visibility/bounds checks. Inspected the live screen composite at Build/Diagnostics/Workspace150/Visual/fixed-workspace-live.png: disabled tracks remain visible, enabled facial scrolling works, and FPS/lead plus complete numeric borders remain intact. WM_PRINT captures alone do not reliably clip native child painting, so the live composite was used for this final inspection.
+- File/Product/assembly metadata 1.5.0.0 and About/status 1.5.0 agree. Evidence: Build/Diagnostics/Workspace150/Version/result.log. Relaunched the canonical interactive x86 app and verified it responds with version 1.5.0.0.
+- git diff --check passed. Full Automated/Desktop, x64 and physical mixed-monitor checks were not rerun. No claim is made that content changes require no repaint; the verified reduction concerns stable scrollbar geometry and unchanged synchronization.
+
+## 2026-12-29 - LipSync 1.5.1: vertical-only 10px scrollbars
+
+- Version review: LipSync 1.5.0 -> 1.5.1, one final-component increment for the requested scrollbar refinement; native/managed metadata is 1.5.1.0. Other products are unchanged.
+- Remove horizontal scrollbar tracks and their reserved height from shared scroll hosts. Keep the internal horizontal/native scrolling model for existing caret, keyboard and programmatic navigation. Vertical tracks stay visible and enable only for overflow.
+- Default vertical scrollbar width is 10 logical pixels, scaled consistently with other UI metrics. Preferences schema 4 migrates the old 18px default while preserving other settings and explicit custom widths; the settings editor now accepts 10px.
+- Reclaim horizontal-track height in the compact explorer, speech panel and combo popup. Keep the fixed facial panel and native drag behavior unchanged.
+- Update scrollbar/layout checks for vertical-only visibility, 10px bounds, absence of a bottom gap, persistent disabled tracks and saved-default migration.
+Validation/deployment:
+- Canonical x86 Release build succeeded. Run-Tests.ps1 -Suite Splitters passed 355 assertions covering 10px/default migration, stable vertical geometry, no horizontal track or bottom gap, RTL content, native scroll ranges and idle repaint behavior. Evidence: Build/Diagnostics/Workspace151/Scrollbars/splitter-drag-tests.log.
+- Run-Tests.ps1 -Suite CharacterPanel passed 291 assertions. Inspected Build/Diagnostics/Workspace151/Visual/fixed-workspace-live.png: only slim vertical tracks remain, compact panels reclaim the bottom strip, and the articulation row and complete numeric borders still fit.
+- File/Product/assembly metadata 1.5.1.0 and About/status 1.5.1 agree. Evidence: Build/Diagnostics/Workspace151/Version/result.log. Relaunched the canonical interactive x86 app and confirmed it responds with version 1.5.1.0.
+- git diff --check passed. Broader Automated/Desktop/Workspace suites, x64 and physical mixed-monitor checks were not rerun for this focused geometry change.
+
+## 2026-12-29 - LipSync 1.5.2: sliding speech and facial sections
+- Version review: 1.5.1 -> 1.5.2, final-component increment under the user-directed release numbering rule. Shipped UI behavior changes; SDK, IDE and Unreal versions are unchanged.
+- Adapted the elapsed-time smoothstep easing from the user's DSWTest/Interface/Effects/DSWTransitionFX.cpp gate transition to the Speech Controls and Facial Expression Control expanders. Full expansion/collapse takes 1.3 seconds; repeated clicks reverse from the current height with proportionate duration.
+- One 16ms WinForms timer runs only while transitions are active. Section bodies retain their full size and are clipped by their expanding parent, avoiding continuous child-control resizing. Parent flow layout is batched and speech preferred height updates once per changed frame.
+- Added regression coverage for intermediate heights, stable content size, reversal, duration, concurrent expanders, overflow, compact endpoints and timer disposal. Verification completed below.
+- Verification: canonical x86 Release build succeeded. CharacterPanel passed 340 assertions (including real timer progress, reversal, fixed body sizes, simultaneous transitions and disposal); Workspace passed 844 assertions. Inspected the live workspace capture after processing queued window layout messages; fields and vertical tracks remain aligned. Native file/product metadata, managed assembly and About/status displays all verified as 1.5.2 / 1.5.2.0. Evidence: Build/Diagnostics/Workspace152.
+## 2026-12-29 - LipSync 1.5.3: faster slides and stationary scrollbar tracks
+- Version review: 1.5.2 -> 1.5.3, final-component increment for the requested transition speed and scrollbar layout fix; other product versions remain unchanged.
+- Examined both supplied 60fps recordings, including consecutive frames during expansion. Speech around 2.90-2.95s and facial controls around 2.55-2.60s show transient cropping and scrollbar displacement; settled endpoint screenshots did not cover this failure.
+- Shortened full section transitions from 1.3 seconds to 0.25 seconds, preserving smooth reversal.
+- Anchor custom scrollbar/viewport destination geometry to the host border budget instead of transient native client metrics. Complete native scrollbar compensation after each animated frame's section and speech-host layouts.
+- Added per-animation-frame regression checks for fixed track coordinates and native scrollbar clipping. Verification follows.
+- Root cause: adding vertical and horizontal native-scrollbar compensation together toggled both styles near the overflow boundary. Width is now resolved before height, preventing the feedback cycle. Animated hosts repaint their own children after layout, clearing copied header/field fragments without repainting the preview or whole window.
+- Source-video inspection used Video Understanding at the source 60fps for consecutive transition frames. New live captures are stored in Build/Diagnostics/Workspace153/LiveFrames/slide-frames; tested both directions and simultaneous speech/facial transitions.
+- Verification completed: canonical x86 Release built successfully; 344 CharacterPanel assertions including per-frame checks, 658 splitter/scrollbar/artwork assertions including 303 checks crossing the overflow threshold, and 884 workspace/standalone-authoring assertions passed. Reviewed live transition captures. Native file/product metadata, managed assembly and About/status displays agree on 1.5.3 / 1.5.3.0. Normal interactive app relaunched from Build/x86.
+
+
+## 2026-12-29 - LipSync 1.5.4: configurable section dropdown duration
+- Version review: 1.5.3 -> 1.5.4, final-component increment for a shipped control customisation. Other product versions are unchanged.
+- Added Control Customisations > Section transitions > Dropdown transition (ms), default 250ms, adjustable from 0 to 5000ms in 25ms steps. Zero opens/closes instantly without starting the animation timer. Speech and facial sections read the configured duration on each click; partial reversals retain proportional timing.
+- Uses the existing live-preview, Save and Cancel preference flow. SectionTransitionMs is an additive schema-4 property; old JSON without it receives the constructor's 250ms default while retaining existing customisations. No preference schema migration is required.
+- Added focused coverage for settings visibility/live preview/cancel, saved draft and reload, legacy defaults, invalid values, configurable timer duration and instant expand/collapse. Verification follows.
+- Verification: canonical x86 Release built successfully; 357 CharacterPanel assertions passed, including the new settings/persistence/duration/instant-transition checks and existing per-frame scrollbar checks. Inspected the Control Customisations capture. Native file/product metadata, managed assembly and About/status displays agree on 1.5.4 / 1.5.4.0. Normal interactive app relaunched successfully. Evidence: Build/Diagnostics/Workspace154.

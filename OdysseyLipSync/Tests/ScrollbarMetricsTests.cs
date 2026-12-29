@@ -17,20 +17,16 @@ internal static class ScrollbarMetricsTests
     {
         return (WF.ScrollBar)typeof(WF.DataGridView).GetProperty(vertical?"VerticalScrollBar":"HorizontalScrollBar",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(grid,null);
     }
-    private static void Bounds(UI.OdysseyScrollHost host,int width,string name,bool both)
+    private static void Bounds(UI.OdysseyScrollHost host,int width,string name,bool expectVertical)
     {
         int scaled=UI.OdysseyThemeManager.Scale(host,width);Rectangle view=host.ViewportBounds;
         Check(host.ClientRectangle.Contains(view),name+" viewport stays inside its host");
-        if(both)Check(host.VerticalBar.Visible&&host.HorizontalBar.Visible,name+" exposes both native scroll axes");
+        Check(!host.HorizontalBar.Visible&&host.ClientSize.Height-view.Bottom<=UI.OdysseyThemeManager.Scale(host,4),name+" has no horizontal track or reserved bottom gap");
+        if(expectVertical)Check(host.VerticalBar.Visible&&!host.HorizontalBar.Visible,name+" shows only the vertical scrollbar");
         if(host.VerticalBar.Visible)
         {
             Check(host.VerticalBar.Width==scaled&&host.ClientRectangle.Contains(host.VerticalBar.Bounds),name+" vertical bar honors the configured width without clipping");
             Check(!view.IntersectsWith(host.VerticalBar.Bounds),name+" vertical bar does not cover content");
-        }
-        if(host.HorizontalBar.Visible)
-        {
-            Check(host.HorizontalBar.Height==scaled&&host.ClientRectangle.Contains(host.HorizontalBar.Bounds),name+" horizontal bar honors the configured width without clipping");
-            Check(!view.IntersectsWith(host.HorizontalBar.Bounds),name+" horizontal bar does not cover content");
         }
     }
     private static void LongText(WF.RichTextBox text)
@@ -44,6 +40,7 @@ internal static class ScrollbarMetricsTests
         {
             form.ShowInTaskbar=false;form.StartPosition=WF.FormStartPosition.Manual;form.Location=new Point(-30000,-30000);form.ClientSize=new Size(340,240);
             panel.Dock=WF.DockStyle.Fill;panel.AutoScroll=true;panel.AutoScrollMinSize=new Size(1800,120000);
+            var table=panel as WF.TableLayoutPanel;if(table!=null){table.ColumnCount=1;table.ColumnStyles.Add(new WF.ColumnStyle(WF.SizeType.Absolute,10));}
             var host=(UI.OdysseyScrollHost)UI.OdysseyScrollHost.Wrap(panel);form.Controls.Add(host);
             Check(!panel.IsHandleCreated,"wrapping a settings/expression panel does not eagerly create its native children");
             form.Show();WF.Application.DoEvents();host.SyncFromContent();
@@ -58,6 +55,49 @@ internal static class ScrollbarMetricsTests
                 scroll.Invoke(host.VerticalBar,new object[]{WF.ScrollEventType.EndScroll,y});host.SyncFromContent();
                 Check(panel.AutoScrollPosition.Y==-y,"releasing the thumb retains the requested panel offset");
             }
+            Rectangle stable=host.ViewportBounds;panel.AutoScrollMinSize=Size.Empty;if(table!=null){panel.AutoScroll=false;panel.AutoScroll=true;}host.SyncFromContent();
+            Check(host.VerticalBar.Visible&&!host.HorizontalBar.Visible&&!host.VerticalBar.Enabled&&!host.HorizontalBar.Enabled,"empty settings panel retains a disabled vertical track: "+panel.GetType().Name+" V="+host.VerticalBar.Enabled+" H="+host.HorizontalBar.Enabled+" display="+panel.DisplayRectangle+" client="+panel.ClientSize+" min="+panel.AutoScrollMinSize);
+            Check(host.ViewportBounds==stable&&panel.AutoScrollPosition==Point.Empty,"clearing panel overflow preserves its viewport and resets scrolling");
+        }
+    }
+    private static void AnimatedOverflowThreshold()
+    {
+        using(var form=new WF.Form())
+        {
+            form.ShowInTaskbar=false;form.StartPosition=WF.FormStartPosition.Manual;form.Location=new Point(-30000,-30000);form.ClientSize=new Size(300,240);
+            var panel=new UI.OdysseyFlowLayoutPanel{Dock=WF.DockStyle.Fill,AutoScroll=true,FlowDirection=WF.FlowDirection.TopDown,WrapContents=false,Padding=new WF.Padding(2)};
+            var group=new UI.OdysseyPanel{Width=286,Height=210,Margin=new WF.Padding(0)};panel.Controls.Add(group);
+            var host=(UI.OdysseyScrollHost)UI.OdysseyScrollHost.Wrap(panel);form.Controls.Add(host);form.Show();WF.Application.DoEvents();host.SyncFromContent();
+            Rectangle track=host.VerticalBar.Bounds,view=host.ViewportBounds;
+            // Cross the overflow boundary one pixel at a time in both directions,
+            // including the native horizontal bar's 17px feedback window.
+            for(int step=0;step<=100;step++)
+            {
+                group.Height=210+(step<=50?step:100-step);host.SyncFromContent();
+                Check(host.VerticalBar.Bounds==track&&host.ViewportBounds==view,"overflow threshold keeps the vertical track and viewport fixed at step "+step);
+                Check(panel.ClientSize.Width>=view.Width&&panel.ClientSize.Height>=view.Height,"native bars stay outside the viewport at step "+step);
+                Check(!panel.HorizontalScroll.Visible,"fitted section never introduces native horizontal overflow at step "+step);
+            }
+        }
+    }
+    private static void ListAndTextTransitions()
+    {
+        foreach(WF.Control content in new WF.Control[]{new UI.OdysseyListBox{IntegralHeight=false,HorizontalScrollbar=true,HorizontalExtent=900},new UI.OdysseyListView{View=WF.View.Details},new UI.OdysseyTextBox{Multiline=true,WordWrap=false,ScrollBars=WF.ScrollBars.Both}})
+        using(var form=new WF.Form())
+        {
+            form.ShowInTaskbar=false;form.StartPosition=WF.FormStartPosition.Manual;form.Location=new Point(-30000,-30000);form.ClientSize=new Size(300,220);content.Dock=WF.DockStyle.Fill;
+            var list=content as WF.ListBox;var view=content as WF.ListView;var text=content as WF.TextBox;
+            Action populate=delegate{
+                if(list!=null){list.HorizontalExtent=900;for(int i=0;i<40;i++)list.Items.Add("Item "+i+new string('W',90));}
+                if(view!=null){view.Columns.Add("Items",900);for(int i=0;i<40;i++)view.Items.Add("Item "+i);}
+                if(text!=null){var lines=new string[40];for(int i=0;i<40;i++)lines[i]=new string('W',90);text.Text=String.Join("\r\n",lines);}
+            };
+            populate();var host=(UI.OdysseyScrollHost)UI.OdysseyScrollHost.Wrap(content);form.Controls.Add(host);form.Show();WF.Application.DoEvents();host.SyncFromContent();
+            Rectangle stable=host.ViewportBounds;Check(host.VerticalBar.Enabled&&!host.HorizontalBar.Visible,"list/text overflow enables the vertical track: "+content.GetType().Name);
+            if(list!=null){list.Items.Clear();list.HorizontalExtent=0;}if(view!=null){view.Items.Clear();view.Columns[0].Width=100;}if(text!=null)text.Clear();
+            WF.Application.DoEvents();host.SyncFromContent();
+            Check(host.VerticalBar.Visible&&!host.HorizontalBar.Visible&&!host.VerticalBar.Enabled&&!host.HorizontalBar.Enabled,"empty list/text keeps a disabled vertical bar: "+content.GetType().Name);
+            Check(host.ViewportBounds==stable,"list/text viewport remains stable after overflow ends: "+content.GetType().Name);
         }
     }
     public static int Run(string directory)
@@ -66,6 +106,8 @@ internal static class ScrollbarMetricsTests
         try
         {
             PanelThumbTracking();
+            AnimatedOverflowThreshold();
+            ListAndTextTransitions();
             using(var form=new WF.Form())
             {
                 form.ShowInTaskbar=false;form.StartPosition=WF.FormStartPosition.Manual;form.Location=new Point(-30000,-30000);form.ClientSize=new Size(1000,560);
@@ -78,7 +120,7 @@ internal static class ScrollbarMetricsTests
                 LongText(text);form.Controls.Add(UI.OdysseyScrollHost.Wrap(text));form.Controls.Add(UI.OdysseyScrollHost.Wrap(tree));form.Controls.Add(UI.OdysseyScrollHost.Wrap(grid));
                 var textHost=UI.OdysseyScrollHost.Find(text);var treeHost=UI.OdysseyScrollHost.Find(tree);var gridHost=UI.OdysseyScrollHost.Find(grid);
                 form.Show();WF.Application.DoEvents();
-                foreach(int width in new[]{12,40,12})
+                foreach(int width in new[]{10,40,10})
                 {
                     var preferences=previous.Copy();preferences.ScrollBarWidth=width;UI.OdysseyControlSettings.Apply(preferences);WF.Application.DoEvents();
                     textHost.SyncFromContent();treeHost.SyncFromContent();gridHost.SyncFromContent();
@@ -95,13 +137,30 @@ internal static class ScrollbarMetricsTests
                     Check(gridHost.ViewportBounds==hiddenView&&gridHost.VerticalBar.Bounds==hiddenV&&gridHost.HorizontalBar.Bounds==hiddenH,"showing a grid does not change the scrollbar width budget");
                     Bounds(gridHost,width,"shown RTL grid "+width,true);
 
-                    // Force both disappearance and appearance in one explicit
-                    // synchronization, without relying on later paint events.
+                    // Overflow changes only enabled state, never the viewport.
+                    Rectangle stableView=textHost.ViewportBounds,stableV=textHost.VerticalBar.Bounds,stableH=textHost.HorizontalBar.Bounds;
                     text.Text="short";textHost.SyncFromContent();
-                    Check(!textHost.VerticalBar.Visible&&!textHost.HorizontalBar.Visible,"short text releases both scrollbars");
+                    Check(textHost.VerticalBar.Visible&&!textHost.HorizontalBar.Visible&&!textHost.VerticalBar.Enabled&&!textHost.HorizontalBar.Enabled,"short text keeps only the disabled vertical bar visible");
+                    Check(textHost.ViewportBounds==stableView&&textHost.VerticalBar.Bounds==stableV&&textHost.HorizontalBar.Bounds==stableH,"removing overflow preserves the viewport and scrollbar bounds");
+                    int redraws=0;WF.InvalidateEventHandler invalidated=delegate{redraws++;};
+                    textHost.Invalidated+=invalidated;textHost.VerticalBar.Invalidated+=invalidated;textHost.HorizontalBar.Invalidated+=invalidated;
+                    for(int repeat=0;repeat<3;repeat++)textHost.SyncFromContent();
+                    textHost.Invalidated-=invalidated;textHost.VerticalBar.Invalidated-=invalidated;textHost.HorizontalBar.Invalidated-=invalidated;
+                    Check(redraws==0,"unchanged scrollbar synchronization requests no extra host or bar repaint");
                     LongText(text);textHost.SyncFromContent();Bounds(textHost,width,"new text overflow "+width,true);
+                    Check(textHost.VerticalBar.Enabled&&!textHost.HorizontalBar.Visible&&textHost.ViewportBounds==stableView,"overflow enables the vertical bar without changing the viewport");
+                    text.Enabled=false;textHost.SyncFromContent();Check(!textHost.VerticalBar.Enabled&&!textHost.HorizontalBar.Enabled,"disabled content disables both overflow bars");text.Enabled=true;textHost.SyncFromContent();
                     textHost.Size=new Size(245,170);textHost.SyncFromContent();Bounds(textHost,width,"resized text overflow "+width,true);
                     textHost.Size=new Size(290,240);textHost.SyncFromContent();
+                    Rectangle treeView=treeHost.ViewportBounds,gridView=gridHost.ViewportBounds;
+                    tree.Nodes.Clear();grid.Rows.Clear();foreach(WF.DataGridViewColumn column in grid.Columns)column.Width=20;
+                    treeHost.SyncFromContent();gridHost.SyncFromContent();
+                    foreach(var host in new[]{treeHost,gridHost})Check(host.VerticalBar.Visible&&!host.HorizontalBar.Visible&&!host.VerticalBar.Enabled&&!host.HorizontalBar.Enabled,"empty RTL content retains disabled bars");
+                    Check(treeHost.ViewportBounds==treeView&&gridHost.ViewportBounds==gridView,"RTL tree and grid keep the same viewport without overflow");
+                    for(int row=0;row<50;row++)tree.Nodes.Add("Track "+row+" "+new string('W',90));
+                    foreach(WF.DataGridViewColumn column in grid.Columns)column.Width=100;for(int row=0;row<40;row++)grid.Rows.Add("Row "+row);
+                    treeHost.SyncFromContent();gridHost.SyncFromContent();
+                    Check(treeHost.VerticalBar.Enabled&&!treeHost.HorizontalBar.Visible&&gridHost.VerticalBar.Enabled&&!gridHost.HorizontalBar.Visible,"RTL overflow re-enables scrolling");
                 }
                 Directory.CreateDirectory(directory);
                 using(var image=new Bitmap(form.ClientSize.Width,form.ClientSize.Height)){form.DrawToBitmap(image,form.ClientRectangle);image.Save(Path.Combine(directory,"scrollbar-metrics.png"));}

@@ -27,7 +27,7 @@ namespace OdysseyLipSync { namespace Controls {
         void RefreshTransport(bool busy,String^ operation);
         void UpdateFeedback(Unreal::FaceFeedback^ frame){feedback_->UpdateFeedback(frame,!session_->VisualUpdatesSuspended);face_->SetFeedback(frame);}
         void TogglePanel(String^ id);
-        bool PanelVisible(String^ id){return id=="character"?characterPanel_->Visible:dock_->IsPanelVisible(id);}
+        bool PanelVisible(String^ id){return id=="animation"?animationWindow_!=nullptr&&animationWindow_->Visible:id=="character"?characterPanel_->Visible:dock_->IsPanelVisible(id);}
         property String^ WorkspaceLayout {String^ get(){return dock_->Preset;}}
         void WriteOutput(String^ level,String^ message){outputDocument_->Write(level,message);}
         void SaveLayout();
@@ -70,6 +70,9 @@ namespace OdysseyLipSync { namespace Controls {
     private:
         Application::DocumentSession^ session_;
         UI::OdysseyDockManager^ dock_;
+        Form^ animationWindow_;Panel^ leftColumn_;UI::OdysseyDockPanel^ projectPanel_;UI::OdysseyDockPanel^ speechPanel_;
+        void UpdateLeftPanels(Object^,EventArgs^);
+        void ProjectRootChanged(Object^,TreeViewEventArgs^);
         List<UI::OdysseyDockPanel^>^ projectLoadingPanels_;
         UI::OdysseyTreeView^ assets_;
         Dictionary<String^,int>^ assetKinds_;

@@ -115,6 +115,7 @@ namespace OdysseyLipSync { namespace Application {
         void ExtractDialogue();
         void AdoptTaggedText();
         void AddLine();
+        void EnsureManualAnimation();
         void DeleteSelectedLine();
         void SelectLine(int index);
         void CommitProperties(String^ before);

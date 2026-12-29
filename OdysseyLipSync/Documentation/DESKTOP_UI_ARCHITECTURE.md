@@ -480,3 +480,67 @@ Release numbering follows the user's explicit convention: increment the final co
 Character Preview starts at LOD 3 in topology-only mode, with eyelashes hidden. The default/reset camera is a close, three-quarter head view; Reset changes the camera without changing the authored animation, LOD or visibility toggles. Right mouse drag pans; Ctrl + left drag still orbits and Ctrl + wheel changes FOV. The Lashes toolbar button toggles the eyelash mesh in both surface and topology passes without hiding eyelids or eyeballs.
 
 The local viewport renders at twice its display resolution in each axis and downsamples with a high-quality filter. Native line smoothing is also enabled, and line widths are scaled to keep topology readable. Above a 2048-pixel viewport dimension, native line smoothing remains active without doubling the buffer, keeping within the 4096-pixel rendering limit. Rounded title regions include a one-pixel fringe for antialiased coverage; the rest of the rounded cutout stays outside the window region.
+
+## Fixed workspace and standalone animation editor (1.4.7)
+
+This supersedes the earlier panel arrangement: the title-free Character selector,
+Project Explorer and Speech Controls occupy a fixed left column. The explorer
+fits its visible rows, with a height cap and scrolling when a project grows.
+Speech Controls owns the existing Vowel curve, Consonant curve and Phoneme
+configuration sections. Neither titled left panel can detach or hide.
+
+Character Preview and Dialogue System default to a shared tab group and remain
+dockable. Facial Expression Control combines articulation/interpolation, calls
+its preset-strength group Face Expression, and omits Configuration. Schema 4
+migrates old preview/document placements and ignores removed docking entries.
+
+Animation Editor is a reusable modeless top-level form opened from the ribbon's
+Animation section. It owns the original editor tabs and shares DocumentSession
+with the main window. Closing hides it; workspace disposal releases it. Its
+content obeys project-load locks and its keyboard transport obeys the same
+text-entry exclusions as detached panels.
+
+Empty-workspace sliders publish transient LayerPreview samples. The first
+explicit key or AutoKey commit creates an unsaved manual animation, preserving
+the previewed values, then uses the existing curve-history path. No screenplay,
+production folder or recording is required. Playback works without audio; JSON
+save/reload retains manual keys. Creating the animation and inserting its first
+explicit key are separate undo steps.
+
+Splitter artwork is centered over 100 logical pixels along its long axis. The
+native divider hit area and the 1.3.10 drag/layout path remain unchanged. Exposed
+tab and panel backgrounds use the plain panel color with one opaque fill.
+
+### Panel sizing refinement (1.4.8)
+
+Project Explorer now has a stable compact viewport: tree expansion uses its
+scrollbar instead of increasing the panel height. Speech Controls grows and
+shrinks with its expanders, stopping at the remaining column height and scrolling
+when necessary. Speech and facial expanders use their actual client width;
+scrollbar space is reserved only by the scroll host, without a second gutter.
+
+In 1.4.9, collapsing the workspace root reduces Project Explorer to its single
+root row and moves Speech Controls up. Expanding the root restores the fixed
+eight-row viewport; expanding child assets continues to use scrolling.
+
+In 1.4.10, Facial Expression Control occupies a fixed right-hand column of 380
+logical pixels, scaled for DPI. Its divider cannot be dragged, and legacy saved
+width/float/hide settings cannot displace it. FPS and Speech Lead share one row;
+the compact articulation header brings interpolation and its settings upward.
+
+### Persistent scrollbars (1.5.0)
+
+Shared scroll hosts permanently reserve both scrollbar tracks. Overflow changes
+their enabled state and range, while the viewport dimensions remain stable.
+Native bars remain outside the content clip, including mirrored trees/grids.
+Unchanged ranges and host geometry do not request additional repaint work.
+Facial and speech expanders size against the reserved host viewport width, so
+temporary native scrollbar changes cannot feed back into expander layout.
+Compact left panels and combo popups include the horizontal track in their height.
+
+In 1.5.1, only the vertical track remains visible, with a 10px default width
+(scaled for display DPI). Horizontal tracks reserve no space; their native
+navigation model is retained for caret, keyboard and programmatic movement.
+Compact panels and dropdowns reclaim the former horizontal-track height.
+Control-settings schema 4 migrates the previous 18px default to 10px, retaining
+other saved customizations and explicit non-default scrollbar widths.

@@ -113,3 +113,13 @@ The head-motion, speech-protection and playback-following checkboxes, clear acti
 Play animation uses the selected recording as the base layer. Poses, expression loops and regional loops blend over it using their existing weights, blend mode and speech protection. Head motion weight crossfades a selected head loop over the recording. Follow speech playback time synchronizes the loops to the recording while it is playing, paused or scrubbed; turn it off for independent loop timing. Stop restores desktop speech without clearing the selected overlays.
 
 New recordings retain the selected character's reference pose for native head/neck retargeting. Playback reads the animation's authored reference pose, preventing offsets caused by differences between a MetaHuman mesh and its shared skeleton.
+
+## Standalone facial animation (1.4.7)
+
+A script, recording or production project is no longer required to pose the face.
+Adjust Facial Expression Control sliders to preview a pose immediately. Preview
+adjustments alone do not create a saved edit. Use a row's key button, or enable
+AutoKey and complete an adjustment, to start an unsaved manual animation. Save
+with the normal JSON project commands; the shared transport also plays silent
+animations. Open the modeless Animation Editor from the Animation ribbon section
+to work with the resulting curves. Closing its window preserves the shared edit.

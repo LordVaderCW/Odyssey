@@ -13,6 +13,30 @@ using namespace Odyssey::Classes::Systems::Dialogue::Alignment;
 using namespace Odyssey::Classes::Systems::Dialogue::Serialization;
 using namespace Odyssey::Classes::Systems::Dialogue::Providers;
 namespace OdysseyLipSync { namespace Controls {
+// Modeless editor shares the document and transport with the main workspace.
+ref class AnimationEditorWindow sealed : Form
+{
+public:
+    AnimationEditorWindow()
+    {
+        Text="Animation Editor — OdysseyLipSync";KeyPreview=true;ShowInTaskbar=true;
+        AutoScaleMode=System::Windows::Forms::AutoScaleMode::Dpi;AutoScaleDimensions=SizeF(96,96);
+        ClientSize=Drawing::Size(1280,760);MinimumSize=Drawing::Size(800,500);
+        StartPosition=FormStartPosition::CenterParent;
+    }
+protected:
+    virtual void OnFormClosing(FormClosingEventArgs^ e) override
+    {
+        if(e->CloseReason==CloseReason::UserClosing){e->Cancel=true;Hide();}
+        Form::OnFormClosing(e);
+    }
+    virtual void OnKeyDown(KeyEventArgs^ e) override
+    {auto host=dynamic_cast<IDockPlaybackHost^>(Owner);if(host==nullptr||!host->HandlePlaybackKey(this,e,false))Form::OnKeyDown(e);}
+    virtual void OnKeyUp(KeyEventArgs^ e) override
+    {auto host=dynamic_cast<IDockPlaybackHost^>(Owner);if(host==nullptr||!host->HandlePlaybackKey(this,e,true))Form::OnKeyUp(e);}
+    virtual void OnDeactivate(EventArgs^ e) override
+    {auto host=dynamic_cast<IDockPlaybackHost^>(Owner);if(host!=nullptr)host->ResetPlaybackKey();Form::OnDeactivate(e);}
+};
     ref class ScreenplayRow sealed {public: property String^ Character;property String^ Text;property Nullable<double> Start;property Nullable<double> End;property String^ NeedsReview;property String^ DialogueId;};
     ref class DirectionRow sealed {public: property String^ Character;property String^ Directions;property String^ Text;property double Start;property double End;property String^ DialogueId;property int CueIndex;property String^ OriginalDirections;};
     namespace {
@@ -128,7 +152,7 @@ namespace OdysseyLipSync { namespace Controls {
         worker_=gcnew BackgroundWorker(); worker_->WorkerReportsProgress=true; worker_->DoWork+=gcnew DoWorkEventHandler(this,&ProductionWorkflowControl::Work); worker_->ProgressChanged+=gcnew ProgressChangedEventHandler(this,&ProductionWorkflowControl::Progress); worker_->RunWorkerCompleted+=gcnew RunWorkerCompletedEventHandler(this,&ProductionWorkflowControl::Completed);
         session_->PositionChanged+=gcnew EventHandler(this,&ProductionWorkflowControl::PositionChanged);legacyLayout_=layout;BuildProfessionalShell();session_->Changed+=gcnew EventHandler(this,&ProductionWorkflowControl::SessionChanged); RefreshQueue();
     }
-    ProductionWorkflowControl::~ProductionWorkflowControl() {closing_=true;generationPending_=nullptr;session_->GenerationSettingsChanged-=gcnew EventHandler(this,&ProductionWorkflowControl::SessionGenerationChanged);if(!generationWorker_->IsBusy)delete generationWorker_;if(!catalogWorker_->IsBusy)delete catalogWorker_;if(!pipelineWorker_->IsBusy)delete pipelineWorker_;session_->Changed-=gcnew EventHandler(this,&ProductionWorkflowControl::SessionChanged);delete tips_; delete output_; delete legacyLayout_; session_->PositionChanged-=gcnew EventHandler(this,&ProductionWorkflowControl::PositionChanged); if(cancellation_!=nullptr)cancellation_->Cancel();if(!worker_->IsBusy){delete worker_;delete cancellation_;}catalogPending_=nullptr;pipelinePending_=nullptr;completedModel_=nullptr;previewDocument_=nullptr;followedAudio_=nullptr; }
+    ProductionWorkflowControl::~ProductionWorkflowControl() {closing_=true;delete animationWindow_;animationWindow_=nullptr;generationPending_=nullptr;session_->GenerationSettingsChanged-=gcnew EventHandler(this,&ProductionWorkflowControl::SessionGenerationChanged);if(!generationWorker_->IsBusy)delete generationWorker_;if(!catalogWorker_->IsBusy)delete catalogWorker_;if(!pipelineWorker_->IsBusy)delete pipelineWorker_;session_->Changed-=gcnew EventHandler(this,&ProductionWorkflowControl::SessionChanged);delete tips_; delete output_; delete legacyLayout_; session_->PositionChanged-=gcnew EventHandler(this,&ProductionWorkflowControl::PositionChanged); if(cancellation_!=nullptr)cancellation_->Cancel();if(!worker_->IsBusy){delete worker_;delete cancellation_;}catalogPending_=nullptr;pipelinePending_=nullptr;completedModel_=nullptr;previewDocument_=nullptr;followedAudio_=nullptr; }
     bool ProductionWorkflowControl::IsBusy::get() { return worker_->IsBusy||generationWorker_->IsBusy||generationPending_!=nullptr||(facialSetup_!=nullptr&&facialSetup_->IsBusy); }
     String^ ProductionWorkflowControl::WorkspaceName::get() { return production_==nullptr?"":Path::GetFileName(production_->DirectoryPath->TrimEnd(Path::DirectorySeparatorChar,Path::AltDirectorySeparatorChar)); }
     void ProductionWorkflowControl::NewWorkspace()
@@ -139,7 +163,7 @@ namespace OdysseyLipSync { namespace Controls {
     void ProductionWorkflowControl::SetProjectLoading(bool loading)
     {
         if(projectLoading_==loading)return;
-        projectLoading_=loading;dock_->Enabled=!loading;
+        projectLoading_=loading;dock_->Enabled=!loading;if(animationModes_!=nullptr)animationModes_->Enabled=!loading;
         if(loading)
         {
             projectLoadingPanels_=gcnew List<OdysseyDockPanel^>();
@@ -215,7 +239,7 @@ namespace OdysseyLipSync { namespace Controls {
             {
                 if(production_!=nullptr && Selected()!=nullptr && audioClipId_==Selected()->Id && session_->Animation!=nullptr && !production_->AnimationCurrent(Selected()))
                     throw gcnew InvalidOperationException("Create animation again for the selected character before playing its curves.");
-                if(session_->Audio!=nullptr) session_->Play(); return;
+                if(session_->Audio!=nullptr||session_->Animation!=nullptr) session_->Play(); return;
             }
             if(command=="pause") { session_->Pause(); return; }
             if(command=="stop") { session_->Stop(); return; }
@@ -526,7 +550,7 @@ namespace OdysseyLipSync { namespace Controls {
     void ProductionWorkflowControl::PositionChanged(Object^,EventArgs^)
     {
         if(generateButton_!=nullptr)generateButton_->Enabled=CanCommand("generate");
-        time_->Text=session_->Audio==nullptr?"No recording loaded":String::Format("{0}   {1:F2} / {2:F2} s",session_->IsPlaying?"Playing":session_->Position==0?"Ready":"Paused",session_->Position,session_->Duration);
+        time_->Text=session_->Audio==nullptr&&session_->Animation==nullptr?"No recording loaded":String::Format("{0}   {1:F2} / {2:F2} s",session_->IsPlaying?"Playing":session_->Position==0?"Ready":"Paused",session_->Position,session_->Duration);
         if(matches_->IsCurrentCellInEditMode||directions_->IsCurrentCellInEditMode)return;
         if(refreshing_ || followDialogue_==nullptr || !followDialogue_->Checked) return;
         int index=-1;
@@ -571,7 +595,7 @@ namespace OdysseyLipSync { namespace Controls {
         if(production_->Manifest->Clips->Count!=1) throw gcnew InvalidOperationException(state_->Text);
         Start("generate",nullptr); WaitForProcessing();
         if(!File::Exists(production_->ClipPath(production_->Manifest->Clips[0],"curves.csv"))) throw gcnew InvalidOperationException(state_->Text);
-        if(session_->Animation==nullptr || session_->Audio==nullptr || session_->FilePath!=production_->ClipPath(production_->Manifest->Clips[0],"recording.json") || dock_->Documents->Panel2Collapsed)
+        if(session_->Animation==nullptr || session_->Audio==nullptr || session_->FilePath!=production_->ClipPath(production_->Manifest->Clips[0],"recording.json"))
             throw gcnew InvalidOperationException("Create animation did not load the new recording into the lower animation workspace: "+state_->Text);
         for each(Control^ button in actions_->Controls) if(safe_cast<String^>(button->Tag)=="script" && !button->Enabled)
             throw gcnew InvalidOperationException("Add script became disabled after animation generation.");
@@ -579,13 +603,15 @@ namespace OdysseyLipSync { namespace Controls {
         try { DrawToBitmap(generated,Rectangle(0,0,Width,Height)); generated->Save(Path::Combine(directory,"generated-animation.png")); } finally { delete generated; }
         PreviewSelected(); WaitForProcessing();
         if(session_->Animation==nullptr || session_->Audio==nullptr) throw gcnew InvalidOperationException(state_->Text);
-        Verify(directory); File::WriteAllText(Path::Combine(directory,"ui-pipeline.txt"),"PASS: script import, audio addition, matching, alignment, curve export and preview used the asynchronous UI processing path; Create animation loaded audio and curves immediately, revealed the lower animation workspace, and kept Add script enabled.");
+        Verify(directory); File::WriteAllText(Path::Combine(directory,"ui-pipeline.txt"),"PASS: script import, audio addition, matching, alignment, curve export and preview used the asynchronous UI processing path; Create animation loaded audio and curves immediately, opened the separate animation window, and kept Add script enabled.");
     }
     void ProductionWorkflowControl::Verify(String^ directory)
     {
-        if(Width<900 || Height<400 || matches_->Width<260) throw gcnew InvalidOperationException("Production layout is clipped.");
+        ShowScreenplay();PerformLayout();tabs_->PerformLayout();
+
         int originalTab=tabs_->SelectedIndex;
-        tabs_->SelectedIndex=1;PerformLayout();
+        tabs_->SelectedIndex=1;PerformLayout();tabs_->PerformLayout();
+        if(Width<900 || Height<400 || matches_->Width<260) throw gcnew InvalidOperationException(String::Format("Production layout is clipped: workspace {0} x {1}, matched grid width {2}.",Width,Height,matches_->Width));
         auto matchedPage=tabs_->TabPages[1];
         int contentInset=OdysseyThemeManager::Scale(tabs_,OdysseyControlSettings::Current->ContentInset);
         Control^ matchedHost=matches_;
@@ -602,9 +628,9 @@ namespace OdysseyLipSync { namespace Controls {
         auto matchedImage=gcnew Bitmap(Width,Height);try{DrawToBitmap(matchedImage,Rectangle(0,0,Width,Height));matchedImage->Save(Path::Combine(directory,"matched-lines-padding.png"));}finally{delete matchedImage;}
 
         ShowAnimation();
-        if(!dock_->Panels["animation"]->Contains(animationModes_)||dock_->Panels["animation"]->Region!="Animation"||dock_->Documents->Panel2Collapsed)throw gcnew InvalidOperationException("Animation must remain in its titled lower workspace panel.");
+        if(!animationWindow_->Contains(animationModes_)||!animationWindow_->Visible||!dock_->Documents->Panel2Collapsed)throw gcnew InvalidOperationException("Animation must remain in its separate modeless editor window.");
         ShowOutput();
-        if(dialogueSplit_->Panel2Collapsed||!dock_->Panels["animation"]->Contains(animationModes_))throw gcnew InvalidOperationException("Output must not move the animation editor.");
+        if(dialogueSplit_->Panel2Collapsed||!animationWindow_->Contains(animationModes_))throw gcnew InvalidOperationException("Output must not move the animation editor.");
         if(dock_->Panels->ContainsKey("pipeline")||dock_->Panels->ContainsKey("output")||dock_->Panels->ContainsKey("character"))throw gcnew InvalidOperationException("Unexpected workspace panels.");
         tabs_->SelectedIndex=0;
         if(!dock_->DockingEnabled)throw gcnew InvalidOperationException("Workspace panels must support docking.");
@@ -645,7 +671,7 @@ namespace OdysseyLipSync { namespace Controls {
     }
 
     void ProductionWorkflowControl::ExecuteCommand(String^ command){auto button=gcnew OdysseyLipSync::UI::OdysseyButton();button->Tag=command;try{Command(button,EventArgs::Empty);}finally{delete button;}}
-    bool ProductionWorkflowControl::CanCommand(String^ command){if(command=="advanced")return false;if(IsBusy||projectLoading_)return command=="cancel";if(command=="new"||command=="open"||command=="script")return true;if(command=="audio"||command=="timing")return production_!=nullptr;if(command=="play"||command=="pause"||command=="stop")return session_->Audio!=nullptr;if(command=="listen"||command=="load"||command=="lip"||command=="remove")return production_!=nullptr&&Selected()!=nullptr;return production_!=nullptr&&Selected()!=nullptr&&character_->SelectedIndex>0;}
+    bool ProductionWorkflowControl::CanCommand(String^ command){if(command=="advanced")return false;if(IsBusy||projectLoading_)return command=="cancel";if(command=="new"||command=="open"||command=="script")return true;if(command=="audio"||command=="timing")return production_!=nullptr;if(command=="play"||command=="pause"||command=="stop")return session_->Audio!=nullptr||session_->Animation!=nullptr;if(command=="listen"||command=="load"||command=="lip"||command=="remove")return production_!=nullptr&&Selected()!=nullptr;return production_!=nullptr&&Selected()!=nullptr&&character_->SelectedIndex>0;}
     void ProductionWorkflowControl::BuildProfessionalShell(){
         Controls->Remove(legacyLayout_);auto root=gcnew OdysseyLipSync::UI::OdysseyTableLayoutPanel();root->Dock=DockStyle::Fill;root->ColumnCount=1;root->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Percent,100));root->RowCount=2;root->RowStyles->Add(gcnew RowStyle(SizeType::Percent,100));root->Padding=System::Windows::Forms::Padding(6,6,6,0);root->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,72));Controls->Add(root);
         auto documents=gcnew OdysseyLipSync::UI::OdysseyPanel();documents->Dock=DockStyle::Fill;documents->Tag="panel-shell";for each(TabPage^ page in tabs_->TabPages)page->Padding=System::Windows::Forms::Padding(4,6,4,4);tabs_->TabPages[0]->Controls->Clear();tabs_->TabPages[0]->Controls->Add(OdysseyLipSync::UI::OdysseyScrollHost::Wrap(script_));
@@ -653,8 +679,8 @@ namespace OdysseyLipSync { namespace Controls {
         tabs_->SelectedIndexChanged+=gcnew EventHandler(this,&ProductionWorkflowControl::DocumentTabChanged);
         outputDocument_=gcnew OdysseyOutputView();outputView_=outputDocument_;output_->TextChanged+=gcnew EventHandler(this,&ProductionWorkflowControl::OutputChanged);
         auto animationHost=gcnew OdysseyPanel();animationHost->Dock=DockStyle::Fill;
-        dock_=gcnew OdysseyDockManager(documents,animationHost);root->Controls->Add(dock_,0,0);
-        dock_->AddPanel("animation","Animation Editor",animationModes_,"Animation");
+        dock_=gcnew OdysseyDockManager(documents,animationHost);dock_->StandaloneAnimation=true;root->Controls->Add(dock_,0,0);leftColumn_=gcnew OdysseyPanel();dock_->SetFixedLeftContent(leftColumn_);
+        animationWindow_=gcnew AnimationEditorWindow();animationWindow_->Controls->Add(animationModes_);OdysseyThemeManager::Apply(animationWindow_);
         dialogueSplit_=gcnew OdysseyLipSync::UI::OdysseySplitContainer();dialogueSplit_->Dock=DockStyle::Fill;dialogueSplit_->Orientation=Orientation::Horizontal;
         dialogueSplit_->Size=Drawing::Size(650,400);dialogueSplit_->SplitterDistance=235;dialogueSplit_->SplitterWidth=OdysseyThemeManager::Scale(dialogueSplit_,4);
         dialogueSplit_->FixedPanel=FixedPanel::Panel2;dialogueSplit_->Panel1MinSize=0;dialogueSplit_->Panel2MinSize=0;
@@ -665,9 +691,9 @@ namespace OdysseyLipSync { namespace Controls {
         outputToggle_=gcnew OdysseyButton();outputToggle_->Text="Output";outputToggle_->AccessibleName="Toggle Output log";outputToggle_->Dock=DockStyle::Bottom;outputToggle_->Height=24;outputToggle_->Click+=gcnew EventHandler(this,&ProductionWorkflowControl::ToggleOutputClick);dialogueBody->Controls->Add(outputToggle_);
         dock_->AddPanel("dialogue","Dialogue System",dialogueBody,"Documents");
 
-        auto project=gcnew OdysseyLipSync::UI::OdysseyPanel();project->Dock=DockStyle::Fill;assets_=gcnew OdysseySidebarTreeView();assets_->AfterSelect+=gcnew TreeViewEventHandler(this,&ProductionWorkflowControl::AssetSelected);assets_->NodeMouseClick+=gcnew TreeNodeMouseClickEventHandler(this,&ProductionWorkflowControl::AssetClicked);assets_->NodeMouseDoubleClick+=gcnew TreeNodeMouseClickEventHandler(this,&ProductionWorkflowControl::AssetActivated);assets_->AllowDrop=true;assets_->DragEnter+=gcnew DragEventHandler(this,&ProductionWorkflowControl::DragAsset);assets_->DragDrop+=gcnew DragEventHandler(this,&ProductionWorkflowControl::DropAsset);auto assetMenu=gcnew OdysseyLipSync::UI::OdysseyContextMenu();assetMenu->Renderer=gcnew OdysseyFlatRenderer();for each(String^ command in gcnew array<String^>{"Open asset","Reload recording","Add script","Add audio","Remove recording","Expand all","Collapse all"}){auto item=gcnew OdysseyLipSync::UI::OdysseyMenuItem(command);item->Click+=gcnew EventHandler(this,&ProductionWorkflowControl::AssetMenu);assetMenu->Items->Add(item);}assetMenu->Opening+=gcnew CancelEventHandler(this,&ProductionWorkflowControl::AssetMenuOpening);assets_->ContextMenuStrip=assetMenu;project->Controls->Add(OdysseyLipSync::UI::OdysseyScrollHost::Wrap(assets_));queue_->Visible=false;dock_->AddPanel("project","Project Explorer",project,"Left");pipelineWorker_=gcnew BackgroundWorker();pipelineWorker_->DoWork+=gcnew DoWorkEventHandler(this,&ProductionWorkflowControl::ReadPipeline);pipelineWorker_->RunWorkerCompleted+=gcnew RunWorkerCompletedEventHandler(this,&ProductionWorkflowControl::PipelineReady);
-        auto viewport=gcnew OdysseyLipSync::UI::OdysseyPanel();viewport->Dock=DockStyle::Fill;viewport->Controls->Add(face_);auto viewportBar=gcnew OdysseyToolBar();viewportBar_=viewportBar;viewportBar->Tag="preview-toolbar";viewportBar->AutoSize=false;viewportBar->Height=OdysseyThemeManager::Scale(viewportBar,40);viewportBar->Padding=System::Windows::Forms::Padding(OdysseyThemeManager::Scale(viewportBar,4));viewportBar->ImageScalingSize=Drawing::Size(24,24);face_->DetailLevelsChanged+=gcnew EventHandler(this,&ProductionWorkflowControl::ViewportLevelsChanged);viewportBar->Dock=DockStyle::Top;viewportBar->ShowItemToolTips=false;viewportBar->CanOverflow=true;viewportBar->LayoutStyle=ToolStripLayoutStyle::HorizontalStackWithOverflow;for each(String^ name in gcnew array<String^>{"Mesh","Lashes","Points","Topology","Overlays","Reset"}){auto b=gcnew OdysseyLipSync::UI::OdysseyToolbarButton(name);b->Tag=name;b->DisplayStyle=ToolStripItemDisplayStyle::Image;b->AccessibleName=name=="Mesh"?"Show mesh surface":name=="Lashes"?"Show eyelashes":name;b->Image=OdysseyIconRegistry::GetViewport(name,24);b->AutoSize=false;b->Margin=System::Windows::Forms::Padding(0);b->Size=Drawing::Size(OdysseyThemeManager::Scale(viewportBar,32),OdysseyThemeManager::Scale(viewportBar,32));b->Checked=name=="Topology"||name=="Overlays";b->ToolTipText=name=="Reset"?"Reset camera. Right drag: pan. Ctrl + left drag: orbit. Ctrl + wheel: FOV.":name;b->Click+=gcnew EventHandler(this,&ProductionWorkflowControl::ViewportCommand);viewportBar->Items->Add(b);}viewportBar->Items->Add(gcnew OdysseyLipSync::UI::OdysseyMenuSeparator());viewportBar->Items->Add(gcnew ToolStripLabel("LOD"));for(int level=1;level<=4;++level){auto b=gcnew OdysseyLipSync::UI::OdysseyToolbarButton(level.ToString());b->Tag="LOD"+level.ToString();b->AccessibleName="Detail level "+level.ToString()+(level==1?" (highest detail)":"");b->AutoSize=false;b->Margin=System::Windows::Forms::Padding(0);b->Size=Drawing::Size(OdysseyThemeManager::Scale(viewportBar,32),OdysseyThemeManager::Scale(viewportBar,32));b->Checked=level==face_->DetailLevel;b->Click+=gcnew EventHandler(this,&ProductionWorkflowControl::ViewportCommand);viewportBar->Items->Add(b);}viewport->Controls->Add(viewportBar);dock_->AddPanel("preview","Character Preview",viewport,"Right");
-        auto properties=gcnew OdysseyLipSync::UI::OdysseyPanel();properties->Dock=DockStyle::Fill;properties->Padding=System::Windows::Forms::Padding(2);facialSetup_=gcnew FacialSetupControl(session_);facialSetup_->StatusChanged+=gcnew System::Action<String^>(this,&ProductionWorkflowControl::SetPreviewStatus);facialSetup_->GenerationChanged+=gcnew EventHandler(this,&ProductionWorkflowControl::GenerationEdited);facialSetup_->Command+=gcnew System::Action<String^>(this,&ProductionWorkflowControl::ForwardSetupCommand);properties->Controls->Add(facialSetup_);dock_->AddPanel("inspector","Facial Expression Control",properties,"LowerRight");characterPanel_->Padding=System::Windows::Forms::Padding(6);safe_cast<OdysseyPanel^>(characterPanel_)->ShowFrame=true;characterPanel_->AutoSize=true;safe_cast<Panel^>(characterPanel_)->AutoSizeMode=System::Windows::Forms::AutoSizeMode::GrowAndShrink;dock_->SetFixedLeftHeader(characterPanel_);
+        auto project=gcnew OdysseyLipSync::UI::OdysseyPanel();project->Dock=DockStyle::Fill;assets_=gcnew OdysseySidebarTreeView();assets_->AfterExpand+=gcnew TreeViewEventHandler(this,&ProductionWorkflowControl::ProjectRootChanged);assets_->AfterCollapse+=gcnew TreeViewEventHandler(this,&ProductionWorkflowControl::ProjectRootChanged);assets_->AfterSelect+=gcnew TreeViewEventHandler(this,&ProductionWorkflowControl::AssetSelected);assets_->NodeMouseClick+=gcnew TreeNodeMouseClickEventHandler(this,&ProductionWorkflowControl::AssetClicked);assets_->NodeMouseDoubleClick+=gcnew TreeNodeMouseClickEventHandler(this,&ProductionWorkflowControl::AssetActivated);assets_->AllowDrop=true;assets_->DragEnter+=gcnew DragEventHandler(this,&ProductionWorkflowControl::DragAsset);assets_->DragDrop+=gcnew DragEventHandler(this,&ProductionWorkflowControl::DropAsset);auto assetMenu=gcnew OdysseyLipSync::UI::OdysseyContextMenu();assetMenu->Renderer=gcnew OdysseyFlatRenderer();for each(String^ command in gcnew array<String^>{"Open asset","Reload recording","Add script","Add audio","Remove recording","Expand all","Collapse all"}){auto item=gcnew OdysseyLipSync::UI::OdysseyMenuItem(command);item->Click+=gcnew EventHandler(this,&ProductionWorkflowControl::AssetMenu);assetMenu->Items->Add(item);}assetMenu->Opening+=gcnew CancelEventHandler(this,&ProductionWorkflowControl::AssetMenuOpening);assets_->ContextMenuStrip=assetMenu;project->Controls->Add(OdysseyLipSync::UI::OdysseyScrollHost::Wrap(assets_));queue_->Visible=false;projectPanel_=dock_->AddFixedPanel("project","Project Explorer",project);projectPanel_->Dock=DockStyle::Top;leftColumn_->Controls->Add(projectPanel_);leftColumn_->SizeChanged+=gcnew EventHandler(this,&ProductionWorkflowControl::UpdateLeftPanels);pipelineWorker_=gcnew BackgroundWorker();pipelineWorker_->DoWork+=gcnew DoWorkEventHandler(this,&ProductionWorkflowControl::ReadPipeline);pipelineWorker_->RunWorkerCompleted+=gcnew RunWorkerCompletedEventHandler(this,&ProductionWorkflowControl::PipelineReady);
+        auto viewport=gcnew OdysseyLipSync::UI::OdysseyPanel();viewport->Dock=DockStyle::Fill;viewport->Controls->Add(face_);auto viewportBar=gcnew OdysseyToolBar();viewportBar_=viewportBar;viewportBar->Tag="preview-toolbar";viewportBar->AutoSize=false;viewportBar->Height=OdysseyThemeManager::Scale(viewportBar,40);viewportBar->Padding=System::Windows::Forms::Padding(OdysseyThemeManager::Scale(viewportBar,4));viewportBar->ImageScalingSize=Drawing::Size(24,24);face_->DetailLevelsChanged+=gcnew EventHandler(this,&ProductionWorkflowControl::ViewportLevelsChanged);viewportBar->Dock=DockStyle::Top;viewportBar->ShowItemToolTips=false;viewportBar->CanOverflow=true;viewportBar->LayoutStyle=ToolStripLayoutStyle::HorizontalStackWithOverflow;for each(String^ name in gcnew array<String^>{"Mesh","Lashes","Points","Topology","Overlays","Reset"}){auto b=gcnew OdysseyLipSync::UI::OdysseyToolbarButton(name);b->Tag=name;b->DisplayStyle=ToolStripItemDisplayStyle::Image;b->AccessibleName=name=="Mesh"?"Show mesh surface":name=="Lashes"?"Show eyelashes":name;b->Image=OdysseyIconRegistry::GetViewport(name,24);b->AutoSize=false;b->Margin=System::Windows::Forms::Padding(0);b->Size=Drawing::Size(OdysseyThemeManager::Scale(viewportBar,32),OdysseyThemeManager::Scale(viewportBar,32));b->Checked=name=="Topology"||name=="Overlays";b->ToolTipText=name=="Reset"?"Reset camera. Right drag: pan. Ctrl + left drag: orbit. Ctrl + wheel: FOV.":name;b->Click+=gcnew EventHandler(this,&ProductionWorkflowControl::ViewportCommand);viewportBar->Items->Add(b);}viewportBar->Items->Add(gcnew OdysseyLipSync::UI::OdysseyMenuSeparator());viewportBar->Items->Add(gcnew ToolStripLabel("LOD"));for(int level=1;level<=4;++level){auto b=gcnew OdysseyLipSync::UI::OdysseyToolbarButton(level.ToString());b->Tag="LOD"+level.ToString();b->AccessibleName="Detail level "+level.ToString()+(level==1?" (highest detail)":"");b->AutoSize=false;b->Margin=System::Windows::Forms::Padding(0);b->Size=Drawing::Size(OdysseyThemeManager::Scale(viewportBar,32),OdysseyThemeManager::Scale(viewportBar,32));b->Checked=level==face_->DetailLevel;b->Click+=gcnew EventHandler(this,&ProductionWorkflowControl::ViewportCommand);viewportBar->Items->Add(b);}viewport->Controls->Add(viewportBar);dock_->AddPanel("preview","Character Preview",viewport,"Documents");
+        auto properties=gcnew OdysseyLipSync::UI::OdysseyPanel();properties->Dock=DockStyle::Fill;properties->Padding=System::Windows::Forms::Padding(2);facialSetup_=gcnew FacialSetupControl(session_);facialSetup_->StatusChanged+=gcnew System::Action<String^>(this,&ProductionWorkflowControl::SetPreviewStatus);facialSetup_->GenerationChanged+=gcnew EventHandler(this,&ProductionWorkflowControl::GenerationEdited);facialSetup_->Command+=gcnew System::Action<String^>(this,&ProductionWorkflowControl::ForwardSetupCommand);properties->Controls->Add(facialSetup_);dock_->SetFixedRightContent(dock_->AddFixedPanel("inspector","Facial Expression Control",properties),380);characterPanel_->Padding=System::Windows::Forms::Padding(6);safe_cast<OdysseyPanel^>(characterPanel_)->ShowFrame=true;characterPanel_->AutoSize=true;safe_cast<Panel^>(characterPanel_)->AutoSizeMode=System::Windows::Forms::AutoSizeMode::GrowAndShrink;characterPanel_->Dock=DockStyle::Top;leftColumn_->Controls->Add(characterPanel_);speechPanel_=dock_->AddFixedPanel("speech","Speech Controls",facialSetup_->DetachSpeechControls());speechPanel_->Dock=DockStyle::Top;leftColumn_->Controls->Add(speechPanel_);projectPanel_->BringToFront();speechPanel_->BringToFront();facialSetup_->SpeechLayoutChanged+=gcnew EventHandler(this,&ProductionWorkflowControl::UpdateLeftPanels);UpdateLeftPanels(nullptr,EventArgs::Empty);
         auto timeline=gcnew OdysseyLipSync::UI::OdysseyTableLayoutPanel();timeline->Dock=DockStyle::Fill;timeline->Padding=System::Windows::Forms::Padding(2);timeline->ColumnCount=2;timeline->RowCount=1;timeline->ColumnStyles->Add(gcnew ColumnStyle(SizeType::AutoSize));timeline->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Percent,100));waveform_->Compact=true;waveform_->MinimumSize=Drawing::Size(80,32);waveform_->Dock=DockStyle::Fill;timeline->Controls->Add(waveform_,1,0);tips_=gcnew OdysseyLipSync::UI::OdysseyToolTip();auto transport=gcnew OdysseyLipSync::UI::OdysseyFlowLayoutPanel();transport->Dock=DockStyle::Fill;transport->WrapContents=false;transport->AutoSize=true;transport->AutoSizeMode=System::Windows::Forms::AutoSizeMode::GrowAndShrink;transport->Padding=System::Windows::Forms::Padding(0,10,0,0);
         for each(String^ name in gcnew array<String^>{"listen","start","previousDialogue","play","pause","stop","nextDialogue","loop","subtitles","zoomOut","zoomIn","fit","follow","cancel"}){auto b=gcnew OdysseyButton();b->Width=28;b->Height=28;b->Primary=name=="play";b->Margin=System::Windows::Forms::Padding(0,0,4,0);b->MediaPlaybackButton=true;b->PreserveImageColors=name!="follow";b->Image=OdysseyIconRegistry::GetMedia(name,20);b->Tag=name;b->AccessibleName=name;tips_->SetToolTip(b,name=="previousDialogue"?"Previous dialogue":name=="nextDialogue"?"Next dialogue":name=="start"?"Return to beginning":name=="listen"?"Load selected recording":name=="subtitles"?"Subtitles (linked with OdysseyDNA)":name=="loop"?"Loop playback":name=="follow"?"Follow dialogue":name=="cancel"?"Cancel (operation)":name=="zoomIn"?"Zoom in":name=="zoomOut"?"Zoom out":name=="fit"?"Fit timeline":name);if(name=="loop")loopButton_=b;if(name=="subtitles")subtitleButton_=b;if(name=="follow")followButton_=b;if(name=="cancel")cancelButton_=b;b->Click+=gcnew EventHandler(this,&ProductionWorkflowControl::ViewportCommand);transport->Controls->Add(b);}
         for each(String^ name in gcnew array<String^>{"autoKey","directions"}){auto b=gcnew OdysseyButton();b->Text=name=="autoKey"?"AutoKey":"Directions: On";b->Width=name=="autoKey"?72:112;b->Height=28;b->FlatStyle=FlatStyle::Flat;b->FlatAppearance->BorderSize=1;b->UseVisualStyleBackColor=false;b->Margin=System::Windows::Forms::Padding(0,0,4,0);b->Tag=name;b->AccessibleName=name=="autoKey"?"AutoKey":"Use detected directions";b->Click+=gcnew EventHandler(this,&ProductionWorkflowControl::ViewportCommand);tips_->SetToolTip(b,name=="autoKey"?"AutoKey: seek, then adjust enabled facial controls to record keys. Green means off; red means recording keys.":"Include detected screenplay directions in playback and export. Manual expression keys remain active. Saved with this recording.");transport->Controls->Add(b);if(name=="autoKey"){autoKeyButton_=b;b->SemanticFace=true;}else directionsButton_=b;}
@@ -683,7 +709,37 @@ namespace OdysseyLipSync { namespace Controls {
         if(selected==nullptr){selected=gcnew TabPage(title);content->Dock=DockStyle::Fill;selected->Controls->Add(content);tabs_->TabPages->Add(selected);OdysseyThemeManager::Apply(selected);}
         dock_->ShowPanel("dialogue");tabs_->SelectedTab=selected;dock_->Documents->Panel1Collapsed=false;content->Focus();
     }
-    void ProductionWorkflowControl::ShowAnimation(){dock_->ShowPanel("animation");if(dock_->Panels["animation"]->Floating==nullptr)dock_->Documents->Panel2Collapsed=false;animationModes_->Focus();}
+    void ProductionWorkflowControl::ShowAnimation()
+    {
+        if(animationWindow_==nullptr||animationWindow_->IsDisposed)return;
+        auto owner=FindForm();
+        if(!animationWindow_->Visible)
+        {
+            if(owner!=nullptr&&owner->Location.X < -10000){animationWindow_->StartPosition=FormStartPosition::Manual;animationWindow_->Location=owner->Location;}
+            OdysseyThemeManager::Apply(animationWindow_);animationWindow_->Show(owner);
+        }
+        if(animationWindow_->WindowState==FormWindowState::Minimized)animationWindow_->WindowState=FormWindowState::Normal;
+        animationWindow_->Activate();animationModes_->Focus();
+    }
+    void ProductionWorkflowControl::ProjectRootChanged(Object^,TreeViewEventArgs^ e)
+    {
+        if(e->Node!=nullptr&&e->Node->Parent==nullptr)UpdateLeftPanels(nullptr,EventArgs::Empty);
+    }
+    void ProductionWorkflowControl::UpdateLeftPanels(Object^,EventArgs^)
+    {
+        if(projectPanel_==nullptr||leftColumn_==nullptr||assets_==nullptr)return;
+        // Only the workspace root changes the viewport; child assets scroll within it.
+        int rows=assets_->Nodes->Count>0&&!assets_->Nodes[0]->IsExpanded?1:8;
+        int desired=projectPanel_->HeaderExtent+rows*assets_->ItemHeight+OdysseyThemeManager::Scale(this,12);
+        int limit=Math::Max(OdysseyThemeManager::Scale(this,150),leftColumn_->ClientSize.Height-characterPanel_->Height-OdysseyThemeManager::Scale(this,160));
+        int height=Math::Min(desired,limit);if(projectPanel_->Height!=height)projectPanel_->Height=height;
+        if(speechPanel_!=nullptr&&facialSetup_!=nullptr)
+        {
+            int available=Math::Max(speechPanel_->MinimumSize.Height,leftColumn_->ClientSize.Height-characterPanel_->Height-projectPanel_->Height);
+            int preferred=speechPanel_->VerticalChrome+facialSetup_->SpeechPreferredHeight;
+            height=Math::Min(preferred,available);if(speechPanel_->Height!=height)speechPanel_->Height=height;
+        }
+    }
     void ProductionWorkflowControl::ShowOutput()
     {
         dock_->Documents->Panel1Collapsed=false;dialogueSplit_->Panel2Collapsed=false;
@@ -702,8 +758,8 @@ namespace OdysseyLipSync { namespace Controls {
         if(dock_==nullptr)return;
         activeMatch_=-2;PositionChanged(this,EventArgs::Empty);
     }
-    void ProductionWorkflowControl::SetWorkspace(String^ name){dock_->SetLayout(name);if(name=="Phonetic Analysis")animationModes_->SelectedIndex=2;if(name=="Screenplay Editing")ShowScreenplay();if(name=="Unreal Engine Export")ShowOutput();DocumentTabChanged(nullptr,EventArgs::Empty);}
-    void ProductionWorkflowControl::TogglePanel(String^ id){dock_->TogglePanel(id);}
+    void ProductionWorkflowControl::SetWorkspace(String^ name){dock_->SetLayout(name);if(name=="Phonetic Analysis"){animationModes_->SelectedIndex=2;ShowAnimation();}if(name=="Animation Authoring")ShowAnimation();if(name=="Screenplay Editing")ShowScreenplay();if(name=="Unreal Engine Export")ShowOutput();DocumentTabChanged(nullptr,EventArgs::Empty);}
+    void ProductionWorkflowControl::TogglePanel(String^ id){if(id=="animation")ShowAnimation();else dock_->TogglePanel(id);}
     void ProductionWorkflowControl::SaveLayout(){dock_->DialogueOutputVisible=!dialogueSplit_->Panel2Collapsed;dock_->DialogueOutputPinned=outputDocument_->Pinned;dock_->DialogueOutputHeight=dialogueSplit_->Panel2Collapsed?outputHeight_:dialogueSplit_->Panel2->Height;dock_->SaveLayout();}
     void ProductionWorkflowControl::RestoreLayout(){dock_->DialogueOutputPinned=true;dock_->DialogueOutputHeight=150;dock_->RestoreLayout();outputHeight_=dock_->DialogueOutputHeight;outputDocument_->Pinned=dock_->DialogueOutputPinned;if(dock_->DialogueOutputVisible)ShowOutput();}
     void ProductionWorkflowControl::OutputChanged(Object^,EventArgs^){if(outputView_!=nullptr){outputDocument_->LoadLog(output_->Text);}}
@@ -756,7 +812,7 @@ namespace OdysseyLipSync { namespace Controls {
     void ProductionWorkflowControl::SessionChanged(Object^,EventArgs^){if(!generationWorker_->IsBusy&&generationPending_==nullptr)BuildInspector();}
 
     void ProductionWorkflowControl::RefreshTransport(bool busy,String^ operation){
-        if(autoKeyButton_!=nullptr){autoKeyButton_->Enabled=!busy&&!HasBackgroundWork&&session_->Animation!=nullptr;autoKeyButton_->BackColor=session_->AutoKey?OdysseyThemeManager::Palette->AutoKeyOn:OdysseyThemeManager::Palette->AutoKeyOff;autoKeyButton_->ForeColor=OdysseyThemeManager::Palette->BrandWhite;OdysseyThemeManager::SetAutoKeyCaption(FindForm(),session_->AutoKey);}
+        if(autoKeyButton_!=nullptr){autoKeyButton_->Enabled=!busy&&!HasBackgroundWork;autoKeyButton_->BackColor=session_->AutoKey?OdysseyThemeManager::Palette->AutoKeyOn:OdysseyThemeManager::Palette->AutoKeyOff;autoKeyButton_->ForeColor=OdysseyThemeManager::Palette->BrandWhite;OdysseyThemeManager::SetAutoKeyCaption(FindForm(),session_->AutoKey);}
         if(directionsButton_!=nullptr){directionsButton_->Enabled=!busy&&!HasBackgroundWork&&session_->Animation!=nullptr;directionsButton_->ForeColor=session_->UseDetectedDirections?OdysseyThemeManager::Palette->ActiveText:OdysseyThemeManager::Palette->Icon;directionsButton_->Text=session_->UseDetectedDirections?"Directions: On":"Directions: Off";directionsButton_->BackColor=session_->UseDetectedDirections?OdysseyThemeManager::Palette->Accent:OdysseyThemeManager::Palette->Secondary;}
         if(cancelButton_!=nullptr){cancelButton_->Enabled=busy||HasBackgroundWork;String^ text="Cancel ("+(busy?operation:OperationName)+")";if(tips_->GetToolTip(cancelButton_)!=text)tips_->SetToolTip(cancelButton_,text);}
         auto buttons=gcnew array<Button^>{subtitleButton_,followButton_,loopButton_};auto states=gcnew array<bool>{session_->ShowSubtitles,followDialogue_->Checked,session_->LoopPlayback};auto names=gcnew array<String^>{"subtitles","follow","loop"};

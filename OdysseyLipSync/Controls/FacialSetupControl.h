@@ -1,4 +1,4 @@
-﻿// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 #include "../Application/DocumentSession.h"
 #include "../UI/OdysseyUI.h"
@@ -25,6 +25,9 @@ namespace OdysseyLipSync { namespace Controls {
     ref class FacialLayerRow sealed {
     public:FacialLayerDefinition^ Definition;FacialControlDefinition^ Control;OdysseyStrengthSlider^ Slider;CheckBox^ Enabled;CheckBox^ Link;FacialLayerRow^ Pair;Label^ Value;Button^ Key;Button^ Remove;bool Audition;bool AutoPending;double AutoTime;FacialAnimation^ AutoAnimation;long long AutoRevision;long long PreviewRevision;
     };
+    ref class FacialSectionTransition sealed {
+    public: Button^ Header;Panel^ Body;bool Expanded;int StartHeight;int TargetHeight;double Started;double Duration;
+    };
     public ref class FacialSetupControl sealed : public UserControl {
     public: FacialSetupControl(Application::DocumentSession^ session);~FacialSetupControl();
         property bool IsBusy {bool get(){return keyWorker_->IsBusy;}}
@@ -32,16 +35,24 @@ namespace OdysseyLipSync { namespace Controls {
         event EventHandler^ GenerationChanged;
         event Action<String^>^ StatusChanged;
         event Action<String^>^ Command;
+        Control^ DetachSpeechControls();
+        property int SpeechPreferredHeight {int get();}
+        event EventHandler^ SpeechLayoutChanged;
         void BindGeneration(int fps,double seconds,FacialInterpolation mode,CurveGenerationSettings^ settings);
         property int FrameRate {int get(){return Decimal::ToInt32(fps_->Value);}}
         property double LeadSeconds {double get(){return Decimal::ToDouble(lead_->Value)/1000;}}
         property FacialInterpolation Interpolation {FacialInterpolation get(){return static_cast<FacialInterpolation>(mode_->SelectedIndex);}}
         property CurveGenerationSettings^ GenerationSettings {CurveGenerationSettings^ get();}
     protected:virtual void OnResize(EventArgs^ e) override;
-    private:Application::DocumentSession^ session_;FlowLayoutPanel^ sections_;ToolTip^ tips_;bool refreshing_,editing_,disposed_,keyCancelled_;
+    private:Application::DocumentSession^ session_;FlowLayoutPanel^ sections_;ToolTip^ tips_;bool refreshing_,editing_,disposed_,keyCancelled_,layingOutSections_;
+        FlowLayoutPanel^ speechSections_;Control^ speechHost_;array<Control^>^ speechGroups_;void LayoutSections(Object^,EventArgs^);
+        System::Windows::Forms::Timer^ sectionTimer_;System::Diagnostics::Stopwatch^ sectionClock_;
+        System::Collections::Generic::Dictionary<Button^,FacialSectionTransition^>^ sectionStates_;
+        System::Collections::Generic::List<FacialSectionTransition^>^ sectionTransitions_;
+        void AnimateSections(Object^,EventArgs^);
         InterpolationPreview^ interpolationPreview_;SpeechCurveEditor^ vowels_;SpeechCurveEditor^ consonants_;void UpdateCurve();void LinkChanged(Object^,EventArgs^);
-        System::ComponentModel::BackgroundWorker^ keyWorker_;FacialAnimation^ boundAnimation_;
-        void EditKey(Object^,System::ComponentModel::DoWorkEventArgs^);void KeyEdited(Object^,System::ComponentModel::RunWorkerCompletedEventArgs^);void RemoveLayer(Object^,EventArgs^);void PublishPreview();
+        System::ComponentModel::BackgroundWorker^ keyWorker_;FacialAnimation^ boundAnimation_;Odyssey::Classes::Systems::Dialogue::Script::DialogueProject^ boundProject_;
+        void EditKey(Object^,System::ComponentModel::DoWorkEventArgs^);void KeyEdited(Object^,System::ComponentModel::RunWorkerCompletedEventArgs^);void RemoveLayer(Object^,EventArgs^);void PublishPreview();void EnsureAuthoring();
         System::Collections::Generic::List<FacialLayerRow^>^ rows_;
         FacialLayerRow^ influenceSource_;ComboBox^ influenceTarget_;NumericUpDown^ influenceAmount_;CheckBox^ influenceEnabled_;
         void ShowInfluence(Object^,EventArgs^);void LoadInfluence(Object^,EventArgs^);void SaveInfluence(Object^,EventArgs^);

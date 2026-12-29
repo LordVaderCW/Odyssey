@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "OdysseyUI.h"
 namespace OdysseyLipSync
 {
@@ -24,6 +24,7 @@ ref class OdysseyDockPanel : UserControl
     Form ^ Floating;
     Control ^ Content;
     bool Collapsed;
+    bool Fixed;
 
   private:
     OdysseyDockManager ^ manager_;
@@ -54,6 +55,7 @@ ref class OdysseyDockPanel : UserControl
     void RefreshHeaderState();
     void CaptureHeader(bool capture);
     bool RouteHeaderMouse(Message% message);
+    property int VerticalChrome {int get(){return HeaderExtent+body_->Padding.Vertical;}}
     property int HeaderExtent { int get(){return Padding.Top+header_->Height+headerGap_->Height;} }
 
   public:
@@ -103,6 +105,10 @@ ref class OdysseyDockManager : UserControl
     ~OdysseyDockManager();
     OdysseyDockPanel ^ AddPanel(String ^ id, String ^ title, Control ^ content, String ^ region);
     void SetFixedLeftHeader(Control^ content);
+    void SetFixedLeftContent(Control^ content);
+    void SetFixedRightContent(Control^ content,int logicalWidth);
+    OdysseyDockPanel^ AddFixedPanel(String^ id,String^ title,Control^ content);
+    property bool StandaloneAnimation;
     void Move(String ^ id, String ^ region);
     void ShowPanel(String ^ id);
     void HidePanel(String ^ id);
@@ -138,6 +144,8 @@ ref class OdysseyDockManager : UserControl
     SplitContainer ^ right_;
     SplitContainer ^ leftStack_;
     Control^ fixedLeftHeader_;
+    Control^ fixedRightContent_;
+    int fixedRightWidth_;
     SplitContainer ^ rightStack_;
     SplitContainer ^ center_;
     SplitContainer ^ topWorkspace_;

@@ -37,7 +37,7 @@ ref class OdysseyPalette sealed
 public ref class OdysseyControlPreferences sealed
 {
 public:
-    OdysseyControlPreferences(){Version=3;ShowPanelMaximizeButtons=true;ShowPanelIcons=true;ShowPanelMenus=true;ShowPanelCloseButtons=true;TitleAlignment="Left";IconAlignment="Left";TitleHeight=36;IconWidth=22;IconHeight=22;HeaderPadding=4;HeaderMargin=0;HeaderInset=4;HeaderButtonPadding=4;ToolbarButtonSize=32;ToolbarIconSize=24;ToolbarHeight=40;ToolbarPadding=4;RibbonButtonHeight=56;RibbonIconSize=24;RibbonPadding=4;TabHeight=30;TabPaddingX=12;TabPaddingY=4;ContentInset=4;CommandRowHeight=44;CommandPadding=6;ButtonHeight=28;FieldHeight=26;RowHeight=24;ScrollBarWidth=18;SplitterWidth=10;}
+    OdysseyControlPreferences(){Version=4;ShowPanelMaximizeButtons=true;ShowPanelIcons=true;ShowPanelMenus=true;ShowPanelCloseButtons=true;TitleAlignment="Left";IconAlignment="Left";TitleHeight=36;IconWidth=22;IconHeight=22;HeaderPadding=4;HeaderMargin=0;HeaderInset=4;HeaderButtonPadding=4;ToolbarButtonSize=32;ToolbarIconSize=24;ToolbarHeight=40;ToolbarPadding=4;RibbonButtonHeight=56;RibbonIconSize=24;RibbonPadding=4;TabHeight=30;TabPaddingX=12;TabPaddingY=4;ContentInset=4;CommandRowHeight=44;CommandPadding=6;ButtonHeight=28;FieldHeight=26;RowHeight=24;ScrollBarWidth=10;SplitterWidth=10;SectionTransitionMs=250;}
     property String^ PreviewDnaPath;
     property String^ TitleAlignment;
     property String^ IconAlignment;
@@ -66,6 +66,7 @@ public:
     property int RowHeight;
     property int ScrollBarWidth;
     property int SplitterWidth;
+    property int SectionTransitionMs;
     void Validate();
     property int Version;
     property bool ShowPanelIcons;

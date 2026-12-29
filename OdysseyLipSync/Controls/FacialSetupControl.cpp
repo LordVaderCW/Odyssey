@@ -83,20 +83,86 @@ namespace OdysseyLipSync { namespace Controls {
     void OdysseyStrengthSlider::OnMouseCaptureChanged(EventArgs^ e){Control::OnMouseCaptureChanged(e);if(dragging_&&!Capture){dragging_=false;Committed(this,EventArgs::Empty);}}
     bool OdysseyStrengthSlider::IsInputKey(Keys keyData){Keys key=keyData&Keys::KeyCode;return key==Keys::Left||key==Keys::Right||key==Keys::Home||key==Keys::End||Control::IsInputKey(keyData);}
     void OdysseyStrengthSlider::OnKeyDown(KeyEventArgs^ e){Control::OnKeyDown(e);if(e->KeyCode==Keys::Left||e->KeyCode==Keys::Right||e->KeyCode==Keys::Home||e->KeyCode==Keys::End){Value=e->KeyCode==Keys::Home?(Centered?50:0):e->KeyCode==Keys::End?100:Value+(e->KeyCode==Keys::Right?1:-1);Update();ValueChanged(this,EventArgs::Empty);Committed(this,EventArgs::Empty);e->Handled=true;e->SuppressKeyPress=true;}}
-    Panel^ FacialSetupControl::Section(String^ title,int height,bool expanded){auto group=gcnew OdysseyLipSync::UI::OdysseyPanel();group->Width=260;group->Height=28+(expanded?height:0);group->Margin=System::Windows::Forms::Padding(0,0,0,4);auto body=gcnew OdysseyLipSync::UI::OdysseyPanel();body->Dock=DockStyle::Fill;body->Padding=System::Windows::Forms::Padding(6);body->Visible=expanded;body->Tag=height;group->Controls->Add(body);auto header=gcnew OdysseyButton();header->Dock=DockStyle::Top;header->Height=28;header->Text=(expanded?"▾ ":"▸ ")+title;header->TextAlign=ContentAlignment::MiddleLeft;header->Tag=body;header->Click+=gcnew EventHandler(this,&FacialSetupControl::Toggle);group->Controls->Add(header);sections_->Controls->Add(group);group->PerformLayout();return body;}
-    void FacialSetupControl::Toggle(Object^ sender,EventArgs^){auto header=safe_cast<Button^>(sender);auto body=safe_cast<Panel^>(header->Tag);bool expand=header->Parent->Height==28;body->Visible=expand;header->Text=(expand?"▾ ":"▸ ")+header->Text->Substring(2);header->Parent->Height=28+(expand?safe_cast<int>(body->Tag):0);if(expand)RefreshPosition(nullptr,EventArgs::Empty);}
-    NumericUpDown^ FacialSetupControl::Number(Control^ parent,String^ label,double value,double min,double max,int decimals,int top){auto row=gcnew OdysseyLipSync::UI::OdysseyPanel();row->SetBounds(6,top,parent->ClientSize.Width-12,24);row->Anchor=AnchorStyles::Top|AnchorStyles::Left|AnchorStyles::Right;auto caption=gcnew Label();caption->Text=label;caption->Dock=DockStyle::Fill;caption->AutoEllipsis=true;row->Controls->Add(caption);auto n=gcnew OdysseyLipSync::UI::OdysseyNumericUpDown();n->Minimum=Decimal(min);n->Maximum=Decimal(max);n->DecimalPlaces=decimals;n->Increment=Decimal(decimals==0?1:.01);n->Value=Decimal(value);n->Width=82;n->Dock=DockStyle::Right;row->Controls->Add(n);parent->Controls->Add(row);n->ValueChanged+=gcnew EventHandler(this,&FacialSetupControl::Changed);return n;}
+    Panel^ FacialSetupControl::Section(String^ title,int height,bool expanded)
+    {
+        auto group=gcnew OdysseyPanel();group->Width=260;group->Height=28+(expanded?height:0);
+        group->Margin=System::Windows::Forms::Padding(0,0,0,4);
+        // Reveal a full-size body by clipping its parent, keeping child layouts stable during the slide.
+        auto body=gcnew OdysseyPanel();body->SetBounds(0,28,group->ClientSize.Width,height);
+        body->Anchor=AnchorStyles::Top|AnchorStyles::Left|AnchorStyles::Right;
+        body->Padding=System::Windows::Forms::Padding(6);body->Visible=expanded;body->Tag=height;group->Controls->Add(body);
+        auto header=gcnew OdysseyButton();header->Dock=DockStyle::Top;header->Height=28;
+        header->Text=(expanded?"▾ ":"▸ ")+title;header->TextAlign=ContentAlignment::MiddleLeft;header->Tag=body;
+        header->Click+=gcnew EventHandler(this,&FacialSetupControl::Toggle);group->Controls->Add(header);
+        auto state=gcnew FacialSectionTransition();state->Header=header;state->Body=body;state->Expanded=expanded;
+        sectionStates_->Add(header,state);sections_->Controls->Add(group);group->PerformLayout();return body;
+    }
+    void FacialSetupControl::Toggle(Object^ sender,EventArgs^)
+    {
+        if(disposed_)return;
+        auto header=safe_cast<Button^>(sender);auto state=sectionStates_[header];auto group=header->Parent;
+        state->Expanded=!state->Expanded;
+        header->Text=(state->Expanded?"▾ ":"▸ ")+header->Text->Substring(2);
+        state->StartHeight=group->Height;
+        state->TargetHeight=header->Height+(state->Expanded?state->Body->Height:0);
+        state->Started=sectionClock_->Elapsed.TotalMilliseconds;
+        // Snapshot the configured full-slide time when clicked (default 250ms);
+        // reversing a partial slide takes proportionally less time and starts at the current height.
+        state->Duration=OdysseyControlSettings::Current->SectionTransitionMs*1.0*Math::Abs(state->TargetHeight-state->StartHeight)/Math::Max(1,state->Body->Height);
+        if(state->Expanded){state->Body->Visible=true;RefreshPosition(nullptr,EventArgs::Empty);}
+        if(!sectionTransitions_->Contains(state))sectionTransitions_->Add(state);
+        if(state->Duration<=0)AnimateSections(nullptr,EventArgs::Empty);else sectionTimer_->Start();
+    }
+    void FacialSetupControl::AnimateSections(Object^,EventArgs^)
+    {
+        if(disposed_)return;
+        bool facial=false,speech=false,speechChanged=false;
+        for each(FacialSectionTransition^ state in sectionTransitions_)
+        {
+            if(state->Header->IsDisposed)continue;
+            if(state->Header->Parent->Parent==speechSections_)speech=true;else facial=true;
+        }
+        if(facial)sections_->SuspendLayout();if(speech)speechSections_->SuspendLayout();
+        try
+        {
+            double now=sectionClock_->Elapsed.TotalMilliseconds;
+            for(int i=sectionTransitions_->Count-1;i>=0;--i)
+            {
+                auto state=sectionTransitions_[i];
+                if(state->Header->IsDisposed||state->Body->IsDisposed){sectionTransitions_->RemoveAt(i);continue;}
+                double t=state->Duration<=0?1:Math::Min(1.0,(now-state->Started)/state->Duration);
+                double eased=t*t*(3.0-2.0*t);
+                int height=t>=1?state->TargetHeight:state->StartHeight+safe_cast<int>(Math::Round((state->TargetHeight-state->StartHeight)*eased));
+                auto group=state->Header->Parent;
+                if(group->Height!=height){group->Height=height;if(group->Parent==speechSections_)speechChanged=true;}
+                if(t>=1){if(!state->Expanded)state->Body->Visible=false;sectionTransitions_->RemoveAt(i);}
+            }
+        }
+        finally{if(facial)sections_->ResumeLayout(true);if(speech)speechSections_->ResumeLayout(true);}
+        if(sectionTransitions_->Count==0)sectionTimer_->Stop();
+        if(speechChanged)SpeechLayoutChanged(this,EventArgs::Empty);
+        // Finish native scrollbar compensation after both the section flow and
+        // speech host height have settled, before this frame can be painted.
+        // Repaint only the affected host's children so moved native windows do
+        // not leave copied header/field fragments until the next mouse event.
+        if(facial){auto host=OdysseyScrollHost::Find(sections_);if(host!=nullptr){host->SyncFromContent();host->Invalidate(true);host->Update();}}
+        if(speech){auto host=OdysseyScrollHost::Find(speechSections_);if(host!=nullptr){host->SyncFromContent();host->Invalidate(true);host->Update();}}
+    }
+    NumericUpDown^ FacialSetupControl::Number(Control^ parent,String^ label,double value,double min,double max,int decimals,int top){auto row=gcnew OdysseyLipSync::UI::OdysseyPanel();row->SetBounds(6,top,parent->ClientSize.Width-12,OdysseyThemeManager::Scale(this,Math::Max(26,OdysseyControlSettings::Current->FieldHeight)));row->Anchor=AnchorStyles::Top|AnchorStyles::Left|AnchorStyles::Right;auto caption=gcnew Label();caption->Text=label;caption->Dock=DockStyle::Fill;caption->AutoEllipsis=true;row->Controls->Add(caption);auto n=gcnew OdysseyLipSync::UI::OdysseyNumericUpDown();n->Minimum=Decimal(min);n->Maximum=Decimal(max);n->DecimalPlaces=decimals;n->Increment=Decimal(decimals==0?1:.01);n->Value=Decimal(value);n->Width=82;n->Dock=DockStyle::Right;row->Controls->Add(n);parent->Controls->Add(row);n->ValueChanged+=gcnew EventHandler(this,&FacialSetupControl::Changed);return n;}
     FacialSetupControl::FacialSetupControl(Application::DocumentSession^ session){
-        keyWorker_=gcnew BackgroundWorker();keyWorker_->DoWork+=gcnew DoWorkEventHandler(this,&FacialSetupControl::EditKey);keyWorker_->RunWorkerCompleted+=gcnew RunWorkerCompletedEventHandler(this,&FacialSetupControl::KeyEdited);session_=session;Dock=DockStyle::Fill;rows_=gcnew List<FacialLayerRow^>();tips_=gcnew OdysseyLipSync::UI::OdysseyToolTip();sections_=gcnew OdysseyLipSync::UI::OdysseyFlowLayoutPanel();sections_->Dock=DockStyle::Fill;sections_->FlowDirection=FlowDirection::TopDown;sections_->WrapContents=false;sections_->AutoScroll=true;sections_->Padding=System::Windows::Forms::Padding(2);Controls->Add(OdysseyLipSync::UI::OdysseyScrollHost::Wrap(sections_));refreshing_=true;
-        auto articulation=Section("Facial articulation",128,true);auto pair=gcnew OdysseyLipSync::UI::OdysseyFlowLayoutPanel();pair->Dock=DockStyle::Top;pair->AutoSize=true;pair->AutoSizeMode=System::Windows::Forms::AutoSizeMode::GrowAndShrink;pair->Height=64;pair->WrapContents=true;
+        sectionStates_=gcnew Dictionary<Button^,FacialSectionTransition^>();sectionTransitions_=gcnew List<FacialSectionTransition^>();
+        sectionClock_=System::Diagnostics::Stopwatch::StartNew();sectionTimer_=gcnew System::Windows::Forms::Timer();
+        sectionTimer_->Interval=16;sectionTimer_->Tick+=gcnew EventHandler(this,&FacialSetupControl::AnimateSections);
+        keyWorker_=gcnew BackgroundWorker();keyWorker_->DoWork+=gcnew DoWorkEventHandler(this,&FacialSetupControl::EditKey);keyWorker_->RunWorkerCompleted+=gcnew RunWorkerCompletedEventHandler(this,&FacialSetupControl::KeyEdited);session_=session;Dock=DockStyle::Fill;rows_=gcnew List<FacialLayerRow^>();tips_=gcnew OdysseyLipSync::UI::OdysseyToolTip();sections_=gcnew OdysseyLipSync::UI::OdysseyFlowLayoutPanel();sections_->Dock=DockStyle::Fill;sections_->FlowDirection=FlowDirection::TopDown;sections_->WrapContents=false;sections_->AutoScroll=true;sections_->Padding=System::Windows::Forms::Padding(2);sections_->ClientSizeChanged+=gcnew EventHandler(this,&FacialSetupControl::LayoutSections);Controls->Add(OdysseyLipSync::UI::OdysseyScrollHost::Wrap(sections_));refreshing_=true;
+        auto articulationGroup=Section("Facial Articulation",424,false);auto articulation=gcnew OdysseyPanel();articulation->Dock=DockStyle::Top;articulation->Height=80;articulationGroup->Controls->Add(articulation);auto pair=gcnew OdysseyLipSync::UI::OdysseyFlowLayoutPanel();pair->Dock=DockStyle::Top;pair->AutoSize=true;pair->AutoSizeMode=System::Windows::Forms::AutoSizeMode::GrowAndShrink;pair->Height=32;pair->WrapContents=false;
         auto fpsPair=gcnew OdysseyLipSync::UI::OdysseyFlowLayoutPanel();fpsPair->Size=Drawing::Size(145,26);fpsPair->WrapContents=false;fpsPair->AutoSize=true;fpsPair->AutoSizeMode=System::Windows::Forms::AutoSizeMode::GrowAndShrink;fpsPair->Margin=System::Windows::Forms::Padding(0);pair->Controls->Add(fpsPair);auto leadPair=gcnew OdysseyLipSync::UI::OdysseyFlowLayoutPanel();leadPair->Size=Drawing::Size(195,26);leadPair->WrapContents=false;leadPair->AutoSize=true;leadPair->AutoSizeMode=System::Windows::Forms::AutoSizeMode::GrowAndShrink;leadPair->Margin=System::Windows::Forms::Padding(0);pair->Controls->Add(leadPair);auto f=gcnew Label();f->Text="FPS (target):";f->AutoSize=true;f->Margin=System::Windows::Forms::Padding(0,5,2,0);fpsPair->Controls->Add(f);fps_=gcnew OdysseyLipSync::UI::OdysseyNumericUpDown();fps_->Minimum=30;fps_->Maximum=60;fps_->Increment=30;fps_->Width=52;fps_->Value=60;fpsPair->Controls->Add(fps_);auto l=gcnew Label();l->Text="Speech Lead (ms):";l->AutoSize=true;l->Margin=System::Windows::Forms::Padding(4,5,2,0);leadPair->Controls->Add(l);lead_=gcnew OdysseyLipSync::UI::OdysseyNumericUpDown();lead_->Minimum=0;lead_->Maximum=200;lead_->Width=58;lead_->Value=80;leadPair->Controls->Add(lead_);articulation->Controls->Add(pair);
         auto modeLabel=gcnew Label();modeLabel->Text="Interpolation Mode:";modeLabel->Dock=DockStyle::Bottom;modeLabel->Height=22;articulation->Controls->Add(modeLabel);mode_=gcnew OdysseyLipSync::UI::OdysseyComboBox();mode_->DropDownStyle=ComboBoxStyle::DropDownList;mode_->Items->AddRange(Enum::GetNames(FacialInterpolation::typeid));mode_->SelectedIndex=1;mode_->Dock=DockStyle::Bottom;mode_->Height=24;articulation->Controls->Add(mode_);
         fps_->ValueChanged+=gcnew EventHandler(this,&FacialSetupControl::Changed);lead_->ValueChanged+=gcnew EventHandler(this,&FacialSetupControl::Changed);mode_->SelectedIndexChanged+=gcnew EventHandler(this,&FacialSetupControl::Changed);
-        auto settings=Section("Interpolation Settings",344,false);reduction_=Number(settings,"Fitting tolerance",.0025,0,.02,4,6);custom_=gcnew OdysseyLipSync::UI::OdysseyCheckBox();custom_->Text="Custom Bezier handles";custom_->SetBounds(6,35,220,24);custom_->CheckedChanged+=gcnew EventHandler(this,&FacialSetupControl::Changed);settings->Controls->Add(custom_);inWeight_=Number(settings,"Incoming weight",1.0/3,.001,1,3,66);outWeight_=Number(settings,"Outgoing weight",1.0/3,.001,1,3,96);inSlope_=Number(settings,"Incoming slope",0,0,3,2,126);outSlope_=Number(settings,"Outgoing slope",0,0,3,2,156);
+        auto settings=gcnew OdysseyPanel();settings->Dock=DockStyle::Fill;articulationGroup->Controls->Add(settings);settings->BringToFront();reduction_=Number(settings,"Fitting tolerance",.0025,0,.02,4,6);custom_=gcnew OdysseyLipSync::UI::OdysseyCheckBox();custom_->Text="Custom Bezier handles";custom_->SetBounds(6,35,220,24);custom_->CheckedChanged+=gcnew EventHandler(this,&FacialSetupControl::Changed);settings->Controls->Add(custom_);inWeight_=Number(settings,"Incoming weight",1.0/3,.001,1,3,66);outWeight_=Number(settings,"Outgoing weight",1.0/3,.001,1,3,96);inSlope_=Number(settings,"Incoming slope",0,0,3,2,126);outSlope_=Number(settings,"Outgoing slope",0,0,3,2,156);
         interpolationPreview_=gcnew InterpolationPreview();interpolationPreview_->SetBounds(6,192,settings->ClientSize.Width-12,144);interpolationPreview_->Anchor=AnchorStyles::Top|AnchorStyles::Left|AnchorStyles::Right;settings->Controls->Add(interpolationPreview_);
         auto vowelBody=Section("Vowel curve",312,false);vowels_=gcnew SpeechCurveEditor();vowelBody->Controls->Add(vowels_);vowels_->Changed+=gcnew EventHandler(this,&FacialSetupControl::Changed);
         auto consonantBody=Section("Consonant curve",312,false);consonants_=gcnew SpeechCurveEditor();consonantBody->Controls->Add(consonants_);consonants_->Changed+=gcnew EventHandler(this,&FacialSetupControl::Changed);
-        auto phones=Section("Phoneme configuration",62,false);language_=gcnew OdysseyLipSync::UI::OdysseyComboBox();language_->DropDownStyle=ComboBoxStyle::DropDownList;language_->Items->Add("English (en) — SDK profile");language_->SelectedIndex=0;language_->Dock=DockStyle::Top;phones->Controls->Add(language_);tips_->SetToolTip(language_,"The installed articulation and alignment provider supports English.");
+        auto phones=Section("Phoneme configuration",62,false);language_=gcnew OdysseyLipSync::UI::OdysseyComboBox();language_->DropDownStyle=ComboBoxStyle::DropDownList;language_->Items->Add("English (en) — SDK profile");language_->SelectedIndex=0;language_->Dock=DockStyle::Top;phones->Controls->Add(language_);tips_->SetToolTip(language_,"The installed articulation and alignment provider supports English.");speechGroups_=gcnew array<Control^>{vowelBody->Parent,consonantBody->Parent,phones->Parent};
         auto directionBody=Section("Direction Control",226,true);
         directionOverride_=gcnew OdysseyLipSync::UI::OdysseyCheckBox();directionOverride_->Text="Override screenplay timing";directionOverride_->SetBounds(6,5,260,24);directionBody->Controls->Add(directionOverride_);
         directionTimes_=gcnew array<NumericUpDown^>(3);auto directionLabels=gcnew array<String^>{"A - Transition (seconds)","B - Hold (seconds)","C - Release (seconds)"};auto directionDefaults=gcnew array<double>{.6,1.2,.8};
@@ -106,7 +172,7 @@ namespace OdysseyLipSync { namespace Controls {
         directionOverride_->CheckedChanged+=gcnew EventHandler(this,&FacialSetupControl::DirectionTimingChanged);
         for each(String^ group in gcnew array<String^>{"Face","Eyes","Eyelids","Brows","Mouth","Jaw","Cheek","Forehead","Head Position","Head Direction","Head Angle"}){
             int count=0;for each(auto c in FacialLayerAuthoring::Controls)if(c->Positive->Group==group)++count;
-            auto body=Section(group=="Head Position"?"Neck Position":group,count*106+6,false);int y=3;
+            auto body=Section(group=="Head Position"?"Neck Position":group=="Face"?"Face Expression":group,count*106+6,false);int y=3;
             for each(auto c in FacialLayerAuthoring::Controls)if(c->Positive->Group==group){
                 auto d=c->Positive;auto row=gcnew FacialLayerRow();row->Definition=d;row->Control=c;
                 auto area=gcnew OdysseyLipSync::UI::OdysseyTableLayoutPanel();area->SetBounds(4,y,body->ClientSize.Width-8,104);area->Anchor=AnchorStyles::Top|AnchorStyles::Left|AnchorStyles::Right;
@@ -128,38 +194,76 @@ namespace OdysseyLipSync { namespace Controls {
             row->Pair=other;other->Pair=row;auto area=safe_cast<TableLayoutPanel^>(row->Slider->Parent);
             auto link=gcnew OdysseyLipSync::UI::OdysseyCheckBox();link->Text="Link left / right";link->Dock=DockStyle::Fill;link->Margin=System::Windows::Forms::Padding(0);link->Tag=row;link->AccessibleName=row->Definition->Name+" / right link";area->Controls->Add(link,0,3);area->SetColumnSpan(link,5);row->Link=other->Link=link;link->CheckedChanged+=gcnew EventHandler(this,&FacialSetupControl::LinkChanged);tips_->SetToolTip(link,"Link both sides for strength, enable, insert key and remove key. Uncheck to edit either side independently.");break;
         }
-        auto links=Section("Configuration",74,false);for each(String^ title in gcnew array<String^>{"Rig and bindings…","Animation curves…"}){auto b=gcnew OdysseyButton();b->Text=title;b->Tag=title=="Rig and bindings…"?"settingsRig":"editAnimation";b->Dock=DockStyle::Top;b->Click+=gcnew EventHandler(this,&FacialSetupControl::InvokeCommand);links->Controls->Add(b);}
         refreshing_=false;UpdateCurve();session_->CurvesChanged+=gcnew EventHandler(this,&FacialSetupControl::RefreshDirectionTiming);session_->Changed+=gcnew EventHandler(this,&FacialSetupControl::RefreshSession);session_->PositionChanged+=gcnew EventHandler(this,&FacialSetupControl::RefreshPosition);RefreshSession(nullptr,EventArgs::Empty);OdysseyThemeManager::Apply(this);
     }
-    FacialSetupControl::~FacialSetupControl(){disposed_=true;if(!keyWorker_->IsBusy)delete keyWorker_;session_->CurvesChanged-=gcnew EventHandler(this,&FacialSetupControl::RefreshDirectionTiming);session_->Changed-=gcnew EventHandler(this,&FacialSetupControl::RefreshSession);session_->PositionChanged-=gcnew EventHandler(this,&FacialSetupControl::RefreshPosition);session_->LayerPreview=nullptr;delete tips_;}
-    void FacialSetupControl::OnResize(EventArgs^ e){UserControl::OnResize(e);if(sections_==nullptr)return;for each(Control^ c in sections_->Controls)c->Width=Math::Max(80,sections_->ClientSize.Width-SystemInformation::VerticalScrollBarWidth-8);}
+    FacialSetupControl::~FacialSetupControl(){disposed_=true;sectionTimer_->Stop();delete sectionTimer_;sectionTransitions_->Clear();sectionClock_->Stop();if(!keyWorker_->IsBusy)delete keyWorker_;session_->CurvesChanged-=gcnew EventHandler(this,&FacialSetupControl::RefreshDirectionTiming);session_->Changed-=gcnew EventHandler(this,&FacialSetupControl::RefreshSession);session_->PositionChanged-=gcnew EventHandler(this,&FacialSetupControl::RefreshPosition);session_->LayerPreview=nullptr;delete tips_;}
+    Control^ FacialSetupControl::DetachSpeechControls()
+    {
+        if(speechSections_==nullptr)
+        {
+            speechSections_=gcnew OdysseyFlowLayoutPanel();speechSections_->Dock=DockStyle::Fill;
+            speechSections_->FlowDirection=FlowDirection::TopDown;speechSections_->WrapContents=false;
+            speechSections_->AutoScroll=true;speechSections_->Padding=System::Windows::Forms::Padding(2);
+            for each(Control^ group in speechGroups_)speechSections_->Controls->Add(group);
+            speechSections_->ClientSizeChanged+=gcnew EventHandler(this,&FacialSetupControl::LayoutSections);
+            speechHost_=OdysseyScrollHost::Wrap(speechSections_);
+            OdysseyThemeManager::Apply(speechHost_);
+        }
+        LayoutSections(nullptr,EventArgs::Empty);return speechHost_;
+    }
+    int FacialSetupControl::SpeechPreferredHeight::get()
+    {
+        if(speechSections_==nullptr)return 0;
+        int height=speechSections_->Padding.Vertical;
+        for each(Control^ group in speechSections_->Controls)height+=group->Height+group->Margin.Vertical;
+        return height;
+    }
+    void FacialSetupControl::LayoutSections(Object^,EventArgs^)
+    {
+        if(layingOutSections_)return;
+        layingOutSections_=true;
+        try
+        {
+            for each(FlowLayoutPanel^ list in gcnew array<FlowLayoutPanel^>{sections_,speechSections_})
+                if(list!=nullptr)for each(Control^ group in list->Controls)
+                {
+                    auto host=OdysseyScrollHost::Find(list);
+                    int viewportWidth=host==nullptr?list->ClientSize.Width:host->ClientSize.Width-OdysseyThemeManager::Scale(host,OdysseyControlSettings::Current->ScrollBarWidth);
+                    int width=Math::Max(1,viewportWidth-list->Padding.Horizontal-group->Margin.Horizontal);
+                    if(group->Width!=width)group->Width=width;
+                }
+        }
+        finally{layingOutSections_=false;}
+    }
+    void FacialSetupControl::OnResize(EventArgs^ e){UserControl::OnResize(e);LayoutSections(nullptr,EventArgs::Empty);}
     void FacialSetupControl::BindGeneration(int fps,double seconds,FacialInterpolation mode,CurveGenerationSettings^ settings){refreshing_=true;fps_->Value=Decimal(Math::Max(30,Math::Min(60,fps)));lead_->Value=Decimal(Math::Max(0.0,Math::Min(200.0,seconds*1000)));mode_->SelectedIndex=static_cast<int>(mode);if(settings==nullptr)settings=gcnew CurveGenerationSettings();reduction_->Value=Decimal(settings->ReductionTolerance);custom_->Checked=settings->CustomBezier;inWeight_->Value=Decimal(settings->InWeight);outWeight_->Value=Decimal(settings->OutWeight);inSlope_->Value=Decimal(settings->InSlope);outSlope_->Value=Decimal(settings->OutSlope);vowels_->Bind(settings->Vowels);consonants_->Bind(settings->Consonants);refreshing_=false;UpdateCurve();}
     CurveGenerationSettings^ FacialSetupControl::GenerationSettings::get(){auto s=gcnew CurveGenerationSettings();s->ReductionTolerance=Decimal::ToDouble(reduction_->Value);s->CustomBezier=custom_->Checked;s->InWeight=Decimal::ToDouble(inWeight_->Value);s->OutWeight=Decimal::ToDouble(outWeight_->Value);s->InSlope=Decimal::ToDouble(inSlope_->Value);s->OutSlope=Decimal::ToDouble(outSlope_->Value);s->Vowels=vowels_->Settings;s->Consonants=consonants_->Settings;return s;}
     void FacialSetupControl::Changed(Object^,EventArgs^){if(refreshing_)return;UpdateCurve();GenerationChanged(this,EventArgs::Empty);}
-    void FacialSetupControl::DirectionTimingChanged(Object^,EventArgs^){if(refreshing_)return;try{auto settings=gcnew DirectionTimingSettings();settings->Enabled=directionOverride_->Checked;settings->Transition=Decimal::ToDouble(directionTimes_[0]->Value);settings->Hold=Decimal::ToDouble(directionTimes_[1]->Value);settings->Release=Decimal::ToDouble(directionTimes_[2]->Value);session_->SetDirectionTiming(settings);StatusChanged("Direction timing saved in the recording edit. Choose Apply direction timing to rebuild detected directions.");}catch(Exception^ error){StatusChanged(error->Message);RefreshSession(nullptr,EventArgs::Empty);}}
+    void FacialSetupControl::DirectionTimingChanged(Object^,EventArgs^){if(refreshing_)return;try{auto settings=gcnew DirectionTimingSettings();settings->Enabled=directionOverride_->Checked;settings->Transition=Decimal::ToDouble(directionTimes_[0]->Value);settings->Hold=Decimal::ToDouble(directionTimes_[1]->Value);settings->Release=Decimal::ToDouble(directionTimes_[2]->Value);EnsureAuthoring();session_->SetDirectionTiming(settings);StatusChanged("Direction timing saved in the animation. Choose Apply direction timing to rebuild detected directions.");}catch(Exception^ error){StatusChanged(error->Message);RefreshSession(nullptr,EventArgs::Empty);}}
     void FacialSetupControl::ApplyDirectionTiming(Object^,EventArgs^){Command("workflow:directions");}
-    void FacialSetupControl::RefreshSession(Object^,EventArgs^){if(boundAnimation_!=session_->Animation){boundAnimation_=session_->Animation;for each(auto row in rows_){row->Audition=false;row->AutoPending=false;row->AutoAnimation=nullptr;}session_->LayerPreview=nullptr;}RefreshDirectionTiming(nullptr,EventArgs::Empty);RefreshPosition(nullptr,EventArgs::Empty);}
-    void FacialSetupControl::RefreshDirectionTiming(Object^,EventArgs^){refreshing_=true;auto timing=LipSyncDirectionAuthoring::ReadTiming(session_->Animation);directionOverride_->Checked=timing->Enabled;directionOverride_->Enabled=session_->Animation!=nullptr;auto times=gcnew array<double>{timing->Transition,timing->Hold,timing->Release};for(int i=0;i<3;++i){directionTimes_[i]->Value=Decimal(times[i]);directionTimes_[i]->Enabled=session_->Animation!=nullptr&&timing->Enabled;}directionApply_->Enabled=session_->Animation!=nullptr&&!keyWorker_->IsBusy;refreshing_=false;}
+    void FacialSetupControl::EnsureAuthoring(){if(session_->Animation!=nullptr)return;bool wasEditing=editing_;editing_=true;try{session_->EnsureManualAnimation();}finally{editing_=wasEditing;}PublishPreview();}
+    void FacialSetupControl::RefreshSession(Object^,EventArgs^){if(boundProject_!=session_->Project||boundAnimation_!=session_->Animation){boundProject_=session_->Project;boundAnimation_=session_->Animation;if(!editing_){for each(auto row in rows_){row->Audition=false;row->AutoPending=false;row->AutoAnimation=nullptr;}session_->LayerPreview=nullptr;}}RefreshDirectionTiming(nullptr,EventArgs::Empty);RefreshPosition(nullptr,EventArgs::Empty);}
+    void FacialSetupControl::RefreshDirectionTiming(Object^,EventArgs^){refreshing_=true;auto timing=LipSyncDirectionAuthoring::ReadTiming(session_->Animation);directionOverride_->Checked=timing->Enabled;directionOverride_->Enabled=true;auto times=gcnew array<double>{timing->Transition,timing->Hold,timing->Release};for(int i=0;i<3;++i){directionTimes_[i]->Value=Decimal(times[i]);directionTimes_[i]->Enabled=timing->Enabled;}directionApply_->Enabled=session_->Animation!=nullptr&&!keyWorker_->IsBusy;refreshing_=false;}
     void FacialSetupControl::RefreshPosition(Object^,EventArgs^){
         if(editing_||disposed_)return;refreshing_=true;bool cleared=false;auto muted=LipSyncDirectionAuthoring::MutedChannels(session_->Animation);
         auto curves=gcnew Dictionary<String^,FacialCurve^>();if(session_->Animation!=nullptr)for each(auto curve in session_->Animation->Curves)curves[curve->Channel]=curve;
-        for each(auto row in rows_){bool available=session_->Animation!=nullptr;row->Slider->Enabled=available;row->Key->Enabled=available&&!keyWorker_->IsBusy;row->Remove->Enabled=row->Key->Enabled;row->Enabled->Enabled=available;
+        for each(auto row in rows_){row->Slider->Enabled=true;row->Key->Enabled=!keyWorker_->IsBusy;row->Remove->Enabled=session_->Animation!=nullptr&&!keyWorker_->IsBusy;row->Enabled->Enabled=true;
             if(session_->AutoKey&&!row->AutoPending&&row->Audition){row->Audition=false;cleared=true;}if(!row->Audition){double positive=0,negative=0;bool enabled=false;
                 for each(auto d in gcnew array<FacialLayerDefinition^>{row->Definition,row->Control->Negative})if(d!=nullptr){FacialCurve^ curve;double strength=curves->TryGetValue(d->WeightChannel,curve)?curve->Evaluate(session_->Position):0;bool active=curves->TryGetValue(d->EnabledChannel,curve)&&curve->Evaluate(session_->Position)>=.5;if(muted->Contains(d->WeightChannel)){strength=0;active=false;}enabled|=active;if(d==row->Definition)positive=strength;else negative=strength;}
-                row->Slider->Value=static_cast<int>(Math::Round(row->Control->Negative==nullptr?positive*100:50+(positive-negative)*50));row->Enabled->Checked=enabled;
+                row->Slider->Value=static_cast<int>(Math::Round(row->Control->Negative==nullptr?positive*100:50+(positive-negative)*50));row->Enabled->Checked=session_->Animation==nullptr||enabled;
             }row->Value->Text=row->Slider->Value.ToString()+"%";
         }refreshing_=false;if(cleared)PublishPreview();
     }
     void FacialSetupControl::PublishPreview(){auto preview=gcnew Dictionary<String^,double>();for each(auto row in rows_)if(row->Audition){double value=row->Slider->Value/100.0;preview[row->Definition->WeightChannel]=row->Enabled->Checked?row->Control->PositiveStrength(value):0;if(row->Control->Negative!=nullptr)preview[row->Control->Negative->WeightChannel]=row->Enabled->Checked?row->Control->NegativeStrength(value):0;}session_->LayerPreview=preview->Count?preview:nullptr;}
-    void FacialSetupControl::PreviewLayer(Object^ sender,EventArgs^){if(refreshing_||session_->Animation==nullptr)return;auto row=safe_cast<FacialLayerRow^>(safe_cast<Control^>(sender)->Tag);editing_=true;if(session_->AutoKey){session_->Pause();if(!row->AutoPending){row->AutoTime=session_->Position;row->AutoAnimation=session_->Animation;row->AutoRevision=session_->EditRevision;}row->AutoPending=true;}++row->PreviewRevision;row->Audition=true;row->Value->Text=row->Slider->Value.ToString()+"%";if(row->Pair!=nullptr&&row->Link->Checked){refreshing_=true;auto pair=row->Pair;pair->Slider->Value=row->Slider->Value;pair->Enabled->Checked=row->Enabled->Checked;pair->Audition=true;++pair->PreviewRevision;pair->Value->Text=pair->Slider->Value.ToString()+"%";refreshing_=false;}row->Slider->Update();row->Value->Update();if(row->Pair!=nullptr&&row->Link->Checked){row->Pair->Slider->Update();row->Pair->Value->Update();}try{PublishPreview();}finally{editing_=false;}}
-    void FacialSetupControl::WriteLayer(FacialLayerRow^ row,bool remove){if(session_->Animation==nullptr||keyWorker_->IsBusy)return;keyCancelled_=false;auto pair=row->Pair!=nullptr&&row->Link->Checked?row->Pair:nullptr;auto names=gcnew List<String^>();for each(auto current in gcnew array<FacialLayerRow^>{row,pair})if(current!=nullptr)for each(auto name in FacialLayerAuthoring::ControlChannels(current->Control))names->Add(name);auto before=session_->CaptureNamedCurves(names->ToArray());OdysseyLipSync::UI::OdysseyUiDispatcher::StartWorker(keyWorker_,gcnew array<Object^>{row,session_->Animation,session_->EditRevision,before,session_->Position,row->Slider->Value/100.0,row->Enabled->Checked,Interpolation,remove,row->PreviewRevision,pair,pair==nullptr?0LL:pair->PreviewRevision});RefreshPosition(nullptr,EventArgs::Empty);}
+    void FacialSetupControl::PreviewLayer(Object^ sender,EventArgs^){if(refreshing_)return;auto row=safe_cast<FacialLayerRow^>(safe_cast<Control^>(sender)->Tag);editing_=true;if(session_->AutoKey){session_->Pause();if(!row->AutoPending){row->AutoTime=session_->Position;row->AutoAnimation=session_->Animation;row->AutoRevision=session_->EditRevision;}row->AutoPending=true;}++row->PreviewRevision;row->Audition=true;row->Value->Text=row->Slider->Value.ToString()+"%";if(row->Pair!=nullptr&&row->Link->Checked){refreshing_=true;auto pair=row->Pair;pair->Slider->Value=row->Slider->Value;pair->Enabled->Checked=row->Enabled->Checked;pair->Audition=true;++pair->PreviewRevision;pair->Value->Text=pair->Slider->Value.ToString()+"%";refreshing_=false;}row->Slider->Update();row->Value->Update();if(row->Pair!=nullptr&&row->Link->Checked){row->Pair->Slider->Update();row->Pair->Value->Update();}try{PublishPreview();}finally{editing_=false;}}
+    void FacialSetupControl::WriteLayer(FacialLayerRow^ row,bool remove){if(keyWorker_->IsBusy||(remove&&session_->Animation==nullptr))return;EnsureAuthoring();keyCancelled_=false;auto pair=row->Pair!=nullptr&&row->Link->Checked?row->Pair:nullptr;auto names=gcnew List<String^>();for each(auto current in gcnew array<FacialLayerRow^>{row,pair})if(current!=nullptr)for each(auto name in FacialLayerAuthoring::ControlChannels(current->Control))names->Add(name);auto before=session_->CaptureNamedCurves(names->ToArray());OdysseyLipSync::UI::OdysseyUiDispatcher::StartWorker(keyWorker_,gcnew array<Object^>{row,session_->Animation,session_->EditRevision,before,session_->Position,row->Slider->Value/100.0,row->Enabled->Checked,Interpolation,remove,row->PreviewRevision,pair,pair==nullptr?0LL:pair->PreviewRevision});RefreshPosition(nullptr,EventArgs::Empty);}
     void FacialSetupControl::EditKey(Object^,DoWorkEventArgs^ e){auto work=safe_cast<array<Object^>^>(e->Argument);auto row=safe_cast<FacialLayerRow^>(work[0]);auto source=safe_cast<FacialAnimation^>(work[1]);auto before=safe_cast<Dictionary<String^,FacialCurve^>^>(work[3]);auto candidate=gcnew FacialAnimation();candidate->Duration=source->Duration;candidate->FramesPerSecond=source->FramesPerSecond;auto muted=LipSyncDirectionAuthoring::MutedChannels(source);for each(auto c in before->Values)if(c!=nullptr&&(safe_cast<bool>(work[8])||!muted->Contains(c->Channel)))candidate->Curves->Add(FacialAnimationGenerator::Copy(c));double time=safe_cast<double>(work[4]);bool removed=false;
         if(safe_cast<bool>(work[8])){for each(auto c in candidate->Curves){if(c->Locked)throw gcnew InvalidOperationException("This expression track is locked.");if(c->Channel->StartsWith("ODYSSEY_axis_"))continue;int nearest=-1;double distance=.5/candidate->FramesPerSecond+1e-9;for(int i=0;i<c->Keys->Count;++i){double delta=Math::Abs(c->Keys[i]->Time-time);if(delta<distance){distance=delta;nearest=i;}}if(nearest>=0){c->Keys->RemoveAt(nearest);removed=true;}}if(!removed)throw gcnew InvalidOperationException("No expression key at the playhead.");}
         else {for each(auto current in gcnew array<FacialLayerRow^>{row,safe_cast<FacialLayerRow^>(work[10])})if(current!=nullptr)FacialLayerAuthoring::SetControlKey(candidate,current->Control,time,safe_cast<double>(work[5]),safe_cast<bool>(work[6]),safe_cast<FacialInterpolation>(work[7]));}
         auto after=gcnew Dictionary<String^,FacialCurve^>();for each(auto name in before->Keys)after[name]=nullptr;for each(auto c in candidate->Curves)if(c->Keys->Count>0)after[c->Channel]=c;candidate->Validate();e->Result=gcnew array<Object^>{work,after};}
     void FacialSetupControl::KeyEdited(Object^,RunWorkerCompletedEventArgs^ e){if(!disposed_&&IsHandleCreated&&InvokeRequired){BeginInvoke(gcnew RunWorkerCompletedEventHandler(this,&FacialSetupControl::KeyEdited),gcnew array<Object^>{nullptr,e});return;}if(disposed_){delete keyWorker_;return;}try{if(keyCancelled_)throw gcnew OperationCanceledException("Expression key edit cancelled.");if(e->Error!=nullptr)throw e->Error;auto result=safe_cast<array<Object^>^>(e->Result);auto work=safe_cast<array<Object^>^>(result[0]);if(session_->Animation!=work[1]||session_->EditRevision!=safe_cast<long long>(work[2]))throw gcnew InvalidOperationException("The animation changed during key editing. Please try again.");auto row=safe_cast<FacialLayerRow^>(work[0]);session_->CommitNamedCurves(safe_cast<Dictionary<String^,FacialCurve^>^>(work[3]),safe_cast<Dictionary<String^,FacialCurve^>^>(result[1]));if(row->PreviewRevision==safe_cast<long long>(work[9]))row->Audition=false;auto pair=safe_cast<FacialLayerRow^>(work[10]);if(pair!=nullptr&&pair->PreviewRevision==safe_cast<long long>(work[11]))pair->Audition=false;PublishPreview();StatusChanged((safe_cast<bool>(work[8])?"Removed key: ":"Keyed ")+row->Definition->Name+" at "+safe_cast<double>(work[4]).ToString("F3")+" s.");}catch(Exception^ error){StatusChanged(error->Message);}RefreshPosition(nullptr,EventArgs::Empty);}
     void FacialSetupControl::ShowInfluence(Object^ sender,EventArgs^){
-        if(session_->Animation==nullptr||keyWorker_->IsBusy)return;influenceSource_=safe_cast<FacialLayerRow^>(safe_cast<Control^>(sender)->Tag);
+        if(keyWorker_->IsBusy)return;influenceSource_=safe_cast<FacialLayerRow^>(safe_cast<Control^>(sender)->Tag);
         auto dialog=gcnew Form();dialog->Text="Influence from "+influenceSource_->Control->Name;dialog->ClientSize=Drawing::Size(430,200);dialog->StartPosition=FormStartPosition::CenterParent;dialog->FormBorderStyle=FormBorderStyle::FixedDialog;dialog->MaximizeBox=false;dialog->MinimizeBox=false;dialog->ShowInTaskbar=false;
         auto targetLabel=gcnew Label();targetLabel->Text="Control to influence";targetLabel->SetBounds(12,12,400,22);dialog->Controls->Add(targetLabel);
         influenceTarget_=gcnew OdysseyLipSync::UI::OdysseyComboBox();influenceTarget_->DropDownStyle=ComboBoxStyle::DropDownList;influenceTarget_->SetBounds(12,36,406,26);dialog->Controls->Add(influenceTarget_);
@@ -175,12 +279,12 @@ namespace OdysseyLipSync { namespace Controls {
     }
     void FacialSetupControl::LoadInfluence(Object^,EventArgs^){
         if(influenceTarget_->SelectedIndex<0)return;auto target=safe_cast<List<FacialControlDefinition^>^>(influenceTarget_->Tag)[influenceTarget_->SelectedIndex];auto source=influenceSource_->Control;
-        double amount=session_->Animation->Evaluate(FacialLayerAuthoring::InfluenceChannel(source->Positive,target->Positive),0);
-        if(target->Negative!=nullptr)amount-=session_->Animation->Evaluate(FacialLayerAuthoring::InfluenceChannel(source->Positive,target->Negative),0);
+        double amount=session_->Animation==nullptr?0:session_->Animation->Evaluate(FacialLayerAuthoring::InfluenceChannel(source->Positive,target->Positive),0);
+        if(target->Negative!=nullptr&&session_->Animation!=nullptr)amount-=session_->Animation->Evaluate(FacialLayerAuthoring::InfluenceChannel(source->Positive,target->Negative),0);
         influenceAmount_->Minimum=target->Negative==nullptr?Decimal(0):Decimal(-100);influenceAmount_->Value=Decimal(amount==0?25:Math::Round(amount*100));influenceEnabled_->Checked=amount!=0;
     }
     void FacialSetupControl::SaveInfluence(Object^,EventArgs^){
-        if(influenceTarget_->SelectedIndex<0||session_->Animation==nullptr)return;
+        if(influenceTarget_->SelectedIndex<0)return;EnsureAuthoring();
         try{auto target=safe_cast<List<FacialControlDefinition^>^>(influenceTarget_->Tag)[influenceTarget_->SelectedIndex];auto source=influenceSource_->Control;
             auto before=session_->CaptureNamedCurves(FacialLayerAuthoring::InfluenceChannels(source,target));for each(auto curve in before->Values)if(curve!=nullptr&&curve->Locked)throw gcnew InvalidOperationException("This influence track is locked.");
             auto after=FacialLayerAuthoring::InfluenceCurves(source,target,influenceEnabled_->Checked?Decimal::ToDouble(influenceAmount_->Value)/100:0);
@@ -188,12 +292,12 @@ namespace OdysseyLipSync { namespace Controls {
         }catch(Exception^ error){MessageBox::Show(this,error->Message,"Expression influence",MessageBoxButtons::OK,MessageBoxIcon::Warning);}
     }
     void FacialSetupControl::CommitLayer(Object^ sender,EventArgs^){
-        if(refreshing_||!session_->AutoKey||session_->Animation==nullptr)return;
+        if(refreshing_||!session_->AutoKey)return;
         auto row=safe_cast<FacialLayerRow^>(safe_cast<Control^>(sender)->Tag);if(!row->AutoPending)return;
         auto pair=row->Pair!=nullptr&&row->Link->Checked?row->Pair:nullptr;
         try{if(session_->Animation!=row->AutoAnimation||session_->EditRevision!=row->AutoRevision)throw gcnew InvalidOperationException("The animation changed during this adjustment. Please try again.");if(keyWorker_->IsBusy)throw gcnew InvalidOperationException("Wait for the pending expression key edit.");
             auto controls=gcnew List<FacialControlDefinition^>();controls->Add(row->Control);if(pair!=nullptr)controls->Add(pair->Control);
-            editing_=true;session_->AutoKeyControls(controls->ToArray(),row->AutoTime,row->Slider->Value/100.0,row->Enabled->Checked,Interpolation);
+            EnsureAuthoring();editing_=true;session_->AutoKeyControls(controls->ToArray(),row->AutoTime,row->Slider->Value/100.0,row->Enabled->Checked,Interpolation);
             row->Audition=false;if(pair!=nullptr)pair->Audition=false;StatusChanged("AutoKey: "+row->Control->Name+" at "+row->AutoTime.ToString("F3")+" s.");
         }catch(Exception^ error){StatusChanged(error->Message);}finally{row->AutoPending=false;editing_=false;PublishPreview();RefreshPosition(nullptr,EventArgs::Empty);}
     }
