@@ -27,7 +27,7 @@ namespace OdysseyLipSync { namespace Controls {
         void RefreshTransport(bool busy,String^ operation);
         void UpdateFeedback(Unreal::FaceFeedback^ frame){feedback_->UpdateFeedback(frame,!session_->VisualUpdatesSuspended);face_->SetFeedback(frame);}
         void TogglePanel(String^ id);
-        bool PanelVisible(String^ id){return dock_->IsPanelVisible(id);}
+        bool PanelVisible(String^ id){return id=="character"?characterPanel_->Visible:dock_->IsPanelVisible(id);}
         property String^ WorkspaceLayout {String^ get(){return dock_->Preset;}}
         void WriteOutput(String^ level,String^ message){outputDocument_->Write(level,message);}
         void SaveLayout();
@@ -35,7 +35,7 @@ namespace OdysseyLipSync { namespace Controls {
         void ShowAnimation();
         void ShowScreenplay();
         void ShowDocument(String^ title,Control^ content);
-        void ShowCharacter(){dock_->ShowPanel("character");character_->Focus();}
+        void ShowCharacter(){character_->Focus();}
         void ShowOutput();
         void ToggleOutput();
         void ShowProperties(){dock_->ShowPanel("inspector");BuildInspector();}

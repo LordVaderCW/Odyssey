@@ -117,6 +117,68 @@ internal static class DockingInteractionTests
         return assertions;
     }
 
+    public static int RunCharacterPanel(string directory)
+    {
+        assertions=0;
+        using(var session=new OdysseyLipSync.Application.DocumentSession())
+        using(var form=new WF.Form())
+        using(var workflow=new OdysseyLipSync.Controls.ProductionWorkflowControl(session))
+        {
+            form.ShowInTaskbar=false;form.StartPosition=WF.FormStartPosition.Manual;
+            form.Location=new Point(-30000,-30000);form.ClientSize=new Size(1500,900);
+            var dock=(UI.OdysseyDockManager)Field(workflow,"dock_");
+            dock.PersistenceEnabled=false;dock.LayoutPath=Path.Combine(directory,"fixed-character-layout.json");
+            form.Controls.Add(workflow);form.Show();WF.Application.DoEvents();
+            var selector=(WF.Control)Field(workflow,"characterPanel_");
+            var character=(WF.ComboBox)Field(workflow,"character_");
+            var root=(WF.SplitContainer)Field(dock,"root_");
+            var stack=(WF.SplitContainer)Field(dock,"leftStack_");
+            Action checkPosition=delegate
+            {
+                Check(selector.Visible&&selector.Parent==root.Panel1&&selector.Dock==WF.DockStyle.Top,"character selector stays fixed in the left column");
+                Check(selector.Top==0&&selector.Bottom<=stack.Top,"fixed selector sits above Project Explorer without overlap");
+                Check(selector.Width==root.Panel1.ClientSize.Width,"fixed selector tracks the column width");
+                Check(selector.ClientRectangle.Contains(character.Bounds),"character field fits the compact panel");
+                Check(selector.Controls.Count==2&&character.Parent==selector,"selector contains only its label and field, without a dock titlebar");
+            };
+            checkPosition();
+            Check(!dock.Panels.ContainsKey("character"),"character selector is not a dockable panel");
+            Check(((WF.SplitContainer)Field(dock,"rightStack_")).Panel1Collapsed,"old right-hand character slot has no reserved space");
+            Check(dock.BackColor==UI.OdysseyThemeManager.Palette.Panel&&root.BackColor==dock.BackColor,"shell and grips use the plain panel background");
+            var groups=(Dictionary<string,UI.OdysseyTabControl>)Field(dock,"groups_");
+            using(var bitmap=new Bitmap(groups["Left"].Width,groups["Left"].Height))
+            {
+                groups["Left"].DrawToBitmap(bitmap,new Rectangle(Point.Empty,bitmap.Size));
+                Check(bitmap.GetPixel(0,0).ToArgb()==UI.OdysseyThemeManager.Palette.Panel.ToArgb(),"single dock group leaves no grey-blue background behind the panel");
+            }
+            foreach(var size in new[]{new Size(1280,720),new Size(1680,950)})
+            {
+                form.ClientSize=size;root.SplitterDistance=310;WF.Application.DoEvents();checkPosition();
+            }
+            foreach(string preset in new[]{"Screenplay Editing","Animation Authoring","Character Preview","Default"})
+            {workflow.SetWorkspace(preset);WF.Application.DoEvents();Check(selector.Visible&&selector.Parent==root.Panel1,"fixed selector survives preset "+preset);}
+            dock.HidePanel("project");WF.Application.DoEvents();
+            Check(selector.Visible&&!root.Panel1Collapsed,"hiding Project Explorer does not hide the fixed selector");
+            dock.ShowPanel("project");WF.Application.DoEvents();checkPosition();
+            dock.PersistenceEnabled=true;dock.SaveLayout();
+            var serializer=new System.Web.Script.Serialization.JavaScriptSerializer();
+            var saved=serializer.Deserialize<UI.DockLayout>(File.ReadAllText(dock.LayoutPath));
+            foreach(var placement in saved.Panels)Check(placement.Id!="character","new layouts do not persist a character docking placement");
+            saved.Panels.Add(new UI.DockPlacement{Id="character",Region="Character",Floating=true,Hidden=true});
+            File.WriteAllText(dock.LayoutPath,serializer.Serialize(saved));
+            int floating=form.OwnedForms.Length;dock.RestoreLayout();WF.Application.DoEvents();checkPosition();
+            Check(form.OwnedForms.Length==floating&&!dock.Panels.ContainsKey("character"),"old hidden/floating character placement cannot recreate or move the selector");
+            character.Enabled=true;workflow.ShowCharacter();
+            Check(character.ContainsFocus,"Characters command focuses the fixed field");
+            dock.PersistenceEnabled=false;workflow.SetWorkspace("Default");WF.Application.DoEvents();
+            using(var bitmap=new Bitmap(root.Panel1.Width,root.Panel1.Height))
+            {
+                root.Panel1.DrawToBitmap(bitmap,new Rectangle(Point.Empty,bitmap.Size));
+                bitmap.Save(Path.Combine(directory,"fixed-character-panel.png"));
+            }
+        }
+        return assertions;
+    }
     public static int Run(string directory)
     {
         assertions=0;var previous=UI.OdysseyControlSettings.Current;

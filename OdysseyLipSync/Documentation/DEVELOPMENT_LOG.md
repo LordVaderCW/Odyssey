@@ -2150,3 +2150,17 @@ Validation/deployment:
 - Git blob checks confirm the twelve restored resize/rendering source files match 1.3.10 commit 5b820c3. Evidence: Build/Diagnostics/ResizeRollback145/baseline-source-check.log. Dock and tab rendering retain the 1.3.10 paths alongside the retained newer features/settings.
 - File/Product/assembly metadata and actual About/status labels agree on 1.4.5 (1.4.5.0 metadata). SDK 1.2.2, IDE 1.0.2 and plugin 0.4.3 remain unchanged. Evidence: Build/Diagnostics/ResizeRollback145/Version/result.log.
 - Relaunched the normal interactive application from Build/x86; the process responds and reports 1.4.5.0. Full suite, x64, physical dragging and higher-DPI visual acceptance were not run. The focused native layout checks do not claim physical drag or frame-time validation.
+
+## 2026-12-29 - LipSync 1.4.6: fixed character selector and plain workspace background
+
+- Version review: LipSync 1.4.5 -> 1.4.6, one final-component increment for the combined requested UI update. Windows/managed metadata uses 1.4.6.0. SDK, IDE and Unreal plugin versions are unchanged.
+- Move the existing screenplay Character label and dropdown into a compact, automatically sized, framed strip above Project Explorer. It is not registered as a dockable panel and has no titlebar, collapse, detach, maximize or close controls. The Characters command focuses the same dropdown; remove its independent panel toggle from the Window menu.
+- Keep the fixed selector in the left column across presets, resizing and project-panel visibility changes. Existing saved character docking entries are ignored and future layouts omit them. Remove the empty right-side slot through the existing group visibility logic.
+- Replace the blue-grey separator fill behind panel shells and splitter grips with the plain theme panel background. Single-panel dock tab hosts paint their exposed area once instead of clearing a background and filling over it. Preserve normal opaque repainting and the restored native resize behavior; no frame-rate improvement is claimed.
+- Add a focused CharacterPanel runner for selector geometry, nested layout/presets, legacy hidden/floating placement, focus and shell background. Build and validation results follow after completion.
+
+Validation/deployment:
+- Canonical x86 Release build succeeded. Tests/Run-Tests.ps1 -Suite CharacterPanel passed 41 focused assertions, covering multiple sizes, presets, project visibility, legacy layout restoration, selector focus and plain shell backgrounds. Evidence: Build/Diagnostics/CharacterPanel146/Tests/character-panel-tests.log; build log: Build/Diagnostics/character-panel-146-build-test.log.
+- Inspected Build/Diagnostics/CharacterPanel146/Tests/fixed-character-panel.png: the compact framed Character label/dropdown sits immediately above Project Explorer, with no selector header or docking buttons and no blue-grey shell surround.
+- File/Product/assembly metadata and About/status agree on 1.4.6. Evidence: Build/Diagnostics/CharacterPanel146/Version/result.log. Relaunched the normal interactive app from Build/x86; the current interactive process responds with version 1.4.6.0.
+- Full suite, x64 and high-DPI checks were not run. git diff --check passed. No resize algorithm changes were made in this update.

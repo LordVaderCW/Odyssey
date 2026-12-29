@@ -102,6 +102,7 @@ ref class OdysseyDockManager : UserControl
     OdysseyDockManager(Control ^ documents, Control ^ animation);
     ~OdysseyDockManager();
     OdysseyDockPanel ^ AddPanel(String ^ id, String ^ title, Control ^ content, String ^ region);
+    void SetFixedLeftHeader(Control^ content);
     void Move(String ^ id, String ^ region);
     void ShowPanel(String ^ id);
     void HidePanel(String ^ id);
@@ -136,6 +137,7 @@ ref class OdysseyDockManager : UserControl
     OdysseyPanel ^ upperViewport_;
     SplitContainer ^ right_;
     SplitContainer ^ leftStack_;
+    Control^ fixedLeftHeader_;
     SplitContainer ^ rightStack_;
     SplitContainer ^ center_;
     SplitContainer ^ topWorkspace_;

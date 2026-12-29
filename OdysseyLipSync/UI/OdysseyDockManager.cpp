@@ -145,7 +145,7 @@ static SplitContainer ^ DockSplit(Orientation orientation, int width, int height
     s->Size = Drawing::Size(width, height);
     s->SplitterWidth = OdysseyThemeManager::Scale(s,OdysseyControlSettings::Current->SplitterWidth);
     s->SplitterDistance = distance;
-    s->BackColor = OdysseyThemeManager::Palette->Separator;
+    s->BackColor = OdysseyThemeManager::Palette->Panel;
     return s;
 } static void SetDistance(SplitContainer ^ split, int requested)
 {
@@ -488,6 +488,19 @@ OdysseyDockManager::~OdysseyDockManager()
         if (panel->Parent == nullptr)
             delete panel;
 }
+void OdysseyDockManager::SetFixedLeftHeader(Control^ content)
+{
+    if(fixedLeftHeader_==content)return;
+    if(fixedLeftHeader_!=nullptr)root_->Panel1->Controls->Remove(fixedLeftHeader_);
+    fixedLeftHeader_=content;
+    if(content!=nullptr)
+    {
+        content->Dock=DockStyle::Top;
+        root_->Panel1->Controls->Add(content);
+        leftStack_->BringToFront();
+    }
+    Visibility();
+}
 OdysseyDockPanel ^ OdysseyDockManager::AddPanel(String ^ id, String ^ title, Control ^ content, String ^ region)
 {
     auto panel = gcnew OdysseyDockPanel(id, title, content, this);
@@ -781,7 +794,8 @@ void OdysseyDockManager::Visibility()
 {
     bool a = groups_["Left"]->TabCount == 0, b = groups_["LowerLeft"]->TabCount == 0,
          c = groups_["BottomLeft"]->TabCount == 0;
-    root_->Panel1Collapsed = a && b && c;
+    root_->Panel1Collapsed = a && b && c && fixedLeftHeader_==nullptr;
+    leftStack_->Visible = !(a && b && c);
     leftStack_->Panel1Collapsed = a && !(b && c);
     leftStack_->Panel2Collapsed = b && c && !a;
     lowerLeft_->Panel1Collapsed = b && !c;
@@ -799,7 +813,7 @@ void OdysseyDockManager::Visibility()
         if(animationEmpty&&center_->Panel1Collapsed)center_->Panel1Collapsed=false;
         if(Panels->ContainsKey("dialogue"))
         {
-            bool upperEmpty=a&&b&&c&&characterEmpty&&inspectorEmpty&&previewEmpty&&groups_["Documents"]->TabCount==0;
+            bool upperEmpty=fixedLeftHeader_==nullptr&&a&&b&&c&&characterEmpty&&inspectorEmpty&&previewEmpty&&groups_["Documents"]->TabCount==0;
             if(upperEmpty&&!animationEmpty)center_->Panel2Collapsed=false;
             center_->Panel1Collapsed=upperEmpty&&!animationEmpty;
         }

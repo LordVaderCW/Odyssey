@@ -55,6 +55,7 @@ internal static class DialogueRegressionTests
     {
         try
         {
+            if(args.Length>1&&args[1]=="--character-panel"){assertions+=DockingInteractionTests.RunCharacterPanel(args[0]);Console.WriteLine("PASS: "+assertions+" fixed character panel assertions");return 0;}
             if(args.Length>1&&args[1]=="--splitter-drag")
             {
                 assertions+=DockingInteractionTests.RunSplitters(args[0]);

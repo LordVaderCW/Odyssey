@@ -249,12 +249,11 @@ void OdysseyThemeManager::Apply(Control ^ c)
         b->ForeColor=custom!=nullptr&&custom->SemanticFace?p->BrandWhite:p->Icon;
     }
     else if (dynamic_cast<SplitContainer^>(c)!=nullptr)
-    { c->BackColor=p->Separator;c->ForeColor=p->Text; }
+    { c->BackColor=p->Panel;c->ForeColor=p->Text; }
     else if (dynamic_cast<Form^>(c)!=nullptr)
     { c->BackColor=p->Background;c->ForeColor=p->Text; }
     else if (dynamic_cast<Panel ^>(c) != nullptr || dynamic_cast<TabPage ^>(c) != nullptr || dynamic_cast<UserControl ^>(c) != nullptr)
-    { c->BackColor=dynamic_cast<String^>(c->Tag)=="panel-shell"||
-          (dynamic_cast<TabPage^>(c)!=nullptr&&c->Controls->Count==1&&dynamic_cast<String^>(c->Controls[0]->Tag)=="panel-shell")?p->Separator:p->Panel;c->ForeColor=p->Text; }
+    { c->BackColor=p->Panel;c->ForeColor=p->Text; }
     else if (dynamic_cast<Label ^>(c) != nullptr || dynamic_cast<CheckBox ^>(c) != nullptr || dynamic_cast<RadioButton^>(c) != nullptr)
     {
         c->ForeColor = p->Text;
@@ -912,12 +911,15 @@ void OdysseyTabControl::OnPaint(PaintEventArgs ^ e)
 {
     auto p = OdysseyThemeManager::Palette;
     auto g = e->Graphics;
+    if (HideSingleTab && TabCount <= 1)
+    {
+        g->FillRectangle(OdysseyDrawing::Brush(p->Panel),e->ClipRectangle);
+        return;
+    }
     g->Clear(p->Background);
     auto body = DisplayRectangle;
     g->FillRectangle(OdysseyDrawing::Brush(p->Panel), body);
     if(!HideSingleTab)OdysseyNavigationArtwork::Surface(g,Rectangle(0,body.Y-2,Width,Math::Max(0,Height-body.Y+2)),"TabControl",!Enabled?"Disabled":ContainsFocus||SelectedIndex>=0?"Selected":hotTab_>=0?"Hovered":"Enabled");
-    if (HideSingleTab && TabCount <= 1)
-        return;
     for (int i = firstTab_; i < TabCount; ++i)
     {
         auto r = TabBounds(i);
