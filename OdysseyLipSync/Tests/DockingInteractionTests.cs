@@ -52,6 +52,71 @@ internal static class DockingInteractionTests
     private static void Escape(UI.OdysseyDockPanel panel)
     {Post(Header(panel).Handle,0x100,new IntPtr(27),IntPtr.Zero);Post(Header(panel).Handle,0x101,new IntPtr(27),IntPtr.Zero);WF.Application.DoEvents();}
 
+    private static void CheckSplitterPreferences(string directory)
+    {
+        string previousPath=UI.OdysseyControlSettings.StoragePath;
+        var previous=UI.OdysseyControlSettings.Current;
+        string path=Path.Combine(directory,"splitter-preferences-"+Guid.NewGuid().ToString("N")+".json");
+        try
+        {
+            UI.OdysseyControlSettings.StoragePath=path;UI.OdysseyControlSettings.Load();
+            Check(UI.OdysseyControlSettings.Current.SplitterWidth==10,"new installations use 10px dividers");
+            foreach(var sample in new[]{new[]{1,5,10},new[]{1,16,16},new[]{2,16,10},new[]{2,5,5},new[]{3,16,16}})
+            {
+                File.WriteAllText(path,"{\"Version\":"+sample[0]+",\"SplitterWidth\":"+sample[1]+",\"IconWidth\":18}");
+                UI.OdysseyControlSettings.Load();
+                var loaded=UI.OdysseyControlSettings.Current;
+                Check(loaded.Version==3&&loaded.SplitterWidth==sample[2]&&loaded.IconWidth==18,"old default divider widths migrate without changing custom widths or unrelated metrics: schema "+sample[0]+" width "+sample[1]);
+            }
+            var saved=UI.OdysseyControlSettings.Current;saved.SplitterWidth=12;UI.OdysseyControlSettings.Save(saved);
+            UI.OdysseyControlSettings.Apply(new UI.OdysseyControlPreferences());UI.OdysseyControlSettings.Load();
+            Check(UI.OdysseyControlSettings.Current.Version==3&&UI.OdysseyControlSettings.Current.SplitterWidth==12,"custom divider width survives saving and reopening settings");
+        }
+        finally
+        {
+            UI.OdysseyControlSettings.StoragePath=previousPath;UI.OdysseyControlSettings.Apply(previous);
+            if(File.Exists(path))File.Delete(path);
+        }
+    }
+
+    // Exercise the restored native layout without capturing or moving the
+    // desktop pointer. Mouse dragging is supplied by the 1.3.10 implementation.
+    public static int RunSplitters(string directory)
+    {
+        assertions=0;
+        CheckSplitterPreferences(directory);
+        foreach(var orientation in new[]{WF.Orientation.Vertical,WF.Orientation.Horizontal})
+        foreach(bool rtl in new[]{false,true})
+        using(var form=new WF.Form())using(var split=new UI.OdysseySplitContainer())
+        {
+            form.ShowInTaskbar=false;form.StartPosition=WF.FormStartPosition.Manual;
+            form.Location=new Point(-30000,-30000);form.ClientSize=new Size(600,400);
+            split.Dock=WF.DockStyle.Fill;split.Orientation=orientation;
+            split.RightToLeft=rtl?WF.RightToLeft.Yes:WF.RightToLeft.No;
+            form.Controls.Add(split);split.SplitterWidth=10;split.Panel1MinSize=80;split.Panel2MinSize=100;
+            var first=new WF.Panel{Dock=WF.DockStyle.Fill};
+            var second=new WF.Panel{Dock=WF.DockStyle.Fill};
+            var nested=new UI.OdysseySplitContainer{Dock=WF.DockStyle.Fill};
+            var content=new WF.Panel{Dock=WF.DockStyle.Fill};
+            nested.Panel2.Controls.Add(content);second.Controls.Add(nested);
+            split.Panel1.Controls.Add(first);split.Panel2.Controls.Add(second);
+            form.Show();WF.Application.DoEvents();
+            foreach(int distance in new[]{80,150,260,110,220})
+            {
+                split.SplitterDistance=distance;WF.Application.DoEvents();
+                Check(split.SplitterDistance==distance,"restored divider accepts final distances in both orientations and RTL");
+                Check(first.Bounds==split.Panel1.ClientRectangle&&second.Bounds==split.Panel2.ClientRectangle,"pane contents settle to native panel bounds");
+                Check(nested.Bounds==second.ClientRectangle&&content.Bounds==nested.Panel2.ClientRectangle,"nested dividers and their contents reflow after resizing");
+                Check(split.SplitterHitBounds==split.SplitterRectangle,"divider artwork and native input use the same rectangle");
+            }
+            split.Panel2Collapsed=true;WF.Application.DoEvents();
+            Check(first.Bounds==split.Panel1.ClientRectangle,"panel collapse lays out remaining content");
+            split.Panel2Collapsed=false;WF.Application.DoEvents();
+            Check(second.Bounds==split.Panel2.ClientRectangle&&content.Visible,"restoring the panel restores nested content");
+        }
+        return assertions;
+    }
+
     public static int Run(string directory)
     {
         assertions=0;var previous=UI.OdysseyControlSettings.Current;
@@ -75,7 +140,7 @@ internal static class DockingInteractionTests
                 Check(menu.DropDown.Visible,"the first native mouse click opens panel options");menu.HideDropDown();
                 CheckHeaderCommands(project,false);
                 var split=(UI.OdysseySplitContainer)Field(dock,"root_");
-                Check(split.SplitterWidth==UI.OdysseyThemeManager.Scale(split,16)&&split.SplitterHitBounds==split.SplitterRectangle,"16px divider drawing and interaction use the native splitter rectangle");
+                Check(split.SplitterWidth==UI.OdysseyThemeManager.Scale(split,10)&&split.SplitterHitBounds==split.SplitterRectangle,"10px divider drawing and interaction use the native splitter rectangle");
 
                 var compact=new UI.OdysseyControlPreferences{IconWidth=12,IconHeight=16,TitleHeight=24,HeaderPadding=0,HeaderMargin=1,HeaderInset=2,HeaderButtonPadding=1};
                 UI.OdysseyControlSettings.Apply(compact);WF.Application.DoEvents();

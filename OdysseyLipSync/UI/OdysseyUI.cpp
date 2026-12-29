@@ -17,7 +17,7 @@ String^ OdysseyControlSettings::Path()
 }
 void OdysseyControlPreferences::Validate()
 {
-    if(Version!=2||(TitleAlignment!="Left"&&TitleAlignment!="Center"&&TitleAlignment!="Right")||
+    if(Version!=3||(TitleAlignment!="Left"&&TitleAlignment!="Center"&&TitleAlignment!="Right")||
        (IconAlignment!="Left"&&IconAlignment!="Center"&&IconAlignment!="Right")||
        TitleHeight<24||TitleHeight>96||IconWidth<8||IconWidth>64||IconHeight<8||IconHeight>64||
        HeaderPadding<0||HeaderPadding>24||HeaderMargin<0||HeaderMargin>16||HeaderInset<0||HeaderInset>24||HeaderButtonPadding<0||HeaderButtonPadding>24||
@@ -30,7 +30,7 @@ void OdysseyControlPreferences::Validate()
 }
 void OdysseyControlSettings::Apply(OdysseyControlPreferences^ preferences)
 {
-    if(preferences==nullptr||preferences->Version!=2)throw gcnew ArgumentException("Unsupported control preferences.");
+    if(preferences==nullptr||preferences->Version!=3)throw gcnew ArgumentException("Unsupported control preferences.");
     preferences->Validate();
     bool equal=true;
     for each(auto property in OdysseyControlPreferences::typeid->GetProperties())
@@ -49,7 +49,18 @@ void OdysseyControlSettings::Load()
         if(System::IO::File::Exists(path)&&(gcnew System::IO::FileInfo(path))->Length<=65536)
         {
             auto saved=(gcnew System::Web::Script::Serialization::JavaScriptSerializer())->Deserialize<OdysseyControlPreferences^>(System::IO::File::ReadAllText(path));
-            if(saved!=nullptr){if(saved->Version==1){if(saved->SplitterWidth==5)saved->SplitterWidth=16;saved->Version=2;}saved->Validate();preferences=saved;}
+            if(saved!=nullptr)
+            {
+                // Migrate only the default for the saved schema. A custom 16px
+                // width from version 1 must not be mistaken for version 2's default.
+                if(saved->Version==1||saved->Version==2)
+                {
+                    int previousDefault=saved->Version==1?5:16;
+                    if(saved->SplitterWidth==previousDefault)saved->SplitterWidth=10;
+                    saved->Version=3;
+                }
+                saved->Validate();preferences=saved;
+            }
         }
     }
     catch(Exception^) { }
@@ -57,7 +68,7 @@ void OdysseyControlSettings::Load()
 }
 void OdysseyControlSettings::Save(OdysseyControlPreferences^ preferences)
 {
-    if(preferences==nullptr||preferences->Version!=2)throw gcnew ArgumentException("Unsupported control preferences.");
+    if(preferences==nullptr||preferences->Version!=3)throw gcnew ArgumentException("Unsupported control preferences.");
     preferences->Validate();String^ path=System::IO::Path::GetFullPath(Path());
     System::IO::Directory::CreateDirectory(System::IO::Path::GetDirectoryName(path));
     Odyssey::Classes::Systems::Dialogue::Serialization::DialogueProjectSerializer::WriteAtomic(path,

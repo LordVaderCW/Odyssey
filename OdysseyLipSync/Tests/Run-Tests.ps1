@@ -1,4 +1,4 @@
-param([ValidateSet('Debug','Release')][string]$Configuration='Release', [ValidateSet('x64','x86')][string]$Platform='x86', [string]$OutputDirectory='', [string]$EvidenceDirectory='', [ValidateSet('All','Automated','Desktop','Integration')][string]$Suite='All')
+param([ValidateSet('Debug','Release')][string]$Configuration='Release', [ValidateSet('x64','x86')][string]$Platform='x86', [string]$OutputDirectory='', [string]$EvidenceDirectory='', [ValidateSet('All','Automated','Desktop','Integration','Splitters')][string]$Suite='All')
 $ErrorActionPreference='Stop'
 $repo=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 $locator=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
@@ -33,7 +33,7 @@ $test=Join-Path $evidence 'OdysseyLipSync.RegressionTests.exe'
 & $compiler /nologo /langversion:4 "/platform:$Platform" "/out:$test" "/reference:${env:ProgramFiles(x86)}/Reference Assemblies/Microsoft/Framework/.NETFramework/v4.0/WindowsBase.dll" "/reference:$output/Odyssey.dll" "/reference:$output/OdysseyLipSync.exe" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll (Join-Path $PSScriptRoot 'DialogueRegressionTests.cs') (Join-Path $PSScriptRoot 'CustomControlInputTests.cs') (Join-Path $PSScriptRoot 'CustomComboInputTests.cs') (Join-Path $PSScriptRoot 'PreviewInteractionTests.cs') (Join-Path $PSScriptRoot 'ArtworkRendererTests.cs') (Join-Path $PSScriptRoot 'ThemePersistenceTests.cs') (Join-Path $PSScriptRoot 'SettingsAppearanceTests.cs') (Join-Path $PSScriptRoot 'DockingInteractionTests.cs') (Join-Path $PSScriptRoot 'ScrollbarMetricsTests.cs')
 if($LASTEXITCODE -ne 0){throw 'Test compilation failed.'}
 # A mixed native/managed EXE must host its own interoperability tests.
-$report=Join-Path $evidence $(if($Suite -eq 'Desktop'){'desktop-input-tests.log'}else{'sdk-tests.log'})
+$report=Join-Path $evidence $(if($Suite -eq 'Desktop'){'desktop-input-tests.log'}elseif($Suite -eq 'Splitters'){'splitter-drag-tests.log'}else{'sdk-tests.log'})
 if(Test-Path -LiteralPath $report){Remove-Item -LiteralPath $report}
 # Keep desktop verification independently repeatable without making the user
 # reserve their pointer for the remaining native, layout and compatibility work.
@@ -41,7 +41,8 @@ Write-Output "Running $Suite suite. All remains the default; Automated and Deskt
 $previousSuite=$env:ODYSSEY_REGRESSION_SUITE
 try {
     $env:ODYSSEY_REGRESSION_SUITE=$Suite
-    $process=Start-Process -FilePath (Join-Path $output 'OdysseyLipSync.exe') -ArgumentList @('--run-regressions',('"'+$report+'"'),('"'+(Join-Path $PSScriptRoot 'Fixtures')+'"')) -WindowStyle Hidden -PassThru
+    $fixtureArgument=if($Suite -eq 'Splitters'){'--splitter-drag'}else{Join-Path $PSScriptRoot 'Fixtures'}
+    $process=Start-Process -FilePath (Join-Path $output 'OdysseyLipSync.exe') -ArgumentList @('--run-regressions',('"'+$report+'"'),('"'+$fixtureArgument+'"')) -WindowStyle Hidden -PassThru
 } finally { $env:ODYSSEY_REGRESSION_SUITE=$previousSuite }
 # Includes theme save/rollback and docking input matrices in addition to repeated
 # 30,000-key loads, cancellation, disposal and UI rendering stress cases.
@@ -49,7 +50,7 @@ try {
 if(!$process.WaitForExit(360000)){ $process.Kill(); throw 'Regression tests timed out.' }
 if(Test-Path $report){ Get-Content $report }
 if($process.ExitCode -ne 0){throw 'SDK / native import regressions failed.'}
-if($Suite -eq 'Desktop'){return}
+if($Suite -eq 'Desktop' -or $Suite -eq 'Splitters'){return}
 $nativeTest=Join-Path $evidence 'MetaHumanNativeTests.exe'
 & $compiler /nologo "/platform:$Platform" "/out:$nativeTest" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll (Join-Path $PSScriptRoot 'MetaHumanNativeTests.cs')
 if($LASTEXITCODE -ne 0){throw 'Native mesh test compilation failed.'}

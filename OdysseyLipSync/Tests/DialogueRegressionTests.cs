@@ -55,6 +55,13 @@ internal static class DialogueRegressionTests
     {
         try
         {
+            if(args.Length>1&&args[1]=="--splitter-drag")
+            {
+                assertions+=DockingInteractionTests.RunSplitters(args[0]);
+                assertions+=ScrollbarMetricsTests.Run(args[0]);
+                assertions+=ArtworkRendererTests.Run(args[0]);
+                Console.WriteLine("PASS: "+assertions+" native splitter layout, scrollbar and artwork assertions");return 0;
+            }
             if(args.Length>1&&args[1]=="--docking-interaction"){assertions+=DockingInteractionTests.Run(args[0]);Console.WriteLine("PASS: "+assertions+" docking interaction assertions");return 0;}
             if(args.Length>1&&args[1]=="--desktop-framework"){DesktopFramework(args[0]);Console.WriteLine("PASS: "+assertions+" desktop framework assertions");return 0;}
             if(args.Length>1&&args[1]=="--scrollbar-metrics"){assertions+=ScrollbarMetricsTests.Run(args[0]);Console.WriteLine("PASS: "+assertions+" scrollbar geometry assertions");return 0;}
