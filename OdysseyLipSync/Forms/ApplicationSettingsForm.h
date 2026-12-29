@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "../UI/OdysseyUI.h"
 #include "../Unreal/PreviewController.h"
 namespace OdysseyLipSync { namespace Forms {
@@ -49,7 +49,7 @@ namespace OdysseyLipSync { namespace Forms {
         void ThemeNameChanged(Object^,EventArgs^);
         void ThemeColorChanged(Object^,EventArgs^);void PickThemeColor(Object^,EventArgs^);
         void ThemeFile(Object^,EventArgs^);void PreviewTheme();
-        CheckBox^ showPanelMenus_;CheckBox^ showPanelClose_;CheckBox^ showPanelIcons_;
+        CheckBox^ showPanelMaximize_;CheckBox^ showPanelMenus_;CheckBox^ showPanelClose_;CheckBox^ showPanelIcons_;
         String^ originalTheme_;UI::OdysseyControlPreferences^ originalControls_;bool graphicsReady_,graphicsSaved_,graphicsRestored_;
         ComboBox^ titleAlignment_;ComboBox^ iconAlignment_;
         NumericUpDown^ titleHeight_;NumericUpDown^ iconWidth_;NumericUpDown^ iconHeight_;NumericUpDown^ headerPadding_;NumericUpDown^ headerMargin_;

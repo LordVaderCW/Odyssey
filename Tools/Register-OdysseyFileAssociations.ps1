@@ -119,7 +119,7 @@ if($Action -eq 'Register' -and $Extensions -contains '.odna' -and ($UnrealEditor
 }
 $entries=@(
     [pscustomobject]@{Extension='.odyl';ProgId='Odyssey.LipSync.Project';Description='Odyssey LipSync Project';Executable=(Join-Path $BuildDirectory 'OdysseyLipSync.exe');Arguments='--open-project "%1"'},
-    [pscustomobject]@{Extension='.odsk';ProgId='Odyssey.Desktop.Project';Description='Odyssey Desktop Project';Executable=(Join-Path $BuildDirectory 'OdysseyDesktop.exe');Arguments='--open-project "%1"'},
+    [pscustomobject]@{Extension='.odsk';ProgId='OdysseyIDE.Project';Description='OdysseyIDE Project';Executable=(Join-Path $BuildDirectory 'OdysseyIDE.exe');Arguments='--open-project "%1"'},
     [pscustomobject]@{Extension='.odna';ProgId='Odyssey.DNA.Project';Description='OdysseyDNA Character Project';Executable=$DnaExecutable;Arguments=$dnaArguments;Icon=$dnaIcon}
 ) | Where-Object {$Extensions -contains $_.Extension}
 

@@ -38,7 +38,7 @@ Older `production.json` / `.olwf` projects retain their filename, root screenpla
 and `Clips` layout when opened; no automatic relocation or deletion is performed.
 The `.odyl` file is the single project entry point, not a packed media archive.
 Internal JSON files remain editable asset data. The extension family reserves
-`.odna` for OdysseyDNA projects and `.odsk` for OdysseyDesktop projects; those
+`.odna` for OdysseyDNA projects and `.odsk` for OdysseyIDE projects; those
 applications' project serializers are separate from this LipSync format.
 
 The Screenplay tab is a read-only, word-wrapped reading view: scene headings and

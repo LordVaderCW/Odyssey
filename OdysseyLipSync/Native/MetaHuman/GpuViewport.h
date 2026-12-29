@@ -23,9 +23,10 @@ struct GpuViewport {
  struct Constants {DirectX::XMFLOAT4X4 transform;float pivot[4];float color[4];unsigned count,mode,eye,pad;float iris[4],pupil[4],highlight[4];};
  Ptr<ID3D11Device> device;Ptr<ID3D11DeviceContext> context;Ptr<IDXGISwapChain> swap;
  Ptr<ID3D11RenderTargetView> target;Ptr<ID3D11DepthStencilView> depth;
+ Ptr<ID3D11Texture2D> backBuffer,multisampleColor;UINT samples=1;
  Ptr<ID3D11ComputeShader> deform,normals;Ptr<ID3D11VertexShader> vertex;Ptr<ID3D11PixelShader> pixel;
  Ptr<ID3D11Buffer> constants;Ptr<ID3D11RasterizerState> raster;
- Ptr<ID3D11BlendState> depthOnly;Ptr<ID3D11DepthStencilState> lineDepth;
+ Ptr<ID3D11BlendState> depthOnly,lineBlend;Ptr<ID3D11DepthStencilState> lineDepth;
  Buffer matrices,shapeWeights,jointPoints;std::vector<std::vector<Geometry>> levels;
  HWND window=nullptr;int width=0,height=0;unsigned poseRevision=~0u;std::string adapter;unsigned long long frames=0;HRESULT presentStatus=S_OK;
  static void check(HRESULT result,const char* operation){if(FAILED(result))throw std::runtime_error(std::string(operation)+" ("+std::to_string(static_cast<unsigned>(result))+")");}
@@ -72,8 +73,17 @@ float4 Pixel(Out i):SV_Target {
   check(device->CreateComputeShader(d->GetBufferPointer(),d->GetBufferSize(),nullptr,&deform),"GPU skinning shader");check(device->CreateComputeShader(n->GetBufferPointer(),n->GetBufferSize(),nullptr,&normals),"GPU normals shader");
   check(device->CreateVertexShader(v->GetBufferPointer(),v->GetBufferSize(),nullptr,&vertex),"GPU vertex shader");check(device->CreatePixelShader(p->GetBufferPointer(),p->GetBufferSize(),nullptr,&pixel),"GPU pixel shader");
   D3D11_BUFFER_DESC cb{};cb.ByteWidth=sizeof(Constants);cb.BindFlags=D3D11_BIND_CONSTANT_BUFFER;check(device->CreateBuffer(&cb,nullptr,&constants),"GPU camera constants");
-  D3D11_RASTERIZER_DESC rs{};rs.FillMode=D3D11_FILL_SOLID;rs.CullMode=D3D11_CULL_NONE;rs.DepthClipEnable=TRUE;rs.AntialiasedLineEnable=TRUE;check(device->CreateRasterizerState(&rs,&raster),"GPU rasterizer");
+  // The flip-model swap chain stays single-sampled. Render both the depth
+  // prepass and the wireframe at the same sample locations, then resolve.
+  for(UINT candidate: {4u,2u}){UINT colorQuality=0,depthQuality=0;
+   if(SUCCEEDED(device->CheckMultisampleQualityLevels(DXGI_FORMAT_B8G8R8A8_UNORM,candidate,&colorQuality))&&
+      SUCCEEDED(device->CheckMultisampleQualityLevels(DXGI_FORMAT_D24_UNORM_S8_UINT,candidate,&depthQuality))&&colorQuality&&depthQuality){samples=candidate;break;}}
+  D3D11_RASTERIZER_DESC rs{};rs.FillMode=D3D11_FILL_SOLID;rs.CullMode=D3D11_CULL_NONE;rs.DepthClipEnable=TRUE;rs.MultisampleEnable=samples>1;rs.AntialiasedLineEnable=samples==1;check(device->CreateRasterizerState(&rs,&raster),"GPU rasterizer");
   D3D11_BLEND_DESC bd{};bd.RenderTarget[0].RenderTargetWriteMask=0;check(device->CreateBlendState(&bd,&depthOnly),"GPU depth prepass");
+  auto& blend=bd.RenderTarget[0];blend.RenderTargetWriteMask=D3D11_COLOR_WRITE_ENABLE_ALL;blend.BlendEnable=TRUE;
+  blend.SrcBlend=D3D11_BLEND_SRC_ALPHA;blend.DestBlend=D3D11_BLEND_INV_SRC_ALPHA;blend.BlendOp=D3D11_BLEND_OP_ADD;
+  blend.SrcBlendAlpha=D3D11_BLEND_ONE;blend.DestBlendAlpha=D3D11_BLEND_ZERO;blend.BlendOpAlpha=D3D11_BLEND_OP_ADD;
+  check(device->CreateBlendState(&bd,&lineBlend),"GPU line coverage blend");
   D3D11_DEPTH_STENCIL_DESC ds{};ds.DepthEnable=TRUE;ds.DepthWriteMask=D3D11_DEPTH_WRITE_MASK_ZERO;ds.DepthFunc=D3D11_COMPARISON_LESS_EQUAL;check(device->CreateDepthStencilState(&ds,&lineDepth),"GPU wire depth");
   matrices=buffer(sizeof(Matrix),jointCount,nullptr);shapeWeights=buffer(sizeof(float),std::max<size_t>(1,shapeCount),nullptr);jointPoints=buffer(sizeof(V),jointCount,nullptr);
  }
@@ -98,7 +108,16 @@ float4 Pixel(Out i):SV_Target {
    g.triangles=buffer(sizeof(unsigned),surface.triangles.size(),surface.triangles.data(),false,true);g.edges=buffer(sizeof(unsigned),surface.edges.size(),surface.edges.data(),false,true);g.uv=buffer(sizeof(UV),surface.eyeUV.size(),surface.eyeUV.data());g.positions=buffer(sizeof(V),count,nullptr,true);g.normals=buffer(sizeof(V),count,nullptr,true);
   }}
  }
- void resize(int w,int h){if(w==width&&h==height&&target)return;context->OMSetRenderTargets(0,nullptr,nullptr);target.Reset();depth.Reset();check(swap->ResizeBuffers(0,w,h,DXGI_FORMAT_UNKNOWN,0),"Resize GPU preview");Ptr<ID3D11Texture2D> back;check(swap->GetBuffer(0,IID_PPV_ARGS(&back)),"GPU back buffer");check(device->CreateRenderTargetView(back.Get(),nullptr,&target),"GPU frame target");D3D11_TEXTURE2D_DESC d{};d.Width=w;d.Height=h;d.MipLevels=1;d.ArraySize=1;d.Format=DXGI_FORMAT_D24_UNORM_S8_UINT;d.SampleDesc.Count=1;d.BindFlags=D3D11_BIND_DEPTH_STENCIL;Ptr<ID3D11Texture2D> z;check(device->CreateTexture2D(&d,nullptr,&z),"GPU depth buffer");check(device->CreateDepthStencilView(z.Get(),nullptr,&depth),"GPU depth view");width=w;height=h;}
+ void resize(int w,int h){
+  if(w==width&&h==height&&target)return;
+  context->OMSetRenderTargets(0,nullptr,nullptr);target.Reset();depth.Reset();multisampleColor.Reset();backBuffer.Reset();
+  check(swap->ResizeBuffers(0,w,h,DXGI_FORMAT_UNKNOWN,0),"Resize GPU preview");check(swap->GetBuffer(0,IID_PPV_ARGS(&backBuffer)),"GPU back buffer");
+  D3D11_TEXTURE2D_DESC d{};d.Width=w;d.Height=h;d.MipLevels=1;d.ArraySize=1;d.Format=DXGI_FORMAT_B8G8R8A8_UNORM;d.SampleDesc.Count=samples;d.BindFlags=D3D11_BIND_RENDER_TARGET;
+  if(samples>1)check(device->CreateTexture2D(&d,nullptr,&multisampleColor),"GPU multisample color buffer");
+  check(device->CreateRenderTargetView(samples>1?multisampleColor.Get():backBuffer.Get(),nullptr,&target),"GPU frame target");
+  d.Format=DXGI_FORMAT_D24_UNORM_S8_UINT;d.BindFlags=D3D11_BIND_DEPTH_STENCIL;Ptr<ID3D11Texture2D> z;
+  check(device->CreateTexture2D(&d,nullptr,&z),"GPU depth buffer");check(device->CreateDepthStencilView(z.Get(),nullptr,&depth),"GPU depth view");width=w;height=h;
+ }
  void setConstants(const Constants& value){context->UpdateSubresource(constants.Get(),0,nullptr,&value,0,0);ID3D11Buffer* b=constants.Get();context->CSSetConstantBuffers(0,1,&b);context->VSSetConstantBuffers(0,1,&b);context->PSSetConstantBuffers(0,1,&b);}
  void solve(int lod,unsigned revision,const std::vector<M>& skin,const std::vector<float>& shapes,const std::vector<V>& points,V pivot,float extent){
   if(poseRevision!=revision){std::vector<Matrix> m(skin.size());for(size_t i=0;i<skin.size();++i)for(int r=0;r<3;++r){for(int c=0;c<3;++c)m[i].rows[r*4+c]=skin[i].a[r][c];m[i].rows[r*4+3]=r==0?skin[i].t.x:r==1?skin[i].t.y:skin[i].t.z;}context->UpdateSubresource(matrices.data.Get(),0,nullptr,m.data(),0,0);if(!shapes.empty())context->UpdateSubresource(shapeWeights.data.Get(),0,nullptr,shapes.data(),0,0);context->UpdateSubresource(jointPoints.data.Get(),0,nullptr,points.data(),0,0);poseRevision=revision;}
@@ -113,11 +132,13 @@ float4 Pixel(Out i):SV_Target {
   using namespace DirectX;auto view=XMMatrixRotationY(camera[0])*XMMatrixRotationX(camera[1])*XMMatrixTranslation(camera[2],camera[3],-2/std::clamp(camera[5],.5f,2.f));auto projection=XMMatrixPerspectiveFovRH(std::clamp(camera[4],15.f,90.f)*.01745329252f,static_cast<float>(w)/h,.02f,30.f);Constants c{};XMStoreFloat4x4(&c.transform,XMMatrixTranspose(view*projection));
   auto copyColor=[](float* target,V color){target[0]=color.x;target[1]=color.y;target[2]=color.z;target[3]=1;};
   copyColor(c.iris,palette.colors[ViewportPalette::Iris]);copyColor(c.pupil,palette.colors[ViewportPalette::Pupil]);copyColor(c.highlight,palette.colors[ViewportPalette::Highlight]);
-  for(int pass=0;pass<(topology?2:1);++pass){context->OMSetDepthStencilState(pass?lineDepth.Get():nullptr,0);context->OMSetBlendState(!mesh&&pass==0?depthOnly.Get():nullptr,nullptr,~0u);context->IASetPrimitiveTopology(pass?D3D11_PRIMITIVE_TOPOLOGY_LINELIST:D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+  for(int pass=0;pass<(topology?2:1);++pass){context->OMSetDepthStencilState(pass?lineDepth.Get():nullptr,0);context->OMSetBlendState(!mesh&&pass==0?depthOnly.Get():pass&&samples==1?lineBlend.Get():nullptr,nullptr,~0u);context->IASetPrimitiveTopology(pass?D3D11_PRIMITIVE_TOPOLOGY_LINELIST:D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
    for(size_t s=0;s<surfaces.size();++s){const auto& surface=surfaces[s];if(surface.name.find("eyeshell")!=std::string::npos||(!drawLashes&&surface.name.find("eyelashes")!=std::string::npos))continue;auto& g=levels[lod][s];V color=pass?palette.wire(surface):palette.material(surface);copyColor(c.color,color);c.mode=pass;c.eye=surface.eye?1:0;setConstants(c);ID3D11ShaderResourceView* inputs[]={g.positions.view.Get(),g.normals.view.Get(),g.uv.view.Get()};context->VSSetShaderResources(0,3,inputs);auto& index=pass?g.edges:g.triangles;context->IASetIndexBuffer(index.data.Get(),DXGI_FORMAT_R32_UINT,0);context->DrawIndexed(index.count,0,0);}
   }
   if(points){c.mode=2;c.eye=0;copyColor(c.color,palette.colors[ViewportPalette::Point]);setConstants(c);context->OMSetBlendState(nullptr,nullptr,~0u);context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_POINTLIST);ID3D11ShaderResourceView* p=jointPoints.view.Get();context->VSSetShaderResources(0,1,&p);context->Draw(jointPoints.count,0);}
   // Present without a vertical-blank wait; playback is driven by the shared clock.
+  context->OMSetRenderTargets(0,nullptr,nullptr);
+  if(samples>1)context->ResolveSubresource(backBuffer.Get(),0,multisampleColor.Get(),0,DXGI_FORMAT_B8G8R8A8_UNORM);
   HRESULT hr=swap->Present(0,0);presentStatus=hr;check(hr,"Present GPU preview");++frames;
  }
  bool drawLashes=true;

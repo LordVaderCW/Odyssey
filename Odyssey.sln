@@ -93,7 +93,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Build", "Build", "{A1F83A42
 		Directory.Build.targets = Directory.Build.targets
 	EndProjectSection
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OdysseyDesktop", "OdysseyDesktop\OdysseyDesktop.csproj", "{FD927CC3-43DA-41B6-8580-DC075279B0FA}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OdysseyIDE", "OdysseyIDE\OdysseyIDE.csproj", "{FD927CC3-43DA-41B6-8580-DC075279B0FA}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "OdysseyLipSync", "OdysseyLipSync\OdysseyLipSync.vcxproj", "{30F7EFDC-765D-4F4F-9C18-EABB4637AE45}"
 EndProject

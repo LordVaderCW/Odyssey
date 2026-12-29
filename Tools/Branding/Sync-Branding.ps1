@@ -9,6 +9,7 @@ $originals=[ordered]@{
     'OdysseyMainIconFinal.png'='OdysseyIconLogo.png'
     'OdysseyMainIconFinal64.png'='OdysseyIcon64.png'
     'OdysseySDKLogoTransparentFinal.png'='OdysseySDKLogo.png'
+    'OdysseyIDELogoFinalTransparent.png'='OdysseyIDELogo.png'
     'OdysseyLipSyncIconFinal.png'='OdysseyLipSyncIcon.png'
     'OdysseyLipSyncIconFinal64.png'='OdysseyLipSyncIcon64.png'
     'OdysseyLipSyncLogoTransparentFinal.png'='OdysseyLipSyncLogo.png'
@@ -68,4 +69,4 @@ foreach($product in $products){
     }finally{$small.Dispose();$source.Dispose()}
     Copy-Item -LiteralPath (Join-Path $brand $product[2]) -Destination (Join-Path $resources ('Branding/'+$product[2]))
 }
-'Updated SDK, LipSync and DNA icons and transparent wordmarks.'
+'Updated SDK, IDE, LipSync and DNA icons and transparent wordmarks.'

@@ -103,15 +103,20 @@ namespace OdysseyLipSync { namespace Forms {
     { Form::OnResizeEnd(e); }
     void MainForm::OnResize(EventArgs^ e)
     { Form::OnResize(e); }
-    void MainForm::OnKeyDown(KeyEventArgs^ e)
+    bool MainForm::HandlePlaybackKey(Control^ focusRoot,KeyEventArgs^ e,bool keyUp)
     {
+        if(keyUp)
+        {
+            if(e->KeyCode==Keys::Space&&spaceHeld_){spaceHeld_=false;e->Handled=true;e->SuppressKeyPress=true;return true;}
+            return false;
+        }
         if(e->KeyCode==Keys::Space && e->Modifiers==Keys::None)
         {
-            Control^ focused=this;
+            Control^ focused=focusRoot;
             while(true){Control^ child=nullptr;for each(Control^ candidate in focused->Controls)if(candidate->ContainsFocus){child=candidate;break;}if(child==nullptr)break;focused=child;}
             auto text=dynamic_cast<TextBoxBase^>(focused);
             bool editing=text!=nullptr&&!text->ReadOnly;
-            for(Control^ c=focused;c!=nullptr&&c!=this;c=c->Parent)
+            for(Control^ c=focused;c!=nullptr&&c!=focusRoot;c=c->Parent)
             {
                 auto combo=dynamic_cast<ComboBox^>(c);auto grid=dynamic_cast<DataGridView^>(c);
                 if(dynamic_cast<NumericUpDown^>(c)!=nullptr || dynamic_cast<OdysseyPropertyInspector^>(c)!=nullptr ||
@@ -122,13 +127,15 @@ namespace OdysseyLipSync { namespace Forms {
             {
                 e->Handled=true;e->SuppressKeyPress=true;
                 if(!spaceHeld_){spaceHeld_=true;RunCommand(session_->IsPlaying?"pause":"play");}
-                return;
+                return true;
             }
         }
-        Form::OnKeyDown(e);
+        return false;
     }
+    void MainForm::OnKeyDown(KeyEventArgs^ e)
+    {if(!HandlePlaybackKey(this,e,false))Form::OnKeyDown(e);}
     void MainForm::OnKeyUp(KeyEventArgs^ e)
-    { if(e->KeyCode==Keys::Space&&spaceHeld_){spaceHeld_=false;e->Handled=true;e->SuppressKeyPress=true;return;}Form::OnKeyUp(e); }
+    {if(!HandlePlaybackKey(this,e,true))Form::OnKeyUp(e);}
     void MainForm::OnDeactivate(EventArgs^ e) {spaceHeld_=false;Form::OnDeactivate(e);}
     void MainForm::ShowProduction() { productionActive_=true; production_->FollowSession(); production_->Visible=true; outer_->Visible=false; menu_->Visible=true; toolbar_->Visible=true; RefreshDocument(this,EventArgs::Empty); }
     void MainForm::ShowDialogueTools()
@@ -1389,6 +1396,21 @@ namespace OdysseyLipSync { namespace Forms {
             if(window->session_->IsPlaying)throw gcnew InvalidOperationException("Second Space press did not pause playback.");
             auto input=gcnew OdysseyLipSync::UI::OdysseyTextBox();window->Controls->Add(input);input->BringToFront();input->Focus();space=gcnew KeyEventArgs(Keys::Space);window->OnKeyDown(space);
             if(space->SuppressKeyPress||window->session_->IsPlaying)throw gcnew InvalidOperationException("Space shortcut intercepted text entry.");delete input;
+            auto dockField=window->production_->GetType()->GetField("dock_",System::Reflection::BindingFlags::Instance|System::Reflection::BindingFlags::NonPublic);
+            auto transportDock=safe_cast<UI::OdysseyDockManager^>(dockField->GetValue(window->production_));transportDock->FloatPanel("animation");
+            auto detached=transportDock->Panels["animation"]->Floating;
+            auto keyFlags=System::Reflection::BindingFlags::Instance|System::Reflection::BindingFlags::NonPublic;
+            auto detachedDown=detached->GetType()->GetMethod("OnKeyDown",keyFlags),detachedUp=detached->GetType()->GetMethod("OnKeyUp",keyFlags);
+            space=gcnew KeyEventArgs(Keys::Space);detachedDown->Invoke(detached,gcnew array<Object^>{space});
+            if(!window->session_->IsPlaying||!space->SuppressKeyPress)throw gcnew InvalidOperationException("Detached animation Space did not start shared playback.");
+            detachedDown->Invoke(detached,gcnew array<Object^>{gcnew KeyEventArgs(Keys::Space)});
+            if(!window->session_->IsPlaying)throw gcnew InvalidOperationException("Detached held Space toggled repeatedly.");
+            detachedUp->Invoke(detached,gcnew array<Object^>{gcnew KeyEventArgs(Keys::Space)});
+            detachedDown->Invoke(detached,gcnew array<Object^>{gcnew KeyEventArgs(Keys::Space)});detachedUp->Invoke(detached,gcnew array<Object^>{gcnew KeyEventArgs(Keys::Space)});
+            if(window->session_->IsPlaying)throw gcnew InvalidOperationException("Detached animation Space did not pause shared playback.");
+            input=gcnew OdysseyTextBox();detached->Controls->Add(input);input->BringToFront();input->Focus();space=gcnew KeyEventArgs(Keys::Space);
+            detachedDown->Invoke(detached,gcnew array<Object^>{space});
+            if(space->SuppressKeyPress||window->session_->IsPlaying)throw gcnew InvalidOperationException("Detached shortcut intercepted text entry.");delete input;transportDock->ReturnPanel("animation");
             // Return to the original document for the invalid-open preservation checks below.
             window->OpenProject(legacyPath);window->WaitForProjectLoad();
             String^ malformed=Path::Combine(standalone,"not-a-project.json");

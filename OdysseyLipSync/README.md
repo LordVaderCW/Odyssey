@@ -39,7 +39,7 @@ the new SDK sources against .NET 4.0 APIs. The separate console test harness and
 `Build/Diagnostics/LipSync/<platform>/<configuration>`.
 
 Launch `OdysseyLipSync.exe`. The shared solution output also contains older
-`*FormIntegration.exe` programs from `OdysseyDesktop/Tests`; those are test harnesses,
+`*FormIntegration.exe` programs from `OdysseyIDE/Tests`; those are test harnesses,
 not separately launched parts of LipSync. `Odyssey.dll` is the referenced SDK.
 
 ## Guided recording workflow

@@ -25,7 +25,9 @@ namespace Odyssey.Classes.Global.Application
         /// <summary>Dedicated compact LipSync icon, as a PNG.</summary>
         LipSyncIcon64,
         /// <summary>Dedicated compact DNA icon, as a PNG.</summary>
-        DnaIcon64
+        DnaIcon64,
+        /// <summary>Odyssey IDE wordmark, as a PNG.</summary>
+        IdeLogo
     }
 
     /// <summary>Brand resources available without loose files or a desktop UI dependency.</summary>
@@ -45,6 +47,7 @@ namespace Odyssey.Classes.Global.Application
                 case OdysseyBrandAsset.Icon64: return Open("OdysseyIcon64.png");
                 case OdysseyBrandAsset.LipSyncIcon64: return Open("OdysseyLipSyncIcon64.png");
                 case OdysseyBrandAsset.DnaIcon64: return Open("OdysseyDNAIcon64.png");
+                case OdysseyBrandAsset.IdeLogo: return Open("OdysseyIDELogo.png");
                 default: throw new ArgumentOutOfRangeException("asset");
             }
         }

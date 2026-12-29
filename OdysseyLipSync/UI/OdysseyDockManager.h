@@ -5,6 +5,12 @@ namespace OdysseyLipSync
 namespace UI
 {
 ref class OdysseyDockManager;
+/// <summary>Floating editors share the owner's transport and text-entry rules.</summary>
+public interface class IDockPlaybackHost
+{
+    bool HandlePlaybackKey(Control^ focusRoot,KeyEventArgs^ e,bool keyUp);
+    void ResetPlaybackKey();
+};
 public
 ref class OdysseyDockPanel : UserControl
 {
@@ -26,6 +32,7 @@ ref class OdysseyDockPanel : UserControl
     OdysseyToolBar ^ header_;
     ToolStripLabel^ title_;
     ToolStripButton^ close_;
+    ToolStripButton^ maximize_;
     ToolStripDropDownButton^ menu_;
     ToolStripMenuItem^ dockWith_;
     void ApplyHeaderPreferences(Object^ sender,EventArgs^ e);
@@ -44,6 +51,7 @@ ref class OdysseyDockPanel : UserControl
     void HeaderCaptureChanged(Object^ sender,EventArgs^ e);
 
   internal:
+    void RefreshHeaderState();
     void CaptureHeader(bool capture);
     bool RouteHeaderMouse(Message% message);
     property int HeaderExtent { int get(){return Padding.Top+header_->Height+headerGap_->Height;} }
@@ -159,9 +167,8 @@ ref class OdysseyDockManager : UserControl
     void DockInWindow(String^ id,Form^ window);
     void FloatingClosing(Object^ sender,FormClosingEventArgs^ e);
     void UpdateFloatingTitle(Form^ window);
+    void FloatingSizeChanged(Object^ sender,EventArgs^ e);
     bool disposing_;
-    String ^ maximized_;
-    bool maximizedWasFloating_;
     Dictionary<String ^, bool> ^ visibility_;
     void DockEnter(Object ^ sender, DragEventArgs ^ e);
     void DockDrop(Object ^ sender, DragEventArgs ^ e);

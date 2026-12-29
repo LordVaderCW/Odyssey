@@ -12,10 +12,12 @@ using namespace System::ComponentModel;
 using namespace System::Windows::Forms;
 namespace OdysseyLipSync { namespace Forms {
     /// <summary>Application composition root. Data and playback belong to DocumentSession.</summary>
-    public ref class MainForm sealed : public Form
+    public ref class MainForm sealed : public Form, public UI::IDockPlaybackHost
     {
     public:
         MainForm();
+        virtual bool HandlePlaybackKey(Control^ focusRoot,KeyEventArgs^ e,bool keyUp);
+        virtual void ResetPlaybackKey(){spaceHeld_=false;}
         /// <summary>Opens a production or dialogue project by its JSON format, preserving pending edits.</summary>
         void OpenProject(String^ path);
         /// <summary>Opens the guided production workspace from its saved manifest.</summary>

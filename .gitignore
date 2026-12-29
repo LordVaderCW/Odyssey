@@ -37,8 +37,8 @@
 
 # Shared build outputs and compiler intermediates.
 /Build/
-/OdysseyDesktop/bin
-/OdysseyDesktop/Tests
+/OdysseyIDE/bin
+/OdysseyIDE/Tests
 /Documentation/handbook
 /tmp
 

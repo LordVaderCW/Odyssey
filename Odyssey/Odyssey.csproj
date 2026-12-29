@@ -490,6 +490,7 @@
     <Compile Include="Classes\Global\Application\UnrealPluginInstaller.cs" />
     <EmbeddedResource Include="Resources\Branding\OdysseyIconLogo.png"><LogicalName>Odyssey.Branding.OdysseyIconLogo.png</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="Resources\Branding\OdysseySDKLogo.png"><LogicalName>Odyssey.Branding.OdysseySDKLogo.png</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="Resources\Branding\OdysseyIDELogo.png"><LogicalName>Odyssey.Branding.OdysseyIDELogo.png</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="Resources\Branding\OdysseyLipSyncLogo.png"><LogicalName>Odyssey.Branding.OdysseyLipSyncLogo.png</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="Resources\Branding\Odyssey.ico"><LogicalName>Odyssey.Branding.Odyssey.ico</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="Resources\Branding\OdysseyIcon64.png"><LogicalName>Odyssey.Branding.OdysseyIcon64.png</LogicalName></EmbeddedResource>

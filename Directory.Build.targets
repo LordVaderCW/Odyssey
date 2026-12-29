@@ -1,6 +1,6 @@
 <Project>
   <Target Name="CopyOdysseyFileAssociationSetup" AfterTargets="Build"
-          Condition="'$(DesignTimeBuild)' != 'true' and ('$(MSBuildProjectName)' == 'OdysseyLipSync' or '$(MSBuildProjectName)' == 'OdysseyDesktop')">
+          Condition="'$(DesignTimeBuild)' != 'true' and ('$(MSBuildProjectName)' == 'OdysseyLipSync' or '$(MSBuildProjectName)' == 'OdysseyIDE')">
     <Copy SourceFiles="$(MSBuildThisFileDirectory)Tools\Register-OdysseyFileAssociations.ps1;$(MSBuildThisFileDirectory)Tools\Open-OdysseyDNAProject.ps1"
           DestinationFolder="$(TargetDir)Powershell" SkipUnchangedFiles="true" />
   </Target>

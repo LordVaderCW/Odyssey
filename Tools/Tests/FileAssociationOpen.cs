@@ -7,8 +7,8 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using Odyssey.Classes.Global.Settings;
 using Odyssey.Classes.Systems.ModuleSystem;
-using OdysseyDesktop;
-using OdysseyDesktop.Services;
+using OdysseyIDE;
+using OdysseyIDE.Services;
 
 internal static class FileAssociationOpen
 {

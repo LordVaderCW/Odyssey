@@ -140,24 +140,25 @@ namespace OdysseyLipSync { namespace Forms {
         geometryFields_=gcnew System::Collections::Generic::Dictionary<String^,NumericUpDown^>();
         showPanelIcons_=gcnew OdysseyLipSync::UI::OdysseyCheckBox();showPanelIcons_->Text="Show title icons";showPanelIcons_->Checked=preferences->ShowPanelIcons;
         showPanelMenus_=gcnew OdysseyLipSync::UI::OdysseyCheckBox();showPanelMenus_->Text="Show options menus (⋮)";showPanelMenus_->Checked=preferences->ShowPanelMenus;
-        showPanelClose_=gcnew OdysseyLipSync::UI::OdysseyCheckBox();showPanelClose_->Text="Show close buttons (×)";showPanelClose_->Checked=preferences->ShowPanelCloseButtons;
-        SettingRow(controls,1,"Title icons",showPanelIcons_);SettingRow(controls,2,"Options menus",showPanelMenus_);SettingRow(controls,3,"Close buttons",showPanelClose_);
+        showPanelClose_=gcnew OdysseyLipSync::UI::OdysseyCheckBox();showPanelClose_->Text="Show hide buttons (attached panels)";showPanelClose_->Checked=preferences->ShowPanelCloseButtons;
+        SettingRow(controls,1,"Title icons",showPanelIcons_);SettingRow(controls,2,"Options menus",showPanelMenus_);SettingRow(controls,3,"Hide buttons",showPanelClose_);
+        showPanelMaximize_=gcnew OdysseyCheckBox();showPanelMaximize_->Text="Show maximize / restore buttons";showPanelMaximize_->Checked=preferences->ShowPanelMaximizeButtons;SettingRow(controls,4,"Maximize buttons",showPanelMaximize_);
         titleAlignment_=Choice();iconAlignment_=Choice();
         for each(auto choice in gcnew array<ComboBox^>{titleAlignment_,iconAlignment_})choice->Items->AddRange(gcnew array<String^>{"Left","Center","Right"});
         titleAlignment_->SelectedItem=preferences->TitleAlignment;iconAlignment_->SelectedItem=preferences->IconAlignment;
-        SettingRow(controls,4,"Title position",titleAlignment_);SettingRow(controls,5,"Icon position",iconAlignment_);
+        SettingRow(controls,5,"Title position",titleAlignment_);SettingRow(controls,6,"Icon position",iconAlignment_);
         titleHeight_=gcnew OdysseyLipSync::UI::OdysseyNumericUpDown();iconWidth_=gcnew OdysseyLipSync::UI::OdysseyNumericUpDown();iconHeight_=gcnew OdysseyLipSync::UI::OdysseyNumericUpDown();headerPadding_=gcnew OdysseyLipSync::UI::OdysseyNumericUpDown();headerMargin_=gcnew OdysseyLipSync::UI::OdysseyNumericUpDown();
         auto metrics=gcnew array<NumericUpDown^>{titleHeight_,iconWidth_,iconHeight_,headerPadding_,headerMargin_};
         auto metricNames=gcnew array<String^>{"Title height (px)","Icon width (px)","Icon height (px)","Padding (px)","Margin (px)"};
         auto values=gcnew array<int>{preferences->TitleHeight,preferences->IconWidth,preferences->IconHeight,preferences->HeaderPadding,preferences->HeaderMargin};
         auto minimums=gcnew array<int>{24,8,8,0,0};auto maximums=gcnew array<int>{96,64,64,24,16};
         auto propertyNames=gcnew array<String^>{"TitleHeight","IconWidth","IconHeight","HeaderPadding","HeaderMargin"};
-        for(int i=0;i<metrics->Length;++i){metrics[i]->Minimum=minimums[i];metrics[i]->Maximum=maximums[i];metrics[i]->Value=values[i];SettingRow(controls,6+i,metricNames[i],metrics[i]);geometryFields_[propertyNames[i]]=metrics[i];}
+        for(int i=0;i<metrics->Length;++i){metrics[i]->Minimum=minimums[i];metrics[i]->Maximum=maximums[i];metrics[i]->Value=values[i];SettingRow(controls,7+i,metricNames[i],metrics[i]);geometryFields_[propertyNames[i]]=metrics[i];}
         auto extraNames=gcnew array<String^>{"HeaderInset","HeaderButtonPadding","ToolbarButtonSize","ToolbarIconSize","ToolbarHeight","ToolbarPadding","RibbonButtonHeight","RibbonIconSize","RibbonPadding","TabHeight","TabPaddingX","TabPaddingY","ContentInset","CommandRowHeight","CommandPadding","ButtonHeight","FieldHeight","RowHeight","ScrollBarWidth","SplitterWidth"};
         auto extraLabels=gcnew array<String^>{"Header inset (px)","Header button padding (px)","Toolbar button size (px)","Toolbar icon size (px)","Toolbar height (px)","Toolbar padding (px)","Ribbon button height (px)","Ribbon icon size (px)","Ribbon padding (px)","Tab height (px)","Tab horizontal padding (px)","Tab vertical padding (px)","Content inset (px)","Command row height (px)","Command padding (px)","Button height (px)","Field height (px)","Row height (px)","Scrollbar width (px)","Splitter width (px)"};
         auto extraMinimums=gcnew array<int>{0,0,16,8,20,0,32,8,0,18,0,0,0,24,0,20,20,16,12,3};
         auto extraMaximums=gcnew array<int>{24,24,72,64,120,24,100,64,24,72,40,24,24,100,24,72,64,72,40,24};
-        int controlRow=11;
+        int controlRow=12;
         for(int i=0;i<extraNames->Length;++i){
             if(i==2)SettingsSection(controls,controlRow++,"Toolbars and command ribbons");
             else if(i==9)SettingsSection(controls,controlRow++,"Tabs and content");
@@ -207,7 +208,7 @@ namespace OdysseyLipSync { namespace Forms {
         theme_->SelectedIndexChanged+=gcnew EventHandler(this,&ApplicationSettingsForm::ThemeChanged);
         for each(auto choice in gcnew array<ComboBox^>{titleAlignment_,iconAlignment_})choice->SelectedIndexChanged+=gcnew EventHandler(this,&ApplicationSettingsForm::PreviewGraphics);
         for each(auto metric in geometryFields_->Values)metric->ValueChanged+=gcnew EventHandler(this,&ApplicationSettingsForm::PreviewGraphics);
-        for each(auto toggle in gcnew array<CheckBox^>{showPanelIcons_,showPanelMenus_,showPanelClose_})toggle->CheckedChanged+=gcnew EventHandler(this,&ApplicationSettingsForm::PreviewGraphics);
+        for each(auto toggle in gcnew array<CheckBox^>{showPanelIcons_,showPanelMenus_,showPanelClose_,showPanelMaximize_})toggle->CheckedChanged+=gcnew EventHandler(this,&ApplicationSettingsForm::PreviewGraphics);
         graphicsReady_=true;
         project_->TextChanged+=gcnew EventHandler(this,&ApplicationSettingsForm::QueuePluginProbe);FormClosing+=gcnew FormClosingEventHandler(this,&ApplicationSettingsForm::SettingsClosing);QueuePluginProbe(nullptr,EventArgs::Empty);
     }
@@ -317,7 +318,7 @@ namespace OdysseyLipSync { namespace Forms {
     }
     OdysseyControlPreferences^ ApplicationSettingsForm::ReadControls()
     {
-        auto p=originalControls_->Copy();p->PreviewDnaPath=dna_->Text;p->ShowPanelIcons=showPanelIcons_->Checked;p->ShowPanelMenus=showPanelMenus_->Checked;p->ShowPanelCloseButtons=showPanelClose_->Checked;
+        auto p=originalControls_->Copy();p->PreviewDnaPath=dna_->Text;p->ShowPanelIcons=showPanelIcons_->Checked;p->ShowPanelMenus=showPanelMenus_->Checked;p->ShowPanelCloseButtons=showPanelClose_->Checked;p->ShowPanelMaximizeButtons=showPanelMaximize_->Checked;
         p->TitleAlignment=safe_cast<String^>(titleAlignment_->SelectedItem);p->IconAlignment=safe_cast<String^>(iconAlignment_->SelectedItem);
         for each(auto pair in geometryFields_)OdysseyControlPreferences::typeid->GetProperty(pair.Key)->SetValue(p,Decimal::ToInt32(pair.Value->Value),nullptr);return p;
     }

@@ -96,7 +96,7 @@ The C# library remains independent of Windows Forms. Screenplay parsing, PCM aud
 | --- | --- | --- |
 | [Odyssey](Odyssey) | C# 4 / .NET Framework 4.8 | UI-independent SDK for game resources and dialogue/facial-animation processing. Image operations retain `System.Drawing`. |
 | [OdysseyLipSync](OdysseyLipSync) | C++/CLI + native C++ / v143 | Windows Forms screenplay, audio, phoneme, and curve authoring; local provider orchestration and Unreal preview streaming. |
-| [OdysseyDesktop](OdysseyDesktop/README.md) | C# / .NET Framework 4.8 | Resource browsing, typed editors, project and game configuration, conversion, diagnostics, and an embedded terminal. |
+| [OdysseyIDE](OdysseyIDE/README.md) | C# / .NET Framework 4.8 | Resource browsing, typed editors, project and game configuration, conversion, diagnostics, and an embedded terminal. |
 | [OdysseyDeveloperTerminal](OdysseyDeveloperTerminal/README.md) | C# / .NET Framework 4.8 | Interactive commands, compiled SDK examples, and a local MCP interface. |
 | [OdysseySDK Unreal plugin](Unreal/OdysseySDK) | Native C++ / UE 5.6.1; C# build rules | MetaHuman preview and facial import, game-asset browsing/import, editor tools, and asynchronous Blueprint access. |
 | [Managed client](Unreal/Managed) | C# / .NET 8 | Optional standalone MCP client and test runner. |
@@ -120,7 +120,7 @@ From the repository root:
 ./Build/x86/OdysseyLipSync.exe
 ```
 
-The default build is **Release / x86**. You can also open `Odyssey.sln` and select **Release / x86** in Visual Studio. `Build/x86/` contains `Odyssey.dll`, `OdysseyLipSync.exe`, `OdysseyDesktop.exe`, and `OdysseyDeveloperTerminal.exe`, together with their runtime dependencies. Debug x86 uses `Build/x86/Debug/`; compiler state stays separate under `Build/obj/`. The bundled FMOD playback backend requires x86; other platforms remain explicitly selectable.
+The default build is **Release / x86**. You can also open `Odyssey.sln` and select **Release / x86** in Visual Studio. `Build/x86/` contains `Odyssey.dll`, `OdysseyLipSync.exe`, `OdysseyIDE.exe`, and `OdysseyDeveloperTerminal.exe`, together with their runtime dependencies. Debug x86 uses `Build/x86/Debug/`; compiler state stays separate under `Build/obj/`. The bundled FMOD playback backend requires x86; other platforms remain explicitly selectable.
 
 Reuse these output locations for each change. Do not create feature-specific staging builds or nested `Release` folders. If an application locks the output, close it and rebuild in place. LipSync tests use the same binaries and keep reports under `Build/Diagnostics/LipSync/<platform>/<configuration>/`; custom evidence locations must remain under `Build/Diagnostics/`. Unreal packages and test hosts belong under `Build/Unreal/`. `Build/Tools/` contains local speech/alignment dependencies, and `Build/Backups/` holds preserved content; neither is disposable compiler output.
 

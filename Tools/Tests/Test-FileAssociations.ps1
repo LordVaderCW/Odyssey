@@ -42,7 +42,7 @@ try {
     try{Unregister-OdysseyAssociation $root $entry}catch{$rejected=$true}
     Assert $rejected 'Unowned handler removal is rejected'
     Assert ((Read-Value '.odyl') -eq 'New.User.Choice') 'Rejected operation leaves default unchanged'
-    $fresh=[pscustomobject]@{Extension='.odsk';ProgId='Odyssey.Desktop.Project';Description='Desktop';Executable=$entry.Executable;Command=$entry.Command}
+    $fresh=[pscustomobject]@{Extension='.odsk';ProgId='OdysseyIDE.Project';Description='Desktop';Executable=$entry.Executable;Command=$entry.Command}
     Register-OdysseyAssociation $root $fresh
     Unregister-OdysseyAssociation $root $fresh
     Assert (!($root.GetSubKeyNames() -contains '.odsk')) 'Fresh extension cleans up completely'

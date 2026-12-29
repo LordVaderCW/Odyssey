@@ -21,6 +21,20 @@ internal static class DockingInteractionTests
     private static void Mouse(WF.Control control,int message,Point screen,int buttons)
     {Send(control.Handle,message,new IntPtr(buttons),PointValue(control.PointToClient(screen)));}
     private static WF.ToolStrip Header(UI.OdysseyDockPanel panel){return (WF.ToolStrip)Field(panel,"header_");}
+    private static void CheckHeaderCommands(UI.OdysseyDockPanel panel,bool detached)
+    {
+        panel.GetType().GetMethod("PrepareMenu",Fields).Invoke(panel,new object[]{null,EventArgs.Empty});
+        var menu=(WF.ToolStripDropDownButton)Field(panel,"menu_");
+        foreach(WF.ToolStripItem item in menu.DropDownItems)
+        {
+            string tag=item.Tag as string;
+            if(tag=="Float")Check(item.Available==!detached,"Detach is available only in the workspace");
+            if(tag=="Return")Check(item.Available==detached&&item.Text=="Attach","Attach is available only in a detached window");
+            Check(tag!="Maximize"&&tag!="Hide","window buttons are absent from the options menu");
+        }
+        Check(((WF.ToolStripItem)Field(panel,"close_")).Available==!detached,"Hide is available only in the workspace");
+        Check(((WF.ToolStripItem)Field(panel,"maximize_")).Available,"maximize is a titlebar button");
+    }
     private static Point TitlePoint(UI.OdysseyDockPanel panel)
     {
         var header=Header(panel);var title=(WF.ToolStripItem)Field(panel,"title_");
@@ -59,6 +73,9 @@ internal static class DockingInteractionTests
                 Point menuPoint=header.PointToScreen(new Point(menu.Bounds.Left+menu.Width/2,menu.Bounds.Top+menu.Height/2));
                 Mouse(header,0x201,menuPoint,1);Mouse(header,0x202,menuPoint,0);WF.Application.DoEvents();
                 Check(menu.DropDown.Visible,"the first native mouse click opens panel options");menu.HideDropDown();
+                CheckHeaderCommands(project,false);
+                var split=(UI.OdysseySplitContainer)Field(dock,"root_");
+                Check(split.SplitterWidth==UI.OdysseyThemeManager.Scale(split,16)&&split.SplitterHitBounds==split.SplitterRectangle,"16px divider drawing and interaction use the native splitter rectangle");
 
                 var compact=new UI.OdysseyControlPreferences{IconWidth=12,IconHeight=16,TitleHeight=24,HeaderPadding=0,HeaderMargin=1,HeaderInset=2,HeaderButtonPadding=1};
                 UI.OdysseyControlSettings.Apply(compact);WF.Application.DoEvents();
@@ -73,11 +90,13 @@ internal static class DockingInteractionTests
                 StartDrag(project);
                 Check(dock.IsDragging&&project.Floating!=null,"native title movement detaches before mouse release");
                 var floating=project.Floating;
+                CheckHeaderCommands(project,true);
                 Check(floating.FormBorderStyle==WF.FormBorderStyle.None&&Math.Abs(floating.Opacity-.5)<.001,"dragging uses a borderless half-opacity editor");
                 Point outside=new Point(form.Left+form.Width+100,form.Top+80);MoveDrag(project,outside);
                 Check(dock.DockPreviewTarget==null&&floating.Left>form.Left+form.Width-200,"the actual floating editor follows a drag outside the workspace");
                 Escape(project);
                 Check(!dock.IsDragging&&project.Floating==null&&floating.IsDisposed&&Object.ReferenceEquals(project.Parent.Parent,originalGroup),"Escape restores the original dock group and closes the drag window");
+                CheckHeaderCommands(project,false);
                 Check(((WF.TabControl)originalGroup).TabPages.IndexOf((WF.TabPage)project.Parent)==originalIndex&&Object.ReferenceEquals(content,project.Content)&&!content.IsDisposed,"cancel retains tab order and editor instance");
 
                 StartDrag(project);Rectangle workspace=dock.RectangleToScreen(dock.ClientRectangle);Point bottom=new Point(workspace.Left+workspace.Width/2,workspace.Bottom-4);
@@ -91,6 +110,13 @@ internal static class DockingInteractionTests
                 // monitor. Exercise this transition using a real working area.
                 Rectangle working=WF.Screen.PrimaryScreen.WorkingArea;
                 standalone.Bounds=new Rectangle(working.Left+20,working.Top+20,Math.Min(760,working.Width-40),Math.Min(560,working.Height-40));WF.Application.DoEvents();Rectangle restoredBounds=standalone.Bounds;
+                Mouse(Header(preview),0x203,TitlePoint(preview),1);WF.Application.DoEvents();
+                Check(standalone.WindowState==WF.FormWindowState.Maximized,"detached title double-click maximizes");
+                Mouse(Header(preview),0x203,TitlePoint(preview),1);WF.Application.DoEvents();
+                Check(standalone.WindowState==WF.FormWindowState.Normal&&standalone.Bounds==restoredBounds,"detached title double-click restores exact bounds");
+                standalone.WindowState=WF.FormWindowState.Maximized;WF.Application.DoEvents();
+                ((WF.ToolStripButton)Field(preview,"maximize_")).PerformClick();WF.Application.DoEvents();
+                Check(standalone.WindowState==WF.FormWindowState.Normal,"restore button uses actual window state after external maximize");
                 standalone.WindowState=WF.FormWindowState.Maximized;WF.Application.DoEvents();
                 StartDrag(preview);Check(dock.IsDragging&&standalone.WindowState==WF.FormWindowState.Normal,"dragging a maximized detached editor restores it for movement");Escape(preview);
                 Check(preview.Floating==standalone&&standalone.WindowState==WF.FormWindowState.Maximized&&standalone.RestoreBounds==restoredBounds,"Escape retains the maximized window's original restore bounds");

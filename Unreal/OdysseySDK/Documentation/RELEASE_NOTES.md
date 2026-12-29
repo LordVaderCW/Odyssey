@@ -17,3 +17,9 @@ Final build/deployment record:
 - LipSync 1.3.10 is running from Build/x86 and its main window is responding. About/status and assembly/File/Product metadata agree; status also reports SDK 1.2.1 and installed UE Plugin 0.4.2. Evidence: Build/Diagnostics/Version1310/result.log.
 - UE 5.6 editor, development and shipping package builds succeeded and plugin 0.4.2 / numeric Version 10 was installed into Build/Unreal/FacePreviewHost. Authoritative build log: Build/Diagnostics/branding-042-unreal-build.log (BUILD SUCCESSFUL, exit 0). The package emitted a pre-existing non-fatal first-include diagnostic; that unrelated source was left unchanged. A redundant subsequent packaging attempt was stopped; its -final-build.log is not the successful build evidence. The completed distributable was restored from the successful installed package.
 - All nine installed brand PNGs match the SDK/source copies. Full automated, physical-input, higher-DPI and Unreal runtime checks remain skipped at the user's request. The newly added regressions are present but were not run. User acceptance of scrollbar dragging and visual branding remains outstanding. git diff --check passed.
+
+## 0.4.3 - 2026-12-29
+
+- Version review: 0.4.2 -> 0.4.3, final-component increment for corrected SDK branding; numeric Version 10 -> 11.
+- Replace the SDK wordmark with the corrected original (same 985x193 dimensions); include the new IDE wordmark in shared brand resources and bundle SDK 1.2.2. Native plugin code is unchanged, so existing compiled UE 5.6 modules can be reused with the updated resources/descriptor/managed SDK.
+- Full Unreal compilation and runtime verification are skipped at the user's request. Deployment outcome is recorded in Documentation/RELEASE_NOTES.md.
