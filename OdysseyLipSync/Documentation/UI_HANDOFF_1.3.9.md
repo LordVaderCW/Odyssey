@@ -1,5 +1,7 @@
 # UI handoff — LipSync 1.3.9
 
+Historical snapshot. Subsequent user reports identified broken panel thumb dragging and slow Settings opening. The 1.3.10 development-log entry and repository `Documentation/RELEASE_NOTES.md` record their correction, final branding, affected versions and the deliberately limited verification for the newer update.
+
 Recorded 2026-12-28 at the user's request to stop implementation and document remaining work.
 
 ## Current state

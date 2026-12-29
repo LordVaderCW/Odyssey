@@ -248,8 +248,8 @@
     <ResourceCompile Include="OdysseyLipSync.rc" />
   </ItemGroup>
   <ItemGroup>
-    <Image Include="..\Odyssey\Resources\Branding\Odyssey.ico" />
-    <Image Include="..\Odyssey\Resources\Branding\OdysseyIconLogo.png" />
+    <Image Include="..\Odyssey\Resources\Branding\OdysseyLipSync.ico" />
+    <Image Include="..\Odyssey\Resources\Branding\OdysseyLipSyncIcon.png" />
     <Image Include="..\Odyssey\Resources\Branding\OdysseySDKLogo.png" />
     <Image Include="..\Odyssey\Resources\Branding\OdysseyLipSyncLogo.png" />
     <Image Include="Resources\Ribbon\*.png" />

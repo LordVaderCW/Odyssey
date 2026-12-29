@@ -9,7 +9,7 @@ namespace OdysseyLipSync { namespace Forms {
         {
             using namespace System;using namespace System::Drawing;using namespace System::Windows::Forms;
             using namespace Odyssey::Classes::Global::Application;
-            Text="About OdysseyLipSync";Icon=SdkBranding::CreateIcon();
+            Text="About OdysseyLipSync";Icon=SdkBranding::CreateIcon(OdysseyBrandAsset::LipSyncIcon);
             AutoScaleMode=System::Windows::Forms::AutoScaleMode::Dpi;AutoScaleDimensions=SizeF(96,96);
             ClientSize=Drawing::Size(560,290);MinimumSize=Drawing::Size(480,320);MaximizeBox=false;MinimizeBox=false;
             StartPosition=FormStartPosition::CenterParent;ShowInTaskbar=false;

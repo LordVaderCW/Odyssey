@@ -92,6 +92,7 @@ public:
     event EventHandler^ ViewportChanged;
     void SyncFromContent();
 protected:
+    virtual void OnHandleCreated(EventArgs^ e) override;
     virtual void OnLayout(LayoutEventArgs^ e) override;
     virtual void OnVisibleChanged(EventArgs^ e) override;
     virtual void OnPaint(PaintEventArgs^ e) override;

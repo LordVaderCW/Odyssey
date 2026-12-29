@@ -37,11 +37,35 @@ internal static class ScrollbarMetricsTests
     {
         var lines=new string[50];for(int i=0;i<lines.Length;i++)lines[i]="Line "+i+" "+new string('W',90);text.Text=String.Join("\r\n",lines);
     }
+    private static void PanelThumbTracking()
+    {
+        foreach(WF.ScrollableControl panel in new WF.ScrollableControl[]{new UI.OdysseyFlowLayoutPanel(),new UI.OdysseyTableLayoutPanel()})
+        using(var form=new WF.Form())
+        {
+            form.ShowInTaskbar=false;form.StartPosition=WF.FormStartPosition.Manual;form.Location=new Point(-30000,-30000);form.ClientSize=new Size(340,240);
+            panel.Dock=WF.DockStyle.Fill;panel.AutoScroll=true;panel.AutoScrollMinSize=new Size(1800,120000);
+            var host=(UI.OdysseyScrollHost)UI.OdysseyScrollHost.Wrap(panel);form.Controls.Add(host);
+            Check(!panel.IsHandleCreated,"wrapping a settings/expression panel does not eagerly create its native children");
+            form.Show();WF.Application.DoEvents();host.SyncFromContent();
+            var scroll=typeof(UI.OdysseyScrollBar).GetMethod("ScrollTo",BindingFlags.NonPublic|BindingFlags.Instance);
+            scroll.Invoke(host.HorizontalBar,new object[]{WF.ScrollEventType.ThumbTrack,500});
+            foreach(int y in new[]{80000,100,95000,0})
+            {
+                scroll.Invoke(host.VerticalBar,new object[]{WF.ScrollEventType.ThumbTrack,y});host.SyncFromContent();
+                Check(panel.AutoScrollPosition==new Point(-500,-y),"custom thumb moves the managed panel during dragging and preserves horizontal position: "+y);
+                Check(host.VerticalBar.Value==y,"panel thumb and display rectangle agree after synchronization");
+                scroll.Invoke(host.VerticalBar,new object[]{WF.ScrollEventType.ThumbPosition,y});
+                scroll.Invoke(host.VerticalBar,new object[]{WF.ScrollEventType.EndScroll,y});host.SyncFromContent();
+                Check(panel.AutoScrollPosition.Y==-y,"releasing the thumb retains the requested panel offset");
+            }
+        }
+    }
     public static int Run(string directory)
     {
         assertions=0;var previous=UI.OdysseyControlSettings.Current;
         try
         {
+            PanelThumbTracking();
             using(var form=new WF.Form())
             {
                 form.ShowInTaskbar=false;form.StartPosition=WF.FormStartPosition.Manual;form.Location=new Point(-30000,-30000);form.ClientSize=new Size(1000,560);

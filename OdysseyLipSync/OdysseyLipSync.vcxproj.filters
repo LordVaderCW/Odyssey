@@ -94,8 +94,8 @@
     <ClCompile Include="Forms\ApplicationSettingsForm.cpp" /><ClCompile Include="Forms\MainForm.cpp"><Filter>Forms</Filter></ClCompile>
     <ClCompile Include="Forms\ScreenplayForm.cpp"><Filter>Forms</Filter></ClCompile>
     <ResourceCompile Include="OdysseyLipSync.rc"><Filter>Resource Files</Filter></ResourceCompile>
-    <Image Include="..\Odyssey\Resources\Branding\Odyssey.ico"><Filter>Resource Files</Filter></Image>
-    <Image Include="..\Odyssey\Resources\Branding\OdysseyIconLogo.png"><Filter>Resource Files</Filter></Image>
+    <Image Include="..\Odyssey\Resources\Branding\OdysseyLipSync.ico"><Filter>Resource Files</Filter></Image>
+    <Image Include="..\Odyssey\Resources\Branding\OdysseyLipSyncIcon.png"><Filter>Resource Files</Filter></Image>
     <Image Include="..\Odyssey\Resources\Branding\OdysseySDKLogo.png"><Filter>Resource Files</Filter></Image>
     <Image Include="..\Odyssey\Resources\Branding\OdysseyLipSyncLogo.png"><Filter>Resource Files</Filter></Image>
     <Image Include="Resources\Ribbon\*.png"><Filter>Resource Files</Filter></Image>

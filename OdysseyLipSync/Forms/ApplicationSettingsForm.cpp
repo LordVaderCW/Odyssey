@@ -59,17 +59,45 @@ namespace OdysseyLipSync { namespace Forms {
             e->Graphics->DrawRectangle(OdysseyDrawing::Pen(Focused?OdysseyThemeManager::Palette->Focus:OdysseyThemeManager::Palette->Border),Drawing::Rectangle(bounds.X,bounds.Y,Math::Max(0,bounds.Width-1),Math::Max(0,bounds.Height-1)));
         }
     };
+    ref class SettingsTablePage sealed : OdysseyTableLayoutPanel {
+    public:
+        SettingsTablePage(){pending_=gcnew System::Collections::Generic::List<Control^>();}
+        void AddRowControl(Control^ control,int column,int row){SetColumn(control,column);SetRow(control,row);pending_->Add(control);}
+        void CompleteRows(){auto rows=pending_->ToArray();pending_->Clear();Controls->AddRange(rows);}
+    private:
+        System::Collections::Generic::List<Control^>^ pending_;
+    };
+    // A palette row has two fixed-width editors. Avoid nested AutoSize flow
+    // measurement inside the large table on every font, colour and text update.
+    ref class SettingsColorRow sealed : OdysseyPanel {
+    public:
+        SettingsColorRow(){AutoSize=true;Margin=System::Windows::Forms::Padding(0);Padding=System::Windows::Forms::Padding(0);}
+        virtual Drawing::Size GetPreferredSize(Drawing::Size) override {
+            int height=Font->Height;
+            for each(Control^ child in Controls)height=Math::Max(height,child->Height+child->Margin.Vertical);
+            return Drawing::Size(OdysseyThemeManager::Scale(this,162),height);
+        }
+    protected:
+        virtual void OnLayout(LayoutEventArgs^ e) override {
+            OdysseyPanel::OnLayout(e);int x=0;
+            for each(Control^ child in Controls){x+=child->Margin.Left;auto point=Point(x,Math::Max(child->Margin.Top,(ClientSize.Height-child->Height)/2));if(child->Location!=point)child->Location=point;x+=child->Width+child->Margin.Right;}
+        }
+    };
     namespace {
         TableLayoutPanel^ SettingsPage(String^ title) {
-            auto page=gcnew OdysseyLipSync::UI::OdysseyTableLayoutPanel();page->Dock=DockStyle::Fill;page->AutoScroll=true;page->Padding=Padding(16);page->ColumnCount=3;
+            auto page=gcnew SettingsTablePage();page->Font=OdysseyThemeManager::Font;page->Size=Drawing::Size(680,500);page->Dock=DockStyle::Fill;page->AutoScroll=true;page->Padding=Padding(16);page->ColumnCount=3;
             page->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Absolute,150));page->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Percent,100));page->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Absolute,100));
             auto heading=gcnew Label();heading->Text=title;heading->Dock=DockStyle::Fill;heading->TextAlign=ContentAlignment::MiddleLeft;page->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,40));page->Controls->Add(heading,0,0);page->SetColumnSpan(heading,3);return page;
         }
         void SettingRow(TableLayoutPanel^ page,int row,String^ label,Control^ editor){
-            page->RowStyles->Add(gcnew RowStyle(SizeType::AutoSize));auto caption=gcnew Label();caption->Text=label;caption->Anchor=AnchorStyles::Left;caption->AutoSize=true;caption->MaximumSize=Drawing::Size(OdysseyThemeManager::Scale(page,144),0);page->Controls->Add(caption,0,row);editor->AccessibleName=label;editor->Margin=Padding(3,5,3,5);
+            page->RowStyles->Add(gcnew RowStyle(SizeType::AutoSize));auto caption=gcnew Label();caption->Font=page->Font;caption->Text=label;caption->Anchor=AnchorStyles::Left;caption->AutoSize=true;caption->MaximumSize=Drawing::Size(OdysseyThemeManager::Scale(page,144),0);editor->AccessibleName=label;editor->Margin=Padding(3,5,3,5);
             if(dynamic_cast<ComboBox^>(editor)!=nullptr||dynamic_cast<NumericUpDown^>(editor)!=nullptr){editor->Dock=DockStyle::None;editor->Anchor=AnchorStyles::Left;editor->Width=OdysseyThemeManager::Scale(page,dynamic_cast<NumericUpDown^>(editor)!=nullptr?100:200);}
             else editor->Dock=DockStyle::Fill;
-            page->Controls->Add(editor,1,row);
+            // Prepare complete rows off the live table, then attach the collection
+            // once. Adding each of the palette's editors separately repeatedly
+            // measured every preceding row during construction.
+            OdysseyThemeManager::Apply(editor);
+            auto settings=safe_cast<SettingsTablePage^>(page);settings->AddRowControl(caption,0,row);settings->AddRowControl(editor,1,row);
         }
         ComboBox^ Choice(){auto c=gcnew OdysseyLipSync::UI::OdysseyComboBox();c->DropDownStyle=ComboBoxStyle::DropDownList;return c;}
         void SettingsSection(TableLayoutPanel^ page,int row,String^ title){auto caption=gcnew Label();caption->Text=title;caption->Dock=DockStyle::Fill;caption->TextAlign=ContentAlignment::MiddleLeft;page->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,36));page->Controls->Add(caption,0,row);page->SetColumnSpan(caption,3);}
@@ -81,7 +109,7 @@ namespace OdysseyLipSync { namespace Forms {
     {
         originalTheme_=OdysseyThemeManager::Preset;originalPalette_=OdysseyThemeManager::CaptureTheme();originalControls_=OdysseyControlSettings::Current;
         session_=session;settings_=settings->Copy();settingsProject_=session_->Project;originalFrameRate_=session_->Project->FramesPerSecond;
-        Text="Application Settings";ownedIcon_=SdkBranding::CreateIcon();Icon=ownedIcon_;Size=Drawing::Size(960,660);MinimumSize=Drawing::Size(760,520);
+        Text="Application Settings";ownedIcon_=SdkBranding::CreateIcon(OdysseyBrandAsset::LipSyncIcon);Icon=ownedIcon_;Size=Drawing::Size(960,660);MinimumSize=Drawing::Size(760,520);
         StartPosition=FormStartPosition::CenterParent;AutoScaleMode=System::Windows::Forms::AutoScaleMode::Dpi;
         auto layout=gcnew OdysseyLipSync::UI::OdysseyTableLayoutPanel();layout->Dock=DockStyle::Fill;layout->ColumnCount=2;layout->RowCount=2;
         layout->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Absolute,230));layout->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Percent,100));
@@ -168,7 +196,7 @@ namespace OdysseyLipSync { namespace Forms {
         dnaWorker_=gcnew BackgroundWorker();dnaWorker_->DoWork+=gcnew DoWorkEventHandler(this,&ApplicationSettingsForm::DnaWork);dnaWorker_->RunWorkerCompleted+=gcnew RunWorkerCompletedEventHandler(this,&ApplicationSettingsForm::DnaReady);
         dna_->TextChanged+=gcnew EventHandler(this,&ApplicationSettingsForm::PreviewGraphics);
         BuildRigPage();AddPageNode(lipsync,"Character Rig","Character Rig");navigation_["Bindings"]="Bindings";
-        for each(auto key in gcnew System::Collections::Generic::List<String^>(pages_->Keys)){auto page=pages_[key];auto scrollable=dynamic_cast<ScrollableControl^>(page);if(scrollable!=nullptr&&scrollable->AutoScroll)page=OdysseyScrollHost::Wrap(page);pages_[key]=page;content_->Controls->Add(page);page->Visible=false;}
+        for each(auto key in gcnew System::Collections::Generic::List<String^>(pages_->Keys)){auto page=pages_[key];auto table=dynamic_cast<SettingsTablePage^>(page);if(table!=nullptr)table->CompleteRows();auto scrollable=dynamic_cast<ScrollableControl^>(page);if(scrollable!=nullptr&&scrollable->AutoScroll)page=OdysseyScrollHost::Wrap(page);pages_[key]=page;page->Visible=false;content_->Controls->Add(page);}
         auto footer=gcnew OdysseyLipSync::UI::OdysseyPanel();footer->Dock=DockStyle::Fill;error_=gcnew Label();error_->Dock=DockStyle::Fill;error_->Text=settings_->LoadWarning;footer->Controls->Add(error_);
         auto actions=gcnew OdysseyLipSync::UI::OdysseyFlowLayoutPanel();actions->Dock=DockStyle::Bottom;actions->Height=40;actions->Padding=System::Windows::Forms::Padding(4);actions->FlowDirection=FlowDirection::RightToLeft;
         auto cancel=gcnew OdysseyButton();cancel->Text="Cancel";cancel->DialogResult=System::Windows::Forms::DialogResult::Cancel;cancel->Click+=gcnew EventHandler(this,&ApplicationSettingsForm::CancelSettings);actions->Controls->Add(cancel);CancelButton=cancel;
@@ -200,7 +228,7 @@ namespace OdysseyLipSync { namespace Forms {
         auto names=gcnew System::Collections::Generic::List<String^>(originalPalette_->Colors->Keys);names->Sort(StringComparer::Ordinal);
         int row=7;
         for each(String^ name in names){
-            auto cell=gcnew OdysseyFlowLayoutPanel();cell->WrapContents=false;cell->AutoSize=true;cell->AutoSizeMode=System::Windows::Forms::AutoSizeMode::GrowAndShrink;cell->Margin=System::Windows::Forms::Padding(0);cell->Padding=System::Windows::Forms::Padding(0);
+            auto cell=gcnew SettingsColorRow();cell->Font=page->Font;
             auto swatch=gcnew SettingsColorSwatch();swatch->Tag=name;swatch->Size=Drawing::Size(44,28);swatch->AccessibleName="Choose "+name+" colour";swatch->Click+=gcnew EventHandler(this,&ApplicationSettingsForm::PickThemeColor);cell->Controls->Add(swatch);colorSwatches_[name]=swatch;
             auto value=gcnew OdysseyTextBox();value->Tag=name;value->Width=106;value->MaxLength=7;value->AccessibleName=name+" hex colour";value->TextChanged+=gcnew EventHandler(this,&ApplicationSettingsForm::ThemeColorChanged);cell->Controls->Add(value);colorFields_[name]=value;
             String^ label=System::Text::RegularExpressions::Regex::Replace(name,"([a-z])([A-Z])","$1 $2");SettingRow(page,row++,label,cell);
@@ -295,11 +323,13 @@ namespace OdysseyLipSync { namespace Forms {
     }
     void ApplicationSettingsForm::ApplyGraphics(OdysseyThemeDefinition^ theme,OdysseyControlPreferences^ preferences)
     {
+        auto previousRevision=OdysseyThemeManager::Revision;
         OdysseyThemeManager::ApplyTheme(theme);
         OdysseyControlSettings::Apply(preferences);
+        if(previousRevision==OdysseyThemeManager::Revision)return;
         bool appliedSettings=false;
-        for each(Form^ form in System::Windows::Forms::Application::OpenForms)if(!form->IsDisposed){OdysseyThemeManager::Apply(form);if(Object::ReferenceEquals(form,this))appliedSettings=true;}
-        if(!appliedSettings&&!IsDisposed)OdysseyThemeManager::Apply(this);
+        for each(Form^ form in System::Windows::Forms::Application::OpenForms)if(!form->IsDisposed&&!(closing_&&Object::ReferenceEquals(form,this))){OdysseyThemeManager::Apply(form);if(Object::ReferenceEquals(form,this))appliedSettings=true;}
+        if(!appliedSettings&&!IsDisposed&&!closing_)OdysseyThemeManager::Apply(this);
     }
     void ApplicationSettingsForm::PreviewGraphics(Object^,EventArgs^)
     {if(graphicsReady_&&!disposed_&&!closing_&&!graphicsSaved_&&!graphicsRestored_)OdysseyControlSettings::Apply(ReadControls());}
@@ -322,7 +352,7 @@ namespace OdysseyLipSync { namespace Forms {
     {if(sections_->Add(group)){groups_->Items->Add(group);navigation_[group]=page;}groups_->Items->Add(title);navigation_[title]=page;}
     ApplicationSettingsForm::~ApplicationSettingsForm()
     {
-        if(disposed_)return;RestoreGraphics();disposed_=true;
+        if(disposed_)return;closing_=true;RestoreGraphics();disposed_=true;
         closing_=true;delete groupFont_;groupFont_=nullptr;delete pluginProbe_;if(pluginCancellation_!=nullptr)pluginCancellation_->Cancel();
         // Form.Icon may fall back to the owner's icon after Close disposes us.
         // Dispose only the icon this dialog created, including repeated disposal.

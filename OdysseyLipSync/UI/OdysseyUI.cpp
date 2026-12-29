@@ -31,7 +31,12 @@ void OdysseyControlPreferences::Validate()
 void OdysseyControlSettings::Apply(OdysseyControlPreferences^ preferences)
 {
     if(preferences==nullptr||preferences->Version!=1)throw gcnew ArgumentException("Unsupported control preferences.");
-    preferences->Validate();current_=preferences->Copy();
+    preferences->Validate();
+    bool equal=true;
+    for each(auto property in OdysseyControlPreferences::typeid->GetProperties())
+        if(!Object::Equals(property->GetValue(current_,nullptr),property->GetValue(preferences,nullptr))){equal=false;break;}
+    if(equal)return;
+    current_=preferences->Copy();
     for each(Form^ form in System::Windows::Forms::Application::OpenForms)ApplyMetrics(form);
     Changed(nullptr,EventArgs::Empty);
 }

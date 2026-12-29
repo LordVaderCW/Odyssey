@@ -64,6 +64,9 @@ internal static class SettingsAppearanceTests
         var arrow=UI.OdysseyScrollbarArtwork.Geometry(host.VerticalBar).LastArrow;var point=new Point(arrow.Left+arrow.Width/2,arrow.Top+arrow.Height/2);var packed=new IntPtr((point.Y<<16)|(point.X&65535));int before=host.VerticalBar.Value;
         SendMessage(host.VerticalBar.Handle,0x201,new IntPtr(1),packed);SendMessage(host.VerticalBar.Handle,0x202,IntPtr.Zero,packed);WF.Application.DoEvents();host.SyncFromContent();
         Check(host.VerticalBar.Value>before&&((WF.ScrollableControl)host.Content).AutoScrollPosition.Y<0,"custom settings scrollbar moves the actual page: "+name);
+        int destination=host.VerticalBar.ReachableMaximum/2;
+        typeof(UI.OdysseyScrollBar).GetMethod("ScrollTo",Private).Invoke(host.VerticalBar,new object[]{WF.ScrollEventType.ThumbTrack,destination});host.SyncFromContent();
+        Check(host.VerticalBar.Value==destination&&((WF.ScrollableControl)host.Content).AutoScrollPosition.Y==-destination,"dragging the settings thumb moves the page before release: "+name);
         ((WF.ScrollableControl)host.Content).AutoScrollPosition=Point.Empty;host.SyncFromContent();
     }
     static void CheckSelectedLabel(WF.ListBox sidebar)

@@ -12,6 +12,8 @@ namespace OdysseyDNAIcons
     TSharedRef<SWidget> Content(const FName& Name);
     /** SDK wordmark at its original aspect ratio, owned by the registered Slate style. */
     TSharedRef<SWidget> SdkLogo(float Height=36.f);
+    /** DNA wordmark at its original aspect ratio. */
+    TSharedRef<SWidget> DnaLogo(float Height=36.f);
     TSharedRef<SWidget> ExpandCollapse(TAttribute<bool> Expanded);
     FSlateColor StateColor(bool Active);
 }

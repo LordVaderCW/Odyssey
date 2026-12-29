@@ -56,7 +56,7 @@ namespace OdysseyLipSync { namespace Forms {
     MainForm::MainForm()
     {
         KeyPreview=true;DoubleBuffered=true;
-        Icon=Odyssey::Classes::Global::Application::SdkBranding::CreateIcon();
+        Icon=Odyssey::Classes::Global::Application::SdkBranding::CreateIcon(Odyssey::Classes::Global::Application::OdysseyBrandAsset::LipSyncIcon);
         recentProjects_=gcnew Application::RecentProjects(Path::Combine(Environment::GetFolderPath(Environment::SpecialFolder::LocalApplicationData),"OdysseyLipSync","recent-projects.json"));
         session_ = gcnew Application::DocumentSession();
         unrealPreview_=gcnew Unreal::PreviewController(session_,gcnew Unreal::PreviewSettings());

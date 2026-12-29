@@ -1229,7 +1229,7 @@ namespace
                     +SHorizontalBox::Slot().AutoWidth()[SNew(SButton).ContentPadding(2).NormalPaddingOverride(FMargin(0)).PressedPaddingOverride(FMargin(0))
                         .ToolTipText(FText::FromString(TEXT("Reset workspace: Animation Suite and both viewports side by side.")))
                         .OnClicked_Lambda([this]{if(Toolboxes){ToolboxExpanded=true;SetViewLayout(0);Toolboxes->ResetLayout();}return FReply::Handled();})[OdysseyDNAIcons::Content(TEXT("Split"))]]
-                    +SHorizontalBox::Slot().FillWidth(1).HAlign(HAlign_Right).VAlign(VAlign_Center).Padding(10,0,0,0)[OdysseyDNAIcons::SdkLogo(28.f)]]
+                    +SHorizontalBox::Slot().FillWidth(1).HAlign(HAlign_Right).VAlign(VAlign_Center).Padding(10,0,0,0)[OdysseyDNAIcons::DnaLogo(28.f)]]
                 +SVerticalBox::Slot().FillHeight(1)[SAssignNew(ToolboxHost,SBox)]
                 +SVerticalBox::Slot().AutoHeight()[SNew(SOdysseyFacePoseTransport,PoseLibrary.ToSharedRef(),TFunction<double()>([this]{return PreviewAnimation&&AnimationPlayback?AnimationPlayback->PoseTime:Position;}),FSimpleDelegate::CreateSP(this,&SDualFacePreview::ApplyPose))
                     .ShowSubtitles_Lambda([this]{return ShowSubtitles;}).OnToggleSubtitles_Lambda([this]{ShowSubtitles=!ShowSubtitles;const auto Date=FDateTime::UtcNow();SubtitleRevision=FMath::Max(SubtitleRevision+1,double(Date.ToUnixTimestamp())*1000+Date.GetMillisecond());})]];

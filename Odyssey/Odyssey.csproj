@@ -492,6 +492,14 @@
     <EmbeddedResource Include="Resources\Branding\OdysseySDKLogo.png"><LogicalName>Odyssey.Branding.OdysseySDKLogo.png</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="Resources\Branding\OdysseyLipSyncLogo.png"><LogicalName>Odyssey.Branding.OdysseyLipSyncLogo.png</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="Resources\Branding\Odyssey.ico"><LogicalName>Odyssey.Branding.Odyssey.ico</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="Resources\Branding\OdysseyIcon64.png"><LogicalName>Odyssey.Branding.OdysseyIcon64.png</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="Resources\Branding\OdysseyLipSyncIcon.png"><LogicalName>Odyssey.Branding.OdysseyLipSyncIcon.png</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="Resources\Branding\OdysseyLipSyncIcon64.png"><LogicalName>Odyssey.Branding.OdysseyLipSyncIcon64.png</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="Resources\Branding\OdysseyDNAIcon.png"><LogicalName>Odyssey.Branding.OdysseyDNAIcon.png</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="Resources\Branding\OdysseyDNAIcon64.png"><LogicalName>Odyssey.Branding.OdysseyDNAIcon64.png</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="Resources\Branding\OdysseyDNALogo.png"><LogicalName>Odyssey.Branding.OdysseyDNALogo.png</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="Resources\Branding\OdysseyLipSync.ico"><LogicalName>Odyssey.Branding.OdysseyLipSync.ico</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="Resources\Branding\OdysseyDNA.ico"><LogicalName>Odyssey.Branding.OdysseyDNA.ico</LogicalName></EmbeddedResource>
   </ItemGroup>
   <!-- To modify your build process, add your task inside one of the targets below and uncomment it. 
        Other similar extension points exist, see Microsoft.Common.targets.

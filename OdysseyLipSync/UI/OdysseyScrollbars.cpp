@@ -503,6 +503,7 @@ void OdysseyScrollHost::Schedule()
 }
 void OdysseyScrollHost::ContentChanged(Object^,EventArgs^){Schedule();}
 void OdysseyScrollHost::ContentInvalidated(Object^,InvalidateEventArgs^){Schedule();}
+void OdysseyScrollHost::OnHandleCreated(EventArgs^ e){UserControl::OnHandleCreated(e);Schedule();}
 void OdysseyScrollHost::OnLayout(LayoutEventArgs^ e){UserControl::OnLayout(e);SyncFromContent();}
 void OdysseyScrollHost::OnVisibleChanged(EventArgs^ e){UserControl::OnVisibleChanged(e);if(Visible)Schedule();}
 static ScrollBar^ GridModel(DataGridView^ grid,bool vertical)
@@ -540,7 +541,7 @@ static void HostedScrollbarMetrics(Control^ content,DataGridView^ grid,bool% has
 }
 void OdysseyScrollHost::SyncFromContent()
 {
-    scheduled_=false;if(arranging_||IsDisposed||content_==nullptr||content_->IsDisposed||viewport_==nullptr||content_->Parent!=viewport_||ClientSize.Width<=0||ClientSize.Height<=0)return;
+    scheduled_=false;if(arranging_||IsDisposed||!IsHandleCreated||content_==nullptr||content_->IsDisposed||viewport_==nullptr||content_->Parent!=viewport_||ClientSize.Width<=0||ClientSize.Height<=0)return;
     arranging_=true;
     try
     {
@@ -627,6 +628,20 @@ void OdysseyScrollHost::Scrolled(Object^ sender,ScrollEventArgs^ e)
             auto model=GridModel(grid,vertical);auto invoke=ScrollBar::typeid->GetMethod("OnScroll",System::Reflection::BindingFlags::Instance|System::Reflection::BindingFlags::NonPublic);
             auto forwarded=gcnew ScrollEventArgs(e->Type,model->Value,value,e->ScrollOrientation);
             invoke->Invoke(model,gcnew array<Object^>{forwarded});model->Value=Math::Max(model->Minimum,Math::Min(model->Maximum,forwarded->NewValue));
+        }
+        else if(dynamic_cast<ScrollableControl^>(content_)!=nullptr)
+        {
+            // WinForms panels read the OS-owned nTrackPos during WM_*SCROLL.
+            // SetScrollInfo cannot set that read-only value for a custom thumb.
+            // Drive the managed display rectangle directly, preserving the other
+            // axis and the full 32-bit range. AutoScrollPosition reads negative
+            // offsets but accepts positive document coordinates when assigned.
+            auto panel=safe_cast<ScrollableControl^>(content_);
+            if(e->Type!=ScrollEventType::EndScroll)
+            {
+                auto position=panel->AutoScrollPosition;
+                panel->AutoScrollPosition=Point(vertical?-position.X:value,vertical?value:-position.Y);
+            }
         }
         else if(list!=nullptr&&vertical)
         {if(list->Items->Count>0&&e->Type!=ScrollEventType::EndScroll)list->TopIndex=Math::Min(list->Items->Count-1,value);}

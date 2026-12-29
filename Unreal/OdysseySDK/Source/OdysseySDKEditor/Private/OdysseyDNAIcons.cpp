@@ -23,9 +23,11 @@ namespace OdysseyDNAIcons
         Style=MakeShared<FSlateStyleSet>(TEXT("OdysseyDNAIcons"));
         Style->SetContentRoot(IPluginManager::Get().FindPlugin(TEXT("OdysseySDK"))->GetBaseDir()/TEXT("Resources/OdysseyDNA"));
         const FString Resources=IPluginManager::Get().FindPlugin(TEXT("OdysseySDK"))->GetBaseDir()/TEXT("Resources");
-        Style->Set(TEXT("BrandIcon"),new FSlateImageBrush(Resources/TEXT("Icon128.png"),FVector2D(20,20)));
-        Style->Set(TEXT("SDKLogo"),new FSlateImageBrush(Resources/TEXT("Branding/OdysseySDKLogo.png"),FVector2D(859,201)));
-        Style->Set(TEXT("LipSyncLogo"),new FSlateImageBrush(Resources/TEXT("Branding/OdysseyLipSyncLogo.png"),FVector2D(1051,190)));
+        Style->Set(TEXT("BrandIcon"),new FSlateImageBrush(Resources/TEXT("Branding/OdysseyIcon64.png"),FVector2D(20,20)));
+        Style->Set(TEXT("DNAIcon"),new FSlateImageBrush(Resources/TEXT("Branding/OdysseyDNAIcon64.png"),FVector2D(20,20)));
+        Style->Set(TEXT("DNALogo"),new FSlateImageBrush(Resources/TEXT("Branding/OdysseyDNALogo.png"),FVector2D(1080,256)));
+        Style->Set(TEXT("SDKLogo"),new FSlateImageBrush(Resources/TEXT("Branding/OdysseySDKLogo.png"),FVector2D(985,193)));
+        Style->Set(TEXT("LipSyncLogo"),new FSlateImageBrush(Resources/TEXT("Branding/OdysseyLipSyncLogo.png"),FVector2D(1254,256)));
         TMap<FString,FImage> Sheets;
         auto Add=[&Sheets](const TCHAR* Name,const TCHAR* Sheet,float W,float H,float L,float T,float R,float B)
         {
@@ -118,9 +120,14 @@ namespace OdysseyDNAIcons
     {
         return FSlateColor(Active?FLinearColor(.06f,.32f,.65f):FLinearColor(.18f,.18f,.18f));
     }
+    TSharedRef<SWidget> DnaLogo(float Height)
+    {
+        return SNew(SBox).WidthOverride(Height*1080.f/256.f).HeightOverride(Height)
+            [SNew(SImage).Image(Style->GetBrush(TEXT("DNALogo"))).ToolTipText(FText::FromString(TEXT("Odyssey DNA")))];
+    }
     TSharedRef<SWidget> SdkLogo(float Height)
     {
-        return SNew(SBox).WidthOverride(Height*859.f/201.f).HeightOverride(Height)
+        return SNew(SBox).WidthOverride(Height*985.f/193.f).HeightOverride(Height)
             [SNew(SImage).Image(Style->GetBrush(TEXT("SDKLogo"))).ToolTipText(FText::FromString(TEXT("Odyssey SDK")))];
     }
 }
