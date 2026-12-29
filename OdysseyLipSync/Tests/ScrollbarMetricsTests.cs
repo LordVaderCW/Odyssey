@@ -10,6 +10,8 @@ internal static class ScrollbarMetricsTests
 {
     [DllImport("user32.dll",EntryPoint="GetWindowLongW")]
     private static extern int Style(IntPtr window,int index);
+    [DllImport("user32.dll",EntryPoint="GetPropW",CharSet=CharSet.Unicode)]
+    private static extern IntPtr WindowProperty(IntPtr window,string name);
     private static int assertions;
     private static void Check(bool value,string message){if(!value)throw new Exception(message);assertions++;}
     private static bool NativeVisible(WF.Control control){return control.IsHandleCreated&&(Style(control.Handle,-16)&0x10000000)!=0;}
@@ -100,6 +102,34 @@ internal static class ScrollbarMetricsTests
             Check(host.ViewportBounds==stable,"list/text viewport remains stable after overflow ends: "+content.GetType().Name);
         }
     }
+    private static void AtomicPanelUpdates()
+    {
+        foreach(WF.ScrollableControl panel in new WF.ScrollableControl[]{new UI.OdysseyPanel(),new UI.OdysseyFlowLayoutPanel(),new UI.OdysseyTableLayoutPanel()})
+        using(var form=new WF.Form())
+        {
+            form.ShowInTaskbar=false;form.StartPosition=WF.FormStartPosition.Manual;form.Location=new Point(-30000,-30000);form.ClientSize=new Size(300,240);
+            panel.Dock=WF.DockStyle.Fill;panel.AutoScroll=true;panel.AutoScrollMinSize=new Size(280,320);
+            var host=(UI.OdysseyScrollHost)UI.OdysseyScrollHost.Wrap(panel);form.Controls.Add(host);form.Show();WF.Application.DoEvents();host.SyncFromContent();
+            foreach(int height in new[]{100,260,150,240})
+            {
+                IntPtr initialWindow=panel.Handle;
+                host.BeginContentUpdate();host.BeginContentUpdate();
+                try
+                {
+                    Check(WindowProperty(panel.Handle,"SysSetRedraw")!=IntPtr.Zero,"native drawing is suspended before changing the animated panel: "+panel.GetType().Name);
+                    panel.AutoScrollMinSize=new Size(280,height);form.ClientSize=new Size(300,height+4);host.SyncFromContent();
+                    host.EndContentUpdate();
+                    Check(!NativeVisible(panel)&&WindowProperty(panel.Handle,"SysSetRedraw")!=IntPtr.Zero,"nested content update and native scrollbar styles do not enable drawing early: "+panel.GetType().Name);
+                }
+                finally{host.EndContentUpdate();}
+                Check(NativeVisible(panel)&&panel.Visible&&panel.Handle==initialWindow&&WindowProperty(panel.Handle,"SysSetRedraw")==IntPtr.Zero,"content drawing is restored on the same window after a complete animation frame: "+panel.GetType().Name);
+                Check(panel.ClientSize.Width>=host.ViewportBounds.Width&&panel.ClientSize.Height>=host.ViewportBounds.Height,"native bars are cropped before drawing resumes");
+                Check(host.VerticalBar.Visible&&!host.HorizontalBar.Visible,"atomic update retains only the owned vertical track");
+            }
+            panel.Visible=false;host.BeginContentUpdate();host.EndContentUpdate();
+            Check(!NativeVisible(panel)&&!panel.Visible,"ending an update never exposes previously hidden content");
+        }
+    }
     public static int Run(string directory)
     {
         assertions=0;var previous=UI.OdysseyControlSettings.Current;
@@ -107,6 +137,7 @@ internal static class ScrollbarMetricsTests
         {
             PanelThumbTracking();
             AnimatedOverflowThreshold();
+            AtomicPanelUpdates();
             ListAndTextTransitions();
             using(var form=new WF.Form())
             {

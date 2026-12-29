@@ -84,6 +84,7 @@ public:
     static Control^ Wrap(Control^ content);
     static OdysseyScrollHost^ Find(Control^ content);
     static void Notify(Control^ content);
+    static void PrepareContentWindowPosition(Control^ content,Message% message);
     static bool HandleWheel(Control^ content,Message% message);
     property Control^ Content {Control^ get(){return content_;}}
     property OdysseyHScrollBar^ HorizontalBar {OdysseyHScrollBar^ get(){return horizontal_;}}
@@ -91,6 +92,8 @@ public:
     property System::Drawing::Rectangle ViewportBounds {System::Drawing::Rectangle get();}
     event EventHandler^ ViewportChanged;
     void SyncFromContent();
+    void BeginContentUpdate();
+    void EndContentUpdate();
 protected:
     virtual void OnHandleCreated(EventArgs^ e) override;
     virtual void OnLayout(LayoutEventArgs^ e) override;
@@ -99,6 +102,7 @@ protected:
 private:
     Control^ content_;Panel^ viewport_;OdysseyHScrollBar^ horizontal_;OdysseyVScrollBar^ vertical_;
     bool arranging_,scheduled_,scrolling_;int lastX_,lastY_,edge_,wheelX_,wheelY_;
+    int contentUpdateDepth_;IntPtr contentUpdateWindow_;
     void Schedule();
     void ContentChanged(Object^ sender,EventArgs^ e);
     void ContentInvalidated(Object^ sender,InvalidateEventArgs^ e);

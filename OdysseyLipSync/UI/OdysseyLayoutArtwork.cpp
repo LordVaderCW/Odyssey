@@ -184,6 +184,9 @@ void OdysseyPanel::OnLeave(EventArgs^ e){Panel::OnLeave(e);Invalidate();}
 void TYPE::WndProc(Message% m) \
 { \
     int message=m.Msg; \
+    if(message==0x46||message==0x7C)OdysseyScrollHost::PrepareContentWindowPosition(this,m); \
+    if(message==0x85&&OdysseyScrollHost::Find(this)!=nullptr) \
+    {OdysseyScrollHost::Notify(this);m.Result=IntPtr::Zero;return;} \
     if(message==0x85&&!paintingScrollbars_&&IsHandleCreated&&(HorizontalScroll->Visible||VerticalScroll->Visible)) \
     { \
         paintingScrollbars_=true;OdysseyNonClientSurface^ surface=nullptr; \

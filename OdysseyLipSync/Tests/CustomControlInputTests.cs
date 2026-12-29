@@ -162,13 +162,13 @@ internal static class CustomControlInputTests
             host.Controls.Add(scrollHost);UI.OdysseyThemeManager.Apply(scrollHost);Pump();scrollHost.SyncFromContent();Pump();
             var horizontal=scrollHost.HorizontalBar;var vertical=scrollHost.VerticalBar;
             Check(horizontal.Parent==scrollHost&&vertical.Parent==scrollHost,theme+" grid host owns both custom scrollbar peers");
-            Check(horizontal.Visible&&vertical.Visible,theme+" grid content model exposes both custom scrollbar peers");
+            Check(!horizontal.Visible&&vertical.Visible,theme+" grid exposes only the vertical scrollbar");
             int scrolls=0;grid.Scroll+=delegate{scrolls++;};
             Click(vertical,Center(UI.OdysseyScrollbarArtwork.Geometry(vertical).LastArrow));Pump();
             Check(grid.FirstDisplayedScrollingRowIndex>0&&scrolls==1,theme+" grid vertical component scrolls one row through native event handlers");
             int oldOffset=grid.HorizontalScrollingOffset;scrolls=0;
-            Click(horizontal,Center(UI.OdysseyScrollbarArtwork.Geometry(horizontal).LastArrow));Pump();
-            Check(grid.HorizontalScrollingOffset>oldOffset&&scrolls==1,theme+" grid horizontal component scrolls once through native event handlers");
+            grid.HorizontalScrollingOffset=oldOffset+30;Pump();scrollHost.SyncFromContent();
+            Check(grid.HorizontalScrollingOffset>oldOffset&&horizontal.Value==grid.HorizontalScrollingOffset&&scrolls>0,theme+" hidden horizontal model follows programmatic grid scrolling; offset="+grid.HorizontalScrollingOffset+", model="+horizontal.Value+", events="+scrolls);
             grid.FirstDisplayedScrollingRowIndex=55;Pump();
             Check(vertical.Value>vertical.Minimum,theme+" grid programmatic row scrolling updates its custom thumb");
             int before=grid.FirstDisplayedScrollingRowIndex;grid.Focus();
@@ -179,7 +179,7 @@ internal static class CustomControlInputTests
             using(var screenshot=new Bitmap(scrollHost.Width,scrollHost.Height))
             {
                 scrollHost.DrawToBitmap(screenshot,scrollHost.ClientRectangle);
-                Check(screenshot.GetPixel(vertical.Left+vertical.Width/2,horizontal.Top+horizontal.Height/2).ToArgb()==scrollHost.BackColor.ToArgb(),theme+" grid scrollbar intersection uses the theme surface");
+                Check(horizontal.Bounds.IsEmpty&&scrollHost.ViewportBounds.Bottom>=scrollHost.ClientSize.Height-4,theme+" grid reserves no horizontal scrollbar intersection or bottom gap");
                 screenshot.Save(Path.Combine(directory,"custom-input-grid-"+theme+".png"));
             }
             disposedHorizontal=horizontal;disposedVertical=vertical;host.Controls.Remove(scrollHost);

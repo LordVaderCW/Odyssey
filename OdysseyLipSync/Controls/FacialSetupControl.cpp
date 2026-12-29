@@ -122,31 +122,38 @@ namespace OdysseyLipSync { namespace Controls {
             if(state->Header->IsDisposed)continue;
             if(state->Header->Parent->Parent==speechSections_)speech=true;else facial=true;
         }
-        if(facial)sections_->SuspendLayout();if(speech)speechSections_->SuspendLayout();
+        auto facialHost=facial?OdysseyScrollHost::Find(sections_):nullptr;
+        auto speechHost=speech?OdysseyScrollHost::Find(speechSections_):nullptr;
+        if(facialHost!=nullptr)facialHost->BeginContentUpdate();if(speechHost!=nullptr)speechHost->BeginContentUpdate();
         try
         {
-            double now=sectionClock_->Elapsed.TotalMilliseconds;
-            for(int i=sectionTransitions_->Count-1;i>=0;--i)
+            if(facial)sections_->SuspendLayout();if(speech)speechSections_->SuspendLayout();
+            try
             {
-                auto state=sectionTransitions_[i];
-                if(state->Header->IsDisposed||state->Body->IsDisposed){sectionTransitions_->RemoveAt(i);continue;}
-                double t=state->Duration<=0?1:Math::Min(1.0,(now-state->Started)/state->Duration);
-                double eased=t*t*(3.0-2.0*t);
-                int height=t>=1?state->TargetHeight:state->StartHeight+safe_cast<int>(Math::Round((state->TargetHeight-state->StartHeight)*eased));
-                auto group=state->Header->Parent;
-                if(group->Height!=height){group->Height=height;if(group->Parent==speechSections_)speechChanged=true;}
-                if(t>=1){if(!state->Expanded)state->Body->Visible=false;sectionTransitions_->RemoveAt(i);}
+                double now=sectionClock_->Elapsed.TotalMilliseconds;
+                for(int i=sectionTransitions_->Count-1;i>=0;--i)
+                {
+                    auto state=sectionTransitions_[i];
+                    if(state->Header->IsDisposed||state->Body->IsDisposed){sectionTransitions_->RemoveAt(i);continue;}
+                    double t=state->Duration<=0?1:Math::Min(1.0,(now-state->Started)/state->Duration);
+                    double eased=t*t*(3.0-2.0*t);
+                    int height=t>=1?state->TargetHeight:state->StartHeight+safe_cast<int>(Math::Round((state->TargetHeight-state->StartHeight)*eased));
+                    auto group=state->Header->Parent;
+                    if(group->Height!=height){group->Height=height;if(group->Parent==speechSections_)speechChanged=true;}
+                    if(t>=1){if(!state->Expanded)state->Body->Visible=false;sectionTransitions_->RemoveAt(i);}
+                }
             }
+            finally{if(facial)sections_->ResumeLayout(true);if(speech)speechSections_->ResumeLayout(true);}
+            if(sectionTransitions_->Count==0)sectionTimer_->Stop();
+            if(speechChanged)SpeechLayoutChanged(this,EventArgs::Empty);
         }
-        finally{if(facial)sections_->ResumeLayout(true);if(speech)speechSections_->ResumeLayout(true);}
-        if(sectionTransitions_->Count==0)sectionTimer_->Stop();
-        if(speechChanged)SpeechLayoutChanged(this,EventArgs::Empty);
-        // Finish native scrollbar compensation after both the section flow and
-        // speech host height have settled, before this frame can be painted.
-        // Repaint only the affected host's children so moved native windows do
-        // not leave copied header/field fragments until the next mouse event.
-        if(facial){auto host=OdysseyScrollHost::Find(sections_);if(host!=nullptr){host->SyncFromContent();host->Invalidate(true);host->Update();}}
-        if(speech){auto host=OdysseyScrollHost::Find(speechSections_);if(host!=nullptr){host->SyncFromContent();host->Invalidate(true);host->Update();}}
+        finally
+        {
+            // Restore drawing only after the flow, host height and native bar
+            // compensation settle. The preview and unrelated hosts keep drawing.
+            try{if(facialHost!=nullptr)facialHost->EndContentUpdate();}
+            finally{if(speechHost!=nullptr)speechHost->EndContentUpdate();}
+        }
     }
     NumericUpDown^ FacialSetupControl::Number(Control^ parent,String^ label,double value,double min,double max,int decimals,int top){auto row=gcnew OdysseyLipSync::UI::OdysseyPanel();row->SetBounds(6,top,parent->ClientSize.Width-12,OdysseyThemeManager::Scale(this,Math::Max(26,OdysseyControlSettings::Current->FieldHeight)));row->Anchor=AnchorStyles::Top|AnchorStyles::Left|AnchorStyles::Right;auto caption=gcnew Label();caption->Text=label;caption->Dock=DockStyle::Fill;caption->AutoEllipsis=true;row->Controls->Add(caption);auto n=gcnew OdysseyLipSync::UI::OdysseyNumericUpDown();n->Minimum=Decimal(min);n->Maximum=Decimal(max);n->DecimalPlaces=decimals;n->Increment=Decimal(decimals==0?1:.01);n->Value=Decimal(value);n->Width=82;n->Dock=DockStyle::Right;row->Controls->Add(n);parent->Controls->Add(row);n->ValueChanged+=gcnew EventHandler(this,&FacialSetupControl::Changed);return n;}
     FacialSetupControl::FacialSetupControl(Application::DocumentSession^ session){

@@ -79,6 +79,33 @@ internal static class CustomComboInputTests
                     combo.DroppedDown=true;Pump();Check(combo.DroppedDown&&combo.PopupScrollHost.VerticalBar.Visible,theme+" editable combo opens the same custom scrollable popup");combo.DroppedDown=false;Pump();
                     combo.GetType().GetMethod("RecreateHandle",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(combo,null);Pump();
                     combo.DroppedDown=true;Pump();Check(combo.DroppedDown&&combo.PopupScrollHost.VerticalBar.Visible,theme+" handle recreation preserves owned popup behavior");combo.DroppedDown=false;Pump();
+                    // Real input goes through ToolStrip's message filter before
+                    // the combo receives its button message. SendMessage alone
+                    // misses the owner-click close/reopen regression.
+                    foreach(var style in new[]{WF.ComboBoxStyle.DropDownList,WF.ComboBoxStyle.DropDown})
+                    {
+                        combo.DropDownStyle=style;combo.Items.Clear();
+                        for(int i=0;i<8;i++)combo.Items.Add("Curve "+i);
+                        combo.SelectedIndex=2;Pump();
+                        foreach(bool mirrored in new[]{false,true})
+                        {
+                            combo.RightToLeft=mirrored?WF.RightToLeft.Yes:WF.RightToLeft.No;Pump();
+                            for(int cycle=0;cycle<4;cycle++)
+                            {
+                                int opened=opens,closed=closes,committed=commits;
+                                Point hit=style==WF.ComboBoxStyle.DropDownList&&cycle%2==0?new Point(combo.Width/2,combo.Height/2):Center(combo.ButtonBounds);
+                                Click(combo,hit);Wait(30);
+                                Check(combo.DroppedDown&&opens==opened+1,theme+" owner click opens once: "+style+" RTL="+mirrored+" cycle="+cycle);
+                                Click(combo,hit);Wait(30);
+                                Check(!combo.DroppedDown&&!combo.PopupList.Visible&&opens==opened+1&&closes==closed+1,theme+" second owner click closes without reopening: "+style+" RTL="+mirrored+" cycle="+cycle);
+                                Check(commits==committed&&combo.SelectedIndex==2,theme+" toggling leaves selection and commit count unchanged");
+                            }
+                            Click(combo,Center(combo.ButtonBounds));Wait(30);Click(form,new Point(420,270));Wait(30);
+                            Check(!combo.DroppedDown,theme+" outside click still dismisses popup: "+style+" RTL="+mirrored);
+                            Click(combo,Center(combo.ButtonBounds));Wait(30);
+                            Check(combo.DroppedDown,theme+" first click after outside dismissal opens normally");combo.DroppedDown=false;Pump();
+                        }
+                    }
                     form.Close();
                 }
             }

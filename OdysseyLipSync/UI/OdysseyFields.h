@@ -41,6 +41,7 @@ private:
     ToolStripDropDown^ popup_;ListBox^ popupList_;Control^ popupHost_;
     bool opening_,popupMouse_,updatingPopup_,simpleLayout_;int popupOriginalIndex_;
     void OpenPopup();void ClosePopup(bool commit,bool restore);void PreparePopupList();void LayoutSimple();
+    void PopupClosing(Object^ sender,ToolStripDropDownClosingEventArgs^ e);
     void PopupClosed(Object^ sender,ToolStripDropDownClosedEventArgs^ e);
     void PopupSelected(Object^ sender,EventArgs^ e);
     void PopupClicked(Object^ sender,MouseEventArgs^ e);

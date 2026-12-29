@@ -502,6 +502,51 @@ bool OdysseyScrollHost::HandleWheel(Control^ content,Message% message)
     message.Result=IntPtr::Zero;return true;
 }
 Rectangle OdysseyScrollHost::ViewportBounds::get(){return viewport_==nullptr?Rectangle::Empty:viewport_->Bounds;}
+[StructLayout(LayoutKind::Sequential)] value struct ContentWindowPosition
+{IntPtr Window,After;int X,Y,Width,Height;unsigned int Flags;};
+[StructLayout(LayoutKind::Sequential)] value struct ContentWindowStyle {unsigned int Old,New;};
+void OdysseyScrollHost::PrepareContentWindowPosition(Control^ content,Message% message)
+{
+    auto host=Find(content);
+    if(host==nullptr||host->contentUpdateWindow_==IntPtr::Zero||message.LParam==IntPtr::Zero)return;
+    if(message.Msg==0x7C)
+    {
+        if(message.WParam.ToInt64()!=-16)return;
+        auto style=safe_cast<ContentWindowStyle>(Marshal::PtrToStructure(message.LParam,ContentWindowStyle::typeid));
+        // AutoScroll updates WS_HSCROLL/WS_VSCROLL through UpdateStyles, which
+        // also re-adds WS_VISIBLE from managed state. Preserve redraw suspension.
+        style.New&=~0x10000000U;Marshal::StructureToPtr(style,message.LParam,false);return;
+    }
+    auto position=safe_cast<ContentWindowPosition>(Marshal::PtrToStructure(message.LParam,ContentWindowPosition::typeid));
+    // WinForms can add SWP_SHOWWINDOW while resizing a WM_SETREDRAW-suspended
+    // control. Keep it suppressed until EndContentUpdate, including copied bits.
+    position.Flags=(position.Flags&~0x0040U)|0x0008U|0x0100U;
+    Marshal::StructureToPtr(position,message.LParam,false);
+}
+void OdysseyScrollHost::BeginContentUpdate()
+{
+    if(contentUpdateDepth_++!=0)return;
+    // SuspendLayout alone does not stop SetScrollInfo/SetWindowPos from painting
+    // native bars or copying child pixels at intermediate animation sizes.
+    if(content_!=nullptr&&!content_->IsDisposed&&content_->IsHandleCreated&&
+        (ScrollNative::GetWindowLong(content_->Handle,-16)&0x10000000)!=0)
+    {
+        contentUpdateWindow_=content_->Handle;
+        ScrollNative::SendMessage(contentUpdateWindow_,0xB,IntPtr::Zero,IntPtr::Zero);
+    }
+}
+void OdysseyScrollHost::EndContentUpdate()
+{
+    if(contentUpdateDepth_==0||--contentUpdateDepth_!=0)return;
+    try{SyncFromContent();}
+    finally
+    {
+        auto window=contentUpdateWindow_;contentUpdateWindow_=IntPtr::Zero;
+        if(window!=IntPtr::Zero&&content_!=nullptr&&!content_->IsDisposed&&content_->IsHandleCreated&&content_->Handle==window)
+            ScrollNative::SendMessage(window,0xB,IntPtr(1),IntPtr::Zero);
+        if(!IsDisposed){Invalidate(true);Update();}
+    }
+}
 void OdysseyScrollHost::Schedule()
 {
     if(arranging_||scrolling_||scheduled_||IsDisposed||!IsHandleCreated)return;

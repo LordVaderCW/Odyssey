@@ -134,6 +134,7 @@ void OdysseyComboBox::OpenPopup()
         if(popup_==nullptr)
         {
             popup_=gcnew OdysseyComboPopup();popup_->AutoClose=true;popup_->Padding=System::Windows::Forms::Padding(3);popup_->Margin=System::Windows::Forms::Padding(0);
+            popup_->Closing+=gcnew ToolStripDropDownClosingEventHandler(this,&OdysseyComboBox::PopupClosing);
             popup_->Closed+=gcnew ToolStripDropDownClosedEventHandler(this,&OdysseyComboBox::PopupClosed);
             popupHost_->Dock=DockStyle::None;auto item=gcnew ToolStripControlHost(popupHost_);item->Margin=System::Windows::Forms::Padding(0);item->Padding=System::Windows::Forms::Padding(0);item->AutoSize=false;popup_->Items->Add(item);
         }
@@ -156,6 +157,15 @@ void OdysseyComboBox::ClosePopup(bool commit,bool restore)
     // The parameterless overload also exits WinForms menu mode when the final
     // standalone popup closes. Close(reason) leaves its cached owner active.
     popup_->Close();if(!Disposing&&!IsDisposed&&IsHandleCreated)Focus();
+}
+void OdysseyComboBox::PopupClosing(Object^,ToolStripDropDownClosingEventArgs^ e)
+{
+    // The menu filter sees the owner's click before the combo's WndProc. Let
+    // WndProc toggle the still-open popup, instead of closing then reopening it.
+    if(e->CloseReason!=ToolStripDropDownCloseReason::AppClicked||
+        (Control::MouseButtons&System::Windows::Forms::MouseButtons::Left)==System::Windows::Forms::MouseButtons::None)return;
+    auto point=PointToClient(Control::MousePosition);
+    if(ClientRectangle.Contains(point)&&(DropDownStyle==ComboBoxStyle::DropDownList||ButtonBounds.Contains(point)))e->Cancel=true;
 }
 void OdysseyComboBox::PopupClosed(Object^,ToolStripDropDownClosedEventArgs^){OnDropDownClosed(EventArgs::Empty);Invalidate();}
 void OdysseyComboBox::PopupSelected(Object^,EventArgs^)
@@ -202,7 +212,7 @@ void OdysseyComboBox::WndProc(Message% m)
 {
     if(m.Msg==0x14F){if(m.WParam!=IntPtr::Zero)OpenPopup();else ClosePopup(false,false);m.Result=IntPtr(1);return;}
     if(m.Msg==0x157){m.Result=IntPtr(popup_!=nullptr&&popup_->Visible?1:0);return;}
-    if(m.Msg==0x201&&Enabled&&DropDownStyle!=ComboBoxStyle::Simple)
+    if((m.Msg==0x201||m.Msg==0x203)&&Enabled&&DropDownStyle!=ComboBoxStyle::Simple)
     {
         Point point((short)(m.LParam.ToInt64()&0xffff),(short)((m.LParam.ToInt64()>>16)&0xffff));
         if(DropDownStyle==ComboBoxStyle::DropDownList||ButtonBounds.Contains(point))
