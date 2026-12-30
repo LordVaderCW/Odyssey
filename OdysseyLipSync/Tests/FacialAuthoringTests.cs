@@ -57,6 +57,32 @@ internal static class FacialAuthoringTests
   var export=new FacialAnimation{Duration=1,FramesPerSecond=30};FacialLayerAuthoring.SetControlKey(export,source,0,1,true,FacialInterpolation.Linear);FacialLayerAuthoring.SetInfluenceKey(export,source,Control("Ears_earUpL"),0,.65,FacialInterpolation.Linear);
   var baked=MetaHumanFaceMap.BakePreview(export,null,System.Threading.CancellationToken.None);Near(baked.Evaluate("CTRL_expressions_earUpL",0),.65,"influence is baked to ordinary FDS curves");Check(Odyssey.Classes.Systems.Dialogue.Export.UnrealCurveTableExporter.Write(baked,System.Threading.CancellationToken.None).Contains("CTRL_expressions_earUpL,"),"baked ears remain compatible with existing Unreal curve export");
  }
+ static void LowerFaceChecks(C.FacialSetupControl c,App.DocumentSession session){
+  var left=Row(c,"Mouth_mouthCornerPullL");var right=Row(c,"Mouth_mouthCornerPullR");var symmetry=(WF.CheckBox)Field(left,"Link");var opposite=(WF.CheckBox)Field(right,"Link");
+  symmetry.Checked=false;Pose(c,"Mouth_mouthCornerPullL",25);Pose(c,"Mouth_mouthCornerPullR",75);
+  Near(session.LayerPreview[Control("Mouth_mouthCornerPullL").Negative.WeightChannel],.5,"independent left corner lowers");Near(session.LayerPreview[Control("Mouth_mouthCornerPullR").Positive.WeightChannel],.5,"independent right corner raises");
+  Call(opposite,"OnClick",EventArgs.Empty);Check(symmetry.Checked&&opposite.Checked,"clicking either symmetry icon synchronizes both toggles");Check(((C.OdysseyStrengthSlider)Field(left,"Slider")).Value==75,"enabling right symmetry uses that track as source");
+  Call(symmetry,"OnClick",EventArgs.Empty);Check(!symmetry.Checked&&!opposite.Checked,"either button unlinks both tracks");
+  var blend=new Dictionary<string,int>{{"Mouth_mouthCornerPullL",25},{"Mouth_mouthCornerPullR",75},{"Jaw_jawOpen",63},{"Cheek_eyeCheekRaiseL",31},{"Cheek_eyeCheekRaiseR",72}};
+  foreach(var pair in blend)Pose(c,pair.Key,pair.Value);int face=((C.OdysseyStrengthSlider)Field(Row(c,"Angry"),"Slider")).Value;
+  Preset(c,"Lower Face","Combined pose","Save");var saved=C.FacialAuthoringLibrary.Load().Poses.Find(p=>p.Group=="Lower Face"&&p.Name=="Combined pose");
+  int count=0;foreach(var definition in FacialLayerAuthoring.Controls)if(C.FacialPoseGroups.Contains("Lower Face",definition.Positive.Group))count++;Check(saved.Values.Count==count,"combined preset includes every mouth, jaw and cheek control");
+  foreach(var pair in blend)Pose(c,pair.Key,0);Preset(c,"Lower Face","Combined pose","Use");foreach(var pair in blend)Check(((C.OdysseyStrengthSlider)Field(Row(c,pair.Key),"Slider")).Value==pair.Value,"combined pose restores "+pair.Key);
+  Check(((C.OdysseyStrengthSlider)Field(Row(c,"Angry"),"Slider")).Value==face,"lower-face pose leaves Face Expression untouched");
+  Check(((WF.Button)Field(Bar(c,"Lower Face"),"Save")).BackColor==Color.FromArgb(8,122,88),"combined pose saved indicator covers all tracks");Pose(c,"Jaw_jawOpen",42);Check(((WF.Button)Field(Bar(c,"Lower Face"),"Save")).BackColor==Color.FromArgb(192,57,57),"jaw edit marks shared pose dirty");Preset(c,"Lower Face","Combined pose","Use");
+  session.Seek(6);Preset(c,"Lower Face","Combined pose","Use");Preset(c,"Lower Face","Combined pose","Key pose");
+  foreach(var pair in blend){var control=Control(pair.Key);Near(session.Animation.Evaluate(control.Positive.WeightChannel,6),control.PositiveStrength(pair.Value/100.0),"one pose action keys each lower-face group");}
+  session.Undo();foreach(var pair in blend){var curve=session.Animation.Curves.Find(x=>x.Channel==Control(pair.Key).Positive.WeightChannel);Check(curve==null||!curve.Keys.Exists(k=>k.Time==6),"one undo removes all lower-face pose keys");}
+  session.Redo();session.Seek(7);session.AutoKey=true;Preset(c,"Lower Face","Combined pose","Use");session.AutoKey=false;Near(session.Animation.Evaluate(Control("Jaw_jawOpen").Positive.WeightChannel,7),.63,"shared Lower Face preset supports AutoKey");
+ }
+ static void MigrationChecks(string directory){
+  string previous=Environment.GetEnvironmentVariable("ODYSSEY_AUTHORING_SETTINGS_PATH");string path=Path.Combine(directory,"legacy-lower-face.json");Environment.SetEnvironmentVariable("ODYSSEY_AUTHORING_SETTINGS_PATH",path);
+  try{var legacy=new C.FacialAuthoringLibrary();foreach(string group in new[]{"Mouth","Jaw","Cheek"}){var preset=new C.FacialAuthoringPreset{Name="Favourite",Group=group};string id=group=="Mouth"?"Mouth_mouthCornerPullL":group=="Jaw"?"Jaw_jawOpen":"Cheek_eyeCheekRaiseL";preset.Values[id]=new C.FacialPoseValue{Position=37,Enabled=true};legacy.Poses.Add(preset);}legacy.Save();
+   using(var session=new App.DocumentSession())using(var control=new C.FacialSetupControl(session)){var names=(WF.ComboBox)Field(Bar(control,"Lower Face"),"Names");Check(names.Items.Count==3,"legacy presets available in the one shared selector");Preset(control,"Lower Face","Favourite (Jaw)","Use");Check(((C.OdysseyStrengthSlider)Field(Row(control,"Jaw_jawOpen"),"Slider")).Value==37,"legacy jaw strength preserved");Check(((C.OdysseyStrengthSlider)Field(Row(control,"Mouth_mouthCornerPullL"),"Slider")).Value==50,"legacy preset fills missing bipolar controls with neutral");Call(control,"SaveLibrary");}
+   var migrated=C.FacialAuthoringLibrary.Load();Check(migrated.Poses.Count==6&&migrated.LowerFacePresetsMigrated,"migration preserves all originals and full-group copies");
+   using(var session=new App.DocumentSession())using(var control=new C.FacialSetupControl(session))Check(((WF.ComboBox)Field(Bar(control,"Lower Face"),"Names")).Items.Count==3,"reopening does not duplicate migrated presets");
+  }finally{Environment.SetEnvironmentVariable("ODYSSEY_AUTHORING_SETTINGS_PATH",previous);}
+ }
  public static int Run(string directory)
  {
   checks=0;var preferences=UI.OdysseyControlSettings.Current;var instant=preferences.Copy();instant.SectionTransitionMs=0;UI.OdysseyControlSettings.Apply(instant);
@@ -79,7 +105,11 @@ internal static class FacialAuthoringTests
      Check(enabled.Text=="On","compact enable label");
      var strength=(C.OdysseyStrengthSlider)slider;var original=((FacialControlDefinition)Field(r,"Control")).Name;
      Check(!System.Text.RegularExpressions.Regex.IsMatch(label.Text,@"\b(left|right)\b",System.Text.RegularExpressions.RegexOptions.IgnoreCase)&&label.Text.Length>0,"track label removes side words without becoming empty");
-     Check(strength.LeftCaption==(System.Text.RegularExpressions.Regex.IsMatch(original,@"\bleft\b",System.Text.RegularExpressions.RegexOptions.IgnoreCase)?"L":"")&&strength.RightCaption==(System.Text.RegularExpressions.Regex.IsMatch(original,@"\bright\b",System.Text.RegularExpressions.RegexOptions.IgnoreCase)?"R":""),"slider end letters preserve original directions");
+     bool vertical=strength.RightCaption=="U"||strength.RightCaption=="D";
+     if(vertical){Check(strength.LeftCaption==(((FacialControlDefinition)Field(r,"Control")).Negative==null?"0":"D"),"vertical markers describe movement range");Check(label.Text.Length<=10,"vertical labels remain short");}
+     else Check(strength.LeftCaption==(System.Text.RegularExpressions.Regex.IsMatch(original,@"\bleft\b",System.Text.RegularExpressions.RegexOptions.IgnoreCase)?"L":"")&&strength.RightCaption==(System.Text.RegularExpressions.Regex.IsMatch(original,@"\bright\b",System.Text.RegularExpressions.RegexOptions.IgnoreCase)?"R":""),"horizontal direction markers preserved");
+     Check(area.RowCount==1&&area.Height==28,"all tracks use a single compact row");
+     var symmetry=(WF.CheckBox)Field(r,"Link");if(Field(r,"Pair")!=null){Check(symmetry is C.FacialSymmetryButton&&symmetry.Text==""&&symmetry.Size==new Size(24,24),"symmetry is an image-only 24px toggle");Check(symmetry.Parent==area&&area.GetRow(symmetry)==0&&reset.Right<=symmetry.Left&&symmetry.Right+6<=enabled.Left,"symmetry sits between reset and On on the same track row");}
 
     }
     foreach(var b in (IEnumerable)Field(c,"presetBars_")){
@@ -91,7 +121,9 @@ internal static class FacialAuthoringTests
 
     var snap=(WF.ComboBox)Field(c,"snap_");Check(snap.Parent.Parent==c&&snap.Parent.Dock==WF.DockStyle.Top,"facial toolbar lives above the scrolling sections");
     Check(Header(c,"Lower Face")!=null,"mouth, jaw and cheeks share Lower Face section");
-    foreach(var group in new[]{"Mouth","Jaw","Cheek"}){var names=(WF.ComboBox)Field(Bar(c,group),"Names");Check(names.Parent.Parent==Header(c,"Lower Face").Tag,"lower face retains independent existing preset groups: "+group);}
+    int lowerBars=0;foreach(var bar in (IEnumerable)Field(c,"presetBars_")){string group=(string)Field(bar,"Group");Check(group!="Mouth"&&group!="Jaw"&&group!="Cheek","old separate lower-face pose groups removed");if(group=="Lower Face"){lowerBars++;Check(((WF.ComboBox)Field(bar,"Names")).Parent==Header(c,"Lower Face").Tag,"shared pose selector belongs to Lower Face");}}Check(lowerBars==1,"exactly one Lower Face pose selector");
+    foreach(var id in new[]{"Mouth_mouthCornerPullL","Mouth_mouthCornerPullR","Brows_browRaiseInL","Eyes_eyeLookUpR","HeadPosition_Up"}){var slider=(C.OdysseyStrengthSlider)Field(Row(c,id),"Slider");Check(slider.LeftCaption=="D"&&slider.RightCaption=="U","bipolar vertical axis has D/U endpoints: "+id);}
+    Check(((C.OdysseyStrengthSlider)Field(Row(c,"Mouth_mouthLowerLipDepressL"),"Slider")).RightCaption=="D","lower-lip depression endpoint is Down");
     var sample=(C.OdysseyStrengthSlider)Field(Row(c,"Angry"),"Slider");
     foreach(var step in new[]{0,1,2,5,10,20,25}){snap.SelectedItem=step==0?"Off":step.ToString();foreach(var r in (IEnumerable)Field(c,"rows_"))Check(((C.OdysseyStrengthSlider)Field(r,"Slider")).SnapPercent==step,"snap applied to every track");
      foreach(int raw in new[]{0,7,23,48,51,87,100}){int expected=step==0?raw:(int)Math.Round(raw/(double)step,MidpointRounding.AwayFromZero)*step;Near((int)Call(sample,"SnapValue",raw),Math.Min(100,expected),"percentage snap grid");}
@@ -134,6 +166,7 @@ internal static class FacialAuthoringTests
     var left=Target(c,"Ears_earUpL");var right=Target(c,"Ears_earUpR");
     ((WF.NumericUpDown)Field(left,"Amount")).Value=60;((WF.CheckBox)Field(left,"Enabled")).Checked=true;
     Near(session.CapturePreview().Evaluate()["CTRL_expressions_earUpL"],.6,"enabled influence immediately previews left ear");Near(session.CapturePreview().Evaluate()["CTRL_expressions_earUpR"],.6,"linked symmetry previews right ear");
+    Check(Field(c,"influenceLink_") is C.FacialSymmetryButton&&((WF.CheckBox)Field(c,"influenceLink_")).Text=="","influence linking also uses the icon-only symmetry toggle");
     var sides=(WF.RadioButton[])Field(c,"influenceSides_");sides[1].Checked=true;((WF.NumericUpDown)Field(left,"Amount")).Value=25;
     Near(session.CapturePreview().Evaluate()["CTRL_expressions_earUpL"],.25,"left-only strength");Near(session.CapturePreview().Evaluate()["CTRL_expressions_earUpR"],.6,"left-only leaves right untouched");
     ((WF.CheckBox)Field(left,"Enabled")).Checked=false;Near(session.CapturePreview().Evaluate()["CTRL_expressions_earUpL"],0,"disable influence updates immediately without Apply");((WF.CheckBox)Field(left,"Enabled")).Checked=true;
@@ -147,10 +180,15 @@ internal static class FacialAuthoringTests
     using(var b=new WF.Button{Tag=Row(c,"Happy")})Call(c,"ShowInfluence",b,EventArgs.Empty);window=(WF.Form)Field(c,"influenceWindow_");Capture(window,Path.Combine(directory,"influence-editor.png"));window.Size=window.MinimumSize;Capture(window,Path.Combine(directory,"influence-editor-small.png"));Check(window.ClientRectangle.Contains(((WF.ComboBox)Field(c,"influencePresets_")).Parent.Bounds),"preset toolbar fits minimum window size");window.Close();
     form.Activate();Check(form.Visible&&form.Enabled&&!form.IsDisposed,"main window remains open after closing influence editor");Capture(c,Path.Combine(directory,"pose-controls.png"));
     foreach(var title in new[]{"Vowel curve","Face Expression"}){var h=Header(c,title);if(h.Text.StartsWith("▾"))h.PerformClick();}
+    LowerFaceChecks(c,session);
     var lower=Header(c,"Lower Face");if(lower.Text.StartsWith("▸"))lower.PerformClick();Capture(c,Path.Combine(directory,"lower-face-controls.png"));lower.PerformClick();
     var eyes=Header(c,"Eyes");if(eyes.Text.StartsWith("▸"))eyes.PerformClick();Capture(c,Path.Combine(directory,"directional-track-labels.png"));
+    foreach(var row in (IEnumerable)Field(c,"rows_"))if(((FacialLayerDefinition)Field(row,"Definition")).Group=="Eyes"){var slider=(WF.Control)Field(row,"Slider");foreach(WF.Control child in slider.Parent.Controls){Check(child.Visible,"every expanded eye track control is visible: "+child.AccessibleName);child.Refresh();}}Capture(c,Path.Combine(directory,"directional-track-refreshed.png"));
+    eyes.PerformClick();lower.PerformClick();((WF.CheckBox)Field(Row(c,"Mouth_mouthCornerPullL"),"Link")).Checked=true;
+    var theme=UI.OdysseyThemeManager.Preset;try{UI.OdysseyThemeManager.SetPreset("Dark");UI.OdysseyThemeManager.Apply(form);Capture(c,Path.Combine(directory,"lower-face-dark.png"));}finally{UI.OdysseyThemeManager.SetPreset(theme);UI.OdysseyThemeManager.Apply(form);}
+
    }
-   SdkChecks();NativeEarChecks();
+   MigrationChecks(directory);SdkChecks();NativeEarChecks();
   }finally{UI.OdysseyControlSettings.Apply(preferences);}
   return checks;
  }

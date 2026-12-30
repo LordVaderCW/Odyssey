@@ -3,6 +3,9 @@
 using namespace System;
 using namespace System::Collections::Generic;
 namespace OdysseyLipSync { namespace Controls {
+    public ref class FacialPoseGroups abstract sealed {
+    public:static bool Contains(String^ group,String^ member){return group==member||(group=="Lower Face"&&(member=="Mouth"||member=="Jaw"||member=="Cheek"));}
+    };
     public ref class FacialPoseValue sealed {
     public: property int Position; property bool Enabled;
     };
@@ -18,6 +21,7 @@ namespace OdysseyLipSync { namespace Controls {
         FacialAuthoringLibrary(){Schema=1;Sections=gcnew Dictionary<String^,bool>();Poses=gcnew List<FacialAuthoringPreset^>();Influences=gcnew List<FacialAuthoringPreset^>();}
         property int Schema;
         property int SnapPercent;
+        property bool LowerFacePresetsMigrated;
         property Dictionary<String^,bool>^ Sections;
         property List<FacialAuthoringPreset^>^ Poses;
         property List<FacialAuthoringPreset^>^ Influences;

@@ -7,6 +7,19 @@ static String^ GroupTitle(String^ g){return g=="Face"?"Face Expression":g=="Head
 static Button^ ActionButton(String^ text,Object^ tag,EventHandler^ handler){auto b=gcnew OdysseyButton();b->Text=text;b->Name=text;b->Tag=tag;b->AutoSize=true;b->Height=28;b->Click+=handler;return b;}
 static String^ PresetName(ComboBox^ names){auto n=names->Text->Trim();if(n->Length==0||n->Length>80)throw gcnew ArgumentException("Enter a preset name between 1 and 80 characters.");return n;}
 static FacialAuthoringPreset^ FindPreset(List<FacialAuthoringPreset^>^ list,String^ group,String^ name){for each(auto p in list)if(p!=nullptr&&p->Group==group&&String::Equals(p->Name,name,StringComparison::OrdinalIgnoreCase))return p;return nullptr;}
+void FacialSetupControl::MigrateLowerFacePoses(){
+ if(library_->LowerFacePresetsMigrated)return;
+ // Keep legacy entries intact and expose full lower-face copies in the new selector.
+ // They are persisted atomically with the next ordinary authoring-settings save.
+ auto originals=library_->Poses->ToArray();
+ for each(auto old in originals)if(old!=nullptr&&old->Group!="Lower Face"&&FacialPoseGroups::Contains("Lower Face",old->Group)&&old->Values!=nullptr&&!String::IsNullOrEmpty(old->Name)){
+  auto migrated=gcnew FacialAuthoringPreset();migrated->Group="Lower Face";int suffix=1;
+  do{auto tail=" ("+old->Group+(suffix==1?"":" "+suffix.ToString())+")";migrated->Name=old->Name->Substring(0,Math::Min(old->Name->Length,80-tail->Length))+tail;++suffix;}while(FindPreset(library_->Poses,"Lower Face",migrated->Name)!=nullptr);
+  for each(auto c in FacialLayerAuthoring::Controls)if(FacialPoseGroups::Contains("Lower Face",c->Positive->Group)){auto value=gcnew FacialPoseValue();FacialPoseValue^ previous;bool found=old->Values->TryGetValue(c->Positive->Id,previous)&&previous!=nullptr;value->Position=found?previous->Position:c->Negative==nullptr?0:50;value->Enabled=found&&previous->Enabled;migrated->Values[c->Positive->Id]=value;}
+  library_->Poses->Add(migrated);
+ }
+ library_->LowerFacePresetsMigrated=true;
+}
 void FacialSetupControl::SaveLibrary(){try{if(!libraryWritable_)throw gcnew InvalidOperationException(libraryError_);library_->Save();}catch(Exception^ e){StatusChanged("Could not save facial authoring settings: "+e->Message);}}
 void FacialSetupControl::AddPresetToolbar(Panel^ body,String^ group){
  auto bar=gcnew FacialPresetToolbar();bar->Group=group;bar->Names=gcnew OdysseyComboBox();bar->Names->DropDownStyle=ComboBoxStyle::DropDown;bar->Names->AccessibleName=GroupTitle(group)+" preset name";bar->Names->SetBounds(44,3,body->ClientSize.Width-136,28);bar->Names->Anchor=AnchorStyles::Top|AnchorStyles::Left|AnchorStyles::Right;
@@ -24,16 +37,16 @@ void FacialSetupControl::PoseNameChanged(Object^,EventArgs^){RefreshPoseStates()
 void FacialSetupControl::RefreshPoseStates(){
  if(rows_==nullptr||presetBars_==nullptr)return;
  for each(auto bar in presetBars_){if(bar->Save==nullptr||bar->Updating)continue;auto preset=FindPreset(library_->Poses,bar->Group,bar->Names->Text->Trim());bool saved=preset!=nullptr&&preset->Values!=nullptr;
-  if(saved)for each(auto row in rows_)if(row->Definition->Group==bar->Group){FacialPoseValue^ value;if(!preset->Values->TryGetValue(row->Definition->Id,value)||value==nullptr||value->Position!=row->Slider->Value||value->Enabled!=row->Enabled->Checked){saved=false;break;}}
+  if(saved)for each(auto row in rows_)if(FacialPoseGroups::Contains(bar->Group,row->Definition->Group)){FacialPoseValue^ value;if(!preset->Values->TryGetValue(row->Definition->Id,value)||value==nullptr||value->Position!=row->Slider->Value||value->Enabled!=row->Enabled->Checked){saved=false;break;}}
   bar->Save->BackColor=saved?Color::FromArgb(8,122,88):Color::FromArgb(192,57,57);bar->Save->AccessibleDescription=saved?"Pose saved":"Pose has unsaved changes";
  }
 }
 void FacialSetupControl::KeyPose(String^ group){
- if(keyWorker_->IsBusy)throw gcnew InvalidOperationException("Wait for the pending key edit.");EnsureAuthoring();auto names=gcnew List<String^>();for each(auto r in rows_)if(r->Definition->Group==group)names->AddRange(FacialLayerAuthoring::ControlChannels(r->Control));
+ if(keyWorker_->IsBusy)throw gcnew InvalidOperationException("Wait for the pending key edit.");EnsureAuthoring();auto names=gcnew List<String^>();for each(auto r in rows_)if(FacialPoseGroups::Contains(group,r->Definition->Group))names->AddRange(FacialLayerAuthoring::ControlChannels(r->Control));
  auto before=session_->CaptureNamedCurves(names->ToArray());auto candidate=gcnew FacialAnimation();candidate->Duration=session_->Animation->Duration;candidate->FramesPerSecond=session_->Animation->FramesPerSecond;for each(auto c in before->Values)if(c!=nullptr)candidate->Curves->Add(FacialAnimationGenerator::Copy(c));
- for each(auto r in rows_)if(r->Definition->Group==group)FacialLayerAuthoring::SetAutoKey(candidate,r->Control,session_->Position,r->Slider->Value/100.0,r->Enabled->Checked,Interpolation);
+ for each(auto r in rows_)if(FacialPoseGroups::Contains(group,r->Definition->Group))FacialLayerAuthoring::SetAutoKey(candidate,r->Control,session_->Position,r->Slider->Value/100.0,r->Enabled->Checked,Interpolation);
  auto after=gcnew Dictionary<String^,FacialCurve^>();for each(auto c in candidate->Curves)after[c->Channel]=c;
- editing_=true;try{session_->CommitNamedCurves(before,after);for each(auto r in rows_)if(r->Definition->Group==group){r->Audition=false;r->AutoPending=false;}PublishPreview();}finally{editing_=false;}RefreshPosition(nullptr,EventArgs::Empty);
+ editing_=true;try{session_->CommitNamedCurves(before,after);for each(auto r in rows_)if(FacialPoseGroups::Contains(group,r->Definition->Group)){r->Audition=false;r->AutoPending=false;}PublishPreview();}finally{editing_=false;}RefreshPosition(nullptr,EventArgs::Empty);
 }
 void FacialSetupControl::PoseAction(Object^ sender,EventArgs^){
  auto b=safe_cast<Button^>(sender);auto bar=safe_cast<FacialPresetToolbar^>(b->Tag);
@@ -42,7 +55,7 @@ void FacialSetupControl::PoseAction(Object^ sender,EventArgs^){
   auto name=PresetName(bar->Names);auto preset=FindPreset(library_->Poses,bar->Group,name);
   if(b->Name=="Save"){
    if(!libraryWritable_)throw gcnew InvalidOperationException(libraryError_);auto saved=gcnew FacialAuthoringPreset();saved->Name=name;saved->Group=bar->Group;
-   for each(auto r in rows_)if(r->Definition->Group==bar->Group){auto v=gcnew FacialPoseValue();v->Position=r->Slider->Value;v->Enabled=r->Enabled->Checked;saved->Values[r->Definition->Id]=v;}
+   for each(auto r in rows_)if(FacialPoseGroups::Contains(bar->Group,r->Definition->Group)){auto v=gcnew FacialPoseValue();v->Position=r->Slider->Value;v->Enabled=r->Enabled->Checked;saved->Values[r->Definition->Id]=v;}
    int index=preset==nullptr?-1:library_->Poses->IndexOf(preset);if(index>=0)library_->Poses[index]=saved;else library_->Poses->Add(saved);
    try{library_->Save();}catch(Exception^){if(index>=0)library_->Poses[index]=preset;else library_->Poses->Remove(saved);throw;}
   }else{
@@ -50,7 +63,7 @@ void FacialSetupControl::PoseAction(Object^ sender,EventArgs^){
    if(b->Name=="Delete"){if(!libraryWritable_)throw gcnew InvalidOperationException(libraryError_);int index=library_->Poses->IndexOf(preset);library_->Poses->RemoveAt(index);try{library_->Save();}catch(Exception^){library_->Poses->Insert(index,preset);throw;}}
    else{
     if(preset->Values==nullptr)throw gcnew FormatException("This preset has no pose values.");for each(auto v in preset->Values->Values)if(v==nullptr||v->Position<0||v->Position>100)throw gcnew FormatException("Invalid pose strength.");
-    refreshing_=true;try{for each(auto r in rows_)if(r->Definition->Group==bar->Group){FacialPoseValue^ v;bool found=preset->Values->TryGetValue(r->Definition->Id,v);r->Slider->Value=found?v->Position:r->Control->Negative==nullptr?0:50;r->Enabled->Checked=found&&v->Enabled;r->Audition=true;++r->PreviewRevision;r->Value->Text=r->Slider->Value.ToString()+"%";}}finally{refreshing_=false;}PublishPreview();if(session_->AutoKey)KeyPose(bar->Group);
+    refreshing_=true;try{for each(auto r in rows_)if(FacialPoseGroups::Contains(bar->Group,r->Definition->Group)){FacialPoseValue^ v;bool found=preset->Values->TryGetValue(r->Definition->Id,v);r->Slider->Value=found?v->Position:r->Control->Negative==nullptr?0:50;r->Enabled->Checked=found&&v->Enabled;r->Audition=true;++r->PreviewRevision;r->Value->Text=r->Slider->Value.ToString()+"%";}}finally{refreshing_=false;}PublishPreview();if(session_->AutoKey)KeyPose(bar->Group);
    }
   }
   if(b->Name=="Save"||b->Name=="Delete"){bar->Updating=true;try{bar->Names->Items->Clear();for each(auto p in library_->Poses)if(p!=nullptr&&p->Group==bar->Group)bar->Names->Items->Add(p->Name);bar->Names->Text=b->Name=="Delete"?"":name;}finally{bar->Updating=false;}}RefreshPoseStates();StatusChanged(b->Name+": "+GroupTitle(bar->Group)+" preset "+name+".");
@@ -66,7 +79,7 @@ void FacialSetupControl::ShowInfluence(Object^ sender,EventArgs^){
  for each(String^ name in gcnew array<String^>{"Use","Save","Delete","Key all","Reset preview"})top->Controls->Add(ActionButton(name,nullptr,gcnew EventHandler(this,&FacialSetupControl::InfluencePreset)));
  auto sides=gcnew OdysseyFlowLayoutPanel();sides->Width=550;sides->Height=32;influenceSides_=gcnew array<RadioButton^>(3);
  for(int i=0;i<3;++i){auto r=gcnew RadioButton();r->Text=i==0?"Both sides":i==1?"Left only":"Right only";r->AutoSize=true;influenceSides_[i]=r;sides->Controls->Add(r);r->CheckedChanged+=gcnew EventHandler(this,&FacialSetupControl::InfluenceFilter);}influenceSides_[0]->Checked=true;
- influenceLink_=gcnew OdysseyCheckBox();influenceLink_->Text="Link left / right";influenceLink_->AutoSize=true;influenceLink_->Checked=true;sides->Controls->Add(influenceLink_);top->Controls->Add(sides);
+ influenceLink_=gcnew FacialSymmetryButton();influenceLink_->AccessibleName="Influence symmetry";tips_->SetToolTip(influenceLink_,"Symmetry: link left and right influences");influenceLink_->Checked=true;sides->Controls->Add(influenceLink_);top->Controls->Add(sides);
  auto hint=gcnew Label();hint->Text="Live preview. Enable each target, then Key all or ◆ at the playhead. AutoKey records on release.";hint->Dock=DockStyle::Bottom;hint->Height=44;window->Controls->Add(hint);
  auto tabs=gcnew TabControl();tabs->Multiline=true;tabs->Dock=DockStyle::Fill;window->Controls->Add(tabs);tabs->BringToFront();
  for each(String^ group in gcnew array<String^>{"Face","Eyes","Eyelids","Brows","Mouth","Jaw","Cheek","Forehead","Ears","Head Position","Head Direction","Head Angle"}){
@@ -74,7 +87,7 @@ void FacialSetupControl::ShowInfluence(Object^ sender,EventArgs^){
   for each(auto target in rows_)if(target!=source&&target->Definition->Group==group){
    auto row=gcnew FacialInfluenceRow();row->Target=target;auto area=gcnew OdysseyPanel();area->Width=700;area->Height=86;area->Margin=System::Windows::Forms::Padding(3);row->Panel=area;list->Controls->Add(area);
    auto label=gcnew Label();label->Text=target->Control->Name;label->SetBounds(4,0,480,22);area->Controls->Add(label);
-   row->Slider=gcnew OdysseyStrengthSlider();row->Slider->SnapPercent=library_->SnapPercent;label->Text=row->Slider->SetDirectionalLabel(target->Control->Name);tips_->SetToolTip(label,target->Control->Name);row->Slider->Centered=target->Control->Negative!=nullptr;row->Slider->SetBounds(4,23,area->Width-104,26);row->Slider->Anchor=AnchorStyles::Top|AnchorStyles::Left|AnchorStyles::Right;row->Slider->Tag=row;area->Controls->Add(row->Slider);
+   row->Slider=gcnew OdysseyStrengthSlider();row->Slider->SnapPercent=library_->SnapPercent;label->Text=row->Slider->SetDirectionalControl(target->Control);tips_->SetToolTip(label,target->Control->Name);row->Slider->Centered=target->Control->Negative!=nullptr;row->Slider->SetBounds(4,23,area->Width-104,26);row->Slider->Anchor=AnchorStyles::Top|AnchorStyles::Left|AnchorStyles::Right;row->Slider->Tag=row;area->Controls->Add(row->Slider);
    row->Amount=gcnew OdysseyNumericUpDown();row->Amount->Minimum=target->Control->Negative==nullptr?0:-100;row->Amount->Maximum=100;row->Amount->SetBounds(area->Width-94,23,86,28);row->Amount->Anchor=AnchorStyles::Top|AnchorStyles::Right;row->Amount->Tag=row;area->Controls->Add(row->Amount);
    row->Enabled=gcnew OdysseyCheckBox();row->Enabled->Text="Enable influence";row->Enabled->SetBounds(4,53,180,28);row->Enabled->Tag=row;area->Controls->Add(row->Enabled);
    auto key=ActionButton("◆",row,gcnew EventHandler(this,&FacialSetupControl::InfluenceCommitted));key->SetBounds(194,53,44,28);area->Controls->Add(key);
