@@ -74,6 +74,7 @@ void OdysseyFieldArtwork::MenuSurface(Graphics^ g,Rectangle bounds,bool enabled)
 ref class FieldNative abstract sealed
 {
 public:
+    [DllImport("user32.dll")] static bool RedrawWindow(IntPtr window,IntPtr bounds,IntPtr region,unsigned int flags);
     [DllImport("user32.dll")] static bool ShowWindow(IntPtr window,int command);
     [DllImport("user32.dll")] static bool SetWindowPos(IntPtr window,IntPtr after,int x,int y,int width,int height,unsigned int flags);
     [DllImport("user32.dll")] static bool GetWindowRect(IntPtr window,FieldRect% bounds);
@@ -90,6 +91,8 @@ public:
 };
 ref class OdysseyComboPopup sealed : ToolStripDropDown
 {
+public:
+    OdysseyComboPopup(){SetStyle(ControlStyles::AllPaintingInWmPaint|ControlStyles::OptimizedDoubleBuffer,true);}
 protected:
     virtual void OnPaintBackground(PaintEventArgs^ e) override
     {e->Graphics->Clear(OdysseyThemeManager::Palette->Panel);OdysseyFieldArtwork::MenuSurface(e->Graphics,ClientRectangle,Enabled);}
@@ -112,6 +115,7 @@ void OdysseyComboBox::PreparePopupList()
         popupList_=list;popupHost_=OdysseyScrollHost::Wrap(list);
         list->SelectedIndexChanged+=gcnew EventHandler(this,&OdysseyComboBox::PopupSelected);
         list->MouseUp+=gcnew MouseEventHandler(this,&OdysseyComboBox::PopupClicked);
+        list->MouseWheel+=gcnew MouseEventHandler(this,&OdysseyComboBox::PopupWheel);
         list->KeyDown+=gcnew KeyEventHandler(this,&OdysseyComboBox::PopupKey);
         list->DrawItem+=gcnew DrawItemEventHandler(this,&OdysseyComboBox::PopupDraw);
     }
@@ -145,8 +149,11 @@ void OdysseyComboBox::OpenPopup()
         auto screen=Screen::FromControl(this)->WorkingArea;auto point=PointToScreen(Point(0,Height));
         height=Math::Min(height,Math::Max(ItemHeight,Math::Max(point.Y-screen.Top,screen.Bottom-point.Y)-6));
         auto size=Drawing::Size(Math::Max(1,width-6),Math::Max(1,height));popupHost_->Size=size;popup_->Items[0]->Size=size;
-        popup_->RightToLeft=RightToLeft;popup_->Show(this,Point(RightToLeft==System::Windows::Forms::RightToLeft::Yes?Width-width:0,Height));
-        PopupScrollHost->SyncFromContent();popupList_->Focus();Invalidate();
+        Invalidate();Update();popup_->RightToLeft=RightToLeft;popup_->Show(this,Point(RightToLeft==System::Windows::Forms::RightToLeft::Yes?Width-width:0,Height));
+        PopupScrollHost->SyncFromContent();popupList_->Focus();
+        // Finish the complete popup (including its native owner-drawn list) before
+        // returning to the message loop; otherwise the first frame contains holes.
+        FieldNative::RedrawWindow(popup_->Handle,IntPtr::Zero,IntPtr::Zero,0x185);Invalidate();Update();
     }
     finally{opening_=false;}
 }
@@ -180,6 +187,19 @@ void OdysseyComboBox::PopupKey(Object^,KeyEventArgs^ e)
     else if(e->KeyCode==Keys::F4||(e->Alt&&(e->KeyCode==Keys::Up||e->KeyCode==Keys::Down))){e->Handled=true;e->SuppressKeyPress=true;ClosePopup(true,false);}
     else if(e->KeyCode==Keys::Tab){ClosePopup(true,false);}
 }
+void OdysseyComboBox::SelectWheel(int delta)
+{
+    wheelDelta_+=delta;int steps=wheelDelta_/120;wheelDelta_%=120;if(steps==0||Items->Count==0)return;
+    int next=Math::Max(0,Math::Min(Items->Count-1,SelectedIndex-steps));if(next==SelectedIndex)return;
+    SelectedIndex=next;if(popupList_!=nullptr){updatingPopup_=true;try{popupList_->SelectedIndex=next;}finally{updatingPopup_=false;}}
+    OnSelectionChangeCommitted(EventArgs::Empty);Invalidate();Update();
+}
+void OdysseyComboBox::OnMouseWheel(MouseEventArgs^ e)
+{
+    if(WheelSelectsItems){auto handled=dynamic_cast<HandledMouseEventArgs^>(e);if(handled!=nullptr)handled->Handled=true;SelectWheel(e->Delta);return;}ComboBox::OnMouseWheel(e);
+}
+void OdysseyComboBox::PopupWheel(Object^,MouseEventArgs^ e)
+{if(WheelSelectsItems){auto handled=dynamic_cast<HandledMouseEventArgs^>(e);if(handled!=nullptr)handled->Handled=true;SelectWheel(e->Delta);}}
 void OdysseyComboBox::PopupDraw(Object^,DrawItemEventArgs^ e){OnDrawItem(e);}
 bool OdysseyComboBox::ProcessCmdKey(Message% message,Keys keys)
 {
@@ -261,6 +281,12 @@ void OdysseyComboBox::WndProc(Message% m)
         FieldNative::SetTextColor(m.WParam,foreground.R|(foreground.G<<8)|(foreground.B<<16));
         m.Result=editBackgroundBrush_;return;
     }
+    // Native focus/selection handlers paint the stock face directly to a DC,
+    // bypassing UserPaint. Keep their state changes, then repaint our own face.
+    if(!suppressNativePaint_&&IsHandleCreated&&Visible&&(m.Msg==0x7||m.Msg==0x8||m.Msg==0x14E)){
+        suppressNativePaint_=true;auto redraw=Message::Create(Handle,0xB,IntPtr::Zero,IntPtr::Zero);DefWndProc(redraw);
+        try{ComboBox::WndProc(m);}finally{redraw.WParam=IntPtr(1);DefWndProc(redraw);suppressNativePaint_=false;Invalidate();Update();}return;
+    }
     ComboBox::WndProc(m);
     if(m.Msg==0x5||m.Msg==0x47||m.Msg==0x30)LayoutEditor();
     if(printingEdit_||DropDownStyle!=ComboBoxStyle::DropDown||m.WParam==IntPtr::Zero||
@@ -313,6 +339,8 @@ void OdysseyComboBox::OnPaint(PaintEventArgs^ e)
 }
 void OdysseyComboBox::OnDrawItem(DrawItemEventArgs^ e)
 {
+    // The closed face is painted exclusively by OnPaint, never as a list item.
+    if((e->State&DrawItemState::ComboBoxEdit)==DrawItemState::ComboBoxEdit)return;
     bool selected=(e->State&DrawItemState::Selected)==DrawItemState::Selected;
     e->Graphics->FillRectangle(OdysseyDrawing::Brush(BackColor),e->Bounds);
     OdysseyFieldArtwork::MenuItem(e->Graphics,e->Bounds,Enabled,selected);

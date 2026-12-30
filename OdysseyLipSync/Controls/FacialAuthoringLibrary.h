@@ -1,4 +1,4 @@
-// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
+﻿// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 using namespace System;
 using namespace System::Collections::Generic;
@@ -17,6 +17,7 @@ namespace OdysseyLipSync { namespace Controls {
     public:
         FacialAuthoringLibrary(){Schema=1;Sections=gcnew Dictionary<String^,bool>();Poses=gcnew List<FacialAuthoringPreset^>();Influences=gcnew List<FacialAuthoringPreset^>();}
         property int Schema;
+        property int SnapPercent;
         property Dictionary<String^,bool>^ Sections;
         property List<FacialAuthoringPreset^>^ Poses;
         property List<FacialAuthoringPreset^>^ Influences;

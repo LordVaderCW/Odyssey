@@ -70,6 +70,15 @@ internal static class CustomComboInputTests
                     }
                     var item=combo.PopupList.GetItemRectangle(combo.PopupList.TopIndex);Click(combo.PopupList,Center(item));
                     Check(!combo.DroppedDown&&commits==1&&closes==1,theme+" visible dropdown item commits and closes exactly once");
+                    // Check the very first published frame, without a delayed repaint.
+                    using(var other=new WF.TextBox()){other.SetBounds(30,280,100,24);form.Controls.Add(other);other.Focus();Pump();
+                        Mouse(combo,0x201,Center(combo.ButtonBounds));VerifyFace(combo.PopupScrollHost,Path.Combine(directory,"popup-opening-"+theme+".png"),theme+" complete popup opening frame");VerifyFace(combo,Path.Combine(directory,"combo-opening-"+theme+".png"),theme+" opening frame");
+                        Check(!IsWindowVisible(info.List),theme+" first opening frame never exposes stock list");Mouse(combo,0x202,Center(combo.ButtonBounds));combo.DroppedDown=false;
+                    }
+                    combo.WheelSelectsItems=true;combo.SelectedIndex=3;int wheelCommits=commits;
+                    Send(combo.Handle,0x20A,new IntPtr(120<<16),Coordinates(combo.PointToScreen(Center(combo.ClientRectangle))));Check(combo.SelectedIndex==2&&commits==wheelCommits+1,theme+" closed pose wheel changes and commits immediately");
+                    combo.DroppedDown=true;Send(combo.PopupList.Handle,0x20A,new IntPtr(unchecked(-120<<16)),Coordinates(combo.PopupList.PointToScreen(new Point(10,10))));Check(combo.SelectedIndex==3&&combo.PopupList.SelectedIndex==3&&commits==wheelCommits+2,theme+" open pose wheel changes selected item and commits immediately");combo.DroppedDown=false;combo.WheelSelectsItems=false;
+                    commits=1;closes=1; // Remaining checks use the original selection workflow counters.
                     int selected=combo.SelectedIndex;combo.DroppedDown=true;Pump();Key(combo.PopupList,WF.Keys.Down);Key(combo.PopupList,WF.Keys.Escape);
                     Check(!combo.DroppedDown&&combo.SelectedIndex==selected&&commits==1,theme+" Escape restores opening selection without a committed-change event");
                     Key(combo,WF.Keys.F4);Check(combo.DroppedDown,theme+" F4 opens custom dropdown");Key(combo.PopupList,WF.Keys.End);Key(combo.PopupList,WF.Keys.Enter);
@@ -123,6 +132,19 @@ internal static class CustomComboInputTests
         }
         finally{mouse_event(4,0,0,0,UIntPtr.Zero);SetCursorPos(originalCursor.X,originalCursor.Y);UI.OdysseyThemeManager.SetPreset(previous);}
         return assertions;
+    }
+    private static void VerifyFace(WF.Control combo,string path,string label)
+    {
+        using(var actual=new Bitmap(combo.Width,combo.Height))using(var expected=new Bitmap(combo.Width,combo.Height)){
+            DwmFlush();using(var g=Graphics.FromImage(actual))g.CopyFromScreen(combo.PointToScreen(Point.Empty),Point.Empty,combo.Size);actual.Save(path);
+            // DrawToBitmap on a clipped native list prints over its sibling scrollbar.
+            // Compare that host's opening frame to a fully refreshed screen frame.
+            if(combo is UI.OdysseyScrollHost){combo.Refresh();foreach(WF.Control child in combo.Controls)child.Refresh();DwmFlush();using(var g=Graphics.FromImage(expected))g.CopyFromScreen(combo.PointToScreen(Point.Empty),Point.Empty,combo.Size);}
+            else combo.DrawToBitmap(expected,combo.ClientRectangle);
+            expected.Save(Path.ChangeExtension(path,"expected.png"));int matches=0,total=combo.Width*combo.Height;
+            for(int y=0;y<combo.Height;y++)for(int x=0;x<combo.Width;x++){var a=actual.GetPixel(x,y);var e=expected.GetPixel(x,y);if(Math.Abs(a.R-e.R)<=4&&Math.Abs(a.G-e.G)<=4&&Math.Abs(a.B-e.B)<=4)matches++;}
+            Check(matches>=total*98/100,label+" custom face is complete immediately: "+matches+"/"+total);
+        }
     }
     private static void VerifyPixels(UI.OdysseyScrollBar bar,string path,string label)
     {

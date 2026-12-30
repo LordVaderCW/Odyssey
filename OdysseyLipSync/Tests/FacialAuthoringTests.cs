@@ -65,14 +65,17 @@ internal static class FacialAuthoringTests
    using(var c=new C.FacialSetupControl(session)){
     form.Controls.Add(c);form.Show();ShowWindow(form.Handle,5);WF.Application.DoEvents();
     foreach(var r in (IEnumerable)Field(c,"rows_")){
-     var key=(WF.Button)Field(r,"Key");var remove=(WF.Button)Field(r,"Remove");var slider=(WF.Control)Field(r,"Slider");var value=(WF.Control)Field(r,"Value");var enabled=(WF.CheckBox)Field(r,"Enabled");
+     var key=(WF.Button)Field(r,"Key");var remove=(WF.Button)Field(r,"Remove");var reset=(WF.Button)Field(r,"Reset");var slider=(WF.Control)Field(r,"Slider");var value=(WF.Control)Field(r,"Value");var enabled=(WF.CheckBox)Field(r,"Enabled");
      Check(key.Size==new Size(24,24)&&remove.Size==new Size(24,24),"key buttons remain 24px square after theme metrics");
      Check(key.Image!=null&&remove.Image!=null&&key.Text.Length==0&&remove.Text.Length==0,"centered image-only key buttons");
      foreach(WF.Control action in key.Parent.Controls)Check(action.Bottom<=key.Parent.ClientSize.Height&&action.Right<=key.Parent.ClientSize.Width,"compact actions remain inside their row");
      var area=(WF.TableLayoutPanel)slider.Parent;var label=area.GetControlFromPosition(0,0);var influence=(WF.Button)area.GetControlFromPosition(5,0);
-     Check(label.Right<=slider.Left&&slider.Right==value.Left&&value.Right<=key.Left&&key.Right<=remove.Left&&remove.Right<=influence.Left&&influence.Right+6<=enabled.Left,"single-row track controls stay ordered without overlap");
-     foreach(var control in new WF.Control[]{label,slider,key,remove,value,enabled,influence})Check(area.GetRow(control)==0,"track label and actions share slider row");
+     Check(label.Right<=slider.Left&&slider.Right==value.Left&&value.Right<=key.Left&&key.Right<=remove.Left&&remove.Right<=influence.Left&&influence.Right<=reset.Left&&reset.Right+6<=enabled.Left,"single-row track controls stay ordered without overlap");
+     foreach(var control in new WF.Control[]{label,slider,key,remove,value,enabled,influence,reset})Check(area.GetRow(control)==0,"track label and actions share slider row");
      Check(influence.Text.Length==0&&influence.Image!=null&&influence.Size==new Size(24,24)&&influence.AccessibleName.EndsWith(" influence"),"influence icon is compact and accessible: "+influence.Size+" / "+influence.Text+" / "+influence.AccessibleName);
+     Check(reset.Size==new Size(24,24)&&reset.Image!=null&&reset.Text.Length==0,"each track has compact reset icon");
+     Check(((WF.ToolTip)Field(c,"tips_")).GetToolTip(slider).Length==0,"no slider thumb tooltip");
+     Check(value.Width>=WF.TextRenderer.MeasureText("100%",value.Font).Width,"percentage cell fits 100 percent without clipping");
      Check(enabled.Text=="On","compact enable label");
      var strength=(C.OdysseyStrengthSlider)slider;var original=((FacialControlDefinition)Field(r,"Control")).Name;
      Check(!System.Text.RegularExpressions.Regex.IsMatch(label.Text,@"\b(left|right)\b",System.Text.RegularExpressions.RegexOptions.IgnoreCase)&&label.Text.Length>0,"track label removes side words without becoming empty");
@@ -83,9 +86,20 @@ internal static class FacialAuthoringTests
      var names=(WF.ComboBox)Field(b,"Names");bool label=false;int icons=0;
      foreach(WF.Control child in names.Parent.Controls){if(child is WF.Label&&child.Text=="Pose:"&&child.Right<=names.Left)label=true;
       if(child is WF.FlowLayoutPanel)foreach(WF.Control action in child.Controls){var button=action as WF.Button;if(button!=null&&button.Tag==b){Check(button.Text.Length==0&&button.Image!=null&&button.Size==new Size(24,24)&&button.AccessibleName.Length>0,"pose action has compact icon and accessible name");icons++;}}
-     }Check(label&&icons==4,"group includes labelled pose dropdown and four actions");
+     }Check(label&&icons==3,"group includes labelled pose dropdown and three actions, without Use");
     }
 
+    var snap=(WF.ComboBox)Field(c,"snap_");Check(snap.Parent.Parent==c&&snap.Parent.Dock==WF.DockStyle.Top,"facial toolbar lives above the scrolling sections");
+    Check(Header(c,"Lower Face")!=null,"mouth, jaw and cheeks share Lower Face section");
+    foreach(var group in new[]{"Mouth","Jaw","Cheek"}){var names=(WF.ComboBox)Field(Bar(c,group),"Names");Check(names.Parent.Parent==Header(c,"Lower Face").Tag,"lower face retains independent existing preset groups: "+group);}
+    var sample=(C.OdysseyStrengthSlider)Field(Row(c,"Angry"),"Slider");
+    foreach(var step in new[]{0,1,2,5,10,20,25}){snap.SelectedItem=step==0?"Off":step.ToString();foreach(var r in (IEnumerable)Field(c,"rows_"))Check(((C.OdysseyStrengthSlider)Field(r,"Slider")).SnapPercent==step,"snap applied to every track");
+     foreach(int raw in new[]{0,7,23,48,51,87,100}){int expected=step==0?raw:(int)Math.Round(raw/(double)step,MidpointRounding.AwayFromZero)*step;Near((int)Call(sample,"SnapValue",raw),Math.Min(100,expected),"percentage snap grid");}
+     sample.Value=23;Call(sample,"OnKeyDown",new WF.KeyEventArgs(WF.Keys.Right));Check(sample.Value==(step==0?24:Math.Min(100,(23/step+1)*step)),"right key advances to next snap point");
+    }
+    snap.SelectedItem="20";Pose(c,"Angry",73);Call(c,"ResetLayer",(WF.Button)Field(Row(c,"Angry"),"Reset"),EventArgs.Empty);Check(sample.Value==0,"unipolar reset returns to zero");
+    var centered=Row(c,"Eyes_eyeLookRightL");Pose(c,"Eyes_eyeLookRightL",73);Call(c,"ResetLayer",(WF.Button)Field(centered,"Reset"),EventArgs.Empty);Check(((C.OdysseyStrengthSlider)Field(centered,"Slider")).Value==50,"bipolar reset preserves neutral even with 20 percent snap");
+    Check(C.FacialAuthoringLibrary.Load().SnapPercent==20,"snap preference persists");snap.SelectedItem="Off";
     Header(c,"Direction Control").PerformClick();Header(c,"Face Expression").PerformClick();Header(c,"Vowel curve").PerformClick();
     var saved=C.FacialAuthoringLibrary.Load();Check(!saved.Sections["Direction Control"]&&saved.Sections["Face Expression"]&&saved.Sections["Vowel curve"],"all section choices persist immediately");
     using(var otherSession=new App.DocumentSession())using(var other=new C.FacialSetupControl(otherSession)){
@@ -95,6 +109,13 @@ internal static class FacialAuthoringTests
     var blend=new Dictionary<string,int>{{"Angry",100},{"Afraid",5},{"Surprised",23},{"Disgusted",97},{"Confused",87}};
     foreach(var p in blend)Pose(c,p.Key,p.Value);Preset(c,"Face","Mixed expression","Save");
     Check(C.FacialAuthoringLibrary.Load().Poses.Count==1,"pose library saves to disk");
+    var faceBar=Bar(c,"Face");var saveButton=(WF.Button)Field(faceBar,"Save");var poseNames=(UI.OdysseyComboBox)Field(faceBar,"Names");
+    Check(saveButton.BackColor==Color.FromArgb(8,122,88),"saved pose uses exact green");Pose(c,"Angry",44);Check(saveButton.BackColor==Color.FromArgb(192,57,57),"changed pose uses exact red");
+    poseNames.SelectedIndex=0;Call(poseNames,"OnSelectionChangeCommitted",EventArgs.Empty);Check(sample.Value==100&&saveButton.BackColor==Color.FromArgb(8,122,88),"selection automatically uses saved pose and clears dirty state");
+    Pose(c,"Angry",25);Preset(c,"Face","Second pose","Save");Call(poseNames,"OnMouseWheel",new WF.HandledMouseEventArgs(WF.MouseButtons.None,0,0,0,120));Check(sample.Value==100,"wheel automatically applies previous pose");
+    Call(poseNames,"OnMouseWheel",new WF.HandledMouseEventArgs(WF.MouseButtons.None,0,0,0,-120));Check(sample.Value==25,"wheel automatically applies next pose");Preset(c,"Face","Second pose","Delete");Preset(c,"Face","Mixed expression","Use");
+    ((WF.CheckBox)Field(Row(c,"Angry"),"Enabled")).Checked=false;Check(saveButton.BackColor==Color.FromArgb(192,57,57),"enable change marks pose unsaved");((WF.CheckBox)Field(Row(c,"Angry"),"Enabled")).Checked=true;Check(saveButton.BackColor==Color.FromArgb(8,122,88),"returning to saved state restores green");
+
     using(var reopenedSession=new App.DocumentSession())using(var reopened=new C.FacialSetupControl(reopenedSession)){
      Preset(reopened,"Face","Mixed expression","Use");foreach(var p in blend)Check(((C.OdysseyStrengthSlider)Field(Row(reopened,p.Key),"Slider")).Value==p.Value,"pose survives authoring control restart: "+p.Key);
     }
@@ -106,6 +127,7 @@ internal static class FacialAuthoringTests
     Check(!session.Animation.Curves.Exists(x=>x.Channel=="ODYSSEY_layer_Jaw_jawOpen"),"group key does not key unrelated jaw");
     session.Undo();Check(session.Animation.Curves.Count==0,"one undo removes the entire pose key");session.Redo();Near(session.Animation.Evaluate("ODYSSEY_layer_Angry",0),1,"pose redo");
     session.Seek(2);session.AutoKey=true;Preset(c,"Face","Mixed expression","Use");Near(session.Animation.Evaluate("ODYSSEY_layer_Confused",2),.87,"preset use supports AutoKey");session.AutoKey=false;
+    session.Seek(3);session.AutoKey=true;Call(c,"ResetLayer",(WF.Button)Field(Row(c,"Angry"),"Reset"),EventArgs.Empty);Near(session.Animation.Evaluate("ODYSSEY_layer_Angry",3),0,"reset records default strength with AutoKey");session.AutoKey=false;session.Undo();Near(session.Animation.Evaluate("ODYSSEY_layer_Angry",3),1,"reset key is undoable");session.Seek(2);
     Pose(c,"Happy",100);var happy=Row(c,"Happy");using(var b=new WF.Button{Tag=happy})Call(c,"ShowInfluence",b,EventArgs.Empty);
     var window=(WF.Form)Field(c,"influenceWindow_");Check(window.Visible&&!window.Modal&&window.Owner==form&&IsWindowVisible(form.Handle)&&IsWindowEnabled(form.Handle),"influence editor is modeless and main form remains usable");
     using(var b=new WF.Button{Tag=happy})Call(c,"ShowInfluence",b,EventArgs.Empty);Check(ReferenceEquals(window,Field(c,"influenceWindow_")),"repeated influence clicks reuse the window");
@@ -125,6 +147,7 @@ internal static class FacialAuthoringTests
     using(var b=new WF.Button{Tag=Row(c,"Happy")})Call(c,"ShowInfluence",b,EventArgs.Empty);window=(WF.Form)Field(c,"influenceWindow_");Capture(window,Path.Combine(directory,"influence-editor.png"));window.Size=window.MinimumSize;Capture(window,Path.Combine(directory,"influence-editor-small.png"));Check(window.ClientRectangle.Contains(((WF.ComboBox)Field(c,"influencePresets_")).Parent.Bounds),"preset toolbar fits minimum window size");window.Close();
     form.Activate();Check(form.Visible&&form.Enabled&&!form.IsDisposed,"main window remains open after closing influence editor");Capture(c,Path.Combine(directory,"pose-controls.png"));
     foreach(var title in new[]{"Vowel curve","Face Expression"}){var h=Header(c,title);if(h.Text.StartsWith("▾"))h.PerformClick();}
+    var lower=Header(c,"Lower Face");if(lower.Text.StartsWith("▸"))lower.PerformClick();Capture(c,Path.Combine(directory,"lower-face-controls.png"));lower.PerformClick();
     var eyes=Header(c,"Eyes");if(eyes.Text.StartsWith("▸"))eyes.PerformClick();Capture(c,Path.Combine(directory,"directional-track-labels.png"));
    }
    SdkChecks();NativeEarChecks();

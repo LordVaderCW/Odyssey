@@ -9,11 +9,24 @@ static String^ PresetName(ComboBox^ names){auto n=names->Text->Trim();if(n->Leng
 static FacialAuthoringPreset^ FindPreset(List<FacialAuthoringPreset^>^ list,String^ group,String^ name){for each(auto p in list)if(p!=nullptr&&p->Group==group&&String::Equals(p->Name,name,StringComparison::OrdinalIgnoreCase))return p;return nullptr;}
 void FacialSetupControl::SaveLibrary(){try{if(!libraryWritable_)throw gcnew InvalidOperationException(libraryError_);library_->Save();}catch(Exception^ e){StatusChanged("Could not save facial authoring settings: "+e->Message);}}
 void FacialSetupControl::AddPresetToolbar(Panel^ body,String^ group){
- auto bar=gcnew FacialPresetToolbar();bar->Group=group;bar->Names=gcnew OdysseyComboBox();bar->Names->DropDownStyle=ComboBoxStyle::DropDown;bar->Names->AccessibleName=GroupTitle(group)+" preset name";bar->Names->SetBounds(44,3,body->ClientSize.Width-164,28);bar->Names->Anchor=AnchorStyles::Top|AnchorStyles::Left|AnchorStyles::Right;
+ auto bar=gcnew FacialPresetToolbar();bar->Group=group;bar->Names=gcnew OdysseyComboBox();bar->Names->DropDownStyle=ComboBoxStyle::DropDown;bar->Names->AccessibleName=GroupTitle(group)+" preset name";bar->Names->SetBounds(44,3,body->ClientSize.Width-136,28);bar->Names->Anchor=AnchorStyles::Top|AnchorStyles::Left|AnchorStyles::Right;
  auto label=gcnew Label();label->Text="Pose:";label->SetBounds(4,3,40,28);label->TextAlign=ContentAlignment::MiddleLeft;body->Controls->Add(label);
  for each(auto p in library_->Poses)if(p!=nullptr&&p->Group==group)bar->Names->Items->Add(p->Name);body->Controls->Add(bar->Names);
- auto actions=gcnew OdysseyFlowLayoutPanel();actions->SetBounds(body->ClientSize.Width-116,3,112,28);actions->Anchor=AnchorStyles::Top|AnchorStyles::Right;actions->WrapContents=false;
- for each(String^ name in gcnew array<String^>{"Use","Save","Delete","Key pose"}){auto b=ActionButton(name,bar,gcnew EventHandler(this,&FacialSetupControl::PoseAction));b->AutoSize=false;safe_cast<OdysseyButton^>(b)->CompactSquare=true;b->Text="";b->Size=Drawing::Size(24,24);b->Margin=System::Windows::Forms::Padding(4,2,0,0);b->Image=OdysseyIconRegistry::Get(name=="Use"?"apply-pose":name=="Save"?"save":name=="Delete"?"delete-pose":"keyframe",16);b->AccessibleName=name+" "+GroupTitle(group)+" pose";tips_->SetToolTip(b,name=="Use"?"Use selected pose":name=="Save"?"Save current pose":name=="Delete"?"Delete selected pose":"Key this group at the playhead");actions->Controls->Add(b);}body->Controls->Add(actions);presetBars_->Add(bar);
+ auto actions=gcnew OdysseyFlowLayoutPanel();actions->SetBounds(body->ClientSize.Width-88,3,84,28);actions->Anchor=AnchorStyles::Top|AnchorStyles::Right;actions->WrapContents=false;
+ for each(String^ name in gcnew array<String^>{"Save","Delete","Key pose"}){auto b=ActionButton(name,bar,gcnew EventHandler(this,&FacialSetupControl::PoseAction));b->AutoSize=false;safe_cast<OdysseyButton^>(b)->CompactSquare=true;b->Text="";b->Size=Drawing::Size(24,24);b->Margin=System::Windows::Forms::Padding(4,2,0,0);b->Image=OdysseyIconRegistry::Get(name=="Use"?"apply-pose":name=="Save"?"save":name=="Delete"?"delete-pose":"keyframe",16);b->AccessibleName=name+" "+GroupTitle(group)+" pose";tips_->SetToolTip(b,name=="Use"?"Use selected pose":name=="Save"?"Save current pose":name=="Delete"?"Delete selected pose":"Key this group at the playhead");if(name=="Save"){bar->Save=safe_cast<OdysseyButton^>(b);bar->Save->SemanticFace=true;}actions->Controls->Add(b);}body->Controls->Add(actions);presetBars_->Add(bar);
+ bar->Names->Tag=bar;safe_cast<OdysseyComboBox^>(bar->Names)->WheelSelectsItems=true;bar->Names->SelectionChangeCommitted+=gcnew EventHandler(this,&FacialSetupControl::PoseSelected);bar->Names->TextChanged+=gcnew EventHandler(this,&FacialSetupControl::PoseNameChanged);RefreshPoseStates();
+}
+void FacialSetupControl::SnapChanged(Object^,EventArgs^){library_->SnapPercent=snap_->SelectedIndex<=0?0:Int32::Parse(snap_->Text);for each(auto r in rows_)r->Slider->SnapPercent=library_->SnapPercent;for each(auto r in influenceRows_)r->Slider->SnapPercent=library_->SnapPercent;SaveLibrary();}
+void FacialSetupControl::ResetLayer(Object^ sender,EventArgs^ e){auto row=safe_cast<FacialLayerRow^>(safe_cast<Control^>(sender)->Tag);row->Slider->Value=row->Control->Negative==nullptr?0:50;PreviewLayer(row->Slider,e);CommitLayer(row->Slider,e);}
+void FacialSetupControl::ResetInfluence(Object^ sender,EventArgs^ e){auto row=safe_cast<FacialInfluenceRow^>(safe_cast<Control^>(sender)->Tag);row->Slider->Value=row->Target->Control->Negative==nullptr?0:50;InfluenceChanged(row->Slider,e);InfluenceCommitted(row->Slider,e);}
+void FacialSetupControl::PoseSelected(Object^ sender,EventArgs^ e){auto bar=safe_cast<FacialPresetToolbar^>(safe_cast<Control^>(sender)->Tag);if(bar->Updating||bar->Names->SelectedIndex<0)return;auto action=gcnew Button();try{action->Name="Use";action->Tag=bar;PoseAction(action,e);}finally{delete action;}}
+void FacialSetupControl::PoseNameChanged(Object^,EventArgs^){RefreshPoseStates();}
+void FacialSetupControl::RefreshPoseStates(){
+ if(rows_==nullptr||presetBars_==nullptr)return;
+ for each(auto bar in presetBars_){if(bar->Save==nullptr||bar->Updating)continue;auto preset=FindPreset(library_->Poses,bar->Group,bar->Names->Text->Trim());bool saved=preset!=nullptr&&preset->Values!=nullptr;
+  if(saved)for each(auto row in rows_)if(row->Definition->Group==bar->Group){FacialPoseValue^ value;if(!preset->Values->TryGetValue(row->Definition->Id,value)||value==nullptr||value->Position!=row->Slider->Value||value->Enabled!=row->Enabled->Checked){saved=false;break;}}
+  bar->Save->BackColor=saved?Color::FromArgb(8,122,88):Color::FromArgb(192,57,57);bar->Save->AccessibleDescription=saved?"Pose saved":"Pose has unsaved changes";
+ }
 }
 void FacialSetupControl::KeyPose(String^ group){
  if(keyWorker_->IsBusy)throw gcnew InvalidOperationException("Wait for the pending key edit.");EnsureAuthoring();auto names=gcnew List<String^>();for each(auto r in rows_)if(r->Definition->Group==group)names->AddRange(FacialLayerAuthoring::ControlChannels(r->Control));
@@ -30,17 +43,18 @@ void FacialSetupControl::PoseAction(Object^ sender,EventArgs^){
   if(b->Name=="Save"){
    if(!libraryWritable_)throw gcnew InvalidOperationException(libraryError_);auto saved=gcnew FacialAuthoringPreset();saved->Name=name;saved->Group=bar->Group;
    for each(auto r in rows_)if(r->Definition->Group==bar->Group){auto v=gcnew FacialPoseValue();v->Position=r->Slider->Value;v->Enabled=r->Enabled->Checked;saved->Values[r->Definition->Id]=v;}
-   if(preset!=nullptr)library_->Poses->Remove(preset);library_->Poses->Add(saved);library_->Save();
+   int index=preset==nullptr?-1:library_->Poses->IndexOf(preset);if(index>=0)library_->Poses[index]=saved;else library_->Poses->Add(saved);
+   try{library_->Save();}catch(Exception^){if(index>=0)library_->Poses[index]=preset;else library_->Poses->Remove(saved);throw;}
   }else{
    if(preset==nullptr)throw gcnew InvalidOperationException("Choose a saved preset first.");
-   if(b->Name=="Delete"){if(!libraryWritable_)throw gcnew InvalidOperationException(libraryError_);library_->Poses->Remove(preset);library_->Save();}
+   if(b->Name=="Delete"){if(!libraryWritable_)throw gcnew InvalidOperationException(libraryError_);int index=library_->Poses->IndexOf(preset);library_->Poses->RemoveAt(index);try{library_->Save();}catch(Exception^){library_->Poses->Insert(index,preset);throw;}}
    else{
     if(preset->Values==nullptr)throw gcnew FormatException("This preset has no pose values.");for each(auto v in preset->Values->Values)if(v==nullptr||v->Position<0||v->Position>100)throw gcnew FormatException("Invalid pose strength.");
     refreshing_=true;try{for each(auto r in rows_)if(r->Definition->Group==bar->Group){FacialPoseValue^ v;bool found=preset->Values->TryGetValue(r->Definition->Id,v);r->Slider->Value=found?v->Position:r->Control->Negative==nullptr?0:50;r->Enabled->Checked=found&&v->Enabled;r->Audition=true;++r->PreviewRevision;r->Value->Text=r->Slider->Value.ToString()+"%";}}finally{refreshing_=false;}PublishPreview();if(session_->AutoKey)KeyPose(bar->Group);
    }
   }
-  bar->Names->Items->Clear();for each(auto p in library_->Poses)if(p!=nullptr&&p->Group==bar->Group)bar->Names->Items->Add(p->Name);bar->Names->Text=b->Name=="Delete"?"":name;StatusChanged(b->Name+": "+GroupTitle(bar->Group)+" preset "+name+".");
- }catch(Exception^ e){StatusChanged(e->Message);}
+  if(b->Name=="Save"||b->Name=="Delete"){bar->Updating=true;try{bar->Names->Items->Clear();for each(auto p in library_->Poses)if(p!=nullptr&&p->Group==bar->Group)bar->Names->Items->Add(p->Name);bar->Names->Text=b->Name=="Delete"?"":name;}finally{bar->Updating=false;}}RefreshPoseStates();StatusChanged(b->Name+": "+GroupTitle(bar->Group)+" preset "+name+".");
+ }catch(Exception^ e){RefreshPoseStates();StatusChanged(e->Message);}
 }
 void FacialSetupControl::ShowInfluence(Object^ sender,EventArgs^){
  if(keyWorker_->IsBusy)return;auto source=safe_cast<FacialLayerRow^>(safe_cast<Control^>(sender)->Tag);
@@ -60,10 +74,11 @@ void FacialSetupControl::ShowInfluence(Object^ sender,EventArgs^){
   for each(auto target in rows_)if(target!=source&&target->Definition->Group==group){
    auto row=gcnew FacialInfluenceRow();row->Target=target;auto area=gcnew OdysseyPanel();area->Width=700;area->Height=86;area->Margin=System::Windows::Forms::Padding(3);row->Panel=area;list->Controls->Add(area);
    auto label=gcnew Label();label->Text=target->Control->Name;label->SetBounds(4,0,480,22);area->Controls->Add(label);
-   row->Slider=gcnew OdysseyStrengthSlider();label->Text=row->Slider->SetDirectionalLabel(target->Control->Name);tips_->SetToolTip(label,target->Control->Name);row->Slider->Centered=target->Control->Negative!=nullptr;row->Slider->SetBounds(4,23,area->Width-104,26);row->Slider->Anchor=AnchorStyles::Top|AnchorStyles::Left|AnchorStyles::Right;row->Slider->Tag=row;area->Controls->Add(row->Slider);
+   row->Slider=gcnew OdysseyStrengthSlider();row->Slider->SnapPercent=library_->SnapPercent;label->Text=row->Slider->SetDirectionalLabel(target->Control->Name);tips_->SetToolTip(label,target->Control->Name);row->Slider->Centered=target->Control->Negative!=nullptr;row->Slider->SetBounds(4,23,area->Width-104,26);row->Slider->Anchor=AnchorStyles::Top|AnchorStyles::Left|AnchorStyles::Right;row->Slider->Tag=row;area->Controls->Add(row->Slider);
    row->Amount=gcnew OdysseyNumericUpDown();row->Amount->Minimum=target->Control->Negative==nullptr?0:-100;row->Amount->Maximum=100;row->Amount->SetBounds(area->Width-94,23,86,28);row->Amount->Anchor=AnchorStyles::Top|AnchorStyles::Right;row->Amount->Tag=row;area->Controls->Add(row->Amount);
    row->Enabled=gcnew OdysseyCheckBox();row->Enabled->Text="Enable influence";row->Enabled->SetBounds(4,53,180,28);row->Enabled->Tag=row;area->Controls->Add(row->Enabled);
    auto key=ActionButton("◆",row,gcnew EventHandler(this,&FacialSetupControl::InfluenceCommitted));key->SetBounds(194,53,44,28);area->Controls->Add(key);
+   auto reset=ActionButton("",row,gcnew EventHandler(this,&FacialSetupControl::ResetInfluence));reset->AutoSize=false;safe_cast<OdysseyButton^>(reset)->CompactSquare=true;reset->Image=OdysseyIconRegistry::Get("reset",16);reset->SetBounds(244,55,24,24);reset->AccessibleName=target->Control->Name+" reset influence";tips_->SetToolTip(reset,"Reset influence to zero");area->Controls->Add(reset);
    row->Slider->ValueChanged+=gcnew EventHandler(this,&FacialSetupControl::InfluenceChanged);row->Slider->Committed+=gcnew EventHandler(this,&FacialSetupControl::InfluenceCommitted);row->Amount->ValueChanged+=gcnew EventHandler(this,&FacialSetupControl::InfluenceChanged);row->Enabled->CheckedChanged+=gcnew EventHandler(this,&FacialSetupControl::InfluenceChanged);influenceRows_->Add(row);
   }
  }

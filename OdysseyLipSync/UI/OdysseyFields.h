@@ -18,6 +18,7 @@ public ref class OdysseyComboBox : ComboBox
 {
 public:
     OdysseyComboBox();
+    property bool WheelSelectsItems;
     ~OdysseyComboBox();
     property ListBox^ PopupList {ListBox^ get(){return popupList_;}}
     property OdysseyScrollHost^ PopupScrollHost {OdysseyScrollHost^ get();}
@@ -29,6 +30,7 @@ protected:
     virtual void OnHandleCreated(EventArgs^ e) override;
     virtual void OnHandleDestroyed(EventArgs^ e) override;
     virtual void OnPaint(PaintEventArgs^ e) override;
+    virtual void OnMouseWheel(MouseEventArgs^ e) override;
     virtual void OnDrawItem(DrawItemEventArgs^ e) override;
     virtual void OnFontChanged(EventArgs^ e) override;
     virtual void OnDropDownStyleChanged(EventArgs^ e) override;
@@ -48,6 +50,8 @@ private:
     void PopupClicked(Object^ sender,MouseEventArgs^ e);
     void PopupKey(Object^ sender,KeyEventArgs^ e);
     void PopupDraw(Object^ sender,DrawItemEventArgs^ e);
+    void PopupWheel(Object^ sender,MouseEventArgs^ e);
+    void SelectWheel(int delta);int wheelDelta_;bool suppressNativePaint_;
     int automaticItemHeight_;
     bool printingEdit_,layingOutEdit_;
     void LayoutEditor();

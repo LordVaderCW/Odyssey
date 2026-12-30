@@ -17,20 +17,20 @@ namespace OdysseyLipSync { namespace Controls {
     private: ComboBox^ mode_;array<NumericUpDown^>^ handles_;InterpolationPreview^ preview_;bool binding_;void Edited(Object^,EventArgs^);
     };
     public ref class OdysseyStrengthSlider sealed : public Control {
-    public: OdysseyStrengthSlider();String^ SetDirectionalLabel(String^ name);property String^ LeftCaption;property String^ RightCaption;property bool Centered;property int Value {int get(){return value_;}void set(int value){int next=Math::Max(0,Math::Min(100,value));if(next==value_)return;value_=next;Invalidate();}}
+    public: OdysseyStrengthSlider();String^ SetDirectionalLabel(String^ name);property String^ LeftCaption;property String^ RightCaption;property bool Centered;property int SnapPercent;property int Value {int get(){return value_;}void set(int value){int next=Math::Max(0,Math::Min(100,value));if(next==value_)return;value_=next;Invalidate();}}
         event EventHandler^ ValueChanged;event EventHandler^ Committed;
     protected: virtual bool IsInputKey(Keys keyData) override;virtual void OnPaint(PaintEventArgs^ e) override;virtual void OnMouseDown(MouseEventArgs^ e) override;virtual void OnMouseMove(MouseEventArgs^ e) override;virtual void OnMouseUp(MouseEventArgs^ e) override;virtual void OnKeyDown(KeyEventArgs^ e) override;virtual void OnMouseCaptureChanged(EventArgs^ e) override;
         virtual void OnMouseEnter(EventArgs^ e) override;virtual void OnMouseLeave(EventArgs^ e) override;virtual void OnGotFocus(EventArgs^ e) override;virtual void OnLostFocus(EventArgs^ e) override;
-    private:int value_;bool dragging_,hot_;void MoveValue(int x);int TrackInset();
+    private:int value_;bool dragging_,hot_;void MoveValue(int x);int TrackInset();int SnapValue(int value);
     };
     ref class FacialLayerRow sealed {
-    public:FacialLayerDefinition^ Definition;FacialControlDefinition^ Control;OdysseyStrengthSlider^ Slider;CheckBox^ Enabled;CheckBox^ Link;FacialLayerRow^ Pair;Label^ Value;Button^ Key;Button^ Remove;bool Audition;bool AutoPending;double AutoTime;FacialAnimation^ AutoAnimation;long long AutoRevision;long long PreviewRevision;
+    public:FacialLayerDefinition^ Definition;FacialControlDefinition^ Control;OdysseyStrengthSlider^ Slider;CheckBox^ Enabled;CheckBox^ Link;FacialLayerRow^ Pair;Label^ Value;Button^ Key;Button^ Remove;Button^ Reset;bool Audition;bool AutoPending;double AutoTime;FacialAnimation^ AutoAnimation;long long AutoRevision;long long PreviewRevision;
     };
     ref class FacialSectionTransition sealed {
     public: Button^ Header;Panel^ Body;bool Expanded;int StartHeight;int TargetHeight;double Started;double Duration;
     };
     ref class FacialPresetToolbar sealed {
-    public:String^ Group;ComboBox^ Names;
+    public:String^ Group;ComboBox^ Names;OdysseyLipSync::UI::OdysseyButton^ Save;bool Updating;
     };
     ref class FacialInfluenceRow sealed {
     public:FacialLayerRow^ Target;OdysseyStrengthSlider^ Slider;NumericUpDown^ Amount;CheckBox^ Enabled;Panel^ Panel;
@@ -62,6 +62,8 @@ namespace OdysseyLipSync { namespace Controls {
         void EditKey(Object^,System::ComponentModel::DoWorkEventArgs^);void KeyEdited(Object^,System::ComponentModel::RunWorkerCompletedEventArgs^);void RemoveLayer(Object^,EventArgs^);void PublishPreview();void EnsureAuthoring();
         System::Collections::Generic::List<FacialLayerRow^>^ rows_;
         FacialAuthoringLibrary^ library_;bool libraryWritable_;String^ libraryError_;
+        ComboBox^ snap_;void SnapChanged(Object^,EventArgs^);void ResetLayer(Object^,EventArgs^);void ResetInfluence(Object^,EventArgs^);
+        void RefreshPoseStates();void PoseSelected(Object^,EventArgs^);void PoseNameChanged(Object^,EventArgs^);
         void SaveLibrary();void AddPresetToolbar(Panel^ body,String^ group);void PoseAction(Object^,EventArgs^);void KeyPose(String^ group);
         List<FacialPresetToolbar^>^ presetBars_;
         FacialLayerRow^ influenceSource_;Form^ influenceWindow_;List<FacialInfluenceRow^>^ influenceRows_;
