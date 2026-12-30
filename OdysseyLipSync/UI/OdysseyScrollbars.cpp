@@ -406,6 +406,10 @@ void OdysseyScrollBar::ScrollTo(ScrollEventType type,int value)
 {
     auto e=gcnew ScrollEventArgs(type,Value,value,Vertical?ScrollOrientation::VerticalScroll:ScrollOrientation::HorizontalScroll);
     Scroll(this,e);Value=Math::Max(Minimum,Math::Min(ReachableMaximum,e->NewValue));Invalidate();
+    // Content handlers can repaint synchronously during thumb tracking. Paint
+    // the accepted thumb position in the same input event; queued mouse moves
+    // must not leave the scrollbar waiting for an idle WM_PAINT.
+    Update();
 }
 void OdysseyScrollBar::WndProc(Message% m)
 {
@@ -424,7 +428,7 @@ void OdysseyScrollBar::WndProc(Message% m)
 OdysseyScrollHost::OdysseyScrollHost(Control^ content)
 {
     if(content==nullptr)throw gcnew ArgumentNullException("content");
-    content_=content;lastX_=lastY_=-1;
+    content_=content;lastX_=lastY_=-1;showVerticalBar_=true;
     SetStyle(ControlStyles::UserPaint|ControlStyles::AllPaintingInWmPaint|ControlStyles::OptimizedDoubleBuffer|ControlStyles::ResizeRedraw,true);
     AutoScaleMode=System::Windows::Forms::AutoScaleMode::None;TabStop=false;BackColor=ScrollBackground(content);
     Bounds=content->Bounds;Dock=content->Dock;Anchor=content->Anchor;Margin=content->Margin;TabIndex=content->TabIndex;Name=content->Name+"ScrollHost";
@@ -502,6 +506,11 @@ bool OdysseyScrollHost::HandleWheel(Control^ content,Message% message)
     message.Result=IntPtr::Zero;return true;
 }
 Rectangle OdysseyScrollHost::ViewportBounds::get(){return viewport_==nullptr?Rectangle::Empty:viewport_->Bounds;}
+void OdysseyScrollHost::ShowVerticalBar::set(bool value)
+{
+    if(showVerticalBar_==value)return;
+    showVerticalBar_=value;vertical_->Visible=value;SyncFromContent();
+}
 [StructLayout(LayoutKind::Sequential)] value struct ContentWindowPosition
 {IntPtr Window,After;int X,Y,Width,Height;unsigned int Flags;};
 [StructLayout(LayoutKind::Sequential)] value struct ContentWindowStyle {unsigned int Old,New;};
@@ -596,7 +605,7 @@ void OdysseyScrollHost::SyncFromContent()
     arranging_=true;
     try
     {
-        int thickness=OdysseyThemeManager::Scale(this,OdysseyControlSettings::Current->ScrollBarWidth);
+        int thickness=showVerticalBar_?OdysseyThemeManager::Scale(this,OdysseyControlSettings::Current->ScrollBarWidth):0;
         auto grid=dynamic_cast<DataGridView^>(content_);
         bool nativeV=false,nativeH=false;
         int nativeWidth=SystemInformation::VerticalScrollBarWidth,nativeHeight=SystemInformation::HorizontalScrollBarHeight;
@@ -647,7 +656,7 @@ void OdysseyScrollHost::SyncFromContent()
             if(vertical&&present)leftBar=bounds.Left<view.Left;
             if(!present){minimum=maximum=value=0;page=1;}
             bar->BackColor=background;bar->SmallChange=small;bar->SetRange(minimum,maximum,page,value);
-            bar->Enabled=vertical&&content_->Enabled&&present&&bar->ReachableMaximum>bar->Minimum;
+            bar->Enabled=vertical&&showVerticalBar_&&content_->Enabled&&present&&bar->ReachableMaximum>bar->Minimum;
         }
         Point contentOffset(-view.Left,-view.Top);
         // Native client metrics can lag a layout/overflow change by one message.
@@ -657,7 +666,7 @@ void OdysseyScrollHost::SyncFromContent()
         int borderY=Math::Max(0,origin.Y);
         view=Rectangle(borderX+(leftBar?thickness:0),borderY,
             Math::Max(0,ClientSize.Width-2*borderX-thickness),Math::Max(0,ClientSize.Height-2*borderY));
-        Rectangle verticalBounds(leftBar?view.Left-thickness:view.Right,view.Top,thickness,view.Height);
+        Rectangle verticalBounds=showVerticalBar_?Rectangle(leftBar?view.Left-thickness:view.Right,view.Top,thickness,view.Height):Rectangle::Empty;
         Rectangle horizontalBounds=Rectangle::Empty;
         bool layoutChanged=viewport_->Bounds!=view||vertical_->Bounds!=verticalBounds||horizontal_->Bounds!=horizontalBounds;
         vertical_->Bounds=verticalBounds;horizontal_->Bounds=horizontalBounds;
@@ -703,7 +712,17 @@ void OdysseyScrollHost::Scrolled(Object^ sender,ScrollEventArgs^ e)
             if(e->Type!=ScrollEventType::EndScroll)
             {
                 auto position=panel->AutoScrollPosition;
-                panel->AutoScrollPosition=Point(vertical?-position.X:value,vertical?value:-position.Y);
+                Point target(vertical?-position.X:value,vertical?value:-position.Y);
+                if(target!=Point(-position.X,-position.Y))
+                {
+                    // ScrollWindowEx otherwise copies stale child pixels while
+                    // continuous thumb input postpones their WM_PAINT messages.
+                    // Paint the clipped viewport and its descendants before the
+                    // next input event, without reflowing or hiding the panel.
+                    panel->AutoScrollPosition=target;
+                    if(contentUpdateDepth_==0&&!IsDisposed&&viewport_->IsHandleCreated)
+                        ScrollNative::RedrawWindow(viewport_->Handle,IntPtr::Zero,IntPtr::Zero,0x185);
+                }
             }
         }
         else if(list!=nullptr&&vertical)

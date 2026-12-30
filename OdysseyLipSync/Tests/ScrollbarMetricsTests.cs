@@ -12,6 +12,10 @@ internal static class ScrollbarMetricsTests
     private static extern int Style(IntPtr window,int index);
     [DllImport("user32.dll",EntryPoint="GetPropW",CharSet=CharSet.Unicode)]
     private static extern IntPtr WindowProperty(IntPtr window,string name);
+    [DllImport("user32.dll")]
+    private static extern bool RedrawWindow(IntPtr window,IntPtr rectangle,IntPtr region,uint flags);
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmFlush();
     private static int assertions;
     private static void Check(bool value,string message){if(!value)throw new Exception(message);assertions++;}
     private static bool NativeVisible(WF.Control control){return control.IsHandleCreated&&(Style(control.Handle,-16)&0x10000000)!=0;}
@@ -61,6 +65,67 @@ internal static class ScrollbarMetricsTests
             Check(host.VerticalBar.Visible&&!host.HorizontalBar.Visible&&!host.VerticalBar.Enabled&&!host.HorizontalBar.Enabled,"empty settings panel retains a disabled vertical track: "+panel.GetType().Name+" V="+host.VerticalBar.Enabled+" H="+host.HorizontalBar.Enabled+" display="+panel.DisplayRectangle+" client="+panel.ClientSize+" min="+panel.AutoScrollMinSize);
             Check(host.ViewportBounds==stable&&panel.AutoScrollPosition==Point.Empty,"clearing panel overflow preserves its viewport and resets scrolling");
         }
+    }
+    private static Bitmap Capture(WF.Control control,Rectangle bounds)
+    {
+        DwmFlush();var image=new Bitmap(bounds.Width,bounds.Height);
+        using(var graphics=Graphics.FromImage(image))graphics.CopyFromScreen(control.PointToScreen(bounds.Location),Point.Empty,bounds.Size);
+        return image;
+    }
+    private static void ScrollingChildPaint(string directory)
+    {
+        using(var form=new WF.Form())
+        {
+            form.ShowInTaskbar=false;form.StartPosition=WF.FormStartPosition.Manual;form.Location=new Point(30,30);form.ClientSize=new Size(350,310);form.TopMost=true;
+            var panel=new UI.OdysseyFlowLayoutPanel{Dock=WF.DockStyle.Fill,AutoScroll=true,FlowDirection=WF.FlowDirection.TopDown,WrapContents=false};
+            for(int i=0;i<18;i++)
+            {
+                var group=new UI.OdysseyPanel{Size=new Size(320,145),Margin=new WF.Padding(2)};
+                var body=new UI.OdysseyPanel{Bounds=new Rectangle(4,24,310,115)};
+                group.Controls.Add(new WF.Label{Text="Expression "+i,Bounds=new Rectangle(4,2,290,20)});
+                body.Controls.Add(new WF.Label{Text="Strength "+i,Bounds=new Rectangle(4,2,130,20)});
+                body.Controls.Add(new UI.OdysseyButton{Text="Influence "+i,Bounds=new Rectangle(4,28,180,27)});
+                body.Controls.Add(new UI.OdysseyNumericUpDown{Value=i,Bounds=new Rectangle(200,28,80,27)});
+                body.Controls.Add(new UI.OdysseyCheckBox{Text="Enabled "+i,Checked=i%2==0,Bounds=new Rectangle(4,65,180,25)});
+                group.Controls.Add(body);panel.Controls.Add(group);
+            }
+            var host=(UI.OdysseyScrollHost)UI.OdysseyScrollHost.Wrap(panel);form.Controls.Add(host);
+            form.Show();WF.Application.DoEvents();host.SyncFromContent();form.Refresh();
+            VerifyScrollingPaint(host,panel,new[]{135,281,910,1600,405,70,1200,0},directory,"nested");
+        }
+    }
+    internal static int VerifyScrollingPaint(UI.OdysseyScrollHost host,WF.ScrollableControl panel,int[] positions,string directory,string name)
+    {
+        int initialAssertions=assertions;var timings=new System.Text.StringBuilder();
+        var scroll=typeof(UI.OdysseyScrollBar).GetMethod("ScrollTo",BindingFlags.NonPublic|BindingFlags.Instance);
+        // Include the thumb: repainting the contents alone can leave its old
+        // position on screen until queued input finally allows WM_PAINT to run.
+        Rectangle crop=host.ClientRectangle;
+        foreach(int y in positions)
+        {
+            // Deliberately do not pump messages or release the thumb: the
+            // content must be complete while consecutive input is arriving.
+            var clock=System.Diagnostics.Stopwatch.StartNew();
+            scroll.Invoke(host.VerticalBar,new object[]{WF.ScrollEventType.ThumbTrack,y});
+            clock.Stop();timings.AppendLine(y+"="+clock.Elapsed.TotalMilliseconds.ToString("F2",System.Globalization.CultureInfo.InvariantCulture)+" ms");
+            using(var moving=Capture(host,crop))
+            {
+                RedrawWindow(host.Handle,IntPtr.Zero,IntPtr.Zero,0x185);
+                using(var settled=Capture(host,crop))
+                {
+                    int different=0;
+                    for(int py=0;py<moving.Height;py++)for(int px=0;px<moving.Width;px++)
+                        if(moving.GetPixel(px,py)!=settled.GetPixel(px,py))different++;
+                    moving.Save(Path.Combine(directory,name+"-scroll-moving-"+y+".png"));
+                    if(different>0)settled.Save(Path.Combine(directory,name+"-scroll-settled-"+y+".png"));
+                    Check(different==0,"panel and thumb paint together before thumb release at "+y+"; stale pixels="+different);
+                }
+            }
+            Check(panel.AutoScrollPosition.Y==-y,"painting preserves the requested thumb position at "+y);
+            Check(host.VerticalBar.Value==y,"painted thumb and panel offsets agree at "+y);
+        }
+        File.WriteAllText(Path.Combine(directory,name+"-scroll-timings.txt"),timings.ToString());
+        return assertions-initialAssertions;
     }
     private static void AnimatedOverflowThreshold()
     {
@@ -136,6 +201,7 @@ internal static class ScrollbarMetricsTests
         try
         {
             PanelThumbTracking();
+            ScrollingChildPaint(directory);
             AnimatedOverflowThreshold();
             AtomicPanelUpdates();
             ListAndTextTransitions();

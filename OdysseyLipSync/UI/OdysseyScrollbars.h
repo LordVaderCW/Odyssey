@@ -89,6 +89,7 @@ public:
     property Control^ Content {Control^ get(){return content_;}}
     property OdysseyHScrollBar^ HorizontalBar {OdysseyHScrollBar^ get(){return horizontal_;}}
     property OdysseyVScrollBar^ VerticalBar {OdysseyVScrollBar^ get(){return vertical_;}}
+    property bool ShowVerticalBar {bool get(){return showVerticalBar_;} void set(bool value);}
     property System::Drawing::Rectangle ViewportBounds {System::Drawing::Rectangle get();}
     event EventHandler^ ViewportChanged;
     void SyncFromContent();
@@ -101,7 +102,7 @@ protected:
     virtual void OnPaint(PaintEventArgs^ e) override;
 private:
     Control^ content_;Panel^ viewport_;OdysseyHScrollBar^ horizontal_;OdysseyVScrollBar^ vertical_;
-    bool arranging_,scheduled_,scrolling_;int lastX_,lastY_,edge_,wheelX_,wheelY_;
+    bool arranging_,scheduled_,scrolling_,showVerticalBar_;int lastX_,lastY_,edge_,wheelX_,wheelY_;
     int contentUpdateDepth_;IntPtr contentUpdateWindow_;
     void Schedule();
     void ContentChanged(Object^ sender,EventArgs^ e);

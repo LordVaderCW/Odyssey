@@ -412,6 +412,16 @@ internal static class DockingInteractionTests
                 Directory.CreateDirectory(Path.Combine(directory,"slide-frames"));
                 for(int index=0;index<frames.Count;index++)using(var bitmap=frames[index])bitmap.Save(Path.Combine(directory,"slide-frames",index.ToString("D3")+"-"+frameTimes[index]+"ms.png"));
                 Check(frames.Count>=4&&movingTrackError==null,"live slide frames preserve scrollbar geometry: "+movingTrackError);
+                foreach(var list in new[]{sections,speechSections})
+                {
+                    foreach(WF.Control group in list.Controls)foreach(WF.Control child in group.Controls)
+                        if(child is WF.Button&&child.Text.StartsWith("▸"))((WF.Button)child).PerformClick();
+                    WaitForSections(setup);var host=UI.OdysseyScrollHost.Find(list);host.SyncFromContent();form.Refresh();WF.Application.DoEvents();
+                    int maximum=host.VerticalBar.ReachableMaximum;
+                    Check(maximum>0,"expanded facial/speech panel overflows for live scrolling verification");
+                    assertions+=ScrollbarMetricsTests.VerifyScrollingPaint(host,list,
+                        new[]{maximum/8,maximum/2,maximum-3,maximum/3,maximum/10,maximum*3/4,0},directory,list==sections?"facial":"speech");
+                }
             }
             finally{form.TopMost=false;form.Location=originalLocation;}
             speechButtons[0].PerformClick();var sectionTimer=(WF.Timer)Field(setup,"sectionTimer_");

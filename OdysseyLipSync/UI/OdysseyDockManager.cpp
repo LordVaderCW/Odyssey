@@ -448,7 +448,11 @@ OdysseyDockManager::OdysseyDockManager(Control ^ documents, Control ^ animation)
     upperViewport_->AutoScroll=true;
     upperViewport_->AutoScrollMinSize=Drawing::Size(OdysseyThemeManager::Scale(this,1280),0);
     upperViewport_->Controls->Add(root_);
-    center_->Panel1->Controls->Add(OdysseyScrollHost::Wrap(upperViewport_));
+    auto upperHost=safe_cast<OdysseyScrollHost^>(OdysseyScrollHost::Wrap(upperViewport_));
+    // The workspace shell only clips native overflow; individual editors own
+    // their vertical tracks. Do not add another track outside the inspector.
+    upperHost->ShowVerticalBar=false;
+    center_->Panel1->Controls->Add(upperHost);
     topWorkspace_->Panel1->Controls->Add(documents);
     center_->Panel2->Controls->Add(animation);
     for each (String ^ key in gcnew array<String ^>{"Left", "LowerLeft", "BottomLeft", "Right", "LowerRight", "Character", "Documents", "Animation"})
