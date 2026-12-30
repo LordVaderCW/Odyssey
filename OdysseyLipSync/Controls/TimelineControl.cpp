@@ -1,4 +1,4 @@
-#include "../UI/OdysseyUI.h"
+﻿#include "../UI/OdysseyUI.h"
 #include "TimelineControl.h"
 #include "AnimationPlotColors.h"
 using namespace System::ComponentModel;
@@ -40,6 +40,7 @@ namespace OdysseyLipSync { namespace Controls {
             int right=Math::Min(Width,static_cast<int>(Math::Ceiling(Math::Max(paintedPlayhead_,x)))+4);
             if(right>left)Invalidate(Rectangle(left,0,right-left,Height));
         }
+        if(PlaybackOverlay)Invalidate(Rectangle(0,Math::Max(0,Height-Font->Height-UI::OdysseyThemeManager::Scale(this,8)),Width,Font->Height+UI::OdysseyThemeManager::Scale(this,8)));
         if(!session_->IsPlaying&&IsHandleCreated)Update();
     }
     void TimelineControl::OnFontChanged(EventArgs^ e){Control::OnFontChanged(e);dirtyPlot_=true;Invalidate();}
@@ -99,7 +100,7 @@ namespace OdysseyLipSync { namespace Controls {
             {
                 String^ message=waveform_?(cachedAudio_!=nullptr?"Loading waveform...":Compact?"No recording loaded":"Open a WAV or MP3 recording to inspect its waveform."):"No timed data loaded.";
                 g->FillRectangle(UI::OdysseyDrawing::Brush(AnimationPlotColors::Background),0,top,width,height-top);
-                TextRenderer::DrawText(g,message,Font,Rectangle(8,top,width-16,height-top),AnimationPlotColors::Text,AnimationPlotColors::Background,
+                TextRenderer::DrawText(g,message,Font,Rectangle(8,top,width-16,Math::Max(0,height-top-(PlaybackOverlay?Font->Height+UI::OdysseyThemeManager::Scale(this,8):0))),AnimationPlotColors::Text,AnimationPlotColors::Background,
                     TextFormatFlags::SingleLine|TextFormatFlags::VerticalCenter|TextFormatFlags::EndEllipsis|TextFormatFlags::NoPrefix|TextFormatFlags::NoPadding);
             }
             if(waveform_&&session_->Matches!=nullptr)for each(auto line in session_->Matches->Matches){float x=static_cast<float>((line->Start-offset_)*scale);if(x>=0&&x<width){g->DrawLine(UI::OdysseyDrawing::Pen(AnimationPlotColors::Grid),x,36.0f,x,static_cast<float>(height));}}
@@ -107,6 +108,21 @@ namespace OdysseyLipSync { namespace Controls {
             if(session_->SelectedLine!=nullptr)for each(auto marker in session_->SelectedLine->Markers){float x=static_cast<float>((marker->Time-offset_)*scale);if(x>=0&&x<width){g->DrawLine(UI::OdysseyDrawing::Pen(AnimationPlotColors::Primary),x,40.0f,x,static_cast<float>(height));g->DrawString(marker->Name,Font,UI::OdysseyDrawing::Brush(AnimationPlotColors::Primary),x+3,40.0f);}}
         }
         finally { delete text; delete wave; delete grid; }
+    }
+    Rectangle TimelineControl::OverlayBounds(bool counter)
+    {
+        int padding=UI::OdysseyThemeManager::Scale(this,4),gap=UI::OdysseyThemeManager::Scale(this,6);
+        int width=Math::Min(Math::Max(0,ClientSize.Width/2-2*gap),TextRenderer::MeasureText(counter?PlaybackTimeText:PlaybackStatusText,Font).Width+2*padding);
+        int height=Math::Min(ClientSize.Height,Font->Height+2*padding);
+        return Rectangle(counter?Math::Max(0,ClientSize.Width-gap-width):gap,Math::Max(0,ClientSize.Height-height),width,height);
+    }
+    void TimelineControl::DrawPlaybackOverlay(Graphics^ g)
+    {
+        for(int i=0;i<2;++i){bool counter=i==1;
+            auto bounds=OverlayBounds(counter);if(bounds.Width<=0||bounds.Height<=0)continue;
+            TextRenderer::DrawText(g,counter?PlaybackTimeText:PlaybackStatusText,Font,bounds,AnimationPlotColors::Text,
+                TextFormatFlags::SingleLine|TextFormatFlags::VerticalCenter|TextFormatFlags::EndEllipsis|TextFormatFlags::NoPrefix|(counter?TextFormatFlags::Right:TextFormatFlags::Left));
+        }
     }
     void TimelineControl::OnPaint(PaintEventArgs^ e)
     {
@@ -118,6 +134,7 @@ namespace OdysseyLipSync { namespace Controls {
         if(SelectionEnd>SelectionStart&&Height>PlotTop()){auto brush=gcnew SolidBrush(Color::FromArgb(55,AnimationPlotColors::Primary));e->Graphics->FillRectangle(brush,static_cast<float>((SelectionStart-offset_)*scale),static_cast<float>(PlotTop()),static_cast<float>((SelectionEnd-SelectionStart)*scale),static_cast<float>(Height-PlotTop()));delete brush;}
         if(session_->LoopSelection&&session_->LoopEnd>session_->LoopStart){float left=static_cast<float>((session_->LoopStart-offset_)*scale),right=static_cast<float>((session_->LoopEnd-offset_)*scale);e->Graphics->FillRectangle(UI::OdysseyDrawing::Brush(AnimationPlotColors::Primary),left,0.0f,right-left,3.0f);}
         float x=static_cast<float>((session_->Position-offset_)*scale);paintedPlayhead_=x;auto pen=gcnew Pen(AnimationPlotColors::Playhead,2);e->Graphics->DrawLine(pen,x,0.0f,x,static_cast<float>(Height));delete pen;
+        if(PlaybackOverlay)DrawPlaybackOverlay(e->Graphics);
     }
     void TimelineControl::OnMouseDown(MouseEventArgs^ e)
     {

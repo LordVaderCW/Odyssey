@@ -2393,3 +2393,19 @@ Validation/deployment:
 - Included the requested waveform relocation in the same release: moved the existing compact audio timeline to a full-width 72px strip above the docking workspace, immediately below the ribbon; retained media controls in their existing bottom strip.
 - Verification: canonical Release x86 build; Authoring 3,661 and CharacterPanel 395 assertions passed (4,056 total), including merged preset migration, combined keying, topology ordering, adaptive height, full-width waveform placement and media location. Live final workspace and scrolling captures inspected. An initial capture was obscured by another app; replaced a timing-sensitive snapshot assertion with observation of rendered intermediate animation frames; final rerun passed.
 - Fixed custom button rendering to honor UseMnemonic=false so merged headings display literal ampersands. Assembly/file/product metadata 1.6.7.0 and About/status version 1.6.7 verified; canonical app relaunched (PID 17072). Evidence: Build/Diagnostics/Workspace167.
+
+## 2026-12-30 - LipSync 1.6.8: playback buttons and waveform overlays
+- Version review: 1.6.7 -> 1.6.8, final-component increment for playback UI changes; SDK, IDE and Unreal unchanged.
+- Replaced the speed dropdown with mutually highlighted 0.5x, 1x and 2x media buttons. Removed the media-bar status/counter label.
+- Draw playback state at the lower-left and position/duration at the lower-right of the waveform, retaining click-through scrubbing and cached waveform rendering. Added explicit paused state so pausing at zero is distinct from stopping.
+- Verification: canonical Release x86 build and 437 CharacterPanel assertions passed, including all three speeds, exclusive highlights, external rate updates, paused-at-zero status, natural completion, overlay placement, cached-plot reuse and scrubbing through the counter. Inspected waveform and live workspace captures. Evidence: Build/Diagnostics/Workspace168.
+- Assembly/file/product metadata 1.6.8.0 and About/status version 1.6.8 verified; canonical interactive application relaunched successfully (PID 22892).
+
+## 2026-12-30 - LipSync 1.6.9: waveform toolbar and transparent overlays
+- Version review: 1.6.8 -> 1.6.9, final-component increment for waveform presentation; other product versions unchanged.
+- Removed opaque status/counter backgrounds so waveform pixels remain visible behind the text.
+- Added a full-width 30px toolbar above the waveform; moved Directions and 0.5x/1x/2x into its first group with fixed 24px button heights. AutoKey and the other media controls remain at the bottom.
+- Follow-up included before completing this release: moved the remaining media buttons and AutoKey into a second group on the same top toolbar, all at 24px height, and removed the old 72px bottom strip to return its height to the workspace.
+
+- Final layout correction: media controls and AutoKey now occupy the far left group, followed by Directions and playback speeds. Restored the empty 72px bottom strip, reserved for a future feature as requested.
+- Final verification: canonical x86 Release build passed 448 CharacterPanel assertions; inspected the live layout showing media at the left of the top toolbar and the retained blank bottom strip. Native file/product and managed assembly metadata report 1.6.9.0; About/status report 1.6.9. Normal interactive application relaunched successfully (PID 21356). Evidence: Build/Diagnostics/Workspace169/FinalToolbar and Workspace169/Version.

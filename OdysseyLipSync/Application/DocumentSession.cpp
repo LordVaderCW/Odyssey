@@ -1,4 +1,4 @@
-#include "DocumentSession.h"
+﻿#include "DocumentSession.h"
 using namespace System::IO;
 #include "ProductionWorkflow.h"
 using namespace Odyssey::Classes::Systems::Dialogue::Animation;
@@ -117,7 +117,7 @@ namespace OdysseyLipSync { namespace Application {
         AutoKey=false;
         if(document==nullptr||document->Project==nullptr||document->Baseline==nullptr)throw gcnew ArgumentException("A prepared project is required.");
         // Publication only: the worker has already validated and copied expensive data.
-        playing_=false;clock_->Stop();player_->Stop();position_=startPosition_=0;LoopSelection=false;
+        playing_=false;paused_=false;clock_->Stop();player_->Stop();position_=startPosition_=0;LoopSelection=false;
         project_=document->Project;path_=document->Path;SelectedIndex=document->SelectedIndex;
         audio_=document->Audio;waveformPeaks_=document->Peaks;matches_=document->Matches;player_->SetAudio(audio_==nullptr?nullptr:gcnew Func<array<Byte>^>(audio_,&PcmAudio::ToWave));
         upperFacePreview_=nullptr;layerPreview_=nullptr;undo_->Clear();redo_->Clear();revision_=++nextRevision_;savedRevision_=revision_;
@@ -281,23 +281,23 @@ namespace OdysseyLipSync { namespace Application {
         player_->Seek(position_);
         NotifyPosition();
     }
-    void DocumentSession::PlaybackRate::set(double value){if(Double::IsNaN(value)||value<.25||value>2)throw gcnew ArgumentOutOfRangeException("value");player_->SetRate(value);startPosition_=position_;clock_->Restart();playbackRate_=value;}
+    void DocumentSession::PlaybackRate::set(double value){if(Double::IsNaN(value)||value<.25||value>2)throw gcnew ArgumentOutOfRangeException("value");player_->SetRate(value);startPosition_=position_;clock_->Restart();playbackRate_=value;NotifyPosition();}
     void DocumentSession::SeekDialogue(bool next){if(matches_==nullptr||matches_->Matches->Count==0){Seek(next?Duration:0);return;}double target=next?Duration:0;for each(auto match in matches_->Matches){if(next&&match->Start>position_+.001)target=Math::Min(target,match->Start);if(!next&&match->Start<position_-.001)target=Math::Max(target,match->Start);}Seek(target);}
     void DocumentSession::Play()
     {
         if(playing_)return;
         if(position_ >= (audio_==nullptr?Duration:audio_->Duration))Seek(0);
-        player_->SetPlaying(true);startPosition_=position_;clock_->Restart();playing_=true;
+        player_->SetPlaying(true);startPosition_=position_;clock_->Restart();playing_=true;paused_=false;
         NotifyPosition();
     }
     void DocumentSession::Pause()
     {
         if(!playing_)return;
-        player_->SetPlaying(false);clock_->Stop();playing_=false;
+        player_->SetPlaying(false);clock_->Stop();playing_=false;paused_=true;
         NotifyPosition();
     }
     void DocumentSession::PlayPause() { if(playing_)Pause();else Play(); }
-    void DocumentSession::Stop() { playing_=false;clock_->Stop();player_->Stop();position_=startPosition_=0;NotifyPosition(); }
+    void DocumentSession::Stop() { playing_=false;paused_=false;clock_->Stop();player_->Stop();position_=startPosition_=0;NotifyPosition(); }
     void DocumentSession::Tick()
     {
         String^ error=player_->TakeError();if(error!=nullptr){Pause();throw gcnew InvalidOperationException(error);}

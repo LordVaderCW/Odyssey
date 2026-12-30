@@ -10,6 +10,9 @@ namespace OdysseyLipSync { namespace Controls {
         TimelineControl(Application::DocumentSession^ session, String^ label, bool waveform);
         ~TimelineControl();
         property bool Compact { bool get(){return compact_;} void set(bool value){if(compact_!=value){compact_=value;dirtyPlot_=true;Invalidate();}} }
+        property bool PlaybackOverlay {bool get(){return playbackOverlay_;}void set(bool value){if(playbackOverlay_!=value){playbackOverlay_=value;dirtyPlot_=true;Invalidate();}}}
+        property String^ PlaybackStatusText {String^ get(){return session_->IsPlaying?"Playing":session_->IsPaused?"Paused":"Stopped";}}
+        property String^ PlaybackTimeText {String^ get(){return String::Format("{0:F2} / {1:F2} s",session_->Position,session_->Audio==nullptr&&session_->Animation==nullptr?0.0:session_->Duration);}}
         property double SelectionStart;
         property double SelectionEnd;
         void ResetView();
@@ -26,7 +29,7 @@ namespace OdysseyLipSync { namespace Controls {
         virtual void OnKeyDown(KeyEventArgs^ e) override;
     private:
         Application::DocumentSession^ session_;
-        bool waveform_,compact_;
+        bool waveform_,compact_,playbackOverlay_;
         bool closing_;
         System::ComponentModel::BackgroundWorker^ peakWorker_;
         void CalculatePeaks(Object^ sender,System::ComponentModel::DoWorkEventArgs^ e);
@@ -37,6 +40,8 @@ namespace OdysseyLipSync { namespace Controls {
         float paintedPlayhead_;
         int themeRevision_;
         void DrawPlot(Graphics^ g);
+        Rectangle OverlayBounds(bool counter);
+        void DrawPlaybackOverlay(Graphics^ g);
         int PlotTop(){return Compact?Font->Height+1:2*Font->Height+12;}
         double zoom_, offset_;
         array<float>^ peaks_;

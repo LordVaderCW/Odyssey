@@ -98,7 +98,8 @@ namespace OdysseyLipSync { namespace Controls {
         void GenerationReady(Object^,RunWorkerCompletedEventArgs^);
         void SessionGenerationChanged(Object^,EventArgs^);
         void GenerationEdited(Object^,EventArgs^);void ForwardSetupCommand(String^ command);
-        ComboBox^ speed_;
+        array<UI::OdysseyButton^>^ speedButtons_;
+        void RefreshSpeedButtons();
         ToolTip^ tips_;
         Button^ followButton_;Button^ cancelButton_;Button^ autoKeyButton_;Button^ directionsButton_;
         Button^ loopButton_; Button^ subtitleButton_;Button^ generateButton_;
@@ -141,7 +142,6 @@ namespace OdysseyLipSync { namespace Controls {
         ComboBox^ character_;
         void CharacterChanged(Object^ sender,EventArgs^ e);
         Label^ state_;
-        Label^ time_;
         Label^ detail_;
         ProgressBar^ progress_;
         DataGridView^ queue_;

@@ -171,6 +171,7 @@ ref class OdysseyButton : Button
     property bool MediaPlaybackButton;
     property bool SemanticFace;
     property bool CompactSquare;
+    property bool CompactHeight;
 
   protected:
     virtual void OnPaint(PaintEventArgs ^ e) override;

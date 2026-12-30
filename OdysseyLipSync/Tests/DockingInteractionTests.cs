@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
@@ -21,6 +21,46 @@ internal static class DockingInteractionTests
     {
         var clock=System.Diagnostics.Stopwatch.StartNew();
         while(clock.ElapsedMilliseconds<milliseconds){WF.Application.DoEvents();System.Threading.Thread.Sleep(2);}
+    }
+    private static void PlaybackStripChecks(OdysseyLipSync.Controls.ProductionWorkflowControl workflow,OdysseyLipSync.Application.DocumentSession session,string directory)
+    {
+        var buttons=(UI.OdysseyButton[])Field(workflow,"speedButtons_");var waveform=(OdysseyLipSync.Controls.TimelineControl)Field(workflow,"waveform_");
+        Check(buttons.Length==3&&buttons[0].Text=="0.5×"&&buttons[1].Text=="1×"&&buttons[2].Text=="2×","media bar offers exactly the three requested speed buttons");
+        var toolbar=buttons[0].Parent;var shell=(WF.TableLayoutPanel)waveform.Parent;var directions=(WF.Button)Field(workflow,"directionsButton_");
+        Check(toolbar.Name=="waveform-toolbar"&&toolbar.Parent==shell&&shell.GetRow(toolbar)==0&&toolbar.Height==UI.OdysseyThemeManager.Scale(toolbar,30)&&toolbar.Bottom<=waveform.Top&&toolbar.Left==waveform.Left&&toolbar.Width==waveform.Width,"30px waveform toolbar spans the strip directly above the waveform");
+        Check(toolbar.Controls.Count==5&&toolbar.Controls[1]==directions,"Directions and speeds follow the media group");
+        foreach(WF.Control control in toolbar.Controls)Check(control.Height==UI.OdysseyThemeManager.Scale(control,24)&&toolbar.ClientRectangle.Contains(control.Bounds),"toolbar buttons retain 24px height inside the 30px strip");
+        for(int i=0;i<3;i++)Check(toolbar.Controls[i+2]==buttons[i],"speed buttons follow Directions in order");
+        var media=((WF.Button)Field(workflow,"autoKeyButton_")).Parent;
+        Check(media.Parent==toolbar&&toolbar.Controls[0]==media&&media.Left==toolbar.Padding.Left&&media.Right<directions.Left,"media controls and AutoKey occupy the far left toolbar group");
+        foreach(WF.Control control in media.Controls)Check(control.Height==UI.OdysseyThemeManager.Scale(control,24)&&media.ClientRectangle.Contains(control.Bounds),"media controls fit the shared 24px toolbar row");
+        for(int i=0;i<3;i++){
+            buttons[i].PerformClick();Check(Math.Abs(session.PlaybackRate-new[]{.5,1.0,2.0}[i])<.0001,"speed button updates shared playback rate");
+            for(int j=0;j<3;j++)Check(buttons[j].Primary==(i==j),"only active speed is highlighted");
+        }
+        session.PlaybackRate=.5;Check(buttons[0].Primary&&!buttons[2].Primary,"external playback-rate changes refresh selected speed");buttons[1].PerformClick();
+        Check(waveform.PlaybackOverlay&&waveform.Controls.Count==0,"waveform draws overlays without intercepting child controls");
+        session.Stop();Check(waveform.PlaybackStatusText=="Stopped"&&!session.IsPaused,"stop overlay reflects explicit transport state");
+        session.Play();Check(waveform.PlaybackStatusText=="Playing","play overlay updates immediately");session.Pause();Check(waveform.PlaybackStatusText=="Paused"&&session.Position==0,"paused at the beginning remains Paused");
+        session.Seek(2.5);Check(waveform.PlaybackTimeText==String.Format("{0:F2} / {1:F2} s",2.5,session.Duration),"counter shows shared position and duration");
+        using(var bitmap=new Bitmap(waveform.Width,waveform.Height)){waveform.DrawToBitmap(bitmap,waveform.ClientRectangle);bitmap.Save(Path.Combine(directory,"waveform-paused-overlay.png"));}
+        var cached=Field(waveform,"plot_");session.Seek(3.5);
+        using(var bitmap=new Bitmap(waveform.Width,waveform.Height))waveform.DrawToBitmap(bitmap,waveform.ClientRectangle);
+        Check(Object.ReferenceEquals(cached,Field(waveform,"plot_"))&&!(bool)Field(waveform,"dirtyPlot_"),"counter changes reuse the cached waveform plot");
+        var bounds=waveform.GetType().GetMethod("OverlayBounds",Fields);var left=(Rectangle)bounds.Invoke(waveform,new object[]{false});var right=(Rectangle)bounds.Invoke(waveform,new object[]{true});
+        Check(waveform.ClientRectangle.Contains(left)&&waveform.ClientRectangle.Contains(right)&&left.Bottom==waveform.Height&&right.Bottom==waveform.Height&&left.Right<right.Left,"status and time occupy separate lower waveform corners");
+        using(var transparent=new Bitmap(waveform.Width,waveform.Height))using(var graphics=Graphics.FromImage(transparent)){
+            graphics.Clear(Color.Magenta);waveform.GetType().GetMethod("DrawPlaybackOverlay",Fields).Invoke(waveform,new object[]{graphics});
+            foreach(var rectangle in new[]{left,right}){int changed=0;for(int y=rectangle.Top;y<rectangle.Bottom;y++)for(int x=rectangle.Left;x<rectangle.Right;x++)if(transparent.GetPixel(x,y).ToArgb()!=Color.Magenta.ToArgb())changed++;
+                Check(changed>0&&changed<rectangle.Width*rectangle.Height/2,"overlay draws text while preserving the underlying waveform pixels");
+                Check(transparent.GetPixel(rectangle.Left,rectangle.Top).ToArgb()==Color.Magenta.ToArgb(),"overlay corner has no opaque background");}
+        }
+        double target=session.Duration*(right.Left+right.Width/2)/waveform.Width;
+        waveform.GetType().GetMethod("OnMouseDown",Fields).Invoke(waveform,new object[]{new WF.MouseEventArgs(WF.MouseButtons.Left,1,right.Left+right.Width/2,waveform.Height-2,0)});
+        waveform.GetType().GetMethod("OnMouseUp",Fields).Invoke(waveform,new object[]{new WF.MouseEventArgs(WF.MouseButtons.Left,1,0,0,0)});
+        Check(Math.Abs(session.Position-target)<.0001,"scrubbing works through the time overlay");
+        session.Seek(session.Duration-.001);session.Play();System.Threading.Thread.Sleep(20);session.Tick();Check(waveform.PlaybackStatusText=="Stopped"&&session.Position==0,"natural playback completion updates overlay to Stopped");
+        session.Play();session.Pause();session.Seek(2);
     }
     internal static void WaitForSections(OdysseyLipSync.Controls.FacialSetupControl setup)
     {
@@ -198,8 +238,9 @@ internal static class DockingInteractionTests
                 Check(selector.Visible&&selector.Parent==column&&selector.Dock==WF.DockStyle.Top,"character selector stays fixed in the left column");
                 Check(selector.Top==0&&selector.Bottom==project.Top&&project.Bottom==speech.Top,"selector, compact explorer and speech controls stack without overlap");
                 var waveform=(WF.Control)Field(workflow,"waveform_");var shell=(WF.TableLayoutPanel)dock.Parent;var media=(WF.Control)Field(workflow,"autoKeyButton_");
-                Check(waveform.Parent==shell&&shell.GetRow(waveform)==0&&shell.GetRow(dock)==1&&waveform.Left==dock.Left&&waveform.Width==dock.Width&&waveform.Bottom<=dock.Top,"waveform spans the workspace above every panel and character selection");
-                Check(shell.GetRow(media.Parent.Parent)==2&&media.Parent.Parent.Top>=dock.Bottom,"media controls remain in the bottom strip");
+                Check(waveform.Parent==shell&&shell.GetRow(waveform)==1&&shell.GetRow(dock)==2&&waveform.Left==dock.Left&&waveform.Width==dock.Width&&waveform.Bottom<=dock.Top,"waveform spans the workspace above every panel and character selection");
+                var bottomStrip=shell.GetControlFromPosition(0,3);
+                Check(shell.GetRow(media.Parent.Parent)==0&&shell.RowCount==4&&bottomStrip!=null&&bottomStrip.Name=="workspace-bottom-strip"&&bottomStrip.Controls.Count==0&&bottomStrip.Height==UI.OdysseyThemeManager.Scale(bottomStrip,72)&&bottomStrip.Top>=dock.Bottom,"media controls occupy the top toolbar while the empty 72px bottom strip remains reserved");
                 Check(selector.Width==root.Panel1.ClientSize.Width,"fixed selector tracks column width");
                 Check(selector.ClientRectangle.Contains(character.Bounds),"character field fits the compact panel");
                 Check(selector.Controls.Count==2&&character.Parent==selector,"selector has only its label and field");
@@ -364,6 +405,7 @@ internal static class DockingInteractionTests
             Check(session.Animation!=null&&session.Animation.Curves.Count>0,"AutoKey starts animation from empty workspace");
             string path=Path.Combine(directory,"manual-animation.json");session.Save(path);session.Open(path);session.SelectLine(0);session.Seek(2);
             Check(session.CapturePreview().Evaluate()["CTRL_expressions_jawOpen"]>.7,"standalone manual animation saves and reloads its keys");
+            PlaybackStripChecks(workflow,session,directory);
             dock.ShowPanel("preview");WF.Application.DoEvents();
             foreach(WF.Control group in sections.Controls)foreach(WF.Control control in group.Controls)if(control is WF.Button&&control.Text.EndsWith("Facial Articulation"))((WF.Button)control).PerformClick();
             var articulationBody=fps.Parent.Parent.Parent.Parent;

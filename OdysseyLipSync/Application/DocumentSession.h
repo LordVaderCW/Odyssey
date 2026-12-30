@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 using namespace System;
 using namespace System::Collections::Generic;
@@ -83,6 +83,7 @@ namespace OdysseyLipSync { namespace Application {
         property double Duration { double get(); }
         property Odyssey::Classes::Systems::Dialogue::Animation::FacialAnimation^ Animation { Odyssey::Classes::Systems::Dialogue::Animation::FacialAnimation^ get() { return SelectedLine == nullptr ? nullptr : SelectedLine->Animation; } }
         property bool IsPlaying { bool get() { return playing_; } }
+        property bool IsPaused { bool get() { return paused_; } }
         /// <summary>Session-only authoring mode; opening a recording always disarms Auto Key.</summary>
         property bool AutoKey;
         property bool UseDetectedDirections {bool get();void set(bool value);}
@@ -176,7 +177,7 @@ namespace OdysseyLipSync { namespace Application {
         ResponsiveAudioTransport^ player_;
         System::Diagnostics::Stopwatch^ clock_;
         double position_, startPosition_,playbackRate_;
-        bool playing_,visualUpdatesSuspended_;
+        bool playing_,paused_,visualUpdatesSuspended_;
         void NotifyPosition();
         bool showSubtitles_;long long subtitleRevision_;
         Dictionary<String^, double>^ upperFacePreview_;
