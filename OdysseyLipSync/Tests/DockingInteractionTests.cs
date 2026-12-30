@@ -197,6 +197,9 @@ internal static class DockingInteractionTests
             {
                 Check(selector.Visible&&selector.Parent==column&&selector.Dock==WF.DockStyle.Top,"character selector stays fixed in the left column");
                 Check(selector.Top==0&&selector.Bottom==project.Top&&project.Bottom==speech.Top,"selector, compact explorer and speech controls stack without overlap");
+                var waveform=(WF.Control)Field(workflow,"waveform_");var shell=(WF.TableLayoutPanel)dock.Parent;var media=(WF.Control)Field(workflow,"autoKeyButton_");
+                Check(waveform.Parent==shell&&shell.GetRow(waveform)==0&&shell.GetRow(dock)==1&&waveform.Left==dock.Left&&waveform.Width==dock.Width&&waveform.Bottom<=dock.Top,"waveform spans the workspace above every panel and character selection");
+                Check(shell.GetRow(media.Parent.Parent)==2&&media.Parent.Parent.Top>=dock.Bottom,"media controls remain in the bottom strip");
                 Check(selector.Width==root.Panel1.ClientSize.Width,"fixed selector tracks column width");
                 Check(selector.ClientRectangle.Contains(character.Bounds),"character field fits the compact panel");
                 Check(selector.Controls.Count==2&&character.Parent==selector,"selector has only its label and field");
@@ -246,6 +249,17 @@ internal static class DockingInteractionTests
             var titles=new List<string>();foreach(WF.Control group in sections.Controls)foreach(WF.Control control in group.Controls)if(control is WF.Button)titles.Add(control.Text.Substring(2));
             Check(titles.Contains("Facial Articulation")&&titles.Contains("Face Expression")&&!titles.Contains("Face")&&!titles.Contains("Interpolation Settings")&&!titles.Contains("Configuration"),"facial groups are merged, renamed and cleaned up");
             Check(speechSections.Controls.Count==3&&speech.Contains(speechSections),"three speech groups live under Speech Controls");
+            var anatomy=new[]{"Brows & Forehead","Eyes & Eyelids","Ears","Lower Face","Head Direction & Tilt","Neck Position"};
+            for(int i=0;i<anatomy.Length;i++)Check(titles.IndexOf(anatomy[i])>=0&&(i==0||titles.IndexOf(anatomy[i-1])<titles.IndexOf(anatomy[i])),"merged sections follow anatomical order");
+            foreach(WF.Control group in sections.Controls)foreach(WF.Control child in group.Controls)if(child is WF.Button&&child.Text.StartsWith("▾"))((WF.Button)child).PerformClick();
+            WaitForSections(setup);WF.Application.DoEvents();
+            int collapsedFacialHeight=inspector.Height;
+            Check(inspector.Dock==WF.DockStyle.Top&&setup.Height==setup.FacialPreferredHeight&&inspector.Height<inspector.Parent.ClientSize.Height,"collapsed facial panel shrinks to its content");
+            WF.Button combinedHeader=null;foreach(WF.Control group in sections.Controls)foreach(WF.Control child in group.Controls)if(child is WF.Button&&child.Text.EndsWith("Eyes & Eyelids"))combinedHeader=(WF.Button)child;
+            combinedHeader.PerformClick();WaitForSections(setup);
+            Check(inspector.Height>collapsedFacialHeight&&inspector.Height<=inspector.Parent.ClientSize.Height,"expanding a merged group grows panel within the available workspace");
+            combinedHeader.PerformClick();WaitForSections(setup);Check(inspector.Height==collapsedFacialHeight,"closing merged group restores compact panel height");
+
             var tree=(WF.TreeView)Field(workflow,"assets_");var treeHost=UI.OdysseyScrollHost.Find(tree);
             int fixedHeight=project.Height;var audioNode=tree.Nodes[0].Nodes[1];
             for(int i=0;i<30;i++)audioNode.Nodes.Add("Recording "+i);audioNode.Expand();WF.Application.DoEvents();treeHost.SyncFromContent();
@@ -293,9 +307,11 @@ internal static class DockingInteractionTests
                 speechButtons[0].PerformClick();
             }
             finally{UI.OdysseyControlSettings.Apply(originalPreferences);}
-            var transitionTimer=(WF.Timer)Field(setup,"sectionTimer_");int observedFrames=0;string movingTrackError=null;
+            var transitionTimer=(WF.Timer)Field(setup,"sectionTimer_");int observedFrames=0;bool sawPartialFacial=false;string movingTrackError=null;
             EventHandler checkFrame=delegate{
                 observedFrames++;
+                foreach(WF.Control group in sections.Controls)foreach(WF.Control child in group.Controls)
+                    if(child is WF.Button&&child.Text.EndsWith("Facial Articulation")){var body=(WF.Control)child.Tag;if(group.Height>child.Height&&group.Height<child.Height+body.Height)sawPartialFacial=true;}
                 foreach(var list in new[]{speechSections,sections})
                 {
                     var host=UI.OdysseyScrollHost.Find(list);var track=host.VerticalBar;var view=host.ViewportBounds;
@@ -350,9 +366,8 @@ internal static class DockingInteractionTests
             Check(session.CapturePreview().Evaluate()["CTRL_expressions_jawOpen"]>.7,"standalone manual animation saves and reloads its keys");
             dock.ShowPanel("preview");WF.Application.DoEvents();
             foreach(WF.Control group in sections.Controls)foreach(WF.Control control in group.Controls)if(control is WF.Button&&control.Text.EndsWith("Facial Articulation"))((WF.Button)control).PerformClick();
-            PumpFor(80);var articulationBody=fps.Parent.Parent.Parent.Parent;
-            Check(articulationBody.Parent.Height>28&&articulationBody.Parent.Height<28+articulationBody.Height,"facial sections use the same slide transition");
-            WaitForSections(setup);Check(fps.Visible&&tolerance.Visible,"one articulation expander reveals both generation and interpolation settings");
+            var articulationBody=fps.Parent.Parent.Parent.Parent;
+            WaitForSections(setup);Check(sawPartialFacial,"facial sections render intermediate slide heights");Check(fps.Visible&&tolerance.Visible,"one articulation expander reveals both generation and interpolation settings");
             transitionTimer.Tick-=checkFrame;
             Check(observedFrames>=10&&movingTrackError==null,"every animation frame keeps native bars cropped and custom tracks pinned: "+movingTrackError);
             checkWidths();

@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "../Application/ProductionWorkflow.h"
 #include "../Application/ProjectLoader.h"
 #include "TimelineControl.h"
@@ -71,6 +71,8 @@ namespace OdysseyLipSync { namespace Controls {
         Application::DocumentSession^ session_;
         UI::OdysseyDockManager^ dock_;
         Form^ animationWindow_;Panel^ leftColumn_;UI::OdysseyDockPanel^ projectPanel_;UI::OdysseyDockPanel^ speechPanel_;
+        UI::OdysseyDockPanel^ facialPanel_;
+        void UpdateFacialPanel(Object^,EventArgs^);
         void UpdateLeftPanels(Object^,EventArgs^);
         void ProjectRootChanged(Object^,TreeViewEventArgs^);
         List<UI::OdysseyDockPanel^>^ projectLoadingPanels_;

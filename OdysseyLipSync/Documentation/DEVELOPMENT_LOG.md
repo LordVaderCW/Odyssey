@@ -2370,3 +2370,26 @@ Validation/deployment:
 - Vertical movement tracks now use short labels and D/U endpoints for bipolar ranges, or 0/U and 0/D for one-way strengths. Left and right controls remain independent unless Symmetry is enabled; full control names remain available through accessibility and label tooltips.
 - Verification: canonical x86 Release; 3,483 Authoring and 394 CharacterPanel assertions passed (3,877 total). Verified combined save/apply/dirty state, group keys and undo, AutoKey, migration/reopening without duplicates, compact single-row geometry, symmetric toggles from either side, independent lower/raise channels and vertical endpoint labels. Reviewed Light/Dark screenshots. File/product/assembly 1.6.4.0 and About/status 1.6.4 agree; unrelated product versions unchanged. Evidence: Build/Diagnostics/Workspace164.
 - Relaunched the normal canonical application after successful verification.
+
+## 2026-12-30 - LipSync 1.6.5: clear facial track names
+- Version review: 1.6.4 -> 1.6.5, final-component increment under the user-directed release numbering rule; UI clarity fix. SDK, IDE and Unreal versions unchanged.
+- Restored complete facial movement names and left/right identifiers in track and influence labels. Retained independent tracks, directional endpoints, inline symmetry and the shared Lower Face pose selector.
+- Increased the fixed Facial Expression Control panel from 480 to 680 logical pixels and allocated more row width to full labels.
+- Verification: canonical Release x86 build passed; Authoring 3,585 assertions and CharacterPanel 394 assertions passed (3,979 total). Inspected the Lower Face screenshot: full movement/side names fit, with aligned single-row controls. Evidence: Build/Diagnostics/Workspace165.
+- Confirmed assembly/file/product metadata 1.6.5.0 and About/status version 1.6.5; relaunched the canonical interactive app successfully (PID 11860).
+
+## 2026-12-30 - LipSync 1.6.6: compact captions above facial tracks
+- Version review: 1.6.5 -> 1.6.6, final-component increment for this UI layout update; other product versions unchanged.
+- Returned the fixed Facial Expression Control panel to 480 logical pixels. Full movement and side names now use smaller 9pt captions above the slider/action row, retaining clear identification and restoring main workspace space.
+- Caption styling survives theme application; compact 48px track spacing includes the caption, 24px action buttons and existing percentage, symmetry and On controls.
+- Verification: canonical Release x86 build; Authoring 3,647 assertions and CharacterPanel 394 assertions passed (4,041 total). Inspected light/dark caption layouts and live scrolling captures. Initial screen comparison was obscured by another application; the retry captured LipSync correctly and passed. Evidence: Build/Diagnostics/Workspace166.
+- Assembly/file/product metadata 1.6.6.0 and About/status version 1.6.6 verified; canonical interactive app relaunched successfully (PID 2288).
+
+## 2026-12-30 - LipSync 1.6.7: anatomical facial control groups
+- Version review: 1.6.6 -> 1.6.7, final-component increment for merged authoring groups and adaptive panel height. SDK, IDE and Unreal unchanged.
+- Combined Brows/Forehead, Eyes/Eyelids and Head Direction/Tilt with one pose selector per group. Ordered anatomy from upper face through eyes, ears and lower face, then head/neck; kept every independent track and its full caption.
+- Preserved legacy presets as originals plus complete merged-group copies; remembered previous expansion choices until a new combined choice is saved.
+- Fixed-width facial panel now fits collapsed content and grows only up to the available workspace, scrolling beyond that.
+- Included the requested waveform relocation in the same release: moved the existing compact audio timeline to a full-width 72px strip above the docking workspace, immediately below the ribbon; retained media controls in their existing bottom strip.
+- Verification: canonical Release x86 build; Authoring 3,661 and CharacterPanel 395 assertions passed (4,056 total), including merged preset migration, combined keying, topology ordering, adaptive height, full-width waveform placement and media location. Live final workspace and scrolling captures inspected. An initial capture was obscured by another app; replaced a timing-sensitive snapshot assertion with observation of rendered intermediate animation frames; final rerun passed.
+- Fixed custom button rendering to honor UseMnemonic=false so merged headings display literal ampersands. Assembly/file/product metadata 1.6.7.0 and About/status version 1.6.7 verified; canonical app relaunched (PID 17072). Evidence: Build/Diagnostics/Workspace167.

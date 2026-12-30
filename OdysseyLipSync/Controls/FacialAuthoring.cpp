@@ -8,17 +8,22 @@ static Button^ ActionButton(String^ text,Object^ tag,EventHandler^ handler){auto
 static String^ PresetName(ComboBox^ names){auto n=names->Text->Trim();if(n->Length==0||n->Length>80)throw gcnew ArgumentException("Enter a preset name between 1 and 80 characters.");return n;}
 static FacialAuthoringPreset^ FindPreset(List<FacialAuthoringPreset^>^ list,String^ group,String^ name){for each(auto p in list)if(p!=nullptr&&p->Group==group&&String::Equals(p->Name,name,StringComparison::OrdinalIgnoreCase))return p;return nullptr;}
 void FacialSetupControl::MigrateLowerFacePoses(){
- if(library_->LowerFacePresetsMigrated)return;
- // Keep legacy entries intact and expose full lower-face copies in the new selector.
- // They are persisted atomically with the next ordinary authoring-settings save.
+ if(!library_->LowerFacePresetsMigrated){MigratePoseGroup("Lower Face");library_->LowerFacePresetsMigrated=true;}
+ if(!library_->TopologyPresetsMigrated){
+  for each(auto group in gcnew array<String^>{"Brows & Forehead","Eyes & Eyelids","Head Direction & Tilt"})MigratePoseGroup(group);
+  library_->TopologyPresetsMigrated=true;
+ }
+}
+void FacialSetupControl::MigratePoseGroup(String^ group){
+ // Preserve legacy entries and expose complete merged-group copies in the new selector.
+ // Persist atomically with the next ordinary authoring-settings save.
  auto originals=library_->Poses->ToArray();
- for each(auto old in originals)if(old!=nullptr&&old->Group!="Lower Face"&&FacialPoseGroups::Contains("Lower Face",old->Group)&&old->Values!=nullptr&&!String::IsNullOrEmpty(old->Name)){
-  auto migrated=gcnew FacialAuthoringPreset();migrated->Group="Lower Face";int suffix=1;
-  do{auto tail=" ("+old->Group+(suffix==1?"":" "+suffix.ToString())+")";migrated->Name=old->Name->Substring(0,Math::Min(old->Name->Length,80-tail->Length))+tail;++suffix;}while(FindPreset(library_->Poses,"Lower Face",migrated->Name)!=nullptr);
-  for each(auto c in FacialLayerAuthoring::Controls)if(FacialPoseGroups::Contains("Lower Face",c->Positive->Group)){auto value=gcnew FacialPoseValue();FacialPoseValue^ previous;bool found=old->Values->TryGetValue(c->Positive->Id,previous)&&previous!=nullptr;value->Position=found?previous->Position:c->Negative==nullptr?0:50;value->Enabled=found&&previous->Enabled;migrated->Values[c->Positive->Id]=value;}
+ for each(auto old in originals)if(old!=nullptr&&old->Group!=group&&FacialPoseGroups::Contains(group,old->Group)&&old->Values!=nullptr&&!String::IsNullOrEmpty(old->Name)){
+  auto migrated=gcnew FacialAuthoringPreset();migrated->Group=group;int suffix=1;
+  do{auto tail=" ("+GroupTitle(old->Group)+(suffix==1?"":" "+suffix.ToString())+")";migrated->Name=old->Name->Substring(0,Math::Min(old->Name->Length,80-tail->Length))+tail;++suffix;}while(FindPreset(library_->Poses,group,migrated->Name)!=nullptr);
+  for each(auto c in FacialLayerAuthoring::Controls)if(FacialPoseGroups::Contains(group,c->Positive->Group)){auto value=gcnew FacialPoseValue();FacialPoseValue^ previous;bool found=old->Values->TryGetValue(c->Positive->Id,previous)&&previous!=nullptr;value->Position=found?previous->Position:c->Negative==nullptr?0:50;value->Enabled=found&&previous->Enabled;migrated->Values[c->Positive->Id]=value;}
   library_->Poses->Add(migrated);
  }
- library_->LowerFacePresetsMigrated=true;
 }
 void FacialSetupControl::SaveLibrary(){try{if(!libraryWritable_)throw gcnew InvalidOperationException(libraryError_);library_->Save();}catch(Exception^ e){StatusChanged("Could not save facial authoring settings: "+e->Message);}}
 void FacialSetupControl::AddPresetToolbar(Panel^ body,String^ group){

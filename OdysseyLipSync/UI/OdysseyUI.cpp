@@ -203,6 +203,11 @@ void OdysseyThemeManager::SetAutoKeyCaption(Form^ form,bool active)
 void OdysseyThemeManager::Apply(Control ^ c)
 {
     c->Font = dynamic_cast<String^>(c->Tag)=="output-log" ? gcnew Drawing::Font("Consolas",9) : Font;
+    if(dynamic_cast<String^>(c->Tag)=="small-label")
+    {
+        if(toolbarFont_==nullptr)toolbarFont_=gcnew Drawing::Font("Segoe UI",9);
+        c->Font=toolbarFont_;
+    }
     auto p = Palette;
     auto form=dynamic_cast<Form^>(c);
     if(form!=nullptr)
@@ -633,6 +638,7 @@ void OdysseyButton::OnPaint(PaintEventArgs ^ e)
                                 ? TextFormatFlags::Left | TextFormatFlags::LeftAndRightPadding
                                 : TextFormatFlags::HorizontalCenter) |
                                TextFormatFlags::VerticalCenter | TextFormatFlags::EndEllipsis |
+                               (UseMnemonic ? TextFormatFlags::Default : TextFormatFlags::NoPrefix) |
                                (Text->Length == 1 && Width < Height ? TextFormatFlags::NoPadding : TextFormatFlags::Default));
     if (Focused && ShowFocusCues)
         ControlPaint::DrawFocusRectangle(g, Rectangle(3, 3, Width - 6, Height - 6), foreground, fill);

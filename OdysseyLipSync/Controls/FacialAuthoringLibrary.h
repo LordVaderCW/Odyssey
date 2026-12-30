@@ -4,7 +4,15 @@ using namespace System;
 using namespace System::Collections::Generic;
 namespace OdysseyLipSync { namespace Controls {
     public ref class FacialPoseGroups abstract sealed {
-    public:static bool Contains(String^ group,String^ member){return group==member||(group=="Lower Face"&&(member=="Mouth"||member=="Jaw"||member=="Cheek"));}
+    public:
+        static array<String^>^ Members(String^ group){
+            if(group=="Lower Face")return gcnew array<String^>{"Cheek","Mouth","Jaw"};
+            if(group=="Brows & Forehead")return gcnew array<String^>{"Forehead","Brows"};
+            if(group=="Eyes & Eyelids")return gcnew array<String^>{"Eyes","Eyelids"};
+            if(group=="Head Direction & Tilt")return gcnew array<String^>{"Head Direction","Head Angle"};
+            return gcnew array<String^>{group};
+        }
+        static bool Contains(String^ group,String^ member){for each(auto part in Members(group))if(part==member)return true;return false;}
     };
     public ref class FacialPoseValue sealed {
     public: property int Position; property bool Enabled;
@@ -22,6 +30,7 @@ namespace OdysseyLipSync { namespace Controls {
         property int Schema;
         property int SnapPercent;
         property bool LowerFacePresetsMigrated;
+        property bool TopologyPresetsMigrated;
         property Dictionary<String^,bool>^ Sections;
         property List<FacialAuthoringPreset^>^ Poses;
         property List<FacialAuthoringPreset^>^ Influences;

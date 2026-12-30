@@ -49,6 +49,8 @@ namespace OdysseyLipSync { namespace Controls {
         Control^ DetachSpeechControls();
         property int SpeechPreferredHeight {int get();}
         event EventHandler^ SpeechLayoutChanged;
+        property int FacialPreferredHeight {int get();}
+        event EventHandler^ FacialLayoutChanged;
         void BindGeneration(int fps,double seconds,FacialInterpolation mode,CurveGenerationSettings^ settings);
         property int FrameRate {int get(){return Decimal::ToInt32(fps_->Value);}}
         property double LeadSeconds {double get(){return Decimal::ToDouble(lead_->Value)/1000;}}
@@ -68,7 +70,7 @@ namespace OdysseyLipSync { namespace Controls {
         FacialAuthoringLibrary^ library_;bool libraryWritable_;String^ libraryError_;
         ComboBox^ snap_;void SnapChanged(Object^,EventArgs^);void ResetLayer(Object^,EventArgs^);void ResetInfluence(Object^,EventArgs^);
         void RefreshPoseStates();void PoseSelected(Object^,EventArgs^);void PoseNameChanged(Object^,EventArgs^);
-        void MigrateLowerFacePoses();void SaveLibrary();void AddPresetToolbar(Panel^ body,String^ group);void PoseAction(Object^,EventArgs^);void KeyPose(String^ group);
+        void MigrateLowerFacePoses();void MigratePoseGroup(String^ group);void SaveLibrary();void AddPresetToolbar(Panel^ body,String^ group);void PoseAction(Object^,EventArgs^);void KeyPose(String^ group);
         List<FacialPresetToolbar^>^ presetBars_;
         FacialLayerRow^ influenceSource_;Form^ influenceWindow_;List<FacialInfluenceRow^>^ influenceRows_;
         Dictionary<String^,double>^ influencePreview_;bool bindingInfluence_;CheckBox^ influenceLink_;ComboBox^ influencePresets_;array<RadioButton^>^ influenceSides_;
