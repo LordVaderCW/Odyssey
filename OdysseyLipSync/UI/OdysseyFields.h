@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 using namespace System;
 using namespace System::Drawing;
 using namespace System::Windows::Forms;
@@ -26,6 +26,7 @@ protected:
     virtual void WndProc(Message% message) override;
     virtual bool ProcessCmdKey(Message% message,Keys keys) override;
     virtual void OnLayout(LayoutEventArgs^ e) override;
+    virtual void OnHandleCreated(EventArgs^ e) override;
     virtual void OnHandleDestroyed(EventArgs^ e) override;
     virtual void OnPaint(PaintEventArgs^ e) override;
     virtual void OnDrawItem(DrawItemEventArgs^ e) override;
@@ -48,7 +49,9 @@ private:
     void PopupKey(Object^ sender,KeyEventArgs^ e);
     void PopupDraw(Object^ sender,DrawItemEventArgs^ e);
     int automaticItemHeight_;
-    bool printingEdit_;
+    bool printingEdit_,layingOutEdit_;
+    void LayoutEditor();
+    property System::Drawing::Rectangle TextBounds {System::Drawing::Rectangle get();}
     IntPtr editBackgroundBrush_;
     int editBackgroundColor_;
 };

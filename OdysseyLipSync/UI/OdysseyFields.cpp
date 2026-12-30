@@ -1,4 +1,4 @@
-#include "OdysseyFields.h"
+﻿#include "OdysseyFields.h"
 #include "OdysseyUI.h"
 #include "OdysseyArtworkRenderer.h"
 #include "OdysseyScrollbars.h"
@@ -76,6 +76,7 @@ ref class FieldNative abstract sealed
 public:
     [DllImport("user32.dll")] static bool ShowWindow(IntPtr window,int command);
     [DllImport("user32.dll")] static bool SetWindowPos(IntPtr window,IntPtr after,int x,int y,int width,int height,unsigned int flags);
+    [DllImport("user32.dll")] static bool GetWindowRect(IntPtr window,FieldRect% bounds);
     [DllImport("user32.dll")] static bool GetComboBoxInfo(IntPtr window,ComboGeometry% info);
     [DllImport("user32.dll",EntryPoint="SendMessageW")] static IntPtr SendMessage(IntPtr window,int message,IntPtr parameter,IntPtr data);
     [DllImport("gdi32.dll")] static int SaveDC(IntPtr dc);
@@ -200,13 +201,36 @@ void OdysseyComboBox::LayoutSimple()
     }
     finally{simpleLayout_=false;}
 }
-void OdysseyComboBox::OnLayout(LayoutEventArgs^ e){ComboBox::OnLayout(e);LayoutSimple();}
+void OdysseyComboBox::OnLayout(LayoutEventArgs^ e){ComboBox::OnLayout(e);LayoutSimple();LayoutEditor();}
+void OdysseyComboBox::OnHandleCreated(EventArgs^ e){ComboBox::OnHandleCreated(e);LayoutEditor();}
 Rectangle OdysseyComboBox::ButtonBounds::get()
 {
+    if(DropDownStyle==ComboBoxStyle::Simple)return Rectangle::Empty;
     ComboGeometry info;info.Size=Marshal::SizeOf(ComboGeometry::typeid);
-    if(IsHandleCreated&&FieldNative::GetComboBoxInfo(Handle,info))return Rectangle(info.Button.Left,info.Button.Top,info.Button.Right-info.Button.Left,info.Button.Bottom-info.Button.Top);
-    int width=SystemInformation::VerticalScrollBarWidth;
-    return Rectangle(RightToLeft==System::Windows::Forms::RightToLeft::Yes?0:Math::Max(0,Width-width),0,Math::Min(width,Width),Height);
+    bool left=RightToLeft==System::Windows::Forms::RightToLeft::Yes;
+    if(IsHandleCreated&&FieldNative::GetComboBoxInfo(Handle,info))left=info.Button.Left<Width/2;
+    int width=Math::Min(ClientSize.Width,OdysseyThemeManager::Scale(this,24));
+    return Rectangle(left?0:ClientSize.Width-width,0,width,ClientSize.Height);
+}
+Rectangle OdysseyComboBox::TextBounds::get()
+{
+    ComboGeometry info;info.Size=Marshal::SizeOf(ComboGeometry::typeid);
+    bool geometry=IsHandleCreated&&FieldNative::GetComboBoxInfo(Handle,info);
+    auto button=ButtonBounds;int left=button.Left==0&&button.Width>0?button.Right+4:4;
+    int right=button.Left>0?button.Left-4:ClientSize.Width-4;
+    int top=geometry?info.Item.Top:2,bottom=geometry?info.Item.Bottom:ClientSize.Height-2;
+    return Rectangle(left,top,Math::Max(0,right-left),Math::Max(0,bottom-top));
+}
+void OdysseyComboBox::LayoutEditor()
+{
+    if(layingOutEdit_||!IsHandleCreated||DropDownStyle!=ComboBoxStyle::DropDown)return;
+    ComboGeometry info;info.Size=Marshal::SizeOf(ComboGeometry::typeid);
+    if(!FieldNative::GetComboBoxInfo(Handle,info)||info.Edit==IntPtr::Zero||info.Edit==Handle)return;
+    auto bounds=TextBounds;FieldRect actual;
+    if(FieldNative::GetWindowRect(info.Edit,actual)&&PointToClient(Point(actual.Left,actual.Top))==bounds.Location&&actual.Right-actual.Left==bounds.Width&&actual.Bottom-actual.Top==bounds.Height)return;
+    layingOutEdit_=true;
+    try{FieldNative::SetWindowPos(info.Edit,IntPtr::Zero,bounds.X,bounds.Y,bounds.Width,bounds.Height,0x14);}
+    finally{layingOutEdit_=false;}
 }
 void OdysseyComboBox::WndProc(Message% m)
 {
@@ -238,6 +262,7 @@ void OdysseyComboBox::WndProc(Message% m)
         m.Result=editBackgroundBrush_;return;
     }
     ComboBox::WndProc(m);
+    if(m.Msg==0x5||m.Msg==0x47||m.Msg==0x30)LayoutEditor();
     if(printingEdit_||DropDownStyle!=ComboBoxStyle::DropDown||m.WParam==IntPtr::Zero||
         !(m.Msg==0x318||(m.Msg==0x317&&(m.LParam.ToInt64()&4)!=0)))return;
     ComboGeometry info;info.Size=Marshal::SizeOf(ComboGeometry::typeid);
@@ -248,8 +273,9 @@ void OdysseyComboBox::WndProc(Message% m)
     printingEdit_=true;
     try
     {
-        FieldNative::IntersectClipRect(m.WParam,info.Item.Left,info.Item.Top,info.Item.Right,info.Item.Bottom);
-        FieldNative::OffsetViewportOrgEx(m.WParam,info.Item.Left,info.Item.Top,IntPtr::Zero);
+        auto bounds=TextBounds;
+        FieldNative::IntersectClipRect(m.WParam,bounds.Left,bounds.Top,bounds.Right,bounds.Bottom);
+        FieldNative::OffsetViewportOrgEx(m.WParam,bounds.Left,bounds.Top,IntPtr::Zero);
         FieldNative::SendMessage(info.Edit,0x318,m.WParam,IntPtr(12));
     }
     finally{FieldNative::RestoreDC(m.WParam,saved);printingEdit_=false;}
@@ -266,20 +292,17 @@ void OdysseyComboBox::OnPaint(PaintEventArgs^ e)
     auto g=e->Graphics;auto saved=g->Save();
     try
     {
-        ComboGeometry info;info.Size=Marshal::SizeOf(ComboGeometry::typeid);
-        bool geometry=IsHandleCreated&&FieldNative::GetComboBoxInfo(Handle,info);
         g->FillRectangle(OdysseyDrawing::Brush(BackColor),ClientRectangle);
         auto component=g->Save();
         try
         {
-            if(ButtonBounds.Left<Width/2){g->TranslateTransform((float)Width,0);g->ScaleTransform(-1,1);}
+            if(ButtonBounds.Width>0&&ButtonBounds.Left<Width/2){g->TranslateTransform((float)Width,0);g->ScaleTransform(-1,1);}
             OdysseyFieldArtwork::Field(g,ClientRectangle,"ComboBox",ButtonBounds.Width,Enabled,ContainsFocus||DroppedDown);
         }
         finally{g->Restore(component);}
         if(DropDownStyle==ComboBoxStyle::DropDownList)
         {
-            auto bounds=geometry?Rectangle(info.Item.Left+4,info.Item.Top,Math::Max(0,info.Item.Right-info.Item.Left-8),Math::Max(0,info.Item.Bottom-info.Item.Top)):
-                Rectangle(ButtonBounds.Left<Width/2?ButtonBounds.Right+4:4,2,Math::Max(0,Width-ButtonBounds.Width-8),Math::Max(0,Height-4));
+            auto bounds=TextBounds;
             TextRenderer::DrawText(g,Text,Font,bounds,Enabled?ForeColor:OdysseyThemeManager::Palette->DisabledText,
                 TextFormatFlags::VerticalCenter|TextFormatFlags::SingleLine|TextFormatFlags::EndEllipsis|TextFormatFlags::NoPrefix|
                 (RightToLeft==System::Windows::Forms::RightToLeft::Yes?TextFormatFlags::Right|TextFormatFlags::RightToLeft:TextFormatFlags::Left));
@@ -310,7 +333,7 @@ void OdysseyComboBox::OnDropDownStyleChanged(EventArgs^ e)
 {
     ClosePopup(false,false);
     SetStyle(ControlStyles::UserPaint|ControlStyles::AllPaintingInWmPaint|ControlStyles::OptimizedDoubleBuffer,true);
-    ComboBox::OnDropDownStyleChanged(e);LayoutSimple();Invalidate();
+    ComboBox::OnDropDownStyleChanged(e);LayoutSimple();LayoutEditor();Invalidate();
 }
 void OdysseyComboBox::OnDropDown(EventArgs^ e){ComboBox::OnDropDown(e);Invalidate();}
 void OdysseyComboBox::OnDropDownClosed(EventArgs^ e){ComboBox::OnDropDownClosed(e);Invalidate();}

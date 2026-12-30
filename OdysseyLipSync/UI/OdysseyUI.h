@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "OdysseyFields.h"
 #include "OdysseyStandard.h"
 #include "OdysseyNavigation.h"
@@ -170,6 +170,7 @@ ref class OdysseyButton : Button
     property bool PreserveImageColors;
     property bool MediaPlaybackButton;
     property bool SemanticFace;
+    property bool CompactSquare;
 
   protected:
     virtual void OnPaint(PaintEventArgs ^ e) override;

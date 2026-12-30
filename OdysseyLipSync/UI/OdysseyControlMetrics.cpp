@@ -1,4 +1,4 @@
-#include "OdysseyUI.h"
+﻿#include "OdysseyUI.h"
 namespace OdysseyLipSync { namespace UI {
 void OdysseyControlSettings::ApplyControlMetrics(Control^ control)
 {
@@ -49,8 +49,9 @@ void OdysseyControlSettings::ApplyControlMetrics(Control^ control)
     auto button=dynamic_cast<OdysseyButton^>(control);
     if(button!=nullptr)
     {
-        int height=OdysseyThemeManager::Scale(button,p->ButtonHeight);
-        auto minimum=Drawing::Size(button->MinimumSize.Width,height);if(button->MinimumSize!=minimum)button->MinimumSize=minimum;
+        int height=OdysseyThemeManager::Scale(button,button->CompactSquare?24:p->ButtonHeight);
+        auto minimum=Drawing::Size(button->CompactSquare?height:button->MinimumSize.Width,height);if(button->MinimumSize!=minimum)button->MinimumSize=minimum;
+        if(button->CompactSquare&&button->Width!=height)button->Width=height;
         if(button->Dock!=DockStyle::Fill&&!button->AutoSize&&button->Height!=height)button->Height=height;
     }
     auto field=dynamic_cast<TextBox^>(control);auto number=dynamic_cast<NumericUpDown^>(control);auto combo=dynamic_cast<ComboBox^>(control);

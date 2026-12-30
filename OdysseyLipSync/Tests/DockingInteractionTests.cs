@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
@@ -201,7 +201,7 @@ internal static class DockingInteractionTests
                 Check(selector.ClientRectangle.Contains(character.Bounds),"character field fits the compact panel");
                 Check(selector.Controls.Count==2&&character.Parent==selector,"selector has only its label and field");
                 Check(project.Height<400&&speech.Height>120,"compact fixed explorer leaves room for collapsed speech controls");
-                Check(inspector.Parent==right.Panel2&&inspector.Visible&&right.IsSplitterFixed&&right.Panel2.Width==UI.OdysseyThemeManager.Scale(dock,380),"facial controls keep their fixed width and right-side position");
+                Check(inspector.Parent==right.Panel2&&inspector.Visible&&right.IsSplitterFixed&&right.Panel2.Width==UI.OdysseyThemeManager.Scale(dock,480),"facial controls keep their fixed width and right-side position");
             };
             checkPosition();
             Check(!dock.Panels.ContainsKey("character")&&!dock.Panels.ContainsKey("animation"),"selector and separate animation window have no docking placements");

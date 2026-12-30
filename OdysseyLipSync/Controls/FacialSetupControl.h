@@ -1,7 +1,8 @@
-// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
+﻿// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 #include "../Application/DocumentSession.h"
 #include "../UI/OdysseyUI.h"
+#include "FacialAuthoringLibrary.h"
 using namespace System::Windows::Forms;
 using namespace System::Drawing;
 using namespace Odyssey::Classes::Systems::Dialogue::Animation;
@@ -16,7 +17,7 @@ namespace OdysseyLipSync { namespace Controls {
     private: ComboBox^ mode_;array<NumericUpDown^>^ handles_;InterpolationPreview^ preview_;bool binding_;void Edited(Object^,EventArgs^);
     };
     public ref class OdysseyStrengthSlider sealed : public Control {
-    public: OdysseyStrengthSlider();property bool Centered;property int Value {int get(){return value_;}void set(int value){int next=Math::Max(0,Math::Min(100,value));if(next==value_)return;value_=next;Invalidate();}}
+    public: OdysseyStrengthSlider();String^ SetDirectionalLabel(String^ name);property String^ LeftCaption;property String^ RightCaption;property bool Centered;property int Value {int get(){return value_;}void set(int value){int next=Math::Max(0,Math::Min(100,value));if(next==value_)return;value_=next;Invalidate();}}
         event EventHandler^ ValueChanged;event EventHandler^ Committed;
     protected: virtual bool IsInputKey(Keys keyData) override;virtual void OnPaint(PaintEventArgs^ e) override;virtual void OnMouseDown(MouseEventArgs^ e) override;virtual void OnMouseMove(MouseEventArgs^ e) override;virtual void OnMouseUp(MouseEventArgs^ e) override;virtual void OnKeyDown(KeyEventArgs^ e) override;virtual void OnMouseCaptureChanged(EventArgs^ e) override;
         virtual void OnMouseEnter(EventArgs^ e) override;virtual void OnMouseLeave(EventArgs^ e) override;virtual void OnGotFocus(EventArgs^ e) override;virtual void OnLostFocus(EventArgs^ e) override;
@@ -27,6 +28,12 @@ namespace OdysseyLipSync { namespace Controls {
     };
     ref class FacialSectionTransition sealed {
     public: Button^ Header;Panel^ Body;bool Expanded;int StartHeight;int TargetHeight;double Started;double Duration;
+    };
+    ref class FacialPresetToolbar sealed {
+    public:String^ Group;ComboBox^ Names;
+    };
+    ref class FacialInfluenceRow sealed {
+    public:FacialLayerRow^ Target;OdysseyStrengthSlider^ Slider;NumericUpDown^ Amount;CheckBox^ Enabled;Panel^ Panel;
     };
     public ref class FacialSetupControl sealed : public UserControl {
     public: FacialSetupControl(Application::DocumentSession^ session);~FacialSetupControl();
@@ -54,8 +61,12 @@ namespace OdysseyLipSync { namespace Controls {
         System::ComponentModel::BackgroundWorker^ keyWorker_;FacialAnimation^ boundAnimation_;Odyssey::Classes::Systems::Dialogue::Script::DialogueProject^ boundProject_;
         void EditKey(Object^,System::ComponentModel::DoWorkEventArgs^);void KeyEdited(Object^,System::ComponentModel::RunWorkerCompletedEventArgs^);void RemoveLayer(Object^,EventArgs^);void PublishPreview();void EnsureAuthoring();
         System::Collections::Generic::List<FacialLayerRow^>^ rows_;
-        FacialLayerRow^ influenceSource_;ComboBox^ influenceTarget_;NumericUpDown^ influenceAmount_;CheckBox^ influenceEnabled_;
-        void ShowInfluence(Object^,EventArgs^);void LoadInfluence(Object^,EventArgs^);void SaveInfluence(Object^,EventArgs^);
+        FacialAuthoringLibrary^ library_;bool libraryWritable_;String^ libraryError_;
+        void SaveLibrary();void AddPresetToolbar(Panel^ body,String^ group);void PoseAction(Object^,EventArgs^);void KeyPose(String^ group);
+        List<FacialPresetToolbar^>^ presetBars_;
+        FacialLayerRow^ influenceSource_;Form^ influenceWindow_;List<FacialInfluenceRow^>^ influenceRows_;
+        Dictionary<String^,double>^ influencePreview_;bool bindingInfluence_;CheckBox^ influenceLink_;ComboBox^ influencePresets_;array<RadioButton^>^ influenceSides_;
+        void ShowInfluence(Object^,EventArgs^);void InfluenceClosed(Object^,FormClosedEventArgs^);void RefreshInfluences();void InfluenceChanged(Object^,EventArgs^);void InfluenceCommitted(Object^,EventArgs^);void InfluenceFilter(Object^,EventArgs^);void InfluencePreset(Object^,EventArgs^);void KeyInfluences(FacialInfluenceRow^ row);void PreviewInfluence(FacialInfluenceRow^ row);void ClearInfluencePreview();
         NumericUpDown^ fps_;NumericUpDown^ lead_;ComboBox^ mode_;ComboBox^ language_;NumericUpDown^ reduction_;NumericUpDown^ inWeight_;NumericUpDown^ outWeight_;NumericUpDown^ inSlope_;NumericUpDown^ outSlope_;CheckBox^ custom_;
         CheckBox^ directionOverride_;array<NumericUpDown^>^ directionTimes_;Button^ directionApply_;void DirectionTimingChanged(Object^,EventArgs^);void RefreshDirectionTiming(Object^,EventArgs^);void ApplyDirectionTiming(Object^,EventArgs^);
         Panel^ Section(String^ title,int height,bool expanded);void Toggle(Object^,EventArgs^);void Changed(Object^,EventArgs^);void RefreshSession(Object^,EventArgs^);void RefreshPosition(Object^,EventArgs^);

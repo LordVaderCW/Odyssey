@@ -187,7 +187,7 @@
     <ClInclude Include="Forms\RecordingPreviewForm.h" />
     <ClInclude Include="Forms\UpperFaceEditorForm.h" />
     <ClInclude Include="Unreal\PreviewController.h" />
-    <ClInclude Include="Unreal\FacePreviewBridge.h" /><ClInclude Include="Unreal\FaceFeedback.h" /><ClInclude Include="Controls\UnrealFeedbackControl.h" /><ClInclude Include="Controls\FacialSetupControl.h" />
+    <ClInclude Include="Unreal\FacePreviewBridge.h" /><ClInclude Include="Unreal\FaceFeedback.h" /><ClInclude Include="Controls\UnrealFeedbackControl.h" /><ClInclude Include="Controls\FacialSetupControl.h" /><ClInclude Include="Controls\FacialAuthoringLibrary.h" />
     <ClInclude Include="Rendering\MetaHumanSchematicPose.h" />
     <ClInclude Include="Rendering\MouthWireTopology.h" />
     <ClInclude Include="Rendering\SchematicViewport.h" />
@@ -239,7 +239,7 @@
     <ClCompile Include="Forms\RecordingPreviewForm.cpp" />
     <ClCompile Include="Forms\UpperFaceEditorForm.cpp" />
     <ClCompile Include="Unreal\PreviewController.cpp" />
-    <ClCompile Include="Unreal\FacePreviewBridge.cpp" /><ClCompile Include="Unreal\FaceFeedback.cpp" /><ClCompile Include="Controls\UnrealFeedbackControl.cpp" /><ClCompile Include="Controls\FacialSetupControl.cpp" />
+    <ClCompile Include="Unreal\FacePreviewBridge.cpp" /><ClCompile Include="Unreal\FaceFeedback.cpp" /><ClCompile Include="Controls\UnrealFeedbackControl.cpp" /><ClCompile Include="Controls\FacialSetupControl.cpp" /><ClCompile Include="Controls\FacialAuthoring.cpp" />
     <ClCompile Include="Rendering\MetaHumanSchematicPose.cpp" />
     <ClCompile Include="Rendering\MouthWireTopology.cpp" />
     <ClCompile Include="Forms\ScreenplayForm.cpp" />

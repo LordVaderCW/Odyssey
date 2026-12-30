@@ -1,4 +1,4 @@
-// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
+﻿// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 // Standalone console regression harness, never part of the Windows Forms application.
 using System;
 using System.Collections.Generic;
@@ -55,6 +55,7 @@ internal static class DialogueRegressionTests
     {
         try
         {
+            if(args.Length>1&&args[1]=="--authoring"){assertions+=FacialAuthoringTests.Run(args[0]);CenteredExpressionControls(args[0]);AllPairedExpressionControls();FacialSetupLayers(args[0]);AutoKeyAndDirections(args[0]);Console.WriteLine("PASS: "+assertions+" facial authoring assertions");return 0;}
             if(args.Length>1&&args[1]=="--workspace"){
                 Stage(args[0],"FixedWorkspace",delegate{assertions+=DockingInteractionTests.RunCharacterPanel(args[0]);});
                 Stage(args[0],"GuidedWorkspace",delegate{GuidedWorkspace(args[0]);});
@@ -87,6 +88,7 @@ internal static class DialogueRegressionTests
             if(args.Length>1&&args[1]=="--layout-artwork"){LayoutArtworkPresentation(args[0]);Console.WriteLine("PASS: "+assertions+" layout artwork assertions");return 0;}
             if(args.Length>1&&args[1]=="--navigation"){NavigationArtworkPresentation(args[0]);Console.WriteLine("PASS: "+assertions+" navigation assertions");return 0;}
             if(args.Length>1&&args[1]=="--standard"){StandardArtworkPresentation(args[0]);Console.WriteLine("PASS: "+assertions+" standard control assertions");return 0;}
+            if(args.Length>1&&args[1]=="--combo-fields"){assertions+=CustomComboInputTests.Run(args[0]);FieldArtworkPresentation(args[0]);Console.WriteLine("PASS: "+assertions+" combo artwork and input assertions");return 0;}
             if(args.Length>1&&args[1]=="--fields"){FieldArtworkPresentation(args[0]);Console.WriteLine("PASS: "+assertions+" field assertions");return 0;}
             if(args.Length>1&&args[1]=="--fields-chrome"){FieldArtworkPresentation(args[0]);ChromeArtworkPresentation(args[0]);Console.WriteLine("PASS: "+assertions+" field and subsequent menu lifecycle assertions");return 0;}
             if(args.Length>1&&args[1]=="--scrollbars"){ScrollbarArtworkPresentation(args[0]);Console.WriteLine("PASS: "+assertions+" scrollbar assertions");return 0;}
@@ -1296,7 +1298,7 @@ internal static class DialogueRegressionTests
                 host.Controls.Add(setup);var sections=(System.Windows.Forms.FlowLayoutPanel)Field(setup,"sections_");bool neck=false;foreach(System.Windows.Forms.Control group in sections.Controls)foreach(System.Windows.Forms.Control child in group.Controls){var button=child as System.Windows.Forms.Button;if(button==null)continue;if(button.Text.EndsWith("Neck Position"))neck=true;if(button.Text.EndsWith("Eyes"))button.PerformClick();}Check(neck,"neck position has the corrected visible label");
                 object eye=null;foreach(object row in (System.Collections.IEnumerable)Field(setup,"rows_"))if(((FacialLayerDefinition)Field(row,"Definition")).Id=="Eyes_eyeLookRightL")eye=row;
                 var slider=(OdysseyLipSync.Controls.OdysseyStrengthSlider)Field(eye,"Slider");var enabled=(System.Windows.Forms.CheckBox)Field(eye,"Enabled");var value=(System.Windows.Forms.Label)Field(eye,"Value");var area=(System.Windows.Forms.TableLayoutPanel)slider.Parent;
-                Check(slider.Value==50&&slider.Centered,"directional slider starts centered");Check(area.GetColumn(value)>area.GetColumn(slider)&&area.GetRow(value)==area.GetRow(slider),"percentage sits on slider right");Check(area.GetColumn(enabled)==0&&area.GetColumn((System.Windows.Forms.Control)Field(eye,"Key"))==1,"enable and keys aligned at left");enabled.Checked=true;
+                Check(slider.Value==50&&slider.Centered,"directional slider starts centered");Check(area.GetColumn(value)>area.GetColumn(slider)&&area.GetRow(value)==area.GetRow(slider),"percentage sits on slider right");Check(area.GetColumn(enabled)>area.GetColumn(value)&&area.GetRow(enabled)==area.GetRow(slider)&&enabled.Text=="On","On checkbox follows percentage on slider row");enabled.Checked=true;
                 sections.ScrollControlIntoView(area.Parent.Parent);System.Windows.Forms.Application.DoEvents();int positions=0,previews=0,paints=0;EventHandler position=delegate{positions++;};EventHandler preview=delegate{previews++;};session.PositionChanged+=position;session.PreviewChanged+=preview;slider.Invalidated+=delegate{paints++;};
                 var move=slider.GetType().GetMethod("MoveValue",flags);int initial=paints;move.Invoke(slider,new object[]{6});Check(paints>initial&&slider.Value==0&&value.Text=="0%","thumb and percentage update synchronously during drag");Near(session.LayerPreview["ODYSSEY_layer_Eyes_eyeLookLeftL"],1,0,"left endpoint drives left gaze");move.Invoke(slider,new object[]{slider.Width-6});Near(session.LayerPreview["ODYSSEY_layer_Eyes_eyeLookRightL"],1,0,"right endpoint drives right gaze");Check(positions==0&&previews==2,"slider audition does not refresh playback UI");session.PositionChanged-=position;session.PreviewChanged-=preview;
                 slider.GetType().GetMethod("OnKeyDown",flags).Invoke(slider,new object[]{new System.Windows.Forms.KeyEventArgs(System.Windows.Forms.Keys.Home)});Check(slider.Value==50&&value.Text=="50%","Home restores neutral on a centered axis");

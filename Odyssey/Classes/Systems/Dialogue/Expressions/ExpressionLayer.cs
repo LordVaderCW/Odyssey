@@ -94,6 +94,20 @@ namespace Odyssey.Classes.Systems.Dialogue.Expressions
         }
         private static void AddInfluence(Dictionary<string,FacialCurve> result,FacialLayerDefinition source,FacialLayerDefinition target,double amount)
         {string channel=InfluenceChannel(source,target);result[channel]=new FacialCurve{Channel=channel,Manual=true,Keys=new List<FacialKey>{new FacialKey{Time=0,Value=amount,Interpolation=FacialInterpolation.Constant}}};}
+        /// <summary>Keys every direction of a relationship without discarding other animation keys.</summary>
+        public static void SetInfluenceKey(FacialAnimation animation,FacialControlDefinition source,FacialControlDefinition target,double time,double amount,FacialInterpolation mode)
+        {
+            var values=InfluenceCurves(source,target,amount);
+            if(animation==null||double.IsNaN(time)||double.IsInfinity(time)||time<0||time>animation.Duration||animation.FramesPerSecond<=0||!Enum.IsDefined(typeof(FacialInterpolation),mode))throw new ArgumentException("Invalid influence key time or interpolation.");
+            foreach(string channel in values.Keys){var curve=animation.Curves.Find(delegate(FacialCurve c){return c.Channel==channel;});if(curve!=null&&curve.Locked)throw new InvalidOperationException("This influence track is locked.");}
+            time=Math.Min(animation.Duration,Math.Round(time*animation.FramesPerSecond)/animation.FramesPerSecond);
+            foreach(var value in values)
+            {
+                var curve=animation.Curves.Find(delegate(FacialCurve c){return c.Channel==value.Key;});
+                if(curve!=null)curve.Keys.RemoveAll(delegate(FacialKey k){return Math.Abs(k.Time-time)<.5/animation.FramesPerSecond+1e-9;});
+                Insert(animation,value.Key,time,value.Value==null?0:value.Value.Evaluate(0),mode);
+            }
+        }
         /// <summary>Whether the animation contains authored layer controls.</summary>
         public static bool HasLayers(FacialAnimation animation) {return animation!=null&&animation.Curves.Exists(delegate(FacialCurve c){return c.Channel.StartsWith("ODYSSEY_layer_",StringComparison.Ordinal);});}
         /// <summary>Samples the layer intensity at the supplied time.</summary>
@@ -132,11 +146,14 @@ namespace Odyssey.Classes.Systems.Dialogue.Expressions
             NormalizeAxes(weights,curves,null);
             // Read only the original source weights: cycles and chains cannot amplify recursively.
             var contributions=new Dictionary<string,double>();
-            foreach(var curve in curves.Values)if(curve.Channel.StartsWith("ODYSSEY_influence_",StringComparison.Ordinal))
+            var influenceValues=new Dictionary<string,double>();
+            foreach(var curve in curves.Values)if(curve.Channel.StartsWith("ODYSSEY_influence_",StringComparison.Ordinal))influenceValues[curve.Channel]=curve.Evaluate(time);
+            if(preview!=null)foreach(var value in preview)if(value.Key.StartsWith("ODYSSEY_influence_",StringComparison.Ordinal)&&!double.IsNaN(value.Value)&&!double.IsInfinity(value.Value))influenceValues[value.Key]=Math.Max(0,Math.Min(1,value.Value));
+            foreach(var influence in influenceValues)
             {
-                string[] pair=curve.Channel.Substring(18).Split(new[]{"__"},StringSplitOptions.None);double source;
+                string[] pair=influence.Key.Substring(18).Split(new[]{"__"},StringSplitOptions.None);double source;
                 if(pair.Length!=2||!weights.TryGetValue(pair[0],out source)||!weights.ContainsKey(pair[1]))continue;
-                double current;contributions.TryGetValue(pair[1],out current);contributions[pair[1]]=current+source*curve.Evaluate(time);affected.Add(pair[1]);
+                double current;contributions.TryGetValue(pair[1],out current);contributions[pair[1]]=current+source*influence.Value;affected.Add(pair[1]);
             }
             foreach(var pair in contributions)weights[pair.Key]=Math.Min(1,weights[pair.Key]+pair.Value);
             NormalizeAxes(weights,curves,contributions);
@@ -159,13 +176,31 @@ namespace Odyssey.Classes.Systems.Dialogue.Expressions
         private static List<FacialLayerDefinition> Build()
         {
             var result=new List<FacialLayerDefinition>();
-            foreach(FacialEmotion emotion in Enum.GetValues(typeof(FacialEmotion))){var pose=new Dictionary<string,double>();foreach(var p in UpperFaceAuthoring.Preset(emotion,1))if(p.Value!=0)pose.Add("CTRL_expressions_"+p.Key,p.Value);result.Add(new FacialLayerDefinition{Id=emotion.ToString(),Name=emotion.ToString(),Group="Face",Pose=pose});}
-            string[] groups={"Eyes","Eyelids","Brows","Mouth","Jaw","Cheek","Forehead"};
-            string[][] stems={new[]{"eyeLookLeft","eyeLookRight","eyeLookUp","eyeLookDown"},new[]{"eyeBlink","eyeWiden","eyeSquintInner","eyeRelax"},new[]{"browRaiseIn","browRaiseOuter","browDown","browLateral"},new[]{"mouthCornerPull","mouthCornerDepress","mouthUpperLipRaise","mouthLowerLipDepress","mouthStretch","mouthLipsPress","mouthUpperLipRollIn","mouthLowerLipRollIn"},new[]{"jawOpen"},new[]{"eyeCheekRaise"},new[]{"browRaiseIn","browRaiseOuter"}};
+            foreach(FacialEmotion emotion in Enum.GetValues(typeof(FacialEmotion))){var pose=new Dictionary<string,double>();foreach(var p in UpperFaceAuthoring.Preset(emotion,1))if(p.Value!=0)pose.Add("CTRL_expressions_"+p.Key,p.Value);AddFaceArticulation(pose,emotion);result.Add(new FacialLayerDefinition{Id=emotion.ToString(),Name=emotion.ToString(),Group="Face",Pose=pose});}
+            string[] groups={"Eyes","Eyelids","Brows","Mouth","Jaw","Cheek","Forehead","Ears"};
+            string[][] stems={new[]{"eyeLookLeft","eyeLookRight","eyeLookUp","eyeLookDown"},new[]{"eyeBlink","eyeWiden","eyeSquintInner","eyeRelax"},new[]{"browRaiseIn","browRaiseOuter","browDown","browLateral"},new[]{"mouthCornerPull","mouthCornerDepress","mouthUpperLipRaise","mouthLowerLipDepress","mouthStretch","mouthLipsPress","mouthUpperLipRollIn","mouthLowerLipRollIn"},new[]{"jawOpen"},new[]{"eyeCheekRaise"},new[]{"browRaiseIn","browRaiseOuter"},new[]{"earUp"}};
             for(int i=0;i<groups.Length;++i)foreach(string stem in stems[i])foreach(string side in stem=="jawOpen"?new[]{""}:new[]{"L","R"})result.Add(new FacialLayerDefinition{Id=groups[i]+"_"+stem+side,Name=Label(stem)+(side==""?"":side=="L"?" left":" right"),Group=groups[i],Pose=new Dictionary<string,double>{{"CTRL_expressions_"+stem+side,1}}});
             foreach(string group in new[]{"Head Position","Head Direction","Head Angle"})foreach(string name in group=="Head Position"?new[]{"Left","Right","Up","Down","Forward","Back"}:group=="Head Direction"?new[]{"Look left","Look right","Look up","Look down"}:new[]{"Tilt left","Tilt right"})
             {string id=group.Replace(" ","")+"_"+name.Replace(" ","");result.Add(new FacialLayerDefinition{Id=id,Name=name,Group=group,Pose=new Dictionary<string,double>{{"ODYSSEY_head_"+id,1}}});}
             return result;
+        }
+        // Manual Face Expression layers include the lower face. Automatic upper-face
+        // direction authoring retains its speech-preserving vocabulary.
+        private static void AddFaceArticulation(Dictionary<string,double> pose,FacialEmotion emotion)
+        {
+            string stem=null;double amount=0;
+            switch(emotion)
+            {
+                case FacialEmotion.Happy: stem="mouthCornerPull";amount=.8;break;
+                case FacialEmotion.Sad: case FacialEmotion.Concerned: case FacialEmotion.Distressed: stem="mouthCornerDepress";amount=.5;break;
+                case FacialEmotion.Angry: case FacialEmotion.Hostile: case FacialEmotion.Determined: stem="mouthLipsPress";amount=.65;break;
+                case FacialEmotion.Afraid: stem="mouthStretch";amount=.5;pose["CTRL_expressions_jawOpen"]=.2;break;
+                case FacialEmotion.Surprised: pose["CTRL_expressions_jawOpen"]=.55;break;
+                case FacialEmotion.Disgusted: stem="mouthUpperLipRaise";amount=.7;break;
+                case FacialEmotion.Excited: stem="mouthCornerPull";amount=.7;pose["CTRL_expressions_jawOpen"]=.25;break;
+                case FacialEmotion.Sarcastic: pose["CTRL_expressions_mouthCornerPullR"]=.4;break;
+            }
+            if(stem!=null){pose["CTRL_expressions_"+stem+"L"]=amount;pose["CTRL_expressions_"+stem+"R"]=amount;}
         }
         private static List<FacialControlDefinition> BuildControls()
         {

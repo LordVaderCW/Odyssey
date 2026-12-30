@@ -1,4 +1,4 @@
-#include "OdysseyUI.h"
+﻿#include "OdysseyUI.h"
 #include "OdysseyScrollbars.h"
 #include "OdysseyFields.h"
 #include "OdysseyStandard.h"
@@ -2048,7 +2048,24 @@ Image ^ OdysseyIconRegistry::Get(String ^ command, int size)
         id = "dna";
     else if (id->StartsWith("workflow:"))
         id = id->Substring(9);
-    if (id->Contains("play") || id == "preview")
+    if (id == "keyframe")
+        g->FillPolygon(OdysseyDrawing::Brush(ink),gcnew array<Point>{Point(12,4),Point(20,12),Point(12,20),Point(4,12)});
+    else if (id == "remove-key")
+        g->DrawLine(pen,5,12,19,12);
+    else if (id == "influence")
+    {
+        g->DrawLine(pen,8,12,16,6);g->DrawLine(pen,8,12,16,18);
+        g->DrawEllipse(pen,2,9,6,6);g->DrawEllipse(pen,16,3,6,6);g->DrawEllipse(pen,16,15,6,6);
+    }
+    else if (id == "apply-pose")
+        g->DrawLines(pen,gcnew array<Point>{Point(4,12),Point(9,17),Point(20,6)});
+    else if (id == "delete-pose")
+    {
+        g->DrawLine(pen,4,6,20,6);g->DrawRectangle(pen,9,3,6,3);
+        g->DrawLines(pen,gcnew array<Point>{Point(6,7),Point(7,21),Point(17,21),Point(18,7)});
+        g->DrawLine(pen,10,10,10,17);g->DrawLine(pen,14,10,14,17);
+    }
+    else if (id->Contains("play") || id == "preview")
     {
         g->DrawPolygon(pen, gcnew array<Point>{Point(7, 4), Point(20, 12), Point(7, 20)});
     }
