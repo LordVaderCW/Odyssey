@@ -200,6 +200,15 @@ namespace OdysseyLipSync { namespace Controls {
         }
     }
     NumericUpDown^ FacialSetupControl::Number(Control^ parent,String^ label,double value,double min,double max,int decimals,int top){auto row=gcnew OdysseyLipSync::UI::OdysseyPanel();row->SetBounds(6,top,parent->ClientSize.Width-12,OdysseyThemeManager::Scale(this,Math::Max(26,OdysseyControlSettings::Current->FieldHeight)));row->Anchor=AnchorStyles::Top|AnchorStyles::Left|AnchorStyles::Right;auto caption=gcnew Label();caption->Text=label;caption->Dock=DockStyle::Fill;caption->AutoEllipsis=true;row->Controls->Add(caption);auto n=gcnew OdysseyLipSync::UI::OdysseyNumericUpDown();n->Minimum=Decimal(min);n->Maximum=Decimal(max);n->DecimalPlaces=decimals;n->Increment=Decimal(decimals==0?1:.01);n->Value=Decimal(value);n->Width=82;n->Dock=DockStyle::Right;row->Controls->Add(n);parent->Controls->Add(row);n->ValueChanged+=gcnew EventHandler(this,&FacialSetupControl::Changed);return n;}
+    void FacialSetupControl::OnParentEnabledChanged(EventArgs^ e)
+    {
+        // The dock already blocks input and every child inherits Enabled=false.
+        // Avoid synchronous per-widget Refresh calls while enqueuing a load.
+        // On unlock, propagate the normal notification, including to any HWND
+        // created while disabled. This preserves individual child enable flags.
+        if(LockingForLoad&&!Enabled){Invalidate(true);return;}
+        UserControl::OnParentEnabledChanged(e);
+    }
     FacialSetupControl::FacialSetupControl(Application::DocumentSession^ session){
         libraryWritable_=true;try{library_=FacialAuthoringLibrary::Load();}catch(Exception^ error){library_=gcnew FacialAuthoringLibrary();libraryWritable_=false;libraryError_=error->Message;}
         MigrateLowerFacePoses();

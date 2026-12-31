@@ -57,7 +57,11 @@ namespace OdysseyLipSync { namespace Controls {
         property double LeadSeconds {double get(){return Decimal::ToDouble(lead_->Value)/1000;}}
         property FacialInterpolation Interpolation {FacialInterpolation get(){return static_cast<FacialInterpolation>(mode_->SelectedIndex);}}
         property CurveGenerationSettings^ GenerationSettings {CurveGenerationSettings^ get();}
-    protected:virtual void OnResize(EventArgs^ e) override;
+    internal:
+        bool LockingForLoad;
+    protected:
+        virtual void OnParentEnabledChanged(EventArgs^ e) override;
+        virtual void OnResize(EventArgs^ e) override;
     private:Application::DocumentSession^ session_;FlowLayoutPanel^ sections_;ToolTip^ tips_;bool refreshing_,editing_,disposed_,keyCancelled_,layingOutSections_;
         FlowLayoutPanel^ speechSections_;Control^ speechHost_;array<Control^>^ speechGroups_;void LayoutSections(Object^,EventArgs^);
         System::Windows::Forms::Timer^ sectionTimer_;System::Diagnostics::Stopwatch^ sectionClock_;

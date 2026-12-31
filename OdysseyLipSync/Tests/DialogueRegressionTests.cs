@@ -1,4 +1,4 @@
-﻿// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 // Standalone console regression harness, never part of the Windows Forms application.
 using System;
 using System.Collections.Generic;
@@ -55,14 +55,19 @@ internal static class DialogueRegressionTests
     {
         try
         {
-            if(args.Length>1&&args[1]=="--editors"){assertions+=EditorWorkspaceTests.Run(args[0]);Console.WriteLine("PASS: "+assertions+" editor workspace assertions");return 0;}
+            if(args.Length>1&&Environment.GetEnvironmentVariable("ODYSSEY_REGRESSION_SUITE")=="Playback")return PlaybackTests.Run(args[0],args[1]);
+            if(args.Length>1&&args[1]=="--editors"){
+                Phonetics();Animation();SpeechPreparation();MouthArticulation();ConnectedSpeech();
+                assertions+=EditorWorkspaceTests.Run(args[0]);
+                Console.WriteLine("PASS: "+assertions+" speech and editor workspace assertions");return 0;
+            }
             if(args.Length>1&&args[1]=="--authoring"){assertions+=FacialAuthoringTests.Run(args[0]);CenteredExpressionControls(args[0]);AllPairedExpressionControls();FacialSetupLayers(args[0]);AutoKeyAndDirections(args[0]);Console.WriteLine("PASS: "+assertions+" facial authoring assertions");return 0;}
             if(args.Length>1&&args[1]=="--workspace"){
                 Stage(args[0],"FixedWorkspace",delegate{assertions+=DockingInteractionTests.RunCharacterPanel(args[0]);});
                 Stage(args[0],"GuidedWorkspace",delegate{GuidedWorkspace(args[0]);});
                 Stage(args[0],"StartupPresentation",delegate{StartupPresentation(args[0]);});
-                Stage(args[0],"BackgroundProjectLoading",delegate{BackgroundProjectLoading(args[0]);});
                 Stage(args[0],"WindowMoveUpdates",delegate{WindowMoveUpdates();});
+                Stage(args[0],"BackgroundProjectLoading",delegate{BackgroundProjectLoading(args[0]);});
                 Stage(args[0],"FacialSetupLayers",delegate{FacialSetupLayers(args[0]);});
                 Stage(args[0],"AutoKeyAndDirections",delegate{AutoKeyAndDirections(args[0]);});
                 Console.WriteLine("PASS: "+assertions+" workspace and standalone authoring assertions");return 0;
@@ -157,6 +162,7 @@ internal static class DialogueRegressionTests
             Stage(args[0],"FrameRateDefaults",delegate { FrameRateDefaults(); });
             Stage(args[0],"SpeechPreparation",delegate { SpeechPreparation(); });
             Stage(args[0],"MouthArticulation",delegate { MouthArticulation(); });
+            Stage(args[0],"ConnectedSpeech",delegate { ConnectedSpeech(); });
             Stage(args[0],"ReadableScreenplay",delegate { ReadableScreenplay(); });
             Stage(args[0],"LegacyLipAndUnrealCsv",delegate { LegacyLipAndUnrealCsv(args[0], args[1]); });
             Stage(args[0],"Audio",delegate { Audio(); });
@@ -803,7 +809,9 @@ internal static class DialogueRegressionTests
                 workflow.ShowAnimation();var editor=(WF.Form)Field(workflow,"animationWindow_");
                 Check(editor.Visible&&editor.TopLevel&&!editor.Modal&&animation.FindForm()==editor,"animation tabs occupy their modeless top-level window at "+form.Size);
                 Check(animation.Bounds==editor.ClientRectangle&&dock.Documents.Panel2Collapsed,"animation fills its own window and reserves no bottom workspace");
-                foreach(string id in new[]{"project","speech","preview","inspector"})
+                Check(!dock.Panels.ContainsKey("speech")&&Field(workflow,"speechWindow_") is WF.Form,
+                    "Speech editing uses the separate editor window");
+                foreach(string id in new[]{"project","preview","inspector"})
                 {
                     var panel=dock.Panels[id];var bounds=dock.RectangleToClient(panel.RectangleToScreen(panel.ClientRectangle));
                     Check(bounds.Bottom<=dock.ClientSize.Height,"workspace panel stays within the main window: "+id);
@@ -1833,7 +1841,9 @@ internal static class DialogueRegressionTests
             }
             finally{end.Invoke(form,new object[]{EventArgs.Empty});}
             Check(layouts==0,"moving without resizing does not relayout the workspace on release");
-            session.Play();frame();Check(timer.Interval==16,"playback resumes the 60 FPS timer immediately");
+            object scheduler=Field(form,"scheduler_");
+            Func<int> rate=delegate{return (int)scheduler.GetType().GetProperty("Rate").GetValue(scheduler,null);};
+            session.Play();frame();Check(rate()==60&&!timer.Enabled,"playback immediately replaces maintenance with the 60 Hz scheduler");
             int visualFrames=0,transportFrames=0;
             session.PlayheadChanged+=delegate{visualFrames++;};
             session.TransportPositionChanged+=delegate{transportFrames++;};
@@ -1853,16 +1863,16 @@ internal static class DialogueRegressionTests
             finally{end.Invoke(form,new object[]{EventArgs.Empty});}
             Check(visualFrames==61,"release does not replay or synthesize held visual frames");
             session.Pause();
-            frame();Check(timer.Interval==100,"pausing returns to the idle timer");
+            frame();Check(timer.Interval==100&&timer.Enabled&&rate()==0,"pausing returns to the idle timer");
             var preview=type.GetField("unrealPreview_",flags).GetValue(form);
             var active=preview.GetType().GetField("active_",flags);
             var interval=type.GetMethod("UpdateTimerInterval",flags);
             active.SetValue(preview,true);
             try
             {
-                interval.Invoke(form,null);Check(timer.Interval==16,"connected Unreal keeps 60 FPS updates even while paused");
+                interval.Invoke(form,null);Check(rate()==60&&!timer.Enabled,"connected Unreal keeps 60 FPS updates even while paused");
                 session.PreviewFramesPerSecond=30;interval.Invoke(form,null);
-                Check(timer.Interval==33,"connected Unreal respects the selected 30 FPS cadence");
+                Check(rate()==30&&!timer.Enabled,"connected Unreal respects the selected 30 FPS cadence");
             }
             finally{active.SetValue(preview,false);session.PreviewFramesPerSecond=60;interval.Invoke(form,null);}
             Check(workflow.Width==form.ClientSize.Width,"resizing applies final workspace bounds");
@@ -2043,6 +2053,7 @@ internal static class DialogueRegressionTests
             using(var pulse=new System.Windows.Forms.Timer()){
                 pulse.Interval=10;pulse.Tick+=delegate{long now=clock.ElapsedMilliseconds;maxGap=Math.Max(maxGap,now-last);last=now;ticks++;};pulse.Start();
                 var request=System.Diagnostics.Stopwatch.StartNew();form.OpenProject(path);long enqueue=request.ElapsedMilliseconds;
+                Check(!((WF.Control)Field(production,"facialSetup_")).Enabled,"facial inspector inherits the project loading lock");
                 Check(worker.IsBusy,"Open starts a background project worker");Check(session.Project.Id!=source.Id,"background Open does not publish partial project state");
                 Check(!dock.Enabled&&!animationTabs.Enabled&&!dock.Panels["preview"].Content.Enabled&&!dock.Panels["inspector"].Content.Enabled,"project loading locks docked and detached editors together");
                 Check(detached.Enabled,"loading leaves the detached window available to move or close");
@@ -2375,14 +2386,14 @@ internal static class DialogueRegressionTests
         foreach(int fps in new[]{24,25,30,48,50,60,120})
         {
             var a=FacialAnimationGenerator.Generate(phones,fps,.5,null,.08);
-            Check(a.Evaluate("lowerLipBite",.48)>.7,"F contact prepared before sound "+fps);
-            Check(a.Evaluate("lowerLipBite",.6)>.95,"F contact not diluted by vowel or intensity "+fps);
+            Check(a.Evaluate("lowerLipBite",.48)>.38,"F contact prepared before sound "+fps);
+            Near(a.Evaluate("lowerLipBite",.6),.68,1e-7,"F reaches soft contact independent of intensity "+fps);
             Check(a.Evaluate("jawOpen",.6)<=.150001,"F jaw does not retain wide vowel opening "+fps);
             Near(a.Evaluate("lipClose",.95),1,1e-9,"M seal survives anticipation "+fps);
             Near(a.Evaluate("jawOpen",1.1),0,1e-9,"no articulation tail in silence "+fps);
             Near(a.Evaluate("lipClose",.3),1,1e-9,"sustained silence closed "+fps);
             var mapped=MetaHumanFaceMap.BakePreview(a,null,CancellationToken.None);
-            Check(mapped.Evaluate("CTRL_expressions_mouthLowerLipBiteL",.48)>.7,"baked Unreal contact shares anticipation "+fps);
+            Check(mapped.Evaluate("CTRL_expressions_mouthLowerLipBiteL",.48)>.38,"baked Unreal contact shares anticipation "+fps);
         }
         var zero=FacialAnimationGenerator.Generate(phones,120,1,null,0);
         Near(zero.Evaluate("lowerLipBite",.48),0,1e-9,"zero preparation disables lead");
@@ -2399,6 +2410,115 @@ internal static class DialogueRegressionTests
         shortPhones.Items.Add(new TimedPhoneme{Symbol="M",Start=.24,End=.28});
         var shortClip=FacialAnimationGenerator.Generate(shortPhones,120,1,null,.2);
         Check(shortClip.Evaluate("jawOpen",.21)>.3,"short vowel not preempted by following closure");
+    }
+    private static void ConnectedSpeech()
+    {
+        foreach(int fps in new[]{24,30,60,120}) {
+            foreach(string phone in new[]{"TH","DH"}) {
+                var syllable=new PhonemeResource();
+                syllable.Items.Add(new TimedPhoneme{Symbol=phone,Start=.12,End=.30});
+                syllable.Items.Add(new TimedPhoneme{Symbol="IH",Start=.30,End=.42});
+                var a=FacialAnimationGenerator.Generate(syllable,fps,1,null,.14,FacialInterpolation.SmoothStep);
+                var rig=MetaHumanFaceMap.BakePreview(a,null,CancellationToken.None);
+                Near(rig.Evaluate("CTRL_expressions_tongueOut",.21),.20,1e-7,"limited tongue reach "+phone);
+                Near(rig.Evaluate("CTRL_expressions_tongueThin",.21),1,1e-7,"flatten tip for incisor clearance "+phone);
+                Near(rig.Evaluate("CTRL_expressions_teethDownU",.21),0,1e-7,"no bite during "+phone);
+                Near(rig.Evaluate("CTRL_expressions_tongueNarrow",.21),.38,1e-7,"narrow tip "+phone);
+                Near(rig.Evaluate("CTRL_expressions_tongueTipUp",.21),.16,1e-7,"tip lift at contact "+phone);
+                Check(a.Evaluate("tongueOut",.31)<a.Evaluate("tongueOut",.28),"tip withdraws as vowel begins "+phone);
+                Near(a.Evaluate("tongueOut",.38),0,1e-8,"tip retracted in vowel");
+                Near(a.Evaluate("tongueNarrow",.38),0,1e-8,"width returns in vowel");
+                var noLead=FacialAnimationGenerator.Generate(syllable,fps,1,null,0);
+                Near(noLead.Evaluate("tongueOut",.06),0,1e-8,"respect zero preparation");
+                syllable.Items[1].Symbol="D";
+                var stop=FacialAnimationGenerator.Generate(syllable,fps,1,null);
+                Near(stop.Evaluate("tongueOut",.36),0,1e-7,"no protrusion into D");
+                Check(stop.Evaluate("tongueTipUp",.36)>.6,"D retains alveolar contact");
+                syllable.Items[1].Symbol="SIL";
+                var rest=FacialAnimationGenerator.Generate(syllable,fps,1,null);
+                Near(rest.Evaluate("tongueOut",.36),0,1e-8,"tip retracted before silence");
+            }
+            foreach(string phone in new[]{"V","F"}) {
+                var syllable=new PhonemeResource();
+                syllable.Items.Add(new TimedPhoneme{Symbol=phone,Start=.10,End=.25});
+                syllable.Items.Add(new TimedPhoneme{Symbol="AH",Start=.25,End=.46});
+                var a=FacialAnimationGenerator.Generate(syllable,fps,1,null);
+                var rig=MetaHumanFaceMap.BakePreview(a,null,CancellationToken.None);
+                Near(rig.Evaluate("CTRL_expressions_teethDownU",.18),.075,1e-7,"slight upper teeth descent "+phone);
+                Near(rig.Evaluate("CTRL_expressions_mouthLowerLipBiteL",.18),.68,1e-7,"lip tucked "+phone);
+                Check(rig.Evaluate("CTRL_expressions_mouthLowerLipRollOutR",.29)>.05,"lower lip springs back "+phone);
+                Check(rig.Evaluate("CTRL_expressions_teethDownU",.30)<.01,"teeth clear the lip "+phone);
+                Near(a.Evaluate("lowerLipRollOut",.38),0,1e-7,"return settles within AH");
+                Check(a.Evaluate("jawOpen",.34)>.3,"release into AH");
+                syllable.Items[1].Symbol="SIL";
+                var resting=FacialAnimationGenerator.Generate(syllable,fps,1,null);
+                Near(resting.Evaluate("lowerLipRollOut",.29),0,1e-7,"no bounce in silence");
+                syllable.Items[1].Symbol="M";
+                var sealedLips=FacialAnimationGenerator.Generate(syllable,fps,1,null);
+                Near(sealedLips.Evaluate("lowerLipRollOut",.29),0,1e-7,"no bounce before M");
+                Near(sealedLips.Evaluate("lipClose",.29),1,1e-7,"M seal after "+phone);
+            }
+            var rounded=new PhonemeResource();
+            rounded.Items.Add(new TimedPhoneme{Symbol="OW",Start=.1,End=.6});
+            var glide=FacialAnimationGenerator.Generate(rounded,fps,1,null);
+            var roundedRig=MetaHumanFaceMap.BakePreview(glide,null,CancellationToken.None);
+            foreach(string side in new[]{"L","R"}) {
+                string lift="CTRL_expressions_mouthLowerLipTowardsTeeth"+side;
+                Check(roundedRig.Evaluate(lift,.49)>roundedRig.Evaluate(lift,.18)+.30,"OW covers lower teeth progressively "+side);
+                Check(roundedRig.Evaluate("CTRL_expressions_mouthCornerNarrow"+side,.49)>.52,"OW narrows the opening "+side);
+                Check(roundedRig.Evaluate("CTRL_expressions_mouthLowerLipRollOut"+side,.49)>.15,"OW curls outward "+side);
+                Near(roundedRig.Evaluate(lift,glide.Duration),0,1e-8,"lip lift relaxes at rest");
+            }
+            Check(glide.Evaluate("jawOpen",.49)>.2 && glide.Evaluate("lipClose",.49)<.01,"rounded vowel remains open");
+            var held=glide.Curves.Find(delegate(FacialCurve c){return c.Channel=="lowerLipUp";});
+            held.Locked=true;
+            rounded.Items[0].Symbol="AA";
+            Near(FacialAnimationGenerator.Generate(rounded,fps,1,glide).Evaluate("lowerLipUp",.49),held.Evaluate(.49),1e-8,"preserve locked lip coverage");
+            var transition=new PhonemeResource();
+            transition.Items.Add(new TimedPhoneme{Symbol="F",Start=.15,End=.30});
+            transition.Items.Add(new TimedPhoneme{Symbol="DH",Start=.30,End=.38});
+            transition.Items.Add(new TimedPhoneme{Symbol="AH",Start=.38,End=.5});
+            var change=FacialAnimationGenerator.Generate(transition,fps,1,null);
+            for(int f=0;f<=fps*.5;++f) {
+                double t=f/(double)fps;
+                if(change.Evaluate("tongueOut",t)>.1){
+                    Check(change.Evaluate("jawOpen",t)>.28 && change.Evaluate("tongueThin",t)>.75,"incisor clearance while tip advances");
+                    Check(change.Evaluate("upperTeethDown",t)<.005,"teeth clear before tongue advances");
+                }
+                Check(change.Evaluate("lowerLipRollIn",t)*change.Evaluate("lowerLipRollOut",t)<1e-7,"no opposing curls");
+            }
+            Check(change.Evaluate("lowerLipBite",.12)<change.Evaluate("lowerLipBite",.16),"gradual lower-lip landing");
+            Check(change.Evaluate("upperTeethDown",.12)<.04,"incisors ease in after lift");
+            foreach(string symbol in new[]{"AY1","EY","OY","OW","AW"}) {
+                var phones=new PhonemeResource();
+                phones.Items.Add(new TimedPhoneme{Symbol=symbol,Start=.1,End=.5});
+                var a=FacialAnimationGenerator.Generate(phones,fps,1,null);
+                Check(a.Evaluate("jawOpen",.16)>a.Evaluate("jawOpen",.42)+.1,"vowel narrows "+symbol);
+                string shape=symbol.EndsWith("W")?"lipRound":"lipStretch";
+                Check(a.Evaluate(shape,.42)>a.Evaluate(shape,.16)+.1,"vowel glide "+symbol);
+            }
+            var line=new PhonemeResource();
+            line.Items.Add(new TimedPhoneme{Symbol="DH",Start=.1,End=.25});
+            line.Items.Add(new TimedPhoneme{Symbol="L",Start=.25,End=.4});
+            line.Items.Add(new TimedPhoneme{Symbol="AY",Start=.4,End=.7});
+            line.Items.Add(new TimedPhoneme{Symbol="F",Start=.7,End=.85});
+            line.Items.Add(new TimedPhoneme{Symbol="M",Start=.85,End=.95});
+            var result=FacialAnimationGenerator.Generate(line,fps,1,null,.14,FacialInterpolation.SmoothStep);
+            var baked=MetaHumanFaceMap.BakePreview(result,null,CancellationToken.None);
+            Near(baked.Evaluate("CTRL_expressions_tongueOut",.18),.20,1e-7,"dental advance");
+            Check(baked.Evaluate("CTRL_expressions_tongueTipUp",.31)>.7,"lateral tip lift");
+            Check(baked.Evaluate("CTRL_expressions_tongueDown",.5)>.1,"open vowel tongue lowering");
+            Check(result.Evaluate("lowerLipBite",.65)<.45,"final F does not swallow the AY glide");
+            Check(result.Evaluate("lowerLipRollIn",.76)>result.Evaluate("upperLipRollIn",.76),"F curls lower lip independently");
+            Near(result.Evaluate("lipClose",.90),1,1e-8,"bilabial contact");
+            foreach(string channel in new[]{"tongueUp","tongueDown","tongueOut","tongueTipUp","upperLipRollIn","lowerLipRollIn"})
+                Near(result.Evaluate(channel,result.Duration),0,1e-8,"gesture released "+channel);
+            Check(line.Items.Count==5 && line.Items[2].Start==.4 && line.Items[2].End==.7,"unaltered alignment");
+            var custom=VisemeProfile.CreateEnglish();
+            custom.Phonemes["AY"]="Wide";
+            var authored=FacialAnimationGenerator.Generate(line,fps,1,null,custom,0);
+            Near(authored.Evaluate("lipStretch",.55),custom.Weight("AY","lipStretch"),1e-8,"custom profile owns AY");
+        }
     }
     private static void MouthArticulation()
     {
@@ -2598,7 +2718,10 @@ internal static class DialogueRegressionTests
             using(var host=new System.Windows.Forms.Form())using(var setup=new OdysseyLipSync.Controls.FacialSetupControl(session)){
                 host.ShowInTaskbar=false;host.StartPosition=System.Windows.Forms.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.Controls.Add(setup);host.ClientSize=new System.Drawing.Size(390,740);host.Show();setup.BindGeneration(60,.09,FacialInterpolation.Bezier,new CurveGenerationSettings{CustomBezier=true,InWeight=.2,OutWeight=.7});Near(setup.LeadSeconds,.09,1e-9,"speech lead shows milliseconds but keeps seconds in data");Near(setup.GenerationSettings.OutWeight,.7,1e-9,"generation handle settings bind actual model");
                 var flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;var sections=(System.Windows.Forms.FlowLayoutPanel)setup.GetType().GetField("sections_",flags).GetValue(setup);
-                foreach(System.Windows.Forms.Control group in sections.Controls)foreach(System.Windows.Forms.Control control in group.Controls){var button=control as System.Windows.Forms.Button;if(button!=null&&(button.Text.EndsWith("Eyelids")||button.Text.EndsWith("Facial Articulation")))button.PerformClick();}
+                foreach(System.Windows.Forms.Control group in sections.Controls)foreach(System.Windows.Forms.Control control in group.Controls){
+                    var button=control as System.Windows.Forms.Button;
+                    if(button!=null && button.Text.StartsWith("▸") && (button.Text.EndsWith("Eyelids")||button.Text.EndsWith("Facial Articulation")))button.PerformClick();
+                }
                 DockingInteractionTests.WaitForSections(setup);
                 var layerRows=(System.Collections.IEnumerable)setup.GetType().GetField("rows_",flags).GetValue(setup);
                 foreach(object row in layerRows){
@@ -2611,7 +2734,9 @@ internal static class DialogueRegressionTests
                     session.Seek(.5);string untouched=session.Snapshot();enabled.Checked=false;Check(session.Snapshot()==untouched,"enabling expressions never creates keys");enabled.Checked=true;
                     var mouse=new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.Left,1,slider.Width-6,12,0);slider.GetType().GetMethod("OnMouseDown",flags).Invoke(slider,new object[]{mouse});
                     Near(session.LayerPreview[blink.WeightChannel],1,1e-8,"drag previews full expression strength without reset");slider.GetType().GetMethod("OnMouseUp",flags).Invoke(slider,new object[]{mouse});
-                    Check(session.Snapshot()==untouched,"slider release never creates keys");key.PerformClick();var deadline=System.Diagnostics.Stopwatch.StartNew();while(worker.IsBusy&&deadline.ElapsedMilliseconds<3000){System.Windows.Forms.Application.DoEvents();Thread.Sleep(2);}System.Windows.Forms.Application.DoEvents();
+                    Check(session.Snapshot()==untouched,"slider release never creates keys");
+                    Check(key.CanSelect,"blink key button is visible and enabled");
+                    key.PerformClick();var deadline=System.Diagnostics.Stopwatch.StartNew();while(worker.IsBusy&&deadline.ElapsedMilliseconds<3000){System.Windows.Forms.Application.DoEvents();Thread.Sleep(2);}System.Windows.Forms.Application.DoEvents();
                     Near(FacialLayerAuthoring.Strength(session.Animation,blink,.5),1,1e-8,"explicit button asynchronously commits key");Check(session.LayerPreview==null,"keyed audition cleared");
                     session.Undo();Near(FacialLayerAuthoring.Strength(session.Animation,blink,.5),.8,1e-8,"named curve undo restores intensity");session.Redo();
                     remove.PerformClick();deadline.Restart();while(worker.IsBusy&&deadline.ElapsedMilliseconds<3000){System.Windows.Forms.Application.DoEvents();Thread.Sleep(2);}System.Windows.Forms.Application.DoEvents();
@@ -2691,7 +2816,7 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
         legacyWords.Words.Add(new RecognizedWord {Text="Ah",Start=0,End=.25,Confidence=1});model.SaveTranscript(clip,legacyWords);
         model.Generate(clip,CancellationToken.None,delegate(string status){});var project=DialogueProjectSerializer.Load(model.ClipPath(clip,"recording.json"));
         Check(Path.GetFullPath(Path.Combine(OdysseyLipSync.Application.ProductionWorkflow.ResourceDirectory(model.ClipPath(clip,"recording.json")),project.Lines[0].AudioPath))==model.ClipPath(clip,clip.AudioFile),"generated take resolves project-relative Audio reference");
-        Check(project.Lines[0].Phonemes==null && project.Lines[0].Animation.Curves.Count==66,"legacy bypasses recognition without fabricated phones");
+        Check(project.Lines[0].Phonemes==null && project.Lines[0].Animation.Curves.Count==73,"legacy bypasses recognition without fabricated phones");
         Check(File.Exists(model.ClipPath(clip,"curves.csv")) && File.Exists(model.ClipPath(clip,"unreal-audio.wav")),"standard Unreal exports created");
         Check(Directory.GetFiles(production,"*.olwf",SearchOption.AllDirectories).Length==0 && Directory.GetFiles(production,"*.odlg",SearchOption.AllDirectories).Length==0,"no proprietary extensions emitted");
         File.Move(model.ProjectFilePath,Path.Combine(production,"production.olwf"));File.Move(model.ClipPath(clip,"recording.json"),model.ClipPath(clip,"recording.odlg"));
@@ -2716,7 +2841,7 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
         {
             var source=FacialAnimationGenerator.Generate(phones,fps,1,null);
             var baked=MetaHumanFaceMap.BakePreview(source,null,CancellationToken.None);
-            Check(baked.Curves.Count==60 && baked.Format=="ofac","complete MetaHuman bake "+fps);
+            Check(baked.Curves.Count==72 && baked.Format=="ofac","complete MetaHuman bake "+fps);
             for(int frame=0;frame<=Math.Ceiling(source.Duration*fps);++frame)
             {
                 double time=Math.Min(source.Duration,(double)frame/fps);
@@ -3203,7 +3328,7 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
         profile.Bones[0].Controls.Add("missing");Reject(profile.Validate,"dangling bone control rejected");
         var animation=new FacialAnimation{Duration=10};var jaw=new FacialCurve{Channel="jawOpen",Manual=true};jaw.Keys.Add(new FacialKey{Time=0,Value=.7});animation.Curves.Add(jaw);
         var previewRig=MetaHumanFaceMap.CreatePreviewProfile();previewRig.Validate();
-        Check(previewRig.Bindings.Count==60,"MetaHuman speech and upper-face preview profile");
+        Check(previewRig.Bindings.Count==72,"MetaHuman speech and upper-face preview profile");
         var preview=MetaHumanFaceMap.EvaluatePreview(animation,0,null,null);Near(preview["CTRL_expressions_jawOpen"],.7,1e-9,"speech enters real FDS jaw input");
         var close=new FacialCurve{Channel="lipClose"};close.Keys.Add(new FacialKey{Time=0,Value=.8});animation.Curves.Add(close);
         preview=MetaHumanFaceMap.EvaluatePreview(animation,0,null,null);
@@ -3557,7 +3682,7 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
         var phones=new PhonemeResource();phones.Items.Add(new TimedPhoneme {Symbol="AA",Start=0.1,End=0.4});phones.Items.Add(new TimedPhoneme {Symbol="P",Start=0.4,End=0.6});
         foreach(int fps in new[]{24,25,30,48,50,60,120})
         {
-            var animation=FacialAnimationGenerator.Generate(phones,fps,1,null);animation.Validate();Check(animation.Curves.Count==15,"generated channels "+fps);
+            var animation=FacialAnimationGenerator.Generate(phones,fps,1,null);animation.Validate();Check(animation.Curves.Count==24,"generated channels "+fps);
             Check(animation.Evaluate("jawOpen",0.25)>0.5,"open vowel");Check(animation.Evaluate("lipClose",0.5)>0.95,"bilabial closure");Check(animation.Evaluate("jawOpen",0.5)<0.01,"closure constrains jaw");
             Near(animation.Evaluate("jawOpen",animation.Duration),0,0.00001,"neutral tail");
         }

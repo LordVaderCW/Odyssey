@@ -3,7 +3,7 @@
 // on the hardware device. Readback is exposed only to the regression verifier.
 struct ViewportPalette {
  enum Role {Background,Wire,Feature,SurfaceColor,Teeth,Iris,Pupil,Highlight,Tongue,Point,Count};
- V colors[Count]={{8/255.f,36/255.f,55/255.f},{140/255.f,165/255.f,184/255.f},{64/255.f,191/255.f,239/255.f},{112/255.f,130/255.f,145/255.f},{204/255.f,208/255.f,191/255.f},{50/255.f,135/255.f,137/255.f},{4/255.f,6/255.f,8/255.f},{235/255.f,240/255.f,232/255.f},{144/255.f,238/255.f,144/255.f},{229/255.f,185/255.f,92/255.f}};
+ V colors[Count]={{8/255.f,36/255.f,55/255.f},{140/255.f,165/255.f,184/255.f},{64/255.f,191/255.f,239/255.f},{112/255.f,130/255.f,145/255.f},{204/255.f,208/255.f,191/255.f},{50/255.f,135/255.f,137/255.f},{4/255.f,6/255.f,8/255.f},{235/255.f,240/255.f,232/255.f},{191/255.f,106/255.f,118/255.f},{229/255.f,185/255.f,92/255.f}};
  V wire(const Surface& surface)const {
   // Keep the DNA's identifying surface accents, tinting them by the editable role.
   const bool feature=surface.eye||surface.name.find("eye")!=std::string::npos;
@@ -133,7 +133,13 @@ float4 Pixel(Out i):SV_Target {
   auto copyColor=[](float* target,V color){target[0]=color.x;target[1]=color.y;target[2]=color.z;target[3]=1;};
   copyColor(c.iris,palette.colors[ViewportPalette::Iris]);copyColor(c.pupil,palette.colors[ViewportPalette::Pupil]);copyColor(c.highlight,palette.colors[ViewportPalette::Highlight]);
   for(int pass=0;pass<(topology?2:1);++pass){context->OMSetDepthStencilState(pass?lineDepth.Get():nullptr,0);context->OMSetBlendState(!mesh&&pass==0?depthOnly.Get():pass&&samples==1?lineBlend.Get():nullptr,nullptr,~0u);context->IASetPrimitiveTopology(pass?D3D11_PRIMITIVE_TOPOLOGY_LINELIST:D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-   for(size_t s=0;s<surfaces.size();++s){const auto& surface=surfaces[s];if(surface.name.find("eyeshell")!=std::string::npos||(!drawLashes&&surface.name.find("eyelashes")!=std::string::npos))continue;auto& g=levels[lod][s];V color=pass?palette.wire(surface):palette.material(surface);copyColor(c.color,color);c.mode=pass;c.eye=surface.eye?1:0;setConstants(c);ID3D11ShaderResourceView* inputs[]={g.positions.view.Get(),g.normals.view.Get(),g.uv.view.Get()};context->VSSetShaderResources(0,3,inputs);auto& index=pass?g.edges:g.triangles;context->IASetIndexBuffer(index.data.Get(),DXGI_FORMAT_R32_UINT,0);context->DrawIndexed(index.count,0,0);}
+   for(size_t s=0;s<surfaces.size();++s){const auto& surface=surfaces[s];if(surface.name.find("eyeshell")!=std::string::npos||(!drawLashes&&surface.name.find("eyelashes")!=std::string::npos))continue;auto& g=levels[lod][s];V color=pass?palette.wire(surface):palette.material(surface);copyColor(c.color,color);c.mode=pass;c.eye=surface.eye?1:0;setConstants(c);ID3D11ShaderResourceView* inputs[]={g.positions.view.Get(),g.normals.view.Get(),g.uv.view.Get()};context->VSSetShaderResources(0,3,inputs);auto& index=pass?g.edges:g.triangles;context->IASetIndexBuffer(index.data.Get(),DXGI_FORMAT_R32_UINT,0);const unsigned tongueCount=pass?0:surface.tongueIndices;
+    context->DrawIndexed(index.count-tongueCount,0,0);
+    if(tongueCount){
+     copyColor(c.color,palette.colors[ViewportPalette::Tongue]);setConstants(c);
+     context->DrawIndexed(tongueCount,index.count-tongueCount,0);
+    }
+   }
   }
   if(points){c.mode=2;c.eye=0;copyColor(c.color,palette.colors[ViewportPalette::Point]);setConstants(c);context->OMSetBlendState(nullptr,nullptr,~0u);context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_POINTLIST);ID3D11ShaderResourceView* p=jointPoints.view.Get();context->VSSetShaderResources(0,1,&p);context->Draw(jointPoints.count,0);}
   // Present without a vertical-blank wait; playback is driven by the shared clock.

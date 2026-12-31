@@ -148,8 +148,8 @@ namespace OdysseyLipSync { namespace Application {
     }
     void DocumentSession::TrimHistory()
     {
-        long long size=0;for each(auto entry in undo_){if(entry->Snapshot!=nullptr)size+=entry->Snapshot->Length*2;if(entry->Curves!=nullptr)for each(auto curve in entry->Curves->Curves->Values)size+=curve->Keys->Count*80;if(entry->NamedCurves!=nullptr)for each(auto curve in entry->NamedCurves->Values)if(curve!=nullptr)size+=curve->Keys->Count*80;}
-        while(undo_->Count>1&&(undo_->Count>100||size>64000000)){auto entry=undo_[0];if(entry->Snapshot!=nullptr)size-=entry->Snapshot->Length*2;if(entry->Curves!=nullptr)for each(auto curve in entry->Curves->Curves->Values)size-=curve->Keys->Count*80;if(entry->NamedCurves!=nullptr)for each(auto curve in entry->NamedCurves->Values)if(curve!=nullptr)size-=curve->Keys->Count*80;undo_->RemoveAt(0);}
+        long long size=0;for each(auto entry in undo_){if(entry->Performance!=nullptr)for each(auto curve in entry->Performance->Curves)size+=curve->Keys->Count*80;if(entry->Snapshot!=nullptr)size+=entry->Snapshot->Length*2;if(entry->Curves!=nullptr)for each(auto curve in entry->Curves->Curves->Values)size+=curve->Keys->Count*80;if(entry->NamedCurves!=nullptr)for each(auto curve in entry->NamedCurves->Values)if(curve!=nullptr)size+=curve->Keys->Count*80;}
+        while(undo_->Count>1&&(undo_->Count>100||size>64000000)){auto entry=undo_[0];if(entry->Performance!=nullptr)for each(auto curve in entry->Performance->Curves)size-=curve->Keys->Count*80;if(entry->Snapshot!=nullptr)size-=entry->Snapshot->Length*2;if(entry->Curves!=nullptr)for each(auto curve in entry->Curves->Curves->Values)size-=curve->Keys->Count*80;if(entry->NamedCurves!=nullptr)for each(auto curve in entry->NamedCurves->Values)if(curve!=nullptr)size-=curve->Keys->Count*80;undo_->RemoveAt(0);}
     }
     Dictionary<String^,FacialCurve^>^ DocumentSession::CaptureNamedCurves(array<String^>^ names){auto result=gcnew Dictionary<String^,FacialCurve^>();for each(String^ name in names){FacialCurve^ found=nullptr;if(Animation!=nullptr)for each(auto curve in Animation->Curves)if(curve->Channel==name)found=curve;result[name]=found==nullptr?nullptr:FacialAnimationGenerator::Copy(found);}return result;}
     void DocumentSession::ApplyNamedCurves(Dictionary<String^,FacialCurve^>^ curves){for each(auto pair in curves){int index=-1;for(int i=0;i<Animation->Curves->Count;++i)if(Animation->Curves[i]->Channel==pair.Key)index=i;if(pair.Value==nullptr){if(index>=0)Animation->Curves->RemoveAt(index);}else if(index>=0)Animation->Curves[index]=FacialAnimationGenerator::Copy(pair.Value);else Animation->Curves->Add(FacialAnimationGenerator::Copy(pair.Value));}NotifyCurves();}
@@ -192,6 +192,110 @@ namespace OdysseyLipSync { namespace Application {
     }
     void DocumentSession::AdoptTaggedText() { SetScreenplay(ScreenplayParser::ToTaggedText(project_->Lines)); }
     void DocumentSession::AddLine() { Remember(Snapshot()); project_->Lines->Add(gcnew DialogueLine()); SelectedIndex = project_->Lines->Count - 1; Notify(); }
+    ManualKeyReset^ DocumentSession::CaptureManualKeyReset(String^ workspace)
+    {
+        if(Animation==nullptr)throw gcnew InvalidOperationException("Select a recording with animation first.");
+        auto work=gcnew ManualKeyReset();
+        work->Recording=path_;work->Workspace=workspace;work->Character=SelectedLine->Character;
+        work->Source=Animation;work->Revision=revision_;work->Settings=CaptureGenerationSettings();
+        work->Sample=CopyPreview(Animation,project_->Rig);
+        auto detached=work->Sample->Animation;
+        detached->Format=Animation->Format;detached->DialogueId=Animation->DialogueId;
+        detached->ArticulationVersion=Animation->ArticulationVersion;
+        detached->AnticipationSeconds=Animation->AnticipationSeconds;
+        detached->GenerationSettings=Animation->GenerationSettings->Copy();
+        detached->GenerationInterpolation=Animation->GenerationInterpolation;
+        auto phones=SelectedLine->Phonemes;
+        if(phones!=nullptr&&phones->Items->Count>0)
+            work->Phones=PerformanceResourceSerializer::ReadPhonemes(PerformanceResourceSerializer::WritePhonemes(phones));
+        return work;
+    }
+
+    void ManualKeyReset::Rebuild(System::Threading::CancellationToken token)
+    {
+        using namespace Odyssey::Classes::Systems::Dialogue::Expressions;
+        using namespace Odyssey::Classes::Systems::Dialogue::Alignment;
+        using namespace Odyssey::Classes::Systems::Dialogue::Characters;
+        token.ThrowIfCancellationRequested();
+        if(Sample==nullptr)throw gcnew InvalidOperationException("This reset was already applied.");
+        auto animation=Sample->Animation;
+        DialogueProject^ script=nullptr;
+        DialogueAudioMatchReport^ matches=nullptr;
+        if(!String::IsNullOrEmpty(Workspace)){
+            auto model=ProductionWorkflow::Open(Workspace);
+            for each(auto clip in model->Manifest->Clips){
+                if(!String::Equals(Recording,model->ClipPath(clip,"recording.json"),StringComparison::OrdinalIgnoreCase))continue;
+                if(!model->AnimationCurrent(clip)||model->Manifest->Character!=Character)
+                    throw gcnew InvalidOperationException("Rebuild the selected recording for the current character before clearing manual keys.");
+                script=DialogueProjectSerializer::Load(model->ScriptPath);
+                matches=DialogueAudioMatchReport::FromJson(PerformanceResourceSerializer::ReadFile(model->ClipPath(clip,"matches.json")));
+                if(matches->SelectedCharacter!=Character)throw gcnew InvalidOperationException("The recording and screenplay characters differ.");
+                break;
+            }
+        }
+
+        // A control can own both signed endpoints, enables and an axis marker.
+        // Preserve the whole group if locked or lacking a source to restore it.
+        auto keep=gcnew HashSet<String^>(LipSyncDirectionAuthoring::TimingChannels);
+        keep->Add(LipSyncDirectionAuthoring::DisabledChannel);
+        auto locked=gcnew HashSet<String^>();auto existing=gcnew HashSet<String^>();
+        for each(auto curve in animation->Curves){
+            existing->Add(curve->Channel);
+            if(curve->Locked)locked->Add(curve->Channel);
+        }
+        for each(auto control in FacialLayerAuthoring::Controls){
+            auto names=FacialLayerAuthoring::ControlChannels(control);
+            String^ marker="ODYSSEY_direction_"+control->Positive->Id;
+            if(locked->Overlaps(names)||locked->Contains(marker)||(script==nullptr&&existing->Contains(marker))){
+                keep->UnionWith(names);keep->Add(marker);
+            }
+        }
+        bool rebake=false;
+        for(int i=animation->Curves->Count-1;i>=0;--i){
+            auto curve=animation->Curves[i];String^ name=curve->Channel;
+            rebake|=curve->RigBaked;
+            if(curve->Locked||keep->Contains(name))continue;
+            bool control=name->StartsWith("ODYSSEY_layer_")||name->StartsWith("ODYSSEY_axis_")||name->StartsWith("ODYSSEY_influence_");
+            if(curve->Manual||curve->RigBaked||control)animation->Curves->RemoveAt(i);
+        }
+        if(Phones!=nullptr){
+            auto generated=FacialAnimationGenerator::Generate(Phones,Settings->FramesPerSecond,1.0,animation,
+                Settings->AnticipationSeconds,Settings->Interpolation,Settings->Settings);
+            generated->Duration=Math::Max(generated->Duration,animation->Duration);
+            generated->DirectionCues=animation->DirectionCues;generated->DialogueId=animation->DialogueId;
+            animation=generated;
+        }
+        token.ThrowIfCancellationRequested();
+        if(script!=nullptr){
+            int oldCues=animation->DirectionCues->Count;
+            LipSyncDirectionAuthoring::Apply(animation,script->Lines,matches,token);
+            if(animation->DirectionCues->Count<oldCues)
+                throw gcnew InvalidOperationException("The screenplay did not restore the recorded directions. No keys were cleared.");
+        }
+        if(rebake&&animation->Curves->Count>0){
+            auto baked=MetaHumanFaceMap::BakePreview(animation,Sample->Rig,token);
+            auto retained=gcnew HashSet<String^>();
+            for each(auto curve in animation->Curves)retained->Add(curve->Channel);
+            for each(auto curve in baked->Curves)if(retained->Add(curve->Channel))animation->Curves->Add(curve);
+        }
+        token.ThrowIfCancellationRequested();animation->Validate();Result=animation;
+    }
+    void DocumentSession::InstallPerformance(FacialAnimation^ value)
+    {
+        SelectedLine->Animation=value;
+        speechPreview_=nullptr;upperFacePreview_=nullptr;layerPreview_=nullptr;
+        previewCache_=nullptr;editBaseline_=nullptr;
+        Changed(this,EventArgs::Empty);NotifyPosition();
+    }
+    void DocumentSession::CommitManualKeyReset(ManualKeyReset^ reset)
+    {
+        if(reset==nullptr||reset->Result==nullptr||reset->Source!=Animation||reset->Revision!=revision_||reset->Recording!=path_)
+            throw gcnew InvalidOperationException("The animation changed. No keys were cleared.");
+        auto entry=gcnew SessionHistory();entry->NamedLineId=SelectedLine->Id;
+        entry->Performance=Animation;entry->Revision=revision_;undo_->Add(entry);redo_->Clear();
+        auto result=reset->Result;reset->Result=nullptr;reset->Sample=nullptr;reset->Source=nullptr;
+        revision_=++nextRevision_;TrimHistory();InstallPerformance(result);
+    }
     void DocumentSession::EnsureManualAnimation()
     {
         if(Animation!=nullptr)return;
@@ -235,7 +339,16 @@ namespace OdysseyLipSync { namespace Application {
     void DocumentSession::MoveHistory(List<SessionHistory^>^ from,List<SessionHistory^>^ to)
     {
         if(from->Count==0)return;auto entry=from[from->Count-1];auto reverse=gcnew SessionHistory();reverse->Revision=revision_;
-        if(entry->NamedCurves!=nullptr){int index=-1;for(int i=0;i<project_->Lines->Count;++i)if(project_->Lines[i]->Id==entry->NamedLineId)index=i;if(index<0)throw gcnew InvalidOperationException("Edited dialogue no longer exists.");if(SelectedIndex!=index)SelectLine(index);auto names=gcnew array<String^>(entry->NamedCurves->Count);entry->NamedCurves->Keys->CopyTo(names,0);reverse->NamedLineId=entry->NamedLineId;reverse->NamedCurves=CaptureNamedCurves(names);from->RemoveAt(from->Count-1);to->Add(reverse);revision_=entry->Revision;ApplyNamedCurves(entry->NamedCurves);}
+        if(entry->Performance!=nullptr){
+            int index=-1;
+            for(int i=0;i<project_->Lines->Count;++i)if(project_->Lines[i]->Id==entry->NamedLineId)index=i;
+            if(index<0)throw gcnew InvalidOperationException("The recording no longer exists.");
+            if(SelectedIndex!=index)SelectLine(index);
+            reverse->Performance=Animation;reverse->NamedLineId=entry->NamedLineId;
+            from->RemoveAt(from->Count-1);to->Add(reverse);revision_=entry->Revision;
+            InstallPerformance(entry->Performance);
+        }
+        else if(entry->NamedCurves!=nullptr){int index=-1;for(int i=0;i<project_->Lines->Count;++i)if(project_->Lines[i]->Id==entry->NamedLineId)index=i;if(index<0)throw gcnew InvalidOperationException("Edited dialogue no longer exists.");if(SelectedIndex!=index)SelectLine(index);auto names=gcnew array<String^>(entry->NamedCurves->Count);entry->NamedCurves->Keys->CopyTo(names,0);reverse->NamedLineId=entry->NamedLineId;reverse->NamedCurves=CaptureNamedCurves(names);from->RemoveAt(from->Count-1);to->Add(reverse);revision_=entry->Revision;ApplyNamedCurves(entry->NamedCurves);}
         else if(entry->Generation!=nullptr){reverse->Generation=CaptureGenerationSettings();from->RemoveAt(from->Count-1);to->Add(reverse);revision_=entry->Revision;ApplyGenerationSettings(entry->Generation);}
         else if(entry->Markers!=nullptr){
             DialogueLine^ line=nullptr;for each(auto candidate in project_->Lines)if(candidate->Id==entry->MarkerLineId){line=candidate;break;}if(line==nullptr)throw gcnew InvalidOperationException("Marker dialogue no longer exists.");
@@ -275,20 +388,49 @@ namespace OdysseyLipSync { namespace Application {
         Remember(Snapshot()); if (SelectedLine->AudioPath->Length != 0 && !SelectedLine->Takes->Contains(SelectedLine->AudioPath)) SelectedLine->Takes->Add(SelectedLine->AudioPath);
         SelectedLine->AudioPath = relative; SelectedLine->Status = DialogueStatus::Recorded; Notify();
     }
+    void DocumentSession::ResetVisualClock()
+    {
+        clock_->Restart();
+        lastDevice_=player_->Position;
+        lastVisualTick_=0;
+        trackingDevice_=false;
+    }
+    double DocumentSession::VisualPosition(double device,double elapsed)
+    {
+        // Wait for actual audio motion after open/seek/resume. Between the
+        // transport's discrete MCI observations advance on the monotonic clock.
+        double dt=Math::Max(0.0,elapsed-lastVisualTick_);
+        lastVisualTick_=elapsed;
+        if(!trackingDevice_){
+            if(device<=lastDevice_)return position_;
+            trackingDevice_=true;
+            lastDevice_=device;
+            return Math::Max(position_,device);
+        }
+        double predicted=position_+dt*playbackRate_;
+        if(device!=lastDevice_){
+            lastDevice_=device;
+            double error=device-predicted;
+            // Small phase corrections avoid jumping on quantized observations.
+            predicted+=Math::Abs(error)>.080*playbackRate_?error:error*.08;
+        }
+        // Bound lead on a stalled device. Never interpolate past the audio end.
+        return Math::Max(position_,Math::Min(predicted,Math::Min(audio_->Duration,device+.050*playbackRate_)));
+    }
     void DocumentSession::Seek(double seconds)
     {
         if (Double::IsNaN(seconds) || Double::IsInfinity(seconds)) throw gcnew ArgumentOutOfRangeException("seconds");
-        position_ = Math::Max(0.0, Math::Min(Duration, seconds)); startPosition_ = position_; clock_->Restart();
-        audioTail_=audio_!=nullptr&&position_>=audio_->Duration;player_->Seek(position_);
+        position_ = Math::Max(0.0, Math::Min(Duration, seconds)); startPosition_ = position_;
+        audioTail_=audio_!=nullptr&&position_>=audio_->Duration;player_->Seek(position_);ResetVisualClock();
         NotifyPosition();
     }
-    void DocumentSession::PlaybackRate::set(double value){if(Double::IsNaN(value)||value<.25||value>2)throw gcnew ArgumentOutOfRangeException("value");player_->SetRate(value);startPosition_=position_;clock_->Restart();playbackRate_=value;NotifyPosition();}
+    void DocumentSession::PlaybackRate::set(double value){if(Double::IsNaN(value)||value<.25||value>2)throw gcnew ArgumentOutOfRangeException("value");player_->SetRate(value);startPosition_=position_;playbackRate_=value;ResetVisualClock();NotifyPosition();}
     void DocumentSession::SeekDialogue(bool next){if(matches_==nullptr||matches_->Matches->Count==0){Seek(next?Duration:0);return;}double target=next?Duration:0;for each(auto match in matches_->Matches){if(next&&match->Start>position_+.001)target=Math::Min(target,match->Start);if(!next&&match->Start<position_-.001)target=Math::Max(target,match->Start);}Seek(target);}
     void DocumentSession::Play()
     {
         if(playing_)return;
         if(RangePlayback&&(position_<RangeStart||position_>=RangeEnd))Seek(RangeStart);else if(position_ >= Duration)Seek(0);
-        player_->SetPlaying(true);startPosition_=position_;clock_->Restart();playing_=true;paused_=false;
+        player_->SetPlaying(true);startPosition_=position_;ResetVisualClock();playing_=true;paused_=false;
         NotifyPosition();
     }
     void DocumentSession::Pause()
@@ -304,7 +446,7 @@ namespace OdysseyLipSync { namespace Application {
         String^ error=player_->TakeError();if(error!=nullptr){Pause();throw gcnew InvalidOperationException(error);}
         if(!playing_)return;
         if(audio_!=nullptr&&!audioTail_&&player_->Ended){audioTail_=true;startPosition_=Math::Max(position_,audio_->Duration);clock_->Restart();}
-        position_=audio_==nullptr||audioTail_?startPosition_+clock_->Elapsed.TotalSeconds*playbackRate_:player_->Position;
+        position_=audio_==nullptr||audioTail_?startPosition_+clock_->Elapsed.TotalSeconds*playbackRate_:VisualPosition(player_->Position,clock_->Elapsed.TotalSeconds);
         if(RangePlayback&&position_>=RangeEnd){if(LoopPlayback){Seek(RangeStart);player_->SetPlaying(true);}else{Pause();Seek(RangeEnd);}return;}
         if(LoopPlayback&&LoopSelection&&LoopEnd>LoopStart&&position_>=LoopEnd){Seek(LoopStart);player_->SetPlaying(true);return;}
         if(position_>=Duration){if(LoopPlayback){Seek(LoopSelection&&LoopEnd>LoopStart?LoopStart:0);player_->SetPlaying(true);}else Stop();return;}

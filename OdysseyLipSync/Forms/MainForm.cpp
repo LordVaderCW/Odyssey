@@ -95,7 +95,8 @@ namespace OdysseyLipSync { namespace Forms {
         // Load runs after initial DPI/layout setup and before native visibility.
         // Shown is too late: restoring there exposes the default workspace first.
         if(!verificationMode_)production_->RestoreLayout();
-        RefreshStatus();timer_->Start();
+        scheduler_=gcnew PlaybackScheduler(gcnew EventHandler(this,&MainForm::Tick));
+        RefreshStatus();UpdateTimerInterval();
     }
     void MainForm::OnResizeBegin(EventArgs^ e)
     { Form::OnResizeBegin(e); }
@@ -346,7 +347,7 @@ namespace OdysseyLipSync { namespace Forms {
         if(disposing_)return;
         disposing_=true;
         auto ownedIcon=Icon;Icon=nullptr;delete ownedIcon;
-        disposing_=true;delete timer_;if(speechCancellation_!=nullptr)speechCancellation_->Cancel();if(worker_->IsBusy)worker_->CancelAsync();else{delete worker_;delete speechCancellation_;}loadingProject_=nullptr;generationSnapshot_=nullptr;lastMatch_=nullptr;lastMatchAudio_=nullptr;delete unrealPreview_;
+        delete scheduler_;scheduler_=nullptr;delete timer_;if(speechCancellation_!=nullptr)speechCancellation_->Cancel();if(worker_->IsBusy)worker_->CancelAsync();else{delete worker_;delete speechCancellation_;}loadingProject_=nullptr;generationSnapshot_=nullptr;lastMatch_=nullptr;lastMatchAudio_=nullptr;delete unrealPreview_;
         // Dispose views while their shared session is still alive.
         for each (Form^ owned in OwnedForms) delete owned;
         while (Controls->Count > 0) delete Controls[0];
@@ -392,6 +393,7 @@ namespace OdysseyLipSync { namespace Forms {
         Item(animation, "Estimate selected dialogue animation", "generate", Keys::Control | Keys::G, true);
         Item(animation, "Estimate all dialogue animations", "generateAll", Keys::None, true);
         Item(animation, "Generate from imported phonemes", "generateAligned", Keys::None, true);
+        Item(animation, "Clear manual keyframes…", "clearManualKeys", Keys::None, true);
         Item(animation, "Export animation…", "exportAnimation", Keys::None, true);
         Item(animation, "Blend dialogue expression", "expression", Keys::None, true);
         Item(animation, "MetaHuman eyes and eyebrows…", "upperFace", Keys::Control | Keys::Shift | Keys::E, true);
@@ -451,7 +453,7 @@ namespace OdysseyLipSync { namespace Forms {
     }
     void MainForm::RunCommand(String^ command){try{Execute(command);}catch(Exception^ error){Report(error);}}
     bool MainForm::CommandChecked(String^ command){if(production_!=nullptr){if(command->StartsWith("panel:"))return production_->PanelVisible(command->Substring(6));if(command->StartsWith("workspace:"))return production_->WorkspaceLayout==command->Substring(10);if(command=="production")return production_->Visible;if(command=="explorers")return production_->Visible&&production_->PanelVisible("project");if(command=="properties")return production_->Visible&&production_->PanelVisible("inspector");}return false;}
-    bool MainForm::CanCommand(String^ command){if(command=="advanced")return false;if(command=="recognize")return false;if(command=="cancel"||command=="diagnostics"||command=="help"||command->StartsWith("panel:")||command->StartsWith("workspace:"))return true;if(worker_!=nullptr&&worker_->IsBusy)return false;if(production_!=nullptr&&production_->IsBusy)return false;if(command->StartsWith("workflow:"))return production_!=nullptr&&production_->CanCommand(command->Substring(9));if(command=="undo")return session_->CanUndo;if(command=="redo")return session_->CanRedo;if(command=="play"||command=="pause"||command=="stop")return session_->Audio!=nullptr||session_->Animation!=nullptr;if(command=="editAnimation"||command=="editPhonemes")return true;if(command=="exportAnimation"||command=="unrealExport"||command=="testRig")return session_->Animation!=nullptr;if(command=="exportPhonemes"||command=="editPhonemes"||command=="generateAligned")return session_->SelectedLine!=nullptr&&session_->SelectedLine->Phonemes!=nullptr;if(command=="deleteLine"||command=="expression"||command=="associateAudio"||command=="loadRecording")return session_->SelectedLine!=nullptr;if(command=="analyse")return session_->Audio!=nullptr;if(command=="exportRig")return session_->Project->Rig!=nullptr;return true;}
+    bool MainForm::CanCommand(String^ command){if(command=="advanced")return false;if(command=="recognize")return false;if(command=="cancel"||command=="diagnostics"||command=="help"||command->StartsWith("panel:")||command->StartsWith("workspace:"))return true;if(worker_!=nullptr&&worker_->IsBusy)return false;if(production_!=nullptr&&production_->IsBusy)return false;if(command->StartsWith("workflow:"))return production_!=nullptr&&production_->CanCommand(command->Substring(9));if(command=="clearManualKeys")return session_->Animation!=nullptr&&!production_->HasBackgroundWork;if(command=="undo")return session_->CanUndo;if(command=="redo")return session_->CanRedo;if(command=="play"||command=="pause"||command=="stop")return session_->Audio!=nullptr||session_->Animation!=nullptr;if(command=="editAnimation"||command=="editPhonemes")return true;if(command=="exportAnimation"||command=="unrealExport"||command=="testRig")return session_->Animation!=nullptr;if(command=="exportPhonemes"||command=="editPhonemes"||command=="generateAligned")return session_->SelectedLine!=nullptr&&session_->SelectedLine->Phonemes!=nullptr;if(command=="deleteLine"||command=="expression"||command=="associateAudio"||command=="loadRecording")return session_->SelectedLine!=nullptr;if(command=="analyse")return session_->Audio!=nullptr;if(command=="exportRig")return session_->Project->Rig!=nullptr;return true;}
     void MainForm::Command(Object^ sender, EventArgs^)
     {
         try { Execute(safe_cast<String^>(safe_cast<ToolStripItem^>(sender)->Tag)); }
@@ -482,6 +484,22 @@ namespace OdysseyLipSync { namespace Forms {
         if(command=="plugins"){auto form=gcnew Form();form->Text="Installed SDK and processing providers";form->Size=Drawing::Size(700,400);auto output=gcnew OdysseyOutputView();output->Write("Info",session_->Project->GetType()->Assembly->FullName);for each(String^ name in gcnew array<String^>{"recognize_words.py","align_phonemes.py"}){String^ path=Path::Combine(AppDomain::CurrentDomain->BaseDirectory,"Providers",name);output->Write(File::Exists(path)?"Info":"Warning",name+(File::Exists(path)?" installed":" not installed"));}output->Write("Info","Recognition and alignment runtime setup is reported in Tools > Application diagnostics. This build uses its SDK and external providers; it does not load arbitrary binary plugins.");form->Controls->Add(output);form->Show(this);return;}
         if(production_!=nullptr && production_->IsBusy) { if(command=="cancel") { production_->Cancel(); return; } if(command!="diagnostics") throw gcnew InvalidOperationException("Wait for workspace processing or cancel it before changing the editor."); }
         if (worker_->IsBusy && command != "cancel" && command != "diagnostics") throw gcnew InvalidOperationException("Wait for audio loading or cancel it before starting another command.");
+        if(command=="clearManualKeys"){
+            if(!CanCommand(command))return;
+            auto source=session_->Animation;
+            session_->Pause();
+            String^ message="Clear all unlocked manual keys and influences for this recording?\r\n\r\n"
+                "Speech will be rebuilt from available phonemes. Screenplay directions and locked controls are kept. "
+                "You can undo this with Ctrl+Alt+Z.";
+            if(MessageBox::Show(this,message,"Clear manual keyframes",MessageBoxButtons::YesNo,
+                MessageBoxIcon::Question,MessageBoxDefaultButton::Button2)!=System::Windows::Forms::DialogResult::Yes)return;
+            production_->SavePendingEdits();
+            if(source!=session_->Animation||!CanCommand(command))throw gcnew InvalidOperationException("Recording changed or busy. Try again.");
+            auto work=session_->CaptureManualKeyReset(productionActive_?production_->WorkspacePath:nullptr);
+            job_=command;delete speechCancellation_;speechCancellation_=gcnew System::Threading::CancellationTokenSource();
+            progress_->Style=ProgressBarStyle::Marquee;statusText_->Text="Rebuilding speech and directions…";
+            OdysseyUiDispatcher::StartWorker(worker_,work);commands_->Refresh();return;
+        }
         if(command=="preview60" || command=="preview30") { session_->PreviewFramesPerSecond=command=="preview30"?30:60; Log("Preview update target: "+session_->PreviewFramesPerSecond+" FPS"); return; }
         if (command == "production") { if(ConfirmSave()) ShowProduction(); return; }
         if (command == "new") { String^ previous=production_->WorkspacePath; production_->NewWorkspace(); if(production_->WorkspacePath!=previous){ShowProduction();RememberProject(production_->WorkspacePath);} }
@@ -729,7 +747,7 @@ namespace OdysseyLipSync { namespace Forms {
         }
         finally { refreshing_ = false; }
     }
-    void MainForm::RefreshPosition(Object^, EventArgs^) { UpdateTimerInterval();RefreshStatus(); }
+    void MainForm::RefreshPosition(Object^, EventArgs^) { UpdateTimerInterval();if(!session_->IsPlaying)RefreshStatus(); }
     void MainForm::UpdateTimerInterval()
     {
         if(disposing_||timer_==nullptr)return;
@@ -737,7 +755,9 @@ namespace OdysseyLipSync { namespace Forms {
         // An idle editor only needs occasional command/progress maintenance.
         bool realtime=session_->IsPlaying||(unrealPreview_->Active&&!unrealPreview_->PreviewFailed);
         int interval=realtime?(session_->PreviewFramesPerSecond==30?33:16):100;
+        bool paced=scheduler_!=nullptr&&scheduler_->SetRate(realtime?(interval==33?30:60):0);
         if(timer_->Interval!=interval)timer_->Interval=interval;
+        if(scheduler_!=nullptr)timer_->Enabled=!paced||!realtime;
     }
     void MainForm::RefreshStatus()
     {
@@ -784,6 +804,12 @@ namespace OdysseyLipSync { namespace Forms {
         {
             session_->Tick();
             unrealPreview_->Update();
+            auto returned=unrealPreview_->Feedback;
+            if(returned!=nullptr&&returned->HasSubtitleState)session_->AcceptSubtitleState(returned->ShowSubtitles,returned->SubtitleRevision);
+            production_->UpdateFeedback(returned);
+            long long now=System::Diagnostics::Stopwatch::GetTimestamp();
+            if(session_->IsPlaying && now<maintenanceAt_)return;
+            maintenanceAt_=now+System::Diagnostics::Stopwatch::Frequency/10;
             commands_->Refresh();
             if(!progress_->Visible)progress_->Visible=true;
             if(!worker_->IsBusy)
@@ -793,8 +819,8 @@ namespace OdysseyLipSync { namespace Forms {
                 if(progress_->Style!=style)progress_->Style=style;
                 if(!processing&&progress_->Value!=0)progress_->Value=0;
             }
-            auto returned=unrealPreview_->Feedback;if(returned!=nullptr){if(returned->HasSubtitleState)session_->AcceptSubtitleState(returned->ShowSubtitles,returned->SubtitleRevision);if(!String::IsNullOrEmpty(returned->PluginVersion))pluginVersion_=returned->PluginVersion;}
-            production_->UpdateFeedback(returned);production_->RefreshTransport(worker_->IsBusy,job_);
+            if(returned!=nullptr&&!String::IsNullOrEmpty(returned->PluginVersion))pluginVersion_=returned->PluginVersion;
+            production_->RefreshTransport(worker_->IsBusy,job_);
             if(unrealPreview_->Active && !worker_->IsBusy && !production_->HasBackgroundWork && lastPreviewStatus_!=unrealPreview_->PreviewStatus)
             {
                 lastPreviewStatus_=unrealPreview_->PreviewStatus;
@@ -848,6 +874,12 @@ namespace OdysseyLipSync { namespace Forms {
     void MainForm::LoadAudio(Object^, DoWorkEventArgs^ e)
     {
         if (worker_->CancellationPending) { e->Cancel = true; return; }
+        if(job_=="clearManualKeys"){
+            auto work=safe_cast<Application::ManualKeyReset^>(e->Argument);
+            try{work->Rebuild(speechCancellation_->Token);e->Result=work;}
+            catch(OperationCanceledException^){e->Cancel=true;}
+            return;
+        }
         if(job_=="project"){try{e->Result=Application::ProjectLoader::Load(safe_cast<String^>(e->Argument),speechCancellation_->Token);}catch(OperationCanceledException^){e->Cancel=true;}return;}
         if(job_=="analyse"){auto clip=safe_cast<PcmAudio^>(e->Argument);e->Result=String::Format("Duration {0:F3} s; {1} Hz; {2} channels; peak {3:F4}; RMS {4:F4}.",clip->Duration,clip->SampleRate,clip->Channels,clip->Peak(0,clip->FrameCount),clip->Rms(0,clip->FrameCount));return;}
         if(job_=="unrealExport"||job_=="exportAnimation"||job_=="exportPhonemes"){auto args=safe_cast<array<Object^>^>(e->Argument);String^ path=safe_cast<String^>(args[0]);auto token=speechCancellation_->Token;String^ text;if(job_=="unrealExport"){auto baked=Odyssey::Classes::Systems::Dialogue::Characters::MetaHumanFaceMap::BakePreview(safe_cast<FacialAnimation^>(args[1]),safe_cast<Odyssey::Classes::Systems::Dialogue::Characters::FacialRigProfile^>(args[2]),token);text=Odyssey::Classes::Systems::Dialogue::Export::UnrealCurveTableExporter::Write(baked,token);auto wave=safe_cast<PcmAudio^>(args[3])->ToWave();token.ThrowIfCancellationRequested();String^ wavePath=Path::ChangeExtension(path,".wav"),^temporary=wavePath+"."+Guid::NewGuid().ToString("N")+".tmp";try{File::WriteAllBytes(temporary,wave);DialogueProjectSerializer::WriteAtomic(path,text);if(File::Exists(wavePath))File::Replace(temporary,wavePath,nullptr);else File::Move(temporary,wavePath);}finally{if(File::Exists(temporary))File::Delete(temporary);}}else{text=job_=="exportAnimation"?PerformanceResourceSerializer::WriteAnimation(safe_cast<FacialAnimation^>(args[1])):PerformanceResourceSerializer::WritePhonemes(safe_cast<Odyssey::Classes::Systems::Dialogue::Phonetics::PhonemeResource^>(args[1]));token.ThrowIfCancellationRequested();DialogueProjectSerializer::WriteAtomic(path,text);}e->Result="Exported "+path+(job_=="unrealExport"?" and PCM WAV. Import the CSV on the selected Unreal face mesh.":"");return;}
@@ -936,6 +968,12 @@ namespace OdysseyLipSync { namespace Forms {
         try
         {
             if (e->Cancelled) { Log("Processing cancelled; result discarded."); return; } if (e->Error != nullptr) throw e->Error;
+            if(job_=="clearManualKeys"){
+                if(speechCancellation_->IsCancellationRequested){Log("Clear cancelled.");return;}
+                session_->CommitManualKeyReset(safe_cast<Application::ManualKeyReset^>(e->Result));
+                production_->SetPreviewStatus("Manual keys cleared. Ctrl+Alt+Z restores the previous animation.");
+                commands_->Refresh();return;
+            }
             if(job_=="analyse"||job_=="unrealExport"||job_=="exportAnimation"||job_=="exportPhonemes"){Log(safe_cast<String^>(e->Result));return;}
             if (session_->Snapshot() != generationSnapshot_) throw gcnew InvalidOperationException("Project changed during processing. Result discarded to preserve edits.");
             if (job_ == "match")

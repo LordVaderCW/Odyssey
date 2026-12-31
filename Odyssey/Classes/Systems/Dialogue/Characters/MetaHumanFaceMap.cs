@@ -56,15 +56,20 @@ namespace Odyssey.Classes.Systems.Dialogue.Characters
         {
             var profile = CreateProfile(); profile.Name = "MetaHuman UE 5.6.1 — speech and upper-face preview";
             profile.Bindings.Add(new FacialRigBinding { Source = "jawOpen", Target = "CTRL_expressions_jawOpen" });
-            profile.Bindings.Add(new FacialRigBinding { Source = "tongueUp", Target = "CTRL_expressions_tongueUp" });
+            profile.Bindings.Add(new FacialRigBinding { Source = "upperTeethDown", Target = "CTRL_expressions_teethDownU" });
+            foreach (string channel in new[]{"tongueUp","tongueTipUp","tongueDown","tongueOut","tongueNarrow","tongueThin"})
+                profile.Bindings.Add(new FacialRigBinding { Source = channel, Target = "CTRL_expressions_" + channel });
             foreach (string side in new[] { "L", "R" })
             {
                 profile.Bindings.Add(new FacialRigBinding { Source = "upperLipDown", Target = "CTRL_expressions_mouthUpperLipTowardsTeeth" + side });
+                profile.Bindings.Add(new FacialRigBinding { Source = "lowerLipUp", Target = "CTRL_expressions_mouthLowerLipTowardsTeeth" + side });
+                profile.Bindings.Add(new FacialRigBinding { Source = "cornerNarrow", Target = "CTRL_expressions_mouthCornerNarrow" + side });
                 string[] sources = { "upperLipRaise", "lowerLipDepress", "upperLipRollIn", "lowerLipRollIn", "lipPress", "mouthCornerPull", "mouthCornerDepress" };
                 string[] targets = { "mouthUpperLipRaise", "mouthLowerLipDepress", "mouthUpperLipRollIn", "mouthLowerLipRollIn", "mouthLipsPress", "mouthCornerPull", "mouthCornerDepress" };
                 for (int i=0;i<sources.Length;++i) profile.Bindings.Add(new FacialRigBinding { Source=sources[i], Target="CTRL_expressions_"+targets[i]+side });
                 profile.Bindings.Add(new FacialRigBinding { Source = "lipStretch", Target = "CTRL_expressions_mouthStretch" + side });
                 profile.Bindings.Add(new FacialRigBinding { Source = "lowerLipBite", Target = "CTRL_expressions_mouthLowerLipBite" + side });
+                profile.Bindings.Add(new FacialRigBinding { Source = "lowerLipRollOut", Target = "CTRL_expressions_mouthLowerLipRollOut" + side });
                 foreach (string region in new[] { "D", "U" })
                 {
                     profile.Bindings.Add(new FacialRigBinding { Source = "lipPurse", Target = "CTRL_expressions_mouthLipsPurse" + region + side });

@@ -24,14 +24,20 @@ namespace OdysseyLipSync { namespace Rendering {
             float roll=Value(c,(upper?"mouthUpperLipRollIn":"mouthLowerLipRollIn")+suffix),press=Value(c,"mouthLipsPress"+suffix);
             float pull=Value(c,"mouthCornerPull"+suffix),down=Value(c,"mouthCornerDepress"+suffix);
             float shape=static_cast<float>(Math::Pow(Math::Max(0.0f,1-u*u),.65));
-            float width=.16f+.04f*stretch-.065f*round-.025f*purse;
+            float width=.16f+.04f*stretch-.065f*round-.025f*purse-.022f*Value(c,"mouthCornerNarrow"+suffix);
             float aperture=(jaw*.17f+raise*.025f+lower*.035f)*(1-close);
             float center=.17f + .018f*down*u*u-.025f*pull*u*u;
             float inner=center+(upper?-.35f:.65f)*aperture*shape;
             // Lower the upper surface towards the teeth, without crossing the lower
             // lip or breaking a closed seam. Closure owns the contacting contour.
-            if(upper) inner+=Math::Min(.04f*Value(c,"mouthUpperLipTowardsTeeth"+suffix),aperture*.8f)*shape;
+            float upperDrop=Math::Min(.04f*Value(c,"mouthUpperLipTowardsTeeth"+suffix),aperture*.8f);
+            if(upper) inner+=upperDrop*shape;
             float thickness=(upper?.026f:.036f)*(1-.8f*roll)*(1-.5f*press)*shape;
+            if(!upper){
+                float lift=.009f*Value(c,"mouthLowerLipBite"+suffix)+.033f*Value(c,"mouthLowerLipTowardsTeeth"+suffix);
+                inner-=Math::Min((aperture-upperDrop)*.55f,lift)*shape;
+                thickness*=1+Value(c,"mouthLowerLipRollOut"+suffix);
+            }
             if(upper) thickness*=.8f+.3f*static_cast<float>(Math::Sin(Math::Abs(u)*Math::PI*2));
             for(int row=0;row<4;++row) points[row*25+i]=PointF(u*(width+row*.003f),inner+(upper?-1:1)*thickness*row/3);
         }
@@ -67,12 +73,19 @@ namespace OdysseyLipSync { namespace Rendering {
                 if(r>0) {Edge(g,line,rings[(r-1)*49+i],rings[r*49+i]);if(i>0)Edge(g,line,rings[(r-1)*49+i-1],rings[r*49+i]);}
             }
             float close=Math::Max(Value(c,"mouthLipsTogetherUL"),Value(c,"mouthLipsTogetherDL"));
-            if(jaw*(1-close)>.12f) // Teeth and tongue are only visible through an open aperture.
+            float teethDown=Value(c,"teethDownU")*.04f;
+            if((jaw>.12f||teethDown>0)&&close<1) // Clip teeth and tongue to the lip aperture.
             {
                 auto state=g->Save(); auto aperture=gcnew Drawing2D::GraphicsPath();
                 try {auto outline=gcnew array<PointF>(50);for(int i=0;i<25;++i){outline[i]=PointF(x+upper[i].X*scale,y+upper[i].Y*scale);outline[25+i]=PointF(x+lower[24-i].X*scale,y+lower[24-i].Y*scale);}aperture->AddPolygon(outline);g->SetClip(aperture,Drawing2D::CombineMode::Intersect);
-                    for(int i=0;i<8;++i)g->DrawRectangle(Pens::WhiteSmoke,x+(-.12f+i*.03f)*scale,y+.15f*scale,.03f*scale,.035f*scale);
-                    float tongue=Value(c,"tongueUp");for(int r=0;r<3;++r)g->DrawCurve(Pens::LightGreen,gcnew array<PointF>{PointF(x-.06f*scale,y+(.23f-tongue*.055f+r*.012f)*scale),PointF(x,y+(.21f-tongue*.055f+r*.012f)*scale),PointF(x+.06f*scale,y+(.23f-tongue*.055f+r*.012f)*scale)});
+                    for(int i=0;i<8;++i)g->DrawRectangle(Pens::WhiteSmoke,x+(-.12f+i*.03f)*scale,y+(.15f+teethDown)*scale,.03f*scale,.035f*scale);
+                    float tongue=Value(c,"tongueUp")-Value(c,"tongueDown");
+                    float width=.06f-.035f*Value(c,"tongueNarrow");
+                    float tip=Value(c,"tongueTipUp")*.045f+Math::Min(.05f,.11f*Value(c,"tongueOut"));
+                    for(int r=0;r<3;++r){
+                        float level=y+(.23f-tongue*.055f+r*.012f*(1-.5f*Value(c,"tongueThin")))*scale;
+                        g->DrawCurve(Pens::LightGreen,gcnew array<PointF>{PointF(x-width*scale,level),PointF(x,level-(.01f+tip)*scale),PointF(x+width*scale,level)});
+                    }
                 } finally {g->Restore(state);delete aperture;}
             }
         } finally {delete pen;delete chin;}

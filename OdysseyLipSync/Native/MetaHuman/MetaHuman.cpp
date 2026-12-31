@@ -43,7 +43,24 @@ struct Vertex {V bind;std::vector<Influence> weights;};
 struct Delta {uint32_t vertex;V offset;};
 struct Shape {uint16_t channel;std::vector<Delta> deltas;};
 struct UV {float u,v;};
-struct Surface {std::string name;bool eye=false;std::vector<UV> eyeUV;V wire;std::vector<Vertex> vertices;std::vector<Shape> shapes;std::vector<unsigned> triangles,edges;std::vector<V> deformed,normals;};
+struct Surface {std::string name;bool eye=false;std::vector<UV> eyeUV;V wire;std::vector<Vertex> vertices;std::vector<Shape> shapes;std::vector<unsigned> triangles,edges;std::vector<V> deformed,normals;unsigned tongueIndices=0;};
+// Some DNA rigs combine teeth and tongue in the same mesh. Group the
+// tongue triangles once at import so both renderers use the same material
+// boundary without changing vertex, morph or skinning indices.
+void separateTongue(Surface& surface,const std::vector<bool>& tongueJoints){
+ if(surface.name.find("teeth")==std::string::npos)return;
+ std::vector<float> tongue(surface.vertices.size());
+ for(size_t i=0;i<surface.vertices.size();++i)
+  for(const auto& w:surface.vertices[i].weights)if(tongueJoints[w.joint])tongue[i]+=w.weight;
+ auto& indices=surface.triangles;
+ size_t end=indices.size();
+ for(size_t i=0;i<end;){
+  if(tongue[indices[i]]+tongue[indices[i+1]]+tongue[indices[i+2]]<.75f){i+=3;continue;}
+  end-=3;
+  for(size_t j=0;j<3;++j)std::swap(indices[i+j],indices[end+j]);
+ }
+ surface.tongueIndices=static_cast<unsigned>(indices.size()-end);
+}
 #include "GpuViewport.h"
 struct Model {
  rl4::ScopedPtr<rl4::BinaryStreamReader> reader;
@@ -69,7 +86,9 @@ struct Model {
   for(uint16_t i=0;i<reader->getRawControlCount();++i){auto n=reader->getRawControlName(i);std::string name(n.data(),n.size());if(name.find("CTRL_expressions_")!=0){auto dot=name.find('.');if(dot!=std::string::npos)name=name.substr(dot+1);name="CTRL_expressions_"+name;}controls.push_back(name);}
   const auto neutral=logic->getNeutralJointValues();size_t count=reader->getJointCount();if(neutral.size()!=count*10)throw std::runtime_error("Unsupported DNA joint output format.");
   bind.resize(count);inverseBind.resize(count);world.resize(count);parents.resize(count);joints.resize(count);int leftEar=-1,rightEar=-1,nose=-1;
+  std::vector<bool> tongueJoints(count);
   for(uint16_t i=0;i<count;++i){auto name=reader->getJointName(i);std::string n(name.data(),name.size());if(n=="head"||(head<0&&n=="FACIAL_C_FacialRoot"))head=i;if(n=="neck_01")neck=i;
+   tongueJoints[i]=n.find("Tongue")!=std::string::npos||n.find("tongue")!=std::string::npos;
    if(n=="FACIAL_L_Ear")leftEar=i;if(n=="FACIAL_R_Ear")rightEar=i;if(n=="FACIAL_C_Nose")nose=i;
    const float* v=neutral.data()+i*10;M local=matrix({v[3],v[4],v[5],v[6]},{v[0],v[1],v[2]},{v[7],v[8],v[9]});uint16_t parent=reader->getJointParentIndex(i);parents[i]=parent;
    if(parent!=i&&parent>=i)throw std::runtime_error("DNA joints must use parent-first ordering.");bind[i]=parent==i?local:compose(bind[parent],local);inverseBind[i]=inverse(bind[i]);}
@@ -82,6 +101,7 @@ struct Model {
    for(uint32_t v=0;v<count;++v){auto pos=reader->getVertexPosition(index,v);surface.vertices[v].bind={pos.x,pos.y,pos.z};if(skin){lo={std::min(lo.x,pos.x),std::min(lo.y,pos.y),std::min(lo.z,pos.z)};hi={std::max(hi.x,pos.x),std::max(hi.y,pos.y),std::max(hi.z,pos.z)};}
     auto weights=reader->getSkinWeightsValues(index,v);auto ids=reader->getSkinWeightsJointIndices(index,v);if(weights.size()!=ids.size())throw std::runtime_error("Invalid DNA skin weights.");for(size_t w=0;w<weights.size();++w){if(ids[w]>=bind.size()||!std::isfinite(weights[w]))throw std::runtime_error("Invalid DNA skin influence.");surface.vertices[v].weights.push_back({ids[w],weights[w]});}}
    for(uint32_t f=0;f<reader->getFaceCount(index);++f){auto polygon=reader->getFaceVertexLayoutIndices(index,f);std::vector<unsigned> face;for(auto layout:polygon){unsigned v=reader->getVertexLayout(index,layout).position;if(v>=count)throw std::runtime_error("DNA face index is out of range.");face.push_back(v);}for(size_t j=1;j+1<face.size();++j){surface.triangles.insert(surface.triangles.end(),{face[0],face[j],face[j+1]});}for(size_t j=0;j<face.size();++j)surface.edges.insert(surface.edges.end(),{face[j],face[(j+1)%face.size()]});}
+   separateTongue(surface,tongueJoints);
    // Each shared edge is drawn once: repeated alpha blending obscures iris detail.
    std::vector<std::pair<unsigned,unsigned>> edges;for(size_t e=0;e+1<surface.edges.size();e+=2)edges.emplace_back(std::min(surface.edges[e],surface.edges[e+1]),std::max(surface.edges[e],surface.edges[e+1]));std::sort(edges.begin(),edges.end());edges.erase(std::unique(edges.begin(),edges.end()),edges.end());surface.edges.clear();for(const auto& edge:edges)surface.edges.insert(surface.edges.end(),{edge.first,edge.second});
    for(uint16_t s=0;s<reader->getBlendShapeTargetCount(index);++s){Shape shape;shape.channel=reader->getBlendShapeChannelIndex(index,s);if(shape.channel>=instance->getBlendShapeOutputs().size())throw std::runtime_error("DNA corrective channel is out of range.");auto ids=reader->getBlendShapeTargetVertexIndices(index,s);for(uint32_t d=0;d<ids.size();++d){if(ids[d]>=count)throw std::runtime_error("Invalid DNA corrective shape index.");auto v=reader->getBlendShapeTargetDelta(index,s,d);shape.deltas.push_back({ids[d],{v.x,v.y,v.z}});}surface.shapes.push_back(std::move(shape));}
@@ -150,7 +170,14 @@ struct Model {
   // The optical tear shell is transparent; an opaque approximation would hide the iris.
   for(const auto& surface:surfaces){if(surface.name.find("eyeshell")!=std::string::npos||(!lashes&&surface.name.find("eyelashes")!=std::string::npos))continue;glVertexPointer(3,GL_FLOAT,sizeof(V),surface.deformed.data());glNormalPointer(GL_FLOAT,sizeof(V),surface.normals.data());bool eye=surface.eye;V material=eye?V{1,1,1}:palette.material(surface);glColor3f(material.x,material.y,material.z);if(eye&&mesh){glEnable(GL_TEXTURE_2D);glBindTexture(GL_TEXTURE_2D,eyeTexture);glEnableClientState(GL_TEXTURE_COORD_ARRAY);glTexCoordPointer(2,GL_FLOAT,sizeof(UV),surface.eyeUV.data());}glEnable(GL_POLYGON_OFFSET_FILL);glPolygonOffset(1,1);
    // A depth-only pass keeps wire-only mode readable instead of showing rear faces through the head.
-   if(!mesh)glColorMask(GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);glDrawElements(GL_TRIANGLES,static_cast<GLsizei>(surface.triangles.size()),GL_UNSIGNED_INT,surface.triangles.data());glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);glDisable(GL_POLYGON_OFFSET_FILL);glDisable(GL_TEXTURE_2D);glDisableClientState(GL_TEXTURE_COORD_ARRAY);}
+   if(!mesh)glColorMask(GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);
+   auto baseCount=static_cast<GLsizei>(surface.triangles.size()-surface.tongueIndices);
+   glDrawElements(GL_TRIANGLES,baseCount,GL_UNSIGNED_INT,surface.triangles.data());
+   if(surface.tongueIndices){
+    auto tongue=palette.colors[ViewportPalette::Tongue];glColor3f(tongue.x,tongue.y,tongue.z);
+    glDrawElements(GL_TRIANGLES,surface.tongueIndices,GL_UNSIGNED_INT,surface.triangles.data()+baseCount);
+   }
+   glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);glDisable(GL_POLYGON_OFFSET_FILL);glDisable(GL_TEXTURE_2D);glDisableClientState(GL_TEXTURE_COORD_ARRAY);}
   glDisable(GL_LIGHTING);glDisableClientState(GL_NORMAL_ARRAY);
   if(topology){glEnable(GL_LINE_SMOOTH);glHint(GL_LINE_SMOOTH_HINT,GL_NICEST);glLineWidth(pixelScale);glDepthMask(GL_FALSE);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);for(const auto& surface:surfaces){if(surface.name.find("eyeshell")!=std::string::npos||(!lashes&&surface.name.find("eyelashes")!=std::string::npos))continue;V wire=palette.wire(surface);glColor4f(wire.x,wire.y,wire.z,mesh?(surface.name.find("eye")!=std::string::npos?.20f:.50f):1.f);glVertexPointer(3,GL_FLOAT,sizeof(V),surface.deformed.data());glDrawElements(GL_LINES,static_cast<GLsizei>(surface.edges.size()),GL_UNSIGNED_INT,surface.edges.data());}glDisable(GL_BLEND);glDisable(GL_LINE_SMOOTH);glDepthMask(GL_TRUE);glLineWidth(1);}
   if(points){V color=palette.colors[ViewportPalette::Point];glColor3f(color.x,color.y,color.z);glPointSize(3*pixelScale);glVertexPointer(3,GL_FLOAT,sizeof(V),joints.data());glDrawArrays(GL_POINTS,0,static_cast<GLsizei>(joints.size()));}
@@ -192,6 +219,19 @@ API int __cdecl odmh_present(void* handle,HWND window,int width,int height,const
 }
 API int __cdecl odmh_verify_gpu(void* handle,float* maxError,char* message,int cap){
  auto m=static_cast<Model*>(handle);try{std::lock_guard<std::mutex> lock(m->mutex);if(!m->gpu)throw std::runtime_error("Present the hardware viewport before verifying GPU geometry.");m->gpu->solve(m->lod,m->revision,m->skin,m->shapeValues,m->joints,m->pivot,m->extent);std::vector<V> gpu;m->gpu->verifyVertices(m->lod,gpu);m->deformCpu();size_t i=0;float largest=0;for(const auto& surface:m->levels[m->lod])for(auto v:surface.deformed){if(i>=gpu.size())throw std::runtime_error("GPU vertex count mismatch.");auto g=gpu[i++];if(!std::isfinite(g.x)||!std::isfinite(g.y)||!std::isfinite(g.z))throw std::runtime_error("Nonfinite GPU geometry.");largest=std::max({largest,std::abs(v.x-g.x),std::abs(v.y-g.y),std::abs(v.z-g.z)});}*maxError=largest;return 1;}catch(const std::exception& e){error(message,cap,e.what());return 0;}
+}
+
+// Diagnostic query only. DXGI reports the most recently displayed present,
+// which can differ from the latest frame submitted by the UI.
+API int __cdecl odmh_display_stats(void* handle,UINT* present,UINT* refresh) {
+    auto m=static_cast<Model*>(handle);
+    if(!m||!present||!refresh)return 0;
+    std::lock_guard<std::mutex> lock(m->mutex);
+    DXGI_FRAME_STATISTICS stats{};
+    if(!m->gpu||FAILED(m->gpu->swap->GetFrameStatistics(&stats)))return 0;
+    *present=stats.PresentCount;
+    *refresh=stats.PresentRefreshCount;
+    return 1;
 }
 
 API int __cdecl odmh_gpu_frame(void* handle,unsigned char* pixels,int length,char* message,int cap){auto m=static_cast<Model*>(handle);try{std::lock_guard<std::mutex> lock(m->mutex);if(!m->gpu||length<m->gpu->width*m->gpu->height*4)throw std::runtime_error("GPU verification surface is unavailable.");auto& g=*m->gpu;GpuViewport::Ptr<ID3D11Texture2D> source;GpuViewport::check(g.swap->GetBuffer(0,IID_PPV_ARGS(&source)),"Frame readback source");D3D11_TEXTURE2D_DESC desc{};source->GetDesc(&desc);desc.BindFlags=0;desc.MiscFlags=0;desc.Usage=D3D11_USAGE_STAGING;desc.CPUAccessFlags=D3D11_CPU_ACCESS_READ;GpuViewport::Ptr<ID3D11Texture2D> target;GpuViewport::check(g.device->CreateTexture2D(&desc,nullptr,&target),"Frame readback target");g.context->CopyResource(target.Get(),source.Get());D3D11_MAPPED_SUBRESOURCE mapped{};GpuViewport::check(g.context->Map(target.Get(),0,D3D11_MAP_READ,0,&mapped),"Frame readback map");for(UINT y=0;y<desc.Height;++y)memcpy(pixels+y*desc.Width*4,static_cast<const unsigned char*>(mapped.pData)+y*mapped.RowPitch,desc.Width*4);g.context->Unmap(target.Get(),0);return 1;}catch(const std::exception& e){error(message,cap,e.what());return 0;}}

@@ -38,6 +38,10 @@ namespace OdysseyLipSync { namespace Rendering {
         property String^ RendererStatus;
         property bool HardwareRendering;
         property long long PresentedFrames;
+        property long long PresentedPoses;
+    private:
+        int presentedRevision_;
+    public:
         property bool Ready;
         property int Revision;
         property int DetailLevel;
@@ -103,7 +107,9 @@ namespace OdysseyLipSync { namespace Rendering {
                 auto message=gcnew StringBuilder(2048);
                 if(!MetaHumanNative::odmh_present(native_,window,width,height,view,mesh?1:0,topology?1:0,points?1:0,eyelashes?1:0,message,message->Capacity))
                 {HardwareRendering=false;RendererStatus="CPU readback fallback: "+message->ToString();gpuRetryAt_=DateTime::UtcNow.AddSeconds(5);return false;}
-                HardwareRendering=true;RendererStatus=message->ToString();++PresentedFrames;return true;
+                HardwareRendering=true;RendererStatus=message->ToString();++PresentedFrames;
+                if(presentedRevision_!=Revision){presentedRevision_=Revision;++PresentedPoses;}
+                return true;
             }
             finally{System::Threading::Monitor::Exit(gate_);}
         }

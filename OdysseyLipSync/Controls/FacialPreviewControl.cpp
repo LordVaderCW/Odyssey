@@ -23,7 +23,26 @@ namespace OdysseyLipSync { namespace Controls {
     {auto path=UI::OdysseyControlSettings::Current->PreviewDnaPath;if(path!=requestedDna_){requestedDna_=path;delete background_;background_=nullptr;frameKey_=nullptr;RefreshView(this,EventArgs::Empty);Invalidate();}}
     void FacialPreviewControl::RefreshView(Object^,EventArgs^) {if(disposed_)return;if(!Visible||session_->VisualUpdatesSuspended){pending_=nullptr;return;}pending_=session_->CapturePreview();if(!worker_->IsBusy){auto next=pending_;pending_=nullptr;OdysseyLipSync::UI::OdysseyUiDispatcher::StartWorker(worker_,next);}}
     void FacialPreviewControl::Sample(Object^,DoWorkEventArgs^ e){auto sample=safe_cast<Application::PreviewSample^>(e->Argument);auto values=sample->Evaluate();if(!UseSchematic){auto returned=feedback_;if(returned!=nullptr&&(DateTime::UtcNow-returned->Received).TotalSeconds<1)mesh_->Evaluate(requestedDna_,returned->Curves);else mesh_->Evaluate(requestedDna_,values);}e->Result=gcnew array<Object^>{sample->Animation,values};}
-    void FacialPreviewControl::Sampled(Object^,RunWorkerCompletedEventArgs^ e){if(!disposed_&&IsHandleCreated&&InvokeRequired){BeginInvoke(gcnew RunWorkerCompletedEventHandler(this,&FacialPreviewControl::Sampled),gcnew array<Object^>{nullptr,e});return;}if(disposed_){delete worker_;delete mesh_;return;}if(e->Error==nullptr){auto result=safe_cast<array<Object^>^>(e->Result);if(result[0]==session_->CapturePreview()->Animation)controls_=safe_cast<Dictionary<String^,double>^>(result[1]);}DetailLevelsChanged(this,EventArgs::Empty);if(!Visible||session_->VisualUpdatesSuspended){pending_=nullptr;return;}if(pending_!=nullptr){auto next=pending_;pending_=nullptr;OdysseyLipSync::UI::OdysseyUiDispatcher::StartWorker(worker_,next);}Invalidate();}
+    void FacialPreviewControl::Sampled(Object^,RunWorkerCompletedEventArgs^ e)
+    {
+        if(!disposed_&&IsHandleCreated&&InvokeRequired){
+            BeginInvoke(gcnew RunWorkerCompletedEventHandler(this,&FacialPreviewControl::Sampled),gcnew array<Object^>{nullptr,e});return;
+        }
+        if(disposed_){delete worker_;delete mesh_;return;}
+        if(e->Error==nullptr){
+            auto result=safe_cast<array<Object^>^>(e->Result);
+            if(result[0]==session_->CapturePreview()->Animation)controls_=safe_cast<Dictionary<String^,double>^>(result[1]);
+        }
+        if(reportedLevel_!=DetailLevel||reportedCount_!=DetailLevelCount){
+            reportedLevel_=DetailLevel;reportedCount_=DetailLevelCount;
+            DetailLevelsChanged(this,EventArgs::Empty);
+        }
+        if(!Visible||session_->VisualUpdatesSuspended){pending_=nullptr;return;}
+        if(pending_!=nullptr){
+            auto next=pending_;pending_=nullptr;OdysseyLipSync::UI::OdysseyUiDispatcher::StartWorker(worker_,next);
+        }
+        Invalidate();
+    }
     void FacialPreviewControl::OnVisibleChanged(EventArgs^ e)
     {Control::OnVisibleChanged(e);if(session_!=nullptr&&worker_!=nullptr)RefreshView(this,e);}
     void FacialPreviewControl::OnEnabledChanged(EventArgs^ e)
@@ -170,15 +189,24 @@ namespace OdysseyLipSync { namespace Controls {
                     try{for(int row=0;row<(ShowTopology?4:1);++row)for(int i=0;i<25;++i){auto a=SchematicGeometry::Face(lip[row*25+i]);if(i<24)Wire(g,pen,a,SchematicGeometry::Face(lip[row*25+i+1]),c,1);if(ShowTopology&&row<3)Wire(g,pen,a,SchematicGeometry::Face(lip[(row+1)*25+i]),c,1);}}
                     finally{delete pen;}
                 }
-                if(SchematicGeometry::Value(c,"CTRL_expressions_jawOpen")>.12)
+                double teethDown=SchematicGeometry::Value(c,"CTRL_expressions_teethDownU")*.04;
+                if(SchematicGeometry::Value(c,"CTRL_expressions_jawOpen")>.12||teethDown>0)
                 {
                     auto upper=MouthWireTopology::Lip(c,true),lower=MouthWireTopology::Lip(c,false);
                     auto outline=gcnew array<PointF>(50);for(int i=0;i<25;++i){outline[i]=Project(SchematicGeometry::Face(upper[i]),c,1);outline[25+i]=Project(SchematicGeometry::Face(lower[24-i]),c,1);}
                     auto aperture=gcnew Drawing2D::GraphicsPath();auto state=g->Save();auto teeth=gcnew Pen(UI::OdysseyThemeManager::Palette->MeshTeeth,1);auto tongue=gcnew Pen(UI::OdysseyThemeManager::Palette->MeshTongue,1);
                     try{aperture->AddPolygon(outline);g->SetClip(aperture,Drawing2D::CombineMode::Intersect);
-                        for(int i=0;i<8;++i){double x=-.12+i*.03;Wire(g,teeth,SchematicPoint(x,.15,.285),SchematicPoint(x,.185,.285),c,1);Wire(g,teeth,SchematicPoint(x,.185,.285),SchematicPoint(x+.03,.185,.285),c,1);}
-                        double up=SchematicGeometry::Value(c,"CTRL_expressions_tongueUp")*.055;
-                        for(int r=0;r<3;++r)Wire(g,tongue,SchematicPoint(-.06,.23-up+r*.012,.28),SchematicPoint(.06,.23-up+r*.012,.28),c,1);
+                        for(int i=0;i<8;++i){double x=-.12+i*.03;Wire(g,teeth,SchematicPoint(x,.15+teethDown,.285),SchematicPoint(x,.185+teethDown,.285),c,1);Wire(g,teeth,SchematicPoint(x,.185+teethDown,.285),SchematicPoint(x+.03,.185+teethDown,.285),c,1);}
+                        double up=(SchematicGeometry::Value(c,"CTRL_expressions_tongueUp")-SchematicGeometry::Value(c,"CTRL_expressions_tongueDown"))*.055;
+                        double tip=SchematicGeometry::Value(c,"CTRL_expressions_tongueTipUp")*.045;
+                        double reach=SchematicGeometry::Value(c,"CTRL_expressions_tongueOut");
+                        double width=.06-.035*SchematicGeometry::Value(c,"CTRL_expressions_tongueNarrow");
+                        for(int r=0;r<3;++r){
+                            double y=.23-up+r*.012*(1-.5*SchematicGeometry::Value(c,"CTRL_expressions_tongueThin"));
+                            auto centre=SchematicPoint(0,y-.01-tip-Math::Min(.05,.11*reach),.28+.065*reach);
+                            Wire(g,tongue,SchematicPoint(-width,y,.28),centre,c,1);
+                            Wire(g,tongue,centre,SchematicPoint(width,y,.28),c,1);
+                        }
                     }finally{g->Restore(state);delete aperture;delete teeth;delete tongue;}
                 }
                 if(ShowBoneMap)for each(auto bone in screenBones_)g->FillEllipse(UI::OdysseyDrawing::Brush(UI::OdysseyThemeManager::Palette->Geometry),bone.Value.X-2,bone.Value.Y-2,4.0f,4.0f);

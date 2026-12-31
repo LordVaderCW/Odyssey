@@ -47,12 +47,28 @@ namespace OdysseyLipSync { namespace Application {
         GenerationEditState^ Copy();
         bool Matches(GenerationEditState^ other);
     };
+    // Detached worker input for rebuilding speech and direction-owned channels.
+    public ref class ManualKeyReset sealed {
+    internal:
+        Object^ Source;
+        long long Revision;
+        String^ Recording;
+        String^ Workspace;
+        String^ Character;
+        PreviewSample^ Sample;
+        GenerationEditState^ Settings;
+        Odyssey::Classes::Systems::Dialogue::Phonetics::PhonemeResource^ Phones;
+        Odyssey::Classes::Systems::Dialogue::Animation::FacialAnimation^ Result;
+    public:
+        void Rebuild(System::Threading::CancellationToken token);
+    };
     ref class SessionHistory sealed
     {
     public:
         String^ Snapshot;
         GenerationEditState^ Generation;
         String^ NamedLineId;
+        Odyssey::Classes::Systems::Dialogue::Animation::FacialAnimation^ Performance;
         Dictionary<String^,Odyssey::Classes::Systems::Dialogue::Animation::FacialCurve^>^ NamedCurves;
         CurveEditState^ Curves;
         long long Revision;
@@ -127,6 +143,8 @@ namespace OdysseyLipSync { namespace Application {
         void AdoptTaggedText();
         void AddLine();
         void EnsureManualAnimation();
+        ManualKeyReset^ CaptureManualKeyReset(String^ workspace);
+        void CommitManualKeyReset(ManualKeyReset^ reset);
         void DeleteSelectedLine();
         void SelectLine(int index);
         void CommitProperties(String^ before);
@@ -180,6 +198,7 @@ namespace OdysseyLipSync { namespace Application {
         void MoveHistory(List<SessionHistory^>^ from,List<SessionHistory^>^ to);
         void TrimHistory();
         void NotifyCurves();
+        void InstallPerformance(Odyssey::Classes::Systems::Dialogue::Animation::FacialAnimation^ value);
         void ApplyNamedCurves(Dictionary<String^,Odyssey::Classes::Systems::Dialogue::Animation::FacialCurve^>^ curves);
         void ApplyGenerationSettings(GenerationEditState^ settings);
         PcmAudio^ audio_;
@@ -188,6 +207,10 @@ namespace OdysseyLipSync { namespace Application {
         ResponsiveAudioTransport^ player_;
         System::Diagnostics::Stopwatch^ clock_;
         double position_, startPosition_,playbackRate_;
+        double lastDevice_,lastVisualTick_;
+        bool trackingDevice_;
+        void ResetVisualClock();
+        double VisualPosition(double device,double elapsed);
         bool playing_,paused_,visualUpdatesSuspended_,audioTail_;
         void NotifyPosition();
         bool showSubtitles_;long long subtitleRevision_;

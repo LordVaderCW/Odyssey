@@ -28,6 +28,13 @@ namespace OdysseyLipSync { namespace Controls {
         property long long PresentedFrames {long long get(){return mesh_->PresentedFrames;}}
         void SetFeedback(Unreal::FaceFeedback^ frame);
         void ResetCamera(){if(UseSchematic)camera_->Reset();else camera_->PreviewPose();Invalidate();}
+        void FocusMouth(){
+            camera_->Reset();
+            camera_->FieldOfView=18;
+            camera_->Zoom=1.85;
+            camera_->PanY=UseSchematic ? -.70 : -.125;
+            Invalidate();
+        }
 
     protected:
         virtual void OnPaint(PaintEventArgs^ e) override;
@@ -59,6 +66,7 @@ namespace OdysseyLipSync { namespace Controls {
         void DrawScene(Graphics^ g,System::Collections::Generic::Dictionary<String^,double>^ c,bool returned);
         PointF Project(Rendering::SchematicPoint p,System::Collections::Generic::Dictionary<String^,double>^ c,double weight);
         void Wire(Graphics^ g,Pen^ pen,Rendering::SchematicPoint a,Rendering::SchematicPoint b,System::Collections::Generic::Dictionary<String^,double>^ c,double weight);
+        int reportedLevel_,reportedCount_;
         void RefreshView(Object^ sender, EventArgs^ e);
         System::Collections::Generic::Dictionary<String^, PointF>^ screenBones_;
     };

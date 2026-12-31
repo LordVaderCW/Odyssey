@@ -182,6 +182,7 @@
     <ClInclude Include="UI\OdysseyChromeArtwork.h" />
     <ClInclude Include="UI\OdysseyNavigation.h" />
     <ClInclude Include="UI\OdysseyDockManager.h" />
+    <ClInclude Include="Forms\PlaybackScheduler.h" />
     <ClInclude Include="Forms\ApplicationSettingsForm.h" /><ClInclude Include="Forms\MainForm.h" />
     <ClInclude Include="Forms\AudioMatchForm.h" />
     <ClInclude Include="Forms\RecordingPreviewForm.h" />
@@ -234,6 +235,7 @@
     <ClCompile Include="UI\OdysseyChromeArtwork.cpp" />
     <ClCompile Include="UI\OdysseyNavigation.cpp" />
     <ClCompile Include="UI\OdysseyDockManager.cpp" />
+    <ClCompile Include="Forms\PlaybackTiming.cpp" />
     <ClCompile Include="Forms\ApplicationSettingsForm.cpp" /><ClCompile Include="Forms\MainForm.cpp" />
     <ClCompile Include="Forms\AudioMatchForm.cpp" />
     <ClCompile Include="Forms\RecordingPreviewForm.cpp" />

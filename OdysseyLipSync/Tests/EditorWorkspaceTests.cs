@@ -27,9 +27,73 @@ internal static class EditorWorkspaceTests
     static object Row(C.FacialSetupControl setup,string id){foreach(var row in Rows(setup))if(((FacialLayerDefinition)Field(row,"Definition")).Id==id)return row;throw new Exception(id);}
     static void Edit(C.FacialSetupControl setup,object row,int value){var slider=(C.OdysseyStrengthSlider)Field(row,"Slider");slider.Value=value;Call(setup,"PreviewLayer",slider,EventArgs.Empty);Call(setup,"CommitLayer",slider,EventArgs.Empty);}
     static FacialCurve Curve(A.DocumentSession session,string name){return session.Animation.Curves.Find(c=>c.Channel==name);}
+    static void ManualResetAndClock()
+    {
+        using(var s=new A.DocumentSession()){
+            s.EnsureManualAnimation();
+            var a=s.Animation;
+            var manual=new FacialCurve{Channel="manual",Manual=true};
+            manual.Keys.Add(new FacialKey{Time=0,Value=.8});
+            a.Curves.Add(manual);
+            var locked=new FacialCurve{Channel="locked",Manual=true,Locked=true};
+            locked.Keys.Add(new FacialKey{Time=0,Value=.5});a.Curves.Add(locked);
+            var control=FacialLayerAuthoring.Controls[0];
+            FacialLayerAuthoring.SetControlKey(a,control,0,.7,true,FacialInterpolation.Linear);
+            a.Curves.Add(new FacialCurve{Channel="ODYSSEY_direction_"+control.Positive.Id});
+            s.UseDetectedDirections=false;
+            string before=s.Snapshot();
+            var work=s.CaptureManualKeyReset(null);
+            bool cancelled=false;
+            try{work.Rebuild(new CancellationToken(true));}catch(OperationCanceledException){cancelled=true;}
+            Check(cancelled&&before==s.Snapshot(),"Cancellation leaves every key intact");
+            work.Rebuild(CancellationToken.None);
+            s.CommitManualKeyReset(work);
+            Check(Curve(s,"manual")==null&&Curve(s,"locked").Locked,"Clear preserves locked keys");
+            Check(!s.UseDetectedDirections&&Curve(s,control.Positive.WeightChannel)!=null,"Standalone reset keeps direction channels and disabled state");
+            s.Undo();Check(s.Snapshot()==before,"Exact undo after clear");
+            var stale=s.CaptureManualKeyReset(null);stale.Rebuild(CancellationToken.None);s.UseDetectedDirections=true;
+            bool rejected=false;try{s.CommitManualKeyReset(stale);}catch(InvalidOperationException){rejected=true;}
+            Check(rejected&&Curve(s,"manual")!=null,"Reject stale clear");
+            s.SetAudio(new Odyssey.Classes.Systems.Dialogue.Audio.PcmAudio(8000,1,new float[8000]));
+            var method=typeof(A.DocumentSession).GetMethod("VisualPosition",Flags);
+            Func<double,double,double> advance=delegate(double device,double now){
+                double value=(double)method.Invoke(s,new object[]{device,now});
+                typeof(A.DocumentSession).GetField("position_",Flags).SetValue(s,value);
+                return value;
+            };
+            s.Seek(0);Near(advance(0,.1),0,"Wait for audio startup");
+            Near(advance(.03,.13),.03,"Anchor to first observation");
+            Near(advance(.03,.146),.046,"Interpolate repeated position");
+            Near(advance(.03,.4),.08,"Bound prediction when audio stalls");
+            s.Seek(.01);Near(advance(.01,.02),.01,"Seek clears interpolation history");
+        }
+    }
     public static int Run(string directory)
     {
         Directory.CreateDirectory(directory);
+        ManualResetAndClock();
+        using(var session=new A.DocumentSession())
+        using(var strip=new C.KeyframeStrip(session){Size=new Size(1600,72)})
+        using(var surface=new Bitmap(1600,72)){
+            session.EnsureManualAnimation();session.Animation.Duration=100;
+            var track=new FacialCurve{Channel="jawOpen"};
+            for(int i=0;i<6000;i++)track.Keys.Add(new FacialKey{Time=i/60.0,Value=.2});
+            session.Animation.Curves.Add(track);session.Notify();
+            strip.DrawToBitmap(surface,strip.ClientRectangle);
+            var times=strip.KeyTimes;var layer=Field(strip,"backdrop_");
+            Check(times.Length==6000,"Dense display preserves every selectable key");
+            var elapsed=System.Diagnostics.Stopwatch.StartNew();
+            for(int i=0;i<60;i++){
+                session.Seek(i/60.0);
+                Check(!(bool)Field(strip,"dirty_"),"A seek reuses the stationary keys");
+                strip.DrawToBitmap(surface,strip.ClientRectangle);
+            }
+            Console.WriteLine("6000 times, 60 full cached keyframe paints including seeks: "+elapsed.ElapsedMilliseconds+" ms");
+            Check(layer==Field(strip,"backdrop_")&&strip.KeyTimes==times,"Cache and hit times reused");
+            strip.SelectTime(1,false);strip.DeleteSelected();
+            Check((bool)Field(strip,"dirty_")&&strip.KeyTimes.Length==5999,"Deletion invalidates cached keys");
+            session.Undo();Check(strip.KeyTimes.Length==6000,"Undo restores dense key times");
+        }
         using(var session=new A.DocumentSession())using(var form=new WF.Form{ClientSize=new Size(480,800)})using(var setup=new C.FacialSetupControl(session))
         {
             form.Controls.Add(setup);form.Show();Pump(100);

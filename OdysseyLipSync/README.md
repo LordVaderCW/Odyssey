@@ -8,6 +8,59 @@ UI layer, dock panels, shared commands and a single playback session. Architectu
 verification and current scope boundaries are documented in
 [Desktop UI architecture](Documentation/DESKTOP_UI_ARCHITECTURE.md).
 
+## Playback and clearing manual animation
+
+For a speech-only review, select the recording and set **Directions** to **Off**.
+In **Character Preview**, select **Mouth** beside the LOD buttons for a frontal
+close-up. Use **Reset** to return to the normal angle. The camera changes only
+the view. The Directions switch is saved per recording and leaves cues available
+to turn back on. Other manually keyed animation remains active until cleared.
+
+Articulation revision 8 applies to newly generated speech. Regenerating an older
+recording preserves manual and locked tracks. Check **Speech Editor** to audition
+the new envelopes. Speech lead sets a preparation window in milliseconds.
+The generator shortens it within a phrase to protect brief sounds. Original
+word and phoneme timestamps stay on the recording clock.
+
+For rounded vowels, **lowerLipUp** covers the lower teeth while **cornerNarrow**
+draws the corners inward. **lowerLipRollOut** gives the rim a slight outward curl.
+In *no*, coverage increases as the vowel narrows. The lips stay apart.
+
+For F and V, inspect **upperTeethDown** and **lowerLipBite** during contact.
+The lower lip rises first, then the upper incisors settle into light contact.
+When a vowel follows immediately, **lowerLipRollOut** briefly brings the lower
+lip forward during release. On short vowels that return is compressed into
+the available time. No outward flick is added before a pause or consonant.
+
+For TH (as in *thin*) and DH (as in *this*), **tongueThin** and **tongueNarrow**
+prepare the tip as the teeth separate. **tongueOut** and **tongueTipUp** move it
+toward the lips. The tip draws back before the jaw closes, sooner for a following
+stop such as D. These are speech targets calibrated on the preview rig. Check the
+side profile when using another character or editing individual controls.
+
+Choose the 60 or 30 FPS preview rate in **View**. This changes desktop playback
+cadence independently of the recording's animation frame rate. The preview follows
+the audio position between device updates. When paused, a seek displays the exact
+requested time.
+
+Choose **Animation → Clear manual keyframes…** or right-click the bottom keyframe
+bar. Confirm to reset the selected recording. This clears unlocked manual tracks,
+pose keys, influence keys and manual overrides on generated tracks. When phonemes
+are available, the editor rebuilds speech using the current generation settings.
+It restores recorded directions from the matched production screenplay and
+preserves direction timing, the Directions switch and locked controls. Standalone
+recordings without a matching production retain their direction-owned controls.
+
+Use **Edit → Undo project edit** (Ctrl+Alt+Z) to recover the previous performance
+in one step. Save when satisfied. Existing exports require a fresh export.
+
+For a visible GPU playback check, give `Tests/Run-Tests.ps1 -Suite Playback
+-PlaybackProject <path>` a disposable copy of an aligned production under
+`Build/Diagnostics`. This check resets, saves and exports that copy, then plays
+the first recording in a maximized window. Leave it visible and uninterrupted
+during measurement. Its report distinguishes clock ticks, presented poses and
+distinct presents observed through DXGI.
+
 ## Build and run
 
 Open `../Odyssey.sln` in Visual Studio 2022 with Desktop development with C++,
@@ -212,9 +265,10 @@ and [small.en model](https://huggingface.co/Systran/faster-whisper-small.en).
   limits. Codec delay/padding is retained; times use the decoded recording clock.
   Normalize/resample/trim/silence tools exist in the SDK; only waveform,
   playback and peak/RMS analysis are exposed in the current host.
-* Six speech channels use a basic configurable viseme profile and overlapping
-  anticipatory envelopes. There is no full anatomical solver, diphthong splitting,
-  lip upper/lower decomposition or validated production coarticulation model.
+* Twenty-one speech channels cover the jaw, teeth, lips, corners, tongue body, tip and
+  forward reach. The default English generator moves through AY, AW, EY, OW
+  and OY within each aligned vowel. Custom viseme profiles keep their own
+  mappings. These are procedural targets and need calibration for each rig.
 * Graph editing is single-key; box/multiple selection, tangent handles and timeline
   markers are outstanding. Cubic tangents exist in the model/interchange. Visemes
   are derived from phonemes, not separately editable intervals yet.

@@ -1,4 +1,4 @@
-﻿param([ValidateSet('Debug','Release')][string]$Configuration='Release', [ValidateSet('x64','x86')][string]$Platform='x86', [string]$OutputDirectory='', [string]$EvidenceDirectory='', [ValidateSet('All','Automated','Desktop','Integration','Splitters','CharacterPanel','Workspace','Authoring','Editors','Fields')][string]$Suite='All')
+﻿param([ValidateSet('Debug','Release')][string]$Configuration='Release', [ValidateSet('x64','x86')][string]$Platform='x86', [string]$OutputDirectory='', [string]$EvidenceDirectory='', [ValidateSet('All','Automated','Desktop','Integration','Splitters','CharacterPanel','Workspace','Authoring','Editors','Fields','Playback')][string]$Suite='All',[string]$PlaybackProject='')
 $ErrorActionPreference='Stop'
 $repo=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 $locator=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
@@ -30,7 +30,7 @@ New-Item -ItemType Directory -Force -Path $evidence | Out-Null
 $compiler=Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 if($Suite -ne 'Integration') {
 $test=Join-Path $evidence 'OdysseyLipSync.RegressionTests.exe'
-& $compiler /nologo /langversion:4 "/platform:$Platform" "/out:$test" "/reference:${env:ProgramFiles(x86)}/Reference Assemblies/Microsoft/Framework/.NETFramework/v4.0/WindowsBase.dll" "/reference:$output/Odyssey.dll" "/reference:$output/OdysseyLipSync.exe" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll (Join-Path $PSScriptRoot 'DialogueRegressionTests.cs') (Join-Path $PSScriptRoot 'CustomControlInputTests.cs') (Join-Path $PSScriptRoot 'CustomComboInputTests.cs') (Join-Path $PSScriptRoot 'PreviewInteractionTests.cs') (Join-Path $PSScriptRoot 'ArtworkRendererTests.cs') (Join-Path $PSScriptRoot 'ThemePersistenceTests.cs') (Join-Path $PSScriptRoot 'SettingsAppearanceTests.cs') (Join-Path $PSScriptRoot 'DockingInteractionTests.cs') (Join-Path $PSScriptRoot 'ScrollbarMetricsTests.cs') (Join-Path $PSScriptRoot 'FacialAuthoringTests.cs') (Join-Path $PSScriptRoot 'EditorWorkspaceTests.cs')
+& $compiler /nologo /langversion:4 "/platform:$Platform" "/out:$test" "/reference:${env:ProgramFiles(x86)}/Reference Assemblies/Microsoft/Framework/.NETFramework/v4.0/WindowsBase.dll" "/reference:$output/Odyssey.dll" "/reference:$output/OdysseyLipSync.exe" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll (Join-Path $PSScriptRoot 'DialogueRegressionTests.cs') (Join-Path $PSScriptRoot 'CustomControlInputTests.cs') (Join-Path $PSScriptRoot 'CustomComboInputTests.cs') (Join-Path $PSScriptRoot 'PreviewInteractionTests.cs') (Join-Path $PSScriptRoot 'ArtworkRendererTests.cs') (Join-Path $PSScriptRoot 'ThemePersistenceTests.cs') (Join-Path $PSScriptRoot 'SettingsAppearanceTests.cs') (Join-Path $PSScriptRoot 'DockingInteractionTests.cs') (Join-Path $PSScriptRoot 'ScrollbarMetricsTests.cs') (Join-Path $PSScriptRoot 'FacialAuthoringTests.cs') (Join-Path $PSScriptRoot 'EditorWorkspaceTests.cs') (Join-Path $PSScriptRoot 'PlaybackTests.cs')
 if($LASTEXITCODE -ne 0){throw 'Test compilation failed.'}
 # A mixed native/managed EXE must host its own interoperability tests.
 $report=Join-Path $evidence $(if($Suite -eq 'Desktop'){'desktop-input-tests.log'}elseif($Suite -eq 'Splitters'){'splitter-drag-tests.log'}elseif($Suite -eq 'CharacterPanel'){'character-panel-tests.log'}elseif($Suite -eq 'Workspace'){'workspace-tests.log'}else{'sdk-tests.log'})
@@ -44,7 +44,13 @@ try {
     $env:ODYSSEY_REGRESSION_SUITE=$Suite
     $env:ODYSSEY_AUTHORING_SETTINGS_PATH=Join-Path $evidence "facial-authoring.json"
     if(Test-Path -LiteralPath $env:ODYSSEY_AUTHORING_SETTINGS_PATH){Remove-Item -LiteralPath $env:ODYSSEY_AUTHORING_SETTINGS_PATH}
-    $fixtureArgument=if($Suite -eq 'Editors'){'--editors'}elseif($Suite -eq 'Fields'){'--combo-fields'}elseif($Suite -eq 'Authoring'){'--authoring'}elseif($Suite -eq 'Workspace'){'--workspace'}elseif($Suite -eq 'CharacterPanel'){'--character-panel'}elseif($Suite -eq 'Splitters'){'--splitter-drag'}else{Join-Path $PSScriptRoot 'Fixtures'}
+    $fixtureArgument=if($Suite -eq 'Playback'){
+        $manifest=(Resolve-Path -LiteralPath $PlaybackProject).Path
+        if(!$manifest.StartsWith($diagnostics+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase) -or [IO.Path]::GetExtension($manifest) -ne '.odyl'){
+            throw 'Playback needs a disposable copy of a production under Build/Diagnostics. It resets and exports that copy.'
+        }
+        $manifest
+    }elseif($Suite -eq 'Editors'){'--editors'}elseif($Suite -eq 'Fields'){'--combo-fields'}elseif($Suite -eq 'Authoring'){'--authoring'}elseif($Suite -eq 'Workspace'){'--workspace'}elseif($Suite -eq 'CharacterPanel'){'--character-panel'}elseif($Suite -eq 'Splitters'){'--splitter-drag'}else{Join-Path $PSScriptRoot 'Fixtures'}
     $process=Start-Process -FilePath (Join-Path $output 'OdysseyLipSync.exe') -ArgumentList @('--run-regressions',('"'+$report+'"'),('"'+$fixtureArgument+'"')) -WindowStyle Hidden -PassThru
 } finally { $env:ODYSSEY_REGRESSION_SUITE=$previousSuite; $env:ODYSSEY_AUTHORING_SETTINGS_PATH=$previousAuthoring }
 # Includes theme save/rollback and docking input matrices in addition to repeated
@@ -53,7 +59,7 @@ try {
 if(!$process.WaitForExit(360000)){ $process.Kill(); throw 'Regression tests timed out.' }
 if(Test-Path $report){ Get-Content $report }
 if($process.ExitCode -ne 0){throw 'SDK / native import regressions failed.'}
-if($Suite -eq 'Editors' -or $Suite -eq 'Fields' -or $Suite -eq 'Desktop' -or $Suite -eq 'Splitters' -or $Suite -eq 'CharacterPanel' -or $Suite -eq 'Workspace' -or $Suite -eq 'Authoring'){return}
+if($Suite -eq 'Playback' -or $Suite -eq 'Editors' -or $Suite -eq 'Fields' -or $Suite -eq 'Desktop' -or $Suite -eq 'Splitters' -or $Suite -eq 'CharacterPanel' -or $Suite -eq 'Workspace' -or $Suite -eq 'Authoring'){return}
 $nativeTest=Join-Path $evidence 'MetaHumanNativeTests.exe'
 & $compiler /nologo "/platform:$Platform" "/out:$nativeTest" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll (Join-Path $PSScriptRoot 'MetaHumanNativeTests.cs')
 if($LASTEXITCODE -ne 0){throw 'Native mesh test compilation failed.'}

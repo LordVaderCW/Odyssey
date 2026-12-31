@@ -1,4 +1,5 @@
 #pragma once
+#include "PlaybackScheduler.h"
 #include "../Application/DocumentSession.h"
 #include "../Application/RecentProjects.h"
 #include "../Controls/ProductionWorkflowControl.h"
@@ -104,6 +105,8 @@ namespace OdysseyLipSync { namespace Forms {
         OdysseyLipSync::Controls::FacialPreviewControl^ preview_;
         OdysseyLipSync::Controls::TimelineControl^ waveform_;
         Timer^ timer_;
+        PlaybackScheduler^ scheduler_;
+        long long maintenanceAt_;
         void UpdateTimerInterval();
         BackgroundWorker^ worker_;
         System::Threading::CancellationTokenSource^ speechCancellation_;
