@@ -29,7 +29,7 @@ internal static class DockingInteractionTests
         var toolbar=buttons[0].Parent;var shell=(WF.TableLayoutPanel)waveform.Parent;var directions=(WF.Button)Field(workflow,"directionsButton_");
         Check(toolbar.Name=="waveform-toolbar"&&toolbar.Parent==shell&&shell.GetRow(toolbar)==0&&toolbar.Height==UI.OdysseyThemeManager.Scale(toolbar,30)&&toolbar.Bottom<=waveform.Top&&toolbar.Left==waveform.Left&&toolbar.Width==waveform.Width,"30px waveform toolbar spans the strip directly above the waveform");
         Check(toolbar.Controls.Count==5&&toolbar.Controls[1]==directions,"Directions and speeds follow the media group");
-        foreach(WF.Control control in toolbar.Controls)Check(control.Height==UI.OdysseyThemeManager.Scale(control,24)&&toolbar.ClientRectangle.Contains(control.Bounds),"toolbar buttons retain 24px height inside the 30px strip");
+        foreach(WF.Control control in toolbar.Controls)Check(control.Height==UI.OdysseyThemeManager.Scale(control,24)&&toolbar.ClientRectangle.Contains(control.Bounds),"toolbar buttons retain 24px height inside the 30px strip: "+control.GetType().Name+" "+control.Bounds+" / "+toolbar.ClientRectangle);
         for(int i=0;i<3;i++)Check(toolbar.Controls[i+2]==buttons[i],"speed buttons follow Directions in order");
         var media=((WF.Button)Field(workflow,"autoKeyButton_")).Parent;
         Check(media.Parent==toolbar&&toolbar.Controls[0]==media&&media.Left==toolbar.Padding.Left&&media.Right<directions.Left,"media controls and AutoKey occupy the far left toolbar group");
@@ -230,21 +230,21 @@ internal static class DockingInteractionTests
             var character=(WF.ComboBox)Field(workflow,"character_");
             var column=(WF.Control)Field(workflow,"leftColumn_");
             var root=(WF.SplitContainer)Field(dock,"root_");
-            var project=dock.Panels["project"];var speech=dock.Panels["speech"];
+            var project=dock.Panels["project"];Check(!dock.Panels.ContainsKey("speech"),"Speech Editor launcher panel is retired");
             var inspector=dock.Panels["inspector"];var right=(WF.SplitContainer)Field(dock,"right_");
             var groups=(Dictionary<string,UI.OdysseyTabControl>)Field(dock,"groups_");
             Action checkPosition=delegate
             {
                 Check(selector.Visible&&selector.Parent==column&&selector.Dock==WF.DockStyle.Top,"character selector stays fixed in the left column");
-                Check(selector.Top==0&&selector.Bottom==project.Top&&project.Bottom==speech.Top,"selector, compact explorer and speech controls stack without overlap");
+                Check(selector.Top==0&&selector.Bottom==project.Top&&column.Controls.Count==2,"selector and compact explorer are the only fixed left panels");
                 var waveform=(WF.Control)Field(workflow,"waveform_");var shell=(WF.TableLayoutPanel)dock.Parent;var media=(WF.Control)Field(workflow,"autoKeyButton_");
                 Check(waveform.Parent==shell&&shell.GetRow(waveform)==1&&shell.GetRow(dock)==2&&waveform.Left==dock.Left&&waveform.Width==dock.Width&&waveform.Bottom<=dock.Top,"waveform spans the workspace above every panel and character selection");
                 var bottomStrip=shell.GetControlFromPosition(0,3);
-                Check(shell.GetRow(media.Parent.Parent)==0&&shell.RowCount==4&&bottomStrip!=null&&bottomStrip.Name=="workspace-bottom-strip"&&bottomStrip.Controls.Count==0&&bottomStrip.Height==UI.OdysseyThemeManager.Scale(bottomStrip,72)&&bottomStrip.Top>=dock.Bottom,"media controls occupy the top toolbar while the empty 72px bottom strip remains reserved");
+                Check(shell.GetRow(media.Parent.Parent)==0&&shell.RowCount==4&&bottomStrip!=null&&bottomStrip.Name=="workspace-keyframe-bar"&&bottomStrip.Controls.Count>0&&bottomStrip.Height==UI.OdysseyThemeManager.Scale(bottomStrip,72)&&bottomStrip.Top>=dock.Bottom,"media controls occupy the top toolbar while the 72px bottom strip contains the shared keyframe bar");
                 Check(selector.Width==root.Panel1.ClientSize.Width,"fixed selector tracks column width");
                 Check(selector.ClientRectangle.Contains(character.Bounds),"character field fits the compact panel");
                 Check(selector.Controls.Count==2&&character.Parent==selector,"selector has only its label and field");
-                Check(project.Height<400&&speech.Height>120,"compact fixed explorer leaves room for collapsed speech controls");
+                Check(project.Height<column.ClientSize.Height-selector.Height,"compact explorer retains space below its content");
                 Check(inspector.Parent==right.Panel2&&inspector.Visible&&right.IsSplitterFixed&&right.Panel2.Width==UI.OdysseyThemeManager.Scale(dock,480),"facial controls keep their fixed width and right-side position");
             };
             checkPosition();
@@ -252,7 +252,7 @@ internal static class DockingInteractionTests
             Check(dock.Documents.Panel2Collapsed,"main window has no bottom animation dock");
             Check(groups["Documents"].TabPages.Count==2&&(string)groups["Documents"].TabPages[0].Tag=="preview"&&(string)groups["Documents"].TabPages[1].Tag=="dialogue","preview and dialogue default to adjacent tabs in order: "+groups["Documents"].TabPages.Count+" / "+(groups["Documents"].TabPages.Count>0?groups["Documents"].TabPages[0].Tag:"empty"));
             Check(dock.BackColor==UI.OdysseyThemeManager.Palette.Panel&&root.BackColor==dock.BackColor,"shell and grips use the plain panel background");
-            foreach(var fixedPanel in new[]{project,speech,inspector})
+            foreach(var fixedPanel in new[]{project,inspector})
             {
                 var originalParent=fixedPanel.Parent;
                 foreach(string field in new[]{"menu_","close_","maximize_"})Check(!((WF.ToolStripItem)Field(fixedPanel,field)).Available,"fixed panels have no docking or window buttons");
@@ -262,7 +262,7 @@ internal static class DockingInteractionTests
             foreach(var size in new[]{new Size(1280,720),new Size(1680,950)})
             {form.ClientSize=size;root.SplitterDistance=310;WF.Application.DoEvents();checkPosition();}
             foreach(string preset in new[]{"Screenplay Editing","Animation Authoring","Character Preview","Default"})
-            {workflow.SetWorkspace(preset);WF.Application.DoEvents();Check(selector.Visible&&project.Visible&&speech.Visible,"fixed column survives preset "+preset);checkPosition();}
+            {workflow.SetWorkspace(preset);WF.Application.DoEvents();Check(selector.Visible&&project.Visible,"fixed column survives preset "+preset);checkPosition();}
             var editor=(WF.Form)Field(workflow,"animationWindow_");workflow.ShowAnimation();WF.Application.DoEvents();
             Check(editor.TopLevel&&editor.Visible&&editor.Owner==form&&!editor.Modal,"animation editor is a modeless top-level owned window");
             Check(((WF.Control)Field(workflow,"animationModes_")).FindForm()==editor,"all animation tabs belong to the separate editor");
@@ -289,7 +289,7 @@ internal static class DockingInteractionTests
             var sections=(WF.FlowLayoutPanel)Field(setup,"sections_");var speechSections=(WF.FlowLayoutPanel)Field(setup,"speechSections_");
             var titles=new List<string>();foreach(WF.Control group in sections.Controls)foreach(WF.Control control in group.Controls)if(control is WF.Button)titles.Add(control.Text.Substring(2));
             Check(titles.Contains("Facial Articulation")&&titles.Contains("Face Expression")&&!titles.Contains("Face")&&!titles.Contains("Interpolation Settings")&&!titles.Contains("Configuration"),"facial groups are merged, renamed and cleaned up");
-            Check(speechSections.Controls.Count==3&&speech.Contains(speechSections),"three speech groups live under Speech Controls");
+            Check(speechSections.Controls.Count==3&&((WF.Form)Field(workflow,"speechWindow_")).Contains(speechSections),"three speech groups live together in the Speech Editor");
             var anatomy=new[]{"Brows & Forehead","Eyes & Eyelids","Ears","Lower Face","Head Direction & Tilt","Neck Position"};
             for(int i=0;i<anatomy.Length;i++)Check(titles.IndexOf(anatomy[i])>=0&&(i==0||titles.IndexOf(anatomy[i-1])<titles.IndexOf(anatomy[i])),"merged sections follow anatomical order");
             foreach(WF.Control group in sections.Controls)foreach(WF.Control child in group.Controls)if(child is WF.Button&&child.Text.StartsWith("▾"))((WF.Button)child).PerformClick();
@@ -314,14 +314,15 @@ internal static class DockingInteractionTests
                 tree.Nodes[0].Collapse(true);WF.Application.DoEvents();treeHost.SyncFromContent();
                 Check(project.Height==fixedHeight-7*tree.ItemHeight,"collapsed workspace reduces explorer to one root row");
                 Check(tree.TopNode==tree.Nodes[0]&&!treeHost.VerticalBar.Enabled&&tree.ClientSize.Height>=tree.ItemHeight,"collapsed workspace stays visible without empty scroll space");
-                Check(speech.Top==project.Bottom,"speech moves up immediately beneath collapsed explorer");
+                Check(column.Controls.Count==2,"collapsing explorer does not restore a speech launcher");
                 if(cycle==0)using(var bitmap=new Bitmap(column.Width,column.Height)){column.DrawToBitmap(bitmap,new Rectangle(Point.Empty,bitmap.Size));bitmap.Save(Path.Combine(directory,"collapsed-workspace.png"));}
                 tree.Nodes[0].Expand();WF.Application.DoEvents();treeHost.SyncFromContent();
                 Check(project.Height==fixedHeight&&treeHost.VerticalBar.Enabled,"expanding workspace restores fixed scrollable explorer");
-                Check(speech.Top==project.Bottom,"speech returns beneath expanded explorer");
+                Check(column.Controls.Count==2,"expanding explorer does not restore a speech launcher");
             }
             audioNode.Collapse();audioNode.Nodes.Clear();tree.Nodes[0].EnsureVisible();WF.Application.DoEvents();treeHost.SyncFromContent();
             Check(project.Height==fixedHeight&&!treeHost.VerticalBar.Enabled,"collapsing assets preserves explorer height and releases unneeded scrolling");
+            workflow.ShowSpeech();var speechEditor=(WF.Form)Field(workflow,"speechWindow_");var speech=speechEditor;WF.Application.DoEvents();
             var speechHost=UI.OdysseyScrollHost.Find(speechSections);
             Action checkWidths=delegate{
                 WF.Application.DoEvents();
@@ -372,12 +373,12 @@ internal static class DockingInteractionTests
             Check(speech.Height==compact&&!firstBody.Visible,"reversed slide returns to the compact panel and hides its controls");
             var expansionClock=System.Diagnostics.Stopwatch.StartNew();speechButtons[0].PerformClick();WaitForSections(setup);
             Check(expansionClock.ElapsedMilliseconds>=200&&expansionClock.ElapsedMilliseconds<500,"full expansion takes approximately 0.25 seconds");
-            Check(speech.Height>compact&&project.Height==fixedHeight,"speech grows when a section opens without resizing the explorer");checkWidths();
+            Check(speech.Height==compact&&firstBody.Visible&&project.Height==fixedHeight,"speech expands inside its editor without resizing the explorer or editor");checkWidths();
             foreach(var button in speechButtons)if(button.Text.StartsWith("▸"))button.PerformClick();WaitForSections(setup);speechHost.SyncFromContent();
-            Check(speech.Bottom<=column.ClientSize.Height&&speechHost.VerticalBar.Enabled,"expanded speech is capped to the column with accessible overflow");checkWidths();
+            Check(speechHost.FindForm()==speechEditor&&speechHost.VerticalBar.Enabled,"expanded speech is capped to the column with accessible overflow");checkWidths();
             using(var bitmap=new Bitmap(column.Width,column.Height)){column.DrawToBitmap(bitmap,new Rectangle(Point.Empty,bitmap.Size));bitmap.Save(Path.Combine(directory,"expanded-speech-scroll.png"));}
             foreach(var button in speechButtons)button.PerformClick();WaitForSections(setup);speechHost.SyncFromContent();
-            Check(speech.Height==compact&&!speechHost.VerticalBar.Enabled&&speech.Bottom<column.Height,"collapsed speech shrinks to its three headers and releases unused space");checkWidths();
+            Check(speech.Height==compact&&!speechHost.VerticalBar.Enabled,"collapsed speech releases unused scrolling within its editor");checkWidths();
             foreach(int width in new[]{240,360,280}){root.SplitterDistance=width;checkWidths();}
             WF.Control fps=(WF.Control)Field(setup,"fps_"),tolerance=(WF.Control)Field(setup,"reduction_");
             Check(fps.Parent.Parent.Parent.Parent==tolerance.Parent.Parent.Parent,"articulation and interpolation share one expandable group");
@@ -448,12 +449,12 @@ internal static class DockingInteractionTests
                 var frames=new List<Bitmap>();var frameTimes=new List<long>();var captureClock=System.Diagnostics.Stopwatch.StartNew();
                 EventHandler capture=delegate{
                     checkFrame(null,EventArgs.Empty);
-                    var bitmap=new Bitmap(speech.Width+setup.Width,Math.Max(column.Height,setup.Height));
+                    var bitmap=new Bitmap(speechHost.Width+setup.Width,Math.Max(speechHost.Height,setup.Height));
                     using(var graphics=Graphics.FromImage(bitmap))
                     {
                         graphics.Clear(Color.White);
-                        graphics.CopyFromScreen(new Point(speech.PointToScreen(Point.Empty).X,column.PointToScreen(Point.Empty).Y),Point.Empty,new Size(speech.Width,column.Height));
-                        graphics.CopyFromScreen(setup.PointToScreen(Point.Empty),new Point(speech.Width,0),setup.Size);
+                        graphics.CopyFromScreen(speechHost.PointToScreen(Point.Empty),Point.Empty,speechHost.Size);
+                        graphics.CopyFromScreen(setup.PointToScreen(Point.Empty),new Point(speechHost.Width,0),setup.Size);
                     }
                     frames.Add(bitmap);frameTimes.Add(captureClock.ElapsedMilliseconds);
                 };
@@ -471,6 +472,7 @@ internal static class DockingInteractionTests
                 Check(frames.Count>=4&&movingTrackError==null,"live slide frames preserve scrollbar geometry: "+movingTrackError);
                 foreach(var list in new[]{sections,speechSections})
                 {
+                    if(list==speechSections){speechEditor.Location=new Point(30,30);speechEditor.TopMost=true;speechEditor.Show();speechEditor.Activate();PumpFor(150);}
                     foreach(WF.Control group in list.Controls)foreach(WF.Control child in group.Controls)
                         if(child is WF.Button&&child.Text.StartsWith("▸"))((WF.Button)child).PerformClick();
                     WaitForSections(setup);var host=UI.OdysseyScrollHost.Find(list);host.SyncFromContent();form.Refresh();WF.Application.DoEvents();
@@ -480,8 +482,8 @@ internal static class DockingInteractionTests
                         new[]{maximum/8,maximum/2,maximum-3,maximum/3,maximum/10,maximum*3/4,0},directory,list==sections?"facial":"speech");
                 }
             }
-            finally{form.TopMost=false;form.Location=originalLocation;}
-            speechButtons[0].PerformClick();var sectionTimer=(WF.Timer)Field(setup,"sectionTimer_");
+            finally{speechEditor.TopMost=false;speechEditor.Hide();form.TopMost=false;form.Location=originalLocation;}
+            speechEditor.Show();WF.Application.DoEvents();speechButtons[0].PerformClick();var sectionTimer=(WF.Timer)Field(setup,"sectionTimer_");
             Check(sectionTimer.Enabled,"an active transition exists before teardown");setup.Dispose();
             Check(!sectionTimer.Enabled,"disposing the facial control stops transitions including detached speech groups");
         }

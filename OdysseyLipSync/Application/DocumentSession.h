@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 using namespace System;
 using namespace System::Collections::Generic;
@@ -86,6 +86,16 @@ namespace OdysseyLipSync { namespace Application {
         property bool IsPaused { bool get() { return paused_; } }
         /// <summary>Session-only authoring mode; opening a recording always disarms Auto Key.</summary>
         property bool AutoKey;
+        property int TimeDisplay; // 0: seconds, 1: frames, 2: timecode
+        property double RangeStart {double get(){return rangeStart_<Duration?rangeStart_:0;}void set(double value){rangeStart_=value;}}
+        property double RangeEnd {double get(){return rangeEnd_>RangeStart?Math::Min(Duration,rangeEnd_):Duration;}}
+        property bool RangePlayback;
+        event EventHandler^ TimelineSettingsChanged;
+        String^ FormatTime(double seconds);
+        void ConfigureTimeline(int fps,int display,double start,double end,double speed,bool loop,bool useRange);
+        void StepKey(bool next);
+        property Odyssey::Classes::Systems::Dialogue::Animation::FacialAnimation^ SpeechPreview {Odyssey::Classes::Systems::Dialogue::Animation::FacialAnimation^ get(){return speechPreview_;}void set(Odyssey::Classes::Systems::Dialogue::Animation::FacialAnimation^ value){speechPreview_=value;NotifyPreviewChanged();}}
+
         property bool UseDetectedDirections {bool get();void set(bool value);}
         void SetDirectionTiming(Odyssey::Classes::Systems::Dialogue::Expressions::DirectionTimingSettings^ settings);
         void AutoKeyControls(array<Odyssey::Classes::Systems::Dialogue::Expressions::FacialControlDefinition^>^ controls,double time,double value,bool enabled,Odyssey::Classes::Systems::Dialogue::Animation::FacialInterpolation mode);
@@ -158,6 +168,7 @@ namespace OdysseyLipSync { namespace Application {
         void SetUpperFacePreview(Dictionary<String^, double>^ pose);
         property Dictionary<String^,double>^ LayerPreview {Dictionary<String^,double>^ get(){return layerPreview_;}void set(Dictionary<String^,double>^ value){layerPreview_=value;PreviewChanged(this,EventArgs::Empty);}}
     private:
+        double rangeStart_,rangeEnd_;Odyssey::Classes::Systems::Dialogue::Animation::FacialAnimation^ speechPreview_;
         PreviewSample^ previewCache_;Object^ previewSource_;long long previewRevision_;
         DialogueProject^ project_;
         String^ path_;
@@ -177,7 +188,7 @@ namespace OdysseyLipSync { namespace Application {
         ResponsiveAudioTransport^ player_;
         System::Diagnostics::Stopwatch^ clock_;
         double position_, startPosition_,playbackRate_;
-        bool playing_,paused_,visualUpdatesSuspended_;
+        bool playing_,paused_,visualUpdatesSuspended_,audioTail_;
         void NotifyPosition();
         bool showSubtitles_;long long subtitleRevision_;
         Dictionary<String^, double>^ upperFacePreview_;

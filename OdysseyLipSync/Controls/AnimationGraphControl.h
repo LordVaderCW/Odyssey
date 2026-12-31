@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "../UI/OdysseyChromeArtwork.h"
 #include "../Application/DocumentSession.h"
 using namespace System::Windows::Forms;
@@ -102,6 +102,8 @@ namespace OdysseyLipSync { namespace Controls {
         void DrawKey(Graphics^ g,FacialKey^ key,PointF point,bool selected,Brush^ brush);
         void SelectChannel(Object^ sender,EventArgs^ e);
         void FitTimeline(Object^ sender,EventArgs^ e);
+        void FitActiveRange(Object^,EventArgs^);
+        void KeyStep(Object^,EventArgs^);
         void ChangeMode(Object^ sender,EventArgs^ e);
         void ApplyMode(FacialInterpolation mode);
         void CycleSelection();

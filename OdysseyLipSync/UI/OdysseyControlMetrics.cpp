@@ -1,4 +1,4 @@
-﻿#include "OdysseyUI.h"
+#include "OdysseyUI.h"
 namespace OdysseyLipSync { namespace UI {
 void OdysseyControlSettings::ApplyControlMetrics(Control^ control)
 {
@@ -55,7 +55,7 @@ void OdysseyControlSettings::ApplyControlMetrics(Control^ control)
         if(button->Dock!=DockStyle::Fill&&!button->AutoSize&&button->Height!=height)button->Height=height;
     }
     auto field=dynamic_cast<TextBox^>(control);auto number=dynamic_cast<NumericUpDown^>(control);auto combo=dynamic_cast<ComboBox^>(control);
-    int fieldHeight=OdysseyThemeManager::Scale(control,p->FieldHeight);
+    int fieldHeight=OdysseyThemeManager::Scale(control,tag=="compact-field"?24:p->FieldHeight);
     if((field!=nullptr&&!field->Multiline)||number!=nullptr)
     {
         if(control->AutoSize)control->AutoSize=false;

@@ -42,6 +42,7 @@ namespace OdysseyLipSync { namespace Controls {
     public ref class FacialSetupControl sealed : public UserControl {
     public: FacialSetupControl(Application::DocumentSession^ session);~FacialSetupControl();
         property bool IsBusy {bool get(){return keyWorker_->IsBusy;}}
+        void KeyAll(){KeyPose(nullptr);}
         void CancelPendingKey(){keyCancelled_=true;}
         event EventHandler^ GenerationChanged;
         event Action<String^>^ StatusChanged;
@@ -67,7 +68,7 @@ namespace OdysseyLipSync { namespace Controls {
         System::ComponentModel::BackgroundWorker^ keyWorker_;FacialAnimation^ boundAnimation_;Odyssey::Classes::Systems::Dialogue::Script::DialogueProject^ boundProject_;
         void EditKey(Object^,System::ComponentModel::DoWorkEventArgs^);void KeyEdited(Object^,System::ComponentModel::RunWorkerCompletedEventArgs^);void RemoveLayer(Object^,EventArgs^);void PublishPreview();void EnsureAuthoring();
         System::Collections::Generic::List<FacialLayerRow^>^ rows_;
-        FacialAuthoringLibrary^ library_;bool libraryWritable_;String^ libraryError_;
+        FacialAuthoringLibrary^ library_;bool libraryWritable_;double lastLayerPosition_;String^ libraryError_;
         ComboBox^ snap_;void SnapChanged(Object^,EventArgs^);void ResetLayer(Object^,EventArgs^);void ResetInfluence(Object^,EventArgs^);
         void RefreshPoseStates();void PoseSelected(Object^,EventArgs^);void PoseNameChanged(Object^,EventArgs^);
         void MigrateLowerFacePoses();void MigratePoseGroup(String^ group);void SaveLibrary();void AddPresetToolbar(Panel^ body,String^ group);void PoseAction(Object^,EventArgs^);void KeyPose(String^ group);

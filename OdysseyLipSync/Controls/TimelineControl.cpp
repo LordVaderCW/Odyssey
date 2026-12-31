@@ -1,4 +1,4 @@
-﻿#include "../UI/OdysseyUI.h"
+#include "../UI/OdysseyUI.h"
 #include "TimelineControl.h"
 #include "AnimationPlotColors.h"
 using namespace System::ComponentModel;
@@ -9,6 +9,7 @@ namespace OdysseyLipSync { namespace Controls {
         SetStyle(ControlStyles::AllPaintingInWmPaint | ControlStyles::UserPaint | ControlStyles::OptimizedDoubleBuffer | ControlStyles::ResizeRedraw | ControlStyles::Selectable, true);
         TabStop = true; Dock = DockStyle::Fill; MinimumSize = Drawing::Size(100, 50);
         peakWorker_=gcnew BackgroundWorker();peakWorker_->DoWork+=gcnew DoWorkEventHandler(this,&TimelineControl::CalculatePeaks);peakWorker_->RunWorkerCompleted+=gcnew RunWorkerCompletedEventHandler(this,&TimelineControl::PeaksReady);
+        session_->PreviewChanged+=gcnew EventHandler(this,&TimelineControl::RefreshDuration);
         session_->CurvesChanged+=gcnew EventHandler(this,&TimelineControl::RefreshData);
         session_->Changed += gcnew EventHandler(this, &TimelineControl::RefreshData);
         session_->PlayheadChanged += gcnew EventHandler(this, &TimelineControl::RefreshPosition);
@@ -19,11 +20,14 @@ namespace OdysseyLipSync { namespace Controls {
     {
         closing_=true;cachedAudio_=nullptr;peaks_=nullptr;if(!peakWorker_->IsBusy)delete peakWorker_;session_->CurvesChanged-=gcnew EventHandler(this,&TimelineControl::RefreshData);
         delete plot_;
+        session_->PreviewChanged-=gcnew EventHandler(this,&TimelineControl::RefreshDuration);
         session_->Changed -= gcnew EventHandler(this, &TimelineControl::RefreshData);
         session_->PlayheadChanged -= gcnew EventHandler(this, &TimelineControl::RefreshPosition);
     }
+    void TimelineControl::RefreshDuration(Object^,EventArgs^){double duration=session_->Duration;if(plotDuration_==duration)return;plotDuration_=duration;offset_=Math::Max(0.0,Math::Min(duration-duration/zoom_,offset_));dirtyPlot_=true;Invalidate();}
     void TimelineControl::RefreshData(Object^, EventArgs^)
     {
+        RefreshDuration(nullptr,EventArgs::Empty);
         if (cachedAudio_ != session_->Audio) { cachedAudio_ = session_->Audio;peaks_=session_->WaveformPeaks;if(waveform_&&peaks_==nullptr&&cachedAudio_!=nullptr&&!peakWorker_->IsBusy)UI::OdysseyUiDispatcher::StartWorker(peakWorker_,cachedAudio_); }
         dirtyPlot_=true;Invalidate();
     }
@@ -44,14 +48,15 @@ namespace OdysseyLipSync { namespace Controls {
         if(!session_->IsPlaying&&IsHandleCreated)Update();
     }
     void TimelineControl::OnFontChanged(EventArgs^ e){Control::OnFontChanged(e);dirtyPlot_=true;Invalidate();}
-    void TimelineControl::ResetView() { zoom_ = 1; offset_ = 0; dirtyPlot_=true;Invalidate(); }
-    void TimelineControl::ZoomBy(double factor){zoom_=Math::Max(1.0,Math::Min(256.0,zoom_*factor));offset_=Math::Max(0.0,Math::Min(session_->Duration-session_->Duration/zoom_,session_->Position-session_->Duration/zoom_*.25));dirtyPlot_=true;Invalidate();}
+    void TimelineControl::ResetView() { zoom_ = 1; offset_ = 0; dirtyPlot_=true;Invalidate();ViewportChanged(this,EventArgs::Empty); }
+    void TimelineControl::ZoomBy(double factor){zoom_=Math::Max(1.0,Math::Min(256.0,zoom_*factor));offset_=Math::Max(0.0,Math::Min(session_->Duration-session_->Duration/zoom_,session_->Position-session_->Duration/zoom_*.25));dirtyPlot_=true;Invalidate();ViewportChanged(this,EventArgs::Empty);}
     void TimelineControl::LoopRange(Object^,EventArgs^){if(SelectionEnd<=SelectionStart)return;session_->LoopStart=SelectionStart;session_->LoopEnd=SelectionEnd;session_->LoopSelection=true;session_->LoopPlayback=true;Invalidate();}
     void TimelineControl::ClearRange(Object^,EventArgs^){SelectionStart=0;SelectionEnd=0;session_->LoopSelection=false;Invalidate();}
     double TimelineControl::TimeAt(int x) { return Math::Max(0.0, Math::Min(session_->Duration, offset_ + x * session_->Duration / (Math::Max(1, ClientSize.Width) * zoom_))); }
     void TimelineControl::DrawPlot(Graphics^ g)
     {
         g->Clear(AnimationPlotColors::Background); int width = ClientSize.Width, height = ClientSize.Height; if (width <= 0 || height <= 0) return;
+        auto phones=previewPhones_!=nullptr?previewPhones_:session_->SelectedLine==nullptr?nullptr:session_->SelectedLine->Phonemes;
         double span = session_->Duration / zoom_, scale = width / span;
         Pen^ grid = gcnew Pen(AnimationPlotColors::Grid); Pen^ wave = gcnew Pen(waveform_?AnimationPlotColors::Waveform:Text=="Visemes"?AnimationPlotColors::Track(1):AnimationPlotColors::Primary);
         SolidBrush^ text = gcnew SolidBrush(AnimationPlotColors::Text);
@@ -86,9 +91,9 @@ namespace OdysseyLipSync { namespace Controls {
                     g->DrawLine(wave, static_cast<float>(x), middle-amplitude, static_cast<float>(x), middle+amplitude);
                 }
             }
-            else if (!waveform_ && session_->SelectedLine != nullptr && session_->SelectedLine->Phonemes != nullptr)
+            else if (!waveform_ && phones != nullptr)
             {
-                for each (auto phone in session_->SelectedLine->Phonemes->Items)
+                for each (auto phone in phones->Items)
                 {
                     float x = static_cast<float>((phone->Start - offset_) * scale), w = static_cast<float>((phone->End - phone->Start) * scale);
                     if (x + w < 0 || x > width) continue;
@@ -155,7 +160,7 @@ namespace OdysseyLipSync { namespace Controls {
         if ((ModifierKeys & (Keys::Control|Keys::Shift)) == (Keys::Control|Keys::Shift)) offset_ += (e->Delta > 0 ? -1 : 1) * session_->Duration / zoom_ * 0.1;
         else if ((ModifierKeys & Keys::Control) == Keys::Control) { zoom_ = Math::Max(1.0, Math::Min(256.0, zoom_ * (e->Delta > 0 ? 1.25 : 0.8))); offset_ = anchor - e->X * session_->Duration / (Math::Max(1, ClientSize.Width) * zoom_); }
         else offset_ += (e->Delta > 0 ? -1 : 1) * session_->Duration / zoom_ * 0.1;
-        offset_ = Math::Max(0.0, Math::Min(session_->Duration - session_->Duration / zoom_, offset_)); dirtyPlot_=true;Invalidate();
+        offset_ = Math::Max(0.0, Math::Min(session_->Duration - session_->Duration / zoom_, offset_)); dirtyPlot_=true;Invalidate();ViewportChanged(this,EventArgs::Empty);
     }
     void TimelineControl::OnKeyDown(KeyEventArgs^ e)
     {

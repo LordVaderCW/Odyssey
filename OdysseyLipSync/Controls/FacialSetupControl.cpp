@@ -36,12 +36,16 @@ namespace OdysseyLipSync { namespace Controls {
     void FacialSymmetryButton::OnPaint(PaintEventArgs^ e){
         auto p=OdysseyThemeManager::Palette;auto g=e->Graphics;g->Clear(Parent==nullptr?p->Panel:Parent->BackColor);bool hot=ClientRectangle.Contains(PointToClient(Control::MousePosition));
         OdysseyStandardArtwork::Surface(g,ClientRectangle,"Button",!Enabled?"Disabled":Checked?"Selected":hot?"Hovered":Focused?"Focused":"Enabled");
-        auto state=g->Save();auto pen=gcnew Pen(!Enabled?p->DisabledText:Checked||hot?p->BrandWhite:p->Text,1.4f);
-        try{g->SmoothingMode=Drawing2D::SmoothingMode::AntiAlias;float side=(float)OdysseyThemeManager::Scale(this,16);g->TranslateTransform((Width-side)/2,(Height-side)/2);g->ScaleTransform(side/16,side/16);
-            g->DrawLine(pen,8.f,1.f,8.f,15.f);
-            g->DrawPolygon(pen,gcnew array<PointF>{PointF(1,5),PointF(5,2),PointF(5,14),PointF(1,11)});
-            g->DrawPolygon(pen,gcnew array<PointF>{PointF(15,5),PointF(11,2),PointF(11,14),PointF(15,11)});
-        }finally{delete pen;g->Restore(state);}
+        auto state=g->Save();auto pen=gcnew Pen(!Enabled?p->DisabledText:Checked||hot?p->BrandWhite:p->Text,1.f);
+        auto shaded=gcnew SolidBrush(Enabled?p->Navy:p->DisabledText);auto light=gcnew SolidBrush(p->BrandWhite);
+        auto letter=gcnew SolidBrush(Enabled?p->Navy:p->DisabledText);auto font=gcnew Drawing::Font("Segoe UI",9.f,FontStyle::Bold,GraphicsUnit::Pixel);
+        auto format=gcnew StringFormat();format->Alignment=StringAlignment::Center;format->LineAlignment=StringAlignment::Center;format->FormatFlags=StringFormatFlags::NoWrap;
+        try{g->SmoothingMode=Drawing2D::SmoothingMode::AntiAlias;float side=(float)OdysseyThemeManager::Scale(this,20);g->TranslateTransform((Width-side)/2,(Height-side)/2);g->ScaleTransform(side/20,side/20);
+            auto left=gcnew array<PointF>{PointF(1,5),PointF(9,2),PointF(9,18),PointF(1,15)};
+            auto right=gcnew array<PointF>{PointF(11,2),PointF(19,5),PointF(19,15),PointF(11,18)};
+            g->FillPolygon(shaded,left);g->FillPolygon(light,right);g->DrawPolygon(pen,left);g->DrawPolygon(pen,right);
+            g->DrawString("S",font,letter,RectangleF(11,3,8,14),format);
+        }finally{delete format;delete font;delete letter;delete light;delete shaded;delete pen;g->Restore(state);}
         if(Focused&&ShowFocusCues)ControlPaint::DrawFocusRectangle(g,Rectangle::Inflate(ClientRectangle,-3,-3));
     }
     OdysseyStrengthSlider::OdysseyStrengthSlider(){Height=24;TabStop=true;AccessibleRole=System::Windows::Forms::AccessibleRole::Slider;SetStyle(ControlStyles::UserPaint|ControlStyles::OptimizedDoubleBuffer|ControlStyles::AllPaintingInWmPaint|ControlStyles::ResizeRedraw,true);}
@@ -58,7 +62,7 @@ namespace OdysseyLipSync { namespace Controls {
             ||id->StartsWith("Brows_browRaiseOuter")||id->StartsWith("Forehead_browRaiseOuter")||id->StartsWith("Mouth_mouthCornerPull")
             ||id->StartsWith("Mouth_mouthUpperLipRaise")||id->StartsWith("Mouth_mouthLowerLipDepress")||id->StartsWith("Cheek_eyeCheekRaise")
             ||id->StartsWith("Ears_earUp")||id=="HeadPosition_Up"||id=="HeadDirection_Lookup";
-        if(vertical){LeftCaption=control->Negative==nullptr?"0":"D";RightCaption=id->StartsWith("Mouth_mouthLowerLipDepress")?"D":"U";}
+        if(vertical){LeftCaption=control->Negative==nullptr?"":"↓";RightCaption=id->StartsWith("Mouth_mouthLowerLipDepress")?"↓":"↑";}
         Invalidate();return label;
     }
     static void SliderPart(Graphics^ g,Image^ image,RectangleF src,RectangleF dst,Imaging::ImageAttributes^ attributes)
@@ -311,12 +315,12 @@ namespace OdysseyLipSync { namespace Controls {
     void FacialSetupControl::RefreshSession(Object^,EventArgs^){if(boundProject_!=session_->Project||boundAnimation_!=session_->Animation){boundProject_=session_->Project;boundAnimation_=session_->Animation;if(!editing_){influencePreview_->Clear();if(influenceWindow_!=nullptr)influenceWindow_->Close();for each(auto row in rows_){row->Audition=false;row->AutoPending=false;row->AutoAnimation=nullptr;}session_->LayerPreview=nullptr;}}RefreshDirectionTiming(nullptr,EventArgs::Empty);RefreshPosition(nullptr,EventArgs::Empty);}
     void FacialSetupControl::RefreshDirectionTiming(Object^,EventArgs^){refreshing_=true;auto timing=LipSyncDirectionAuthoring::ReadTiming(session_->Animation);directionOverride_->Checked=timing->Enabled;directionOverride_->Enabled=true;auto times=gcnew array<double>{timing->Transition,timing->Hold,timing->Release};for(int i=0;i<3;++i){directionTimes_[i]->Value=Decimal(times[i]);directionTimes_[i]->Enabled=timing->Enabled;}directionApply_->Enabled=session_->Animation!=nullptr&&!keyWorker_->IsBusy;refreshing_=false;}
     void FacialSetupControl::RefreshPosition(Object^,EventArgs^){
-        if(editing_||disposed_)return;refreshing_=true;bool cleared=false;auto muted=LipSyncDirectionAuthoring::MutedChannels(session_->Animation);
+        if(editing_||disposed_)return;refreshing_=true;bool cleared=false;bool moved=Math::Abs(lastLayerPosition_-session_->Position)>1e-8;lastLayerPosition_=session_->Position;auto muted=LipSyncDirectionAuthoring::MutedChannels(session_->Animation);
         auto curves=gcnew Dictionary<String^,FacialCurve^>();if(session_->Animation!=nullptr)for each(auto curve in session_->Animation->Curves)curves[curve->Channel]=curve;
         for each(auto row in rows_){row->Slider->Enabled=true;row->Key->Enabled=!keyWorker_->IsBusy;row->Remove->Enabled=session_->Animation!=nullptr&&!keyWorker_->IsBusy;row->Enabled->Enabled=true;
-            if(session_->AutoKey&&!row->AutoPending&&row->Audition){row->Audition=false;cleared=true;}if(!row->Audition){double positive=0,negative=0;bool enabled=false;
-                for each(auto d in gcnew array<FacialLayerDefinition^>{row->Definition,row->Control->Negative})if(d!=nullptr){FacialCurve^ curve;double strength=curves->TryGetValue(d->WeightChannel,curve)?curve->Evaluate(session_->Position):0;bool active=curves->TryGetValue(d->EnabledChannel,curve)&&curve->Evaluate(session_->Position)>=.5;if(muted->Contains(d->WeightChannel)){strength=0;active=false;}enabled|=active;if(d==row->Definition)positive=strength;else negative=strength;}
-                row->Slider->Value=static_cast<int>(Math::Round(row->Control->Negative==nullptr?positive*100:50+(positive-negative)*50));row->Enabled->Checked=session_->Animation==nullptr||enabled;
+            if(moved&&session_->AutoKey&&!row->AutoPending&&row->Audition){row->Audition=false;cleared=true;}if(!row->Audition){double positive=0,negative=0;bool enabled=false,authored=false;
+                for each(auto d in gcnew array<FacialLayerDefinition^>{row->Definition,row->Control->Negative})if(d!=nullptr){FacialCurve^ curve;double strength=curves->TryGetValue(d->WeightChannel,curve)?curve->Evaluate(session_->Position):0;bool hasEnable=curves->TryGetValue(d->EnabledChannel,curve)&&curve->Keys->Count>0;authored|=hasEnable;bool active=hasEnable&&curve->Evaluate(session_->Position)>=.5;if(muted->Contains(d->WeightChannel)){strength=0;active=false;}enabled|=active;if(d==row->Definition)positive=strength;else negative=strength;}
+                row->Slider->Value=static_cast<int>(Math::Round(row->Control->Negative==nullptr?positive*100:50+(positive-negative)*50));row->Enabled->Checked=!authored||enabled;
             }row->Value->Text=row->Slider->Value.ToString()+"%";
         }refreshing_=false;if(cleared)PublishPreview();RefreshInfluences();RefreshPoseStates();
     }
@@ -334,7 +338,7 @@ namespace OdysseyLipSync { namespace Controls {
         auto pair=row->Pair!=nullptr&&row->Link->Checked?row->Pair:nullptr;
         try{if(session_->Animation!=row->AutoAnimation||session_->EditRevision!=row->AutoRevision)throw gcnew InvalidOperationException("The animation changed during this adjustment. Please try again.");if(keyWorker_->IsBusy)throw gcnew InvalidOperationException("Wait for the pending expression key edit.");
             auto controls=gcnew List<FacialControlDefinition^>();controls->Add(row->Control);if(pair!=nullptr)controls->Add(pair->Control);
-            EnsureAuthoring();editing_=true;session_->AutoKeyControls(controls->ToArray(),row->AutoTime,row->Slider->Value/100.0,row->Enabled->Checked,Interpolation);
+            editing_=true;EnsureAuthoring();session_->AutoKeyControls(controls->ToArray(),row->AutoTime,row->Slider->Value/100.0,row->Enabled->Checked,Interpolation);
             row->Audition=false;if(pair!=nullptr)pair->Audition=false;StatusChanged("AutoKey: "+row->Control->Name+" at "+row->AutoTime.ToString("F3")+" s.");
         }catch(Exception^ error){StatusChanged(error->Message);}finally{row->AutoPending=false;editing_=false;PublishPreview();RefreshPosition(nullptr,EventArgs::Empty);}
     }

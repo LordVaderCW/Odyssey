@@ -1,4 +1,6 @@
-﻿#pragma once
+#pragma once
+#include "KeyframeBar.h"
+#include "SpeechEditor.h"
 #include "../Application/ProductionWorkflow.h"
 #include "../Application/ProjectLoader.h"
 #include "TimelineControl.h"
@@ -33,6 +35,7 @@ namespace OdysseyLipSync { namespace Controls {
         void SaveLayout();
         void RestoreLayout();
         void ShowAnimation();
+        void ShowSpeech();
         void ShowScreenplay();
         void ShowDocument(String^ title,Control^ content);
         void ShowCharacter(){character_->Focus();}
@@ -70,7 +73,9 @@ namespace OdysseyLipSync { namespace Controls {
     private:
         Application::DocumentSession^ session_;
         UI::OdysseyDockManager^ dock_;
-        Form^ animationWindow_;Panel^ leftColumn_;UI::OdysseyDockPanel^ projectPanel_;UI::OdysseyDockPanel^ speechPanel_;
+        KeyframeBar^ keyframeBar_;SpeechEditorWindow^ speechWindow_;
+        void OpenAnimationClick(Object^,EventArgs^);void KeyAllClick(Object^,EventArgs^);void PlayContext(Object^,MouseEventArgs^);
+        Form^ animationWindow_;Panel^ leftColumn_;UI::OdysseyDockPanel^ projectPanel_;
         UI::OdysseyDockPanel^ facialPanel_;
         void UpdateFacialPanel(Object^,EventArgs^);
         void UpdateLeftPanels(Object^,EventArgs^);
@@ -101,6 +106,7 @@ namespace OdysseyLipSync { namespace Controls {
         array<UI::OdysseyButton^>^ speedButtons_;
         void RefreshSpeedButtons();
         ToolTip^ tips_;
+        NumericUpDown^ frameNumber_;bool bindingFrame_;void SeekFrame(Object^,EventArgs^);
         Button^ followButton_;Button^ cancelButton_;Button^ autoKeyButton_;Button^ directionsButton_;
         Button^ loopButton_; Button^ subtitleButton_;Button^ generateButton_;
         void SpeedChanged(Object^ sender,EventArgs^ e);

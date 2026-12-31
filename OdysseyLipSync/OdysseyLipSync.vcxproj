@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|Win32">
@@ -169,7 +169,7 @@
     <ClInclude Include="Controls\ScreenplayReadingControl.h" />
     <ClInclude Include="Audio\NativeMp3Decoder.h" />
     <ClInclude Include="Interoperability\AudioImporter.h" />
-    <ClInclude Include="Controls\TimelineControl.h" />
+    <ClInclude Include="Controls\TimelineControl.h" /><ClInclude Include="Controls\KeyframeBar.h" /><ClInclude Include="Controls\SpeechEditor.h" />
     <ClInclude Include="Forms\AnimationGenerationForm.h" />
     <ClInclude Include="Forms\NewProjectForm.h" />
     <ClInclude Include="UI\OdysseyUI.h" />
@@ -220,7 +220,7 @@
       <ExceptionHandling>Sync</ExceptionHandling>
     </ClCompile>
     <ClCompile Include="Interoperability\AudioImporter.cpp" />
-    <ClCompile Include="Controls\TimelineControl.cpp" />
+    <ClCompile Include="Controls\TimelineControl.cpp" /><ClCompile Include="Controls\KeyframeBar.cpp" /><ClCompile Include="Controls\SpeechEditor.cpp" />
     <ClCompile Include="Forms\AnimationGenerationForm.cpp" />
     <ClCompile Include="Forms\NewProjectForm.cpp" />
     <ClCompile Include="UI\OdysseyUI.cpp" />

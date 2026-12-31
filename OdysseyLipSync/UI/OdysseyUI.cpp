@@ -1,4 +1,4 @@
-﻿#include "OdysseyUI.h"
+#include "OdysseyUI.h"
 #include "OdysseyScrollbars.h"
 #include "OdysseyFields.h"
 #include "OdysseyStandard.h"
@@ -2054,7 +2054,18 @@ Image ^ OdysseyIconRegistry::Get(String ^ command, int size)
         id = "dna";
     else if (id->StartsWith("workflow:"))
         id = id->Substring(9);
-    if (id == "keyframe")
+    if(id=="editphonemes")
+    {
+        g->DrawLines(pen,gcnew array<Point>{Point(3,3),Point(21,3),Point(21,17),Point(11,17),Point(6,21),Point(6,17),Point(3,17),Point(3,3)});
+        g->DrawLine(pen,7,8,7,12);g->DrawLine(pen,10,6,10,14);g->DrawLine(pen,13,8,13,12);g->DrawLine(pen,16,5,16,15);
+    }
+    else if(id=="previouskey"||id=="nextkey")
+    {
+        if(id=="nextkey"){g->TranslateTransform(24.f,0.f);g->ScaleTransform(-1.f,1.f);}
+        g->DrawLines(pen,gcnew array<Point>{Point(8,5),Point(2,12),Point(8,19)});
+        g->FillPolygon(OdysseyDrawing::Brush(ink),gcnew array<Point>{Point(16,5),Point(22,12),Point(16,19),Point(10,12)});
+    }
+    else if (id == "keyframe")
         g->FillPolygon(OdysseyDrawing::Brush(ink),gcnew array<Point>{Point(12,4),Point(20,12),Point(12,20),Point(4,12)});
     else if (id == "remove-key")
         g->DrawLine(pen,5,12,19,12);

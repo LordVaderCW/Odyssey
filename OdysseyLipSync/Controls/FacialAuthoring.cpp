@@ -1,4 +1,4 @@
-﻿// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 #include "FacialSetupControl.h"
 using namespace OdysseyLipSync::UI;
 using namespace System::Collections::Generic;
@@ -47,11 +47,17 @@ void FacialSetupControl::RefreshPoseStates(){
  }
 }
 void FacialSetupControl::KeyPose(String^ group){
- if(keyWorker_->IsBusy)throw gcnew InvalidOperationException("Wait for the pending key edit.");EnsureAuthoring();auto names=gcnew List<String^>();for each(auto r in rows_)if(FacialPoseGroups::Contains(group,r->Definition->Group))names->AddRange(FacialLayerAuthoring::ControlChannels(r->Control));
- auto before=session_->CaptureNamedCurves(names->ToArray());auto candidate=gcnew FacialAnimation();candidate->Duration=session_->Animation->Duration;candidate->FramesPerSecond=session_->Animation->FramesPerSecond;for each(auto c in before->Values)if(c!=nullptr)candidate->Curves->Add(FacialAnimationGenerator::Copy(c));
- for each(auto r in rows_)if(FacialPoseGroups::Contains(group,r->Definition->Group))FacialLayerAuthoring::SetAutoKey(candidate,r->Control,session_->Position,r->Slider->Value/100.0,r->Enabled->Checked,Interpolation);
- auto after=gcnew Dictionary<String^,FacialCurve^>();for each(auto c in candidate->Curves)after[c->Channel]=c;
- editing_=true;try{session_->CommitNamedCurves(before,after);for each(auto r in rows_)if(FacialPoseGroups::Contains(group,r->Definition->Group)){r->Audition=false;r->AutoPending=false;}PublishPreview();}finally{editing_=false;}RefreshPosition(nullptr,EventArgs::Empty);
+ if(keyWorker_->IsBusy)throw gcnew InvalidOperationException("Wait for the pending key edit.");
+ editing_=true;
+ try{
+  EnsureAuthoring();
+  auto names=gcnew List<String^>();for each(auto r in rows_)if(group==nullptr||FacialPoseGroups::Contains(group,r->Definition->Group))names->AddRange(FacialLayerAuthoring::ControlChannels(r->Control));
+  auto before=session_->CaptureNamedCurves(names->ToArray());auto candidate=gcnew FacialAnimation();candidate->Duration=session_->Animation->Duration;candidate->FramesPerSecond=session_->Animation->FramesPerSecond;for each(auto c in before->Values)if(c!=nullptr)candidate->Curves->Add(FacialAnimationGenerator::Copy(c));
+  for each(auto r in rows_)if(group==nullptr||FacialPoseGroups::Contains(group,r->Definition->Group))FacialLayerAuthoring::SetAutoKey(candidate,r->Control,session_->Position,r->Slider->Value/100.0,r->Enabled->Checked,Interpolation);
+  auto after=gcnew Dictionary<String^,FacialCurve^>();for each(auto c in candidate->Curves)after[c->Channel]=c;
+  session_->CommitNamedCurves(before,after);for each(auto r in rows_)if(group==nullptr||FacialPoseGroups::Contains(group,r->Definition->Group)){r->Audition=false;r->AutoPending=false;}PublishPreview();
+ }finally{editing_=false;}
+ RefreshPosition(nullptr,EventArgs::Empty);
 }
 void FacialSetupControl::PoseAction(Object^ sender,EventArgs^){
  auto b=safe_cast<Button^>(sender);auto bar=safe_cast<FacialPresetToolbar^>(b->Tag);

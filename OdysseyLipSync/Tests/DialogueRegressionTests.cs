@@ -55,6 +55,7 @@ internal static class DialogueRegressionTests
     {
         try
         {
+            if(args.Length>1&&args[1]=="--editors"){assertions+=EditorWorkspaceTests.Run(args[0]);Console.WriteLine("PASS: "+assertions+" editor workspace assertions");return 0;}
             if(args.Length>1&&args[1]=="--authoring"){assertions+=FacialAuthoringTests.Run(args[0]);CenteredExpressionControls(args[0]);AllPairedExpressionControls();FacialSetupLayers(args[0]);AutoKeyAndDirections(args[0]);Console.WriteLine("PASS: "+assertions+" facial authoring assertions");return 0;}
             if(args.Length>1&&args[1]=="--workspace"){
                 Stage(args[0],"FixedWorkspace",delegate{assertions+=DockingInteractionTests.RunCharacterPanel(args[0]);});
@@ -104,6 +105,7 @@ internal static class DialogueRegressionTests
             if(args.Length>1&&args[1]=="--startup"){StartupPresentation(args[0]);Console.WriteLine("PASS: "+assertions+" startup assertions");return 0;}
             if(args.Length>1&&args[1]=="--window-move"){WindowMoveUpdates();Console.WriteLine("PASS: "+assertions+" window move assertions");return 0;}
             if(args.Length>1&&args[1]=="--relocation"){BuildOutputPaths(args[0]);Console.WriteLine("PASS: "+assertions+" relocation assertions");return 0;}
+            if(args.Length>1&&args[1]=="--editors"){assertions+=EditorWorkspaceTests.Run(args[0]);Console.WriteLine("PASS: "+assertions+" editor workspace assertions");return 0;}
             if(args.Length>1&&args[1]=="--authoring"){AutoKeyAndDirections(args[0]);Console.WriteLine("PASS: "+assertions+" authoring assertions");return 0;}
             if(args.Length>1&&args[1]=="--directiontiming"){DirectionTiming(args[0]);BasicDirectionAnimation();NamedDirectionControls();Console.WriteLine("PASS: "+assertions+" direction timing assertions");return 0;}
             File.WriteAllText(Path.Combine(args[0],"regression-progress.log"),String.Empty);

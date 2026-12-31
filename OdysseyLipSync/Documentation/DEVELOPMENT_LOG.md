@@ -2409,3 +2409,26 @@ Validation/deployment:
 
 - Final layout correction: media controls and AutoKey now occupy the far left group, followed by Directions and playback speeds. Restored the empty 72px bottom strip, reserved for a future feature as requested.
 - Final verification: canonical x86 Release build passed 448 CharacterPanel assertions; inspected the live layout showing media at the left of the top toolbar and the retained blank bottom strip. Native file/product and managed assembly metadata report 1.6.9.0; About/status report 1.6.9. Normal interactive application relaunched successfully (PID 21356). Evidence: Build/Diagnostics/Workspace169/FinalToolbar and Workspace169/Version.
+
+## 2026-12-30 - LipSync 1.6.10: detailed symmetry icon
+- Version review: 1.6.9 -> 1.6.10, final-component increment for the symmetry artwork update; other product versions unchanged.
+- The shared 24px symmetry button now depicts a shaded left half and a light right half containing a centered S. Applies to both track and influence symmetry controls, preserving toggle behavior.
+- Verification: canonical x86 Release build passed 3,661 facial authoring assertions. Inspected rendered symmetry artwork in light and dark panel captures. File/product/assembly metadata 1.6.10.0 and About/status 1.6.10 agree. Relaunched normal interactive application (PID 4824). Evidence: Build/Diagnostics/Symmetry1610.
+
+## 2026-12-31 - LipSync 1.7.0: animation key bar and live Speech Editor
+- Version review: 1.6.10 -> 1.7.0; user-directed rollover after final component .10, one combined application update. SDK, IDE and Unreal plugin versions unchanged.
+- Fixed AutoKey losing manual enable/pose state; unkeyed facial tracks default On, vertical sliders use arrows, and added master Key All beside AutoKey.
+- Added the bottom keyframe bar with shared playback, frame entry, multi-track key selection/move/copy/delete/undo and modeless Time Configuration on right-click Play. Added active-range framing, key stepping and shared time display to the existing Animation Editor.
+- Moved speech controls, Phonemes, Visemes and renamed Audio Timeline into a modeless Speech Editor with synchronized lanes, editable phoneme timings, live sample/recording previews and undoable application preserving manual curves.
+- Reference research and intentional compatibility limits recorded in Documentation/EDITOR_WORKFLOW_RESEARCH.md.
+- Final verification: canonical Release x86 build; 322 editor-workspace, 3,661 facial-authoring and 449 character-panel assertions passed (4,432 total). Coverage includes all manually adjusted tracks, enable keys, the first Key All pose in a blank project, key edits surviving speech regeneration, range undo/redo, playback beyond audio, and complete speech auditions on short recordings. Inspected workspace, time configuration, speech curves and minimum-size captures.
+- The optional broader Automated suite stopped at an existing SettingsAppearanceTests assertion expecting 25 geometry editors. The unchanged settings implementation already contains the additional SectionTransitionMs field (26 editors). This unrelated test remains unchanged; a complete Automated-suite pass is not claimed.
+- Native file/product and managed assembly metadata report 1.7.0.0; About/status report 1.7.0. SDK 1.2.3, IDE 1.0.2 and Unreal plugin 0.4.3 are unchanged. Git diff whitespace checks passed. Canonical interactive application relaunched (PID 3240). Evidence: Build/Diagnostics/Editors170; broad-suite failure log: Build/Diagnostics/editors-170-automated.log.
+
+## 2026-12-31 - LipSync 1.7.1: consolidate animation controls into the ribbon and media bar
+- Version review: 1.7.0 -> 1.7.1, final-component increment for the requested control relocation; SDK, IDE and Unreal plugin unchanged.
+- Retired the main Speech Editor launcher panel and added an icon-bearing Speech Editor ribbon button between Add Audio and Match Script.
+- Moved Previous key, current-frame input and Next key before CC; placed Set pose beside Key All. Time Configuration remains available from right-click Play.
+- Removed the bottom button row so the keyframe timeline fills the reserved strip; its current/range counter is drawn transparently at the lower left.
+- Verification: canonical Release x86 build; 360 editor-workspace and 450 character-panel assertions passed (810 total). Checked ribbon launch and placement, key/frame navigation, Set pose placement, the sole full-height bottom timeline, transparent counter placement, 24px controls after settings refresh, and the minimum window width. Inspected normal and minimum-size rendered captures.
+- Version metadata (assembly/file/product 1.7.1.0), About and status (1.7.1) agree. Other products retain their versions. Canonical interactive application relaunched (PID 9472); evidence: Build/Diagnostics/Controls171. Git diff whitespace checks passed.

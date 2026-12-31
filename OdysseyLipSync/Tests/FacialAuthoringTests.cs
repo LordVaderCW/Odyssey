@@ -135,8 +135,8 @@ internal static class FacialAuthoringTests
      Check(label.Text==original,"track label identifies its complete movement and side: "+original);
      Check(label.Width>=WF.TextRenderer.MeasureText(label.Text,label.Font).Width,"full track label fits without ellipsis: "+label.Text+" / "+label.Width);
      Check(slider.Width>=140,"track retains usable drag width alongside the full label");
-     bool vertical=strength.RightCaption=="U"||strength.RightCaption=="D";
-     if(vertical){Check(strength.LeftCaption==(((FacialControlDefinition)Field(r,"Control")).Negative==null?"0":"D"),"vertical markers describe movement range");}
+     bool vertical=strength.RightCaption=="↑"||strength.RightCaption=="↓";
+     if(vertical){Check(strength.LeftCaption==(((FacialControlDefinition)Field(r,"Control")).Negative==null?"":"↓"),"vertical markers describe movement range");}
      else Check(strength.LeftCaption==(System.Text.RegularExpressions.Regex.IsMatch(original,@"\bleft\b",System.Text.RegularExpressions.RegexOptions.IgnoreCase)?"L":"")&&strength.RightCaption==(System.Text.RegularExpressions.Regex.IsMatch(original,@"\bright\b",System.Text.RegularExpressions.RegexOptions.IgnoreCase)?"R":""),"horizontal direction markers preserved");
      Check(area.RowCount==2&&area.Height==46,"tracks use a compact caption and control row");
      var symmetry=(WF.CheckBox)Field(r,"Link");if(Field(r,"Pair")!=null){Check(symmetry is C.FacialSymmetryButton&&symmetry.Text==""&&symmetry.Size==new Size(24,24),"symmetry is an image-only 24px toggle");Check(symmetry.Parent==area&&area.GetRow(symmetry)==1&&reset.Right<=symmetry.Left&&symmetry.Right+6<=enabled.Left,"symmetry sits between reset and On on the same track row");}
@@ -152,8 +152,8 @@ internal static class FacialAuthoringTests
     var snap=(WF.ComboBox)Field(c,"snap_");Check(snap.Parent.Parent==c&&snap.Parent.Dock==WF.DockStyle.Top,"facial toolbar lives above the scrolling sections");
     Check(Header(c,"Lower Face")!=null,"mouth, jaw and cheeks share Lower Face section");
     int lowerBars=0;foreach(var bar in (IEnumerable)Field(c,"presetBars_")){string group=(string)Field(bar,"Group");Check(group!="Mouth"&&group!="Jaw"&&group!="Cheek","old separate lower-face pose groups removed");if(group=="Lower Face"){lowerBars++;Check(((WF.ComboBox)Field(bar,"Names")).Parent==Header(c,"Lower Face").Tag,"shared pose selector belongs to Lower Face");}}Check(lowerBars==1,"exactly one Lower Face pose selector");
-    foreach(var id in new[]{"Mouth_mouthCornerPullL","Mouth_mouthCornerPullR","Brows_browRaiseInL","Eyes_eyeLookUpR","HeadPosition_Up"}){var slider=(C.OdysseyStrengthSlider)Field(Row(c,id),"Slider");Check(slider.LeftCaption=="D"&&slider.RightCaption=="U","bipolar vertical axis has D/U endpoints: "+id);}
-    Check(((C.OdysseyStrengthSlider)Field(Row(c,"Mouth_mouthLowerLipDepressL"),"Slider")).RightCaption=="D","lower-lip depression endpoint is Down");
+    foreach(var id in new[]{"Mouth_mouthCornerPullL","Mouth_mouthCornerPullR","Brows_browRaiseInL","Eyes_eyeLookUpR","HeadPosition_Up"}){var slider=(C.OdysseyStrengthSlider)Field(Row(c,id),"Slider");Check(slider.LeftCaption=="↓"&&slider.RightCaption=="↑","bipolar vertical axis has D/U endpoints: "+id);}
+    Check(((C.OdysseyStrengthSlider)Field(Row(c,"Mouth_mouthLowerLipDepressL"),"Slider")).RightCaption=="↓","lower-lip depression endpoint is Down");
     var sample=(C.OdysseyStrengthSlider)Field(Row(c,"Angry"),"Slider");
     foreach(var step in new[]{0,1,2,5,10,20,25}){snap.SelectedItem=step==0?"Off":step.ToString();foreach(var r in (IEnumerable)Field(c,"rows_"))Check(((C.OdysseyStrengthSlider)Field(r,"Slider")).SnapPercent==step,"snap applied to every track");
      foreach(int raw in new[]{0,7,23,48,51,87,100}){int expected=step==0?raw:(int)Math.Round(raw/(double)step,MidpointRounding.AwayFromZero)*step;Near((int)Call(sample,"SnapValue",raw),Math.Min(100,expected),"percentage snap grid");}
