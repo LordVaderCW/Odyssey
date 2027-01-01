@@ -2414,6 +2414,43 @@ internal static class DialogueRegressionTests
     private static void ConnectedSpeech()
     {
         foreach(int fps in new[]{24,30,60,120}) {
+            var ramp=new FacialCurve{Channel="tongueTipUp"};
+            for(int i=0;i<=3;++i)ramp.Keys.Add(new FacialKey{Time=i/120.0,Value=.6-.1*i});
+            FacialAnimationGenerator.ConfigureCurve(ramp,FacialInterpolation.SmoothStep,new CurveGenerationSettings());
+            Near(ramp.Evaluate(1.0/120),.5,.0025,"smoothstep fit preserves tip speed");
+            var galaxy=new PhonemeResource();
+            galaxy.Items.Add(new TimedPhoneme{Symbol="G",Start=.03,End=.15});
+            galaxy.Items.Add(new TimedPhoneme{Symbol="AE",Start=.15,End=.25});
+            galaxy.Items.Add(new TimedPhoneme{Symbol="L",Start=.25,End=.34});
+            galaxy.Items.Add(new TimedPhoneme{Symbol="AH",Start=.34,End=.40});
+            galaxy.Items.Add(new TimedPhoneme{Symbol="K",Start=.40,End=.46});
+            var lateral=FacialAnimationGenerator.Generate(galaxy,fps,1,null,.14,FacialInterpolation.SmoothStep);
+            var mapped=MetaHumanFaceMap.BakePreview(lateral,null,CancellationToken.None);
+            Check(mapped.Evaluate("CTRL_expressions_tongueTipUp",.29)>.8,"L tip behind incisors");
+            Check(mapped.Evaluate("CTRL_expressions_tongueNarrow",.29)>.4,"narrow lateral tip");
+            Check(mapped.Evaluate("CTRL_expressions_tongueThin",.29)>.34,"shape lateral tip");
+            Check(lateral.Evaluate("tongueTipUp",.36)>.15 && lateral.Evaluate("tongueTipUp",.36)<.62,"tip lowering through AH");
+            Check(lateral.Evaluate("tongueTipUp",.40)<.07,"tip released before K");
+            double last=0;
+            bool lowering=false;
+            for(int f=0;f<=fps*.4;++f) {
+                double t=f/(double)fps, tip=lateral.Evaluate("tongueTipUp",t);
+                Near(lateral.Evaluate("tongueOut",t),0,1e-8,"no interdental reach for L");
+                Check(Math.Abs(tip-last)*fps<15,"smooth L lift and release");
+                if(tip<last-1e-7)lowering=true;
+                if(lowering)Check(tip<=last+1e-7,"single L peak");
+                last=tip;
+            }
+            galaxy.Items[1].Symbol="B";
+            var closed=FacialAnimationGenerator.Generate(galaxy,fps,1,null,.14);
+            Near(closed.Evaluate("lipClose",.21),1,1e-7,"B stays sealed before L");
+            Near(closed.Evaluate("tongueTipUp",.21),0,1e-7,"wait for clearance after B");
+            if(fps>=60) {
+                double support=closed.Evaluate("tongueUp",.25);
+                Check(support>=.019 && support<.04,"support tongue body at B release");
+            }
+            var delayed=FacialAnimationGenerator.Generate(galaxy,fps,1,null,0);
+            Near(delayed.Evaluate("tongueTipUp",.20),0,1e-7,"zero preparation for L");
             foreach(string phone in new[]{"TH","DH"}) {
                 var syllable=new PhonemeResource();
                 syllable.Items.Add(new TimedPhoneme{Symbol=phone,Start=.12,End=.30});
@@ -2446,6 +2483,10 @@ internal static class DialogueRegressionTests
                 var rig=MetaHumanFaceMap.BakePreview(a,null,CancellationToken.None);
                 Near(rig.Evaluate("CTRL_expressions_teethDownU",.18),.075,1e-7,"slight upper teeth descent "+phone);
                 Near(rig.Evaluate("CTRL_expressions_mouthLowerLipBiteL",.18),.68,1e-7,"lip tucked "+phone);
+                foreach(string side in new[]{"L","R"}) {
+                    Near(rig.Evaluate("CTRL_expressions_mouthLipsPushD"+side,.18),.20,1e-7,"center lower rim "+phone);
+                    Near(rig.Evaluate("CTRL_expressions_mouthLipsPushD"+side,.34),0,1e-7,"release rim into vowel "+phone);
+                }
                 Check(rig.Evaluate("CTRL_expressions_mouthLowerLipRollOutR",.29)>.05,"lower lip springs back "+phone);
                 Check(rig.Evaluate("CTRL_expressions_teethDownU",.30)<.01,"teeth clear the lip "+phone);
                 Near(a.Evaluate("lowerLipRollOut",.38),0,1e-7,"return settles within AH");
@@ -2486,6 +2527,21 @@ internal static class DialogueRegressionTests
                     Check(change.Evaluate("upperTeethDown",t)<.005,"teeth clear before tongue advances");
                 }
                 Check(change.Evaluate("lowerLipRollIn",t)*change.Evaluate("lowerLipRollOut",t)<1e-7,"no opposing curls");
+            }
+            if(fps>=60) {
+                transition.Items[1].End=.34;
+                transition.Items[2].Start=.34;
+                transition.Items[2].End=.39;
+                transition.Items.Add(new TimedPhoneme{Symbol="G",Start=.39,End=.51});
+                var brief=FacialAnimationGenerator.Generate(transition,fps,1,null);
+                Check(brief.Evaluate("tongueOut",.32)>.18,"short DH retains its target");
+                Check(brief.Evaluate("tongueOut",.35)>.08,"gradual withdrawal into short AH");
+                Near(brief.Evaluate("tongueOut",.39),0,1e-7,"tip released within AH");
+                for(int f=(int)(fps*.25)+1;f<=fps*.38;++f) {
+                    double now=f/(double)fps, prior=(f-1)/(double)fps;
+                    Check(Math.Abs(brief.Evaluate("jawOpen",now)-brief.Evaluate("jawOpen",prior))*fps<9,"smooth jaw release from F");
+                    Check(Math.Abs(brief.Evaluate("tongueOut",now)-brief.Evaluate("tongueOut",prior))*fps<7,"smooth short DH");
+                }
             }
             Check(change.Evaluate("lowerLipBite",.12)<change.Evaluate("lowerLipBite",.16),"gradual lower-lip landing");
             Check(change.Evaluate("upperTeethDown",.12)<.04,"incisors ease in after lift");
@@ -2841,7 +2897,7 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
         {
             var source=FacialAnimationGenerator.Generate(phones,fps,1,null);
             var baked=MetaHumanFaceMap.BakePreview(source,null,CancellationToken.None);
-            Check(baked.Curves.Count==72 && baked.Format=="ofac","complete MetaHuman bake "+fps);
+            Check(baked.Curves.Count==74 && baked.Format=="ofac","complete MetaHuman bake "+fps);
             for(int frame=0;frame<=Math.Ceiling(source.Duration*fps);++frame)
             {
                 double time=Math.Min(source.Duration,(double)frame/fps);
@@ -3328,7 +3384,7 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
         profile.Bones[0].Controls.Add("missing");Reject(profile.Validate,"dangling bone control rejected");
         var animation=new FacialAnimation{Duration=10};var jaw=new FacialCurve{Channel="jawOpen",Manual=true};jaw.Keys.Add(new FacialKey{Time=0,Value=.7});animation.Curves.Add(jaw);
         var previewRig=MetaHumanFaceMap.CreatePreviewProfile();previewRig.Validate();
-        Check(previewRig.Bindings.Count==72,"MetaHuman speech and upper-face preview profile");
+        Check(previewRig.Bindings.Count==74,"MetaHuman speech and upper-face preview profile");
         var preview=MetaHumanFaceMap.EvaluatePreview(animation,0,null,null);Near(preview["CTRL_expressions_jawOpen"],.7,1e-9,"speech enters real FDS jaw input");
         var close=new FacialCurve{Channel="lipClose"};close.Keys.Add(new FacialKey{Time=0,Value=.8});animation.Curves.Add(close);
         preview=MetaHumanFaceMap.EvaluatePreview(animation,0,null,null);
@@ -3682,7 +3738,7 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
         var phones=new PhonemeResource();phones.Items.Add(new TimedPhoneme {Symbol="AA",Start=0.1,End=0.4});phones.Items.Add(new TimedPhoneme {Symbol="P",Start=0.4,End=0.6});
         foreach(int fps in new[]{24,25,30,48,50,60,120})
         {
-            var animation=FacialAnimationGenerator.Generate(phones,fps,1,null);animation.Validate();Check(animation.Curves.Count==24,"generated channels "+fps);
+            var animation=FacialAnimationGenerator.Generate(phones,fps,1,null);animation.Validate();Check(animation.Curves.Count==25,"generated channels "+fps);
             Check(animation.Evaluate("jawOpen",0.25)>0.5,"open vowel");Check(animation.Evaluate("lipClose",0.5)>0.95,"bilabial closure");Check(animation.Evaluate("jawOpen",0.5)<0.01,"closure constrains jaw");
             Near(animation.Evaluate("jawOpen",animation.Duration),0,0.00001,"neutral tail");
         }

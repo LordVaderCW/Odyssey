@@ -287,7 +287,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
     public static class FacialAnimationGenerator
     {
         /// <summary>Current articulation algorithm revision.</summary>
-        public const int CurrentVersion = 8;
+        public const int CurrentVersion = 10;
         /// <summary>Default preparation time in seconds; tune to the recording.</summary>
         public const double DefaultAnticipationSeconds = .08;
         private static readonly HashSet<string> VowelSymbols=new HashSet<string>(new[]{"AA","AE","AH","AO","AW","AY","EH","ER","EY","IH","IY","OW","OY","UH","UW","AX","AXR","IX","UX"},StringComparer.OrdinalIgnoreCase);
@@ -321,7 +321,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
         }
         private const int UpperRoll=8, LowerRoll=9, TipUp=15, TongueDown=16, TongueOut=17;
         private const int UpperTeethDown=18, LowerRollOut=19, TongueNarrow=20;
-        private const int LowerLipUp=21, CornerNarrow=22, TongueThin=23;
+        private const int LowerLipUp=21, CornerNarrow=22, TongueThin=23, LowerLipPush=24;
         private static bool Labiodental(string symbol) { return symbol=="F" || symbol=="V"; }
         private static bool Interdental(string symbol) { return symbol=="TH" || symbol=="DH"; }
         // Keep the tip visible during TH/DH, then let the next vowel take over.
@@ -330,10 +330,25 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
         {
             bool connected=next!=null && next.Start-phone.End<.001;
             bool vowel=connected && IsVowel(next.Symbol);
-            double intoNext=connected ? Math.Min(vowel ? .040 : .018,(next.End-next.Start)*.60) : 0;
+            double intoNext=connected ? Math.Min(vowel ? .055 : .022,(next.End-next.Start)*(vowel ? .90 : .60)) : 0;
             double early=Math.Min(vowel ? .012 : .018,(phone.End-phone.Start)*.25);
             if(connected && Interdental(next.Symbol))early=0;
-            return Gesture(time-phone.Start,phone.End-time-early,Math.Min(lead,.045),early+intoNext);
+            // Finish advancing just inside the consonant, even when preparation
+            // is shortened by a preceding phone. Keep a plateau on short DH.
+            double settle=Math.Min(.016,(phone.End-phone.Start)*.35);
+            return Gesture(time-phone.Start-settle,phone.End-time-early,Math.Min(lead,.075)+settle,early+intoNext);
+        }
+        // The tongue rises through the preceding vowel, settles behind the
+        // incisors and starts down before the following vowel takes over.
+        private static double LateralGesture(TimedPhoneme phone,TimedPhoneme next,double time,double lead)
+        {
+            double duration=phone.End-phone.Start;
+            bool connected=next!=null && next.Start-phone.End<.001 && Speech(next.Symbol);
+            bool vowel=connected && IsVowel(next.Symbol);
+            double settle=Math.Min(.030,duration*.34);
+            double early=Math.Min(vowel ? .032 : .050,duration*.35);
+            double tail=connected ? Math.Min(vowel ? .080 : .024,next.End-next.Start) : 0;
+            return Gesture(time-phone.Start-settle,phone.End-time-early,lead+settle,early+tail);
         }
         private static bool IndependentGesture(int channel)
         {
@@ -352,9 +367,13 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
             if (Double.IsNaN(intensity) || intensity < 0 || intensity > 1) throw new ArgumentOutOfRangeException("intensity");
             var result = new FacialAnimation { ArticulationVersion = CurrentVersion, AnticipationSeconds = anticipationSeconds, DialogueId = phonemes.DialogueId, FramesPerSecond = fps, Duration = phonemes.Items.Count == 0 ? 0 : phonemes.Items[phonemes.Items.Count - 1].End + 0.12 };
             result.Validate(); if (previous != null) previous.Validate();
-            string[] channels = { "jawOpen", "lipClose", "lipRound", "lipStretch", "tongueUp", "lowerLipBite", "upperLipRaise", "lowerLipDepress", "upperLipRollIn", "lowerLipRollIn", "lipPress", "lipPurse", "mouthCornerPull", "mouthCornerDepress", "upperLipDown", "tongueTipUp", "tongueDown", "tongueOut", "upperTeethDown", "lowerLipRollOut", "tongueNarrow", "lowerLipUp", "cornerNarrow", "tongueThin" };
+            string[] channels = { "jawOpen", "lipClose", "lipRound", "lipStretch", "tongueUp", "lowerLipBite", "upperLipRaise", "lowerLipDepress", "upperLipRollIn", "lowerLipRollIn", "lipPress", "lipPurse", "mouthCornerPull", "mouthCornerDepress", "upperLipDown", "tongueTipUp", "tongueDown", "tongueOut", "upperTeethDown", "lowerLipRollOut", "tongueNarrow", "lowerLipUp", "cornerNarrow", "tongueThin", "lowerLipPush" };
             var dentalPose=new double[channels.Length];
-            if(english)for(int c=0;c<channels.Length;++c)dentalPose[c]=profile.Weight("TH",channels[c]);
+            var lateralPose=new double[channels.Length];
+            if(english)for(int c=0;c<channels.Length;++c) {
+                dentalPose[c]=profile.Weight("TH",channels[c]);
+                lateralPose[c]=profile.Weight("L",channels[c]);
+            }
             long frames = (long)Math.Ceiling(result.Duration * fps);
             if ((frames + 1) * channels.Length > 2000000) throw new ArgumentException("Clip exceeds the animation key budget; split into dialogue lines.");
             foreach (string channel in channels)
@@ -390,7 +409,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
             {
                 double time = Math.Min(result.Duration, (double)frame / fps); var values = new double[channels.Length];
                 double totalWeight = 0, speechGate = 0, closure = 0, bite = 0, biteJaw = 1;
-                double lipReturn=0, interdental=0, tipPreparation=0, tipAlignment=0;
+                double lipReturn=0, lateral=0, lateralWeight=0, interdental=0, tipPreparation=0, tipAlignment=0;
                 while (first < phonemes.Items.Count && phonemes.Items[first].End + 0.1 < time) ++first;
                 for (int i = first; i < phonemes.Items.Count && phonemes.Items[i].Start - anticipationSeconds <= time; ++i)
                 {
@@ -406,6 +425,18 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
                     string symbol=symbols[i], glide=glides[i];
                     bool labiodental=english && Labiodental(symbol);
                     bool th=english && Interdental(symbol);
+                    bool lateralPhone=english && symbol=="L";
+                    if(lateralPhone) {
+                        // A vowel can share the lift. Keep the usual shorter
+                        // preparation after a consonant or at phrase entry.
+                        double liftLead=Math.Min(lead,.070);
+                        if(i>0 && starts[i]<phone.Start && envelopes[i-1]==vowelCurve) {
+                            double available=phone.Start-Math.Max(starts[i],phonemes.Items[i-1].Start-.040);
+                            liftLead=Math.Min(Math.Min(.140,anticipationSeconds),available);
+                        }
+                        lateralWeight=Math.Max(lateralWeight,weight);
+                        lateral=Math.Max(lateral,LateralGesture(phone,i+1<count ? phonemes.Items[i+1] : null,time,liftLead));
+                    }
                     if(th) {
                         interdental=Math.Max(interdental,InterdentalGesture(phone,i+1<count ? phonemes.Items[i+1] : null,time,lead));
                         // Flatten the tongue while it is still inside the mouth.
@@ -435,6 +466,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
                     }
                     totalWeight += weight;
                     for (int c = 0; c < channels.Length; ++c) {
+                        if(lateralPhone && (c==4 || c==TipUp || c==TongueNarrow || c==TongueThin))continue;
                         if(th && (c==TongueOut || c==TongueNarrow || c==TongueThin || c==TipUp || c==LowerLipUp || c==CornerNarrow))continue;
                         double target=profile.Weight(symbol,channels[c]);
                         if(blend>0)target+=(profile.Weight(glide,channels[c])-target)*blend;
@@ -442,8 +474,8 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
                         // two lip surfaces roll off independently of the jaw.
                         if(english && IndependentGesture(c)) {
                             bool roll=c==UpperRoll || c==LowerRoll;
-                            double preparation=c==UpperRoll ? .100 : c==LowerRoll ? .085 : .050;
-                            double decay=c==UpperRoll ? .095 : c==LowerRoll ? (labiodental ? .032 : .080) : .045;
+                            double preparation=c==UpperRoll ? .100 : c==LowerRoll ? .085 : .070;
+                            double decay=c==UpperRoll ? .095 : c==LowerRoll ? (labiodental ? .032 : .080) : .060;
                             // Roll can start while the jaw is still open. Limit it to
                             // the current phrase and ease it out before silence.
                             double onset=roll ? Math.Min(anticipationSeconds,preparation) : Math.Min(lead,preparation);
@@ -458,6 +490,12 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
                     // Do not force an upcoming contact more than halfway through a short preceding phone.
                     double releaseTime=labiodental ? .032 : .045;
                     double early=labiodental ? Math.Min(.008,duration*.20) : 0;
+                    // Trade lip contact for tongue clearance gradually across
+                    // a contiguous F/V to TH/DH boundary, as in "half the".
+                    if(labiodental && i+1<count && Interdental(symbols[i+1]) && phonemes.Items[i+1].Start-phone.End<.001) {
+                        early=Math.Min(.054,duration*.35);
+                        releaseTime=early+.024;
+                    }
                     double contact = attack * (english ? Ease(1+(remaining-early)/releaseTime) : envelope.Evaluate(1+remaining/.025));
                     // A quick consonant envelope can otherwise close the lips
                     // before the preceding diphthong has finished changing shape.
@@ -500,6 +538,8 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
                     values[14]*=1-tuck;
                     double free=(1-tuck)*(1-values[1])*(1-interdental);
                     values[LowerLipUp]=values[LowerLipUp]*free+.15*tuck*intensity;
+                    // Center the rim beneath the incisors without deepening the bite.
+                    values[LowerLipPush]=.20*tuck*intensity;
                     values[CornerNarrow]*=free;
                     values[LowerRollOut]=Math.Max(values[LowerRollOut],.12*lipReturn*intensity*speechGate)*free;
                     // Avoid driving both directions of the same curl at once.
@@ -508,12 +548,31 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
                     values[LowerRoll]=Math.Max(0,-curl);
                     values[0]+=(Math.Min(values[0],.10)-values[0])*tuck;
                     values[TongueThin]=dentalPose[TongueThin]*tipPreparation*intensity*speechGate;
+                    if(lateral>0 || lateralWeight>0) {
+                        double strength=intensity*speechGate;
+                        // Keep B/P/M seals and F/V contact in charge of the jaw.
+                        values[0]+=(lateralPose[0]*strength-values[0])*lateral*(1-tuck);
+                        double opening=values[0]*(1-values[1]);
+                        double lift=lateral*Math.Min(strength,opening/lateralPose[0]);
+                        values[TipUp]=Math.Max(values[TipUp],lateralPose[TipUp]*lift);
+                        values[TongueNarrow]=Math.Max(values[TongueNarrow],lateralPose[TongueNarrow]*lift);
+                        values[TongueThin]=Math.Max(values[TongueThin],lateralPose[TongueThin]*lift);
+                        double height=values[4]-values[TongueDown];
+                        // Keep the sides off the lower teeth while the tip
+                        // waits for the jaw, including the release from B.
+                        double support=.020*Ease(Math.Min(lateralWeight,speechGate)/.08)*intensity;
+                        height=height*(1-lateral)+Math.Max(support,lateralPose[4]*lift);
+                        values[4]=Math.Max(0,height);
+                        values[TongueDown]=Math.Max(0,-height);
+                    }
                     if(interdental>0 || tipAlignment>0) {
                         // Make room between the incisors before advancing the tip.
                         // On release, retract first and only then close the jaw.
                         double phase=interdental*(1-Math.Max(values[1],tuck));
-                        double clearance=Ease(phase/.58);
-                        double reach=Ease((phase-.32)/.68)*(1-values[1])*Ease((.5-values[1])/.4);
+                        // Phase already eases at both ends. Open ahead of reach and
+                        // support the tip through the last part of withdrawal.
+                        double clearance=1-(1-phase)*(1-phase)*(1-phase);
+                        double reach=Math.Max(0,(phase-.08)/.92)*(1-values[1])*Ease((.5-values[1])/.4);
                         double strength=intensity*speechGate;
                         values[LowerLipUp]+=dentalPose[LowerLipUp]*phase*strength;
                         values[CornerNarrow]+=dentalPose[CornerNarrow]*phase*strength;
@@ -565,7 +624,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
         {
             settings.Validate();if(!Enum.IsDefined(typeof(FacialInterpolation),interpolation))throw new ArgumentOutOfRangeException("interpolation");
             if(curve.Locked||curve.Manual)return;
-            ReduceSourceKeys(curve,settings.ReductionTolerance);
+            ReduceSourceKeys(curve,settings.ReductionTolerance,interpolation==FacialInterpolation.SmoothStep);
             for(int i=0;i<curve.Keys.Count;++i)curve.SetInterpolation(i,interpolation);
             if(interpolation==FacialInterpolation.Bezier&&settings.CustomBezier)
                 for(int i=0;i+1<curve.Keys.Count;++i)
@@ -581,7 +640,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
         // Fit editable source anchors before choosing interpolation and baking the rig.
         // Retain every plateau boundary and reversal so silence/contact endpoints cannot drift.
         // Linear reduction error is at most 0.25% of the normalized control range.
-        private static void ReduceSourceKeys(FacialCurve curve,double tolerance)
+        private static void ReduceSourceKeys(FacialCurve curve,double tolerance,bool smoothStep)
         {
             var keys=curve.Keys;if(keys.Count<3||tolerance==0)return;var keep=new bool[keys.Count];keep[0]=keep[keys.Count-1]=true;
             for(int i=1;i+1<keys.Count;++i)if((keys[i].Value-keys[i-1].Value)*(keys[i+1].Value-keys[i].Value)<=0)keep[i]=true;
@@ -590,7 +649,15 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
             while(pending.Count>0)
             {
                 var range=pending.Pop();int a=range[0],b=range[1],split=-1;double error=tolerance;
-                for(int i=a+1;i<b;++i){double t=(keys[i].Time-keys[a].Time)/(keys[b].Time-keys[a].Time);double delta=Math.Abs(keys[i].Value-(keys[a].Value+(keys[b].Value-keys[a].Value)*t));if(delta>error){error=delta;split=i;}}
+                for(int i=a+1;i<b;++i) {
+                    double t=(keys[i].Time-keys[a].Time)/(keys[b].Time-keys[a].Time);
+                    double span=keys[b].Value-keys[a].Value;
+                    double delta=Math.Abs(keys[i].Value-(keys[a].Value+span*t));
+                    // A straight line can fit the middle of a rapid tongue
+                    // release while smoothstep would accelerate it again.
+                    if(smoothStep)delta=Math.Max(delta,Math.Abs(keys[i].Value-(keys[a].Value+span*Ease(t))));
+                    if(delta>error){error=delta;split=i;}
+                }
                 if(split>=0){keep[split]=true;pending.Push(new[]{a,split});pending.Push(new[]{split,b});}
             }
             var result=new List<FacialKey>();for(int i=0;i<keys.Count;++i)if(keep[i])result.Add(keys[i]);curve.Keys=result;

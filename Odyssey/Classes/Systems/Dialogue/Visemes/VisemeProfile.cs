@@ -80,7 +80,9 @@ namespace Odyssey.Classes.Systems.Dialogue.Visemes
             Variant(result,"ShortU","UH","Round",.32,.36,0,.08,0,0,0);
             Variant(result,"Glide","W","Round",.14,.85,0,.10,0,0,0);
             Variant(result,"Rhotic","R ER AXR","Consonant",.26,.25,.02,.20,.13,0,0);
-            Variant(result,"Lateral","L","Tongue",.28,0,.09,.16,.86,0,0);
+            Variant(result,"Lateral","L","Tongue",.31,0,.09,.16,.86,0,0);
+            result.Poses["Lateral"]["tongueNarrow"]=.45;
+            result.Poses["Lateral"]["tongueThin"]=.38;
             Variant(result,"Dental","TH DH","Tongue",.33,0,.12,.16,.16,0,.20);
             result.Poses["Dental"]["tongueNarrow"]=.38;
             result.Poses["Dental"]["tongueThin"]=1;

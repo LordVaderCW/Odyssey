@@ -36,3 +36,18 @@
 - Added lowerLipUp, cornerNarrow and tongueThin to speech and MetaHuman mappings. Round vowels progressively lift and curl the lip. F/V now settle into a 0.68 bite and 0.075 upper tooth descent. The contact envelope still limits overlapping vowels, with a separate rebound into vowels.
 - TH/DH prepare a flatter tongue, leave room between the incisors and limit tip reach to 0.20. The jaw stays open during retraction. Calibrated on the supplied preview DNA. The generator uses calibrated poses. Other rigs need their own clearance review.
 - Checked 89 matching speech frames at all four mesh levels, including all 71 with positive tongue advance. No anterior tongue-tooth intersections detected in the revised sample. The geometry check excluded shared attachment vertices. The diagnostic mesh probe was removed before the final build. Saved evidence in Build/Diagnostics/LipCoverage176.
+
+## 2026-12-31 - SDK 1.2.8 connected speech and lip placement
+
+- Incremented the final component from 1.2.7 to 1.2.8 for articulation revision 9. Assembly, product and file versions are 1.2.8.0.
+- Added lowerLipPush and symmetric MetaHuman mouthLipsPushDL/R targets. During F/V the lower rim moves forward without increasing the peak lip bite or upper tooth descent. The lip releases earlier before contiguous TH/DH.
+- Eased the tongue through interdental onset, extended withdrawal into vowels and gave other tip contacts a longer preparation and release. Incisor clearance leads tongue advance and holds the tip up during withdrawal. Timing is derived from surrounding phones without changing the recording clock.
+- Vitiate Speech Only kept all 369 phoneme timings and 11 inactive direction cues. No anterior tooth and tongue intersections detected across 90 frames of tongue advance on each of the four mesh levels, excluding shared attachment vertices. Both profile views kept the visible tip behind the lower lip. See Build/Diagnostics/LipTransition177.
+
+## 2027-01-01 - SDK 1.2.9 lateral articulation
+
+- Incremented the final component from 1.2.8 to 1.2.9 for English articulation revision 10. Assembly, product and file versions are 1.2.9.0.
+- L prepares the tongue tip through the preceding vowel. The jaw, tongue body, narrowing and thinning follow the same gesture. The tip lifts behind the upper teeth with no tongueOut target. The following vowel bounds the release, and a closing jaw limits the lift.
+- SmoothStep key reduction now checks both linear and actual interpolated errors against the requested tolerance. This prevents fitting from introducing a second acceleration on the downward L stroke. Existing locked and manual tracks retain their original keys.
+- Checked the exported 60 fps Vitiate performance with Directions off. The maximum tip control step in the AE-L-AH sequence fell from 0.4141 to 0.1259 on ascent and from 0.3392 to 0.2305 on descent. See Build/Diagnostics/TongueL178 for the rendered views and mesh sections.
+- At all four mesh detail levels, no anterior tongue and tooth intersections were found in the 61 frames of L or the 90 frames with forward tongue extension. Existing intersections remain on some neighboring non-L frames. The test covers 223 sampled frames per level, excluding shared attachment vertices.

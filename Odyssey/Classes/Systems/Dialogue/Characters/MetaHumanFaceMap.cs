@@ -63,6 +63,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Characters
             {
                 profile.Bindings.Add(new FacialRigBinding { Source = "upperLipDown", Target = "CTRL_expressions_mouthUpperLipTowardsTeeth" + side });
                 profile.Bindings.Add(new FacialRigBinding { Source = "lowerLipUp", Target = "CTRL_expressions_mouthLowerLipTowardsTeeth" + side });
+                profile.Bindings.Add(new FacialRigBinding { Source = "lowerLipPush", Target = "CTRL_expressions_mouthLipsPushD" + side });
                 profile.Bindings.Add(new FacialRigBinding { Source = "cornerNarrow", Target = "CTRL_expressions_mouthCornerNarrow" + side });
                 string[] sources = { "upperLipRaise", "lowerLipDepress", "upperLipRollIn", "lowerLipRollIn", "lipPress", "mouthCornerPull", "mouthCornerDepress" };
                 string[] targets = { "mouthUpperLipRaise", "mouthLowerLipDepress", "mouthUpperLipRollIn", "mouthLowerLipRollIn", "mouthLipsPress", "mouthCornerPull", "mouthCornerDepress" };

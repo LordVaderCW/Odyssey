@@ -16,7 +16,7 @@ close-up. Use **Reset** to return to the normal angle. The camera changes only
 the view. The Directions switch is saved per recording and leaves cues available
 to turn back on. Other manually keyed animation remains active until cleared.
 
-Articulation revision 8 applies to newly generated speech. Regenerating an older
+Articulation revision 10 applies to newly generated speech. Regenerating an older
 recording preserves manual and locked tracks. Check **Speech Editor** to audition
 the new envelopes. Speech lead sets a preparation window in milliseconds.
 The generator shortens it within a phrase to protect brief sounds. Original
@@ -27,10 +27,17 @@ draws the corners inward. **lowerLipRollOut** gives the rim a slight outward cur
 In *no*, coverage increases as the vowel narrows. The lips stay apart.
 
 For F and V, inspect **upperTeethDown** and **lowerLipBite** during contact.
-The lower lip rises first, then the upper incisors settle into light contact.
+The lower lip rises and **lowerLipPush** moves the rim slightly forward as the
+upper incisors settle onto it. Before TH or DH, the lip releases early enough
+for the jaw to open gradually and the tongue to advance between the teeth.
 When a vowel follows immediately, **lowerLipRollOut** briefly brings the lower
 lip forward during release. On short vowels that return is compressed into
 the available time. No outward flick is added before a pause or consonant.
+
+For L, **tongueTipUp** rises behind the upper teeth while **tongueNarrow** and
+**tongueThin** shape the tip. The jaw opens enough for the lift after a lip
+closure. In *galaxy*, the tip lowers through the short vowel before K.
+**tongueOut** stays at rest during the L.
 
 For TH (as in *thin*) and DH (as in *this*), **tongueThin** and **tongueNarrow**
 prepare the tip as the teeth separate. **tongueOut** and **tongueTipUp** move it

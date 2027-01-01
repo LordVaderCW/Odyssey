@@ -2471,3 +2471,17 @@ Validation/deployment:
 - Incremented the final component from 1.7.5 to 1.7.6 for updated speech editor curves, V audition, schematic lip and tongue geometry, and the SDK 1.2.7 articulation changes. File, product and assembly metadata are 1.7.6.0. About and status show 1.7.6. No Unreal plugin change.
 - Compared front, oblique and full profile renders with five readings using shaded, wireframe and overlay views. All 49 sampled profiles with a visible tongue kept the tip behind the lower lip outline. The original Speech Only project is preserved under Build/Backups/LipSync176. Regenerated Vitiate with Directions off, preserving all 369 phonemes, 11 inactive cues, script and audio.
 - Passed 1,391 editor assertions and checked all ten TH/DH, nine F/V and thirteen bilabial events. Playback and camera review reports are under Build/Diagnostics/LipCoverage176. The first 45 s run had 59.99 distinct poses/s but 57.66 observed displayed frames/s, below the test target. The repeat passed at 59.86 distinct poses/s and 59.44 displayed frames/s observed over 45.004 s with no repeated or reversed positions.
+
+## 2026-12-31 - LipSync 1.7.7 finer lip and tongue transitions
+
+- Incremented the final component from 1.7.6 to 1.7.7 for the lowerLipPush speech editor channel and SDK 1.2.8 playback and export changes. File, assembly and product versions are 1.7.7.0. No Unreal plugin change.
+- Added regression checks for mirrored lower rim movement, F/V release and the short F-DH-AH-G transition in "half the galaxy" at 60 and 120 fps. Passed 1,483 editor and speech assertions.
+- In the F to DH transition the largest 60 Hz jaw step decreased from 0.2294 to 0.1084 and tongue reach step from 0.1350 to 0.0913. The moving tongue spans six samples instead of three. F/V peak bite and upper tooth descent remain 0.68 and 0.075.
+- The first run observed 57.27 displayed frames/s. After refining tip clearance, the final 44.994 s test passed at 60.01 distinct poses/s and 59.14 observed displayed frames/s with no repeated or reversed positions. Verified About and status versions. See Build/Diagnostics/LipTransition177/review.html for matched shaded and wireframe views with Directions off. Backed up the original under Build/Backups/LipSync177.
+
+## 2027-01-01 - LipSync 1.7.8 lateral tongue movement
+
+- Incremented the final component from 1.7.7 to 1.7.8 for the SDK 1.2.9 L gesture and SmoothStep fitting used by generated speech and preview. File, product and assembly versions are 1.7.8.0. No Unreal plugin changes.
+- Passed 1,737 editor and speech assertions. Added G-AE-L-AH-K tests at 24, 30, 60 and 120 fps, including a single lift, no forward reach, smooth descent, and separate B-to-L closure and zero preparation checks.
+- Regenerated Vitiate Speech Only with Directions off, preserving all 369 phonemes, 11 inactive direction cues, audio, script and alignment. The original is under Build/Backups/LipSync178. Front, oblique and profile renders, wireframes and side sections are in Build/Diagnostics/TongueL178/review.html.
+- The first run stalled for 1.096 s and missed the target. A repeat passed, as did the final 45 s playback after adding tongue body support. Final results were 59.98 distinct poses/s and 59.27 observed displayed frames/s with no repeated or reversed positions. Confirmed About and status display 1.7.8 and SDK 1.2.9.
