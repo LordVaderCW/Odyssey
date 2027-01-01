@@ -54,9 +54,11 @@ namespace Odyssey.Classes.Systems.Dialogue.Visemes
             Add(result,"Round","UW UX",.24,0,.78,0,.14,0);
             Add(result,"Wide","IY Y",.22,0,0,.58,.18,0);
             Add(result,"Open","AA AY AW",.80,0,.06,.10,0,0);
-            Add(result,"Tongue","T D N",.16,0,0,.10,.28,0);
+            Add(result,"Tongue","T D N",.245,0,0,.10,.125,0);
             Add(result,"Consonant","G HH K NG",.23,0,0,.08,.08,0);
-            Detail(result,"Closed",0,0,.22,.28,.65,0,0,0);
+            // The seal provides contact. Only a light press and upper lip
+            // descent are needed once the rims meet.
+            Detail(result,"Closed",0,0,.22,.28,.25,0,0,0);
             Detail(result,"Bite",.15,0,0,.17,.1,0,0,0);
             Detail(result,"Round",.05,.08,0,0,0,.55,0,0);
             Detail(result,"Wide",.15,.12,0,0,0,0,.25,0);
@@ -64,11 +66,11 @@ namespace Odyssey.Classes.Systems.Dialogue.Visemes
             Detail(result,"Tongue",.1,.08,0,0,0,0,.05,0);
             Detail(result,"Consonant",.08,.07,0,0,0,0,.08,0);
             // Upper lip lowering is independent of rolling/thinning the lip surface.
-            result.Poses["Closed"]["upperLipDown"] = .4;
+            result.Poses["Closed"]["upperLipDown"] = .06;
             result.Poses["Round"]["upperLipDown"] = .3;
             result.Poses["Consonant"]["upperLipDown"] = .12;
             result.Poses["Open"]["tongueDown"] = .30;
-            result.Poses["Tongue"]["tongueTipUp"] = .72;
+            result.Poses["Tongue"]["tongueTipUp"] = .65;
             // jaw, rounding, stretch, tongue body, tip, lowering and dental advance.
             Variant(result,"FrontOpen","AE","Open",.68,0,.37,0,0,.21,0);
             Variant(result,"MidFront","EH EY","Wide",.46,0,.34,.05,0,0,0);
@@ -76,7 +78,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Visemes
             Variant(result,"Central","AH","Consonant",.43,0,.06,0,0,.10,0);
             Variant(result,"Reduced","AX","Consonant",.25,0,.04,0,0,.04,0);
             Variant(result,"BackOpen","AO OY","Open",.57,.36,0,0,0,.12,0);
-            Variant(result,"MidRound","OW","Round",.47,.40,0,.04,0,0,0);
+            Variant(result,"MidRound","OW","Round",.47,.48,0,.04,0,0,0);
             Variant(result,"ShortU","UH","Round",.32,.36,0,.08,0,0,0);
             Variant(result,"Glide","W","Round",.14,.85,0,.10,0,0,0);
             Variant(result,"Rhotic","R ER AXR","Consonant",.26,.25,.02,.20,.13,0,0);
@@ -95,7 +97,9 @@ namespace Odyssey.Classes.Systems.Dialogue.Visemes
             // OW and AW glide into Round. Keep the opening early in the
             // vowel, then lift the lower rim as the corners draw together.
             RoundedLip(result,"Round",.46,.60,.18);
-            RoundedLip(result,"MidRound",.07,.12,.035);
+            RoundedLip(result,"MidRound",.09,.34,.065);
+            result.Poses["MidRound"]["upperLipRaise"]=.085;
+            result.Poses["BackOpen"]["cornerNarrow"]=.18;
             RoundedLip(result,"ShortU",.17,.22,.07);
             RoundedLip(result,"Glide",.32,.50,.13);
             return result;

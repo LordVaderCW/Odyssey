@@ -2485,3 +2485,24 @@ Validation/deployment:
 - Passed 1,737 editor and speech assertions. Added G-AE-L-AH-K tests at 24, 30, 60 and 120 fps, including a single lift, no forward reach, smooth descent, and separate B-to-L closure and zero preparation checks.
 - Regenerated Vitiate Speech Only with Directions off, preserving all 369 phonemes, 11 inactive direction cues, audio, script and alignment. The original is under Build/Backups/LipSync178. Front, oblique and profile renders, wireframes and side sections are in Build/Diagnostics/TongueL178/review.html.
 - The first run stalled for 1.096 s and missed the target. A repeat passed, as did the final 45 s playback after adding tongue body support. Final results were 59.98 distinct poses/s and 59.27 observed displayed frames/s with no repeated or reversed positions. Confirmed About and status display 1.7.8 and SDK 1.2.9.
+
+## 2027-01-01 - LipSync 1.7.9 connected speech preview and regeneration
+
+- Incremented the final component from 1.7.8 to 1.7.9 to ship the SDK 1.2.10 articulation changes in LipSync. File, assembly and product versions are 1.7.9.0. No Unreal plugin changes.
+- Passed 1,786 editor and speech checks. Regression coverage includes sustained TH before D, EH-R-Z within and across words, the OW release and closed-mouth tongue support. Version displays were verified in About and status.
+- Reviewed Vitiate with Directions off in shaded, wireframe and cross-section views. The comparison covers Sith, dares, no, all, life and republic. Diagnostics are in Build/Diagnostics/Dental179. Backed up the current project under Build/Backups/LipSync179 before regeneration.
+- The 45.008 s test delivered 59.99 distinct poses/s and 59.61 observed displayed frames/s, with no repeated or reversed positions. At frame 486 jawOpen is 0.21 and tongueOut is 0.10. The biggest 60 Hz change in lip rounding through "no" decreased from 0.686 to 0.304. The regenerated animation retains the audio, script, 369 phoneme times and 11 inactive direction cues.
+
+## 2027-01-01 - LipSync 1.7.10 smoother tongue movement and lip closures
+
+- Incremented the final component from 1.7.9 to 1.7.10 to ship SDK 1.3.0 with connected TH to D motion and gentler M, P and B closures. Verified file, assembly and product versions 1.7.10.0 and 1.3.0.0 and confirmed both versions in About and status. No Unreal changes.
+- Passed 2,237 speech and editor assertions. Backed up Vitiate - Speech Only under Build/Backups/LipSync1710, regenerated and reopened the project with Directions off. All 369 phonemes, script, audio, alignment and 11 disabled cues were preserved. Both regeneration runs produced byte-identical recordings, animations and curve exports.
+- Reviewed "Sith dominions" and "let him come" in shaded and wireframe views from the front, 60 degrees and profile, with side sections of the teeth and tongue and projected lip rims. The interactive comparisons are in Build/Diagnostics/Speech1710/review.html and come.html.
+- The first 45 s run missed the display target at 58.22 observed displayed frames/s with a 91.14 ms maximum paint gap. A separate 45.005 s run passed with 59.93 poses/s and 59.24 observed displayed frames/s, no repeats or reversals, a 95th percentile paint gap of 18.30 ms and a maximum of 65.28 ms. Individual frames can still stall.
+
+## 2027-01-01 - LipSync 1.8.0 syllable timing in connected speech
+
+- Incremented the middle component from 1.7.10 to 1.8.0 and reset the final component after .10 to ship SDK 1.3.1 and articulation revision 13. Verified assembly, file and product versions 1.8.0.0 and 1.3.1.0, plus About and status. No Unreal plugin changes.
+- Passed 2,886 speech and editor checks, including IH-N, T-R-UW and D-ER at 24, 30, 60 and 120 fps. The before and after viewer for "Who is this intruder?" is under Build/Diagnostics/Intruder180/review.html with shaded and wireframe front, oblique and profile views, side sections and projected lip rims.
+- Backed up Vitiate - Speech Only under Build/Backups/LipSync180. Both runs generated identical animation, recording and export files. Reopened the regenerated project with Directions off. The 369 phonemes, script, audio, alignment and 11 inactive cues are preserved.
+- The first 45.006 s run missed the display threshold at 50.59 displayed frames/s with an 88.12 ms maximum paint gap. The 44.999 s repeat passed at 59.91 distinct poses/s and 59.47 observed displayed frames/s, zero repeated or reversed positions, 18.71 ms 95th percentile paint gap and 47.70 ms maximum gap. Playback can still stall.

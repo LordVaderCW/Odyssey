@@ -51,3 +51,26 @@
 - SmoothStep key reduction now checks both linear and actual interpolated errors against the requested tolerance. This prevents fitting from introducing a second acceleration on the downward L stroke. Existing locked and manual tracks retain their original keys.
 - Checked the exported 60 fps Vitiate performance with Directions off. The maximum tip control step in the AE-L-AH sequence fell from 0.4141 to 0.1259 on ascent and from 0.3392 to 0.2305 on descent. See Build/Diagnostics/TongueL178 for the rendered views and mesh sections.
 - At all four mesh detail levels, no anterior tongue and tooth intersections were found in the 61 frames of L or the 90 frames with forward tongue extension. Existing intersections remain on some neighboring non-L frames. The test covers 223 sampled frames per level, excluding shared attachment vertices.
+
+## 2027-01-01 - SDK 1.2.10 connected speech, dental clearance and rounded vowels
+
+- Incremented the final component from 1.2.9 to 1.2.10 for English articulation revision 11. File, product and assembly versions are 1.2.10.0.
+- Coordinate tongue height, width and tip support with the jaw, closures and open vowels. T, D and N use a less crowded pose. At full intensity the resting tongue body is supported at 0.020 inside the closed mouth. This is intentional because the neutral pose intersects the side teeth on the finest preview mesh. Zero intensity retains zero lift.
+- For longer TH or DH before T or D, establish the tip, reduce the mouth opening and retract before the stop. Short TH and DH into vowels keep the previous reach. For EH-R-Z or EH-R-S within a word, hold the opening through R before easing into the final consonant. OW progressively narrows the corners and releases more gradually into a pause. AO uses a softer corner shape.
+- Changes apply to the built-in English generator. Existing authored curves are preserved on regeneration. Custom profiles keep their own targets. The calibration is based on the supplied Vitiate preview rig and does not guarantee clearance on other characters or manual poses.
+- Checked all 3,143 samples on the 60 Hz clock for the 52.365 s saved Vitiate clip. The baked mouth tracks matched the project preview. The anterior mesh scan found zero tongue-tooth triangle intersections at each of four detail levels, excluding shared attachment vertices and the back of the mouth. Results apply to these samples, not arbitrary subframes.
+
+## 2027-01-01 - SDK 1.3.0 English tongue transitions and lip timing
+
+- Incremented the middle component from 1.2.10 to 1.3.0 and reset the final component after .10 for articulation revision 12. File, product and assembly versions are 1.3.0.0.
+- During a sustained TH or DH before D or T, begin lifting the tip while it retracts, then finish the lift just inside the stop. The timing follows adjacent phonemes across word boundaries.
+- Ease M, P and B into full contact using the available preceding sound. Reduce pressure and upper lip compression in the built-in closed pose, release pressure ahead of separation and let M reopen over up to 90 ms into K or G. Avoid applying the same closure twice to the jaw.
+- Tested generated speech at 24, 30, 60 and 120 fps. On Vitiate at 60 Hz the largest single-frame tongue tip lift change across TH to D decreased from 0.270 to 0.138. The peak lip closure change on "him" decreased from 0.926 to 0.274 and the release into K from 0.493 to 0.275. Both M sounds in "let him come" reach full closure.
+- The saved preview and export have matching mouth, jaw, tongue and tooth keys. The anterior triangle scan found no tongue-tooth intersections at any of 3,143 samples on each of four mesh levels. The check excludes shared attachment vertices, the back of the mouth and motion between samples.
+
+## 2027-01-01 - SDK 1.3.1 connected English syllables
+
+- Incremented the final component from 1.3.0 to 1.3.1 for articulation revision 13. Assembly, file and product versions are 1.3.1.0.
+- Shape adjacent phones within the same word. IH or IX before N spreads the lips briefly and eases the tongue tip upward. T-R-UW starts rounding during the consonants, then releases toward D while the tongue rises. Sustained D-ER or D-AXR opens the jaw after the stop, supports the lower lip and eases into a pause. Short ER stays reduced. Caller-supplied profiles retain their own targets.
+- Checked the saved 60 Hz Vitiate curves. Frames 318, 344 and 360 have jaw openings of 0.310, 0.220 and 0.435. Upper lip funnel above 0.60 lasts six samples instead of two during TR-UW. The peak frame-to-frame closure change at the end of ER decreased from 0.789 to 0.214.
+- Checked other IH-N transitions in "dominions", "in" and "even" and the reduced ER in "understand". Curve fitting also changes the lip stretch before the first IH by less than 0.0015 at frames 312-314. The saved mouth curves match the exported rig keys. No anterior tongue-tooth triangle intersections were detected in 3,143 samples at each of four detail levels, excluding shared attachment vertices.

@@ -2511,6 +2511,108 @@ internal static class DialogueRegressionTests
                 Near(roundedRig.Evaluate(lift,glide.Duration),0,1e-8,"lip lift relaxes at rest");
             }
             Check(glide.Evaluate("jawOpen",.49)>.2 && glide.Evaluate("lipClose",.49)<.01,"rounded vowel remains open");
+            // Three distinct syllables, using relative timings and stress digits.
+            var word=new PhonemeResource();
+            string[] sequence={"IH0","N","T","R","UW1","D","ER0"};
+            double[] times={.10,.16,.26,.48,.54,.66,.71,1.05};
+            for(int j=0;j<sequence.Length;++j)
+                word.Items.Add(new TimedPhoneme{Symbol=sequence[j],Word="test",Start=times[j],End=times[j+1]});
+            var spoken=FacialAnimationGenerator.Generate(word,fps,1,null,.14,FacialInterpolation.SmoothStep);
+            Check(spoken.Evaluate("lipStretch",.14)>.30 && spoken.Evaluate("lipRound",.14)<.03,"IH spreads before N");
+            Check(spoken.Evaluate("tongueTipUp",.22)>.57,"N makes tongue contact");
+            Check(spoken.Evaluate("lipRound",.50)>.33 && spoken.Evaluate("tongueTipUp",.50)<.4,"T releases into rounded R");
+            Check(spoken.Evaluate("lipRound",.56)>.61 && spoken.Evaluate("lipRound",.60)>.61,"sustained UW rounding");
+            Check(spoken.Evaluate("cornerNarrow",.58)>.43 && spoken.Evaluate("jawOpen",.58)<.245,"narrow UW aperture");
+            Check(spoken.Evaluate("tongueTipUp",.68)>.52 && spoken.Evaluate("lipRound",.68)<.32,"tip lifts as rounding releases into D");
+            Check(spoken.Evaluate("jawOpen",.84)>.40 && spoken.Evaluate("tongueTipUp",.84)<.21,"D opens into sustained ER");
+            Check(spoken.Evaluate("lowerLipUp",.84)>.13,"lower rim covers teeth on ER");
+            Check(spoken.Evaluate("jawOpen",.94)<.40 && spoken.Evaluate("jawOpen",.94)>.24,"ER relaxes gradually");
+            Check(spoken.Evaluate("lipClose",1.0)>.30 && spoken.Evaluate("lipClose",1.0)<.85,"ER eases into silence");
+            Near(spoken.Evaluate("lipClose",1.10),1,1e-8,"rest after ER");
+            for(int f=(int)Math.Ceiling(.30*fps);f<=1.05*fps;++f) {
+                double now=(double)f/fps;
+                Near(spoken.Evaluate("tongueOut",now),0,1e-8,"no tongue reach in TR-UW-D-ER");
+                if(fps>=60)foreach(string ch in new[]{"lipRound","tongueTipUp","lipClose"})
+                    Check(Math.Abs(spoken.Evaluate(ch,now)-spoken.Evaluate(ch,now-1.0/fps))*fps<16,"smooth connected "+ch);
+            }
+            var noLeadWord=FacialAnimationGenerator.Generate(word,fps,1,null,0);
+            Near(noLeadWord.Evaluate("lipRound",.41),0,1e-8,"no rounding before R with zero lead");
+            var quietWord=FacialAnimationGenerator.Generate(word,fps,0,null);
+            Near(quietWord.Evaluate("jawOpen",.84),0,1e-8,"zero strength on ER");
+            word.Items[6].Word="next";
+            var splitWord=FacialAnimationGenerator.Generate(word,fps,1,null);
+            Check(splitWord.Evaluate("jawOpen",.84)<.30,"no D-ER emphasis across words");
+            word.Items[6].Word="test";word.Items[6].End=.79;
+            var shortEnding=FacialAnimationGenerator.Generate(word,fps,1,null);
+            Check(shortEnding.Evaluate("jawOpen",.74)<.30,"brief ER remains reduced");
+
+            var cluster=new PhonemeResource();
+            cluster.Items.Add(new TimedPhoneme{Symbol="IH",Start=.03,End=.10});
+            cluster.Items.Add(new TimedPhoneme{Symbol="TH",Start=.10,End=.34});
+            cluster.Items.Add(new TimedPhoneme{Symbol="D",Start=.34,End=.40});
+            cluster.Items.Add(new TimedPhoneme{Symbol="AH",Start=.40,End=.54});
+            var sustained=FacialAnimationGenerator.Generate(cluster,fps,1,null,.14,FacialInterpolation.SmoothStep);
+            Check(sustained.Evaluate("tongueOut",.13)>.16,"TH establishes contact before settling");
+            Check(sustained.Evaluate("jawOpen",.22)<.24 && sustained.Evaluate("jawOpen",.22)>.17,"smaller sustained TH opening");
+            Check(sustained.Evaluate("tongueOut",.22)<.13 && sustained.Evaluate("tongueOut",.22)>.07,"shorter sustained reach");
+            Check(sustained.Evaluate("tongueOut",.34)<.01,"tip withdrawn at D onset");
+
+            if(fps>=60) {
+                double priorTip=sustained.Evaluate("tongueTipUp",.26);
+                for(int f=(int)(.26*fps)+1;f<=.37*fps;++f) {
+                    double tip=sustained.Evaluate("tongueTipUp",f/(double)fps);
+                    Check(tip>=priorTip-.005 && (tip-priorTip)*fps<10,"gradual TH to D lift");
+                    priorTip=tip;
+                }
+                Check(priorTip>.55,"D reaches contact after TH");
+            }
+
+            var phrase=new PhonemeResource();
+            phrase.Items.Add(new TimedPhoneme{Symbol="HH",Word="him",Start=.10,End=.22});
+            phrase.Items.Add(new TimedPhoneme{Symbol="IH",Word="him",Start=.22,End=.26});
+            phrase.Items.Add(new TimedPhoneme{Symbol="M",Word="him",Start=.26,End=.42});
+            phrase.Items.Add(new TimedPhoneme{Symbol="K",Word="come",Start=.42,End=.52});
+            phrase.Items.Add(new TimedPhoneme{Symbol="AH",Word="come",Start=.52,End=.79});
+            phrase.Items.Add(new TimedPhoneme{Symbol="M",Word="come",Start=.79,End=1.05});
+            var phraseMotion=FacialAnimationGenerator.Generate(phrase,fps,1,null,.14,FacialInterpolation.SmoothStep);
+            Near(phraseMotion.Evaluate("lipClose",.34),1,1e-8,"M holds through him");
+            Near(phraseMotion.Evaluate("lipPress",.34),.25,1e-7,"light press at M seal");
+            Check(phraseMotion.Evaluate("lipPress",.41)<phraseMotion.Evaluate("lipPress",.34),"pressure releases before M opens");
+            Check(phraseMotion.Evaluate("lipClose",.45)>.36 && phraseMotion.Evaluate("lipClose",.45)<.91,"gradual M release into K");
+            Check(phraseMotion.Evaluate("jawOpen",.60)>.38,"AH opens after K");
+            Near(phraseMotion.Evaluate("lipClose",.85),1,1e-8,"final M seals");
+            Near(phraseMotion.Evaluate("lipClose",1.08),1,1e-8,"no reopening after final M");
+            if(fps>=60) {
+                for(int f=(int)(fps*.18)+1;f<=fps*.9;++f) {
+                    double t=f/(double)fps,previous=(f-1)/(double)fps;
+                    foreach(string control in new[]{"lipClose","lipPress","jawOpen"})
+                        Check(Math.Abs(phraseMotion.Evaluate(control,t)-phraseMotion.Evaluate(control,previous))*fps<21,"smooth bilabial "+control);
+                }
+            }
+            var noPrep=FacialAnimationGenerator.Generate(phrase,fps,1,null,0);
+            Near(noPrep.Evaluate("lipClose",.20),0,1e-7,"no early M with zero lead");
+            phrase.Items[3].Symbol="P";
+            var joined=FacialAnimationGenerator.Generate(phrase,fps,1,null,.14);
+            Near(joined.Evaluate("lipClose",.42),1,1e-8,"M and P share a continuous seal");
+
+            var rhyme=new PhonemeResource();
+            rhyme.Items.Add(new TimedPhoneme{Word="dares",Symbol="D",Start=.03,End=.10});
+            rhyme.Items.Add(new TimedPhoneme{Word="dares",Symbol="EH1",Start=.10,End=.26});
+            rhyme.Items.Add(new TimedPhoneme{Word="dares",Symbol="R",Start=.26,End=.47});
+            rhyme.Items.Add(new TimedPhoneme{Word="dares",Symbol="Z",Start=.47,End=.58});
+            var heldVowel=FacialAnimationGenerator.Generate(rhyme,fps,1,null,.14);
+            Check(heldVowel.Evaluate("jawOpen",.21)>.53 && heldVowel.Evaluate("jawOpen",.39)>.53,"carry EH through R");
+            Check(heldVowel.Evaluate("jawOpen",.51)<.24,"release into final Z");
+            rhyme.Items[3].Word="separate";
+            Check(FacialAnimationGenerator.Generate(rhyme,fps,1,null).Evaluate("jawOpen",.39)<.35,"no vowel hold across word boundary");
+            if(fps>=60) {
+                double lastRound=glide.Evaluate("lipRound",.51);
+                for(int f=(int)(.51*fps)+1;f<=.60*fps;++f) {
+                    double round=glide.Evaluate("lipRound",f/(double)fps);
+                    Check(Math.Abs(round-lastRound)*fps<20,"smooth OW release");
+                    lastRound=round;
+                }
+            }
             var held=glide.Curves.Find(delegate(FacialCurve c){return c.Channel=="lowerLipUp";});
             held.Locked=true;
             rounded.Items[0].Symbol="AA";
@@ -2567,7 +2669,9 @@ internal static class DialogueRegressionTests
             Check(result.Evaluate("lowerLipBite",.65)<.45,"final F does not swallow the AY glide");
             Check(result.Evaluate("lowerLipRollIn",.76)>result.Evaluate("upperLipRollIn",.76),"F curls lower lip independently");
             Near(result.Evaluate("lipClose",.90),1,1e-8,"bilabial contact");
-            foreach(string channel in new[]{"tongueUp","tongueDown","tongueOut","tongueTipUp","upperLipRollIn","lowerLipRollIn"})
+            Near(result.Evaluate("tongueUp",result.Duration),.020,1e-8,"sealed mouth supports the resting tongue");
+            Near(FacialAnimationGenerator.Generate(line,fps,0,null).Evaluate("tongueUp",result.Duration),0,1e-8,"no rest offset at zero intensity");
+            foreach(string channel in new[]{"tongueDown","tongueOut","tongueTipUp","upperLipRollIn","lowerLipRollIn"})
                 Near(result.Evaluate(channel,result.Duration),0,1e-8,"gesture released "+channel);
             Check(line.Items.Count==5 && line.Items[2].Start==.4 && line.Items[2].End==.7,"unaltered alignment");
             var custom=VisemeProfile.CreateEnglish();

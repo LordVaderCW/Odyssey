@@ -16,7 +16,7 @@ close-up. Use **Reset** to return to the normal angle. The camera changes only
 the view. The Directions switch is saved per recording and leaves cues available
 to turn back on. Other manually keyed animation remains active until cleared.
 
-Articulation revision 10 applies to newly generated speech. Regenerating an older
+Articulation revision 13 applies to newly generated speech. Regenerating an older
 recording preserves manual and locked tracks. Check **Speech Editor** to audition
 the new envelopes. Speech lead sets a preparation window in milliseconds.
 The generator shortens it within a phrase to protect brief sounds. Original
@@ -24,7 +24,14 @@ word and phoneme timestamps stay on the recording clock.
 
 For rounded vowels, **lowerLipUp** covers the lower teeth while **cornerNarrow**
 draws the corners inward. **lowerLipRollOut** gives the rim a slight outward curl.
-In *no*, coverage increases as the vowel narrows. The lips stay apart.
+In *no*, the corners draw in early and the lips round progressively, then
+relax into the pause. In *dares*, the EH opening carries through the R and
+eases down at the Z. The same rule applies to EH-R-S in one word.
+
+In *intruder*, IH opens briefly before the N contact. The lips start rounding
+during T-R and hold their shape through UW. The tongue lifts for D while
+the lips release, then the jaw opens into the sustained ER and relaxes
+toward silence. These transitions follow the aligned sounds within a word.
 
 For F and V, inspect **upperTeethDown** and **lowerLipBite** during contact.
 The lower lip rises and **lowerLipPush** moves the rim slightly forward as the
@@ -42,8 +49,19 @@ closure. In *galaxy*, the tip lowers through the short vowel before K.
 For TH (as in *thin*) and DH (as in *this*), **tongueThin** and **tongueNarrow**
 prepare the tip as the teeth separate. **tongueOut** and **tongueTipUp** move it
 toward the lips. The tip draws back before the jaw closes, sooner for a following
-stop such as D. These are speech targets calibrated on the preview rig. Check the
-side profile when using another character or editing individual controls.
+stop such as D. On a long TH before D, as in *Sith dominions*, the lip opening
+shrinks after initial contact and the tip withdraws before the stop. A small
+**tongueUp** value at rest keeps the sides clear of the lower teeth.
+
+Listen for the transition in *Sith dominions*. As TH ends, the tip retracts
+and rises gradually into D. For M, B and P, the lips ease into contact and
+pressure follows the seal. The two M sounds in *let him come* have distinct
+releases into K and silence. Speech lead still controls advance preparation.
+
+The built-in English generator uses the sounds and their timing across scripts.
+Regenerate an existing performance to see the updated motion against the original
+audio. Check the side profile when using another character or editing individual
+controls. The speech targets were calibrated on the preview rig.
 
 Choose the 60 or 30 FPS preview rate in **View**. This changes desktop playback
 cadence independently of the recording's animation frame rate. The preview follows
