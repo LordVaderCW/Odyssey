@@ -374,9 +374,16 @@ namespace OdysseyLipSync { namespace Application {
                 if(!Manifest->GenerationSettings->Matches(line->Animation->GenerationSettings) || !detailed || line->Animation->GenerationInterpolation!=Manifest->GenerationInterpolation || line->Animation->FramesPerSecond!=Manifest->FramesPerSecond || line->Animation->ArticulationVersion!=FacialAnimationGenerator::CurrentVersion || Math::Abs(line->Animation->AnticipationSeconds-Manifest->AnticipationSeconds)>0.000001)
                 {
                     progress("Upgrading mouth articulation; preserving manual and locked tracks: "+clip->Name);
-                    bool extended=false;
-                    if(line->Animation->ArticulationVersion<19 && !File::Exists(ClipPath(clip,"transcript-edits.json")))
-                        extended=VoicedRelease::ExtendFinalL(Interoperability::AudioImporter::Load(ClipPath(clip,clip->AudioFile)),line->Phonemes,cancellation)>0;
+                    bool phonesChanged=false;
+                    if(line->Animation->ArticulationVersion<24 && !File::Exists(ClipPath(clip,"transcript-edits.json"))) {
+                        auto audio=Interoperability::AudioImporter::Load(ClipPath(clip,clip->AudioFile));
+                        if(line->Animation->ArticulationVersion<19)
+                            phonesChanged=VoicedRelease::ExtendFinalL(audio,line->Phonemes,cancellation)>0;
+                        if(BreathRecovery::Recover(audio,line->Phonemes,cancellation)>0) {
+                            phonesChanged=true;
+                            Log("Detected an intake in a pause. Review GASP in the speech editor.");
+                        }
+                    }
                     auto animation=FacialAnimationGenerator::Generate(line->Phonemes,Manifest->FramesPerSecond,1.0,line->Animation,Manifest->AnticipationSeconds,Manifest->GenerationInterpolation,Manifest->GenerationSettings);
                     ApplyDirections(animation,report,cancellation);
                     auto baked=MetaHumanFaceMap::BakePreview(animation,saved->Rig,cancellation);
@@ -385,7 +392,7 @@ namespace OdysseyLipSync { namespace Application {
                     String^ history=Path::Combine(ClipPath(clip,""),"History",DateTime::UtcNow.ToString("yyyyMMdd-HHmmss-fff"));Directory::CreateDirectory(history);
                     File::Copy(ClipPath(clip,"recording.json"),Path::Combine(history,"recording.json"),false);
                     cancellation.ThrowIfCancellationRequested();DialogueProjectSerializer::Save(saved,ClipPath(clip,"recording.json"));
-                    if(extended)DialogueProjectSerializer::WriteAtomic(ClipPath(clip,"phonemes.json"),PerformanceResourceSerializer::WritePhonemes(line->Phonemes));
+                    if(phonesChanged)DialogueProjectSerializer::WriteAtomic(ClipPath(clip,"phonemes.json"),PerformanceResourceSerializer::WritePhonemes(line->Phonemes));
                     Log("Upgraded mouth curves. Previous recording saved in "+history);
                 }
             }
@@ -452,7 +459,11 @@ namespace OdysseyLipSync { namespace Application {
         report->Matches=alignedMatches->Matches;
         DialogueProjectSerializer::WriteAtomic(ClipPath(clip,"matches.json"),report->ToJson());
         line->Phonemes=DialogueAudioMatcher::CharacterPhonemes(aligned->Phonemes,alignedMatches); line->Phonemes->DialogueId=line->Id;
-        if(!File::Exists(edits))VoicedRelease::ExtendFinalL(audio,line->Phonemes,cancellation);
+        if(!File::Exists(edits)) {
+            VoicedRelease::ExtendFinalL(audio,line->Phonemes,cancellation);
+            if(BreathRecovery::Recover(audio,line->Phonemes,cancellation)>0)
+                Log("Detected an intake in a pause. Review GASP in the speech editor.");
+        }
         bool sameCharacter=previous!=nullptr && previous->Lines->Count==1 && previous->Lines[0]->Character==Manifest->Character;
         if(previous!=nullptr&&previous->Lines->Count==1)line->Markers=previous->Lines[0]->Markers;
         if(sameCharacter) project->Rig=previous->Rig;

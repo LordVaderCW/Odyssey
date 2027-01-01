@@ -16,7 +16,7 @@ close-up. Use **Reset** to return to the normal angle. The camera changes only
 the view. The Directions switch is saved per recording and leaves cues available
 to turn back on. Other manually keyed animation remains active until cleared.
 
-Articulation revision 22 applies to newly generated speech. Regenerating an older
+Articulation revision 24 applies to newly generated speech. Regenerating an older
 recording preserves manual and locked tracks. Check **Speech Editor** to audition
 the new envelopes. Speech lead sets a preparation window in milliseconds.
 The generator shortens it within a phrase to protect brief sounds. The raw
@@ -59,6 +59,31 @@ finishes N-D. In *ready to give it one*, the tip lifts through the short
 vowels and the lips start rounding as T releases into W. Before a long
 pause the mouth finishes the voiced endings of *one* and *me* before
 returning to rest.
+
+In rapid speech the tongue withdraws from TH before lifting for L in
+*Sith Lords*. It dips between the two N sounds in *an entire*. The lips
+prepare for M during *on me*, then ease into the vowel of *now*. In
+*coming back*, the mouth opens briefly between the M and B seals. With a
+pause after *yeah*, *you're*, *alive* or *much*, the lips settle over
+the end of the sound and the first part of the pause.
+
+For *survived* and *flattened*, the lower lip uncurls as the vowel or L
+takes over from V or F. The tongue tip has time to lift in *worked right*
+and the lips release P gradually into Y-UW in *navicomputer*.
+
+### Audible intakes
+
+When generating or upgrading aligned English speech, LipSync checks the
+last 600 ms of long pauses before vowels for an isolated noisy intake.
+The detector uses the sound envelope and zero crossings. It can miss
+quieter or sustained breaths and cannot determine emotion. It skips
+estimated timings, manual boundaries and clips with transcript edits.
+
+In **Speech Editor → Phonemes**, look for **GASP** between two SIL
+intervals. Adjust the interval there, or change GASP to SIL to remove the
+movement. Apply the timings and speech curves to keep the edit. The jaw
+opens quickly, relaxes and yields to the following vowel. This motion works
+with Directions off and leaves the transcript and aligned words unchanged.
 
 For an isolated **Hmph!**, put the word in the speaker's dialogue between
 the surrounding words. When creating animation from an English alignment,

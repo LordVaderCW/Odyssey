@@ -141,3 +141,17 @@
 - Ease into initial DH-EH-N and limit the tongue reach for a short DH following D. Share lip preparation across ND-M and the vowel transitions in *he'll*, *you'll*, *know where*, *find* and *give it one*. Start the tongue lift through brief vowels in *ready to* and *it one*. Finish M-IY and W-AH-N in the following long pause.
 - In the Mandalore 60 Hz samples, the largest single-frame change in tongue extension in *find the* fell from 0.133 to 0.071. The lip closure step in *find me* fell from 0.620 to 0.299. The rounding step in *it one* fell from 0.385 to 0.204.
 - The anterior tongue and teeth scan found zero intersections at four detail levels on all 2,788 Mandalore samples and 1,680 quarter-frame samples across both passages. Changed Kreia and Vitiate poses also passed. The scan excludes shared attachment vertices and posterior geometry.
+
+## 2027-01-01 - SDK 1.4.0 rapid speech and final consonant releases
+
+- Advanced 1.3.10 to 1.4.0 for English articulation revision 23. The user-directed rollover increments the middle component after .10 and resets the final component to zero.
+- Let the tongue retract from TH before lifting for L. Keep the preceding N contact through the start of a brief IH-N. Coordinate M and B across short vowels and NG, prepare rounding through Y and W and finish voiced and fricative releases in the available pause. Keep the tongue supported as DH and final V release.
+- Relative to revision 22, the largest single-frame tip change fell from 0.629 to 0.325 in *Sith Lords* and 0.550 to 0.143 in *an entire*. The lip closure change in *coming back* fell from 0.616 to 0.373. The final V contact change fell from 0.439 to 0.223 in *alive*.
+- At four detail levels the anterior tongue and teeth scan found no intersections in 2,370 Atton samples, 4,200 quarter-frame samples across six passages or the changed samples in Kreia, Vitiate and Mandalore. Shared attachment vertices and posterior geometry are excluded.
+
+## 2027-01-01 - SDK 1.4.1 audible intakes and fast lip releases
+
+- Incremented the final component from 1.4.0 to 1.4.1 for English articulation revision 24.
+- Detect isolated, sharp, noisy intakes in the last 600 ms of long pauses before a vowel. Split the character silence into SIL, GASP and SIL without changing the transcript or provider alignment. A short opening yields to the next vowel. The heuristic is deliberately limited to this acoustic pattern and does not classify emotion.
+- Improved F/V release into L and short vowels, lip seals across ND-B and P-Y-UW, tongue lifts in K-T-R and UW-T-ER, and the transition from N to DH. The largest single-frame change in lower lip contact fell from 0.455 to 0.242 in *flattened*. The tip step in *worked right* fell from 0.530 to 0.280.
+- Atton produced one GASP interval from 20.63 to 20.93 seconds. No intakes were added in Kreia, Vitiate or Mandalore. No anterior tongue and teeth intersections were detected at four detail levels in 2,370 Atton samples, 3,120 quarter-frame samples or the other recordings' changed poses. The scan excludes posterior geometry and shared attachment vertices.

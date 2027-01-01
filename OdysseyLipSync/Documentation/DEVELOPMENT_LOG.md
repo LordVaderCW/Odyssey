@@ -2570,3 +2570,17 @@ Validation/deployment:
 - Backed up Mandalore - Speech Only in Build/Backups/LipSync189. Regenerated, verified and reopened it with Directions off. Saved 64,625 keys and checked all 76 CSV channels. Audio, script, alignment, 425 phonemes and two disabled direction cues are unchanged.
 - Compared shaded, wireframe and side sections from frames 2460-2759 and 1316-1435. The local audio comparisons are in Build/Diagnostics/Mandalore189/war.html and know.html. The 240 Hz scan found no anterior tongue and teeth intersections across four detail levels.
 - Passed 5,103 speech and editor assertions and verified reset, undo, redo, save and export on a test copy. In 43.325 s at LOD 3 on a GTX 1060, playback averaged 60.01 distinct poses/s and 59.57 displayed frames/s with zero repeated or reversed positions. Paint gaps were 18.16 ms at p95 and 26.88 ms maximum.
+
+## 2027-01-01 - LipSync 1.8.10 Atton speech refinement
+
+- Incremented the final component from 1.8.9 to 1.8.10 for SDK 1.4.0 rapid speech transitions and softer phrase endings. Verified file, product and assembly versions 1.8.10.0 and 1.4.0.0. About and status reported 1.8.10 and SDK 1.4.0.
+- Backed up Atton - Speech Only in Build/Backups/LipSync1810. Regenerated revision 16 speech with revision 23 and Directions off. Verified 44,920 keys and all 74 CSV channels. Preserved the audio, script, alignment, 304 phonemes and six disabled cues.
+- The six linked comparisons in Build/Diagnostics/Atton1810/now.html include original audio, shaded and wireframe views from three angles and side sections. The 240 Hz scan found no anterior tongue and teeth intersections at four detail levels.
+- Passed 5,318 speech and editor assertions. Verified reset, undo, redo, save and export on a test copy. LOD 3 playback over 36.352 s on the GTX 1060 averaged 60.00 distinct poses/s and 59.09 displayed frames/s with zero repeated or reversed positions. Paint gaps were 18.17 ms at p95 and 20.57 ms maximum.
+
+## 2027-01-01 - LipSync 1.9.0 Atton intake and consonant timing
+
+- Advanced 1.8.10 to 1.9.0 using the user-directed rollover after .10 for SDK 1.4.1 breath recovery and lip transitions. Verified assembly, product and file versions 1.9.0.0 and 1.4.1.0. About and status showed 1.9.0 and SDK 1.4.1.
+- Backed up Atton - Speech Only in Build/Backups/LipSync190. Regenerated with Directions off and 45,699 keys. The only phoneme change was splitting a silence to include GASP at 20.63-20.93 seconds before Exile. Verified unchanged spoken timings, transcript, audio, raw alignment and six disabled cues.
+- Checked the shaded, wireframe and side sections in the six audio comparisons linked from Build/Diagnostics/Atton190/gasp.html. Verified all 74 CSV curves and the intake after reset, undo, redo, save and export on a copy. All 5,416 speech and editor assertions passed.
+- GTX 1060 playback at LOD 3 for 36.364 s averaged 59.98 distinct poses/s and 59.21 observed displayed frames/s with zero repeated or reversed positions. Paint gaps were 18.46 ms at p95 and 40.66 ms maximum.

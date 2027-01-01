@@ -9,7 +9,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Phonetics
     {
         /// <summary>Initializes an unknown phoneme.</summary>
         public TimedPhoneme() { Symbol = "UNK"; Ipa = ""; Word = ""; }
-        /// <summary>ARPABET base symbol, SIL, or UNK.</summary>
+        /// <summary>ARPABET base symbol, GASP (nonverbal intake), SIL, or UNK.</summary>
         public string Symbol { get; set; }
         /// <summary>Optional International Phonetic Alphabet representation.</summary>
         public string Ipa { get; set; }
