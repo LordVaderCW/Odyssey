@@ -2,8 +2,8 @@
 // Included after the DNA model types. Geometry, deformation and presentation stay
 // on the hardware device. Readback is exposed only to the regression verifier.
 struct ViewportPalette {
- enum Role {Background,Wire,Feature,SurfaceColor,Teeth,Iris,Pupil,Highlight,Tongue,Point,Count};
- V colors[Count]={{8/255.f,36/255.f,55/255.f},{140/255.f,165/255.f,184/255.f},{64/255.f,191/255.f,239/255.f},{112/255.f,130/255.f,145/255.f},{204/255.f,208/255.f,191/255.f},{50/255.f,135/255.f,137/255.f},{4/255.f,6/255.f,8/255.f},{235/255.f,240/255.f,232/255.f},{191/255.f,106/255.f,118/255.f},{229/255.f,185/255.f,92/255.f}};
+ enum Role {Background,Wire,Feature,SurfaceColor,Teeth,Iris,Pupil,Highlight,Tongue,Point,Lips,Count};
+ V colors[Count]={{8/255.f,36/255.f,55/255.f},{140/255.f,165/255.f,184/255.f},{64/255.f,191/255.f,239/255.f},{223/255.f,168/255.f,137/255.f},{204/255.f,208/255.f,191/255.f},{50/255.f,135/255.f,137/255.f},{4/255.f,6/255.f,8/255.f},{235/255.f,240/255.f,232/255.f},{191/255.f,106/255.f,118/255.f},{229/255.f,185/255.f,92/255.f},{188/255.f,83/255.f,88/255.f}};
  V wire(const Surface& surface)const {
   // Keep the DNA's identifying surface accents, tinting them by the editable role.
   const bool feature=surface.eye||surface.name.find("eye")!=std::string::npos;
@@ -20,7 +20,7 @@ struct GpuViewport {
  struct Morph {unsigned channel;V offset;};
  struct Matrix {float rows[12];};
  struct Geometry {Buffer bind,ranges,weights,morphRanges,morphs,adjRanges,adjacency,triangles,edges,uv,positions,normals;unsigned revision=~0u;};
- struct Constants {DirectX::XMFLOAT4X4 transform;float pivot[4];float color[4];unsigned count,mode,eye,pad;float iris[4],pupil[4],highlight[4];};
+ struct Constants {DirectX::XMFLOAT4X4 transform;float pivot[4];float color[4];unsigned count,mode,eye,pad;float iris[4],pupil[4],highlight[4],lips[4];};
  Ptr<ID3D11Device> device;Ptr<ID3D11DeviceContext> context;Ptr<IDXGISwapChain> swap;
  Ptr<ID3D11RenderTargetView> target;Ptr<ID3D11DepthStencilView> depth;
  Ptr<ID3D11Texture2D> backBuffer,multisampleColor;UINT samples=1;
@@ -31,7 +31,7 @@ struct GpuViewport {
  HWND window=nullptr;int width=0,height=0;unsigned poseRevision=~0u;std::string adapter;unsigned long long frames=0;HRESULT presentStatus=S_OK;
  static void check(HRESULT result,const char* operation){if(FAILED(result))throw std::runtime_error(std::string(operation)+" ("+std::to_string(static_cast<unsigned>(result))+")");}
  static constexpr const char* shader=R"HLSL(
-cbuffer Frame : register(b0) {float4x4 transform;float4 pivot;float4 color;uint count;uint mode;uint eye;uint padding;float4 iris;float4 pupil;float4 highlight;}
+cbuffer Frame : register(b0) {float4x4 transform;float4 pivot;float4 color;uint count;uint mode;uint eye;uint padding;float4 iris;float4 pupil;float4 highlight;float4 lips;}
 struct Range {uint start;uint count;};struct Weight {uint joint;float amount;};struct Morph {uint channel;float3 offset;};
 struct Matrix {float4 row0;float4 row1;float4 row2;};
 StructuredBuffer<float3> bindPose:register(t0);StructuredBuffer<Range> influences:register(t1);
@@ -56,7 +56,8 @@ struct Out {float4 position:SV_Position;float3 normal:NORMAL;float2 uv:TEXCOORD0
 Out Vertex(uint id:SV_VertexID){Out o;o.position=mul(float4(vertexPositions[id],1),transform);o.normal=mode==2?float3(0,0,1):vertexNormals[id];o.uv=eye!=0?uv[id]:float2(0,0);return o;}
 float4 Pixel(Out i):SV_Target {
  if(mode!=0)return color;float light=.28+.72*abs(dot(normalize(i.normal),normalize(float3(-.6,.7,1))));float3 surface=color.rgb;
- if(eye!=0){float2 p=i.uv-.5;float r=length(p);surface=highlight.rgb;if(r<.23){float fibre=.5+.5*sin(atan2(p.y,p.x)*73+sin(r*180)*2);surface=iris.rgb*(.57+.43*fibre);if(r>.21)surface*=.45;if(r<.09)surface=pupil.rgb;}}
+ if(eye==2)surface=lerp(surface,lips.rgb,i.uv.x);
+ else if(eye==1){float2 p=i.uv-.5;float r=length(p);surface=highlight.rgb;if(r<.23){float fibre=.5+.5*sin(atan2(p.y,p.x)*73+sin(r*180)*2);surface=iris.rgb*(.57+.43*fibre);if(r>.21)surface*=.45;if(r<.09)surface=pupil.rgb;}}
  return float4(surface*light,1);
 }
 )HLSL";
@@ -105,7 +106,7 @@ float4 Pixel(Out i):SV_Target {
    for(size_t i=0;i<surface.triangles.size();++i)perFace[surface.triangles[i]].push_back(static_cast<unsigned>(i/3));
    for(size_t i=0;i<count;++i){bind[i]=surface.vertices[i].bind;weightsRange[i]={static_cast<unsigned>(weights.size()),static_cast<unsigned>(surface.vertices[i].weights.size())};for(auto w:surface.vertices[i].weights)weights.push_back({w.joint,w.weight});morphRange[i]={static_cast<unsigned>(morphs.size()),static_cast<unsigned>(perVertex[i].size())};morphs.insert(morphs.end(),perVertex[i].begin(),perVertex[i].end());adjRange[i]={static_cast<unsigned>(adjacency.size()),static_cast<unsigned>(perFace[i].size())};adjacency.insert(adjacency.end(),perFace[i].begin(),perFace[i].end());}
    g.bind=buffer(sizeof(V),count,bind.data());g.ranges=buffer(sizeof(Range),count,weightsRange.data());g.weights=buffer(sizeof(Weight),weights.size(),weights.data());g.morphRanges=buffer(sizeof(Range),count,morphRange.data());g.morphs=buffer(sizeof(Morph),morphs.size(),morphs.data());g.adjRanges=buffer(sizeof(Range),count,adjRange.data());g.adjacency=buffer(sizeof(unsigned),adjacency.size(),adjacency.data());
-   g.triangles=buffer(sizeof(unsigned),surface.triangles.size(),surface.triangles.data(),false,true);g.edges=buffer(sizeof(unsigned),surface.edges.size(),surface.edges.data(),false,true);g.uv=buffer(sizeof(UV),surface.eyeUV.size(),surface.eyeUV.data());g.positions=buffer(sizeof(V),count,nullptr,true);g.normals=buffer(sizeof(V),count,nullptr,true);
+   g.triangles=buffer(sizeof(unsigned),surface.triangles.size(),surface.triangles.data(),false,true);g.edges=buffer(sizeof(unsigned),surface.edges.size(),surface.edges.data(),false,true);g.uv=buffer(sizeof(UV),surface.materialUV.size(),surface.materialUV.data());g.positions=buffer(sizeof(V),count,nullptr,true);g.normals=buffer(sizeof(V),count,nullptr,true);
   }}
  }
  void resize(int w,int h){
@@ -131,9 +132,9 @@ float4 Pixel(Out i):SV_Target {
   resize(w,h);V background=palette.colors[ViewportPalette::Background];float clear[]={background.x,background.y,background.z,1};context->ClearRenderTargetView(target.Get(),clear);context->ClearDepthStencilView(depth.Get(),D3D11_CLEAR_DEPTH|D3D11_CLEAR_STENCIL,1,0);auto t=target.Get();context->OMSetRenderTargets(1,&t,depth.Get());D3D11_VIEWPORT viewport{0,0,static_cast<float>(w),static_cast<float>(h),0,1};context->RSSetViewports(1,&viewport);context->RSSetState(raster.Get());context->IASetInputLayout(nullptr);context->VSSetShader(vertex.Get(),nullptr,0);context->PSSetShader(pixel.Get(),nullptr,0);
   using namespace DirectX;auto view=XMMatrixRotationY(camera[0])*XMMatrixRotationX(camera[1])*XMMatrixTranslation(camera[2],camera[3],-2/std::clamp(camera[5],.5f,2.f));auto projection=XMMatrixPerspectiveFovRH(std::clamp(camera[4],15.f,90.f)*.01745329252f,static_cast<float>(w)/h,.02f,30.f);Constants c{};XMStoreFloat4x4(&c.transform,XMMatrixTranspose(view*projection));
   auto copyColor=[](float* target,V color){target[0]=color.x;target[1]=color.y;target[2]=color.z;target[3]=1;};
-  copyColor(c.iris,palette.colors[ViewportPalette::Iris]);copyColor(c.pupil,palette.colors[ViewportPalette::Pupil]);copyColor(c.highlight,palette.colors[ViewportPalette::Highlight]);
+  copyColor(c.lips,palette.colors[ViewportPalette::Lips]);copyColor(c.iris,palette.colors[ViewportPalette::Iris]);copyColor(c.pupil,palette.colors[ViewportPalette::Pupil]);copyColor(c.highlight,palette.colors[ViewportPalette::Highlight]);
   for(int pass=0;pass<(topology?2:1);++pass){context->OMSetDepthStencilState(pass?lineDepth.Get():nullptr,0);context->OMSetBlendState(!mesh&&pass==0?depthOnly.Get():pass&&samples==1?lineBlend.Get():nullptr,nullptr,~0u);context->IASetPrimitiveTopology(pass?D3D11_PRIMITIVE_TOPOLOGY_LINELIST:D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-   for(size_t s=0;s<surfaces.size();++s){const auto& surface=surfaces[s];if(surface.name.find("eyeshell")!=std::string::npos||(!drawLashes&&surface.name.find("eyelashes")!=std::string::npos))continue;auto& g=levels[lod][s];V color=pass?palette.wire(surface):palette.material(surface);copyColor(c.color,color);c.mode=pass;c.eye=surface.eye?1:0;setConstants(c);ID3D11ShaderResourceView* inputs[]={g.positions.view.Get(),g.normals.view.Get(),g.uv.view.Get()};context->VSSetShaderResources(0,3,inputs);auto& index=pass?g.edges:g.triangles;context->IASetIndexBuffer(index.data.Get(),DXGI_FORMAT_R32_UINT,0);const unsigned tongueCount=pass?0:surface.tongueIndices;
+   for(size_t s=0;s<surfaces.size();++s){const auto& surface=surfaces[s];if(surface.name.find("eyeshell")!=std::string::npos||(!drawLashes&&surface.name.find("eyelashes")!=std::string::npos))continue;auto& g=levels[lod][s];V color=pass?palette.wire(surface):palette.material(surface);copyColor(c.color,color);c.mode=pass;c.eye=surface.eye?1:surface.materialUV.empty()?0:2;setConstants(c);ID3D11ShaderResourceView* inputs[]={g.positions.view.Get(),g.normals.view.Get(),g.uv.view.Get()};context->VSSetShaderResources(0,3,inputs);auto& index=pass?g.edges:g.triangles;context->IASetIndexBuffer(index.data.Get(),DXGI_FORMAT_R32_UINT,0);const unsigned tongueCount=pass?0:surface.tongueIndices;
     context->DrawIndexed(index.count-tongueCount,0,0);
     if(tongueCount){
      copyColor(c.color,palette.colors[ViewportPalette::Tongue]);setConstants(c);

@@ -2506,3 +2506,46 @@ Validation/deployment:
 - Passed 2,886 speech and editor checks, including IH-N, T-R-UW and D-ER at 24, 30, 60 and 120 fps. The before and after viewer for "Who is this intruder?" is under Build/Diagnostics/Intruder180/review.html with shaded and wireframe front, oblique and profile views, side sections and projected lip rims.
 - Backed up Vitiate - Speech Only under Build/Backups/LipSync180. Both runs generated identical animation, recording and export files. Reopened the regenerated project with Directions off. The 369 phonemes, script, audio, alignment and 11 inactive cues are preserved.
 - The first 45.006 s run missed the display threshold at 50.59 displayed frames/s with an 88.12 ms maximum paint gap. The 44.999 s repeat passed at 59.91 distinct poses/s and 59.47 observed displayed frames/s, zero repeated or reversed positions, 18.71 ms 95th percentile paint gap and 47.70 ms maximum gap. Playback can still stall.
+
+## 2027-01-01 - LipSync 1.8.1 transition from ER to voiced TH
+
+- Incremented the final component from 1.8.0 to 1.8.1 for SDK 1.3.2 and articulation revision 14. File, product and assembly metadata report 1.8.1.0 and 1.3.2.0. Verified the three-part versions in About and status. No Unreal changes.
+- Passed 3,442 speech and editor assertions including checks at 24, 30, 60 and 120 fps for short and long pauses, unknown sounds, zero lead and the handoff through T and D. Reviewed shaded and wireframe renders, 60 degree and profile angles, tongue and tooth sections and projected lip rims in Build/Diagnostics/ErDental181/review.html.
+- Backed up the Vitiate speech-only project to Build/Backups/LipSync181. Both runs regenerated identical animation, recording and curve export files. Reopened the updated project with Directions off, retaining the original audio, script, alignment, 369 phonemes and 11 disabled cues. The only changes to the sampled rig controls are in frames 364-392, 405-411 and 2527-2546.
+- First playback missed the display threshold with 59.89 poses/s, 54.98 displayed frames/s and an 88.71 ms maximum paint gap. The 44.999 s repeat passed at 60.00 distinct poses/s and 59.49 displayed frames/s with no repeats or reversals. The 95th percentile paint gap was 18.18 ms and the maximum was 24.38 ms. These runs do not establish a constant 60 fps display rate.
+
+## 2027-01-01 - LipSync 1.8.2 connected speech in "dares enter" and "understand"
+
+- Incremented the final component from 1.8.1 to 1.8.2 to ship the SDK 1.3.3 English articulation update. Verified assembly, file and product metadata at 1.8.2.0 and 1.3.3.0 and confirmed three-part versions in About and status. No Unreal changes.
+- Passed 4,492 speech and editor assertions. Added checks for Z to EH, N to T, both N-D contacts, S-T to AE, the final D release, and lower lip curl after B at 24, 30, 60 and 120 fps. Inspected shaded, wireframe and cross-section views including oblique and profile angles. Interactive comparisons are in Build/Diagnostics/Enter182/review.html and understand.html.
+- Backed up Vitiate - Speech Only under Build/Backups/LipSync182. Regenerated from the original recording after correcting the lip curl in "abandoned". Verified 40,176 keys across 137 tracks, matching preview and export mouth controls, 369 unchanged phonemes and 11 inactive direction cues. Reopened the project with Directions off and the original script, audio and alignment.
+- The final 45.008 s playback test passed at 59.99 distinct poses/s, 59.43 displayed frames/s and no repeats or reversals. The 95th percentile paint gap was 18.43 ms and the maximum was 28.80 ms.
+
+## 2027-01-01 - LipSync 1.8.3 connected speech in "enter Sith" and "everything he once possessed"
+
+- Incremented the final component from 1.8.2 to 1.8.3 to ship SDK 1.3.4 with smoother tongue, lip and jaw transitions. Verified assembly, file and product versions at 1.8.3.0 and 1.3.4.0 and the three-part versions in About and status.
+- Passed 4,655 speech and editor assertions. Verified shaded and wireframe comparisons, side sections and angled views. Open Build/Diagnostics/Sith183/review.html and everything.html to step through the silent before and after views.
+- Backed up Vitiate - Speech Only under Build/Backups/LipSync183. Regenerated 40,324 keys across 137 curves with Directions off. Verified matching preview and export mouth keys and preserved the script, audio, alignment, 369 phones and 11 inactive cues. Reopened the updated project.
+- The final 44.995 s playback test passed with 59.96 distinct poses/s, 59.56 displayed frames/s, no repeated or reversed positions and zero full keyframe strip invalidations. The 95th percentile paint gap was 18.66 ms and the longest was 41.62 ms. Display did not hold a constant 60 fps.
+
+## 2027-01-01 - LipSync 1.8.4 breath and hum between spoken lines
+
+- Incremented the final component from 1.8.3 to 1.8.4 for SDK 1.3.5 gap recovery, the English alignment dictionary and review messages in processing.log. Verified About and status at 1.8.4 and 1.3.5 and file, product and assembly metadata at 1.8.4.0 and 1.3.5.0.
+- Regenerated Kreia - Speech Only with Directions off after adding "Hmph!" after "righteous" and updating the project pronunciation guide. A previously silent interval now contains HH from 13.01 to 13.13 s and M from 13.13 to 13.19 s. Reopened the saved project and verified preview and export keys. Backup in Build/Backups/LipSync184. Evidence in Build/Diagnostics/Kreia184.
+- The original scripts yielded review candidates in Kreia and Atton, none in Vitiate or Mandalore. No unscripted gestures were inserted. Explicit transcript timing edits bypass recovery.
+- Passed 4,675 speech and editor assertions. The disposable Kreia playback test passed reset, undo, redo, save, reload and export. Over 45.002 s, 60.00 distinct poses/s and 59.73 displayed frames/s were observed with zero repeated or reversed positions. Paint gaps were 18.38 ms at p95 and 21.88 ms maximum.
+
+## 2027-01-01 - LipSync 1.8.5 smoother phrase boundaries in Kreia
+
+- Incremented the final component from 1.8.4 to 1.8.5 to ship SDK 1.3.6. Verified About and status at 1.8.5 and 1.3.6 and file, assembly and product metadata at 1.8.5.0 and 1.3.6.0.
+- Passed 4,833 speech and editor assertions including phrase transitions at 24, 30, 60 and 120 fps. Inspected shaded, profile, wireframe and section views. Silent comparisons are in Build/Diagnostics/Kreia185/you.html, now.html, who.html and ambitions.html.
+- Backed up Kreia - Speech Only under Build/Backups/LipSync185. Regenerated and reopened the production with Directions off, 94,160 keys, original script, audio and 595 unchanged phoneme intervals. Verified the rig keys agree with the exported curves and the Hmph movement is unchanged. Vitiate was only evaluated for regression checks.
+- A disposable Kreia copy passed reset, undo, redo, save and export tests. Over 45.006 s at LOD 3, observed 59.99 distinct poses/s and 59.50 displayed frames/s with zero repeated or reversed positions. Paint gaps were 18.64 ms at p95 and 26.23 ms maximum. The 30 Hz mode presented 30.01 distinct poses/s.
+
+## 2027-01-01 - LipSync 1.8.6 Kreia speech and preview colors
+
+- Incremented the final component from 1.8.5 to 1.8.6 for SDK 1.3.7 and the shaded preview. Verified file, product and assembly versions at 1.8.6.0 and 1.3.7.0. About and status show 1.8.6 and SDK 1.3.7.
+- Use warm skin and a separately editable MeshLips color on the standard MetaHuman head UV layout. Cache the tint on the neutral mesh for Direct3D and OpenGL. Wireframe colors and exported animation are independent of the preview palette.
+- Regenerated and reopened Kreia - Speech Only with Directions off, 94,594 keys and 595 phonemes. Only the first Exile L/SIL edge moved. Preserved raw alignment, matches, rig, audio and scripts. Production generation skips the audio adjustment for saved transcript edits. Backup in Build/Backups/LipSync186. Shaded, wireframe and section comparisons with audio in Build/Diagnostics/Kreia186/phrase.html and exile.html.
+- Passed 4,864 speech and editor assertions and 185 live preview assertions. Exposed the existing preview interaction tests via Run-Tests.ps1 -Suite Preview. Updated the settings test to include the existing section transition field. The broader Automated suite passed theme and settings tests but failed ScrollbarMetricsTests on two attempts at position 135. See Build/Diagnostics/Kreia186/RetryAuto.
+- A disposable Kreia copy passed reset, undo, redo, save and export with Directions off. Over 45.011 s on the GTX 1060 at LOD 3, measured 59.98 distinct poses/s and 59.85 displayed frames/s, zero repeated or reversed positions, p95 paint gap 18.51 ms and maximum 37.99 ms. The 30 Hz mode presented 30.03 distinct poses/s.

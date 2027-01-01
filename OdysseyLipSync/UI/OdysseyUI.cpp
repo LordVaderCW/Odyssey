@@ -136,7 +136,7 @@ OdysseyPalette ^ OdysseyThemeManager::CreatePalette(String^ name)
         p->PlotBackground=ColorTranslator::FromHtml("#F7FAFC");p->PlotGrid=ColorTranslator::FromHtml("#CCD9E3");p->PlotText=p->Text;
         p->PlotPrimary=ColorTranslator::FromHtml("#00658C");p->PlotPlayhead=ColorTranslator::FromHtml("#8C6200");
         p->PlotTracks=gcnew array<Color>{p->PlotPrimary,ColorTranslator::FromHtml("#087A50"),ColorTranslator::FromHtml("#8B3E95"),p->PlotPlayhead,ColorTranslator::FromHtml("#AE4123"),ColorTranslator::FromHtml("#584EA4")};
-        p->MeshSurface=ColorTranslator::FromHtml("#708291");p->MeshTeeth=ColorTranslator::FromHtml("#CCD0BF");p->MeshIris=ColorTranslator::FromHtml("#328789");
+        p->MeshSurface=ColorTranslator::FromHtml("#DFA889");p->MeshLips=ColorTranslator::FromHtml("#BC5358");p->MeshTeeth=ColorTranslator::FromHtml("#CCD0BF");p->MeshIris=ColorTranslator::FromHtml("#328789");
         p->MeshPupil=ColorTranslator::FromHtml("#040608");p->MeshHighlight=ColorTranslator::FromHtml("#EBF0E8");p->MeshTongue=ColorTranslator::FromHtml("#BF6A76");
     if(name=="Dark")
     {

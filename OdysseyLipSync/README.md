@@ -16,11 +16,48 @@ close-up. Use **Reset** to return to the normal angle. The camera changes only
 the view. The Directions switch is saved per recording and leaves cues available
 to turn back on. Other manually keyed animation remains active until cleared.
 
-Articulation revision 13 applies to newly generated speech. Regenerating an older
+Articulation revision 19 applies to newly generated speech. Regenerating an older
 recording preserves manual and locked tracks. Check **Speech Editor** to audition
 the new envelopes. Speech lead sets a preparation window in milliseconds.
-The generator shortens it within a phrase to protect brief sounds. Original
-word and phoneme timestamps stay on the recording clock.
+The generator shortens it within a phrase to protect brief sounds. The raw
+alignment stays on the recording clock. For a short final AY–L followed by
+a pause, production generation checks whether voicing continues past the L.
+When it detects a sustained tail that fades to quiet, it moves the shared L
+and silence boundary in the character phonemes. Manual timing, estimated
+phonemes and recordings with transcript timing edits are excluded.
+
+When a new phrase starts on a vowel, the jaw follows one opening curve
+through the preparation window. A following consonant no longer starts a
+second opening. In *you, my Exile* and *not by*, rounding and jaw movement
+settle into M or B without an immediate full seal at the start of the lead.
+Long pauses still return to rest.
+
+In *go now, Exile* and *my Exile*, the lips carry AW or AY across a short gap into EH.
+This transition spans gaps up to 90 ms when the speech lead covers the gap
+plus 15 ms. The breath in *those who have* prepares the rounded UW sound
+and then releases it into the open vowel. The transition from IY to AE in
+*the ambitions* lowers the tongue before the lips close on M.
+
+For an isolated **Hmph!**, put the word in the speaker's dialogue between
+the surrounding words. When creating animation from an English alignment,
+LipSync checks interior pauses for a short noisy breath followed by a voiced
+pulse. It logs possible unscripted sounds in the project's `processing.log`.
+After adding a missing cue to the source script, import the revision and
+generate animation again. A matching cue and acoustic evidence let LipSync
+split the silence into HH and M without moving the surrounding words.
+Hand-timed silence and saved transcript timing edits are excluded.
+
+The English rig holds the final hiss in *righteous* before settling. For
+*Hmph!* the lips part, the tongue lifts inside the mouth and retracts, then
+the lips press together on M and relax without a second opening. These
+movements work with Directions off.
+The detector is a heuristic for this particular sound. Review the suggested
+timing against the recording, especially with background noise or music.
+
+In **Settings → Theme and Colour Palette**, the shaded preview uses
+**MeshSurface** for skin and **MeshLips** for the lip tint. The tint follows
+the standard MetaHuman head UV layout. It does not change wireframe colors
+or exported animation. Set both colors alike for a single-color surface.
 
 For rounded vowels, **lowerLipUp** covers the lower teeth while **cornerNarrow**
 draws the corners inward. **lowerLipRollOut** gives the rim a slight outward curl.
@@ -32,6 +69,21 @@ In *intruder*, IH opens briefly before the N contact. The lips start rounding
 during T-R and hold their shape through UW. The tongue lifts for D while
 the lips release, then the jaw opens into the sustained ER and relaxes
 toward silence. These transitions follow the aligned sounds within a word.
+
+Across a short pause in *intruder, that dares*, the tongue stays supported
+behind the teeth as the lips relax. It flattens before advancing for the
+voiced TH in *that*. The tip retracts through the vowel and lifts into T,
+then stays up for D. Longer pauses and zero speech lead retain a full rest.
+
+In *dares enter*, the lips stay apart across the brief gap after Z while the
+tongue lowers for EH. It rises into N and keeps contact through T before
+releasing into ER. In *understand*, the first N-D releases into a short ER.
+The jaw opens gradually from S-T into AE and settles through the final N-D.
+
+In *enter Sith*, the lips relax from ER as the tongue prepares for S.
+The tip flattens during IH and advances gradually for TH. In *everything
+he once possessed*, the same preparation follows IY. The lips round into W,
+then ease open for the vowel before N. The following P keeps a complete seal.
 
 For F and V, inspect **upperTeethDown** and **lowerLipBite** during contact.
 The lower lip rises and **lowerLipPush** moves the rim slightly forward as the

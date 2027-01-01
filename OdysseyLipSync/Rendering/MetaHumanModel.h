@@ -145,7 +145,7 @@ namespace OdysseyLipSync { namespace Rendering {
         {
             int revision=UI::OdysseyThemeManager::Revision;if(paletteRevision_==revision)return true;
             auto p=UI::OdysseyThemeManager::Palette;
-            auto colors=gcnew array<int>{p->Viewport.ToArgb(),p->Wireframe.ToArgb(),p->Geometry.ToArgb(),p->MeshSurface.ToArgb(),p->MeshTeeth.ToArgb(),p->MeshIris.ToArgb(),p->MeshPupil.ToArgb(),p->MeshHighlight.ToArgb(),p->MeshTongue.ToArgb(),p->Playhead.ToArgb()};
+            auto colors=gcnew array<int>{p->Viewport.ToArgb(),p->Wireframe.ToArgb(),p->Geometry.ToArgb(),p->MeshSurface.ToArgb(),p->MeshTeeth.ToArgb(),p->MeshIris.ToArgb(),p->MeshPupil.ToArgb(),p->MeshHighlight.ToArgb(),p->MeshTongue.ToArgb(),p->Playhead.ToArgb(),p->MeshLips.ToArgb()};
             auto error=gcnew StringBuilder(256);
             if(!MetaHumanNative::odmh_set_palette(native_,colors,colors->Length,error,error->Capacity)){HardwareRendering=false;RendererStatus="Viewport palette: "+error->ToString();return false;}
             paletteRevision_=revision;return true;

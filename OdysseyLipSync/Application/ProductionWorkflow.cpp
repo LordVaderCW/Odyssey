@@ -374,6 +374,9 @@ namespace OdysseyLipSync { namespace Application {
                 if(!Manifest->GenerationSettings->Matches(line->Animation->GenerationSettings) || !detailed || line->Animation->GenerationInterpolation!=Manifest->GenerationInterpolation || line->Animation->FramesPerSecond!=Manifest->FramesPerSecond || line->Animation->ArticulationVersion!=FacialAnimationGenerator::CurrentVersion || Math::Abs(line->Animation->AnticipationSeconds-Manifest->AnticipationSeconds)>0.000001)
                 {
                     progress("Upgrading mouth articulation; preserving manual and locked tracks: "+clip->Name);
+                    bool extended=false;
+                    if(line->Animation->ArticulationVersion<19 && !File::Exists(ClipPath(clip,"transcript-edits.json")))
+                        extended=VoicedRelease::ExtendFinalL(Interoperability::AudioImporter::Load(ClipPath(clip,clip->AudioFile)),line->Phonemes,cancellation)>0;
                     auto animation=FacialAnimationGenerator::Generate(line->Phonemes,Manifest->FramesPerSecond,1.0,line->Animation,Manifest->AnticipationSeconds,Manifest->GenerationInterpolation,Manifest->GenerationSettings);
                     ApplyDirections(animation,report,cancellation);
                     auto baked=MetaHumanFaceMap::BakePreview(animation,saved->Rig,cancellation);
@@ -382,6 +385,7 @@ namespace OdysseyLipSync { namespace Application {
                     String^ history=Path::Combine(ClipPath(clip,""),"History",DateTime::UtcNow.ToString("yyyyMMdd-HHmmss-fff"));Directory::CreateDirectory(history);
                     File::Copy(ClipPath(clip,"recording.json"),Path::Combine(history,"recording.json"),false);
                     cancellation.ThrowIfCancellationRequested();DialogueProjectSerializer::Save(saved,ClipPath(clip,"recording.json"));
+                    if(extended)DialogueProjectSerializer::WriteAtomic(ClipPath(clip,"phonemes.json"),PerformanceResourceSerializer::WritePhonemes(line->Phonemes));
                     Log("Upgraded mouth curves. Previous recording saved in "+history);
                 }
             }
@@ -421,11 +425,22 @@ namespace OdysseyLipSync { namespace Application {
             DialogueProjectSerializer::WriteAtomic(ClipPath(clip,"alignment.json"),codec->Serialize(aligned));
             File::Delete(ClipPath(clip,"alignment-stale.txt"));
         }
+        auto script=DialogueProjectSerializer::Load(ScriptPath);
         String^ edits=ClipPath(clip,"transcript-edits.json");if(File::Exists(edits))
         {
             aligned=RetimeAlignment(aligned,WordRecognitionResult::FromJson(PerformanceResourceSerializer::ReadFile(edits)));
             auto codec=gcnew JavaScriptSerializer();codec->MaxJsonLength=32000000;
             DialogueProjectSerializer::WriteAtomic(ClipPath(clip,"alignment.json"),codec->Serialize(aligned));
+        }
+        else if(HmphRecovery::Recover(audio,aligned,report,script->Lines,cancellation,
+            gcnew Action<String^>(this,&ProductionWorkflow::Log))>0)
+        {
+            auto codec=gcnew JavaScriptSerializer();codec->MaxJsonLength=32000000;
+            DialogueProjectSerializer::WriteAtomic(ClipPath(clip,"alignment.json"),codec->Serialize(aligned));
+            auto recognized=DialogueAudioMatcher::MatchRecording(script->Lines,report->Recognition,Manifest->Character,cancellation);
+            report->RecognizedTokens=recognized->RecognizedTokens;
+            report->MatchedTokens=recognized->MatchedTokens;
+            report->RecordingCoverage=recognized->RecordingCoverage;
         }
         cancellation.ThrowIfCancellationRequested(); progress("5 / 6  Creating MetaHuman animation: "+clip->Name);
         auto project=gcnew DialogueProject(); project->Name=clip->Name; project->FramesPerSecond=Manifest->FramesPerSecond; project->AnticipationSeconds=Manifest->AnticipationSeconds;project->GenerationInterpolation=Manifest->GenerationInterpolation;project->GenerationSettings=Manifest->GenerationSettings->Copy(); project->Rig=MetaHumanFaceMap::CreatePreviewProfile();
@@ -433,11 +448,11 @@ namespace OdysseyLipSync { namespace Application {
         line->Scene=report->Matches->Count==0?"Unmatched recording":report->Matches[0]->Scene;
         auto text=gcnew StringBuilder(); for each(auto word in aligned->Words->Words) { if(text->Length>0) text->Append(" "); text->Append(word->Text); }
         line->Text=text->ToString(); line->Direction="Acoustically aligned recording. Speaker associations remain in matches.json. Review transcript and pronunciation before final export.";
-        auto script=DialogueProjectSerializer::Load(ScriptPath);
         auto alignedMatches=DialogueAudioMatcher::MatchRecording(script->Lines,aligned->Words,Manifest->Character,cancellation);
         report->Matches=alignedMatches->Matches;
         DialogueProjectSerializer::WriteAtomic(ClipPath(clip,"matches.json"),report->ToJson());
         line->Phonemes=DialogueAudioMatcher::CharacterPhonemes(aligned->Phonemes,alignedMatches); line->Phonemes->DialogueId=line->Id;
+        if(!File::Exists(edits))VoicedRelease::ExtendFinalL(audio,line->Phonemes,cancellation);
         bool sameCharacter=previous!=nullptr && previous->Lines->Count==1 && previous->Lines[0]->Character==Manifest->Character;
         if(previous!=nullptr&&previous->Lines->Count==1)line->Markers=previous->Lines[0]->Markers;
         if(sameCharacter) project->Rig=previous->Rig;

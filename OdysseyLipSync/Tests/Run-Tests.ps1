@@ -1,4 +1,4 @@
-﻿param([ValidateSet('Debug','Release')][string]$Configuration='Release', [ValidateSet('x64','x86')][string]$Platform='x86', [string]$OutputDirectory='', [string]$EvidenceDirectory='', [ValidateSet('All','Automated','Desktop','Integration','Splitters','CharacterPanel','Workspace','Authoring','Editors','Fields','Playback')][string]$Suite='All',[string]$PlaybackProject='')
+﻿param([ValidateSet('Debug','Release')][string]$Configuration='Release', [ValidateSet('x64','x86')][string]$Platform='x86', [string]$OutputDirectory='', [string]$EvidenceDirectory='', [ValidateSet('All','Automated','Desktop','Integration','Splitters','CharacterPanel','Workspace','Authoring','Editors','Fields','Preview','Playback')][string]$Suite='All',[string]$PlaybackProject='')
 $ErrorActionPreference='Stop'
 $repo=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 $locator=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
@@ -50,7 +50,7 @@ try {
             throw 'Playback needs a disposable copy of a production under Build/Diagnostics. It resets and exports that copy.'
         }
         $manifest
-    }elseif($Suite -eq 'Editors'){'--editors'}elseif($Suite -eq 'Fields'){'--combo-fields'}elseif($Suite -eq 'Authoring'){'--authoring'}elseif($Suite -eq 'Workspace'){'--workspace'}elseif($Suite -eq 'CharacterPanel'){'--character-panel'}elseif($Suite -eq 'Splitters'){'--splitter-drag'}else{Join-Path $PSScriptRoot 'Fixtures'}
+    }elseif($Suite -eq 'Preview'){'--preview-interaction'}elseif($Suite -eq 'Editors'){'--editors'}elseif($Suite -eq 'Fields'){'--combo-fields'}elseif($Suite -eq 'Authoring'){'--authoring'}elseif($Suite -eq 'Workspace'){'--workspace'}elseif($Suite -eq 'CharacterPanel'){'--character-panel'}elseif($Suite -eq 'Splitters'){'--splitter-drag'}else{Join-Path $PSScriptRoot 'Fixtures'}
     $process=Start-Process -FilePath (Join-Path $output 'OdysseyLipSync.exe') -ArgumentList @('--run-regressions',('"'+$report+'"'),('"'+$fixtureArgument+'"')) -WindowStyle Hidden -PassThru
 } finally { $env:ODYSSEY_REGRESSION_SUITE=$previousSuite; $env:ODYSSEY_AUTHORING_SETTINGS_PATH=$previousAuthoring }
 # Includes theme save/rollback and docking input matrices in addition to repeated
@@ -59,7 +59,7 @@ try {
 if(!$process.WaitForExit(360000)){ $process.Kill(); throw 'Regression tests timed out.' }
 if(Test-Path $report){ Get-Content $report }
 if($process.ExitCode -ne 0){throw 'SDK / native import regressions failed.'}
-if($Suite -eq 'Playback' -or $Suite -eq 'Editors' -or $Suite -eq 'Fields' -or $Suite -eq 'Desktop' -or $Suite -eq 'Splitters' -or $Suite -eq 'CharacterPanel' -or $Suite -eq 'Workspace' -or $Suite -eq 'Authoring'){return}
+if($Suite -eq 'Playback' -or $Suite -eq 'Preview' -or $Suite -eq 'Editors' -or $Suite -eq 'Fields' -or $Suite -eq 'Desktop' -or $Suite -eq 'Splitters' -or $Suite -eq 'CharacterPanel' -or $Suite -eq 'Workspace' -or $Suite -eq 'Authoring'){return}
 $nativeTest=Join-Path $evidence 'MetaHumanNativeTests.exe'
 & $compiler /nologo "/platform:$Platform" "/out:$nativeTest" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll (Join-Path $PSScriptRoot 'MetaHumanNativeTests.cs')
 if($LASTEXITCODE -ne 0){throw 'Native mesh test compilation failed.'}

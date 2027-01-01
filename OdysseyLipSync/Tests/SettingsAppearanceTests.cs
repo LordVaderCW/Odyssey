@@ -112,7 +112,7 @@ internal static class SettingsAppearanceTests
                         Check(hoverInvalidations==0,"moving over settings rows does not invalidate hover artwork");
                         settings.ShowGroup("Control Customisations");var geometry=(Dictionary<string,WF.NumericUpDown>)Field(settings,"geometryFields_");
                         if(dismissal==0){CheckPageScroll(settings,"Control Customisations");CheckSelectedLabel(sidebar);Capture(settings,Path.Combine(directory,"settings-control-customisations.png"));}
-                        Check(geometry.Count==25,"all existing and new geometry preferences have editors");
+                        Check(geometry.Count==26 && geometry.ContainsKey("SectionTransitionMs"),"geometry and section timing preferences have editors");
                         foreach(var pair in geometry){Check(pair.Value.Width==UI.OdysseyThemeManager.Scale(settings,100),"compact numeric width: "+pair.Key);Check(Decimal.ToInt32(pair.Value.Value)==(int)typeof(UI.OdysseyControlPreferences).GetProperty(pair.Key).GetValue(controls,null),"geometry editor retains saved value: "+pair.Key);}
                         foreach(string name in new[]{"theme_","baseTheme_","titleAlignment_","iconAlignment_","frameRate_","previewRate_"})
                         {

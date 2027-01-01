@@ -29,7 +29,7 @@ ref class OdysseyPalette sealed
         Hover, Pressed, Disabled, DisabledText, Focus, ViewportGrid, Wireframe, Geometry, Playhead, Waveform;
     Color AutoKeyOff, AutoKeyOn, PreviewSelected, PlaybackFace, LogSuccess, LogWarning, LogError;
     Color PlotBackground, PlotGrid, PlotText, PlotPrimary, PlotPlayhead;
-    Color MeshSurface, MeshTeeth, MeshIris, MeshPupil, MeshHighlight, MeshTongue;
+    Color MeshSurface, MeshLips, MeshTeeth, MeshIris, MeshPupil, MeshHighlight, MeshTongue;
     array<Color> ^ Tracks;
     array<Color> ^ PlotTracks;
 };

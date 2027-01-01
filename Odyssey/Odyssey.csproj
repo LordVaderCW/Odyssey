@@ -100,6 +100,8 @@
     <Compile Include="Classes\Systems\Dialogue\Alignment\DialogueAudioMatcher.cs" />
     <Compile Include="Classes\Systems\Dialogue\Providers\ExternalWordRecognitionProvider.cs" />
     <Compile Include="Classes\Systems\Dialogue\Providers\ExternalForcedAlignmentProvider.cs" />
+    <Compile Include="Classes\Systems\Dialogue\Alignment\HmphRecovery.cs" />
+    <Compile Include="Classes\Systems\Dialogue\Alignment\VoicedRelease.cs" />
     <Compile Include="Classes\Systems\Dialogue\Providers\WordTimedPhonemeEstimator.cs" />
     <Compile Include="Classes\Systems\Dialogue\Serialization\DialogueProjectSerializer.cs" />
     <Compile Include="Classes\Systems\Dialogue\Audio\PcmAudio.cs" />

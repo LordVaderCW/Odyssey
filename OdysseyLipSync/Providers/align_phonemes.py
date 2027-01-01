@@ -90,6 +90,10 @@ def align(request, output):
             if phones:
                 dictionary.append(fields[0] + "\t" + " ".join(phones))
                 known.add(fields[0])
+    # The English speech rig uses a soft nasal closure, without a final F bite.
+    if "hmph" in vocabulary and "hmph" not in known:
+        dictionary.append("hmph\tHH M")
+        known.add("hmph")
     unknown = sorted(vocabulary - known)
     if unknown:
         g2p = model / "english_us_arpa_g2p.zip"

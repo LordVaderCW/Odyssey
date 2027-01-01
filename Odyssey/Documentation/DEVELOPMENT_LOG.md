@@ -74,3 +74,48 @@
 - Shape adjacent phones within the same word. IH or IX before N spreads the lips briefly and eases the tongue tip upward. T-R-UW starts rounding during the consonants, then releases toward D while the tongue rises. Sustained D-ER or D-AXR opens the jaw after the stop, supports the lower lip and eases into a pause. Short ER stays reduced. Caller-supplied profiles retain their own targets.
 - Checked the saved 60 Hz Vitiate curves. Frames 318, 344 and 360 have jaw openings of 0.310, 0.220 and 0.435. Upper lip funnel above 0.60 lasts six samples instead of two during TR-UW. The peak frame-to-frame closure change at the end of ER decreased from 0.789 to 0.214.
 - Checked other IH-N transitions in "dominions", "in" and "even" and the reduced ER in "understand". Curve fitting also changes the lip stretch before the first IH by less than 0.0015 at frames 312-314. The saved mouth curves match the exported rig keys. No anterior tongue-tooth triangle intersections were detected in 3,143 samples at each of four detail levels, excluding shared attachment vertices.
+
+## 2027-01-01 - SDK 1.3.2 tongue preparation through a short pause
+
+- Incremented the final component from 1.3.1 to 1.3.2 for English articulation revision 14. File, assembly and product versions are 1.3.2.0.
+- Keep the tongue supported and the lips slightly apart as ER or AXR releases across a brief gap into TH or DH. Prepare the tongue behind the teeth while the jaw opens. The pause handling fades out by 275 ms and respects zero preparation, intervening unknown phonemes and custom profiles.
+- For a dental consonant, short vowel and T in one word, use a shallower reach and begin withdrawing earlier. Lift the tip gradually into T. For T followed by D-EH, ease the tip down as the jaw opens.
+- On Vitiate's first "that", peak 60 Hz forward and backward steps in tongueOut dropped by 30% and 26%. The largest change in tongueTipUp during the lift into T decreased from 0.303 to 0.146. Retraction finishes by frame 389. The D release step decreased from 0.243 to 0.165. The sustained opening in "dares" is unchanged.
+- Checked both occurrences of "that". No anterior tongue-tooth triangle intersections were detected at any of 3,143 samples across each of four detail levels, excluding shared attachment vertices. This covers the sampled preview poses on this character.
+
+## 2027-01-01 - SDK 1.3.3 vowel entries and nasal contacts
+
+- Incremented the final component from 1.3.2 to 1.3.3 for English articulation revision 15. File, product and assembly versions are 1.3.3.0.
+- Across short gaps from Z to EH and T to AH, ease the jaw open and lower the tongue without an extra lip closure. Respect the preparation setting and longer pauses. Keep one tongue contact through EH-N-T and AH/AE-N-D sequences, then release into ER or settle into silence. Ease S-T into AE with a gradual jaw opening and tongue descent.
+- Support the lower lip during the vowel and nasal. An earlier version let the outward curl overlap the release from B in "abandoned" at frame 1816. Blend the two curl directions and allow time for a preceding D to release before a second N-D.
+- In Vitiate at 60 Hz, the maximum frame-to-frame tongueTipUp change decreased from 0.055 to 0.031 for Z to EH, 0.340 to 0.133 into N and 0.256 to 0.121 on the release from T. The largest jaw step opening into "stand" decreased from 0.182 to 0.083. Its peak opening remains 0.68.
+- Changes to sampled mouth curves were confined to frames 432-458, 1639-1660, 1666-1705 and 1814-1844. The final anterior tongue-tooth scan found no intersections at 3,143 samples on each of four detail levels. The scan excludes shared attachment vertices, the back of the mouth and arbitrary subframes.
+
+## 2027-01-01 - SDK 1.3.4 connected speech and tongue travel
+
+- Incremented the final component from 1.3.3 to 1.3.4 for English articulation revision 16. Verified file, product and assembly versions at 1.3.4.0.
+- Blend the release of ER across a word boundary into S, then open through IH before advancing the tongue for TH. Retain the smaller held TH and the withdrawal for D. Preserve the brief IY before a lip closure in "republic". Keep resting tongue support during slow openings to clear a fine-mesh contact at frame 1848.
+- Ease the V release, IY-TH-IH, the change from IY to rounded W, the N lift, the seal and release at P and the final ST before a pause. These rules apply to matching English sounds in other scripts. In Vitiate, changed samples fall within frames 454-485, 1846-1987 and 2942-2951 (EH-S in "yes").
+- At 60 Hz, the largest step in tongueUp over frames 456-464 fell from 0.0216 to 0.0177 and jawOpen from 0.0655 to 0.0365. Peak tongueOut steps fell 41% into TH in "Sith" and 38% into TH in "everything". The lip seal stayed complete at frames 1941-1945.
+- The final scan found no anterior tongue-tooth intersections in 3,143 samples on each of four mesh levels. It excludes shared attachment vertices, posterior geometry and arbitrary subframes. The sampled side sections kept the tongue behind the outer lip rims over frames 475-493 and 1874-1891.
+
+## 2027-01-01 - SDK 1.3.5 scripted Hmph recovery
+
+- Incremented the final component from 1.3.4 to 1.3.5 for English articulation revision 17 and pause analysis. Verified file, product and assembly versions at 1.3.5.0.
+- Inspect interior aligned pauses for a noisy breath followed by a short voiced pulse. Only split a pause into HH and M when a matching cue appears between the same speaker's surrounding words. Flag unscripted candidates for review. Leave hand-timed silence and neighbouring words intact. This heuristic targets a particular breath and hum pattern and can miss quieter or different performances.
+- Use a narrow opening, soft lip pressure and gradual release for isolated HH-M in "hmph". The tongue remains supported and the lower lip avoids an F bite. Tests cover 24, 30, 60 and 120 Hz, a silent gap, breath alone, a different speaker, a manual pause and repeated detection.
+- Kreia's original 153 aligned words and 556 non-silent phones retained their timings. Mouth control changes were confined to frames 778-796 at 60 Hz. No anterior tongue-tooth intersections were found in the 37 sampled frames around the gesture at any of four mesh levels.
+
+## 2027-01-01 - SDK 1.3.6 connected phrases and rounded vowel releases
+
+- Incremented the final component from 1.3.5 to 1.3.6 for English articulation revision 18. Verified file, product and assembly metadata at 1.3.6.0.
+- Use one jaw opening for phrases beginning with a vowel. Prepare M, B and P from the previous sound's actual mouth opening. Let sustained phrase endings ease into rest, retaining the existing Z to EH, ER to DH and stop contacts. Blend short HH-UW, Y-UW, UW-HH, AE-V and W approaches. Carry AW into EH over pauses up to 90 ms when the lead covers the pause plus 15 ms.
+- On Kreia, peak frame-to-frame lip closure went from 1.000 to 0.236 in "you, my" and "not by". Peak rounding change went from 0.556 to 0.183 in "now, Exile" and 0.412 to 0.264 in "those who have". The peak tongue tip release step fell from 0.576 to 0.234 in "wound".
+- Blending IY into AE before M cleared an existing tongue and tooth intersection at frame 349 of "the ambitions" on LOD 4. No anterior tongue-tooth intersections detected at 3,938 Kreia and 3,143 Vitiate samples on each of four levels. The scan excludes shared attachment vertices, posterior geometry and arbitrary subframes.
+
+## 2027-01-01 - SDK 1.3.7 speech gestures and voiced releases
+
+- Incremented the final component from 1.3.6 to 1.3.7 for English articulation revision 19 and audio-based final L timing. Verified assembly, product and file metadata at 1.3.7.0.
+- Carry a short B opening into IH-L, release the tongue earlier before L to F/V contact and preserve airflow through a sustained AH-S before a pause. For isolated Hmph, open on the breath, lift and retract the tongue, close on M and relax lip pressure without reopening. Kreia's peak jaw control changed from 0.103 to 0.255, minimum lip closure from 0.531 to 0.059 and peak tip lift from zero to 0.311.
+- Blend AY into EH over brief pauses. Inspect the audio after a short automatic word-final AY-L for a sustained, fading tail before moving the L/SIL boundary. Exclude manual and estimated intervals. Ease the jaw under a sustained lateral. The first Exile ended at 27.54 s instead of 27.22 s. The second stayed at 60.12 s.
+- Verified the regenerated curves against the 60 Hz rig samples. Found no anterior tongue-tooth intersections across 3,938 samples at each of four detail levels (3,549 distinct poses). This scan excludes shared attachment vertices, posterior geometry and arbitrary subframes.

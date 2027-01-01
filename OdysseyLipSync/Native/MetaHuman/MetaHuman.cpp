@@ -43,7 +43,21 @@ struct Vertex {V bind;std::vector<Influence> weights;};
 struct Delta {uint32_t vertex;V offset;};
 struct Shape {uint16_t channel;std::vector<Delta> deltas;};
 struct UV {float u,v;};
-struct Surface {std::string name;bool eye=false;std::vector<UV> eyeUV;V wire;std::vector<Vertex> vertices;std::vector<Shape> shapes;std::vector<unsigned> triangles,edges;std::vector<V> deformed,normals;unsigned tongueIndices=0;};
+struct Surface {std::string name;bool eye=false;std::vector<UV> materialUV;mutable std::vector<V> skinColors;mutable unsigned skinRevision=~0u;V wire;std::vector<Vertex> vertices;std::vector<Shape> shapes;std::vector<unsigned> triangles,edges;std::vector<V> deformed,normals;unsigned tongueIndices=0;};
+// Soft vermilion boundary on the standard MetaHuman head UV island.
+// Cache a weight per bind vertex so the tint deforms with the lips at every
+// detail level. At the inner seam use the outer island's weight.
+float lipMask(float u,float v){
+ const float x=std::abs(u-.5f);
+ if(x>=.084f || v<.36f || v>.47f)return 0;
+ constexpr float upper[]={.449f,.453f,.450f,.445f,.439f,.430f,.415f};
+ constexpr float lower[]={.376f,.376f,.378f,.382f,.388f,.398f,.415f};
+ const float t=x/.014f;
+ const int i=std::min(5,static_cast<int>(t));
+ auto edge=[&](const float* p){return p[i]+(p[i+1]-p[i])*(t-i);};
+ float w=std::clamp(.5f+std::min(edge(upper)-v,v-edge(lower))/.008f,0.f,1.f);
+ return w*w*(3-2*w);
+}
 // Some DNA rigs combine teeth and tongue in the same mesh. Group the
 // tongue triangles once at import so both renderers use the same material
 // boundary without changing vertex, morph or skinning indices.
@@ -101,13 +115,23 @@ struct Model {
    for(uint32_t v=0;v<count;++v){auto pos=reader->getVertexPosition(index,v);surface.vertices[v].bind={pos.x,pos.y,pos.z};if(skin){lo={std::min(lo.x,pos.x),std::min(lo.y,pos.y),std::min(lo.z,pos.z)};hi={std::max(hi.x,pos.x),std::max(hi.y,pos.y),std::max(hi.z,pos.z)};}
     auto weights=reader->getSkinWeightsValues(index,v);auto ids=reader->getSkinWeightsJointIndices(index,v);if(weights.size()!=ids.size())throw std::runtime_error("Invalid DNA skin weights.");for(size_t w=0;w<weights.size();++w){if(ids[w]>=bind.size()||!std::isfinite(weights[w]))throw std::runtime_error("Invalid DNA skin influence.");surface.vertices[v].weights.push_back({ids[w],weights[w]});}}
    for(uint32_t f=0;f<reader->getFaceCount(index);++f){auto polygon=reader->getFaceVertexLayoutIndices(index,f);std::vector<unsigned> face;for(auto layout:polygon){unsigned v=reader->getVertexLayout(index,layout).position;if(v>=count)throw std::runtime_error("DNA face index is out of range.");face.push_back(v);}for(size_t j=1;j+1<face.size();++j){surface.triangles.insert(surface.triangles.end(),{face[0],face[j],face[j+1]});}for(size_t j=0;j<face.size();++j)surface.edges.insert(surface.edges.end(),{face[j],face[(j+1)%face.size()]});}
+   if(surface.name.find("head")!=std::string::npos && reader->getVertexTextureCoordinateCount(index)){
+    surface.materialUV.resize(count);
+    for(uint32_t i=0;i<reader->getVertexLayoutCount(index);++i){
+     auto layout=reader->getVertexLayout(index,i);
+     if(layout.position>=count || layout.textureCoordinate>=reader->getVertexTextureCoordinateCount(index))continue;
+     auto uv=reader->getVertexTextureCoordinate(index,layout.textureCoordinate);
+     auto& weight=surface.materialUV[layout.position].u;
+     weight=std::max(weight,lipMask(uv.u,uv.v));
+    }
+   }
    separateTongue(surface,tongueJoints);
    // Each shared edge is drawn once: repeated alpha blending obscures iris detail.
    std::vector<std::pair<unsigned,unsigned>> edges;for(size_t e=0;e+1<surface.edges.size();e+=2)edges.emplace_back(std::min(surface.edges[e],surface.edges[e+1]),std::max(surface.edges[e],surface.edges[e+1]));std::sort(edges.begin(),edges.end());edges.erase(std::unique(edges.begin(),edges.end()),edges.end());surface.edges.clear();for(const auto& edge:edges)surface.edges.insert(surface.edges.end(),{edge.first,edge.second});
    for(uint16_t s=0;s<reader->getBlendShapeTargetCount(index);++s){Shape shape;shape.channel=reader->getBlendShapeChannelIndex(index,s);if(shape.channel>=instance->getBlendShapeOutputs().size())throw std::runtime_error("DNA corrective channel is out of range.");auto ids=reader->getBlendShapeTargetVertexIndices(index,s);for(uint32_t d=0;d<ids.size();++d){if(ids[d]>=count)throw std::runtime_error("Invalid DNA corrective shape index.");auto v=reader->getBlendShapeTargetDelta(index,s,d);shape.deltas.push_back({ids[d],{v.x,v.y,v.z}});}surface.shapes.push_back(std::move(shape));}
    surface.eye=surface.name.find("eyeLeft")!=std::string::npos||surface.name.find("eyeRight")!=std::string::npos;
    surface.wire=surface.eye?(surface.name.find("Left")!=std::string::npos?V{.25f,.95f,.65f}:V{1.f,.68f,.25f}):surface.name.find("teeth")!=std::string::npos?V{1.f,.88f,.55f}:surface.name.find("saliva")!=std::string::npos?V{.65f,.55f,1.f}:surface.name.find("eye")!=std::string::npos?V{.95f,.5f,.8f}:V{.38f,.65f,.76f};
-   if(surface.eye){V a{1e10f,1e10f,1e10f},b{-1e10f,-1e10f,-1e10f};for(const auto& v:surface.vertices){a={std::min(a.x,v.bind.x),std::min(a.y,v.bind.y),std::min(a.z,v.bind.z)};b={std::max(b.x,v.bind.x),std::max(b.y,v.bind.y),std::max(b.z,v.bind.z)};}V centre=(a+b)*.5f;float diameter=std::max(b.x-a.x,b.y-a.y);for(const auto& v:surface.vertices)surface.eyeUV.push_back(v.bind.z>=centre.z&&diameter>0?UV{.5f+(v.bind.x-centre.x)/diameter,.5f+(v.bind.y-centre.y)/diameter}:UV{0,0});}
+   if(surface.eye){V a{1e10f,1e10f,1e10f},b{-1e10f,-1e10f,-1e10f};for(const auto& v:surface.vertices){a={std::min(a.x,v.bind.x),std::min(a.y,v.bind.y),std::min(a.z,v.bind.z)};b={std::max(b.x,v.bind.x),std::max(b.y,v.bind.y),std::max(b.z,v.bind.z)};}V centre=(a+b)*.5f;float diameter=std::max(b.x-a.x,b.y-a.y);for(const auto& v:surface.vertices)surface.materialUV.push_back(v.bind.z>=centre.z&&diameter>0?UV{.5f+(v.bind.x-centre.x)/diameter,.5f+(v.bind.y-centre.y)/diameter}:UV{0,0});}
    surface.deformed.resize(count);surface.normals.resize(count);total+=count;faces+=surface.triangles.size()/3;surfaces.push_back(std::move(surface));
   }
   if(total==0)throw std::runtime_error("The DNA contains an empty detail level.");
@@ -168,11 +192,23 @@ struct Model {
   const float ambient[]={.28f,.28f,.30f,1},diffuse[]={.8f,.8f,.8f,1},light[]={-.6f,.7f,1,0};glEnable(GL_LIGHTING);glEnable(GL_LIGHT0);glLightfv(GL_LIGHT0,GL_AMBIENT,ambient);glLightfv(GL_LIGHT0,GL_DIFFUSE,diffuse);glLightfv(GL_LIGHT0,GL_POSITION,light);glLightModeli(GL_LIGHT_MODEL_TWO_SIDE,GL_TRUE);glEnable(GL_COLOR_MATERIAL);glColorMaterial(GL_FRONT_AND_BACK,GL_AMBIENT_AND_DIFFUSE);
   glEnableClientState(GL_VERTEX_ARRAY);glEnableClientState(GL_NORMAL_ARRAY);
   // The optical tear shell is transparent; an opaque approximation would hide the iris.
-  for(const auto& surface:surfaces){if(surface.name.find("eyeshell")!=std::string::npos||(!lashes&&surface.name.find("eyelashes")!=std::string::npos))continue;glVertexPointer(3,GL_FLOAT,sizeof(V),surface.deformed.data());glNormalPointer(GL_FLOAT,sizeof(V),surface.normals.data());bool eye=surface.eye;V material=eye?V{1,1,1}:palette.material(surface);glColor3f(material.x,material.y,material.z);if(eye&&mesh){glEnable(GL_TEXTURE_2D);glBindTexture(GL_TEXTURE_2D,eyeTexture);glEnableClientState(GL_TEXTURE_COORD_ARRAY);glTexCoordPointer(2,GL_FLOAT,sizeof(UV),surface.eyeUV.data());}glEnable(GL_POLYGON_OFFSET_FILL);glPolygonOffset(1,1);
+  for(const auto& surface:surfaces){if(surface.name.find("eyeshell")!=std::string::npos||(!lashes&&surface.name.find("eyelashes")!=std::string::npos))continue;glVertexPointer(3,GL_FLOAT,sizeof(V),surface.deformed.data());glNormalPointer(GL_FLOAT,sizeof(V),surface.normals.data());bool eye=surface.eye;V material=eye?V{1,1,1}:palette.material(surface);glColor3f(material.x,material.y,material.z);if(eye&&mesh){glEnable(GL_TEXTURE_2D);glBindTexture(GL_TEXTURE_2D,eyeTexture);glEnableClientState(GL_TEXTURE_COORD_ARRAY);glTexCoordPointer(2,GL_FLOAT,sizeof(UV),surface.materialUV.data());}glEnable(GL_POLYGON_OFFSET_FILL);glPolygonOffset(1,1);
    // A depth-only pass keeps wire-only mode readable instead of showing rear faces through the head.
    if(!mesh)glColorMask(GL_FALSE,GL_FALSE,GL_FALSE,GL_FALSE);
+   if(mesh&&!eye&&!surface.materialUV.empty()){
+    if(surface.skinRevision!=paletteRevision){
+     auto lips=palette.colors[ViewportPalette::Lips];
+     surface.skinColors.resize(surface.vertices.size());
+     for(size_t i=0;i<surface.vertices.size();++i)
+      surface.skinColors[i]=material+(lips-material)*surface.materialUV[i].u;
+     surface.skinRevision=paletteRevision;
+    }
+    glEnableClientState(GL_COLOR_ARRAY);
+    glColorPointer(3,GL_FLOAT,sizeof(V),surface.skinColors.data());
+   }
    auto baseCount=static_cast<GLsizei>(surface.triangles.size()-surface.tongueIndices);
    glDrawElements(GL_TRIANGLES,baseCount,GL_UNSIGNED_INT,surface.triangles.data());
+   glDisableClientState(GL_COLOR_ARRAY);
    if(surface.tongueIndices){
     auto tongue=palette.colors[ViewportPalette::Tongue];glColor3f(tongue.x,tongue.y,tongue.z);
     glDrawElements(GL_TRIANGLES,surface.tongueIndices,GL_UNSIGNED_INT,surface.triangles.data()+baseCount);
@@ -191,7 +227,7 @@ API void* __cdecl odmh_open(const wchar_t* path,char* message,int cap){try{auto 
 API void __cdecl odmh_close(void* handle){delete static_cast<Model*>(handle);}
 // Additive ABI: existing callers retain the built-in palette until they opt in.
 API int __cdecl odmh_set_palette(void* handle,const unsigned* colors,int count,char* message,int cap){
- if(!handle||!colors||count!=ViewportPalette::Count){error(message,cap,"Invalid viewport palette shape.");return 0;}
+ if(!handle||!colors||(count!=ViewportPalette::Count&&count!=ViewportPalette::Lips)){error(message,cap,"Invalid viewport palette shape.");return 0;}
  ViewportPalette replacement;for(int i=0;i<count;++i){unsigned value=colors[i];if((value>>24)!=255){error(message,cap,"Viewport colors must be opaque ARGB values.");return 0;}replacement.colors[i]={((value>>16)&255)/255.f,((value>>8)&255)/255.f,(value&255)/255.f};}
  auto model=static_cast<Model*>(handle);std::lock_guard<std::mutex> lock(model->mutex);model->palette=replacement;++model->paletteRevision;return 1;
 }

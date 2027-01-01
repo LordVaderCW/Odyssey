@@ -46,7 +46,7 @@ internal static class PreviewInteractionTests
             Check(face.HardwareRendering,"theme changes retain the Direct3D hardware backend");
             var background=before.GetPixel(8,before.Height-8);var expected=ColorTranslator.FromHtml("#512034");
             Check(Math.Abs(background.R-expected.R)+Math.Abs(background.G-expected.G)+Math.Abs(background.B-expected.B)<=4,"live GPU clear color follows custom Viewport role");
-            foreach(var change in new[]{new[]{"MeshSurface","#25C570"},new[]{"MeshTeeth","#F02080"},new[]{"MeshIris","#F02010"},new[]{"MeshPupil","#F0E020"},new[]{"MeshHighlight","#2050F0"}})
+            foreach(var change in new[]{new[]{"MeshSurface","#25C570"},new[]{"MeshLips","#20E0F0"},new[]{"MeshTeeth","#F02080"},new[]{"MeshIris","#F02010"},new[]{"MeshPupil","#F0E020"},new[]{"MeshHighlight","#2050F0"}})
             {
                 theme.Colors[change[0]]=change[1];long frames=face.PresentedFrames;OdysseyThemeManager.ApplyTheme(theme);OdysseyThemeManager.Apply(form);
                 var after=LiveFrame(face);Check(face.HardwareRendering&&face.PresentedFrames>frames,"custom "+change[0]+" presents a new GPU frame");
