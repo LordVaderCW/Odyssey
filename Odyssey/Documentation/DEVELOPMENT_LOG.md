@@ -134,3 +134,10 @@
 - Ease the lower lip away from F and V. Blend the two AW openings across N-D in "found out". Prepare T and N during the preceding short vowels in "whatever" and "wants". Reduce dental reach from T to DH and let a final W-AO-R release into a long pause. The changes use sound sequences and available durations without modifying alignment.
 - On the Mandalore clip at 60 Hz, the largest jaw step from D to AW went from 0.274 to 0.152. The T to DH tongue extension step went from 0.113 to 0.079. The tip lift step in "wants" went from 0.483 to 0.243 and the final lip closure step in "war" went from 0.506 to 0.243.
 - Scanned the front tongue and teeth at each of four levels of detail. No intersections found in 2,788 Mandalore samples, 107 changed Kreia poses or 7 changed Vitiate poses. Shared attachment vertices and posterior geometry are excluded.
+
+## 2027-01-01 - SDK 1.3.10 connected consonants and voiced endings
+
+- Incremented the final component from 1.3.9 to 1.3.10 for English articulation revision 22.
+- Ease into initial DH-EH-N and limit the tongue reach for a short DH following D. Share lip preparation across ND-M and the vowel transitions in *he'll*, *you'll*, *know where*, *find* and *give it one*. Start the tongue lift through brief vowels in *ready to* and *it one*. Finish M-IY and W-AH-N in the following long pause.
+- In the Mandalore 60 Hz samples, the largest single-frame change in tongue extension in *find the* fell from 0.133 to 0.071. The lip closure step in *find me* fell from 0.620 to 0.299. The rounding step in *it one* fell from 0.385 to 0.204.
+- The anterior tongue and teeth scan found zero intersections at four detail levels on all 2,788 Mandalore samples and 1,680 quarter-frame samples across both passages. Changed Kreia and Vitiate poses also passed. The scan excludes shared attachment vertices and posterior geometry.

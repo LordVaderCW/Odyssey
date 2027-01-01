@@ -2563,3 +2563,10 @@ Validation/deployment:
 - Backed up Mandalore - Speech Only in Build/Backups/LipSync188. Regenerated and reopened the project with Directions off and 64,421 keys. Verified the saved curves and 76 CSV channels. The original 425 phonemes, two disabled cues, alignment, script and audio are unchanged.
 - Compared the full line and three short loops in Build/Diagnostics/Mandalore188/phrase.html with local audio, shaded, wireframe, angled and section views. A 240 Hz scan of the three seconds starting at frame 2360 found no anterior tongue-tooth intersections at 720 times per detail level across four levels.
 - Passed 5,003 speech and editor assertions plus playback reset, undo, redo, save and export on a copy. LOD 3 playback for 43.325 s on the GTX 1060 averaged 59.99 distinct poses/s and 59.71 displayed frames/s. There were zero repeated or reversed positions. Paint gaps were 18.33 ms at p95 and 25.93 ms maximum.
+
+## 2027-01-01 - LipSync 1.8.9 Mandalore connected speech
+
+- Incremented the final component from 1.8.8 to 1.8.9 for the SDK 1.3.10 refinements to *then he'll find*, *ready to give it one* and *then you'll know where to find me*. Verified file, product and assembly versions 1.8.9.0 and 1.3.10.0 and the three-part About and status displays.
+- Backed up Mandalore - Speech Only in Build/Backups/LipSync189. Regenerated, verified and reopened it with Directions off. Saved 64,625 keys and checked all 76 CSV channels. Audio, script, alignment, 425 phonemes and two disabled direction cues are unchanged.
+- Compared shaded, wireframe and side sections from frames 2460-2759 and 1316-1435. The local audio comparisons are in Build/Diagnostics/Mandalore189/war.html and know.html. The 240 Hz scan found no anterior tongue and teeth intersections across four detail levels.
+- Passed 5,103 speech and editor assertions and verified reset, undo, redo, save and export on a test copy. In 43.325 s at LOD 3 on a GTX 1060, playback averaged 60.01 distinct poses/s and 59.57 displayed frames/s with zero repeated or reversed positions. Paint gaps were 18.16 ms at p95 and 26.88 ms maximum.

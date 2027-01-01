@@ -16,7 +16,7 @@ close-up. Use **Reset** to return to the normal angle. The camera changes only
 the view. The Directions switch is saved per recording and leaves cues available
 to turn back on. Other manually keyed animation remains active until cleared.
 
-Articulation revision 21 applies to newly generated speech. Regenerating an older
+Articulation revision 22 applies to newly generated speech. Regenerating an older
 recording preserves manual and locked tracks. Check **Speech Editor** to audition
 the new envelopes. Speech lead sets a preparation window in milliseconds.
 The generator shortens it within a phrase to protect brief sounds. The raw
@@ -51,6 +51,14 @@ from F and V as the next sound takes shape. The two AW vowels in *found
 out* share the intervening N-D tongue contact. T leads into a shorter
 tongue reach for DH in *out there*. In *war*, the lips round ahead of AO
 and ease closed through the final R when a long pause follows.
+
+After a pause, *then* opens gradually for DH and lifts the tongue tip
+through EH into N. In *find the*, a very short DH after D uses a smaller
+tongue reach. In *find me*, the lips start preparing M while the tongue
+finishes N-D. In *ready to give it one*, the tip lifts through the short
+vowels and the lips start rounding as T releases into W. Before a long
+pause the mouth finishes the voiced endings of *one* and *me* before
+returning to rest.
 
 For an isolated **Hmph!**, put the word in the speaker's dialogue between
 the surrounding words. When creating animation from an English alignment,

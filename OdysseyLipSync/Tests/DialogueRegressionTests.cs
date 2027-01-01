@@ -2503,6 +2503,7 @@ internal static class DialogueRegressionTests
     }
     private static void ShortSpeechTransitions()
     {
+        ConnectedSpeechTransitions();
         RoundedSpeechTransitions();
         var resource=new PhonemeResource();
         string[] symbols={"AH","S","SIL","AO","R","D","OW","SIL","IY","L","AW","S","SIL",
@@ -2533,6 +2534,55 @@ internal static class DialogueRegressionTests
         }
         var unprepared=FacialAnimationGenerator.Generate(resource,60,1,null,0);
         Near(unprepared.Evaluate("lipClose",.26),1,1e-6,"zero anticipation retains the acoustic gap");
+    }
+
+    private static void ConnectedSpeechTransitions()
+    {
+        var p=new PhonemeResource();
+        string[] words={"war","","then","he'll","find","the","Mandalorians","ready","to","give","it","one",
+                        "","then","you'll","know","where","to","find","me",""};
+        string[] groups={"W AO R","SIL","DH EH N","HH IY L","F AY N D","DH AH","M AE N D AH L AO R IY AH N Z",
+                         "R EH D IY","T AH","G IH V","IH T","W AH N","SIL","DH EH N","Y UW L","N OW","W EH R",
+                         "T AH","F AY N D","M IY","SIL"};
+        int[] lengths={18,18,15,69,5,5,6,5,7,9,14,14,4,4,1,4,10,10,4,5,4,12,10,11,9,5,7,9,
+                       18,6,5,6,7,6,17,6,6,6,5,12,10,12,42,6,7,6,4,8,6,10,11,13,3,3,4,6,12,16,4,5,5,16,40};
+        int t=3,n=0;
+        var start=new double[words.Length];
+        for(int i=0;i<groups.Length;i++) {
+            start[i]=t*.01;
+            foreach(string symbol in groups[i].Split(' ')) {
+                int end=t+lengths[n++];
+                p.Items.Add(new TimedPhoneme{Start=t*.01,End=end*.01,Word=words[i],Symbol=symbol});
+                t=end;
+            }
+        }
+        var settings=new CurveGenerationSettings();
+        settings.Consonants.Mode=FacialInterpolation.EaseOut;
+        settings.Vowels.Mode=FacialInterpolation.EaseInOut;
+        foreach(int fps in new[]{24,30,60,120}) {
+            var a=FacialAnimationGenerator.Generate(p,fps,1,null,.14,FacialInterpolation.SmoothStep,settings);
+            Check(a.Evaluate("lipClose",start[1]+.35)>.99,"rest between R and DH");
+            foreach(int entry in new[]{2,13})
+                Check(a.Evaluate("tongueOut",start[entry]+.025)>.14 && a.Evaluate("tongueOut",start[entry]+.12)<.02,
+                    "advance for initial DH then withdraw into EH-N");
+            Check(a.Evaluate("tongueOut",start[5])<.125 && a.Evaluate("tongueOut",start[6]+.015)<.005,
+                "brief D-DH retracts before M");
+            Check(a.Evaluate("lipRound",start[14]+.08)>.54 && a.Evaluate("lipRound",start[11]+.08)>.60,
+                "round Y-UW and T-W");
+            Check(a.Evaluate("lipClose",start[19]+.028)>.93 && a.Evaluate("lipClose",start[19]+.135)<.10,
+                "full ND-M seal and release");
+            foreach(int pause in new[]{12,20})
+                Check(a.Evaluate("lipClose",start[pause])<.32 && a.Evaluate("lipClose",start[pause]+.12)>.99,
+                    "finish voiced N and IY before resting");
+            if(fps<60)continue;
+            foreach(int index in new[]{7,8,10,11,19}) {
+                string channel=index==11?"lipRound":index==19?"lipClose":"tongueTipUp";
+                double at=start[index]+(index==7?.24:index==10?.06:0);
+                for(int f=(int)Math.Ceiling((at-.035)*fps);f<(at+.04)*fps;f++)
+                    Check(Math.Abs(a.Evaluate(channel,(double)f/fps)-a.Evaluate(channel,(double)(f-1)/fps))*fps<21,
+                        "smooth "+channel+" at "+words[index]);
+            }
+        }
     }
 
     private static void RoundedSpeechTransitions()
