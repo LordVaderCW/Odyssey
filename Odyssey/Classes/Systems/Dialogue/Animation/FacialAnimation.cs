@@ -287,7 +287,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
     public static class FacialAnimationGenerator
     {
         /// <summary>Current articulation algorithm revision.</summary>
-        public const int CurrentVersion = 19;
+        public const int CurrentVersion = 21;
         /// <summary>Default preparation time in seconds; tune to the recording.</summary>
         public const double DefaultAnticipationSeconds = .08;
         private static readonly HashSet<string> VowelSymbols=new HashSet<string>(new[]{"AA","AE","AH","AO","AW","AY","EH","ER","EY","IH","IY","OW","OY","UH","UW","AX","AXR","IX","UX"},StringComparer.OrdinalIgnoreCase);
@@ -655,6 +655,10 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
             } else {
                 weight*=Ease((stop.End-time)/Math.Min(.065,(stop.End-stop.Start)*.8));
             }
+            // On M-AE-N the seal is already releasing the jaw. Do not
+            // compound that rise with the wide vowel's contact target.
+            if(wide && Joined(phones,i-1) && symbols[i-1]=="M")
+                jaw*=1-values[1];
             weight*=1-Math.Max(values[1],values[5]);
             BlendOralPose(values,weight,strength,jaw,tip,body,stretch);
             double support=(front ? attack : 1)*strength*weight;
@@ -713,6 +717,9 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
                     lead=Math.Min(anticipation,available);
                 }
                 if(symbols[i]=="P" && symbols[i-1]=="S")lead=Math.Min(anticipation,available*.78);
+                // Transfer the lower lip from the incisors to the upper lip.
+                // Preserve the V before bringing both lips together on M.
+                if(nasal && symbols[i-1]=="V")lead=Math.Min(anticipation,Math.Min(.075,available*.85));
                 lead=Math.Min(lead,nasal ? .110 : .078);
                 if(lead>0 && !Bilabial(symbols[i-1]) && !Labiodental(symbols[i-1]))
                     settle=Math.Min((phone.End-phone.Start)*.20,Math.Min(.020,Math.Max(0,.090-lead)));
@@ -725,11 +732,15 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
                 if(symbols[i]=="P" && i+2<phones.Count && symbols[i+1]=="AH" && symbols[i+2]=="Z" && Joined(phones,i+1))
                     tail=Math.Min(.076,next.End-next.Start+.016);
                 else tail=Math.Min(tail,(next.End-next.Start)*.90);
-                // A very short IH before L can share the opening with the
-                // tongue lift. Keep the full B contact through the burst.
-                if(symbols[i]=="B" && symbols[i+1]=="IH" && i+2<phones.Count &&
-                    symbols[i+2]=="L" && Joined(phones,i+1))
-                    tail=Math.Min(.065,next.End-next.Start+Math.Min(.024,(phones[i+2].End-phones[i+2].Start)*.3));
+                // In B-IH-L and P-AH-L, share the release with the tongue
+                // lift. A short R in P-R-AA can also borrow from the vowel.
+                if(i+2<phones.Count && Joined(phones,i+1)) {
+                    bool lateral=symbols[i+2]=="L" && ((symbols[i]=="B" && symbols[i+1]=="IH")
+                        || (symbols[i]=="P" && symbols[i+1]=="AH"));
+                    bool cluster=symbols[i]=="P" && symbols[i+1]=="R" && symbols[i+2]=="AA";
+                    if(lateral || cluster)
+                        tail=Math.Min(.065,next.End-next.Start+Math.Min(.024,(phones[i+2].End-phones[i+2].Start)*.3));
+                }
                 if(Interdental(symbols[i+1]) || Labiodental(symbols[i+1]))tail=Math.Min(tail,.045);
                 if(i+2<phones.Count && Bilabial(symbols[i+2]) && phones[i+2].Start-next.End<.001)
                     tail=Math.Min(tail,(next.End-next.Start)*.55);
@@ -745,6 +756,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
         private struct Transition
         {
             public double Start, Duration;
+            public bool CarryAcrossPause;
             public double Progress(double time) { return Ease((time-Start)/Duration); }
         }
 
@@ -770,7 +782,23 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
                     // Keep the glide through the brief pause in "my Exile" or "now, Exile".
                     // Fade across the gap instead of closing between vowels.
                     before=gap+.015;after=.008;
+                } else if(symbols[j]=="S" && symbols[i]=="AO" && gap>=.001 && gap<.090 && lead>=gap+.020) {
+                    // Carry the sibilant's open air channel into the rounded
+                    // vowel, including a brief word boundary such as S / Ordo.
+                    before=gap+.020;after=.008;
                 } else if(gap>=.001)continue;
+                // Rounding can start as a preceding consonant releases.
+                // Keep most of the F on the lower lip before rounding for W.
+                else if(symbols[j]=="F" && symbols[i]=="W") {before=.040;after=.060;}
+                else if(symbols[j]=="R" && symbols[i]=="W") {before=.044;after=.063;}
+                else if(symbols[j]=="D" && symbols[i]=="AW" && j>0 &&
+                    symbols[j-1]=="N" && Joined(phones,j-1)) {
+                    // The ND contact separates two openings in "found out".
+                    // Delay the new vowel until the tip starts to come down.
+                    before=.019;after=.064;
+                }
+                else if(symbols[j]=="S" && symbols[i]=="AH" && j>0 && symbols[j-1]=="T" &&
+                    Joined(phones,j-1) && left.Word!=right.Word) {before=.024;after=.041;}
                 else if(symbols[j]=="ER" && symbols[i]=="S" && left.Word!=right.Word) {
                     before=.055;after=.065;
                 } else if(symbols[i]=="W" && (symbols[j]=="D" || symbols[j]=="AH" || symbols[j]=="Z" || symbols[j]=="K")) {
@@ -783,8 +811,32 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
                 } else if(symbols[j]=="UW" && symbols[i]=="HH" && Joined(phones,i) && symbols[i+1]=="AE") {
                     before=.030;after=.050;
                 } else if(!joined)continue;
+                else if(symbols[j]=="F" && symbols[i]=="AW") {before=.017;after=.074;}
+                else if(symbols[j]=="V" && (symbols[i]=="ER" || symbols[i]=="AH")) {before=.019;after=.036;}
+                else if(symbols[j]=="AW" && (symbols[i]=="N" || symbols[i]=="T")) {
+                    // Share the end of the glide with the tongue contact.
+                    before=.056;after=.026;
+                }
+                else if(symbols[j]=="W" && symbols[i]=="AA") {before=.074;after=.023;}
+                else if(symbols[j]=="AA" && symbols[i]=="N" && Joined(phones,i) && symbols[i+1]=="T") {
+                    // Reach the nasal through the vowel instead of opening
+                    // all the way for a vowel only two or three frames long.
+                    before=.046;after=.017;
+                }
+                else if(symbols[j]=="W" && symbols[i]=="AO") {before=.100;after=.053;}
+                else if(symbols[j]=="AO" && symbols[i]=="R" && j>0 && symbols[j-1]=="W" && Joined(phones,j-1)) {
+                    before=.090;after=.044;
+                    // Keep the audible R open and settle into the following
+                    // rest. Never extend into the next word or past clip end.
+                    if(i+1<phones.Count && symbols[i+1]=="SIL" && phones[i+1].End-right.End>.25)
+                        rest[i]=new Transition{Start=right.End-.022,Duration=.100};
+                }
                 else if(symbols[j]=="HH" && symbols[i]=="UW") {before=.055;after=.026;}
                 else if(symbols[j]=="Y" && symbols[i]=="UW") {before=.068;after=.032;}
+                else if(symbols[j]=="AW" && symbols[i]=="S" && j>0 && symbols[j-1]=="L" && Joined(phones,j-1)) {
+                    // Let the lips finish rounding once before spreading into S.
+                    before=.035;after=.058;
+                }
                 else if(symbols[j]=="AE" && symbols[i]=="V" && j>0 && symbols[j-1]=="HH" && Joined(phones,j-1)) {
                     before=.057;after=.024;
                 }
@@ -821,10 +873,11 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
                 else if(symbols[j]=="EH" && symbols[i]=="S") {before=.078;after=.052;}
                 else continue;
                 before=Math.Min(lead,Math.Min(before,gap+(left.End-left.Start)*.95));
-                double tailLimit=(symbols[j]=="AW" || symbols[j]=="AY") ? .098 : .078;
+                bool carry=gap>=.001 && (symbols[i]=="EH" || symbols[i]=="AO");
+                double tailLimit=carry ? .098 : .078;
                 after=Math.Min(after,Math.Min(tailLimit-gap,(right.End-right.Start)*.80));
                 if(before<gap)continue;
-                attack[i]=release[j]=new Transition{Start=right.Start-before,Duration=before+after};
+                attack[i]=release[j]=new Transition{Start=right.Start-before,Duration=before+after,CarryAcrossPause=carry};
             }
         }
 
@@ -925,7 +978,8 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
                             if(connected && !Bilabial(symbols[nextSpoken]))break;
                             // Leave existing stop contacts alone. A sustained
                             // UW-N-D (as in "wound") has room to settle.
-                            if(symbols[i]=="D" && !(i>=2 && symbols[i-2]=="UW" && symbols[i-1]=="N"
+                            if(symbols[i]=="D" && !(i>0 && symbols[i-1]=="ER" && Joined(phonemes.Items,i-1))
+                                && !(i>=2 && symbols[i-2]=="UW" && symbols[i-1]=="N"
                                 && Joined(phonemes.Items,i-2) && Joined(phonemes.Items,i-1)))break;
                             if(symbols[i]=="T" && i>0 && symbols[i-1]=="S")break;
                             // Diphthongs need time to reach the second vowel before rest.
@@ -959,7 +1013,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
                     if(elapsed>=0 && remaining>0)active=i;
                     double tail=english ? Math.Min(.075,Math.Max(.035,duration*.55)) : .04;
                     double release=envelope.Evaluate((remaining+tail)/(tail+.02));
-                    if(rests[i].Duration>0 && (symbols[i]=="T" || symbols[i]=="S"))release=1-rests[i].Progress(time);
+                    if(rests[i].Duration>0 && (symbols[i]=="T" || symbols[i]=="S" || symbols[i]=="R"))release=1-rests[i].Progress(time);
                     if(attacks[i].Duration>0)attack=attacks[i].Progress(time);
                     if(releases[i].Duration>0)release=1-releases[i].Progress(time);
                     double weight=Math.Min(attack,release);
@@ -990,6 +1044,10 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
                     if(th) {
                         bool frontVowel=attacks[i].Duration>0 && symbol=="TH";
                         if(frontVowel)lead=phone.Start-attacks[i].Start;
+                        // Travel from the stop to the dental position without
+                        // thrusting the tip out on the first frame of DH.
+                        bool afterT=symbol=="DH" && i>0 && symbols[i-1]=="T" && starts[i]<phone.Start;
+                        if(afterT)lead=Math.Min(anticipationSeconds,Math.Min(.048,(phone.Start-phonemes.Items[i-1].Start)*.78));
                         var following=i+1<count ? phonemes.Items[i+1] : null;
                         bool beforeStop=following!=null && following.Start-phone.End<.001 &&
                             (symbols[i+1]=="D" || symbols[i+1]=="T");
@@ -1009,7 +1067,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
                         if(dental>interdental) {
                             interdental=dental;
                             sustainedTH=sustained*Ease((elapsed-.020)/.085);
-                            reachScale=shortVowelStop ? .92 : frontVowel ? .91+.09*sustainedTH : 1;
+                            reachScale=shortVowelStop ? .92 : afterT ? .84 : frontVowel ? .91+.09*sustainedTH : 1;
                         }
                         // Flatten the tongue while it is still inside the mouth.
                         // Keep it thin through withdrawal, including after a short DH.
@@ -1034,6 +1092,14 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
                     double blend=glide==null ? 0 : Ease((elapsed/duration-.18)/.68)*Math.Min(1,duration/.11);
                     if(english && symbol=="OW")
                         blend=Ease((elapsed/duration-.12)/.75)*Math.Min(1,duration/.11);
+                    if(english && symbol=="AW" && Joined(phonemes.Items,i) &&
+                        (symbols[i+1]=="N" || symbols[i+1]=="T"))
+                        blend=Ease((elapsed/duration-.10)/.82)*Math.Min(1,duration/.11);
+                    // Give a short AW between L and S enough time to round
+                    // while the tongue is still lowering from the lateral.
+                    if(english && symbol=="AW" && Joined(phonemes.Items,i-1) && symbols[i-1]=="L"
+                        && Joined(phonemes.Items,i) && symbols[i+1]=="S")
+                        blend=Ease(elapsed/duration)*Math.Min(1,duration/.11);
                     // H has no lip contact of its own. Let the following vowel
                     // shape it, e.g. rounding before the UW in "who".
                     if(english && symbol=="HH" && i+1<count && envelopes[i+1]==vowelCurve &&
@@ -1066,6 +1132,30 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
                             // the current phrase and ease it out before silence.
                             double onset=roll ? Math.Min(anticipationSeconds,preparation) : Math.Min(lead,preparation);
                             double gesture=Gesture(elapsed,remaining,onset,decay);
+                            // A short AH-T or AA-N-T needs more than half the
+                            // vowel for the tip to rise. N and T share a hold.
+                            if(c==TipUp && Joined(phonemes.Items,i-1) && Joined(phonemes.Items,i) &&
+                                ((symbol=="T" && symbols[i-1]=="AH" && symbols[i+1]=="EH") ||
+                                 (symbol=="N" && symbols[i-1]=="AA" && symbols[i+1]=="T"))) {
+                                double rise=Math.Min(anticipationSeconds,Math.Min(.075,phone.Start-phonemes.Items[i-1].Start));
+                                double settle=Math.Min(.023,duration*.50);
+                                gesture=Gesture(elapsed-settle,remaining,rise+settle,decay);
+                            }
+                            // A short unstressed vowel can be shorter than
+                            // one lift. Use its full duration and settle into
+                            // the nasal, retaining the dedicated N-D/T contacts.
+                            if(c==TipUp && symbol=="N" && Joined(phonemes.Items,i-1) && symbols[i-1]=="AH"
+                                && (i+1==count || symbols[i+1]=="Z" || symbols[i+1]=="SIL")) {
+                                double rise=Math.Min(anticipationSeconds,Math.Min(.080,phone.Start-phonemes.Items[i-1].Start));
+                                double settle=Math.Min(.030,duration*.50);
+                                gesture=Gesture(elapsed-settle,remaining,rise+settle,decay);
+                            }
+                            if(c==TipUp && symbol=="D" && Joined(phonemes.Items,i-1) && symbols[i-1]=="R"
+                                && Joined(phonemes.Items,i) && symbols[i+1]=="OW") {
+                                double rise=Math.Min(anticipationSeconds,Math.Min(.060,phone.Start-phonemes.Items[i-1].Start));
+                                double settle=Math.Min(.018,duration*.30);
+                                gesture=Gesture(elapsed-settle,remaining,rise+settle,decay);
+                            }
                             if(c==TipUp && symbol=="S" && attacks[i].Duration>0 && symbols[i-1]=="ER") {
                                 // Support the blade for S, then lower it into IH
                                 // while the front of the tongue prepares for TH.
@@ -1091,8 +1181,8 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
                     // next consonant's envelope can advance the jaw in one frame.
                     if(vowelEntry[i] && anticipationSeconds>0)
                         gateAttack=Ease((time-starts[i]+anticipationSeconds)/anticipationSeconds);
-                    if((symbol=="AW" || symbol=="AY") && releases[i].Duration>0)gateRelease=1;
-                    if(symbol=="EH" && attacks[i].Duration>0 && starts[i]==phone.Start)
+                    if(releases[i].CarryAcrossPause)gateRelease=1;
+                    if((symbol=="EH" || symbol=="AO") && attacks[i].Duration>0 && starts[i]==phone.Start)
                         gateAttack=Math.Max(gateAttack,Ease((time-attacks[i].Start)/(.5*attacks[i].Duration)));
                     if(symbol=="W" && attacks[i].Duration>0 && starts[i]==phone.Start)
                         gateAttack=Math.Max(gateAttack,Ease((time-attacks[i].Start)/(.4*attacks[i].Duration)));
@@ -1104,6 +1194,11 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
                     // Bilabials already have their own preparation and release.
                     double releaseTime=labiodental ? .032 : .045;
                     double early=labiodental ? Math.Min(.008,duration*.20) : 0;
+                    if(labiodental && releases[i].Duration>0 && i+1<count &&
+                        (symbols[i+1]=="AW" || symbols[i+1]=="W" || symbols[i+1]=="ER" || symbols[i+1]=="AH")) {
+                        early=Math.Min(.024,duration*.32);
+                        releaseTime=early+Math.Min(.040,(phonemes.Items[i+1].End-phone.End)*.50);
+                    }
                     if(labiodental && symbol=="V" && Joined(phonemes.Items,i) && symbols[i+1]=="R") {
                         early=Math.Min(.028,duration*.25);
                         releaseTime=early+Math.Min(.028,(phonemes.Items[i+1].End-phone.End)*.45);

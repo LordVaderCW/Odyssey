@@ -119,3 +119,18 @@
 - Carry a short B opening into IH-L, release the tongue earlier before L to F/V contact and preserve airflow through a sustained AH-S before a pause. For isolated Hmph, open on the breath, lift and retract the tongue, close on M and relax lip pressure without reopening. Kreia's peak jaw control changed from 0.103 to 0.255, minimum lip closure from 0.531 to 0.059 and peak tip lift from zero to 0.311.
 - Blend AY into EH over brief pauses. Inspect the audio after a short automatic word-final AY-L for a sustained, fading tail before moving the L/SIL boundary. Exclude manual and estimated intervals. Ease the jaw under a sustained lateral. The first Exile ended at 27.54 s instead of 27.22 s. The second stayed at 60.12 s.
 - Verified the regenerated curves against the 60 Hz rig samples. Found no anterior tongue-tooth intersections across 3,938 samples at each of four detail levels (3,549 distinct poses). This scan excludes shared attachment vertices, posterior geometry and arbitrary subframes.
+
+## 2027-01-01 - SDK 1.3.8 Mandalore speech transitions
+
+- Incremented the final component from 1.3.7 to 1.3.8 for English articulation revision 20. The generator uses phoneme context and durations without requiring a character name, word list or clip offsets.
+- Share the P release with short R-AA and AH-L sequences. Hand the lower lip from V to M while retaining full closure. Ease the jaw on M-AE-N-D and on the final ER-D release. Prepare the tip through AH into N and R into D before OW.
+- Round once through L-AW-S and carry S into AO across a pause shorter than 90 ms when the lead allows another 20 ms. This removed the brief closure before Ordo.
+- Compared with revision 19 at 60 Hz, the largest single-frame jaw change during the Telos glide fell from 0.242 to 0.102. Tip lift steps fell from 0.420 to 0.201 in Dxun and from 0.571 to 0.263 and 0.391 to 0.191 in the two Mandalorians endings. The largest P release step fell from 0.645 to 0.378 in promise and from 0.626 to 0.382 in people.
+- No anterior tongue-tooth intersections were found across 2,788 samples at each of four detail levels. The previous engine had one at frame 2044 at the highest detail level. Also checked the 17 changed Kreia and 24 changed Vitiate samples across four levels. The scan excludes shared attachments, posterior geometry and arbitrary subframes.
+
+## 2027-01-01 - SDK 1.3.9 Mandalore connected vowels
+
+- Incremented the final component from 1.3.8 to 1.3.9 for English articulation revision 21.
+- Ease the lower lip away from F and V. Blend the two AW openings across N-D in "found out". Prepare T and N during the preceding short vowels in "whatever" and "wants". Reduce dental reach from T to DH and let a final W-AO-R release into a long pause. The changes use sound sequences and available durations without modifying alignment.
+- On the Mandalore clip at 60 Hz, the largest jaw step from D to AW went from 0.274 to 0.152. The T to DH tongue extension step went from 0.113 to 0.079. The tip lift step in "wants" went from 0.483 to 0.243 and the final lip closure step in "war" went from 0.506 to 0.243.
+- Scanned the front tongue and teeth at each of four levels of detail. No intersections found in 2,788 Mandalore samples, 107 changed Kreia poses or 7 changed Vitiate poses. Shared attachment vertices and posterior geometry are excluded.

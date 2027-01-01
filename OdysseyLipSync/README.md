@@ -16,7 +16,7 @@ close-up. Use **Reset** to return to the normal angle. The camera changes only
 the view. The Directions switch is saved per recording and leaves cues available
 to turn back on. Other manually keyed animation remains active until cleared.
 
-Articulation revision 19 applies to newly generated speech. Regenerating an older
+Articulation revision 21 applies to newly generated speech. Regenerating an older
 recording preserves manual and locked tracks. Check **Speech Editor** to audition
 the new envelopes. Speech lead sets a preparation window in milliseconds.
 The generator shortens it within a phrase to protect brief sounds. The raw
@@ -37,6 +37,20 @@ This transition spans gaps up to 90 ms when the speech lead covers the gap
 plus 15 ms. The breath in *those who have* prepares the rounded UW sound
 and then releases it into the open vowel. The transition from IY to AE in
 *the ambitions* lowers the tongue before the lips close on M.
+
+In *Telos*, the lips round as the tongue lowers from L and spread again
+for S. In *Dxun* and *Mandalorians*, the tip starts lifting during AH and
+settles into N. A final S can flow into AO across a gap under 90 ms when
+the speech lead covers the gap plus 20 ms, as in *Canderous Ordo*. In
+*promise* and *people*, the lips keep the P seal and open gradually through
+the next short sound. These English patterns use the aligned sounds and
+their durations. They work with Directions off.
+
+In *whatever Revan's found out there wants a war*, the lower lip releases
+from F and V as the next sound takes shape. The two AW vowels in *found
+out* share the intervening N-D tongue contact. T leads into a shorter
+tongue reach for DH in *out there*. In *war*, the lips round ahead of AO
+and ease closed through the final R when a long pause follows.
 
 For an isolated **Hmph!**, put the word in the speaker's dialogue between
 the surrounding words. When creating animation from an English alignment,
