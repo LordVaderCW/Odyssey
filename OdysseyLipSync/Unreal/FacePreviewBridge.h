@@ -37,7 +37,16 @@ namespace OdysseyLipSync { namespace Unreal {
         String^ id_;
         String^ status_;
         Int64 sequence_;
-        Int64 requestedSequence_;
+        Int64 requestedSequence_,minimumSource_;
+        double previousSeconds_;
+        Object^ previousAnimation_;
+        DateTime lastFeedbackWrite_,lastStatusWrite_,lastMemory_,lastSnapshot_,nextStatusCheck_;
+        IntPtr mapping_,slots_;
+        int returnStamp_;
+        void CloseFrames();
+        String^ Exchange(String^ frame);
+        String^ lastEndpoint_;
+        System::Collections::Generic::Dictionary<String^,Object^>^ cachedStatus_;
         bool disposed_;
         bool ready_;
         DateTime acknowledged_;

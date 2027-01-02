@@ -22,7 +22,16 @@ namespace OdysseyLipSync { namespace Controls {
     void FacialPreviewControl::PreviewPreferences(Object^,EventArgs^)
     {auto path=UI::OdysseyControlSettings::Current->PreviewDnaPath;if(path!=requestedDna_){requestedDna_=path;delete background_;background_=nullptr;frameKey_=nullptr;RefreshView(this,EventArgs::Empty);Invalidate();}}
     void FacialPreviewControl::RefreshView(Object^,EventArgs^) {if(disposed_)return;if(!Visible||session_->VisualUpdatesSuspended){pending_=nullptr;return;}pending_=session_->CapturePreview();if(!worker_->IsBusy){auto next=pending_;pending_=nullptr;OdysseyLipSync::UI::OdysseyUiDispatcher::StartWorker(worker_,next);}}
-    void FacialPreviewControl::Sample(Object^,DoWorkEventArgs^ e){auto sample=safe_cast<Application::PreviewSample^>(e->Argument);auto values=sample->Evaluate();if(!UseSchematic){auto returned=feedback_;if(returned!=nullptr&&(DateTime::UtcNow-returned->Received).TotalSeconds<1)mesh_->Evaluate(requestedDna_,returned->Curves);else mesh_->Evaluate(requestedDna_,values);}e->Result=gcnew array<Object^>{sample->Animation,values};}
+    void FacialPreviewControl::Sample(Object^,DoWorkEventArgs^ e)
+    {
+        auto sample=safe_cast<Application::PreviewSample^>(e->Argument);
+        auto returned=feedback_;
+        if(returned!=nullptr&&(DateTime::UtcNow-returned->Received).TotalSeconds>=.25)returned=nullptr;
+        auto local=returned!=nullptr&&returned->Motion!=nullptr?nullptr:sample->Evaluate();
+        auto values=returned!=nullptr?returned->Compose(local):local;
+        if(!UseSchematic)mesh_->EvaluatePose(requestedDna_,values,returned==nullptr?nullptr:returned->Motion);
+        e->Result=gcnew array<Object^>{sample->Animation,values};
+    }
     void FacialPreviewControl::Sampled(Object^,RunWorkerCompletedEventArgs^ e)
     {
         if(!disposed_&&IsHandleCreated&&InvokeRequired){
@@ -59,9 +68,11 @@ namespace OdysseyLipSync { namespace Controls {
     {
         // Expiration also needs one repaint so a disconnected stream returns to
         // the authored pose. Unchanged or absent feedback needs no repaint.
-        if(frame!=nullptr&&(DateTime::UtcNow-frame->Received).TotalSeconds>=1)frame=nullptr;
+        if(frame!=nullptr&&(DateTime::UtcNow-frame->Received).TotalSeconds>=.25)frame=nullptr;
         if(Object::ReferenceEquals(feedback_,frame))return;
-        feedback_=frame;if(Visible&&!session_->VisualUpdatesSuspended){if(!UseSchematic)RefreshView(this,EventArgs::Empty);Invalidate();}
+        feedback_=frame;
+        // During playback PositionChanged schedules one solve and one present.
+        if(!session_->IsPlaying)RefreshView(this,EventArgs::Empty);
     }
     void FacialPreviewControl::OnMouseDown(MouseEventArgs^ e)
     {
@@ -111,8 +122,8 @@ namespace OdysseyLipSync { namespace Controls {
             return;
         }
         renderStatus_->Visible=false;
-        bool returned=feedback_!=nullptr&&(DateTime::UtcNow-feedback_->Received).TotalSeconds<1;
-        auto c=returned?feedback_->Curves:controls_;if(c==nullptr)c=gcnew Dictionary<String^,double>();
+        bool returned=feedback_!=nullptr&&(DateTime::UtcNow-feedback_->Received).TotalSeconds<.25;
+        auto c=controls_;if(c==nullptr)c=gcnew Dictionary<String^,double>();
         String^ key=String::Join("|",gcnew array<Object^>{Width,Height,UI::OdysseyThemeManager::Revision,Font,camera_->Yaw,camera_->Pitch,camera_->PanX,camera_->PanY,camera_->FieldOfView,camera_->Zoom,ShowTopology,ShowBoneMap,ShowOverlays,returned,session_->LayerPreview!=nullptr});
         if(background_==nullptr||key!=frameKey_||!Object::ReferenceEquals(c,renderedControls_))
         {

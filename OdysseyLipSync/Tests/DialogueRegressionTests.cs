@@ -96,7 +96,7 @@ internal static class DialogueRegressionTests
             if(args.Length>1&&args[1]=="--appearance"){assertions+=ThemePersistenceTests.Run(args[0]);assertions+=SettingsAppearanceTests.Run(args[0]);assertions+=DockingInteractionTests.Run(args[0]);assertions+=ScrollbarMetricsTests.Run(args[0]);Console.WriteLine("PASS: "+assertions+" appearance and docking assertions");return 0;}
             if(args.Length>1&&args[1]=="--artwork-renderer"){assertions+=ArtworkRendererTests.Run(args[0]);Console.WriteLine("PASS: "+assertions+" artwork renderer assertions");return 0;}
             if(args.Length>1&&args[1]=="--custom-input"){assertions+=CustomControlInputTests.Run(args[0]);Console.WriteLine("PASS: "+assertions+" custom component input assertions");return 0;}
-            if(args.Length>1&&args[1]=="--preview-interaction"){assertions+=PreviewInteractionTests.Run(args[0]);Console.WriteLine("PASS: "+assertions+" live preview interaction assertions");return 0;}
+            if(args.Length>1&&args[1]=="--preview-interaction"){FeedbackRecording(args[0]);assertions+=PreviewInteractionTests.Run(args[0]);Console.WriteLine("PASS: "+assertions+" live preview interaction assertions");return 0;}
             if(args.Length>1&&args[1]=="--custom-components"){CustomComponentOwnership(args[0]);Console.WriteLine("PASS: "+assertions+" custom component assertions");return 0;}
             if(args.Length>1&&args[1]=="--background-open"){BackgroundProjectLoading(args[0]);Console.WriteLine("PASS: "+assertions+" background open assertions");return 0;}
             if(args.Length>1&&args[1]=="--chrome-artwork"){ChromeArtworkPresentation(args[0]);Console.WriteLine("PASS: "+assertions+" chrome artwork assertions");return 0;}
@@ -3487,13 +3487,58 @@ internal static class DialogueRegressionTests
             }
         }
     }
+    [System.Runtime.InteropServices.DllImport("OdysseyMetaHuman.dll",CallingConvention=System.Runtime.InteropServices.CallingConvention.Cdecl)]
+    static extern int odmh_vertices(IntPtr handle,[System.Runtime.InteropServices.Out]float[] vertices,int length);
+    static float[] ReadPose(OdysseyLipSync.Rendering.MetaHumanModel model)
+    {
+        Check(model.Ready,model.Status);
+        var ptr=(IntPtr)Field(model,"native_");
+        var vertices=new float[odmh_vertices(ptr,null,0)];
+        odmh_vertices(ptr,vertices,vertices.Length);
+        return vertices;
+    }
+    static double PoseDifference(float[] a,float[] b)
+    {
+        double distance=0;
+        for(int i=0;i<a.Length;i++)distance=Math.Max(distance,Math.Abs(a[i]-b[i]));
+        return distance;
+    }
     private static void FeedbackRecording(string directory)
     {
         string json="{\"Format\":\"odyssey.face-feedback\",\"Version\":1,\"Session\":\"desktop\",\"Stream\":\"native\",\"Character\":\"face\",\"Pose\":\"Content pack\",\"Sequence\":1,\"EngineSeconds\":10,\"PlaybackSeconds\":0,\"Curves\":{\"CTRL_expressions_jawOpen\":0.2}}";
         var shared=json.Replace("\"Sequence\":1", "\"Sequence\":1,\"ShowSubtitles\":false,\"SubtitleRevision\":1234,\"PluginVersion\":\"test-version\"");var state=OdysseyLipSync.Unreal.FaceFeedback.Parse(shared,"desktop");Check(state.HasSubtitleState&&!state.ShowSubtitles&&state.SubtitleRevision==1234&&state.PluginVersion=="test-version","native subtitle state and version parsed");
         var frame=OdysseyLipSync.Unreal.FaceFeedback.Parse(json,"desktop");
+        var localHead=new Dictionary<string,double>{{"ODYSSEY_head_HeadDirection_Lookleft",.35}};
+        Near(frame.Compose(localHead)["ODYSSEY_head_HeadDirection_Lookleft"],.35,1e-9,"legacy face return preserves authored head");
+        string bones=json.Replace("\"Curves\":","\"SourceSequence\":50,\"Motion\":{\"neck_01\":[0,0,0,1,-0.1,0,0],\"neck_02\":[0,0,0,1,0,0,0],\"head\":[0,0,0,1,0,0,0],\"Projected\":[-0.2,0,0,0,0,0]},\"Curves\":");
+        var linked=OdysseyLipSync.Unreal.FaceFeedback.Parse(bones,"desktop");
+        using(var model=new OdysseyLipSync.Rendering.MetaHumanModel()){
+            var neutral=new Dictionary<string,double>();
+            model.Evaluate(null,neutral);var rest=ReadPose(model);
+            var q=new float[21];q[3]=q[10]=q[17]=1;
+            model.EvaluatePose(null,localHead,q);
+            Check(PoseDifference(rest,ReadPose(model))<.0001,"neutral return replaces local movement");
+            for(int bone=0;bone<3;bone++){
+                q[bone*7+4]=-.1f;
+                model.EvaluatePose(null,neutral,q);
+                Check(PoseDifference(rest,ReadPose(model))>.001,"independent live motion on joint "+bone);
+                q[bone*7+4]=0;
+            }
+            model.Evaluate(null,localHead);var authored=ReadPose(model);
+            double halfAngle=-.35*45*Math.PI/360;
+            q[16]=(float)Math.Sin(halfAngle);q[17]=(float)Math.Cos(halfAngle);
+            model.EvaluatePose(null,neutral,q);
+            Check(PoseDifference(authored,ReadPose(model))<.0001,"Unreal yaw matches desktop DNA sign and pivot");
+            model.Evaluate(null,neutral);
+            Check(PoseDifference(rest,ReadPose(model))<.0001,"clearing feedback resets all three joints");
+        }
+        Check(linked.SourceSequence==50&&linked.Motion.Length==21&&linked.Motion[4]<0,"signed neck motion and source sequence");
+        Near(linked.Compose(localHead)["ODYSSEY_head_HeadDirection_Lookright"],.2,1e-6,"returned motion projection");
+        Near(linked.Compose(localHead)["ODYSSEY_head_HeadDirection_Lookleft"],0,0,"no double head motion");
+        Check(linked.Curves.Count==1&&localHead.Count==1,"authored and return dictionaries isolated");
+        Check(OdysseyLipSync.Unreal.FaceFeedback.Parse(bones.Replace("0,0,0,1","0,0,0,0"),"desktop").Motion==null,"invalid quaternion falls back as a unit");
         using(var previewSession=new OdysseyLipSync.Application.DocumentSession())using(var face=new OdysseyLipSync.Controls.FacialPreviewControl(previewSession))using(var image=new System.Drawing.Bitmap(300,400)){
-            face.Size=image.Size;face.SetFeedback(frame);face.DrawToBitmap(image,new System.Drawing.Rectangle(0,0,300,400));var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;Check(object.ReferenceEquals(face.GetType().GetField("feedback_",flags).GetValue(face),frame),"character preview accepts actual Unreal feedback");Check(previewSession.LayerPreview==null,"returned pose never feeds outgoing live layers");
+            face.Size=image.Size;frame.Received=DateTime.UtcNow;face.SetFeedback(frame);face.DrawToBitmap(image,new System.Drawing.Rectangle(0,0,300,400));var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;Check(object.ReferenceEquals(face.GetType().GetField("feedback_",flags).GetValue(face),frame),"character preview accepts actual Unreal feedback");Check(previewSession.LayerPreview==null,"returned pose never feeds outgoing live layers");
         }
 Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated control");Near(OdysseyLipSync.Unreal.FaceFeedback.Parse(json.Replace("CTRL_expressions_jawOpen","ctrl_expressions_jawopen"),"desktop").Curves["CTRL_expressions_jawOpen"],.2,1e-9,"Unreal FName casing accepted and canonicalized");
         Reject(delegate{OdysseyLipSync.Unreal.FaceFeedback.Parse(json,"other");},"return session isolation");Reject(delegate{OdysseyLipSync.Unreal.FaceFeedback.Parse(json.Replace("0.2}","999}"),"desktop");},"unbounded return value rejected");
@@ -3508,6 +3553,7 @@ Near(frame.Curves["CTRL_expressions_jawOpen"],.2,1e-9,"returned evaluated contro
         using(var host=new System.Windows.Forms.Form())using(var view=new OdysseyLipSync.Controls.UnrealFeedbackControl()){
             host.ShowInTaskbar=false;host.StartPosition=System.Windows.Forms.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.Size=new System.Drawing.Size(900,500);host.Controls.Add(view);host.Show();
             var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+            frame.Received=next.Received=DateTime.UtcNow;
             view.UpdateFeedback(frame);view.GetType().GetMethod("Record",flags).Invoke(view,new object[]{null,EventArgs.Empty});
             var trace=(OdysseyLipSync.Controls.FeedbackTraceControl)Field(view,"trace_");int paints=0;trace.Invalidated+=delegate{paints++;};
             view.UpdateFeedback(next,false);Check(paints==0,"held feedback records without invalidating the trace");

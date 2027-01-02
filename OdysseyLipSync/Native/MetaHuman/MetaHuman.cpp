@@ -80,9 +80,9 @@ struct Model {
  rl4::ScopedPtr<rl4::BinaryStreamReader> reader;
  rl4::ScopedPtr<rl4::RigLogic> logic;
  rl4::ScopedPtr<rl4::RigInstance> instance;
- std::vector<std::vector<Surface>> levels;int lod=0;std::vector<float> lastValues;float lastMotion[6]={};GLuint eyeTexture=0;
+ std::vector<std::vector<Surface>> levels;int lod=0;std::vector<float> lastValues;float lastMotion[6]={},chain[21]={};bool useChain=false;GLuint eyeTexture=0;
  std::vector<M> bind,inverseBind,world;std::vector<uint16_t> parents;
- std::vector<std::string> controls;std::vector<V> joints;std::mutex mutex;V pivot;float extent=1;int head=-1,neck=-1;
+ std::vector<std::string> controls;std::vector<V> joints;std::mutex mutex;V pivot;float extent=1;int head=-1,neck=-1,neck2=-1;
  HWND window=nullptr;HDC dc=nullptr;HGLRC rc=nullptr;std::string description;
  std::unique_ptr<GpuViewport> gpu;std::vector<M> skin;std::vector<float> shapeValues;unsigned revision=0,cpuRevision=~0u;bool gpuPose=false;ULONGLONG retryGpuAt=0;std::string renderer="Not yet presented";
  ViewportPalette palette;unsigned paletteRevision=0,eyePaletteRevision=~0u;
@@ -101,7 +101,7 @@ struct Model {
   const auto neutral=logic->getNeutralJointValues();size_t count=reader->getJointCount();if(neutral.size()!=count*10)throw std::runtime_error("Unsupported DNA joint output format.");
   bind.resize(count);inverseBind.resize(count);world.resize(count);parents.resize(count);joints.resize(count);int leftEar=-1,rightEar=-1,nose=-1;
   std::vector<bool> tongueJoints(count);
-  for(uint16_t i=0;i<count;++i){auto name=reader->getJointName(i);std::string n(name.data(),name.size());if(n=="head"||(head<0&&n=="FACIAL_C_FacialRoot"))head=i;if(n=="neck_01")neck=i;
+  for(uint16_t i=0;i<count;++i){auto name=reader->getJointName(i);std::string n(name.data(),name.size());if(n=="head"||(head<0&&n=="FACIAL_C_FacialRoot"))head=i;if(n=="neck_01")neck=i;if(n=="neck_02")neck2=i;
    tongueJoints[i]=n.find("Tongue")!=std::string::npos||n.find("tongue")!=std::string::npos;
    if(n=="FACIAL_L_Ear")leftEar=i;if(n=="FACIAL_R_Ear")rightEar=i;if(n=="FACIAL_C_Nose")nose=i;
    const float* v=neutral.data()+i*10;M local=matrix({v[3],v[4],v[5],v[6]},{v[0],v[1],v[2]},{v[7],v[8],v[9]});uint16_t parent=reader->getJointParentIndex(i);parents[i]=parent;
@@ -142,8 +142,11 @@ struct Model {
   if(leftEar>=0&&rightEar>=0){pivot=(bind[leftEar].t+bind[rightEar].t)*.5f;if(nose>=0)pivot=pivot*.75f+bind[nose].t*.25f;}
   std::vector<float> values(controls.size(),0);float motion[6]={};evaluate(values.data(),static_cast<int>(values.size()),motion);
  }
- void evaluate(const float* values,int count,const float* motion){
-  std::lock_guard<std::mutex> lock(mutex);if(count!=static_cast<int>(controls.size()))throw std::runtime_error("DNA raw control count mismatch.");lastValues.assign(values,values+count);std::copy(motion,motion+6,lastMotion);evaluatePose();
+ void evaluate(const float* values,int count,const float* motion,const float* bones=nullptr){
+  std::lock_guard<std::mutex> lock(mutex);if(count!=static_cast<int>(controls.size()))throw std::runtime_error("DNA raw control count mismatch.");lastValues.assign(values,values+count);std::copy(motion,motion+6,lastMotion);
+  useChain=bones&&neck>=0&&neck2>=0&&head>=0&&parents[head]==neck2&&parents[neck2]==neck;
+  if(useChain)std::copy(bones,bones+21,chain);
+  evaluatePose();
  }
  void setLOD(int value){std::lock_guard<std::mutex> lock(mutex);if(value<0||value>=static_cast<int>(levels.size()))throw std::runtime_error("This DNA does not contain that detail level.");if(lod==value)return;lod=value;instance->setLOD(static_cast<uint16_t>(lod));evaluatePose();}
  void evaluatePose(){const auto* values=lastValues.data();int count=static_cast<int>(lastValues.size());const auto* motion=lastMotion;auto& surfaces=levels[lod];
@@ -158,9 +161,26 @@ struct Model {
   V rotationPivot=head>=0?bind[head].t:pivot;movement.t=movement.t+rotationPivot-movement.vector(rotationPivot);
   for(size_t i=0;i<bind.size();++i){const float* n=neutral.data()+i*10;const float* d=outputs.data()+i*10;
    M local=matrix(mul({n[3],n[4],n[5],n[6]},{d[3],d[4],d[5],d[6]}),{n[0]+d[0],n[1]+d[1],n[2]+d[2]},{n[7]+d[7],n[8]+d[8],n[9]+d[9]});
+   if(useChain){
+    const int index=static_cast<int>(i);
+    const int slot=index==neck?0:index==neck2?1:index==head?2:-1;
+    if(slot>=0){
+     // Unreal XY Z-up -> DNA XZ Y-up is a reflection. Quaternion
+     // vector components are axial, so they also change sign.
+     const float* dBone=chain+7*slot;
+     const M rotation=matrix({-dBone[0],-dBone[2],-dBone[1],dBone[3]},{});
+     const V translation={dBone[4],dBone[6],dBone[5]};
+     const float span=std::sqrt(n[0]*n[0]+n[1]*n[1]+n[2]*n[2]);
+     const auto parent=parents[i];
+     // Replace only the three evaluated joints. Descendants inherit
+     // the moving parent once and keep the local RigLogic facial pose.
+     local=compose(inverseBind[parent],compose(rotation,bind[i]));
+     local.t=V{n[0],n[1],n[2]}+inverseBind[parent].vector(translation)*span;
+    }
+   }
    world[i]=parents[i]==i?local:compose(world[parents[i]],local);
    // Apply the authored motion once in component space to the head chain.
-   if(static_cast<int>(i)==head)world[i]=compose(movement,world[i]);
+   if(!useChain&&static_cast<int>(i)==head)world[i]=compose(movement,world[i]);
    joints[i]=(world[i].t-pivot)*(1/extent);
   }
   skin.resize(bind.size());for(size_t i=0;i<skin.size();++i)skin[i]=compose(world[i],inverseBind[i]);auto shapes=instance->getBlendShapeOutputs();shapeValues.assign(shapes.begin(),shapes.end());++revision;if(!gpuPose)deformCpu();
@@ -233,6 +253,12 @@ API int __cdecl odmh_set_palette(void* handle,const unsigned* colors,int count,c
 }
 API int __cdecl odmh_control_count(void* handle){return static_cast<int>(static_cast<Model*>(handle)->controls.size());}
 API int __cdecl odmh_control_name(void* handle,int i,char* value,int cap){auto m=static_cast<Model*>(handle);if(i<0||i>=static_cast<int>(m->controls.size()))return 0;error(value,cap,m->controls[i].c_str());return 1;}
+API int __cdecl odmh_evaluate_chain(void* handle,const float* controls,int count,const float* head,const float* bones,int size,char* message,int cap){
+ try{
+  if(!bones||size!=21)throw std::runtime_error("Invalid neck/head chain.");
+  static_cast<Model*>(handle)->evaluate(controls,count,head,bones);return 1;
+ }catch(const std::exception& e){error(message,cap,e.what());return 0;}
+}
 API int __cdecl odmh_evaluate(void* handle,const float* controls,int count,const float* head,char* message,int cap){try{static_cast<Model*>(handle)->evaluate(controls,count,head);return 1;}catch(const std::exception& e){error(message,cap,e.what());return 0;}}
 API int __cdecl odmh_render(void* handle,HWND window,int width,int height,const float* camera,int topology,int points,char* message,int cap){try{static_cast<Model*>(handle)->render(window,width,height,camera,topology,points);return 1;}catch(const std::exception& e){error(message,cap,e.what());return 0;}}
 API int __cdecl odmh_lod_count(void* handle){return static_cast<int>(static_cast<Model*>(handle)->levels.size());}

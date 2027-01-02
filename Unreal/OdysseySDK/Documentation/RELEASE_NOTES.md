@@ -23,3 +23,10 @@ Final build/deployment record:
 - Version review: 0.4.2 -> 0.4.3, final-component increment for corrected SDK branding; numeric Version 10 -> 11.
 - Replace the SDK wordmark with the corrected original (same 985x193 dimensions); include the new IDE wordmark in shared brand resources and bundle SDK 1.2.2. Native plugin code is unchanged, so existing compiled UE 5.6 modules can be reused with the updated resources/descriptor/managed SDK.
 - Full Unreal compilation and runtime verification are skipped at the user's request. Deployment outcome is recorded in Documentation/RELEASE_NOTES.md.
+## 0.4.4 - 2027-01-02
+
+- Incremented the final component from 0.4.3 to 0.4.4 and the numeric plugin version from 11 to 12 for live head and neck return and clock synchronization.
+- Enabled peers receive an evaluated three-joint motion sample, a rigid fallback and the source frame sequence. Expression-only readers keep the existing v1 shape without motion.
+- Use a bounded session-local shared-memory channel when both applications support it. Retain JSON file transport for older peers and periodic snapshots for diagnostics. Publish once per available preview tick with one asynchronous file write in flight. Stop republishing stale desktop poses. The status file now counts shaded draws and busy feedback ticks.
+- Sample the active pose layer's clock once for the graph, preserving independent loops while LipSync is paused. Corrected the pose browser's first include for UnrealBuildTool.
+- Verified the 0.4.4 editor module in the UE 5.6 FacePreviewHost and confirmed a matching LipSync status. Shaded draws averaged 59.77 and 59.91 per second during two linked Vitiate speech-only runs. A 40% authored turn round-tripped at 40%. The idle chain moved with an independent clock and held the parked playhead when linked.

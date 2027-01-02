@@ -25,6 +25,7 @@ struct FOdysseyFaceFrame
     FString Subtitle;
     double Sequence=0, Seconds=0;
     bool Active=false;
+    bool ReturnMotion=false,SharedFrames=false;
     /** Direct desktop slider manipulation bypasses the speech transition filter. */
     bool LivePreview=false;
     bool HasSubtitleState=false,ShowSubtitles=true;double SubtitleRevision=0;

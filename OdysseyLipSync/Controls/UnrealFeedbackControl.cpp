@@ -27,7 +27,7 @@ namespace OdysseyLipSync { namespace Controls {
         graph_->VisibleChanged+=gcnew EventHandler(this,&UnrealFeedbackControl::TickTake);
         auto bar=gcnew OdysseyToolBar();bar->Tag="animation-tools";bar->Dock=DockStyle::Top;tips_=gcnew OdysseyToolTip();
         enabled_=gcnew OdysseyCheckBox();enabled_->Text="Unreal return";enabled_->AutoSize=true;enabled_->Checked=true;
-        tips_->SetToolTip(enabled_,"Use incoming Unreal face curves.");
+        tips_->SetToolTip(enabled_,"Preview the Unreal face, head and neck.");
         enabled_->CheckedChanged+=gcnew EventHandler(this,&UnrealFeedbackControl::ToggleReturn);
         bar->Items->Add(gcnew ToolStripControlHost(enabled_));bar->Items->Add(gcnew ToolStripSeparator());
         record_=OdysseyButton::AddMediaTool(bar,tips_,"editor-record","Record return",gcnew EventHandler(this,&UnrealFeedbackControl::Record));
@@ -50,10 +50,10 @@ namespace OdysseyLipSync { namespace Controls {
     }
     void UnrealFeedbackControl::UpdateFeedback(Unreal::FaceFeedback^ frame,bool render)
     {
-        if(closing_||!ReturnEnabled)return;bool fresh=frame!=nullptr&&(DateTime::UtcNow-frame->Received).TotalSeconds<1;
+        if(closing_||!ReturnEnabled)return;bool fresh=frame!=nullptr&&(DateTime::UtcNow-frame->Received).TotalSeconds<.25;
         if(render){record_->Enabled=fresh&&!capture_->Recording&&!writer_->IsBusy;stop_->Enabled=capture_->Recording;stop_->Primary=capture_->Recording;}
         else deferredVisuals_=true;
-        if(!fresh){if(capture_->Recording){Stop(nullptr,EventArgs::Empty);status_->Text="Return stream disconnected; the partial take is preserved.";}return;}
+        if(!fresh){if(latest_!=nullptr){latest_=nullptr;status_->Text="Waiting for Unreal. Using local animation."; }if(capture_->Recording){Stop(nullptr,EventArgs::Empty);status_->Text="Return stream disconnected; the partial take is preserved.";}return;}
         bool same=latest_!=nullptr&&latest_->Stream==frame->Stream&&latest_->Sequence==frame->Sequence;
         bool recording=capture_->Recording;
         if(!same)
@@ -67,7 +67,7 @@ namespace OdysseyLipSync { namespace Controls {
         if(deferredVisuals_)trace_->Invalidate();deferredVisuals_=false;painted_=DateTime::UtcNow;
         for each(auto pair in frame->Curves){int row;if(!rows_->TryGetValue(pair.Key,row)){row=values_->Rows->Add(pair.Key,"");rows_[pair.Key]=row;}values_->Rows[row]->Cells[1]->Value=pair.Value.ToString("F3");}
         if(capture_->Recording)status_->Text=String::Format("Recording {0:F1}s · {1} curves. Returned controls are not sent back to Unreal.",capture_->Animation->Duration,frame->Curves->Count);
-        else if(!recording)status_->Text="Live Unreal return · "+frame->Pose+" · after expression blending, before DNA deformation.";
+        else if(!recording)status_->Text="Live Unreal return · "+frame->Pose+(frame->Motion==nullptr?" · face only, local head":" · face, head and neck");
     }
     void UnrealFeedbackControl::SelectChannel(Object^,EventArgs^){if(values_->CurrentRow!=nullptr){trace_->Channel=safe_cast<String^>(values_->CurrentRow->Cells[0]->Value);trace_->Invalidate();}}
     void UnrealFeedbackControl::Record(Object^,EventArgs^){if(!ReturnEnabled||latest_==nullptr)return;capture_->Start();if(latest_!=nullptr)capture_->Append(latest_);save_->Enabled=false;record_->Enabled=false;stop_->Enabled=true;stop_->Primary=true;views_->SelectedIndex=0;}

@@ -2725,3 +2725,11 @@ Validation/deployment:
 - Added grouped, theme-aware toolbar icons with compact captions, keyboard shortcuts, undo, redo, find and single-match replacement. Added a numbered scene outline, cast counts and cue insertion. The resizable panes can be hidden for writing. Preview navigation uses paragraph offsets from the background formatter, including wrapped lines and hidden ID tags.
 - Verified the 790 x 440 minimum layout, light and dark themes, draft isolation, dialogue extraction, history and conflict handling on a separate test production. Passed 214 focused Writer assertions and 6195 Editors assertions, including the writer coverage. Integration layout, interoperability and .NET 4.0 compatibility passed.
 - Verified file, product and assembly 1.10.7.0 and About and status 1.10.7. Evidence is under Build/Diagnostics/Writer1107.
+
+## 1.10.8 - 2027-01-02
+
+- Incremented the final component from 1.10.7 to 1.10.8 for live Unreal head and neck motion and playback synchronization. The managed SDK remains 1.4.3.
+- Request and validate an optional three-joint return independently from the expression map. Retarget motion onto local DNA, retain the rigid schematic projection, and preserve authored head controls when a peer sends face data only.
+- Consume feedback before the playback tick so the viewport submits one solve per position update. Reject old source sequences after seeks and clip switches. Reuse the face map and skip unchanged status and feedback decoding. Exchange live frames in session-local shared memory, retaining the JSON file fallback.
+- Added preview tests for isolated joint movement, yaw sign, neutral reset, fallback and expression isolation. Added opt-in linked playback measurements using a disposable test host endpoint and project under Build/Diagnostics.
+- Verified assembly, file and product version 1.10.8.0 and About/status 1.10.8. Live plugin status matched 0.4.4. Two consecutive Vitiate runs with Directions off measured 59.75 and 59.73 observed DXGI presents/s with 57.37 and 58.66 distinct returned samples/s. The first shared run failed a keyframe cache check. The broad Automated suite stopped on a nested scrollbar paint comparison twice. See Build/Diagnostics/Motion1108/Playback.md.

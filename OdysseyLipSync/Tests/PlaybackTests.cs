@@ -128,7 +128,9 @@ internal static class PlaybackTests
     {
         var root=Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"../Diagnostics"))+Path.DirectorySeparatorChar;
         Check(Path.GetFullPath(path).StartsWith(root,StringComparison.OrdinalIgnoreCase),"Use a disposable production copy in Build/Diagnostics");
-        bool directions=RebuildCopy(path);
+        // Opt in only with a dedicated running host and a disposable speech-only project.
+        bool linked=Environment.GetEnvironmentVariable("ODYSSEY_TEST_LINKED_PLAYBACK")=="1";
+        bool directions=linked?false:RebuildCopy(path);
         using(var f=new MainForm())
         using(var step=new WF.Timer())
         using(var context=new WF.ApplicationContext()){
@@ -151,7 +153,16 @@ internal static class PlaybackTests
             var face=(FacialPreviewControl)Field(w,"face_");
             face.ShowMesh=true;face.ShowTopology=false;
             Check(s.UseDetectedDirections==directions,"Directions switch changed on reopen");
-            if(!directions) {
+            var preview=(OdysseyLipSync.Unreal.PreviewController)Field(f,"unrealPreview_");
+            if(linked){
+                string endpoint=null;
+                var editor=OdysseyLipSync.Unreal.FacePreviewBridge.FindEditor(preview.Settings.Project,ref endpoint);
+                Check(editor!=null&&Path.GetFullPath(endpoint).StartsWith(root,StringComparison.OrdinalIgnoreCase),"Use a dedicated Unreal test endpoint under Build/Diagnostics");
+                editor.Dispose();
+                preview.LaunchPreview();
+                Console.WriteLine("Live test, Directions enabled {0}, duration {1:F3}s",directions,s.Duration);
+            }
+            if(!directions&&!linked) {
                 var toolbar=(WF.ToolStrip)Field(w,"viewportBar_");
                 foreach(WF.ToolStripItem button in toolbar.Items)if((button.Tag as string)=="Mouth")button.PerformClick();
                 var camera=(SchematicCamera)Field(face,"camera_");
@@ -229,10 +240,34 @@ internal static class PlaybackTests
                 at=s.Position;
                 errors.Add(1000*Math.Abs(s.Position-player.Position));
             };
+            long firstReturn=-1,lastReturn=-1,firstSource=0,lastSource=0;
+            int changed=0,unique=0;
+            var lag=new List<double>();
+            float[] previous=null;
+            var readyTimeout=Stopwatch.StartNew();
+            if(linked)s.TransportPositionChanged+=delegate{
+                if(!clock.IsRunning)return;
+                var frame=preview.Feedback;
+                if(frame==null||frame.Motion==null)return;
+                if(firstReturn==-1){firstReturn=frame.Sequence;firstSource=frame.SourceSequence;}
+                lag.Add((s.Position-frame.PlaybackSeconds)*1000);
+                if(frame.Sequence==lastReturn)return;
+                unique++;
+                if(previous!=null)for(int i=0;i<21;++i)if(Math.Abs(previous[i]-frame.Motion[i])>.000001){changed++;break;}
+                previous=frame.Motion;lastReturn=frame.Sequence;lastSource=frame.SourceSequence;
+            };
             int phase=0;
             step.Tick+=delegate{
                 step.Stop();
                 if(phase==0){
+                    if(linked){
+                        Check(readyTimeout.Elapsed.TotalSeconds<90,"Timed out waiting for linked character. "+preview.PreviewStatus);
+                        if(!preview.PreviewReady||preview.Feedback==null||preview.Feedback.Motion==null){step.Interval=250;step.Start();return;}
+                        Check(!s.UseDetectedDirections,"Linked Vitiate test requires Directions off");
+                        var versionStatus=((WF.ToolStripItem)Field(f,"versions_")).Text;
+                        Check(versionStatus.Contains("UE Plugin: "+preview.Feedback.PluginVersion),"Live plugin version and status must match");
+                        Console.WriteLine("Connected plugin {0}, {1} expressions, {2} motion values",preview.Feedback.PluginVersion,preview.Feedback.Curves.Count,preview.Feedback.Motion.Length);
+                    }
                     Check(s.Audio!=null&&s.Animation!=null,"Reopened copy missing audio/animation");
                     Console.WriteLine("Visible {0}, face {1}, LOD {2}, {3}",f.Size,face.Size,face.DetailLevel,face.RendererStatus);
                     f.Text="Automated playback test in progress - OdysseyLipSync";
@@ -242,6 +277,7 @@ internal static class PlaybackTests
                 }else if(phase==1){
                     Check(face.Visible&&face.HardwareRendering&&s.Position>0,"Hardware preview and audio required");
                     cache=Field(strip,"backdrop_");submitted=face.PresentedFrames;poses=(long)poseCounter.GetValue(mesh,null);
+                    if(linked)Console.WriteLine("Measurement start {0:o} playhead {1:F3}",DateTime.UtcNow,s.Position);
                     observer=new DisplayObserver(face);clock.Start();step.Interval=(int)(Math.Min(45,s.Audio.Duration-3)*1000);
                 }else if(phase==2){
                     clock.Stop();observer.Dispose();
@@ -257,6 +293,12 @@ internal static class PlaybackTests
                     File.WriteAllLines(Path.Combine(evidence,"refreshes.txt"),observer.Refreshes.ConvertAll(delegate(uint r){return r.ToString();}).ToArray());
                     observer=null;
                     Console.WriteLine("Full keyframe strip invalidations during playback: "+fullInvalidations);
+                    if(linked){
+                        Console.WriteLine("Measurement end {0:o} playhead {1:F3}",DateTime.UtcNow,s.Position);
+                        Console.WriteLine("Return sequence rate {0:F2}, input sequence rate {1:F2}, unique received {2:F2}/s, moving neck/head {3:F2}/s, p95 return age {4:F2}ms",
+                            (lastReturn-firstReturn)/seconds,(lastSource-firstSource)/seconds,unique/seconds,changed/seconds,P95(lag));
+                        Check(lastSource>firstSource&&changed>seconds*25&&P95(lag)<120&&lastReturn-firstReturn>=seconds*58,"Unreal motion return did not sustain playback");
+                    }
                     Check(cache!=null&&Object.ReferenceEquals(cache,Field(strip,"backdrop_")),"Keyframe background replaced during playback");
                     double start=strip.ViewStart,span=strip.ViewSpan;
                     Check(Math.Abs(waveform.ViewOffset-start)<1e-8&&Math.Abs(s.Duration/waveform.ViewZoom-span)<1e-8,"Playback rulers diverged");

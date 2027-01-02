@@ -21,6 +21,7 @@ namespace OdysseyLipSync { namespace Rendering {
         [DllImport("OdysseyMetaHuman.dll",CallingConvention=CallingConvention::Cdecl)] static int odmh_lod_count(IntPtr model);
         [DllImport("OdysseyMetaHuman.dll",CallingConvention=CallingConvention::Cdecl)] static int odmh_set_lod(IntPtr model,int lod,StringBuilder^ error,int capacity);
         [DllImport("OdysseyMetaHuman.dll",CallingConvention=CallingConvention::Cdecl,CharSet=CharSet::Ansi)] static int odmh_control_name(IntPtr model,int index,StringBuilder^ name,int capacity);
+        [DllImport("OdysseyMetaHuman.dll",CallingConvention=CallingConvention::Cdecl,CharSet=CharSet::Ansi)] static int odmh_evaluate_chain(IntPtr model,array<float>^ values,int count,array<float>^ head,array<float>^ bones,int size,StringBuilder^ error,int capacity);
         [DllImport("OdysseyMetaHuman.dll",CallingConvention=CallingConvention::Cdecl,CharSet=CharSet::Ansi)] static int odmh_evaluate(IntPtr model,array<float>^ values,int count,array<float>^ head,StringBuilder^ error,int capacity);
         [DllImport("OdysseyMetaHuman.dll",CallingConvention=CallingConvention::Cdecl,CharSet=CharSet::Ansi)] static int odmh_capture(IntPtr model,IntPtr window,int width,int height,array<float>^ camera,int topology,int points,array<Byte>^ pixels,int length,StringBuilder^ error,int capacity);
         [DllImport("OdysseyMetaHuman.dll",CallingConvention=CallingConvention::Cdecl,CharSet=CharSet::Ansi)] static int odmh_capture_layers(IntPtr model,IntPtr window,int width,int height,array<float>^ camera,int mesh,int topology,int points,array<Byte>^ pixels,int length,StringBuilder^ error,int capacity);
@@ -57,7 +58,8 @@ namespace OdysseyLipSync { namespace Rendering {
             String^ destination=Path::Combine(folder,Path::GetFileNameWithoutExtension(path)+"-"+Guid::NewGuid().ToString("N")->Substring(0,8)+".dna");
             File::Copy(path,destination,false);return destination;
         }
-        void Evaluate(String^ path,Dictionary<String^,double>^ controls)
+        void Evaluate(String^ path,Dictionary<String^,double>^ controls){EvaluatePose(path,controls,nullptr);}
+        void EvaluatePose(String^ path,Dictionary<String^,double>^ controls,array<float>^ chain)
         {
             System::Threading::Monitor::Enter(gate_);
             try
@@ -85,7 +87,9 @@ namespace OdysseyLipSync { namespace Rendering {
                     static_cast<float>(SchematicGeometry::Head(controls,"HeadPosition_Forward","HeadPosition_Back"))};
                 auto error=gcnew StringBuilder(2048);int level=Math::Max(1,Math::Min(DetailLevel,DetailLevelCount));
                 if(!MetaHumanNative::odmh_set_lod(native_,level-1,error,error->Capacity))throw gcnew InvalidOperationException(error->ToString());
-                if(!MetaHumanNative::odmh_evaluate(native_,values,values->Length,head,error,error->Capacity))throw gcnew InvalidOperationException(error->ToString());
+                int evaluated=chain==nullptr?MetaHumanNative::odmh_evaluate(native_,values,values->Length,head,error,error->Capacity):
+                    MetaHumanNative::odmh_evaluate_chain(native_,values,values->Length,head,chain,chain->Length,error,error->Capacity);
+                if(!evaluated)throw gcnew InvalidOperationException(error->ToString());
                 Status=(String::Equals(Path::GetFullPath(path),Path::GetFullPath(DefaultPath()),StringComparison::OrdinalIgnoreCase)?"MetaHuman template":Path::GetFileNameWithoutExtension(path))+" • local DNA / RigLogic • LOD "+level.ToString();
                 Ready=true;++Revision;
             }

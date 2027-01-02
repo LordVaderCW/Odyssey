@@ -938,11 +938,11 @@ namespace OdysseyLipSync { namespace Forms {
     {if(disposing_)return;UpdateTimerInterval();
         try
         {
-            session_->Tick();
-            unrealPreview_->Update();
             auto returned=unrealPreview_->Feedback;
             if(returned!=nullptr&&returned->HasSubtitleState)session_->AcceptSubtitleState(returned->ShowSubtitles,returned->SubtitleRevision);
             production_->UpdateFeedback(returned);
+            session_->Tick();
+            unrealPreview_->Update();
             long long now=System::Diagnostics::Stopwatch::GetTimestamp();
             if(session_->IsPlaying && now<maintenanceAt_)return;
             maintenanceAt_=now+System::Diagnostics::Stopwatch::Frequency/10;

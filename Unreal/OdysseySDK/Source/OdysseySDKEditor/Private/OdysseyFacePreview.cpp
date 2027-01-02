@@ -33,6 +33,7 @@
 #include "OdysseyFaceDriver.h"
 #include "OdysseyFaceFrame.h"
 #include "OdysseyFaceFeedback.h"
+#include "OdysseyLiveFrames.h"
 #include "OdysseyFaceRecorder.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Async/Async.h"
@@ -157,11 +158,11 @@ namespace
     {
     public:
         float Background=.02f;
-        double FPS=0,SampleStart=0;int32 Draws=0;
+        double FPS=0,SampleStart=0;int32 Draws=0;uint64 TotalDraws=0;
         virtual void Draw(FViewport* InViewport,FCanvas* Canvas) override
         {
             const double Now=FPlatformTime::Seconds();if(SampleStart==0)SampleStart=Now;
-            ++Draws;if(Now-SampleStart>=.5){FPS=Draws/(Now-SampleStart);Draws=0;SampleStart=Now;}
+            ++TotalDraws;++Draws;if(Now-SampleStart>=.5){FPS=Draws/(Now-SampleStart);Draws=0;SampleStart=Now;}
             FEditorViewportClient::Draw(InViewport,Canvas);
         }
         TWeakPtr<FOdysseyFaceInspection> Inspector;
@@ -294,7 +295,10 @@ namespace
         FString RecordingName;
         FString FeedbackStream=FGuid::NewGuid().ToString(EGuidFormats::Digits);
         int64 FeedbackSequence=0;
-        double LastFeedback=0;
+        uint64 FeedbackBusyTicks=0;
+        FOdysseyLiveFrames LiveFrames;
+        double LastFeedbackFile=0;
+        TFuture<bool> StatusWrite;
         TFuture<bool> FeedbackWrite;
         FOdysseyFaceFrame SpeechFrame;
         TSharedPtr<FOdysseySpeechBlend> SpeechBlend=MakeShared<FOdysseySpeechBlend>();
@@ -322,7 +326,9 @@ namespace
                 // Graph evaluation has one recording clock. Do not advance temporal filters
                 // or idle blinks by wall time when seeking or evaluating the same frame twice.
                 auto TimedLayers=*PoseLibrary;TimedLayers.Playing=false;TimedLayers.BlinkStartWall=0;
-                TimedLayers.Seek(TimedLayers.Loop&&TimedLayers.Duration>0?FMath::Fmod(Inputs.Seconds,TimedLayers.Duration):Inputs.Seconds,Inputs.Seconds,Inputs.Seconds);
+                // BlendPreview advanced the layer clock once. Freeze that exact
+                // sample for graph branches, including independent and paused loops.
+                TimedLayers.Seek(PoseLibrary->PoseTime,Inputs.Seconds,Inputs.Seconds);
                 Controls=SpeechControls;SpeechBlend->Apply(SpeechFrame,Controls);PoseLibrary->Incoming.Apply(Controls);
                 if(PreviewAnimation&&AnimationPlayback){auto TimedClip=*AnimationPlayback;TimedClip.Playing=false;TimedClip.Seek(Inputs.Seconds,Inputs.Seconds,Inputs.Seconds);Head=TimedLayers.BlendPreview(Controls,&TimedClip,Inputs.Seconds,Inputs.Seconds);}
                 else {Head=TimedLayers.BlendPreview(Controls,nullptr,Inputs.Seconds,Inputs.Seconds);auto& H=Head.FindOrAdd(TEXT("head"));H.Rotation=(H.Rotation*AuthoredHead.Rotation).GetNormalized();H.Translation+=AuthoredHead.Translation;}
@@ -1455,13 +1461,19 @@ namespace
             }
             if(!Model->Face) Status=Model->Status;
             FString Json;bool FrameChanged=false;
-            if(Model->Face && IFileManager::Get().FileSize(*FrameFile)<=262144 && FFileHelper::LoadFileToString(Json,*FrameFile))
+            const bool FromMemory=LiveFrames.Read(Json);
+            if(Model->Face && (FromMemory||((!LiveFrames.Active()||Now-LastFrame>.25)&&
+                IFileManager::Get().FileSize(*FrameFile)<=262144&&FFileHelper::LoadFileToString(Json,*FrameFile))))
             {
                 FOdysseyFaceFrame Frame;
-                if(FOdysseyFaceFrame::Parse(Json,Frame))
+                if(FOdysseyFaceFrame::Parse(Json,Frame)&&(!FromMemory||Frame.Session==Session))
                 {
                     const bool ResumeStream=OdysseyLipSyncStream::ShouldResume(Frame,Session,SpeechFrame.Seconds);
                     if(Frame.Session!=Session) {Session=Frame.Session;LastSequence=-1;SubtitleRevision=0;}
+                    if(!FromMemory){
+                        if(Frame.SharedFrames)LiveFrames.Connect(Frame.Session);
+                        else LiveFrames.Reset();
+                    }
                     if(Frame.Sequence>LastSequence)
                     {
                         TMap<FName,float> Controls;int32 Unknown=0;
@@ -1584,22 +1596,43 @@ namespace
                 Recorder->Append(Now,Model->AssetPath,ReturnedControls,Head);
             }
             if(LastFrame>0 && Now-LastFrame>2) {Status=TEXT("Desktop stream paused or disconnected; holding last received pose.");Subtitle.Empty();}
-            if(Now-LastFeedback>=1.0/30.0&&!FrameFile.IsEmpty()&&!Session.IsEmpty()&&(!FeedbackWrite.IsValid()||FeedbackWrite.IsReady()))
+            // The preview already runs at the selected 30/60 Hz. A second
+            // wall-clock gate drops alternating ticks under ordinary jitter.
+            const bool CanReturn=!FrameFile.IsEmpty()&&!Session.IsEmpty()&&
+                (PreviewAnimation||(SpeechFrame.Active&&Now-LastFrame<=.25));
+            if(CanReturn&&!LiveFrames.Active()&&FeedbackWrite.IsValid()&&!FeedbackWrite.IsReady())++FeedbackBusyTicks;
+            else if(CanReturn)
             {
-                LastFeedback=Now;
-                const FString FeedbackJson=FOdysseyFaceFeedback::Write(Session,FeedbackStream,++FeedbackSequence,Now,Position,Model->AssetPath,PoseLibrary->ActiveName,ReturnedControls,ShowSubtitles,SubtitleRevision);
+                TSharedPtr<FJsonObject> Motion;
+                if(SpeechFrame.ReturnMotion&&Model->Face)
+                    Motion=FOdysseyFaceFeedback::Motion(Model->Mesh->GetRefSkeleton(),Model->Face->GetBoneSpaceTransforms());
+                const FString FeedbackJson=FOdysseyFaceFeedback::Write(Session,FeedbackStream,++FeedbackSequence,Now,Position,Model->AssetPath,PoseLibrary->ActiveName,ReturnedControls,ShowSubtitles,SubtitleRevision,LastSequence,Motion);
                 if(!FeedbackJson.IsEmpty())
                 {
-                    const FString Target=FrameFile+TEXT(".feedback.json");
-                    FeedbackWrite=Async(EAsyncExecution::ThreadPool,[Target,FeedbackJson](){const FString Temporary=Target+TEXT(".tmp");return FFileHelper::SaveStringToFile(FeedbackJson,*Temporary)&&IFileManager::Get().Move(*Target,*Temporary,true,true,false,true);});
+                    LiveFrames.Publish(FeedbackJson);
+                    if((!LiveFrames.Active()||Now-LastFeedbackFile>=1.)&&(!FeedbackWrite.IsValid()||FeedbackWrite.IsReady()))
+                    {
+                        LastFeedbackFile=Now;
+                        const FString Target=FrameFile+TEXT(".feedback.json");
+                        FeedbackWrite=Async(EAsyncExecution::ThreadPool,[Target,FeedbackJson](){
+                            const FString Temporary=Target+TEXT(".tmp");
+                            return FFileHelper::SaveStringToFile(FeedbackJson,*Temporary,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)
+                                &&IFileManager::Get().Move(*Target,*Temporary,true,true,false,true);
+                        });
+                    }
                 }
             }
-            if(Now-LastStatus>1 && !FrameFile.IsEmpty())
+            if(Now-LastStatus>1 && !FrameFile.IsEmpty()&&(!StatusWrite.IsValid()||StatusWrite.IsReady()))
             {
                 LastStatus=Now;ProcessBytes=FPlatformMemory::GetStats().UsedPhysical;
                 auto Reply=MakeShared<FJsonObject>(); Reply->SetStringField(TEXT("Status"),Status);Reply->SetNumberField(TEXT("Sequence"),LastSequence);Reply->SetNumberField(TEXT("Seconds"),Position);
                 Reply->SetBoolField(TEXT("LipSyncStreamingActive"),LipSyncStreamingActive());
                 Reply->SetBoolField(TEXT("UnrealHasFocus"),FApp::HasFocus());Reply->SetNumberField(TEXT("PreviewTicks"),static_cast<double>(PreviewTicks));
+                Reply->SetBoolField(TEXT("SharedFrames"),LiveFrames.Active());
+                Reply->SetNumberField(TEXT("FeedbackSequence"),static_cast<double>(FeedbackSequence));
+                Reply->SetNumberField(TEXT("SampleTime"),Now);
+                Reply->SetNumberField(TEXT("FeedbackBusyTicks"),static_cast<double>(FeedbackBusyTicks));
+                Reply->SetNumberField(TEXT("ShadedDraws"),static_cast<double>(Shaded->Camera->TotalDraws));
                 Reply->SetStringField(TEXT("Subtitle"),Subtitle); Reply->SetBoolField(TEXT("ShowSubtitles"),ShowSubtitles);
                 Reply->SetBoolField(TEXT("BodyEnabled"),CharacterAssembly->IsBodyVisible());Reply->SetBoolField(TEXT("BodyPrepared"),CharacterAssembly->Body()!=nullptr);Reply->SetStringField(TEXT("BodyCache"),Model->Appearance->BodyCachePath);Reply->SetBoolField(TEXT("BodyCacheHit"),Model->Appearance->BodyCacheHit);Reply->SetStringField(TEXT("BodyCacheStatus"),Model->Appearance->BodyCacheStatus);Reply->SetNumberField(TEXT("CharacterInstance"),Model->Face->GetUniqueID());Reply->SetNumberField(TEXT("ClothingCount"),CharacterAssembly->ClothingCount());Reply->SetStringField(TEXT("AssemblyStatus"),CharacterAssembly->Status);
                 if(CharacterAssembly->Body())Reply->SetNumberField(TEXT("NeckJointError"),FVector::Distance(CharacterAssembly->Body()->GetBoneLocation(TEXT("neck_01")),Model->Face->GetBoneLocation(TEXT("neck_01"))));
@@ -1660,7 +1693,9 @@ namespace
                 if(Model->Face)Reply->SetStringField(TEXT("Jaw"),Model->Face->GetBoneLocation(TEXT("FACIAL_C_Jaw")).ToString());
                 FString Text;FJsonSerializer::Serialize(Reply,TJsonWriterFactory<>::Create(&Text));
                 const FString Target=FrameFile+TEXT(".status.json"),Temporary=Target+TEXT(".tmp");
-                if(FFileHelper::SaveStringToFile(Text,*Temporary))IFileManager::Get().Move(*Target,*Temporary,true,true,false,true);
+                StatusWrite=Async(EAsyncExecution::ThreadPool,[Text,Temporary,Target](){
+                    return FFileHelper::SaveStringToFile(Text,*Temporary)&&IFileManager::Get().Move(*Target,*Temporary,true,true,false,true);
+                });
             }
         }
     };

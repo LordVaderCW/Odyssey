@@ -14,6 +14,14 @@ namespace OdysseyLipSync { namespace Unreal {
     FacePreviewBridge::FacePreviewBridge()
     {
         id_=Guid::NewGuid().ToString("N");
+        // Session-local, page-file backed. Older peers use the file snapshots.
+        String^ name=Guid::Parse(id_).ToString("B")->ToUpperInvariant();
+        pin_ptr<const wchar_t> wide=PtrToStringChars(name);
+        HANDLE handle=CreateFileMappingW(INVALID_HANDLE_VALUE,nullptr,PAGE_READWRITE,0,655488,wide);
+        if(handle!=nullptr){
+            if(GetLastError()!=ERROR_ALREADY_EXISTS)slots_=IntPtr(MapViewOfFile(handle,FILE_MAP_ALL_ACCESS,0,0,655488));
+            if(slots_==IntPtr::Zero)CloseHandle(handle);else mapping_=IntPtr(handle);
+        }
         sequence_=DateTime::UtcNow.Ticks/TimeSpan::TicksPerMillisecond;
         String^ directory=Path::Combine(Environment::GetFolderPath(Environment::SpecialFolder::LocalApplicationData),"OdysseyLipSync/Preview/"+id_);
         Directory::CreateDirectory(directory); path_=Path::Combine(directory,"frame.json");
@@ -22,10 +30,37 @@ namespace OdysseyLipSync { namespace Unreal {
         worker_->DoWork+=gcnew DoWorkEventHandler(this,&FacePreviewBridge::Write);
         worker_->RunWorkerCompleted+=gcnew RunWorkerCompletedEventHandler(this,&FacePreviewBridge::Written);
     }
+    void FacePreviewBridge::CloseFrames()
+    {
+        if(slots_!=IntPtr::Zero){UnmapViewOfFile(slots_.ToPointer());slots_=IntPtr::Zero;}
+        if(mapping_!=IntPtr::Zero){CloseHandle(mapping_.ToPointer());mapping_=IntPtr::Zero;}
+    }
+    // Match FOdysseyLiveFrames. A writer marks its slot odd before
+    // changing it. Readers only accept an unchanged, even generation.
+    String^ FacePreviewBridge::Exchange(String^ frame)
+    {
+        if(slots_==IntPtr::Zero||frame->Length>262144)return nullptr;
+        auto header=static_cast<LONG*>(slots_.ToPointer());
+        const LONG next=(InterlockedCompareExchange(header,0,0)&0x3ffffffe)+2;
+        InterlockedExchange(header,next-1);
+        header[1]=frame->Length;
+        pin_ptr<const wchar_t> text=PtrToStringChars(frame);
+        memcpy(header+2,text,frame->Length*sizeof(wchar_t));
+        InterlockedExchange(header,next);
+        auto response=reinterpret_cast<LONG*>(static_cast<char*>(slots_.ToPointer())+524352);
+        const LONG before=InterlockedCompareExchange(response,0,0);
+        if(!before||(before&1)||before==returnStamp_)return nullptr;
+        const int count=response[1];
+        if(count<=0||count>65536)return nullptr;
+        auto copy=gcnew String(reinterpret_cast<const wchar_t*>(response+2),0,count);
+        if(InterlockedCompareExchange(response,0,0)!=before)return nullptr;
+        returnStamp_=before;
+        return copy;
+    }
     FacePreviewBridge::~FacePreviewBridge()
     {
         disposed_=true;pending_=nullptr;
-        if(worker_!=nullptr && !worker_->IsBusy) { delete worker_;worker_=nullptr; }
+        if(worker_!=nullptr && !worker_->IsBusy) { CloseFrames();delete worker_;worker_=nullptr; }
     }
     void FacePreviewBridge::RequestOpen()
     {
@@ -145,6 +180,12 @@ namespace OdysseyLipSync { namespace Unreal {
         if(disposed_) return;
         auto packet=gcnew Dictionary<String^,Object^>();
         packet["Format"]="odyssey.face-frame";packet["Version"]=1;packet["Session"]=id_;
+        packet["ReturnMotion"]=true;packet["SharedFrames"]=slots_!=IntPtr::Zero;
+        if(previousAnimation_!=session->Animation||session->Position<previousSeconds_||Math::Abs(session->Position-previousSeconds_)>.15
+            ||(!session->IsPlaying&&session->Position!=previousSeconds_)){
+            minimumSource_=sequence_+1;feedback_=nullptr;
+        }
+        previousAnimation_=session->Animation;previousSeconds_=session->Position;
         packet["Sequence"]=++sequence_;packet["Seconds"]=session->Position;packet["Active"]=true;
         packet["ShowSubtitles"]=session->ShowSubtitles;packet["SubtitleRevision"]=session->SubtitleRevision;
         packet["Character"]=session->Matches==nullptr?"":session->Matches->SelectedCharacter;
@@ -164,20 +205,52 @@ namespace OdysseyLipSync { namespace Unreal {
         Object^ transition;if(packet->TryGetValue("Transition",transition))SampleTransition(sample,safe_cast<Dictionary<String^,Object^>^>(transition));auto encoder=gcnew JavaScriptSerializer();encoder->MaxJsonLength=262144;encoder->RecursionLimit=8;
         auto result=gcnew Dictionary<String^,Object^>();
         result["Path"]=endpoint;result["Sequence"]=-1.0;result["Ready"]=false;result["Acknowledged"]=DateTime::MinValue;e->Result=result;
-        String^ temporary=endpoint+".tmp";
-        File::WriteAllText(temporary,encoder->Serialize(packet));
-        if(File::Exists(endpoint)) File::Replace(temporary,endpoint,nullptr); else File::Move(temporary,endpoint);
+        if(lastEndpoint_!=endpoint){
+            lastEndpoint_=endpoint;lastFeedbackWrite_=lastMemory_=lastSnapshot_=nextStatusCheck_=DateTime::MinValue;
+            cachedStatus_=nullptr;
+        }
+        auto jsonFrame=encoder->Serialize(packet);
+        auto replyFrame=Exchange(jsonFrame);
+        DateTime now=DateTime::UtcNow;
+        if(replyFrame!=nullptr){
+            try{
+                result["Feedback"]=FaceFeedback::Parse(replyFrame,safe_cast<String^>(work[2]));
+                lastMemory_=now;
+            }catch(Exception^){/* Ignore malformed samples and retain file fallback. */}
+        }
+        bool shared=(now-lastMemory_).TotalSeconds<.25;
+        if(!shared||(now-lastSnapshot_).TotalSeconds>=1){
+            String^ temporary=endpoint+".tmp";
+            File::WriteAllText(temporary,jsonFrame);
+            if(File::Exists(endpoint))File::Replace(temporary,endpoint,nullptr);else File::Move(temporary,endpoint);
+            lastSnapshot_=now;
+        }
         String^ feedbackPath=endpoint+".feedback.json";
-        try{if(File::Exists(feedbackPath)&&(gcnew FileInfo(feedbackPath))->Length<=65536&&(DateTime::UtcNow-File::GetLastWriteTimeUtc(feedbackPath)).TotalSeconds<1)
-            result["Feedback"]=FaceFeedback::Parse(File::ReadAllText(feedbackPath),safe_cast<String^>(work[2]));}
+        try{
+            auto file=gcnew FileInfo(feedbackPath);
+            if(!shared&&file->Exists&&file->Length<=65536&&file->LastWriteTimeUtc!=lastFeedbackWrite_&&(DateTime::UtcNow-file->LastWriteTimeUtc).TotalSeconds<.25){
+                auto reader=gcnew StreamReader(gcnew FileStream(feedbackPath,FileMode::Open,FileAccess::Read,FileShare::ReadWrite|FileShare::Delete));
+                String^ text;
+                try{text=reader->ReadToEnd();}finally{delete reader;}
+                result["Feedback"]=FaceFeedback::Parse(text,safe_cast<String^>(work[2]));
+                lastFeedbackWrite_=file->LastWriteTimeUtc;
+            }
+        }
         catch(Exception^){/* Native replacement gaps or malformed feedback never interrupt outgoing playback. */}
+        if(cachedStatus_!=nullptr&&now<nextStatusCheck_){result["KeepStatus"]=true;return;}
+        nextStatusCheck_=now.AddMilliseconds(250);
         String^ reply=endpoint+".status.json";
         if(File::Exists(reply) && (gcnew FileInfo(reply))->Length<65536)
         {
             DateTime written=File::GetLastWriteTimeUtc(reply);
             if((DateTime::UtcNow-written).TotalSeconds>3) { result["Status"]="Unreal preview is not acknowledging new frames. Press Open dual preview to reopen its tab.";return; }
-            auto json=gcnew JavaScriptSerializer();json->MaxJsonLength=65536;json->RecursionLimit=8;
-            auto value=dynamic_cast<Dictionary<String^,Object^>^>(json->DeserializeObject(File::ReadAllText(reply)));
+            // Status updates once a second and can be larger than the pose itself.
+            if(cachedStatus_==nullptr||written!=lastStatusWrite_){
+                auto json=gcnew JavaScriptSerializer();json->MaxJsonLength=65536;json->RecursionLimit=8;
+                try{cachedStatus_=dynamic_cast<Dictionary<String^,Object^>^>(json->DeserializeObject(File::ReadAllText(reply)));lastStatusWrite_=written;}
+                catch(IOException^){return;}
+            }
+            auto value=cachedStatus_;
             Object^ state;
             if(value!=nullptr && value->TryGetValue("Status",state))
             {
@@ -198,7 +271,7 @@ namespace OdysseyLipSync { namespace Unreal {
     }
     void FacePreviewBridge::Written(Object^,RunWorkerCompletedEventArgs^ e)
     {
-        if(disposed_) { delete worker_;worker_=nullptr;return; }
+        if(disposed_) { CloseFrames();delete worker_;worker_=nullptr;return; }
         ready_=false;
         if(e->Error!=nullptr) status_="Preview transport: "+e->Error->Message;
         else if(e->Result!=nullptr)
@@ -206,9 +279,10 @@ namespace OdysseyLipSync { namespace Unreal {
             auto result=safe_cast<Dictionary<String^,Object^>^>(e->Result);
             if(String::Equals(safe_cast<String^>(result["Path"]),path_,StringComparison::OrdinalIgnoreCase)){
             double sequence=safe_cast<double>(result["Sequence"]);
-            ready_=safe_cast<bool>(result["Ready"])&&sequence>=requestedSequence_&&sequence<=sequence_;acknowledged_=safe_cast<DateTime>(result["Acknowledged"]);
+            if(!result->ContainsKey("KeepStatus")){ready_=safe_cast<bool>(result["Ready"])&&sequence>=requestedSequence_&&sequence<=sequence_;acknowledged_=safe_cast<DateTime>(result["Acknowledged"]);}
             Object^ state;if(result->TryGetValue("Status",state))status_=safe_cast<String^>(state);
-            Object^ returned;if(result->TryGetValue("Feedback",returned)){auto next=safe_cast<FaceFeedback^>(returned);if(feedback_==nullptr||next->Stream!=feedback_->Stream||next->Sequence>feedback_->Sequence)feedback_=next;}
+            Object^ returned;if(result->TryGetValue("Feedback",returned)){auto next=safe_cast<FaceFeedback^>(returned);if((next->SourceSequence==0||(next->SourceSequence>=minimumSource_&&next->SourceSequence<=sequence_))
+                    &&(feedback_==nullptr||next->Stream!=feedback_->Stream||next->Sequence>feedback_->Sequence))feedback_=next;}
             }
         }
         if(pending_!=nullptr){auto next=pending_;pending_=nullptr;OdysseyLipSync::UI::OdysseyUiDispatcher::StartWorker(worker_,next);}

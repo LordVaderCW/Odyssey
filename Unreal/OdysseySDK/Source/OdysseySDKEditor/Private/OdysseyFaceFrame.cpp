@@ -57,6 +57,8 @@ bool FOdysseyFaceFrame::Parse(const FString& Json,FOdysseyFaceFrame& Out)
         B.Valid=true;
     }
     if(Root->HasField(TEXT("ShowSubtitles"))){if(!Root->TryGetBoolField(TEXT("ShowSubtitles"),Frame.ShowSubtitles)||!Root->TryGetNumberField(TEXT("SubtitleRevision"),Frame.SubtitleRevision)||!FMath::IsFinite(Frame.SubtitleRevision)||Frame.SubtitleRevision<0||Frame.SubtitleRevision>9007199254740991.||Frame.SubtitleRevision!=FMath::FloorToDouble(Frame.SubtitleRevision))return false;Frame.HasSubtitleState=true;}
+    Root->TryGetBoolField(TEXT("ReturnMotion"),Frame.ReturnMotion);
+    Root->TryGetBoolField(TEXT("SharedFrames"),Frame.SharedFrames);
     Out=MoveTemp(Frame);return true;
 }
 bool OdysseyLipSyncStream::IsActive(const FOdysseyFaceFrame& Frame,double ReceivedAt,double Now,bool SavedAnimation)

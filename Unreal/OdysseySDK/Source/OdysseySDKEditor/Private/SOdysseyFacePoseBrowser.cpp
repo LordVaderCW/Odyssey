@@ -1,6 +1,6 @@
-#include "OdysseyDNAIcons.h"
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 #include "SOdysseyFacePoseBrowser.h"
+#include "OdysseyDNAIcons.h"
 #include "Widgets/Views/STableRow.h"
 #include "Widgets/Text/STextBlock.h"
 #include "Widgets/Input/SSearchBox.h"
