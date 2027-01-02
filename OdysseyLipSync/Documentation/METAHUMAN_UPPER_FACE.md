@@ -44,55 +44,17 @@ character-specific motion. No new Unreal API calls are claimed or introduced.
 
 ## Authoring
 
-Open Animation > MetaHuman eyes and eyebrows (Ctrl+Shift+E), or Eyes / eyebrows
-in the recording-performance window. The independent C++/CLI form provides 17
-editable stylized emotive presets, intensity, independent L/R values, time range,
-transition, a bilateral blink action, audition, undo/redo, waveform and playback.
-The values table is the editable pose; the face can instead be playing authored
-curves after Clear audition or Apply to range. Presets are artistic choices,
-not emotions inferred from text/audio.
+Open **View > Facial Expression Control** (F4). Expand **Brows & Forehead**
+or **Eyes & Eyelids**. Use the paired controls for symmetric edits, or
+unlink them for independent adjustments. Review and edit authored keys
+in the Animation Editor. Use the normal project save and animation export
+commands.
 
-Apply to range writes SmoothStep envelopes in double seconds. It preserves
-speech curves, locked channels and animation outside the selected range; it
-splits existing boundary segments with Hermite interpolation. Authored channels
-are marked Manual so lip-sync regeneration retains them. Legacy generic brow/eye
-channels are supported and retained outside newly authored intervals. Closing an
-editor clears transient audition values; authored changes remain in its owning
-project session and the existing save/close workflow.
+The SDK retains its upper-face mapping, preset and range operations. The
+separate eyes and eyebrows form, its file-based command interface and its
+special-purpose export buttons were retired in LipSync 1.10.3.
+Existing projects and animation channels remain supported.
 
-Save + export writes the project, combined recording.olip,
-metahuman-upper-face.orig and metahuman-upper-face.ofac. The latter is an
-engine-independent upper-face animation resource whose channels carry exact
-MetaHuman FDS names. It is not an Unreal .uasset or a baked joint animation.
-
-## Command interface
-
-```powershell
-& ./Build/x86/OdysseyLipSync.exe --preview-expressions 'P:/path/recording.odlg'
-```
-
-This opens an existing performance, decodes its relative audio association and
-shows the expression editor. In its project folder, atomically rename a text
-file to expression.command. Supported commands: preset <FacialEmotion>,
-intensity <0..1>, range <start> <end>, apply, clear, blink, undo, redo, save,
-seek <seconds>, play, pause, playpause, loop on, loop off and capture. Numeric
-arguments use invariant decimal notation. expression-status.txt reports state.
-The command file is consumed before execution; wait for status or the requested
-output artifact before assuming an operation has finished. capture renders the
-actual form to upper-face-preview.png. Commands use the same handlers as buttons.
-
-## Local recording validation
-
-A separate copy of the user's Scene 3 performance is under
-Build/Diagnostics/Presentations/Scene3-Expressions-20261213-132511. Four explicitly authored
-illustrative presets span 0-7 (Confused), 8-15 (Angry), 16-23 (Surprised), and
-24-31 seconds (Sad), at intensity 0.8, with blinks at 3, 11 and 19 seconds.
-These choices demonstrate the controls, not the manuscript's intended acting.
-The first 32 seconds loop for on-screen review. Original manuscript/audio and
-original six speech curves remain unchanged. The generated copy has 32 curves:
-six original speech curves plus 26 upper-face curves. Disable Loop selected range
-to play the full recording.
-
-If a range boundary lands inside a clamped cubic overshoot, authoring rejects it
-without committing changes. Move that boundary to an existing key; this avoids
-silently changing the original interpolation outside the selected range.
+The command-line option --preview-expressions opens the performance with
+the main expression panel visible. The --open-editors option also opens
+Recording performance.

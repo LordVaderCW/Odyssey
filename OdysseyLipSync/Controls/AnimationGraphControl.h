@@ -1,11 +1,31 @@
 ﻿#pragma once
+#include "TimelineRuler.h"
 #include "../UI/OdysseyChromeArtwork.h"
+#include "../UI/OdysseyUI.h"
 #include "../Application/DocumentSession.h"
 using namespace System::Windows::Forms;
 using namespace System::Drawing;
 using namespace System::Collections::Generic;
 using namespace Odyssey::Classes::Systems::Dialogue::Animation;
 namespace OdysseyLipSync { namespace Controls {
+    // The dope sheet and curve editor share horizontal navigation only. All
+    // coordinates are in seconds so differently sized panes stay aligned.
+    ref class GraphTimeView sealed {
+    public:
+        GraphTimeView(){Zoom=1;Follow=true;}
+        double Offset,Zoom;
+        bool Follow,Navigating;
+        event System::Action<double>^ Changed;
+        void Set(double offset,double zoom,double duration){
+            zoom=System::Math::Max(1.,zoom);
+            offset=System::Math::Max(0.,System::Math::Min(duration-duration/zoom,offset));
+            if(Offset==offset&&Zoom==zoom)return;
+            double shift=Navigating&&Zoom==zoom?Offset-offset:0.;
+            Offset=offset;Zoom=zoom;Changed(shift);
+        }
+        void ToggleFollow(){Follow=!Follow;Changed(0.);}
+    };
+
     /// <summary>Curve editing with one undo transaction per gesture and a cached static plot.</summary>
     public ref class AnimationGraphControl sealed : public Control
     {
@@ -14,7 +34,11 @@ namespace OdysseyLipSync { namespace Controls {
         ~AnimationGraphControl();
         void SetView(bool dope,bool overlay,String^ filter);
         void UseWorkspaceTabs();
+    internal:
+        void ShareTimeWith(AnimationGraphControl^ other);
     protected:
+        virtual void OnSizeChanged(EventArgs^ e) override;
+        virtual void OnVisibleChanged(EventArgs^ e) override;
         virtual void OnDpiChangedAfterParent(EventArgs^ e) override;
         virtual void OnLayout(LayoutEventArgs^ e) override;
         virtual void OnPaint(PaintEventArgs^ e) override;
@@ -30,19 +54,36 @@ namespace OdysseyLipSync { namespace Controls {
         Application::DocumentSession^ session_;
         int curve_,key_,handle_;
         float paintedPlayhead_;
-        bool compact_,master_;
-        ToolStrip^ mainBar_;ToolStrip^ valuesBar_;Label^ trackHeading_;
+        bool compact_,master_,fds_;
+        double viewDuration_;
+        void PreviewDurationChanged(Object^,EventArgs^);
+        ToolStrip^ mainBar_;ToolStrip^ valuesBar_;Label^ findLabel_;
+        UI::OdysseyPanelTitle^ trackHeading_;
+        UI::OdysseyPanelTitle^ curveHeading_;
+        UI::OdysseyToolTip^ tips_;
+        UI::OdysseyButton^ play_;
+        UI::OdysseyButton^ loop_;
+        ToolStripButton^ properties_;
+        void Transport(Object^ sender,EventArgs^ e);
+        void UpdateTransport();
+        void UpdateHeadings();
         bool arrangingChrome_;
-        int PlotTop(){return valuesBar_==nullptr?70:Math::Max(70,static_cast<int>(Math::Ceiling(valuesBar_->Bottom*96.0/DeviceDpi))+22);}
+        int trackWidth_,desiredWidth_;
+        int PlotLeft(){return trackWidth_+13;}
+        int RulerTop(){return valuesBar_==nullptr?70:Math::Max(70,static_cast<int>(Math::Ceiling(valuesBar_->Bottom*96.0/DeviceDpi))+32);}
+        int PlotTop(){return RulerTop()+(int)Math::Ceiling(TimelineRuler::HeightFor(this)*96./DeviceDpi);}
+        bool OnRuler(int x,int y);
+        void DrawScale(Graphics^ g);
+        void DrawHead(Graphics^ g);
+        void MeasureTracks();
+        UI::OdysseyToolbarComboBox^ category_;
         ListBox^ channels_;
         TreeView^ trackTree_;
         Control^ channelHost_;
         Control^ trackTreeHost_;
-        Control^ trackSpacer_;
         void TrackLayout(Object^ sender,LayoutEventArgs^ e);
         void ControlMetricsChanged(Object^ sender,EventArgs^ e);
         int TrackHeight();
-        ToolStripButton^ timeSnap_;
         void TrackSelected(Object^ sender,TreeViewEventArgs^ e);
         void TrackChecked(Object^ sender,TreeViewEventArgs^ e);
         void TrackAction(Object^ sender,EventArgs^ e);
@@ -59,7 +100,7 @@ namespace OdysseyLipSync { namespace Controls {
         System::Windows::Forms::Timer^ sampleTimer_;
         Dictionary<int,array<PointF>^>^ samples_;
         int sampleVersion_,displayVersion_,plottedTop_;
-        bool closing_;
+        bool closing_,committing_;
         void FilterTracks(Object^ sender,EventArgs^ e);
         void DrawTrack(Object^ sender,DrawItemEventArgs^ e);
         void TracksScrolled(Object^ sender,EventArgs^ e);
@@ -77,9 +118,9 @@ namespace OdysseyLipSync { namespace Controls {
         int DopeTrackAt(int y);
         PointF TrackKeyPoint(int track,FacialKey^ key);
 
-        ToolStripButton^ follow_;
-        ToolStripButton^ boxTool_;
-        ToolStripButton^ snap_;
+        UI::OdysseyButton^ follow_;
+        UI::OdysseyButton^ boxTool_;
+        UI::OdysseyToolbarComboBox^ snap_;
         OdysseyLipSync::UI::OdysseyToolbarComboBox^ mode_;
         System::Windows::Forms::ContextMenuStrip^ menu_;
         HashSet<int>^ selected_;
@@ -91,7 +132,13 @@ namespace OdysseyLipSync { namespace Controls {
         String^ animationId_;
         String^ trackSignature_;
         Application::CurveEditState^ before_;
-        double zoom_,offset_,vertical_,dragTime_,dragValue_;
+        GraphTimeView^ time_;
+        AnimationGraphControl^ peer_;
+        void AlignTracks();
+        void TimeChanged(double shift);
+        void ShiftPlot(double shift,double rise);
+        void NavigateWheel(MouseEventArgs^ e,Keys modifiers);
+        double vertical_,dragTime_,dragValue_;
         Point boxStart_;
         Rectangle box_;
         Bitmap^ plot_;
@@ -103,7 +150,6 @@ namespace OdysseyLipSync { namespace Controls {
         void SelectChannel(Object^ sender,EventArgs^ e);
         void FitTimeline(Object^ sender,EventArgs^ e);
         void FitActiveRange(Object^,EventArgs^);
-        void KeyStep(Object^,EventArgs^);
         void ChangeMode(Object^ sender,EventArgs^ e);
         void ApplyMode(FacialInterpolation mode);
         void CycleSelection();
@@ -111,7 +157,9 @@ namespace OdysseyLipSync { namespace Controls {
         void SelectAll(Object^ sender,EventArgs^ e);
         void EditKey(Object^ sender,EventArgs^ e);
         void UpdateMode();
+        void CurvesEdited(Object^ sender,EventArgs^ e);
         void RefreshData(Object^ sender,EventArgs^ e);
+        void FollowPosition();
         void RefreshPosition(Object^ sender,EventArgs^ e);
         FacialCurve^ displayedCurve_;
         FacialCurve^ CurrentCurve();

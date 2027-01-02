@@ -27,7 +27,11 @@ namespace OdysseyLipSync { namespace Controls {
         bool CanCommand(String^ command);
         void SetWorkspace(String^ name);
         void RefreshTransport(bool busy,String^ operation);
-        void UpdateFeedback(Unreal::FaceFeedback^ frame){feedback_->UpdateFeedback(frame,!session_->VisualUpdatesSuspended);face_->SetFeedback(frame);}
+        void UpdateFeedback(Unreal::FaceFeedback^ frame){
+            // Return affects the incoming face only. Keep outgoing preview and subtitle sync independent.
+            if(!feedback_->ReturnEnabled)frame=nullptr;
+            feedback_->UpdateFeedback(frame,!session_->VisualUpdatesSuspended);face_->SetFeedback(frame);
+        }
         void TogglePanel(String^ id);
         bool PanelVisible(String^ id){return id=="animation"?animationWindow_!=nullptr&&animationWindow_->Visible:id=="character"?characterPanel_->Visible:dock_->IsPanelVisible(id);}
         property String^ WorkspaceLayout {String^ get(){return dock_->Preset;}}
@@ -35,12 +39,16 @@ namespace OdysseyLipSync { namespace Controls {
         void SaveLayout();
         void RestoreLayout();
         void ShowAnimation();
+        void FocusProjectExplorer(){assets_->Focus();}
         void ShowSpeech();
         void ShowScreenplay();
+        String^ ReadScreenplay();
+        void ApplyScreenplay(String^ text,String^ expected,Action<Exception^>^ completed);
         void ShowDocument(String^ title,Control^ content);
         void ShowCharacter(){character_->Focus();}
         void ShowOutput();
         void ToggleOutput();
+        property bool OutputVisible {bool get(){return !dialogueSplit_->Panel2Collapsed;}}
         void ShowProperties(){dock_->ShowPanel("inspector");BuildInspector();}
         event Action<String^>^ EditorCommand;
 
@@ -76,11 +84,9 @@ namespace OdysseyLipSync { namespace Controls {
         UI::OdysseyDockManager^ dock_;
         KeyframeBar^ keyframeBar_;SpeechEditorWindow^ speechWindow_;
         void OpenAnimationClick(Object^,EventArgs^);void KeyAllClick(Object^,EventArgs^);void PlayContext(Object^,MouseEventArgs^);
-        Form^ animationWindow_;Panel^ leftColumn_;UI::OdysseyDockPanel^ projectPanel_;
+        Form^ animationWindow_;Panel^ leftColumn_;
         UI::OdysseyDockPanel^ facialPanel_;
         void UpdateFacialPanel(Object^,EventArgs^);
-        void UpdateLeftPanels(Object^,EventArgs^);
-        void ProjectRootChanged(Object^,TreeViewEventArgs^);
         List<UI::OdysseyDockPanel^>^ projectLoadingPanels_;
         UI::OdysseyTreeView^ assets_;
         Dictionary<String^,int>^ assetKinds_;
@@ -126,7 +132,6 @@ namespace OdysseyLipSync { namespace Controls {
         void AssetMenuOpening(Object^ sender,CancelEventArgs^ e);
         void DropAsset(Object^ sender,DragEventArgs^ e);
         void DragAsset(Object^ sender,DragEventArgs^ e);
-        void AnimationMode(Object^ sender,EventArgs^ e);
         void OutputChanged(Object^ sender,EventArgs^ e);
         void BuildInspector();
         void SessionChanged(Object^ sender,EventArgs^ e);
@@ -166,6 +171,7 @@ namespace OdysseyLipSync { namespace Controls {
         Button^ saveCues_;
         bool dialogueDirty_;
         String^ scriptSnapshot_;
+        Action<Exception^>^ writerCompleted_;
         String^ reportSnapshot_;
         String^ editingClipId_;
         Odyssey::Classes::Systems::Dialogue::Alignment::DialogueAudioMatchReport^ editReport_;

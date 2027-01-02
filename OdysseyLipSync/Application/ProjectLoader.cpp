@@ -64,7 +64,7 @@ namespace OdysseyLipSync { namespace Application {
                     result->Document->Matches=report;
                 }catch(Exception^ error){result->Warning="Matching report skipped: "+error->Message;}
             }
-            else result->Warning="Associated recording is missing: "+audio+". Use Audio > Associate audio to locate it.";
+            else result->Warning="Associated recording is missing: "+audio+". Use Audio > Dialogue audio > Associate audio with selected line to locate it.";
         }
         token.ThrowIfCancellationRequested();
         if(result->Workflow==nullptr){

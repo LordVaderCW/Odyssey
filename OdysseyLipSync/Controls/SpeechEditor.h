@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include "DockingEditorWindow.h"
 #include "FacialSetupControl.h"
 #include "TimelineControl.h"
 namespace OdysseyLipSync { namespace Controls {
@@ -10,11 +11,11 @@ namespace OdysseyLipSync { namespace Controls {
         virtual void OnPaint(PaintEventArgs^ e) override;
     private:String^ channel_;Application::DocumentSession^ session_;Bitmap^ plot_;bool dirty_;int theme_;void DrawPlot(Graphics^ g);void RefreshPlot(Object^,EventArgs^);void RefreshPosition(Object^,EventArgs^);
     };
-    public ref class SpeechEditorWindow sealed : Form {
+    public ref class SpeechEditorWindow sealed : public DockingEditorWindow {
     public:SpeechEditorWindow(Application::DocumentSession^ session,FacialSetupControl^ setup);~SpeechEditorWindow();
         property bool LivePreview {bool get(){return live_->Checked;}void set(bool value){live_->Checked=value;}}
         void RequestPreview();
-    protected:virtual void OnFormClosing(FormClosingEventArgs^ e) override;virtual void OnVisibleChanged(EventArgs^ e) override;
+    protected:virtual void OnVisibleChanged(EventArgs^ e) override;
     private:
         Odyssey::Classes::Systems::Dialogue::Phonetics::PhonemeResource^ previewPhones_;
         Application::DocumentSession^ session_;FacialSetupControl^ setup_;Control^ speechControls_;

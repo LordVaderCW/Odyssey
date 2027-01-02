@@ -605,7 +605,7 @@ void OdysseyScrollHost::SyncFromContent()
     arranging_=true;
     try
     {
-        int thickness=showVerticalBar_?OdysseyThemeManager::Scale(this,OdysseyControlSettings::Current->ScrollBarWidth):0;
+        int thickness=showVerticalBar_?OdysseyThemeManager::Scale(this,PreviewBarWidth>0?PreviewBarWidth:OdysseyControlSettings::Current->ScrollBarWidth):0;
         auto grid=dynamic_cast<DataGridView^>(content_);
         bool nativeV=false,nativeH=false;
         int nativeWidth=SystemInformation::VerticalScrollBarWidth,nativeHeight=SystemInformation::HorizontalScrollBarHeight;

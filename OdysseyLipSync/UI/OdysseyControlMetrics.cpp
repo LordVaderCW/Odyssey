@@ -2,11 +2,15 @@
 namespace OdysseyLipSync { namespace UI {
 void OdysseyControlSettings::ApplyControlMetrics(Control^ control)
 {
+    ApplyControlMetrics(control,current_);
+}
+void OdysseyControlSettings::ApplyControlMetrics(Control^ control,OdysseyControlPreferences^ p)
+{
     if(control==nullptr||control->IsDisposed)return;
     // NumericUpDown owns its native edit and spin-button layout. This guard
     // also applies when theme traversal visits those children independently.
     if(dynamic_cast<NumericUpDown^>(control->Parent)!=nullptr)return;
-    auto p=current_;auto tag=dynamic_cast<String^>(control->Tag);
+    auto tag=dynamic_cast<String^>(control->Tag);
     auto tabs=dynamic_cast<OdysseyTabControl^>(control);
     if(tabs!=nullptr)
     {

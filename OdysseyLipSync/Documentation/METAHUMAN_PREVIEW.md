@@ -52,8 +52,8 @@ unmodified. At startup, each icon is isolated into a transient texture with a
 gamma-correct, alpha-weighted mip chain and trilinear filtering. This smooths
 downscaling at small sizes and different DPI scales without sampling adjacent icons.
 
-The main window's **OdysseyDNA** button, **Unreal Engine > OdysseyDNA**
-(Ctrl+Shift+M), and **Window > OdysseyDNA** open the same reusable launcher.
+Use the **OdysseyDNA** ribbon button or **Tools > Unreal Engine > OdysseyDNA**
+(Ctrl+Shift+M) to open or reconnect to the preview.
 Select **Open OdysseyDNA** to open
 an external Unreal window containing a shaded head and its deformed wireframe.
 The recording and eyes/eyebrows windows remain available from the main window.

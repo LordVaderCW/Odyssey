@@ -1,7 +1,6 @@
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 #include "RecordingPreviewForm.h"
 #include "../UI/OdysseyUI.h"
-#include "UpperFaceEditorForm.h"
 using namespace System::IO;
 using namespace System::Drawing;
 using namespace Odyssey::Classes::Systems::Dialogue::Script;
@@ -63,7 +62,6 @@ namespace OdysseyLipSync { namespace Forms {
         auto restart=gcnew OdysseyLipSync::UI::OdysseyButton(); restart->Text="Restart"; restart->Click+=gcnew EventHandler(this,&RecordingPreviewForm::Restart); buttons->Controls->Add(restart);
         auto seek=gcnew OdysseyLipSync::UI::OdysseyButton(); seek->Text="Audition selected line"; seek->AutoSize=true; seek->Click+=gcnew EventHandler(this,&RecordingPreviewForm::Seek); buttons->Controls->Add(seek);
         auto save=gcnew OdysseyLipSync::UI::OdysseyButton(); save->Text="Save corrections"; save->AutoSize=true; save->Click+=gcnew EventHandler(this,&RecordingPreviewForm::SaveCorrections); buttons->Controls->Add(save);
-        auto upper=gcnew OdysseyLipSync::UI::OdysseyButton(); upper->Text="Eyes / eyebrows"; upper->AutoSize=true; upper->Click+=gcnew EventHandler(this,&RecordingPreviewForm::EditUpperFace); buttons->Controls->Add(upper);
         loop_=gcnew OdysseyLipSync::UI::OdysseyCheckBox(); loop_->Text="Loop recording"; loop_->Checked=ownsSession_; loop_->Visible=ownsSession_; loop_->AutoSize=true; buttons->Controls->Add(loop_);
         state_=gcnew Label(); state_->AutoSize=true; state_->Text="Generating estimated phonemes and six facial curves…"; buttons->Controls->Add(state_);
         Controls->Add(body); Controls->Add(caption_); Controls->Add(buttons); Controls->Add(summary);
@@ -129,14 +127,6 @@ namespace OdysseyLipSync { namespace Forms {
     void RecordingPreviewForm::Seek(Object^,EventArgs^)
     { if(ready_ && grid_->CurrentRow!=nullptr) { session_->Seek(safe_cast<DialogueAudioMatch^>(grid_->CurrentRow->DataBoundItem)->Start); if(!session_->IsPlaying) session_->PlayPause(); } }
     void RecordingPreviewForm::SeekRow(Object^ sender,DataGridViewCellEventArgs^ e) { if(e->RowIndex>=0) Seek(sender,EventArgs::Empty); }
-    void RecordingPreviewForm::EditUpperFace(Object^,EventArgs^)
-    {
-        if(!ready_) return;
-        if(!ownsSession_) { UpperFaceRequested(this,EventArgs::Empty); return; }
-        if(upperFaceWindow_==nullptr || upperFaceWindow_->IsDisposed) { upperFaceWindow_=gcnew UpperFaceEditorForm(session_); upperFaceWindow_->Show(this); }
-        if(upperFaceWindow_->WindowState==FormWindowState::Minimized) upperFaceWindow_->WindowState=FormWindowState::Normal;
-        upperFaceWindow_->Activate();
-    }
     void RecordingPreviewForm::SaveCorrections(Object^,EventArgs^)
     {
         if(!ready_) return;

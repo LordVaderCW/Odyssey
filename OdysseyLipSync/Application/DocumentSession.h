@@ -78,6 +78,8 @@ namespace OdysseyLipSync { namespace Application {
     /// <summary>Owns one project, editor history and synchronized transport; contains no Windows Forms code.</summary>
     public ref class DocumentSession sealed
     {
+    internal:
+        Odyssey::Classes::Systems::Dialogue::Animation::FacialAnimation^ CaptureSourceAnimation();
     public:
         DocumentSession();
         PreviewSample^ CapturePreview();

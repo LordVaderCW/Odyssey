@@ -35,7 +35,7 @@ completed sidecars on disk; they do not replace the live document on cancellatio
 Background workers never manipulate Windows Forms controls. The established
 `OdysseyUiDispatcher` marshals completion to the UI synchronization context.
 `DocumentSession::Open` remains a synchronous UI-independent convenience API for
-explicit callers; interactive File/Open, Previous Projects and guided Open use
+explicit callers; interactive File/Open, Recent projects and guided Open use
 the asynchronous host loader.
 
 ## RAM and cleanup

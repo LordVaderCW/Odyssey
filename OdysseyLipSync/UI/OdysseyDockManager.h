@@ -1,5 +1,6 @@
 #pragma once
 #include "OdysseyUI.h"
+#include "DockOverlay.h"
 namespace OdysseyLipSync
 {
 namespace UI
@@ -77,6 +78,14 @@ ref class DockPlacement sealed
     property int Width;
     property int Height;
 };
+public ref class WorkspaceSplit sealed {
+public:
+    property String^ Host;
+    property String^ Name;
+    property bool Stacked;
+    property bool Before;
+    property double Ratio;
+};
 public
 ref class DockLayout sealed
 {
@@ -88,6 +97,7 @@ ref class DockLayout sealed
     property double DocumentRatio;
     property String ^ Preset;
     property List<DockPlacement ^> ^ Panels;
+    property List<WorkspaceSplit^>^ Splits;
     property Dictionary<String ^, String ^> ^ ActiveTabs;
     property double LeftRatio;
     property double RightRatio;
@@ -109,6 +119,7 @@ ref class OdysseyDockManager : UserControl
     void SetFixedRightContent(Control^ content,int logicalWidth);
     OdysseyDockPanel^ AddFixedPanel(String^ id,String^ title,Control^ content);
     property bool StandaloneAnimation;
+    void EnableWorkspaceDocking();
     void Move(String ^ id, String ^ region);
     void ShowPanel(String ^ id);
     void HidePanel(String ^ id);
@@ -154,6 +165,21 @@ ref class OdysseyDockManager : UserControl
     Dictionary<Form^,OdysseyTabControl^>^ floatingGroups_;
     Dictionary<Form^,String^>^ floatingIds_;
     Dictionary<Control^,String^>^ dropTargets_;
+    bool flexible_;
+    EditorDockOverlay^ guides_;
+    WorkspaceSplit^ proposed_;
+    List<SplitContainer^>^ branches_;
+    String^ tabDrag_;
+    Point tabStart_;
+    void BindStrip(OdysseyTabControl^ group);
+    void TabDown(Object^,MouseEventArgs^);
+    void TabMove(Object^,MouseEventArgs^);
+    void TabUp(Object^,MouseEventArgs^);
+    String^ AddSplit(WorkspaceSplit^ data);
+    void PruneSplits(bool all);
+    bool Occupied(Control^ branch);
+    bool RegionOccupied(String^ name);
+    void WorkspaceTarget(Point point);
     OdysseyDockPanel^ dragging_;
     Form^ dragOriginWindow_;
     String^ dragOriginRegion_;

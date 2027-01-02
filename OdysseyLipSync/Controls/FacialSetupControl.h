@@ -126,6 +126,10 @@ namespace OdysseyLipSync { namespace Controls {
         void EditKey(Object^,System::ComponentModel::DoWorkEventArgs^);void KeyEdited(Object^,System::ComponentModel::RunWorkerCompletedEventArgs^);void RemoveLayer(Object^,EventArgs^);void PublishPreview();void EnsureAuthoring();
         System::Collections::Generic::List<FacialLayerRow^>^ rows_;
         FacialAuthoringLibrary^ library_;bool libraryWritable_;double lastLayerPosition_;String^ libraryError_;
+        FacialSymmetryButton^ globalSymmetry_;
+        void ToggleGlobalSymmetry(Object^,EventArgs^){globalSymmetry_->Checked=!globalSymmetry_->Checked;}
+        void GlobalSymmetryChanged(Object^,EventArgs^);
+        void UpdateGlobalSymmetry(Object^,EventArgs^);
         ComboBox^ snap_;void SnapChanged(Object^,EventArgs^);void ResetLayer(Object^,EventArgs^);void ResetInfluence(Object^,EventArgs^);
         void RefreshPoseStates();void PoseSelected(Object^,EventArgs^);void PoseNameChanged(Object^,EventArgs^);
         void MigrateLowerFacePoses();void MigratePoseGroup(String^ group);void SaveLibrary();void AddPresetToolbar(Panel^ body,String^ group);void PoseAction(Object^,EventArgs^);void KeyPose(String^ group,bool automatic);

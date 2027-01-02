@@ -1,4 +1,6 @@
 #include "OdysseyUI.h"
+#include "SettingsControlPreview.h"
+#include "OdysseyWindow.h"
 #include "OdysseyScrollbars.h"
 #include "OdysseyFields.h"
 #include "OdysseyStandard.h"
@@ -207,7 +209,8 @@ void OdysseyThemeManager::SetAutoKeyCaption(Form^ form,bool active)
 }
 void OdysseyThemeManager::Apply(Control ^ c)
 {
-    c->Font = dynamic_cast<String^>(c->Tag)=="output-log" ? gcnew Drawing::Font("Consolas",9) : Font;
+    if(dynamic_cast<String^>(c->Tag)!="writer-source")
+        c->Font = dynamic_cast<String^>(c->Tag)=="output-log" ? gcnew Drawing::Font("Consolas",9) : Font;
     if(dynamic_cast<String^>(c->Tag)=="small-label"||dynamic_cast<OdysseySidebarTreeView^>(c)!=nullptr)
     {
         if(toolbarFont_==nullptr)toolbarFont_=gcnew Drawing::Font("Segoe UI",9);
@@ -287,6 +290,7 @@ void OdysseyThemeManager::Apply(Control ^ c)
     for each (Control ^ child in c->Controls)
         Apply(child);
     auto inspector=dynamic_cast<OdysseyPropertyInspector^>(c);if(inspector!=nullptr)inspector->ReflowMetrics();
+    auto preview=dynamic_cast<SettingsControlPreview^>(c);if(preview!=nullptr)preview->RefreshSample();
     OdysseyFieldArtwork::ApplyColors(c);
     OdysseyStandardArtwork::ApplyColors(c);
     OdysseyLayoutArtwork::ApplyColors(c);
@@ -309,9 +313,14 @@ Drawing::Pen ^ OdysseyDrawing::Pen(Color color)
 }
 static bool PanelHeader(ToolStrip^ strip)
 {auto tag=dynamic_cast<String^>(strip->Tag);return tag=="panel-header"||tag=="active-panel-header";}
+static OdysseyControlPreferences^ HeaderPreferences(ToolStrip^ owner)
+{
+    auto bar=dynamic_cast<OdysseyToolBar^>(owner);
+    return bar!=nullptr&&bar->PreviewPreferences!=nullptr?bar->PreviewPreferences:OdysseyControlSettings::Current;
+}
 static Rectangle HeaderIconBounds(ToolStripItem^ item)
 {
-    auto p=OdysseyControlSettings::Current;int w=OdysseyThemeManager::Scale(item->Owner,p->IconWidth),h=OdysseyThemeManager::Scale(item->Owner,p->IconHeight);
+    auto p=HeaderPreferences(item->Owner);int w=OdysseyThemeManager::Scale(item->Owner,p->IconWidth),h=OdysseyThemeManager::Scale(item->Owner,p->IconHeight);
     w=Math::Min(w,item->Width);h=Math::Min(h,item->Height);
     if(dynamic_cast<ToolStripLabel^>(item)==nullptr)return Rectangle((item->Width-w)/2,(item->Height-h)/2,w,h);
     if(p->IconAlignment=="Center"&&p->TitleAlignment=="Center")
@@ -356,9 +365,13 @@ static void DrawPanelTitle(Graphics^ g,Rectangle area,String^ text,Drawing::Font
 }
 void OdysseyFlatRenderer::OnRenderToolStripBackground(ToolStripRenderEventArgs ^ e)
 {
+    if(dynamic_cast<String^>(e->ToolStrip->Tag)=="animation-tools"){
+        e->Graphics->FillRectangle(OdysseyDrawing::Brush(OdysseyThemeManager::Palette->Panel),e->AffectedBounds);
+        return;
+    }
     if(PanelHeader(e->ToolStrip))
     {
-        DrawPanelSurface(e->Graphics,e->ToolStrip,(float)OdysseyThemeManager::Scale(e->ToolStrip,OdysseyControlSettings::Current->HeaderMargin),false,false);
+        DrawPanelSurface(e->Graphics,e->ToolStrip,(float)OdysseyThemeManager::Scale(e->ToolStrip,HeaderPreferences(e->ToolStrip)->HeaderMargin),false,false);
         return;
     }
     String^ kind=dynamic_cast<ToolStripDropDown^>(e->ToolStrip)!=nullptr?"ContextMenu":dynamic_cast<MenuStrip^>(e->ToolStrip)!=nullptr?"MenuBar":dynamic_cast<StatusStrip^>(e->ToolStrip)!=nullptr?"StatusBar":"Toolbar";
@@ -369,7 +382,7 @@ void OdysseyFlatRenderer::OnRenderToolStripBackground(ToolStripRenderEventArgs ^
 }
 void OdysseyFlatRenderer::OnRenderToolStripBorder(ToolStripRenderEventArgs ^ e)
 {
-    if(PanelHeader(e->ToolStrip))return;
+    if(PanelHeader(e->ToolStrip)||dynamic_cast<String^>(e->ToolStrip->Tag)=="animation-tools")return;
     // Native menu rows can extend into the frame; restore only the outer edge
     // after item painting, without covering text, checks or embedded controls.
     auto saved=e->Graphics->Save();
@@ -409,6 +422,13 @@ void OdysseyFlatRenderer::OnRenderButtonBackground(ToolStripItemRenderEventArgs 
     auto p=OdysseyThemeManager::Palette;
     bool active=ActiveItem(e->Item);
     auto ribbon=dynamic_cast<OdysseyToolBar^>(e->ToolStrip);
+    if(dynamic_cast<String^>(e->ToolStrip->Tag)=="animation-tools"&&!active){
+        auto bounds=Rectangle(Point::Empty,e->Item->Size);bounds.Inflate(-1,-1);
+        Color fill=e->Item->Pressed?p->Pressed:e->Item->Selected?p->Hover:p->Secondary;
+        e->Graphics->FillRectangle(OdysseyDrawing::Brush(fill),bounds);
+        e->Graphics->DrawRectangle(OdysseyDrawing::Pen(e->Item->Selected?p->Focus:p->Grid),bounds);
+        return;
+    }
     if(dynamic_cast<String^>(e->ToolStrip->Tag)=="preview-toolbar")
     {
         auto bounds=Rectangle(Point::Empty,e->Item->Size);bounds.Inflate(-1,-1);
@@ -505,7 +525,7 @@ void OdysseyFlatRenderer::OnRenderItemText(ToolStripItemTextRenderEventArgs^ e)
     e->TextColor=ItemForeground(e->Item);
     if(PanelHeader(e->ToolStrip)&&dynamic_cast<ToolStripLabel^>(e->Item)!=nullptr)
     {
-        auto p=OdysseyControlSettings::Current;auto area=Rectangle(0,0,e->Item->Width,e->Item->Height);
+        auto p=HeaderPreferences(e->ToolStrip);auto area=Rectangle(0,0,e->Item->Width,e->Item->Height);
         if(p->ShowPanelIcons)
         {
             auto icon=HeaderIconBounds(e->Item);int gap=6;
@@ -618,6 +638,18 @@ void OdysseySectionHeader::OnPaint(PaintEventArgs^ e)
     }finally{delete pen;g->Restore(saved);}
     if(Focused&&ShowFocusCues&&area.Width>0)
         ControlPaint::DrawFocusRectangle(g,Rectangle::Inflate(area,0,-2),color,palette->Navy);
+}
+OdysseyButton^ OdysseyButton::AddMediaTool(ToolStrip^ bar,OdysseyToolTip^ tips,String^ icon,String^ hint,EventHandler^ action){
+    auto button=gcnew OdysseyButton();
+    button->CompactSquare=true;button->MediaPlaybackButton=true;
+    button->PreserveImageColors=icon!="follow"&&icon!="previousKey"&&icon!="nextKey"&&!icon->StartsWith("editor-");
+    button->Image=OdysseyIconRegistry::GetMedia(icon,20);button->Tag=icon;
+    button->AccessibleName=hint;tips->SetToolTip(button,hint);
+    int size=OdysseyThemeManager::Scale(bar,24);
+    button->Size=Drawing::Size(size,size);button->Click+=action;
+    auto host=gcnew ToolStripControlHost(button);host->AutoSize=false;
+    host->Size=button->Size;host->Margin=System::Windows::Forms::Padding(0,0,OdysseyThemeManager::Scale(bar,4),0);
+    bar->Items->Add(host);return button;
 }
 OdysseyButton::OdysseyButton()
 {
@@ -864,6 +896,17 @@ ToolStripItem^ OdysseyToolBar::CreateDefaultItem(String^ text,Image^ image,Event
 {return gcnew OdysseyToolbarButton(text,image,click);}
 ToolStripItem^ OdysseyMenuBar::CreateDefaultItem(String^ text,Image^ image,EventHandler^ click)
 {return gcnew OdysseyMenuItem(text,image,click);}
+void OdysseyToolBar::SizePanelHeader(OdysseyControlPreferences^ preferences)
+{
+    int iconWidth=preferences->IconWidth,iconHeight=preferences->IconHeight;
+    int actionHeight=iconHeight+2*preferences->HeaderButtonPadding;
+    int contentHeight=Math::Max(preferences->TitleHeight,Math::Max(preferences->ShowPanelIcons?iconHeight:0,
+        preferences->ShowPanelMenus||preferences->ShowPanelCloseButtons||preferences->ShowPanelMaximizeButtons?actionHeight:0));
+    Height=OdysseyThemeManager::Scale(this,contentHeight+2*preferences->HeaderPadding+2*preferences->HeaderMargin);
+    int inset=OdysseyThemeManager::Scale(this,preferences->HeaderPadding+preferences->HeaderMargin);
+    Padding=System::Windows::Forms::Padding(inset+OdysseyThemeManager::Scale(this,7),inset,inset+OdysseyThemeManager::Scale(this,3),inset);
+    ImageScalingSize=Drawing::Size(OdysseyThemeManager::Scale(this,iconWidth),OdysseyThemeManager::Scale(this,iconHeight));
+}
 OdysseyToolBar::OdysseyToolBar()
 {
     DoubleBuffered=true;OdysseyChromeArtwork::Attach(this);
@@ -888,7 +931,7 @@ OdysseyTabControl::OdysseyTabControl()
 {
     DrawMode = TabDrawMode::OwnerDrawFixed;
     ItemSize = Drawing::Size(100, HeaderHeight());
-    Padding = Point(OdysseyControlSettings::Current->TabPaddingX,OdysseyControlSettings::Current->TabPaddingY);
+    Padding = Point(TabPreferences()->TabPaddingX,TabPreferences()->TabPaddingY);
     Dock = DockStyle::Fill;
     Font = OdysseyThemeManager::Font;
     SetStyle(ControlStyles::UserPaint | ControlStyles::AllPaintingInWmPaint | ControlStyles::OptimizedDoubleBuffer |
@@ -905,7 +948,7 @@ Rectangle OdysseyTabControl::DisplayRectangle::get()
 }
 int OdysseyTabControl::HeaderWidth(int index)
 {
-    return Math::Max(OdysseyThemeManager::Scale(this,70),TextRenderer::MeasureText(TabPages[index]->Text,Font).Width+2*OdysseyThemeManager::Scale(this,OdysseyControlSettings::Current->TabPaddingX)+(TabIcon(index)!=nullptr?OdysseyThemeManager::Scale(this,26):0));
+    return Math::Max(OdysseyThemeManager::Scale(this,70),TextRenderer::MeasureText(TabPages[index]->Text,Font).Width+2*OdysseyThemeManager::Scale(this,TabPreferences()->TabPaddingX)+(TabIcon(index)!=nullptr?OdysseyThemeManager::Scale(this,26):0));
 }
 Rectangle OdysseyTabControl::TabBounds(int index)
 {
@@ -1033,12 +1076,12 @@ void OdysseyTabControl::OnPaint(PaintEventArgs ^ e)
         auto icon=TabIcon(i);
         if(icon!=nullptr)
         {
-            int x=r.X+OdysseyThemeManager::Scale(this,OdysseyControlSettings::Current->TabPaddingX),y=r.Y+(r.Height-icon->Height)/2;
+            int x=r.X+OdysseyThemeManager::Scale(this,TabPreferences()->TabPaddingX),y=r.Y+(r.Height-icon->Height)/2;
             auto surface=active?p->Navy:p->Panel;
             if(Enabled)g->DrawImage(icon,x,y,icon->Width,icon->Height);
             else ControlPaint::DrawImageDisabled(g,icon,x,y,surface);
-            int inset=OdysseyThemeManager::Scale(this,OdysseyControlSettings::Current->TabPaddingX+26);
-            textBounds.X+=inset;textBounds.Width-=inset+OdysseyThemeManager::Scale(this,OdysseyControlSettings::Current->TabPaddingX);
+            int inset=OdysseyThemeManager::Scale(this,TabPreferences()->TabPaddingX+26);
+            textBounds.X+=inset;textBounds.Width-=inset+OdysseyThemeManager::Scale(this,TabPreferences()->TabPaddingX);
         }
         TextRenderer::DrawText(g, TabPages[i]->Text, Font, textBounds, OdysseyNavigationArtwork::Foreground(state),
                                TextFormatFlags::HorizontalCenter | TextFormatFlags::VerticalCenter |
@@ -1912,7 +1955,7 @@ void OdysseyPropertyInspector::EditComplex(Object ^ sender, EventArgs ^)
     if (value == nullptr)
         return;
     BeforeEdit(this, EventArgs::Empty);
-    auto dialog = gcnew Form();
+    auto dialog = gcnew OdysseyLipSync::UI::OdysseyWindow();
     dialog->Text = prop->DisplayName;
     dialog->Size = Drawing::Size(560, 480);
     dialog->StartPosition = FormStartPosition::CenterParent;
@@ -2117,7 +2160,8 @@ Image ^ OdysseyIconRegistry::GetSliderComponent(String ^ name)
 Image ^ OdysseyIconRegistry::GetEditorTab(String ^ title, int size)
 {
     String^ file=title->Replace(" ","");
-    if(file=="CurveEditor"||file=="DopeSheet"||file=="FDSControls"||file=="Overlay"||file=="Phonemes"||file=="Timeline"||file=="Visemes")return LoadArtwork("EditorTabs",file,size);
+    if(file=="Unrealreturn")return Get("editor-return",size);
+    if(file=="CurveEditor"||file=="DopeSheet"||file=="FDSControls"||file=="Phonemes"||file=="Timeline"||file=="Visemes")return LoadArtwork("EditorTabs",file,size);
     return nullptr;
 }
 Image ^ OdysseyIconRegistry::Get(String ^ command, int size)
@@ -2289,6 +2333,37 @@ Image ^ OdysseyIconRegistry::Get(String ^ command, int size)
     {
         g->DrawLines(pen,gcnew array<Point>{Point(8,8),Point(8,3),Point(21,3),Point(21,16),Point(16,16)});
         g->DrawRectangle(pen,3,8,13,13);
+    }
+    else if(id=="editor-selection"){
+        g->DrawEllipse(pen,3,3,13,13);g->DrawLine(pen,14,14,21,21);
+        g->FillPolygon(OdysseyDrawing::Brush(ink),gcnew array<Point>{Point(9,5),Point(13,9),Point(9,13),Point(5,9)});
+    }
+    else if(id=="editor-range"){
+        g->DrawLines(pen,gcnew array<Point>{Point(7,4),Point(3,4),Point(3,20),Point(7,20)});
+        g->DrawLines(pen,gcnew array<Point>{Point(17,4),Point(21,4),Point(21,20),Point(17,20)});
+        g->DrawLine(pen,6,12,18,12);g->DrawLine(pen,12,8,12,16);
+    }
+    else if(id=="editor-box"){
+        pen->DashStyle=Drawing2D::DashStyle::Dash;g->DrawRectangle(pen,3,3,17,16);
+        pen->DashStyle=Drawing2D::DashStyle::Solid;
+        g->FillPolygon(OdysseyDrawing::Brush(ink),gcnew array<Point>{Point(11,9),Point(21,14),Point(16,15),Point(13,21)});
+    }
+    else if(id=="editor-clock"){
+        g->DrawEllipse(pen,3,4,18,18);g->DrawLine(pen,12,13,12,7);g->DrawLine(pen,12,13,16,15);g->DrawLine(pen,9,1,15,1);
+    }
+    else if(id=="editor-return"){
+        g->DrawBezier(pen,2,20,12,20,12,13,22,13);
+        pen->Color=Color::FromArgb(0,182,109);
+        g->DrawLines(pen,gcnew array<Point>{Point(20,3),Point(20,8),Point(4,8)});
+        g->DrawLines(pen,gcnew array<Point>{Point(9,3),Point(4,8),Point(9,13)});
+    }
+    else if(id=="editor-record")g->FillEllipse(OdysseyDrawing::Brush(Color::Crimson),4,4,16,16);
+    else if(id=="editor-auto")g->DrawBezier(pen,2,19,12,19,12,5,22,5);
+    else if(id=="editor-flat"||id=="editor-linear"||id=="editor-handles"){
+        int y=id=="editor-flat"?12:19;
+        g->DrawLine(pen,4,y,20,24-y);g->FillRectangle(OdysseyDrawing::Brush(ink),9,9,6,6);
+        if(id=="editor-handles")g->DrawBezier(pen,2,17,8,23,16,1,22,7);
+        g->FillEllipse(OdysseyDrawing::Brush(ink),2,y-2,4,4);g->FillEllipse(OdysseyDrawing::Brush(ink),18,22-y,4,4);
     }
     else if (id == "maximize" || id == "fit" || id == "fit selected")
     {

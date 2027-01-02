@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Plugin>
+  <Id>odyssey.lipsync.speech</Id>
+  <Name>Speech recognition and alignment</Name>
+  <Version>1.0.0</Version>
+  <Author>Odyssey</Author>
+  <Type>SpeechProvider</Type>
+  <Description>Recognises spoken words and aligns phonemes to the recording.</Description>
+  <Compatibility><Application>OdysseyLipSync</Application><Framework>4.8</Framework></Compatibility>
+  <Files>
+    <File>OdysseySpeech.dll</File>
+    <File required="false">Speech.cs</File>
+  </Files>
+</Plugin>

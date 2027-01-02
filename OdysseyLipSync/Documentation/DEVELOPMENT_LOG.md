@@ -2638,3 +2638,90 @@ Validation/deployment:
 - Synchronized zoom, middle-button pan, playback following and range selection across audio, phonemes and visemes. The header identifies the current word, sound and mouth shape. Small intervals remain readable as shaded regions until zoomed in.
 - Open recorded sounds by default when available. The footer distinguishes Apply speech, Apply sample and Apply timings. Pending timing edits prevent stale preview application. The timing grid opens at the playhead, displays milliseconds and preserves untouched timing precision and flags.
 - Verified file, assembly and product 1.9.7.0, About and status 1.9.7, SDK 1.4.3 and matching source and deployed Unreal Export PNGs. Passed 5,536 editor and speech, 450 character panel and 220 field assertions. Used diagnostic copies of Vitiate's recording and WAV to inspect the 8.10 s TH in both themes and at minimum size. Evidence is in Build/Diagnostics/Speech197.
+
+## 2027-01-02 - LipSync 1.9.8 - Animation Editor and window icons
+
+- Incremented the final component from 1.9.7 to 1.9.8 for the Animation Editor layout, concurrent speech preview fix and application icons. SDK and Unreal plugin versions are unchanged.
+- Reproduced the StartSampling index exception on 1.9.7 with two authored curves and a single audition curve. The graph now reads track metadata and keys from the same cached project snapshot. Live speech audition remains available to character evaluation, and preview duration changes refresh the time scale.
+- Matched the 1000 x 616 editor layout with compact track and selection headings, grouped playback and key commands, a single snap selector and short tooltips. FDS search now filters within controls. Curve sampling follows size changes independently of painting.
+- Added a common window base for all LipSync forms and dynamically created dialogs. Each owns an independent copy of the application icon, including across theme changes and modeless reuse.
+- Verified executable file, product and assembly 1.9.8.0, About and status 1.9.8, and SDK 1.4.3. Tested the compiled form hierarchy and compared the main, About, Animation Editor and Speech Editor icons with the LipSync brand asset. Verified both opening orders with copies of Vitiate's recording and WAV, switched auditions and tabs, checked curve values, dope sheet alignment, drag and undo, minimum size and both themes. Evidence is in Build/Diagnostics/Animation198.
+- Passed 5,671 editor and speech, 5,156 facial authoring and 976 workspace assertions. Adjusted layout checks for the new editor margins and the existing green title accent, navy gradient and configured gutter.
+
+## 2027-01-02 - LipSync 1.9.9 - Animation Editor navigation and floating tabs
+
+- Incremented the final component from 1.9.8 to 1.9.9 for the Animation Editor workspace, timeline and resize changes. SDK and Unreal plugin versions are unchanged.
+- Shared the main ruler, playhead and 24 px media button styling with the graph views. Added icon commands for fitting, following, box selection and key tangents. Increased light theme grid contrast.
+- Organized tracks by facial region and purpose. Fit the label pane to the filtered names up to a width limit that keeps the graph usable. Search accepts original channel names and display labels.
+- Removed the Overlay tab. All curves remains available in the curve tree. Drag a tab off the strip, double-click its header or use the corner button to float it. Closing a floating window puts its tab back in order. Independent views share the document and playhead, clear stale selections after other views change keys and defer graph layout until resizing ends.
+- Added a session toggle for incoming Unreal face curves and icon controls for recording, stopping and saving. Disabling return finishes any recording and keeps the take available. Tested using simulated feedback without a live Unreal connection.
+- Verified executable file, product and assembly 1.9.9.0, About and status 1.9.9 and SDK 1.4.3. Checked both themes, minimum size, scrubbing, filtering, floating, redocking and concurrent Speech Editor use with diagnostic copies of Vitiate's recording and WAV. Across 40 simulated resize events the graph kept its sample version until release and then fit the new client area.
+- Passed 5,722 editor and speech, 5,156 facial authoring and 976 workspace assertions. Evidence is in Build/Diagnostics/Animation199.
+
+## 2027-01-02 - LipSync 1.9.10 - Linked animation timelines, docking and Speech Editor resizing
+
+- Incremented the final component from 1.9.9 to 1.9.10 for the combined editor update. SDK and Unreal plugin versions are unchanged.
+- Linked the Dope Sheet and Curve Editor time range and Follow toggle. Zoom, horizontal pan, fit commands and playback following share seconds across differently sized windows. Vertical track scrolling and curve scaling remain independent. Stacked plots share a label gutter, and tools wrap in tall, narrow panes.
+- Added translucent drag previews and five docking targets local to the Animation Editor. Drop onto a side to create a resizable split, or the centre of another pane to join its tabs. Moving a floating caption also previews docking. Empty groups collapse without disposing their surviving views.
+- Shared deferred interactive frame layout with the Speech Editor. In 40 simulated size changes, the Speech Editor tabs resized once on release and the Animation Editor scheduled no new graph samples during the drag.
+- Passed 5,793 editor and speech assertions with diagnostic copies of Vitiate's recording and WAV. Tested playback crossing the visible range in floating and split views, all four edge drops, regrouping, cancellation, restoring the original strip and both themes. Drag gestures were simulated through the editor handlers. Evidence is in Build/Diagnostics/Animation1910.
+- Verified executable file, product and assembly 1.9.10.0 and About and status displays 1.9.10 with SDK 1.4.3.
+
+## 2027-01-02 - LipSync 1.10.0 - Saved editor layouts, workspace docking and global symmetry
+
+- Incremented 1.9.10 to 1.10.0 using the requested final-component rollover after .10. This is one combined LipSync update. SDK 1.4.3 and Unreal plugin versions are unchanged.
+- Animation and Speech now share docking behavior with separate per-user layouts. Save the selected pages, split ratios, normal and maximized window bounds and floating tabs. Restore on first open and keep the same panes on hide and reopen. Clamp restored bounds to the available screens. Use the reset button or the tab strip context menu to return to defaults.
+- Added translucent split and group targets in the main workspace, including movable Project Explorer and Facial Expression Control panels. Store splits in workspace schema 5 and keep the previous default side placements when opening older layouts. The character selector, waveform and keyframe bar retain their workspace positions.
+- Create Animation loads the generated recording without opening the Animation Editor. Global symmetry beside Snap toggles paired facial links without changing the pose or generating keys. Individual links remain editable.
+- Verified the x86 file, product and assembly versions 1.10.0.0, About and status 1.10.0. Passed 999 workspace, 5,825 editor and speech, and 5,234 facial authoring assertions. Covered saved layouts in a new window, floating and split panes, reset, generated recording loading, and paired symmetry. Used diagnostic copies of the Vitiate recording and WAV. Evidence is in Build/Diagnostics/Workspace1100.
+
+## 2027-01-02 - LipSync 1.10.1 - Fixed full-height Project Explorer
+
+- Incremented the final component from 1.10.0 to 1.10.1 to restore the fixed Project Explorer and fill the left column below the character selector. SDK and Unreal plugin versions are unchanged.
+- The explorer no longer floats, hides, accepts dock targets or changes height with tree expansion. The View command focuses the tree. Ignore old explorer placements and splits targeting the reserved left column while retaining the other movable panels.
+- Verified x86 executable file, product and assembly versions 1.10.1.0, About and status 1.10.1 and SDK 1.4.3. Passed 997 workspace and 5,825 speech and editor assertions. Checked resizing, layout presets, saved layouts, long-list scrolling and collapsed roots. Evidence is in Build/Diagnostics/Workspace1101.
+
+## 2027-01-02 - LipSync 1.10.2 - Consolidated main menus
+
+- Incremented the final component from 1.10.1 to 1.10.2 for the main menu reorganization and command state fixes. SDK and Unreal plugin versions are unchanged.
+- Reduced 13 headings to nine. File includes project actions, View includes panels and workspaces, Dialogue includes the screenplay, Audio includes speech and timing tools, and Tools includes Unreal Engine. Consolidated duplicate commands and distinguished line, recording and project actions. Retained the ribbon and all 24 command shortcuts.
+- Show checked states separately from focus and disable actions with missing prerequisites. Updated the in-app guidance, documentation and menu regression checks.
+- Verified x86 file, product and assembly versions 1.10.2.0, About and status 1.10.2 and SDK 1.4.3. Passed 5,981 editor and 986 workspace assertions. Inspected menus and the minimum-size window and verified 77 unique menu commands. Evidence is in Build/Diagnostics/Menus1102.
+
+## 2027-01-02 - LipSync 1.10.3 - Screenplay Writer and SDK speech plugin
+
+- Incremented the final component from 1.10.2 to 1.10.3 for the writer, speech plugin, main Output integration and retirement of the standalone eyes and eyebrows window. The new bundled speech plugin starts at 1.0.0. SDK 1.4.3 and Unreal plugin versions are unchanged.
+- Use Facial Expression Control (F4) for eyes and brows. Removed the old window, its Ctrl+Shift+E shortcut, recording-view button and command-file listener. The SDK pose and rig APIs remain available.
+- Dialogue > Screenplay Writer supports a Fountain-style subset, source editing, a formatted page preview, paragraph tools, file export and application to the actual project script. Source conflicts are rejected. Script history and matching use the existing production workflow.
+- Tools > Plugins reads the SDK registry and checks the local workers. The compiled C# 4 adapter uses the existing recogniser and aligner, with a direct SDK fallback if the package cannot bind. SDK and provider messages now go to View > Output.
+- Verified file, product and assembly versions 1.10.3.0, About and status 1.10.3, and plugin metadata 1.0.0.0. Passed 6,054 Editors assertions plus Integration layout, interoperability and .NET 4.0 compatibility. Updated stale integration checks to exercise the current graph and preview data.
+- Tested a nine-second copy of Vitiate audio. Plugin and direct SDK produced identical words and word boundaries. Three runs had 17 words, 68 spoken phonemes and 99 animation curves each. One run included an extra silence interval. No authored production was modified. Evidence is in Build/Diagnostics/Writer1103.
+
+## 2027-01-02 - LipSync 1.10.4 - Compact Application Settings
+
+- Incremented the final component from 1.10.3 to 1.10.4 for the combined Application Settings layout and performance update. SDK and plugin versions are unchanged.
+- Reworked all ten pages with compact navigation, matching section headers, shorter help, full path tooltips and a smaller footer. The 920 x 610 default shows 26 colours in paired columns with editable hex fields. Control sizes are paired too. RigLogic keeps all seven column headers visible at 760 x 520.
+- Batched table layout during styling and visibility changes, deferred the rig grids and plugin probe until requested, and deferred layout during window frame dragging.
+- Measured the same Settings test before and after on this desktop. First display took 1972.5 ms before and 579.0 ms after. Three repeat visits to the palette took 1152.8-1407.4 ms before and 9.7-11.0 ms after. First visits to some other pages still incur control creation costs.
+- Passed 1192 Settings assertions, 6000 Editors assertions, Integration layout, interoperability and .NET 4.0 checks. Verified file, product and assembly 1.10.4.0 and About and status 1.10.4. Timings and page captures at default and minimum sizes are under Build/Diagnostics/Settings1104.
+
+## 2027-01-02 - LipSync 1.10.5 - Local control previews
+
+- Incremented the final component from 1.10.4 to 1.10.5 for isolated Control Customisations previews and reduced layout work. SDK and plugin versions are unchanged.
+- A pinned preview follows the edited setting, with a selector for panel headers, toolbars, ribbons, tabs, buttons and fields, lists and splitters, and animated dropdowns. Samples use Odyssey controls without project commands. Control drafts apply on Save. Theme and DNA previews remain independent.
+- With Settings at minimum size and a separate test window, 20 button height edits including UI event processing took 7067.7 ms before and 79.6 ms after. Global control notifications fell from 20 to zero and separate window layouts from 46 to zero.
+- Passed 1382 Settings and 6000 Editors assertions, Integration layout, interoperability and .NET 4.0 compatibility. Verified file, product and assembly 1.10.5.0 and About and status 1.10.5. Evidence is under Build/Diagnostics/Settings1105.
+
+## 2027-01-02 - LipSync 1.10.6 - Combined control preview
+
+- Incremented the final component from 1.10.5 to 1.10.6 for simultaneous compact examples in Control Customisations. SDK and plugin versions are unchanged.
+- Removed the example picker. The pinned preview shows the panel header, ribbon, toolbar, tabs, fields, button, list, splitter, scrollbar and collapsible section together. Each sample scales dimensions into a limited range. Save retains the exact draft values and dropdown timing runs at actual speed.
+- Checked default, minimum and maximum settings at 760 x 520 and 920 x 610, first display, theme refresh, Save and Cancel. Twenty button height edits took 16.1 ms with zero global notifications and zero layouts in the other test window.
+- Passed 1570 Settings and 6000 Editors assertions, layout, interoperability and .NET 4.0 compatibility. File, product and assembly versions are 1.10.6.0. About and status show 1.10.6. Evidence is under Build/Diagnostics/Settings1106.
+
+## 2027-01-02 - LipSync 1.10.7 - Screenplay Writer
+
+- Incremented the final component from 1.10.6 to 1.10.7 for the updated writer, toolbar, navigation and editing tools. SDK and plugin versions are unchanged.
+- Added grouped, theme-aware toolbar icons with compact captions, keyboard shortcuts, undo, redo, find and single-match replacement. Added a numbered scene outline, cast counts and cue insertion. The resizable panes can be hidden for writing. Preview navigation uses paragraph offsets from the background formatter, including wrapped lines and hidden ID tags.
+- Verified the 790 x 440 minimum layout, light and dark themes, draft isolation, dialogue extraction, history and conflict handling on a separate test production. Passed 214 focused Writer assertions and 6195 Editors assertions, including the writer coverage. Integration layout, interoperability and .NET 4.0 compatibility passed.
+- Verified file, product and assembly 1.10.7.0 and About and status 1.10.7. Evidence is under Build/Diagnostics/Writer1107.

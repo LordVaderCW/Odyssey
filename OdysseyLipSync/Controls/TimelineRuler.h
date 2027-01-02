@@ -16,9 +16,22 @@ namespace OdysseyLipSync { namespace Controls {
     public:
         static int HeightFor(Control^ owner){return owner->Font->Height+1;}
 
-        TimelineRuler(Control^ owner,Graphics^ graphics){
+        static void DrawHead(Control^ owner,Graphics^ g,int x,int height){
+        int row=HeightFor(owner),r=UI::OdysseyThemeManager::Scale(owner,5),y=row-UI::OdysseyThemeManager::Scale(owner,4);
+        auto gold=UI::OdysseyDrawing::Brush(AnimationPlotColors::RulerHead);
+        auto shadow=UI::OdysseyDrawing::Brush(Color::FromArgb(75,52,12));
+        g->FillRectangle(shadow,x-1,row,2,height-row);
+        g->FillRectangle(gold,x,row,1,height-row);
+        auto points=gcnew array<Point>{Point(x-r,y),Point(x+r,y),Point(x+r,row),Point(x,row+r),Point(x-r,row)};
+        g->FillPolygon(gold,points);
+        auto edge=gcnew Pen(Color::FromArgb(158,108,12));
+        try{g->DrawPolygon(edge,points);}finally{delete edge;}
+        g->FillRectangle(shadow,x,y+1,1,row-y);
+        }
+        TimelineRuler(Control^ owner,Graphics^ graphics):TimelineRuler(owner,graphics,owner->ClientSize.Width){}
+        TimelineRuler(Control^ owner,Graphics^ graphics,int width){
             graphics_=graphics;
-            width_=owner->ClientSize.Width;
+            width_=width;
             height_=HeightFor(owner);
             tick_=UI::OdysseyThemeManager::Scale(owner,4);
             graphics_->FillRectangle(UI::OdysseyDrawing::Brush(AnimationPlotColors::Ruler),0,0,width_,height_);
@@ -31,11 +44,14 @@ namespace OdysseyLipSync { namespace Controls {
         ~TimelineRuler(){delete font_;}
         int Measure(String^ text){return (int)Math::Ceiling(graphics_->MeasureString(text,font_).Width);}
         void DrawScale(Control^ owner,Application::DocumentSession^ session,TimelineViewport^ view,bool audio){
+            DrawRange(owner,session,view->Offset,view->Span,view->End,view->Left(owner),view->Width(owner),owner->Height,audio,AnimationPlotColors::Grid);
+        }
+        void DrawRange(Control^ owner,Application::DocumentSession^ session,double offset,double span,double end,int inset,int width,int height,bool audio,Color gridColor){
             int fps=session->Project->FramesPerSecond;
-            String^ longest=session->FormatTime(view->End);
+            String^ longest=session->FormatTime(end);
             double units=session->TimeDisplay==0?1:fps;
             int labelWidth=Measure(longest)+UI::OdysseyThemeManager::Scale(owner,16);
-            double raw=view->Span*units/Math::Max(1,view->Width(owner)/Math::Max(labelWidth,UI::OdysseyThemeManager::Scale(owner,76)));
+            double raw=span*units/Math::Max(1,width/Math::Max(labelWidth,UI::OdysseyThemeManager::Scale(owner,76)));
             double magnitude=Math::Pow(10,Math::Floor(Math::Log10(raw)));
             double ratio=raw/magnitude;
             double step=Math::Max(1.0/fps,(ratio<=1?1:ratio<=2?2:ratio<=5?5:10)*magnitude/units);
@@ -45,13 +61,13 @@ namespace OdysseyLipSync { namespace Controls {
                 subdivisions=frames%5==0?5:frames%2==0?2:1;
             }
             double minor=step/subdivisions;
-            auto grid=UI::OdysseyDrawing::Brush(AnimationPlotColors::Grid);
-            for(long long i=(long long)Math::Ceiling(view->Offset/minor-1e-7);i*minor<=view->Offset+view->Span+1e-8;++i){
-                double t=i*minor;int x=(int)Math::Round(view->X(owner,t));
+            auto grid=UI::OdysseyDrawing::Brush(gridColor);
+            for(long long i=(long long)Math::Ceiling(offset/minor-1e-7);i*minor<=offset+span+1e-8;++i){
+                double t=i*minor;int x=(int)Math::Round(inset+(t-offset)/span*width);
                 bool major=i%subdivisions==0;
                 Tick(x,major);
                 if(!major)continue;
-                graphics_->FillRectangle(grid,x,height_,1,owner->Height-height_);
+                graphics_->FillRectangle(grid,x,height_,1,height-height_);
                 Label(x,audio?t.ToString("F2"):session->FormatTime(t));
             }
         }

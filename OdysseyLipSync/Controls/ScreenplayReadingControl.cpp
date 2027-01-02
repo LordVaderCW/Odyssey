@@ -31,6 +31,10 @@ namespace OdysseyLipSync { namespace Controls {
         return result->ToString();
     }
     PreparedScreenplay^ ScreenplayReadingControl::Prepare(String^ source,array<Color>^ paletteColors)
+    {return FormatSource(source,paletteColors,false);}
+    PreparedScreenplay^ ScreenplayReadingControl::PreparePage(String^ source,array<Color>^ paletteColors)
+    {return FormatSource(source,paletteColors,true);}
+    PreparedScreenplay^ ScreenplayReadingControl::FormatSource(String^ source,array<Color>^ paletteColors,bool page)
     {
         if(source==nullptr) throw gcnew ArgumentNullException("source");
         if(source->Length>4000000) throw gcnew ArgumentException("Screenplay exceeds four million characters.","source");
@@ -40,9 +44,14 @@ namespace OdysseyLipSync { namespace Controls {
         auto cueBackground=Color::FromArgb((background.R*9+accent.R)/10,(background.G*9+accent.G)/10,(background.B*9+accent.B)/10);
         String^ colors="";for each(Color c in gcnew array<Color>{paletteColors[0],accent,paletteColors[2],cueBackground})colors+="\\red"+c.R+"\\green"+c.G+"\\blue"+c.B+";";
         auto rtf=gcnew StringBuilder("{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0 Segoe UI;}{\\f1 Courier New;}}{\\colortbl;"+colors+"}\\viewkind4\\uc1 ");
-        bool speaker=false; String^ character=""; int offset=0;
+        if(page){
+            prepared->SourceStarts=gcnew List<int>();prepared->PageStarts=gcnew List<int>();
+            prepared->SceneStarts=gcnew List<int>();prepared->Scenes=gcnew List<String^>();
+        }
+        bool speaker=false; String^ character=""; int offset=0,nextSource=0;
         for each(String^ raw in source->Replace("\r\n","\n")->Replace("\r","\n")->Split('\n'))
         {
+            int sourceStart=nextSource;nextSource+=raw->Length+1;
             String^ text=raw->Trim();
             if(text->Length==0) { speaker=false; continue; }
             // Only structural tags at paragraph boundaries are hidden. Brackets in prose remain literal.
@@ -55,6 +64,7 @@ namespace OdysseyLipSync { namespace Controls {
             else if(text->StartsWith("## ")) { role="section"; text=text->Substring(3); }
             else if(text->StartsWith("# ")) { role="section"; text=text->Substring(2); }
             else if(Regex::IsMatch(text,"^(INT\\.|EXT\\.|INT/EXT\\.|SCENE |ACT |CHAPTER )",RegexOptions::IgnoreCase)) role="section";
+            else if(page && (text->EndsWith(" TO:") || text=="FADE OUT." || text=="FADE IN:")) role="transition";
             else if(text->StartsWith("(") && text->EndsWith(")")) role="delivery";
             else if(text->Length<=80 && Regex::IsMatch(text,"^\\p{Lu}[\\p{Lu}\\p{N} ._'’()—–-]*$")) role="speaker";
             else if(speaker) role="speech";
@@ -65,6 +75,12 @@ namespace OdysseyLipSync { namespace Controls {
             else if(text->StartsWith("LipSync Directions:",StringComparison::OrdinalIgnoreCase))
             { role="lipsync";text="LipSync Directions:"+text->Substring(19); }
             if(text->Length==0) continue;
+            if(page){
+                prepared->SourceStarts->Add(sourceStart);prepared->PageStarts->Add(offset);
+                if(role=="section"||role=="location"){
+                    prepared->SceneStarts->Add(sourceStart);prepared->Scenes->Add(text);
+                }
+            }
             if(role=="speaker") character=text;
             if(role=="speech") prepared->Speech->Add(gcnew Tuple<String^,String^,int,int>(character,text,offset,text->Length));
             String^ style="\\f0\\fs22\\cf1\\li240\\ri240\\sb40\\sa140 ";
@@ -76,6 +92,15 @@ namespace OdysseyLipSync { namespace Controls {
             else if(role=="stage" || role=="action") style="\\f0\\fs22\\i\\cf3\\li240\\ri240\\sb100\\sa160 ";
             else if(role=="note" || role=="unassigned") style="\\f0\\fs21\\cf3\\li240\\ri240\\sb40\\sa160 ";
             else if(role=="lipsync") style="\\f0\\fs20\\cf1\\highlight4\\li600\\ri600\\sb80\\sa120\\keepn ";
+            if(page)
+            {
+                if(role=="speaker")style="\\f1\\fs23\\cf1\\qc\\sb260\\sa0 ";
+                else if(role=="speech")style="\\f1\\fs23\\cf1\\li960\\ri840\\sb0\\sa20 ";
+                else if(role=="delivery")style="\\f1\\fs22\\cf1\\li1440\\ri1080\\sb0\\sa0 ";
+                else if(role=="transition")style="\\f1\\fs23\\cf1\\qr\\ri240\\sb240\\sa120 ";
+                else if(role=="section" || role=="location")style="\\f1\\fs23\\cf1\\b\\li240\\ri240\\sb280\\sa140 ";
+                else if(role=="" || role=="action" || role=="stage")style="\\f1\\fs23\\cf1\\li240\\ri240\\sb160\\sa100 ";
+            }
             rtf->Append("\\pard\\plain ")->Append(style);
             if(role=="lipsync")rtf->Append("{\\b\\cf2 ")->Append(Escape("LipSync Directions:"))->Append("}")->Append(Escape(text->Substring(19)));
             else rtf->Append(Escape(text));
@@ -95,6 +120,7 @@ namespace OdysseyLipSync { namespace Controls {
     void ScreenplayReadingControl::Install(PreparedScreenplay^ prepared)
     {
         if(prepared==nullptr)throw gcnew ArgumentNullException("prepared");
+        pageStyle_=prepared->PageStarts!=nullptr;
         speech_=prepared->Speech;dialogue_=prepared->Dialogue==nullptr?gcnew Dictionary<String^,Tuple<int,int>^>():prepared->Dialogue;highlight_=nullptr;Rtf=prepared->Rtf;source_=prepared->Source;
         marginHeight_=0;Select(0,0);ScrollToCaret();ClearUndo();
     }
@@ -145,7 +171,11 @@ namespace OdysseyLipSync { namespace Controls {
     {
         RichTextBox::OnForeColorChanged(e);if(source_==nullptr)return;
         int start=SelectionStart,length=SelectionLength;auto saved=gcnew Dictionary<String^,Tuple<int,int>^>(dialogue_);auto active=highlight_;auto source=source_;source_=nullptr;
-        LoadScreenplay(source);dialogue_=saved;highlight_=active;Select(start,length);
+        if(pageStyle_){
+            auto p=UI::OdysseyThemeManager::Palette;
+            Install(PreparePage(source,gcnew array<Color>{p->Text,p->Accent,p->Muted,p->Panel}));
+        }else LoadScreenplay(source);
+        dialogue_=saved;highlight_=active;Select(start,length);
         if(highlight_!=nullptr){Select(highlight_->Item1,highlight_->Item2);SelectionBackColor=UI::OdysseyThemeManager::Palette->Selected;CenterDialogue();}
     }
     void ScreenplayReadingControl::UpdateScrollMargins()

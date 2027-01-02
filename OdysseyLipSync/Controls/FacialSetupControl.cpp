@@ -6,9 +6,26 @@ using namespace OdysseyLipSync::UI;
 using namespace System::Collections::Generic;
 using namespace System::ComponentModel;
 namespace OdysseyLipSync { namespace Controls {
+    void FacialSetupControl::GlobalSymmetryChanged(Object^,EventArgs^){
+        if(refreshing_)return;
+        // Link future edits without picking a source side or auto-keying the current pose.
+        refreshing_=true;
+        try{
+            for each(auto row in rows_)if(row->Link!=nullptr)row->Link->Checked=globalSymmetry_->Checked;
+            if(influenceLink_!=nullptr)influenceLink_->Checked=globalSymmetry_->Checked;
+        }finally{refreshing_=false;}
+    }
+    void FacialSetupControl::UpdateGlobalSymmetry(Object^,EventArgs^){
+        if(refreshing_)return;
+        bool all=influenceLink_==nullptr||influenceLink_->Checked;
+        for each(auto row in rows_)if(row->Link!=nullptr&&!row->Link->Checked){all=false;break;}
+        refreshing_=true;
+        try{globalSymmetry_->Checked=all;}finally{refreshing_=false;}
+    }
     void FacialSetupControl::LinkChanged(Object^ sender,EventArgs^ e){
         if(refreshing_)return;auto link=safe_cast<CheckBox^>(sender);auto row=safe_cast<FacialLayerRow^>(link->Tag);
         refreshing_=true;try{if(row->Pair!=nullptr&&row->Pair->Link!=nullptr)row->Pair->Link->Checked=link->Checked;}finally{refreshing_=false;}
+        UpdateGlobalSymmetry(nullptr,EventArgs::Empty);
         if(link->Checked){PreviewLayer(sender,e);CommitLayer(sender,e);}
     }
     FacialSymmetryButton::FacialSymmetryButton(){AutoSize=false;Appearance=System::Windows::Forms::Appearance::Button;Text="";Size=Drawing::Size(24,24);AccessibleRole=System::Windows::Forms::AccessibleRole::CheckButton;}
@@ -203,7 +220,17 @@ namespace OdysseyLipSync { namespace Controls {
         keyWorker_=gcnew BackgroundWorker();keyWorker_->DoWork+=gcnew DoWorkEventHandler(this,&FacialSetupControl::EditKey);keyWorker_->RunWorkerCompleted+=gcnew RunWorkerCompletedEventHandler(this,&FacialSetupControl::KeyEdited);session_=session;Dock=DockStyle::Fill;rows_=gcnew List<FacialLayerRow^>();tips_=gcnew OdysseyLipSync::UI::OdysseyToolTip();sections_=gcnew OdysseyLipSync::UI::OdysseyFlowLayoutPanel();sections_->Dock=DockStyle::Fill;sections_->FlowDirection=FlowDirection::TopDown;sections_->WrapContents=false;sections_->AutoScroll=true;sections_->Padding=System::Windows::Forms::Padding(2);sections_->ClientSizeChanged+=gcnew EventHandler(this,&FacialSetupControl::LayoutSections);Controls->Add(OdysseyLipSync::UI::OdysseyScrollHost::Wrap(sections_));refreshing_=true;
         auto toolbar=gcnew OdysseyFlowLayoutPanel();toolbar->Name="Facial tools";toolbar->AccessibleName="Facial animation tools";toolbar->Dock=DockStyle::Top;toolbar->Height=34;toolbar->WrapContents=false;toolbar->Padding=System::Windows::Forms::Padding(4,2,4,2);
         auto snapLabel=gcnew Label();snapLabel->Text="Snap (%)";snapLabel->AutoSize=true;snapLabel->Margin=System::Windows::Forms::Padding(0,6,6,0);toolbar->Controls->Add(snapLabel);
-        snap_=gcnew OdysseyComboBox();snap_->AccessibleName="Track percentage snap";snap_->DropDownStyle=ComboBoxStyle::DropDownList;snap_->Width=70;snap_->Items->AddRange(gcnew array<Object^>{"Off","1","2","5","10","20","25"});int snapIndex=snap_->Items->IndexOf(library_->SnapPercent.ToString());snap_->SelectedIndex=Math::Max(0,snapIndex);library_->SnapPercent=snapIndex>0?library_->SnapPercent:0;snap_->SelectedIndexChanged+=gcnew EventHandler(this,&FacialSetupControl::SnapChanged);toolbar->Controls->Add(snap_);Controls->Add(toolbar);
+        snap_=gcnew OdysseyComboBox();snap_->AccessibleName="Track percentage snap";snap_->DropDownStyle=ComboBoxStyle::DropDownList;snap_->Width=70;snap_->Items->AddRange(gcnew array<Object^>{"Off","1","2","5","10","20","25"});int snapIndex=snap_->Items->IndexOf(library_->SnapPercent.ToString());snap_->SelectedIndex=Math::Max(0,snapIndex);library_->SnapPercent=snapIndex>0?library_->SnapPercent:0;snap_->SelectedIndexChanged+=gcnew EventHandler(this,&FacialSetupControl::SnapChanged);toolbar->Controls->Add(snap_);
+        globalSymmetry_=gcnew FacialSymmetryButton();globalSymmetry_->AccessibleName="Global symmetry";
+        globalSymmetry_->Margin=System::Windows::Forms::Padding(10,3,2,0);
+        globalSymmetry_->CheckedChanged+=gcnew EventHandler(this,&FacialSetupControl::GlobalSymmetryChanged);
+        tips_->SetToolTip(globalSymmetry_,"Link or unlink all left and right controls.");
+        toolbar->Controls->Add(globalSymmetry_);
+        auto symmetryLabel=gcnew Label();symmetryLabel->AutoSize=true;symmetryLabel->Text="Global symmetry";
+        symmetryLabel->Cursor=Cursors::Hand;
+        symmetryLabel->Click+=gcnew EventHandler(this,&FacialSetupControl::ToggleGlobalSymmetry);
+        symmetryLabel->Margin=System::Windows::Forms::Padding(2,6,0,0);
+        toolbar->Controls->Add(symmetryLabel);Controls->Add(toolbar);
         auto vowelBody=Section("Vowel curve",382,false);
         vowels_=gcnew SpeechCurveEditor();vowelBody->Controls->Add(vowels_);
         vowels_->Changed+=gcnew EventHandler(this,&FacialSetupControl::Changed);

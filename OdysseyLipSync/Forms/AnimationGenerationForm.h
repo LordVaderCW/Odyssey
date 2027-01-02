@@ -1,4 +1,5 @@
 #pragma once
+#include "../UI/OdysseyWindow.h"
 #include "../Controls/FacialSetupControl.h"
 #include "../Application/ProductionWorkflow.h"
 using namespace System::Windows::Forms;
@@ -36,7 +37,7 @@ namespace OdysseyLipSync { namespace Forms {
         void ClearSamples();
         array<PointF>^ SampleLine(FacialCurve^ curve,Rectangle plot);
     };
-    public ref class AnimationGenerationForm sealed : public Form
+    public ref class AnimationGenerationForm sealed : public OdysseyLipSync::UI::OdysseyWindow
     {
     public:
         AnimationGenerationForm(Application::ProductionManifest^ manifest,FacialAnimation^ animation,Odyssey::Classes::Systems::Dialogue::Phonetics::PhonemeResource^ phonemes);

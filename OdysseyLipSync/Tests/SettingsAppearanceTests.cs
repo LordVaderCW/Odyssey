@@ -57,13 +57,17 @@ internal static class SettingsAppearanceTests
     {
         settings.ShowGroup(name);WF.Application.DoEvents();var pages=(Dictionary<string,WF.Control>)Field(settings,"pages_");var host=pages[name] as UI.OdysseyScrollHost;
         Check(host!=null,"long settings page owns a custom scrollbar host: "+name);host.SyncFromContent();
+        if(name=="Control Customisations"){
+            var pane=(WF.Control)Field(settings,"controlPreview_");
+            Check(host.Bottom<=pane.Top&&pane.Bottom==pane.Parent.ClientSize.Height,"the preview and the scrollable area are separate on first display");
+        }
         Check(host.VerticalBar.Visible&&host.ClientRectangle.Contains(host.VerticalBar.Bounds)&&host.VerticalBar.Width==UI.OdysseyThemeManager.Scale(settings,UI.OdysseyControlSettings.Current.ScrollBarWidth),"settings page exposes its correctly sized custom vertical peer: "+name);
         var native=new NativeScrollbar{Size=Marshal.SizeOf(typeof(NativeScrollbar)),States=new int[6]};Check(GetScrollBarInfo(host.Content.Handle,-5,ref native),"settings native scroll model is available: "+name);
         var nativeBounds=Rectangle.FromLTRB(native.Bounds.Left,native.Bounds.Top,native.Bounds.Right,native.Bounds.Bottom);var visible=host.RectangleToScreen(host.ViewportBounds);
         Check(!visible.IntersectsWith(nativeBounds),"settings viewport excludes the native scrollbar pixels: "+name);
         var arrow=UI.OdysseyScrollbarArtwork.Geometry(host.VerticalBar).LastArrow;var point=new Point(arrow.Left+arrow.Width/2,arrow.Top+arrow.Height/2);var packed=new IntPtr((point.Y<<16)|(point.X&65535));int before=host.VerticalBar.Value;
         SendMessage(host.VerticalBar.Handle,0x201,new IntPtr(1),packed);SendMessage(host.VerticalBar.Handle,0x202,IntPtr.Zero,packed);WF.Application.DoEvents();host.SyncFromContent();
-        Check(host.VerticalBar.Value>before&&((WF.ScrollableControl)host.Content).AutoScrollPosition.Y<0,"custom settings scrollbar moves the actual page: "+name);
+        Check(host.VerticalBar.Value>before&&((WF.ScrollableControl)host.Content).AutoScrollPosition.Y<0,"custom settings scrollbar moves the actual page: "+name+" before "+before+" after "+host.VerticalBar.Value+" max "+host.VerticalBar.ReachableMaximum+" pos "+((WF.ScrollableControl)host.Content).AutoScrollPosition+" display "+host.Content.DisplayRectangle+" client "+host.Content.ClientSize);
         int destination=host.VerticalBar.ReachableMaximum/2;
         typeof(UI.OdysseyScrollBar).GetMethod("ScrollTo",Private).Invoke(host.VerticalBar,new object[]{WF.ScrollEventType.ThumbTrack,destination});host.SyncFromContent();
         Check(host.VerticalBar.Value==destination&&((WF.ScrollableControl)host.Content).AutoScrollPosition.Y==-destination,"dragging the settings thumb moves the page before release: "+name);
@@ -74,6 +78,154 @@ internal static class SettingsAppearanceTests
         var bounds=sidebar.GetItemRectangle(sidebar.SelectedIndex);bounds.X+=30;bounds.Width-=34;int foreground=UI.OdysseyThemeManager.Palette.BrandWhite.ToArgb()&0xffffff,matches=0;
         using(var image=new Bitmap(sidebar.Width,sidebar.Height)){sidebar.DrawToBitmap(image,new Rectangle(Point.Empty,image.Size));for(int y=Math.Max(0,bounds.Top);y<Math.Min(image.Height,bounds.Bottom);y++)for(int x=Math.Max(0,bounds.Left);x<Math.Min(image.Width,bounds.Right);x++)if((image.GetPixel(x,y).ToArgb()&0xffffff)==foreground)matches++;}
         Check(matches>10,"selected settings label remains visible on the supplied navy row");
+    }
+    static void MeasureControlEdits(string directory,OdysseyLipSync.Forms.ApplicationSettingsForm settings)
+    {
+        settings.ShowGroup("Control Customisations");WF.Application.DoEvents();
+        using(var other=new WF.Form())
+        {
+            var button=new UI.OdysseyButton();
+            other.Controls.Add(button);UI.OdysseyThemeManager.Apply(other);Show(other);
+            int layouts=0,changes=0;
+            other.Layout+=delegate{layouts++;};
+            EventHandler changed=delegate{changes++;};
+            var fields=(Dictionary<string,WF.NumericUpDown>)Field(settings,"geometryFields_");
+            var height=fields["ButtonHeight"];decimal saved=height.Value;
+            UI.OdysseyControlSettings.Changed+=changed;
+            var clock=System.Diagnostics.Stopwatch.StartNew();
+            try{
+                for(int i=0;i<20;++i){height.Value=saved+1+i%6;WF.Application.DoEvents();}
+                clock.Stop();
+                File.WriteAllText(Path.Combine(directory,"control-edits.txt"),string.Format(
+                    "20 button height edits {0:F1} ms, {1} global notifications, {2} other window layouts",clock.Elapsed.TotalMilliseconds,changes,layouts));
+                Check(changes==0&&layouts==0,"control edits skip global notifications and unrelated layouts");
+                Check(button.Height==UI.OdysseyThemeManager.Scale(other,(int)saved),"another window keeps its button height");
+                var preview=(WF.Control)Field(settings,"controlPreview_");
+                var sample=(WF.Button)Field(preview,"action_");
+                var draft=(UI.OdysseyControlPreferences)Field(preview,"draft_");
+                Check(sample.Visible&&sample.Height==UI.OdysseyThemeManager.Scale(settings,draft.ButtonHeight)&&draft.ButtonHeight<height.Value,
+                    "sample uses a scaled button height");
+            }finally{UI.OdysseyControlSettings.Changed-=changed;height.Value=saved;}
+        }
+    }
+    static void MeasurePages(string directory,OdysseyLipSync.Application.DocumentSession session,OdysseyLipSync.Unreal.PreviewSettings preview)
+    {
+        var clock=System.Diagnostics.Stopwatch.StartNew();
+        using(var settings=new OdysseyLipSync.Forms.ApplicationSettingsForm(session,preview))
+        {
+            var timings=new List<string>();
+            timings.Add("Construct ms "+clock.Elapsed.TotalMilliseconds.ToString("F1"));
+            Show(settings);
+            timings.Add("Open through first display ms "+clock.Elapsed.TotalMilliseconds.ToString("F1"));
+            Check(Field(settings,"bindings_")==null&&!((WF.Timer)Field(settings,"pluginProbe_")).Enabled,
+                "the initial palette defers rig binding and plugin checks");
+            var sidebar=(WF.ListBox)Field(settings,"groups_");
+            var sections=(HashSet<string>)Field(settings,"sections_");
+            var pages=new List<string>();
+            foreach(string page in sidebar.Items)if(!sections.Contains(page))pages.Add(page);
+            for(int pass=0;pass<4;pass++)
+            {
+                var total=System.Diagnostics.Stopwatch.StartNew();
+                foreach(string page in pages)
+                {
+                    clock.Restart();
+                    settings.ShowGroup(page);
+                    WF.Application.DoEvents();
+                    timings.Add(pass+" "+page+" ms "+clock.Elapsed.TotalMilliseconds.ToString("F1"));
+                }
+                timings.Add("Visit all "+pages.Count+" pages pass "+pass+" ms "+total.Elapsed.TotalMilliseconds.ToString("F1"));
+            }
+            File.WriteAllLines(Path.Combine(directory,"settings-timings.txt"),timings.ToArray());
+            foreach(string prefix in new[]{"settings-","minimum-"})
+            {
+              if(prefix=="minimum-")settings.Size=settings.MinimumSize;
+              foreach(string page in pages)
+              {
+                settings.ShowGroup(page);WF.Application.DoEvents();
+                var views=(Dictionary<string,WF.Control>)Field(settings,"pages_");
+                var view=views[((Dictionary<string,string>)Field(settings,"navigation_"))[page]];
+                Check(view.Visible&&view.Parent.ClientRectangle.Contains(view.Bounds),"page fits "+prefix+page);
+                var scroll=view as UI.OdysseyScrollHost;
+                if(scroll!=null){
+                    var table=(WF.TableLayoutPanel)scroll.Content;
+                    Check(!table.HorizontalScroll.Visible,"no sideways scrolling on "+prefix+page);
+                    if(page=="Theme and Colour Palette"){
+                        var fields=(Dictionary<string,WF.TextBox>)Field(settings,"colorFields_");
+                        var left=fields["Accent"];var right=fields["ActiveText"];
+                        Check(left.Top==right.Top&&left.Right<right.Left&&right.Right<=table.ClientSize.Width,
+                            "paired palette editors fit side by side at "+settings.Size);
+                    }
+                }
+                if(page=="RigLogic Bindings"){
+                    var grid=(WF.DataGridView)Field(settings,"bindings_");
+                    Check(grid.Columns.Count==7&&grid.GetColumnDisplayRectangle(6,false).Right<=grid.ClientSize.Width,
+                        "rightmost binding column fits at "+settings.Size);
+                }
+                using(var image=new Bitmap(settings.Width,settings.Height)){
+                    settings.DrawToBitmap(image,new Rectangle(Point.Empty,image.Size));
+                    image.Save(Path.Combine(directory,prefix+page+".png"));
+                }
+              }
+            }
+            MeasureControlEdits(directory,settings);
+            var pane=(WF.Control)Field(settings,"controlPreview_");
+            Check(pane.GetType().GetField("picker_",Private)==null,"examples share a single preview");
+            var fieldsByName=(Dictionary<string,WF.NumericUpDown>)Field(settings,"geometryFields_");
+            var keys=new[]{"TitleHeight","ToolbarButtonSize","RibbonButtonHeight","TabHeight","FieldHeight","ScrollBarWidth","SectionTransitionMs"};
+            var samples=new List<WF.Control>();
+            foreach(string name in new[]{"header_","toolbar_","ribbon_","tabs_","commands_","split_","section_"})
+                samples.Add((WF.Control)Field(pane,name));
+            var previous=UI.OdysseyControlSettings.Current;
+            foreach(var size in new[]{settings.MinimumSize,new Size(920,610)}){
+                settings.Size=size;WF.Application.DoEvents();
+                foreach(string mode in new[]{"default","maximum","minimum"}){
+                    if(mode!="default"){
+                        foreach(var editor in fieldsByName.Values)editor.Value=mode=="maximum"?editor.Maximum:editor.Minimum;
+                    }
+                    WF.Application.DoEvents();
+                    var controlsPage=((Dictionary<string,WF.Control>)Field(settings,"pages_"))["Control Customisations"];
+                    Check(controlsPage.Bottom<=pane.Top&&pane.Bottom==pane.Parent.ClientSize.Height,"preview remains below the editor at "+size+" "+mode);
+                    Check(pane.Parent.ClientRectangle.Contains(pane.Bounds)&&pane.Height<settings.ClientSize.Height/2,
+                        "preview leaves the settings scrollable at "+size+" "+mode);
+                    for(int i=0;i<samples.Count;i++){
+                        var sample=samples[i];
+                        Check(sample.Visible&&sample.Width>0&&sample.Height>0&&sample.Parent.ClientRectangle.Contains(sample.Bounds),
+                            "visible and contained "+keys[i]+" at "+size+" "+mode+" "+sample.Bounds+" in "+sample.Parent.ClientRectangle);
+                        for(int j=0;j<i;j++)if(sample.Parent==samples[j].Parent)
+                            Check(!sample.Bounds.IntersectsWith(samples[j].Bounds),"examples do not overlap "+keys[i]+" and "+keys[j]);
+                        var bar=sample as WF.ToolStrip;
+                        if(bar!=null)foreach(WF.ToolStripItem item in bar.Items)
+                            Check(item.Visible&&!item.IsOnOverflow,"all sample tools fit "+keys[i]+" "+item.Text+" "+mode);
+                    }
+                    foreach(string name in new[]{"field_","action_","body_","listHost_"}){
+                        var item=(WF.Control)Field(pane,name);
+                        Check(item.Visible&&item.Parent.ClientRectangle.Contains(item.Bounds),name+" stays in view at "+size+" "+mode);
+                    }
+                    var draft=(UI.OdysseyControlPreferences)Field(pane,"draft_");
+                    Check(((UI.OdysseyScrollHost)Field(pane,"listHost_")).VerticalBar.Width==UI.OdysseyThemeManager.Scale(settings,draft.ScrollBarWidth),"local scrollbar width");
+                    using(var image=new Bitmap(settings.Width,settings.Height)){
+                        settings.DrawToBitmap(image,new Rectangle(Point.Empty,image.Size));
+                        image.Save(Path.Combine(directory,"preview-"+size.Width+"-"+mode+".png"));
+                    }
+                }
+                foreach(var pair in fieldsByName)pair.Value.Value=(int)typeof(UI.OdysseyControlPreferences).GetProperty(pair.Key).GetValue(previous,null);
+            }
+            var titleIcons=(WF.CheckBox)Field(settings,"showPanelIcons_");titleIcons.Checked=false;
+            var sampleHeader=(WF.ToolStrip)Field(pane,"header_");
+            Check(sampleHeader.Visible&&sampleHeader.Items[0].DisplayStyle==WF.ToolStripItemDisplayStyle.Text,
+                "sample panel follows the icon switch");
+            fieldsByName["FieldHeight"].Value=43;
+            settings.ShowGroup("Theme and Colour Palette");UI.OdysseyThemeManager.Apply(settings);
+            settings.ShowGroup("Control Customisations");WF.Application.DoEvents();
+            Check(((WF.TextBox)Field(pane,"field_")).Height==UI.OdysseyThemeManager.Scale(settings,((UI.OdysseyControlPreferences)Field(pane,"draft_")).FieldHeight),
+                "draft preview survives a theme refresh and a page switch");
+            fieldsByName["SectionTransitionMs"].Value=0;
+            ((WF.Button)Field(pane,"section_")).PerformClick();
+            Check(((WF.Control)Field(pane,"body_")).Height==0,"zero duration closes sample section immediately");
+            SameControls(previous,"all samples are isolated from application preferences");
+            settings.ShowGroup("Paths");Check(!pane.Visible,"sample stays inside Control Customisations");
+            settings.Close();
+        }
     }
     public static int Run(string directory)
     {
@@ -88,6 +240,7 @@ internal static class SettingsAppearanceTests
             using(var session=new OdysseyLipSync.Application.DocumentSession())
             {
                 var preview=new OdysseyLipSync.Unreal.PreviewSettings(Path.Combine(root,"preview.json"));
+                MeasurePages(directory,session,preview);
                 for(int dismissal=0;dismissal<3;dismissal++)
                 {
                     using(var settings=new OdysseyLipSync.Forms.ApplicationSettingsForm(session,preview))
@@ -117,9 +270,17 @@ internal static class SettingsAppearanceTests
                         foreach(string name in new[]{"theme_","baseTheme_","titleAlignment_","iconAlignment_","frameRate_","previewRate_"})
                         {
                             settings.ShowGroup(name=="frameRate_"||name=="previewRate_"?"Frame Rate":name=="titleAlignment_"||name=="iconAlignment_"?"Control Customisations":"Theme and Colour Palette");WF.Application.DoEvents();
-                            var choice=(WF.ComboBox)Field(settings,name);Check(choice.Visible&&choice.Width>=UI.OdysseyThemeManager.Scale(settings,180)&&choice.Width<=UI.OdysseyThemeManager.Scale(settings,220),"compact visible choice width: "+name+" = "+choice.Width);
+                            var choice=(WF.ComboBox)Field(settings,name);Check(choice.Visible&&choice.Width>=UI.OdysseyThemeManager.Scale(settings,name=="theme_"?160:96)&&choice.Width<=UI.OdysseyThemeManager.Scale(settings,name=="theme_"?340:120),"compact visible choice width: "+name+" = "+choice.Width);
                         }
-                        geometry["IconWidth"].Value=8;geometry["ToolbarButtonSize"].Value=48;Check(UI.OdysseyControlSettings.Current.IconWidth==8&&UI.OdysseyControlSettings.Current.ToolbarButtonSize==48,"live geometry honors small saved icons and larger toolbar targets exactly");
+                        var previewPane=(WF.Control)Field(settings,"controlPreview_");
+                        settings.ShowGroup("Control Customisations");
+                        geometry["IconWidth"].Value=8;
+                        var header=(WF.ToolStrip)Field(previewPane,"header_");
+                        Check(header.Visible&&header.ImageScalingSize.Width==UI.OdysseyThemeManager.Scale(settings,12),"local preview shows small header icons");
+                        geometry["ToolbarButtonSize"].Value=48;
+                        var toolbar=(WF.ToolStrip)Field(previewPane,"toolbar_");
+                        Check(toolbar.Visible&&toolbar.Items[0].Width==UI.OdysseyThemeManager.Scale(settings,26),"local preview sizes the toolbar");
+                        SameControls(controls,"changing geometry leaves application settings untouched");
                         settings.ShowGroup("Theme and Colour Palette");var colors=(Dictionary<string,WF.TextBox>)Field(settings,"colorFields_");var themes=(WF.ComboBox)Field(settings,"theme_");var nameField=(WF.TextBox)Field(settings,"themeName_");
                         if(dismissal==0){CheckPageScroll(settings,"Theme and Colour Palette");Capture(settings,Path.Combine(directory,"settings-theme-editor.png"));}
                         Check(colors.Count==original.Colors.Count,"every current palette role has an editable hex field");foreach(var pair in original.Colors)Check(colors.ContainsKey(pair.Key)&&colors[pair.Key].Text==pair.Value,"complete custom palette is loaded: "+pair.Key);

@@ -1,15 +1,16 @@
 #pragma once
+#include "../UI/OdysseyWindow.h"
 #include "../UI/OdysseyUI.h"
 namespace OdysseyLipSync { namespace Forms {
     /// <summary>Product and SDK branding with independently owned image resources.</summary>
-    public ref class AboutForm sealed : System::Windows::Forms::Form
+    public ref class AboutForm sealed : public OdysseyLipSync::UI::OdysseyWindow
     {
     public:
         AboutForm()
         {
             using namespace System;using namespace System::Drawing;using namespace System::Windows::Forms;
             using namespace Odyssey::Classes::Global::Application;
-            Text="About OdysseyLipSync";Icon=SdkBranding::CreateIcon(OdysseyBrandAsset::LipSyncIcon);
+            Text="About OdysseyLipSync";
             AutoScaleMode=System::Windows::Forms::AutoScaleMode::Dpi;AutoScaleDimensions=SizeF(96,96);
             ClientSize=Drawing::Size(560,290);MinimumSize=Drawing::Size(480,320);MaximizeBox=false;MinimizeBox=false;
             StartPosition=FormStartPosition::CenterParent;ShowInTaskbar=false;
@@ -25,7 +26,7 @@ namespace OdysseyLipSync { namespace Forms {
             layout->Controls->Add(logo,0,0);layout->Controls->Add(sdk,0,1);layout->Controls->Add(information,0,2);layout->Controls->Add(close,0,3);
             Controls->Add(layout);AcceptButton=close;CancelButton=close;UI::OdysseyThemeManager::Apply(this);
         }
-        ~AboutForm(){delete lip_;delete sdk_;auto icon=Icon;Icon=nullptr;delete icon;}
+        ~AboutForm(){delete lip_;delete sdk_;}
     private:
         System::Drawing::Image^ lip_;System::Drawing::Image^ sdk_;
     };

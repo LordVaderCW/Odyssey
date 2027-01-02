@@ -1,5 +1,6 @@
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 #include "FacialSetupControl.h"
+#include "../UI/OdysseyWindow.h"
 using namespace OdysseyLipSync::UI;
 using namespace System::Collections::Generic;
 namespace OdysseyLipSync { namespace Controls {
@@ -83,14 +84,14 @@ void FacialSetupControl::PoseAction(Object^ sender,EventArgs^){
 void FacialSetupControl::ShowInfluence(Object^ sender,EventArgs^){
  if(keyWorker_->IsBusy)return;auto source=safe_cast<FacialLayerRow^>(safe_cast<Control^>(sender)->Tag);
  if(influenceWindow_!=nullptr&&!influenceWindow_->IsDisposed){if(influenceSource_==source){influenceWindow_->Activate();return;}influenceWindow_->Close();}
- influenceSource_=source;bindingInfluence_=true;influenceRows_->Clear();auto window=gcnew Form();influenceWindow_=window;window->Text="Influence from "+source->Control->Name;window->ClientSize=Drawing::Size(780,640);window->MinimumSize=Drawing::Size(600,420);window->StartPosition=FormStartPosition::CenterParent;window->ShowInTaskbar=false;
+ influenceSource_=source;bindingInfluence_=true;influenceRows_->Clear();auto window=gcnew OdysseyLipSync::UI::OdysseyWindow();influenceWindow_=window;window->Text="Influence from "+source->Control->Name;window->ClientSize=Drawing::Size(780,640);window->MinimumSize=Drawing::Size(600,420);window->StartPosition=FormStartPosition::CenterParent;window->ShowInTaskbar=false;
  auto top=gcnew OdysseyFlowLayoutPanel();top->Dock=DockStyle::Top;top->AutoSize=true;top->AutoSizeMode=System::Windows::Forms::AutoSizeMode::GrowAndShrink;top->Height=100;top->Padding=System::Windows::Forms::Padding(6);top->WrapContents=true;window->Controls->Add(top);
  auto presetLabel=gcnew Label();presetLabel->Text="Preset";presetLabel->Width=60;presetLabel->Height=28;presetLabel->TextAlign=ContentAlignment::MiddleLeft;top->Controls->Add(presetLabel);
  influencePresets_=gcnew OdysseyComboBox();influencePresets_->Width=220;influencePresets_->AccessibleName="Influence preset name";top->Controls->Add(influencePresets_);for each(auto p in library_->Influences)if(p!=nullptr&&p->Group==source->Definition->Id)influencePresets_->Items->Add(p->Name);
  for each(String^ name in gcnew array<String^>{"Use","Save","Delete","Key all","Reset preview"})top->Controls->Add(ActionButton(name,nullptr,gcnew EventHandler(this,&FacialSetupControl::InfluencePreset)));
  auto sides=gcnew OdysseyFlowLayoutPanel();sides->Width=550;sides->Height=32;influenceSides_=gcnew array<RadioButton^>(3);
  for(int i=0;i<3;++i){auto r=gcnew RadioButton();r->Text=i==0?"Both sides":i==1?"Left only":"Right only";r->AutoSize=true;influenceSides_[i]=r;sides->Controls->Add(r);r->CheckedChanged+=gcnew EventHandler(this,&FacialSetupControl::InfluenceFilter);}influenceSides_[0]->Checked=true;
- influenceLink_=gcnew FacialSymmetryButton();influenceLink_->AccessibleName="Influence symmetry";tips_->SetToolTip(influenceLink_,"Symmetry: link left and right influences");influenceLink_->Checked=true;sides->Controls->Add(influenceLink_);top->Controls->Add(sides);
+ influenceLink_=gcnew FacialSymmetryButton();influenceLink_->AccessibleName="Influence symmetry";tips_->SetToolTip(influenceLink_,"Symmetry: link left and right influences");influenceLink_->Checked=true;influenceLink_->CheckedChanged+=gcnew EventHandler(this,&FacialSetupControl::UpdateGlobalSymmetry);sides->Controls->Add(influenceLink_);top->Controls->Add(sides);
  auto hint=gcnew Label();hint->Text="Live preview. Enable each target, then Key all or ◆ at the playhead. AutoKey records on release.";hint->Dock=DockStyle::Bottom;hint->Height=44;window->Controls->Add(hint);
  auto tabs=gcnew TabControl();tabs->Multiline=true;tabs->Dock=DockStyle::Fill;window->Controls->Add(tabs);tabs->BringToFront();
  for each(String^ group in gcnew array<String^>{"Face","Eyes","Eyelids","Brows","Mouth","Jaw","Cheek","Forehead","Ears","Head Position","Head Direction","Head Angle"}){

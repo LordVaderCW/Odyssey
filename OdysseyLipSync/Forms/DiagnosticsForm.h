@@ -1,9 +1,10 @@
 #pragma once
+#include "../UI/OdysseyWindow.h"
 #include "../Application/DocumentSession.h"
 using namespace System::Windows::Forms;
 namespace OdysseyLipSync { namespace Forms {
     /// <summary>Independent read-only host and dependency diagnostics.</summary>
-    public ref class DiagnosticsForm sealed : public Form
+    public ref class DiagnosticsForm sealed : public OdysseyLipSync::UI::OdysseyWindow
     {
     public:
         DiagnosticsForm(Application::DocumentSession^ session)

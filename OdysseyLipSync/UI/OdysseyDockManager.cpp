@@ -1,4 +1,5 @@
 #include "OdysseyDockManager.h"
+#include "OdysseyWindow.h"
 using namespace System::IO;
 namespace OdysseyLipSync
 {
@@ -33,7 +34,7 @@ private:
     OdysseyDockManager^ manager_;
     OdysseyDockPanel^ panel_;
 };
-ref class DockFloatingWindow sealed : Form
+ref class DockFloatingWindow sealed : public OdysseyLipSync::UI::OdysseyWindow
 {
 public:
     DockFloatingWindow(OdysseyDockManager^ manager)
@@ -108,7 +109,7 @@ protected:
 private:
     OdysseyDockManager^ manager_;
 };
-ref class DockTargetPreview sealed : Form
+ref class DockTargetPreview sealed : public OdysseyLipSync::UI::OdysseyWindow
 {
 public:
     DockTargetPreview()
@@ -253,13 +254,8 @@ void OdysseyDockPanel::ApplyHeaderPreferences(Object^,EventArgs^)
     {
         int iconWidth=preferences->IconWidth,iconHeight=preferences->IconHeight;
         int actionHeight=iconHeight+2*preferences->HeaderButtonPadding;
-        int contentHeight=Math::Max(preferences->TitleHeight,Math::Max(preferences->ShowPanelIcons?iconHeight:0,
-            preferences->ShowPanelMenus||preferences->ShowPanelCloseButtons||preferences->ShowPanelMaximizeButtons?actionHeight:0));
-        header_->Height=OdysseyThemeManager::Scale(this,contentHeight+2*preferences->HeaderPadding+2*preferences->HeaderMargin);
-        int inset=OdysseyThemeManager::Scale(this,preferences->HeaderPadding+preferences->HeaderMargin);
-        header_->Padding=System::Windows::Forms::Padding(inset+OdysseyThemeManager::Scale(this,7),inset,inset+OdysseyThemeManager::Scale(this,3),inset);
+        header_->SizePanelHeader(preferences);
         title_->Margin=System::Windows::Forms::Padding(0);
-        header_->ImageScalingSize=Drawing::Size(OdysseyThemeManager::Scale(this,iconWidth),OdysseyThemeManager::Scale(this,iconHeight));
         title_->Image=OdysseyIconRegistry::Get(Id=="project"?"inverse:open":Id=="preview"?"dna":Id=="animation"?"animation":"settings",OdysseyThemeManager::Scale(this,Math::Max(iconWidth,iconHeight)));
         int actionIcon=OdysseyThemeManager::Scale(this,Math::Max(iconWidth,iconHeight));
         close_->Image=OdysseyIconRegistry::Get("close",actionIcon);menu_->Image=OdysseyIconRegistry::Get("panel-options",actionIcon);
@@ -417,6 +413,7 @@ OdysseyDockManager::OdysseyDockManager(Control ^ documents, Control ^ animation)
     AutoScaleMode = System::Windows::Forms::AutoScaleMode::Dpi;
     AutoScaleDimensions = SizeF(96, 96);
     Size = Drawing::Size(1280, 500);
+    branches_=gcnew List<SplitContainer^>();
     PersistenceEnabled = true;
     DockingEnabled = true;
     Preset = "Default";
@@ -567,6 +564,8 @@ void OdysseyDockManager::AddToGroup(OdysseyDockPanel^ panel,OdysseyTabControl^ g
     tab->Padding=System::Windows::Forms::Padding(0);
     tab->Tag = panel->Id;
     tab->BackColor=OdysseyThemeManager::Palette->Panel;tab->ForeColor=OdysseyThemeManager::Palette->Text;
+    if(flexible_)panel->Dock=(panel->Floating==nullptr&&panel->Home==panel->Region&&
+        panel->Id=="inspector")?DockStyle::Top:DockStyle::Fill;
     tab->Controls->Add(panel);
     group->TabPages->Add(tab);group->SelectedTab=tab;
     panel->Visible = true;
@@ -634,6 +633,7 @@ void OdysseyDockManager::FloatPanel(String ^ id)
     if(creatingDrag_){window->StartPosition=FormStartPosition::Manual;window->Size=dragInitialSize_;window->Location=dragInitialLocation_;window->Opacity=.5;}
     if(owner!=nullptr&&owner->Location.X < -10000){window->StartPosition=FormStartPosition::Manual;window->Location=owner->Location;window->ShowInTaskbar=false;}
     auto tabs=gcnew OdysseyTabControl();tabs->HideSingleTab=true;
+    if(flexible_)BindStrip(tabs);
     window->Controls->Add(tabs);floatingGroups_->Add(window,tabs);floatingIds_->Add(window,Guid::NewGuid().ToString("N"));
     RegisterDropTarget(tabs,"floating:"+floatingIds_[window]);RegisterDropTarget(window,"floating:"+floatingIds_[window]);
     window->FormClosing+=gcnew FormClosingEventHandler(this,&OdysseyDockManager::FloatingClosing);
@@ -738,6 +738,7 @@ Rectangle OdysseyDockManager::RegionPreview(String^ region,Rectangle workspace)
 void OdysseyDockManager::SetDragTarget(String^ target,Rectangle bounds)
 {
     dragTarget_=target;dragPreviewBounds_=bounds;
+    if(guides_!=nullptr&&(target==nullptr||target->StartsWith("floating:")))guides_->Hide();
     if(String::IsNullOrEmpty(target)||bounds.Width<=0||bounds.Height<=0)
     {if(dragPreview_!=nullptr)dragPreview_->Hide();return;}
     if(dragPreview_==nullptr)dragPreview_=gcnew DockTargetPreview();
@@ -745,8 +746,122 @@ void OdysseyDockManager::SetDragTarget(String^ target,Rectangle bounds)
     if(!dragPreview_->Visible)dragPreview_->Show(FindForm());
     dragPreview_->BringToFront();
 }
+// Standalone production panels use the same five targets as the editors.
+// The character selector stays above the left tree and transport stays outside it.
+void OdysseyDockManager::EnableWorkspaceDocking(){
+    flexible_=true;
+    for each(auto group in groups_->Values)BindStrip(group);
+}
+void OdysseyDockManager::BindStrip(OdysseyTabControl^ group){
+    group->MouseDown+=gcnew MouseEventHandler(this,&OdysseyDockManager::TabDown);
+    group->MouseMove+=gcnew MouseEventHandler(this,&OdysseyDockManager::TabMove);
+    group->MouseUp+=gcnew MouseEventHandler(this,&OdysseyDockManager::TabUp);
+}
+void OdysseyDockManager::TabDown(Object^ sender,MouseEventArgs^ e){
+    tabDrag_=nullptr;
+    auto strip=safe_cast<OdysseyTabControl^>(sender);
+    if(!DockingEnabled||e->Button!=System::Windows::Forms::MouseButtons::Left)return;
+    for(int i=0;i<strip->TabCount;++i)if(strip->GetHeaderHitBounds(i).Contains(e->Location)){
+        tabDrag_=safe_cast<String^>(strip->TabPages[i]->Tag);tabStart_=e->Location;break;
+    }
+}
+void OdysseyDockManager::TabMove(Object^ sender,MouseEventArgs^ e){
+    if(tabDrag_==nullptr||e->Button!=System::Windows::Forms::MouseButtons::Left||dragging_!=nullptr)return;
+    auto strip=safe_cast<OdysseyTabControl^>(sender);
+    if(!strip->Capture||(Math::Abs(e->Y-tabStart_.Y)<SystemInformation::DragSize.Height&&
+        Math::Abs(e->X-tabStart_.X)<SystemInformation::DragSize.Width))return;
+    auto id=tabDrag_;tabDrag_=nullptr;auto point=strip->PointToScreen(e->Location);
+    strip->Capture=false;BeginPanelDrag(id,point,Point(44,14));
+}
+void OdysseyDockManager::TabUp(Object^,MouseEventArgs^ e){
+    auto id=tabDrag_;tabDrag_=nullptr;
+    if(id!=nullptr&&e->Clicks==2){
+        if(Panels[id]->Floating==nullptr)FloatPanel(id);else ReturnPanel(id);
+    }
+}
+String^ OdysseyDockManager::AddSplit(WorkspaceSplit^ data){
+    auto target=groups_[data->Host];auto parent=target->Parent;
+    auto added=gcnew OdysseyTabControl();added->Tag=data->Name;added->HideSingleTab=true;
+    BindStrip(added);RegisterDropTarget(added,data->Name);groups_->Add(data->Name,added);
+    auto split=DockSplit(data->Stacked?Orientation::Horizontal:Orientation::Vertical,
+        Math::Max(100,target->Width),Math::Max(100,target->Height),40);
+    split->Tag=data;
+    int extent=(data->Stacked?split->Height:split->Width)-split->SplitterWidth;
+    int minimum=Math::Min(extent/3,OdysseyThemeManager::Scale(this,data->Stacked?150:205));
+    split->Panel1MinSize=minimum;split->Panel2MinSize=minimum;
+    SetDistance(split,(int)Math::Round(extent*data->Ratio));
+    parent->SuspendLayout();
+    try{
+        (data->Before?split->Panel1:split->Panel2)->Controls->Add(added);
+        (data->Before?split->Panel2:split->Panel1)->Controls->Add(target);
+        parent->Controls->Add(split);split->BringToFront();branches_->Add(split);
+    }finally{parent->ResumeLayout(true);}
+    return data->Name;
+}
+void OdysseyDockManager::PruneSplits(bool all){
+    for(int i=branches_->Count-1;i>=0;--i){
+        auto split=branches_[i];auto data=safe_cast<WorkspaceSplit^>(split->Tag);
+        auto leaf=groups_[data->Name];
+        if(leaf->TabCount||leaf->Parent->Parent!=split)continue;
+        bool retained=false;
+        for each(auto panel in Panels->Values)if(panel->Region==data->Name)retained=true;
+        if(retained&&!all)continue;
+        auto other=data->Before?split->Panel2:split->Panel1;
+        auto sibling=other->Controls[0];auto parent=split->Parent;
+        parent->Controls->Add(sibling);sibling->BringToFront();
+        dropTargets_->Remove(leaf);groups_->Remove(data->Name);branches_->RemoveAt(i);delete split;
+    }
+}
+bool OdysseyDockManager::Occupied(Control^ branch){
+    auto strip=dynamic_cast<OdysseyTabControl^>(branch);
+    if(strip!=nullptr)return strip->TabCount>0;
+    auto split=safe_cast<SplitContainer^>(branch);
+    bool a=Occupied(split->Panel1->Controls[0]),b=Occupied(split->Panel2->Controls[0]);
+    if(a)split->Panel1Collapsed=false;
+    if(b)split->Panel2Collapsed=false;
+    if(a&&!b)split->Panel2Collapsed=true;
+    if(b&&!a)split->Panel1Collapsed=true;
+    return a||b;
+}
+bool OdysseyDockManager::RegionOccupied(String^ name){
+    Control^ item=groups_[name];
+    while(dynamic_cast<SplitterPanel^>(item->Parent)!=nullptr&&branches_->Contains(dynamic_cast<SplitContainer^>(item->Parent->Parent)))
+        item=item->Parent->Parent;
+    return Occupied(item);
+}
+void OdysseyDockManager::WorkspaceTarget(Point point){
+    if(guides_==nullptr)guides_=gcnew EditorDockOverlay(true);
+    for each(auto pair in groups_){
+        auto group=pair.Value;
+        if(!group->Visible||!group->Enabled)continue;
+        auto area=DockVisibleBounds(group);if(!area.Contains(point))continue;
+        int unit=OdysseyThemeManager::Scale(group,36);
+        auto drop=guides_->Target(area,point,unit,true,group->TabCount>0,true);
+        String^ key=pair.Key;
+        if(drop==EditorDrop::Group)SetDragTarget(key,area);
+        else if(drop==EditorDrop::Outside){
+            dragTarget_=nullptr;dragPreviewBounds_=Rectangle::Empty;
+            if(dragPreview_!=nullptr)dragPreview_->Hide();
+        }
+        else{
+            auto part=area;
+            int gap=OdysseyThemeManager::Scale(this,OdysseyControlSettings::Current->SplitterWidth);
+            bool stacked=drop==EditorDrop::Top||drop==EditorDrop::Bottom;
+            bool before=drop==EditorDrop::Left||drop==EditorDrop::Top;
+            if(stacked){part.Height=(area.Height-gap)/2;if(!before)part.Y=area.Bottom-part.Height;}
+            else{part.Width=(area.Width-gap)/2;if(!before)part.X=area.Right-part.Width;}
+            proposed_=gcnew WorkspaceSplit();proposed_->Host=key;proposed_->Stacked=stacked;
+            proposed_->Before=before;proposed_->Ratio=.5;proposed_->Name="pane-"+Guid::NewGuid().ToString("N");
+            SetDragTarget("split:"+key,part);
+        }
+        guides_->Place(dragging_->Floating,Rectangle(area.X+(area.Width-3*unit)/2,area.Y+(area.Height-3*unit)/2,3*unit,3*unit),drop);
+        guides_->Invalidate();return;
+    }
+    SetDragTarget(nullptr,Rectangle::Empty);
+}
 void OdysseyDockManager::FindDragTarget(Point screenPosition)
 {
+    proposed_=nullptr;
     auto candidates=gcnew Dictionary<IntPtr,Form^>();
     for each(auto window in floatingGroups_->Keys)
     {
@@ -765,6 +880,7 @@ void OdysseyDockManager::FindDragTarget(Point screenPosition)
     }
     auto workspace=DockVisibleBounds(this);
     if(!workspace.Contains(screenPosition)){SetDragTarget(nullptr,Rectangle::Empty);return;}
+    if(flexible_){WorkspaceTarget(screenPosition);return;}
     if(fixedRightContent_!=nullptr&&DockVisibleBounds(fixedRightContent_).Contains(screenPosition)){SetDragTarget(nullptr,Rectangle::Empty);return;}
     int edge=OdysseyThemeManager::Scale(this,36);String^ region=nullptr;
     if(screenPosition.Y>=workspace.Bottom-edge)region=StandaloneAnimation?"Documents":"Animation";
@@ -788,6 +904,7 @@ void OdysseyDockManager::FindDragTarget(Point screenPosition)
 void OdysseyDockManager::EndPanelDrag(bool cancel)
 {
     auto panel=dragging_;auto target=dragTarget_;dragging_=nullptr;
+    if(guides_!=nullptr){delete guides_;guides_=nullptr;}
     SetDragTarget(nullptr,Rectangle::Empty);
     if(panel==nullptr)return;
     panel->CaptureHeader(false);
@@ -811,11 +928,13 @@ void OdysseyDockManager::EndPanelDrag(bool cancel)
     }
     else if(!String::IsNullOrEmpty(target))
     {
-        if(target->StartsWith("panel:"))DockWith(panel->Id,target->Substring(6));
+        if(proposed_!=nullptr&&target->StartsWith("split:"))Move(panel->Id,AddSplit(proposed_));
+        else if(target->StartsWith("panel:"))DockWith(panel->Id,target->Substring(6));
         else if(target->StartsWith("floating:"))
         {for each(auto pair in floatingIds_)if(pair.Value==target->Substring(9)){DockInWindow(panel->Id,pair.Key);break;}}
         else Move(panel->Id,target);
     }
+    proposed_=nullptr;if(flexible_)PruneSplits(false);
     dragOriginWindow_=nullptr;dragOriginRegion_=nullptr;dragOriginSelection_=nullptr;
 }
 void OdysseyDockManager::TogglePanel(String ^ id)
@@ -832,16 +951,20 @@ void OdysseyDockManager::Visibility()
     bool a = groups_["Left"]->TabCount == 0, b = groups_["LowerLeft"]->TabCount == 0,
          c = groups_["BottomLeft"]->TabCount == 0;
     root_->Panel1Collapsed = a && b && c && fixedLeftHeader_==nullptr;
-    leftStack_->Visible = !(a && b && c);
+    leftStack_->Visible = !flexible_&&!(a && b && c);
     leftStack_->Panel1Collapsed = a && !(b && c);
     leftStack_->Panel2Collapsed = b && c && !a;
     lowerLeft_->Panel1Collapsed = b && !c;
     lowerLeft_->Panel2Collapsed = c && !b;
     bool characterEmpty=groups_["Character"]->TabCount==0, inspectorEmpty=groups_["LowerRight"]->TabCount==0;
+    if(flexible_){
+        inspectorEmpty=!RegionOccupied("LowerRight");
+        RegionOccupied("Documents");RegionOccupied("Right");
+    }
     right_->Panel2Collapsed = fixedRightContent_==nullptr&&characterEmpty&&inspectorEmpty;
     rightStack_->Panel1Collapsed=characterEmpty&&!inspectorEmpty;
     rightStack_->Panel2Collapsed=inspectorEmpty&&!characterEmpty;
-    bool previewEmpty=groups_["Right"]->TabCount==0;
+    bool previewEmpty=flexible_?!RegionOccupied("Right"):groups_["Right"]->TabCount==0;
     if(previewEmpty&&topWorkspace_->Panel1Collapsed)topWorkspace_->Panel1Collapsed=false;
     topWorkspace_->Panel2Collapsed = previewEmpty;
     if(StandaloneAnimation){center_->Panel1Collapsed=false;center_->Panel2Collapsed=true;}
@@ -857,7 +980,7 @@ void OdysseyDockManager::Visibility()
         }
         center_->Panel2Collapsed=animationEmpty;
     }
-    if(Panels->ContainsKey("dialogue"))topWorkspace_->Panel1Collapsed=groups_["Documents"]->TabCount==0&&!topWorkspace_->Panel2Collapsed;
+    if(Panels->ContainsKey("dialogue"))topWorkspace_->Panel1Collapsed=(flexible_?!RegionOccupied("Documents"):groups_["Documents"]->TabCount==0)&&!topWorkspace_->Panel2Collapsed;
     for each (auto tabs in groups_->Values)
         tabs->PerformLayout();
 }
@@ -877,7 +1000,8 @@ void OdysseyDockManager::DockDrop(Object ^ sender, DragEventArgs ^ e)
     {
         auto panel = safe_cast<OdysseyDockPanel ^>(e->Data->GetData(OdysseyDockPanel::typeid));
         String^ target=nullptr;if(!dropTargets_->TryGetValue(safe_cast<Control^>(sender),target))return;
-        if(target->StartsWith("panel:"))DockWith(panel->Id,target->Substring(6));
+        if(proposed_!=nullptr&&target->StartsWith("split:"))Move(panel->Id,AddSplit(proposed_));
+        else if(target->StartsWith("panel:"))DockWith(panel->Id,target->Substring(6));
         else if(target->StartsWith("floating:"))
         {for each(auto pair in floatingIds_)if(pair.Value==target->Substring(9)){DockInWindow(panel->Id,pair.Key);break;}}
         else Move(panel->Id,target);
@@ -947,6 +1071,7 @@ void OdysseyDockManager::SetLayout(String ^ name)
         if (p->Collapsed)
             p->ToggleCollapse();
     }
+    if(flexible_)PruneSplits(true);
     if (Panels->ContainsKey("pipeline"))
         ShowPanel("pipeline");
     root_->Panel1Collapsed = false;
@@ -960,6 +1085,7 @@ void OdysseyDockManager::SetLayout(String ^ name)
     root_->PerformLayout();
     root_->Panel2->PerformLayout();
     right_->PerformLayout();
+    if(flexible_)inspector=OdysseyThemeManager::Scale(this,384)+right_->SplitterWidth;
     SetDistance(right_, Math::Max(100, right_->Width - inspector));
     right_->Panel1->PerformLayout();
     center_->PerformLayout();
@@ -1050,9 +1176,17 @@ void OdysseyDockManager::SaveLayout()
 {
     if (!PersistenceEnabled)
         return;
-    auto layout = gcnew DockLayout();layout->Version=StandaloneAnimation?4:3;
+    auto layout = gcnew DockLayout();layout->Version=flexible_?5:StandaloneAnimation?4:3;
     layout->DialogueOutputVisible=DialogueOutputVisible;layout->DialogueOutputPinned=DialogueOutputPinned;layout->DialogueOutputHeight=DialogueOutputHeight;
     layout->Preset = Preset;
+    layout->Splits=gcnew List<WorkspaceSplit^>();
+    for each(auto split in branches_){
+        auto data=safe_cast<WorkspaceSplit^>(split->Tag);
+        int extent=(data->Stacked?split->Height:split->Width)-split->SplitterWidth;
+        if(extent>0&&!split->Panel1Collapsed&&!split->Panel2Collapsed)
+            data->Ratio=Math::Max(.05,Math::Min(.95,split->SplitterDistance/(double)extent));
+        layout->Splits->Add(data);
+    }
     // SplitterDistance retains the docked size while a detached/hidden panel has
     // a zero-width SplitterPanel; persist that retained size for its return.
     layout->PreviewWidth = Math::Max(140,topWorkspace_->Width-topWorkspace_->SplitterDistance-topWorkspace_->SplitterWidth);
@@ -1108,16 +1242,22 @@ void OdysseyDockManager::RestoreLayout()
         auto layout = serializer->Deserialize<DockLayout ^>(File::ReadAllText(SettingsPath()));
         if (layout == nullptr || layout->Panels == nullptr)
             return;
-        if (layout->Version != 3 && !(StandaloneAnimation&&layout->Version==4))
+        if (layout->Version != 3 && !(StandaloneAnimation&&layout->Version==4) && !(flexible_&&layout->Version==5))
         {
             SetLayout("Default");
             return;
         }
         SetLayout(layout->Preset);
+        if(flexible_&&layout->Splits!=nullptr&&layout->Splits->Count<=32)
+            for each(auto data in layout->Splits){
+                if(data==nullptr||String::IsNullOrEmpty(data->Name)||!data->Name->StartsWith("pane-")||
+                    data->Host=="Left"||groups_->ContainsKey(data->Name)||!groups_->ContainsKey(data->Host)||!(data->Ratio>0&&data->Ratio<1))continue;
+                AddSplit(data);
+            }
         DialogueOutputVisible=layout->DialogueOutputVisible;DialogueOutputPinned=layout->DialogueOutputPinned;DialogueOutputHeight=Math::Max(60,Math::Min(600,layout->DialogueOutputHeight));
         auto restoredWindows=gcnew Dictionary<String^,Form^>();
         for each (auto p in layout->Panels)
-            if (Panels->ContainsKey(p->Id) && !Panels[p->Id]->Fixed && groups_->ContainsKey(p->Region) && !(StandaloneAnimation&&layout->Version==3&&(p->Id=="preview"||p->Id=="dialogue")))
+            if (!(flexible_&&layout->Version<5&&(p->Id=="project"||p->Id=="inspector")) && Panels->ContainsKey(p->Id) && !Panels[p->Id]->Fixed && groups_->ContainsKey(p->Region) && !(StandaloneAnimation&&layout->Version==3&&(p->Id=="preview"||p->Id=="dialogue")))
             {
                 Move(p->Id, p->Region);
                 if (p->Collapsed)
@@ -1126,7 +1266,7 @@ void OdysseyDockManager::RestoreLayout()
                 {
                     if(!String::IsNullOrEmpty(p->FloatingGroup)&&restoredWindows->ContainsKey(p->FloatingGroup))DockInWindow(p->Id,restoredWindows[p->FloatingGroup]);
                     else {Panels[p->Id]->Float();if(!String::IsNullOrEmpty(p->FloatingGroup))restoredWindows[p->FloatingGroup]=Panels[p->Id]->Floating;}
-                    auto area = Screen::FromControl(this)->WorkingArea;
+                    auto area = Screen::FromRectangle(Rectangle(p->X,p->Y,p->Width,p->Height))->WorkingArea;
                     Panels[p->Id]->Floating->Bounds = Rectangle(Math::Max(area.Left, Math::Min(area.Right - 240, p->X)),
                                                                 Math::Max(area.Top, Math::Min(area.Bottom - 180, p->Y)),
                                                                 Math::Max(240, Math::Min(area.Width, p->Width)),
@@ -1137,7 +1277,7 @@ void OdysseyDockManager::RestoreLayout()
                     HidePanel(p->Id);
             }
         SetDistance(root_, Math::Max(100, Math::Min(root_->Width - 400, layout->LeftWidth)));
-        if(fixedRightContent_==nullptr)SetDistance(right_,
+        if(fixedRightContent_==nullptr&&(!flexible_||layout->Version>=5))SetDistance(right_,
                     Math::Max(100, right_->Width - Math::Max(270, Math::Min(right_->Width / 2, layout->RightWidth))));
         SetDistance(center_, static_cast<int>(center_->Height * Math::Max(.2, Math::Min(.8, layout->DocumentRatio))));
         if (layout->ActiveTabs != nullptr)

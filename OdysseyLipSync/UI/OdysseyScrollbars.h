@@ -89,6 +89,9 @@ public:
     property Control^ Content {Control^ get(){return content_;}}
     property OdysseyHScrollBar^ HorizontalBar {OdysseyHScrollBar^ get(){return horizontal_;}}
     property OdysseyVScrollBar^ VerticalBar {OdysseyVScrollBar^ get(){return vertical_;}}
+internal:
+    property int PreviewBarWidth;
+public:
     property bool ShowVerticalBar {bool get(){return showVerticalBar_;} void set(bool value);}
     property System::Drawing::Rectangle ViewportBounds {System::Drawing::Rectangle get();}
     event EventHandler^ ViewportChanged;

@@ -1,15 +1,15 @@
 #pragma once
+#include "../UI/OdysseyWindow.h"
 #include "../UI/OdysseyUI.h"
 #include "../Unreal/PreviewController.h"
-namespace OdysseyLipSync { namespace Forms {
-    public ref class ApplicationSettingsForm sealed : public System::Windows::Forms::Form {
+namespace OdysseyLipSync { namespace UI { ref class SettingsControlPreview; } namespace Forms {
+    public ref class ApplicationSettingsForm sealed : public OdysseyLipSync::UI::OdysseyEditorWindow {
     public:
         ApplicationSettingsForm(Application::DocumentSession^ session,Unreal::PreviewSettings^ settings);
         ~ApplicationSettingsForm();
         property Unreal::PreviewSettings^ Preview {Unreal::PreviewSettings^ get(){return settings_;}}
         void ShowGroup(String^ name);
     private:
-        System::Drawing::Icon^ ownedIcon_;
         Unreal::PreviewSettings^ settings_;
         System::Windows::Forms::TextBox^ editor_;
         System::Windows::Forms::TextBox^ project_;
@@ -54,16 +54,21 @@ namespace OdysseyLipSync { namespace Forms {
         ComboBox^ titleAlignment_;ComboBox^ iconAlignment_;
         NumericUpDown^ titleHeight_;NumericUpDown^ iconWidth_;NumericUpDown^ iconHeight_;NumericUpDown^ headerPadding_;NumericUpDown^ headerMargin_;
         UI::OdysseyControlPreferences^ ReadControls();
-        void PreviewGraphics(Object^,EventArgs^);void RestoreGraphics();void ApplyGraphics(UI::OdysseyThemeDefinition^,UI::OdysseyControlPreferences^);
+        UI::SettingsControlPreview^ controlPreview_;
+        void PreviewControls(Object^,EventArgs^);
+        void PreviewDna(Object^,EventArgs^);void RestoreGraphics();void ApplyGraphics(UI::OdysseyThemeDefinition^,UI::OdysseyControlPreferences^);
         ComboBox^ frameRate_;ComboBox^ previewRate_;
         Object^ settingsProject_;int originalFrameRate_;
         Label^ pluginProject_;
+        String^ activePage_;
+        UI::OdysseyToolTip^ tips_;
         void AddPageNode(String^ group,String^ title,String^ page);
         Odyssey::Classes::Systems::Dialogue::Characters::FacialRigProfile^ rig_;
         UI::OdysseyDataGrid^ bindings_;UI::OdysseyDataGrid^ bones_;ComboBox^ rigPreset_;bool rigDirty_,bindingRig_;
         void BindingError(Object^,DataGridViewDataErrorEventArgs^);void BuildRigPage();void BindRig();void RigChanged(Object^,EventArgs^);void BindingChanged(Object^,DataGridViewCellEventArgs^);void RigFile(Object^,EventArgs^);
         void GroupChanged(Object^ sender,EventArgs^ e);
         void DrawGroup(Object^ sender,DrawItemEventArgs^ e);
+        void PathHint(Object^ sender,EventArgs^ e);
         void Browse(Object^ sender,EventArgs^ e);
         void Save(Object^ sender,EventArgs^ e);
     };

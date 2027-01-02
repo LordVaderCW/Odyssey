@@ -5,7 +5,21 @@ with recordings on the left, Screenplay / Matched lines / Detected directions /
 Words / timing / Output tabs in the centre, a schematic preview on the right, and a shared waveform
 and transport below. The Advanced Editor / Full editor switch is retired.
 **Edit > Find dialogue** opens a focused Dialogue resources tab; source editing
-remains available through **Screenplay > Open independent screenplay editor**.
+is available through **Dialogue > Screenplay Writer**. Use the paragraph tools
+or Ctrl+1 through Ctrl+6 for a scene, action, character, parenthetical, dialogue
+or transition. Select a heading in **Scenes** to jump to it. Double-click a
+name in **Cast** to insert a cue. The numbers beside the names count dialogue
+lines. Double-click a paragraph in the page preview to edit its source.
+
+Drag the dividers to resize panes. F6 toggles the outline and F7 toggles the
+page preview. Ctrl+F opens Find and Ctrl+H focuses the replacement. Use F3
+or Shift+F3 to move between matches. Replace changes the selected match only.
+Escape closes the search bar.
+
+Use **Apply to project** to parse the dialogue and refresh the project.
+**Save As** (Ctrl+S) writes a separate editable source file. Use
+**Tools > Plugins** to check local speech dependencies and **View > Output**
+to read the application log.
 The actual MetaHuman remains in the native shaded/topology preview window.
 
 Use **File > Open**, **Ctrl+O**, or the guided workspace's **Open** button to
@@ -47,7 +61,7 @@ LipSync Directions use compact Segoe UI text, a bold accent-colored label, and
 subtle shading. Both `LipSync Directions:` and `[lipsync]` use this style; playback
 highlights the following spoken dialogue, never the animation instructions.
 Editorial notes and branches remain readable; internal tags and persistent IDs are
-hidden. The original source is retained for parsing and the independent screenplay editor. Opening a
+hidden. The original source is retained for parsing and Screenplay Writer. Opening a
 workspace starts on this reading tab; matching results have their own tab.
 **Follow dialogue** selects and scrolls the active matched line and screenplay
 paragraph during playback or scrubbing. Disable it to browse independently.
@@ -307,7 +321,7 @@ scrubbing backwards or pausing. Source animation exports remain unchanged.
 
 Use **Animation > Generation settings…** to set preparation from 0 to 200 ms
 (default 80 ms), then **Create animation**, followed by **Preview MetaHuman**.
-**Project > Project properties** exposes **Speech preparation (seconds)**.
+**File > Project properties** exposes **Speech preparation (seconds)**.
 The duration is a tunable articulation setting, not a measured audiovisual offset.
 Short contiguous phonemes cap their incoming preparation to half the preceding
 phoneme duration. F/V lip-to-teeth contact is prepared before acoustic onset and
@@ -389,12 +403,16 @@ undo, tuning curves, and MetaHuman camera recording in the Unreal plugin.
 Open **Tools > Settings**. Application paths, appearance, Unreal integration and
 LipSync settings now have separate sidebar groups and pages. Under **Appearance
 Settings > Control Customisations**, choose whether panel headers display title
-icons, options menus or close buttons. Options menus and close buttons start
-hidden. Title/icon alignment, title height, icon dimensions, padding and margin
-are customisable here too. All panel titles use navy with white text/icons.
-Appearance changes preview immediately; Save remembers them on the next launch.
-Cancel, Escape or closing Settings restores the previous appearance. Only Light
-and Dark theme bases are offered. Use the **Window** menu to
+icons, options menus, maximize or hide buttons. Edit a setting to see its effect
+in the pinned **Control preview** below the settings. All examples appear
+together at a reduced scale. Save applies the exact dimensions you enter.
+Try the tabs, drag the splitter or click the Face header to test its speed.
+Sample commands leave your project untouched.
+
+**Save** applies your control changes to the application and remembers them
+for the next launch. Cancel, Escape or closing Settings discards the draft.
+Theme colours still preview across windows as you edit them. Only Light
+and Dark theme bases are offered. Use the **View** menu to
 show or hide panels even when their header buttons are hidden.
 
 **LipSync Settings > Frame Rate** sets the project's animation rate and the

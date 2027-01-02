@@ -1,4 +1,5 @@
 #pragma once
+#include "../UI/OdysseyWindow.h"
 #include "TimelineViewport.h"
 #include "../UI/OdysseyUI.h"
 using namespace System;
@@ -78,7 +79,7 @@ namespace OdysseyLipSync { namespace Controls {
         void DrawHead(Graphics^ g);
         void ClearClick(Object^,EventArgs^);void DeleteClick(Object^,EventArgs^);void EditorClick(Object^,EventArgs^);
     };
-    public ref class TimeConfigurationForm sealed : Form {
+    public ref class TimeConfigurationForm sealed : public OdysseyLipSync::UI::OdysseyWindow {
     public:TimeConfigurationForm(Application::DocumentSession^ session);
     private:
         Object^ boundProject_;Object^ boundLine_;

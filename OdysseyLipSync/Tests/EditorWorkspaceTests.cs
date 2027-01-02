@@ -17,8 +17,18 @@ internal static class EditorWorkspaceTests
 {
     static int assertions;
     const BindingFlags Flags=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
-    static object Field(object target,string name){return target.GetType().GetField(name,Flags).GetValue(target);}
-    static void Call(object target,string name,params object[] args){target.GetType().GetMethod(name,Flags).Invoke(target,args);}
+    static object Field(object target,string name){
+        for(Type type=target.GetType();type!=null;type=type.BaseType){
+            var field=type.GetField(name,Flags);if(field!=null)return field.GetValue(target);
+        }
+        throw new MissingFieldException(target.GetType().Name,name);
+    }
+    static void Call(object target,string name,params object[] args){
+        for(Type type=target.GetType();type!=null;type=type.BaseType){
+            var method=type.GetMethod(name,Flags);if(method!=null){method.Invoke(target,args);return;}
+        }
+        throw new MissingMethodException(target.GetType().Name,name);
+    }
     static void Check(bool value,string message){assertions++;if(!value)throw new Exception(message);}
     static void Near(double value,double expected,string message){Check(Math.Abs(value-expected)<.00001,message+": "+value);}
     static void Pump(int ms){var clock=System.Diagnostics.Stopwatch.StartNew();while(clock.ElapsedMilliseconds<ms){WF.Application.DoEvents();Thread.Sleep(2);}}
@@ -188,6 +198,375 @@ internal static class EditorWorkspaceTests
             form.Close();
         }
     }
+    static void CheckWindowIcon(WF.Form window)
+    {
+        using(var brand=Odyssey.Classes.Global.Application.SdkBranding.CreateIcon(Odyssey.Classes.Global.Application.OdysseyBrandAsset.LipSyncIcon))
+        using(var expected=brand.ToBitmap())
+        using(var actual=window.Icon.ToBitmap()){
+            Check(window.ShowIcon&&expected.Size==actual.Size,window.Text+" has a caption icon");
+            for(int y=0;y<expected.Height;y++)for(int x=0;x<expected.Width;x++)
+                if(actual.GetPixel(x,y)!=expected.GetPixel(x,y))throw new Exception(window.Text+" has the wrong app icon");
+        }
+    }
+    static void AnimationSourceSampling()
+    {
+        using(var session=new A.DocumentSession())
+        using(var graph=new C.AnimationGraphControl(session)){
+            session.AddLine();
+            var source=new FacialAnimation{Duration=2,DialogueId=session.SelectedLine.Id};
+            foreach(string name in new[]{"jawOpen","lipClose"}){
+                var curve=new FacialCurve{Channel=name};
+                curve.Keys.Add(new FacialKey{Time=0,Value=source.Curves.Count==0?.25:.75});
+                source.Curves.Add(curve);
+            }
+            session.SelectedLine.Animation=source;session.Notify();
+            graph.Size=new Size(1000,480);graph.UseWorkspaceTabs();
+            var preview=new FacialAnimation{Duration=2};
+            var other=new FacialCurve{Channel="lipClose"};other.Keys.Add(new FacialKey{Time=0,Value=.1});
+            preview.Curves.Add(other);session.SpeechPreview=preview;
+            var tree=(WF.TreeView)Field(graph,"trackTree_");
+            Call(graph,"TrackSelected",tree,new WF.TreeViewEventArgs(tree.Nodes[0]));
+            Call(graph,"StartSampling",null,EventArgs.Empty);
+            Wait(()=>(int)Field(graph,"displayVersion_")== (int)Field(graph,"sampleVersion_"),"source sampling finishes with a shorter audition");
+            var samples=(Dictionary<int,PointF[]>)Field(graph,"samples_");
+            Check(samples.Count==2&&samples.ContainsKey(1),"master retains tracks absent from the audition");
+            foreach(int i in new[]{0,1}){
+                var expected=(PointF)graph.GetType().GetMethod("KeyPoint",Flags).Invoke(graph,new object[]{source.Curves[i].Keys[0]});
+                Near(samples[i][0].Y,expected.Y,"graph samples the same source as editable keys");
+            }
+            Check(session.CapturePreview().Animation==preview,"character still uses the speech audition");
+            session.SpeechPreview=null;
+            using(var second=new C.AnimationGraphControl(session)){
+                foreach(var view in new[]{graph,second}){
+                    Call(view,"ClearSelection");Call(view,"ActivateTrack",0);
+                    ((HashSet<int>)Field(view,"selected_")).Add(0);
+                    Call(view,"ActivateTrack",0);
+                }
+                Call(second,"DeleteSelection",null,EventArgs.Empty);
+                Check(source.Curves[0].Keys.Count==0&&((HashSet<int>)Field(graph,"selected_")).Count==0,
+                    "deleting a key in another view clears its stale index");
+                Call(graph,"FitSelected",null,EventArgs.Empty);
+            }
+        }
+    }
+
+    static void AnimationTools(C.AnimationGraphControl graph,A.DocumentSession session)
+    {
+        var main=(WF.ToolStrip)Field(graph,"mainBar_");
+        int tools=0;
+        foreach(WF.ToolStripItem item in main.Items){
+            var host=item as WF.ToolStripControlHost;
+            var button=host==null?null:host.Control as UI.OdysseyButton;
+            if(button==null)continue;
+            ++tools;
+            Check(button.MediaPlaybackButton&&button.Width==UI.OdysseyThemeManager.Scale(graph,24)&&button.Height==button.Width&&button.Image!=null,
+                "24px media artwork on "+button.AccessibleName+" "+button.Bounds);
+        }
+        Check(tools==13,"media and navigation actions use icon controls");
+        var type=graph.GetType();
+        int top=(int)type.GetMethod("RulerTop",Flags).Invoke(graph,null);
+        int left=(int)type.GetMethod("PlotLeft",Flags).Invoke(graph,null);
+        int width=(int)type.GetMethod("PlotWidth",Flags).Invoke(graph,null);
+        Func<int,WF.MouseEventArgs> mouse=x=>new WF.MouseEventArgs(WF.MouseButtons.Left,1,UI.OdysseyThemeManager.Scale(graph,x),UI.OdysseyThemeManager.Scale(graph,top+5),0);
+        var press=mouse(left+width/4);var drag=mouse(left+width/2);
+        Call(graph,"OnMouseDown",press);
+        Check(graph.Capture&&graph.Cursor==WF.Cursors.Hand,"ruler captures a scrub with the hand cursor");
+        double start=session.Position;Call(graph,"OnMouseMove",drag);Call(graph,"OnMouseUp",drag);
+        Check(session.Position>start&&!graph.Capture,"dragging the pick seeks and releases capture");
+        session.Seek(8.1);
+    }
+    static void Persistence(string directory)
+    {
+        string path=Path.Combine(directory,"editor-layout.json");
+        Func<UI.OdysseyTabControl> make=()=>{
+            var tabs=new UI.OdysseyTabControl();
+            tabs.TabPages.Add("Dope Sheet");tabs.TabPages.Add("Curve Editor");tabs.TabPages.Add("FDS Controls");tabs.TabPages.Add("Unreal return");
+            tabs.SelectedIndex=1;return tabs;
+        };
+        using(var owner=new WF.Form{StartPosition=WF.FormStartPosition.Manual,Location=new Point(-30000,-30000),ShowInTaskbar=false}){
+            owner.Show();
+            Size frame,take;int distance;
+            var tabs=make();
+            using(var editor=new C.DockingEditorWindow(tabs,null)){
+                editor.StartPosition=WF.FormStartPosition.Manual;editor.Location=owner.Location;editor.Show(owner);Pump(50);
+                Call(editor,"ConfigureLayout",path);
+                editor.ClientSize=new Size(1190,682);frame=editor.Size;
+                var sheet=tabs.TabPages[0];var curves=tabs.TabPages[1];var fds=tabs.TabPages[2];
+                DragEditorPage(sheet,tabs,new Point(tabs.Width-5,tabs.Height/2),"Right");
+                var split=(WF.SplitContainer)tabs.Parent.Parent;
+                split.SplitterDistance=655;distance=split.SplitterDistance;
+                Call(editor,"FloatPage",fds,owner.Location);var floating=fds.FindForm();floating.ClientSize=new Size(940,600);take=floating.Size;
+                tabs.SelectedTab=curves;editor.Close();Pump(50);
+                Check(!editor.Visible&&!floating.Visible&&File.Exists(path),"closing saves both docked and floating panes");
+                editor.Show(owner);Pump(50);Check(floating.Visible&&floating.Size==take,"reopening restores the floating editor");
+            }
+            tabs=make();
+            using(var editor=new C.DockingEditorWindow(tabs,null)){
+                editor.StartPosition=WF.FormStartPosition.Manual;editor.Location=owner.Location;Call(editor,"ConfigureLayout",path);
+                editor.Show(owner);Pump(150);
+                Check(editor.Size==frame&&tabs.TabCount==2&&tabs.SelectedTab.Text=="Curve Editor"&&editor.OwnedForms.Length==1,"restored layout and selected tab from disk");
+                var split=(WF.SplitContainer)tabs.Parent.Parent;
+                Check(Math.Abs(split.SplitterDistance-distance)<=2&&editor.OwnedForms[0].Size==take,"restored split ratio and floating bounds");
+                ((WF.Button)Field(editor,"reset_")).PerformClick();Pump(80);
+                Check(tabs.Parent==editor&&tabs.TabCount==4&&tabs.SelectedIndex==1&&editor.OwnedForms.Length==0&&editor.ClientSize==new Size(1000,616),"reset restores all pages and editor size");
+            }
+        }
+    }
+    static void SpeechResize(C.SpeechEditorWindow speech)
+    {
+        var tabs=(WF.TabControl)Field(speech,"tabs_");
+        var old=speech.Size;var before=tabs.Size;int changes=0;
+        EventHandler changed=(s,e)=>++changes;tabs.SizeChanged+=changed;
+        Call(speech,"OnResizeBegin",EventArgs.Empty);
+        for(int i=1;i<=40;i++){speech.Size=new Size(old.Width+2*i,old.Height+i);WF.Application.DoEvents();}
+        Check(changes==0&&tabs.Size==before,"speech plot layout deferred during interactive resize");
+        Call(speech,"OnResizeEnd",EventArgs.Empty);Pump(80);
+        Console.WriteLine("Speech resize: 40 changes, "+changes+" tab layout changes including release");
+        Check(tabs.Width>before.Width&&tabs.Height>before.Height&&changes==1,"speech tabs resize once on release");
+        tabs.SizeChanged-=changed;speech.Size=old;Pump(100);
+    }
+    static void LinkedTime(WF.Control sheet,WF.Control graph,A.DocumentSession session)
+    {
+        var view=Field(graph,"time_");
+        Check(view==Field(sheet,"time_"),"graph views share the same horizontal timeline");
+        Func<double> start=()=>(double)Field(view,"Offset");
+        Func<double> span=()=>session.Duration/(double)Field(view,"Zoom");
+        Func<WF.Control,string,int> metric=(control,name)=>(int)control.GetType().GetMethod(name,Flags).Invoke(control,null);
+        Action<WF.Control> aligned=control=>{
+            var point=(PointF)control.GetType().GetMethod("KeyPoint",Flags).Invoke(control,new object[]{new FacialKey{Time=session.Position}});
+            double x=(point.X-metric(control,"PlotLeft"))/metric(control,"PlotWidth");
+            Near(x,(session.Position-start())/span(),"time maps to the same fraction in both panes");
+        };
+        var wheel=new WF.MouseEventArgs(WF.MouseButtons.None,0,metric(sheet,"PlotLeft")+metric(sheet,"PlotWidth")/2,200,120);
+        double original=span();
+        Call(sheet,"NavigateWheel",wheel,WF.Keys.Control);
+        Near(span(),original/1.25,"dope sheet zoom");aligned(sheet);aligned(graph);
+        double left=start();
+        Func<int,WF.MouseEventArgs> pan=dx=>new WF.MouseEventArgs(WF.MouseButtons.Middle,1,
+            UI.OdysseyThemeManager.Scale(graph,metric(graph,"PlotLeft")+120+dx),UI.OdysseyThemeManager.Scale(graph,metric(graph,"PlotTop")+8),0);
+        Call(graph,"OnMouseDown",pan(0));Call(graph,"OnMouseMove",pan(-55));Call(graph,"OnMouseUp",pan(-55));
+        Check(start()>left&&(bool)Field(view,"Follow"),"curve pan updates the sheet and keeps playback following");
+        aligned(sheet);aligned(graph);
+        var follow=(WF.Button)Field(sheet,"follow_");follow.PerformClick();
+        Check(!(bool)Field(view,"Follow")&&!((UI.OdysseyButton)Field(graph,"follow_")).Primary,"turning off follow updates the other button");
+        follow.PerformClick();
+        left=start();session.Seek(left+span()*.9-.06);
+        session.Play();
+        try{Wait(()=>{session.Tick();return start()>left;},"playback crosses the follow threshold after a pan");}
+        finally{session.Pause();}
+        Check(session.Position>=start()&&session.Position<=start()+span(),"playhead visible in both editors after auto-pan");
+        aligned(sheet);aligned(graph);
+        session.Seek(8.1);
+        Call(graph,"NavigateWheel",new WF.MouseEventArgs(WF.MouseButtons.None,0,metric(graph,"PlotLeft"),200,-120),WF.Keys.Control);
+        Near(span(),original,"inverse zoom from the curve editor");aligned(sheet);aligned(graph);
+    }
+    static void DragEditorPage(WF.TabPage page,WF.TabControl destination,Point local,string zone)
+    {
+        var source=(UI.OdysseyTabControl)page.Parent;source.SelectedTab=page;
+        var form=source.FindForm();var hit=source.GetHeaderHitBounds(source.SelectedIndex);
+        Call(form,"Down",source,new WF.MouseEventArgs(WF.MouseButtons.Left,1,hit.Left+5,hit.Top+5,0));
+        var p=source.PointToClient(destination.PointToScreen(local));
+        var mouse=new WF.MouseEventArgs(WF.MouseButtons.Left,1,p.X,p.Y,0);
+        Call(form,"DragTab",source,mouse);
+        var overlay=(WF.Form)Field(form,"preview_");var guide=(WF.Form)Field(form,"guides_");
+        Check(overlay!=null&&overlay.Visible&&overlay.Opacity<.6&&guide.Visible,"translucent destination and docking guides");
+        var area=destination.RectangleToScreen(destination.ClientRectangle);
+        Check(zone=="Right"?overlay.Right==area.Right&&overlay.Width<area.Width:
+            zone=="Bottom"?overlay.Bottom==area.Bottom&&overlay.Height<area.Height:
+            zone=="Top"?overlay.Top==area.Top&&overlay.Height<area.Height:
+            overlay.Bounds==area,"expected "+zone+" preview in "+area+", saw "+overlay.Bounds);
+        if(form!=destination.FindForm())Check(form.Opacity<.7,"dragged floating window becomes translucent");
+        Call(form,"Up",source,mouse);Pump(100);
+        Check(overlay.IsDisposed&&guide.IsDisposed,"drag overlay and guides released after drop");
+    }
+    static void AnimationDocking(WF.Form editor,WF.TabControl tabs,A.DocumentSession session,string directory)
+    {
+        var initial=tabs.TabPages[1];var dope=tabs.TabPages[0];tabs.SelectedTab=dope;
+        var button=(WF.Button)Field(editor,"dockButton_");button.PerformClick();Pump(80);
+        var detached=dope.FindForm();
+        Check(detached!=editor&&detached.Owner==editor&&tabs.TabCount==3&&dope.Controls[0].Visible,"floating dope sheet stays in the Animation Editor window family");
+        CheckWindowIcon(detached);tabs.SelectedTab=initial;Pump(40);
+        Check(initial.Controls[0].Visible&&dope.Controls[0].Visible,"independent graph views remain visible together");
+        detached.Size=detached.MinimumSize;Pump(50);
+        LinkedTime(dope.Controls[0],initial.Controls[0],session);
+        ((WF.Button)Field(detached,"dockButton_")).PerformClick();Pump(80);
+        Check(tabs.TabCount==4&&tabs.TabPages[0]==dope&&dope.FindForm()==editor,"docking restores original tab order");
+        var hit=((UI.OdysseyTabControl)tabs).GetHeaderHitBounds(0);
+        Call(editor,"Down",tabs,new WF.MouseEventArgs(WF.MouseButtons.Left,1,hit.Left+5,hit.Top+5,0));
+        Call(editor,"Up",tabs,new WF.MouseEventArgs(WF.MouseButtons.Left,1,-50,hit.Bottom+50,0));Pump(80);
+        Check(dope.FindForm()!=editor&&tabs.TabCount==3,"dragging a header outside the strip detaches its tab");
+        DragEditorPage(dope,tabs,new Point(tabs.Width-15,tabs.Height/2),"Right");
+        tabs.SelectedTab=initial;Pump(150);
+        Check(dope.FindForm()==editor&&dope.Parent!=tabs&&initial.Controls[0].Visible&&dope.Controls[0].Visible,"right split shows both views");
+        LinkedTime(dope.Controls[0],initial.Controls[0],session);
+        var split=(WF.SplitContainer)tabs.Parent.Parent;
+        Capture(split,Path.Combine(directory,"animation-split.png"));
+        DragEditorPage(dope,tabs,new Point(tabs.Width/2,tabs.Height/2),"Group");
+        Check(split.IsDisposed&&tabs.Parent==editor,"empty split collapses on regroup");
+        DragEditorPage(dope,tabs,new Point(tabs.Width/2,tabs.Height-10),"Bottom");
+        tabs.SelectedTab=initial;Pump(100);
+        split=(WF.SplitContainer)tabs.Parent.Parent;
+        Check(split.Orientation==WF.Orientation.Horizontal&&dope.Parent!=tabs,"bottom split creates stacked views");
+        Check((int)Field(dope.Controls[0],"trackWidth_")== (int)Field(initial.Controls[0],"trackWidth_"),"stacked views align the ruler and pick");
+        Capture(split,Path.Combine(directory,"animation-stack.png"));
+        DragEditorPage(dope,tabs,new Point(tabs.Width/2,tabs.Height/2),"Group");
+        DragEditorPage(dope,tabs,new Point(tabs.Width/2,45),"Top");
+        tabs.SelectedTab=initial;Pump(100);
+        Check(dope.PointToScreen(Point.Empty).Y<initial.PointToScreen(Point.Empty).Y,"top guide docks above the current tabs");
+        DragEditorPage(dope,tabs,new Point(tabs.Width/2,tabs.Height/2),"Group");
+        tabs.SelectedTab=dope;button.PerformClick();Pump(50);
+        detached=dope.FindForm();
+        var left=tabs.PointToScreen(new Point(20,tabs.Height/2));
+        Call(detached,"MoveCaption",left);
+        var preview=(WF.Form)Field(detached,"preview_");
+        Check(detached.Opacity<.7&&preview.Left==tabs.PointToScreen(Point.Empty).X&&preview.Width<tabs.Width,"floating caption drag previews a left split");
+        Call(detached,"CancelDrag");
+        Check(preview.IsDisposed&&detached.Opacity==1&&dope.FindForm()==detached,"cancel restores opacity without docking");
+        Call(detached,"MoveCaption",left);Call(detached,"EndCaptionDrag");Pump(100);
+        tabs.SelectedTab=initial;
+        Check(dope.FindForm()==editor&&dope.PointToScreen(Point.Empty).X<initial.PointToScreen(Point.Empty).X,"caption drop docks to the left");
+        // Merge the original strip into the new pane to exercise both collapse directions.
+        var other=(WF.TabControl)dope.Parent;
+        for(int i=0;i<3;i++){
+            var last=tabs.TabPages[tabs.TabCount-1];
+            DragEditorPage(last,other,new Point(other.Width/2,other.Height/2),"Group");
+        }
+        Check(tabs.Parent==editor&&tabs.TabCount==4&&other.IsDisposed,"root tab strip survives collapse from either side");
+        tabs.SelectedTab=dope;button.PerformClick();Pump(50);dope.FindForm().Close();Pump(80);
+        Check(tabs.TabPages[0]==dope&&tabs.TabCount==4,"closing a floating view docks the original page");
+        tabs.SelectedTab=initial;
+        var graph=initial.Controls[0];Pump(120);
+        var old=editor.Size;var before=graph.Size;
+        Call(editor,"OnResizeBegin",EventArgs.Empty);
+        var clock=System.Diagnostics.Stopwatch.StartNew();
+        int version=(int)Field(graph,"sampleVersion_");
+        for(int i=1;i<=40;i++){editor.Size=new Size(old.Width+2*i,old.Height+i);WF.Application.DoEvents();}
+        int versions=(int)Field(graph,"sampleVersion_")-version;
+        Console.WriteLine("Animation resize: 40 changes, "+versions+" graph invalidations during drag, "+clock.ElapsedMilliseconds+" ms");
+        Check(versions==0&&graph.Size==before,"no curve resampling or graph layout during frame dragging");
+        Call(editor,"OnResizeEnd",EventArgs.Empty);Pump(120);
+        Check(graph.Width>before.Width&&graph.Height>before.Height,"graph fits the new size on release");
+        editor.Size=old;Pump(100);
+    }
+    static void UnrealReturn(C.ProductionWorkflowControl workflow)
+    {
+        var feedback=(C.UnrealFeedbackControl)Field(workflow,"feedback_");
+        var frame=new OdysseyLipSync.Unreal.FaceFeedback{Stream="editor-test",Character="test",Sequence=1,Received=DateTime.UtcNow,Curves=new Dictionary<string,double>{{"CTRL_expressions_jawOpen",.5}}};
+        workflow.UpdateFeedback(frame);
+        ((WF.Button)Field(feedback,"record_")).PerformClick();
+        frame.Sequence=2;frame.EngineSeconds=.05;workflow.UpdateFeedback(frame);
+        feedback.ReturnEnabled=false;
+        var take=(A.DocumentSession)Field(feedback,"take_");
+        Check(take.Animation!=null&&take.Animation.Curves.Count==1,"turning off Unreal return preserves an active recording");
+        workflow.UpdateFeedback(frame);
+        Check(Field(feedback,"latest_")==null&&Field(Field(workflow,"face_"),"feedback_")==null,"disabled return stops capture and facial preview");
+        feedback.ReturnEnabled=true;frame.Received=DateTime.UtcNow;workflow.UpdateFeedback(frame);
+        Check(Field(feedback,"latest_")==frame,"Unreal return resumes");
+    }
+
+    static void ConcurrentEditors(string directory)
+    {
+        string path=Environment.GetEnvironmentVariable("ODYSSEY_GENERATION_PREVIEW_FIXTURE");
+        if(String.IsNullOrEmpty(path))return;
+        var theme=UI.OdysseyThemeManager.Preset;
+        try{
+            using(var session=new A.DocumentSession())
+            using(var host=new WF.Form{ClientSize=new Size(1500,950),StartPosition=WF.FormStartPosition.Manual,Location=new Point(-30000,-30000),ShowInTaskbar=false})
+            using(var workflow=new C.ProductionWorkflowControl(session)){
+                host.Controls.Add(workflow);host.Show();
+                session.Open(path);session.SelectLine(0);
+                var audio=Environment.GetEnvironmentVariable("ODYSSEY_SPEECH_AUDIO");
+                if(!String.IsNullOrEmpty(audio))session.SetAudio(Odyssey.Classes.Systems.Dialogue.Audio.WaveDecoder.Load(audio));
+                var original=session.Snapshot();
+                var graph=(C.AnimationGraphControl)Field(workflow,"graph_");
+                var tabs=(WF.TabControl)Field(workflow,"animationModes_");
+                var editor=(WF.Form)Field(workflow,"animationWindow_");
+                var speech=(C.SpeechEditorWindow)Field(workflow,"speechWindow_");
+                var sample=(WF.ComboBox)Field(speech,"sample_");
+                workflow.ShowSpeech();Wait(()=>session.SpeechPreview!=null,"recorded speech can be auditioned");
+                workflow.ShowAnimation();session.Seek(8.1);
+                Check(editor.Visible&&speech.Visible,"both editors are open");
+                CheckWindowIcon(editor);CheckWindowIcon(speech);
+                var search=(WF.TextBox)Field(graph,"search_");search.Text="jawOpen";
+                Action sampled=()=>Wait(()=>(int)Field(graph,"displayVersion_")== (int)Field(graph,"sampleVersion_")&&Field(graph,"samples_")!=null,"graph finishes with both editors open");
+                Action<string> capture=name=>{
+                    graph.Refresh();Pump(160);
+                    if(tabs.SelectedIndex==1||tabs.SelectedIndex==2)sampled();
+                    using(var image=new Bitmap(editor.ClientSize.Width,editor.ClientSize.Height)){
+                        using(var g=Graphics.FromImage(image))g.Clear(editor.BackColor);
+                        tabs.DrawToBitmap(image,tabs.Bounds);
+                        foreach(string field in new[]{"dockButton_","reset_"}){
+                            var button=(WF.Button)Field(editor,field);
+                            Check(button.Visible&&editor.ClientRectangle.Contains(button.Bounds),field+" fits the Animation Editor");
+                            button.DrawToBitmap(image,button.Bounds);
+                        }
+                        image.Save(Path.Combine(directory,"animation-"+name+".png"));
+                    }
+                };
+                sampled();
+                foreach(string preset in new[]{"Light","Dark"}){
+                    UI.OdysseyThemeManager.SetPreset(preset);UI.OdysseyThemeManager.Apply(editor);UI.OdysseyThemeManager.Apply(speech);Pump(75);sampled();capture(preset);
+                }
+                AnimationTools(graph,session);
+                SpeechResize(speech);
+                var strip=(WF.TabControl)Field(speech,"tabs_");
+                var timings=strip.TabPages[1];
+                DragEditorPage(timings,strip,new Point(strip.Width/2,strip.Height-5),"Bottom");
+                Check(timings.Parent!=strip&&timings.Visible,"timing editor docks below the timeline");
+                Capture((WF.SplitContainer)strip.Parent.Parent,Path.Combine(directory,"speech-split.png"));
+                DragEditorPage(timings,strip,new Point(strip.Width/2,strip.Height/2),"Group");
+                strip.SelectedTab=timings;
+                Check(((WF.Button)Field(speech,"apply_")).Text.Contains("timing"),"timings retain their apply command");
+                strip.SelectedIndex=0;
+                AnimationDocking(editor,tabs,session,directory);
+                sample.SelectedItem="TH";Wait(()=>session.SpeechPreview!=null,"switching to a shorter sample succeeds");
+                editor.Size=editor.MinimumSize;
+                tabs.SelectedIndex=2;graph=(C.AnimationGraphControl)tabs.SelectedTab.Controls[0];search=(WF.TextBox)Field(graph,"search_");Pump(100);
+                Check(search.Text=="","FDS search opens ready for a name");
+                search.Text="jaw";Pump(40);
+                var matches=(List<int>)Field(graph,"channelIds_");
+                Check(matches.Count>0&&matches.TrueForAll(i=>session.Animation.Curves[i].Channel.StartsWith("CTRL_expressions_")),"FDS search stays scoped to controls");
+                search.Text="";capture("fds");
+                tabs.SelectedIndex=3;Pump(100);capture("return");UnrealReturn(workflow);capture("take");
+                tabs.SelectedIndex=0;graph=(C.AnimationGraphControl)tabs.SelectedTab.Controls[0];
+                search=(WF.TextBox)Field(graph,"search_");matches=(List<int>)Field(graph,"channelIds_");Pump(100);
+                AnimationTools(graph,session);capture("tracks");
+                int fullWidth=(int)Field(graph,"trackWidth_");
+                Check(matches.Count==session.Animation.Curves.Count&&new HashSet<int>(matches).Count==matches.Count,"all tracks are grouped exactly once");
+                var group=(UI.OdysseyToolbarComboBox)Field(graph,"category_");
+                group.ComboBox.SelectedItem="Lips";Pump(80);
+                Check(matches.Count>0&&matches.Count<session.Animation.Curves.Count,"track groups filter the dope sheet");
+                Check((int)Field(graph,"trackWidth_")<=fullWidth,"filtered track list fits the current labels");
+                capture("dope");
+                var list=(WF.ListBox)Field(graph,"channels_");
+                int first=list.TopIndex;
+                var bounds=list.GetItemRectangle(first);
+                var label=graph.PointToClient(list.PointToScreen(new Point(bounds.Left,bounds.Top+bounds.Height/2)));
+                var position=(PointF)graph.GetType().GetMethod("TrackKeyPoint",Flags).Invoke(graph,new object[]{matches[first],new FacialKey()});
+                Check(Math.Abs(label.Y-position.Y*graph.DeviceDpi/96)<=1,"dope sheet keys align with filtered track labels");
+                tabs.SelectedIndex=1;graph=(C.AnimationGraphControl)tabs.SelectedTab.Controls[0];search=(WF.TextBox)Field(graph,"search_");
+                Check(search.Text=="jawOpen","the curve editor kept its search while other tabs were open");sampled();
+                var channel=session.Animation.Curves[(int)Field(graph,"curve_")];
+                var point=(PointF)graph.GetType().GetMethod("KeyPoint",Flags).Invoke(graph,new object[]{channel.Keys.Find(k=>k.Time>=7.5&&k.Value>.02)});
+                var mouse=new WF.MouseEventArgs(WF.MouseButtons.Left,1,(int)Math.Round(point.X*graph.DeviceDpi/96),(int)Math.Round(point.Y*graph.DeviceDpi/96),0);
+                Call(graph,"OnMouseDown",mouse);Call(graph,"OnMouseUp",mouse);sampled();capture("compact");
+                foreach(string field in new[]{"mainBar_","valuesBar_"}){
+                    var bar=(WF.ToolStrip)Field(graph,field);
+                    foreach(WF.ToolStripItem item in bar.Items)if(item.Available)
+                        Check(item.Placement==WF.ToolStripItemPlacement.Main&&bar.ClientRectangle.Contains(item.Bounds),"compact toolbar fits "+item.Text+" "+item.Bounds+" in "+bar.ClientRectangle);
+                }
+                Check(((WF.TextBox)((WF.ToolStripControlHost)Field(graph,"timeBox_")).Control).Enabled,"click on a plotted key enables numeric editing");
+                var snap=(UI.OdysseyToolbarComboBox)Field(graph,"snap_");
+                Check(snap.SelectedIndex==1&&snap.Items.Count==3,"single snap selector defaults to frames");
+                speech.LivePreview=false;Pump(30);speech.Close();editor.Close();
+                workflow.ShowAnimation();workflow.ShowSpeech();speech.LivePreview=true;sample.SelectedIndex=0;
+                Wait(()=>session.SpeechPreview!=null,"reopening in reverse order restores live preview");
+                tabs.SelectedIndex=1;sampled();Check(session.Snapshot()==original,"audition and mode switches leave authored keys unchanged");
+                editor.Close();speech.Close();host.Close();
+            }
+        }finally{UI.OdysseyThemeManager.SetPreset(theme);}
+    }
+
     static void SpeechPreviewLayout(string directory)
     {
         var source=Environment.GetEnvironmentVariable("ODYSSEY_GENERATION_PREVIEW_FIXTURE");
@@ -215,7 +594,10 @@ internal static class EditorWorkspaceTests
                 Action<string> capture=name=>{
                     Pump(120);
                     using(var image=new Bitmap(speech.ClientSize.Width,speech.ClientSize.Height)){
-                        foreach(WF.Control child in speech.Controls)child.DrawToBitmap(image,child.Bounds);
+                        for(int i=speech.Controls.Count-1;i>=0;--i){
+                            var child=speech.Controls[i];
+                            if(child.Visible)child.DrawToBitmap(image,child.Bounds);
+                        }
                         image.Save(Path.Combine(directory,"speech-"+name+".png"));
                     }
                 };
@@ -259,9 +641,250 @@ internal static class EditorWorkspaceTests
             }
         }finally{UI.OdysseyThemeManager.SetPreset(theme);}
     }
+    static void CheckMenuGroup(WF.ToolStripMenuItem group, WF.ToolStripMenuItem recent,
+        Dictionary<string,WF.ToolStripMenuItem> commands, HashSet<WF.Keys> shortcuts)
+    {
+        bool afterSeparator=true;
+        foreach(WF.ToolStripItem entry in group.DropDownItems){
+            if(entry is WF.ToolStripSeparator){
+                Check(!afterSeparator,"empty section in "+group.Text);
+                afterSeparator=true;
+                continue;
+            }
+            afterSeparator=false;
+            var item=(WF.ToolStripMenuItem)entry;
+            if(item==recent)continue;
+            if(item.HasDropDownItems){
+                CheckMenuGroup(item,recent,commands,shortcuts);
+                continue;
+            }
+            string id=item.Tag as string;
+            Check(!String.IsNullOrEmpty(id)&&!commands.ContainsKey(id),"missing or duplicate menu command: "+item.Text);
+            commands.Add(id,item);
+            if(item.ShortcutKeys!=WF.Keys.None)
+                Check(shortcuts.Add(item.ShortcutKeys),"duplicate shortcut: "+item.ShortcutKeys);
+        }
+        Check(!afterSeparator,"empty menu or trailing separator in "+group.Text);
+    }
+
+    public static int Writer(string directory)
+    {
+        using(var main=new OdysseyLipSync.Forms.MainForm()){
+            main.GetType().GetField("verificationMode_",Flags).SetValue(main,true);
+            main.Show();Pump(200);CheckWriterAndPlugins(main,directory);main.Close();
+        }
+        return assertions;
+    }
+    static void CheckWriterAndPlugins(WF.Form main,string directory)
+    {
+        var workflow=(C.ProductionWorkflowControl)Field(main,"production_");
+        Call(main,"Execute","plugins");
+        var plugins=(WF.Form)Field(main,"pluginsWindow_");
+        CheckWindowIcon(plugins);
+        Check(((WF.Label)Field(plugins,"state_")).Text.StartsWith("Installed"),"bundled SDK speech plugin binds both entry points");
+        Call(main,"Execute","plugins");
+        Check(plugins==Field(main,"pluginsWindow_"),"reuse the Plugins window");
+        Capture(plugins,Path.Combine(directory,"plugins.png"));
+        Call(plugins,"ShowOutput",null,EventArgs.Empty);
+        Pump(120);
+        var output=(WF.TextBoxBase)Field(Field(workflow,"outputDocument_"),"text_");
+        Check(workflow.OutputVisible && output.Text.Contains("recognize_words.py") && output.Text.Contains("align_phonemes.py"),"main Output contains both speech workers");
+        Capture(main,Path.Combine(directory,"application-output.png"));
+        workflow.ToggleOutput();
+
+        var project=A.ProductionWorkflow.Create(Path.Combine(directory,"writer-"+Guid.NewGuid().ToString("N").Substring(0,8)));
+        workflow.OpenProduction(project.ProjectFilePath);
+        Call(main,"Execute","scriptWindow");
+        var writer=(WF.Form)Field(main,"screenplayWindow_");
+        CheckWindowIcon(writer);
+        var source=(WF.RichTextBox)Field(writer,"editor_");
+        var preview=(WF.RichTextBox)Field(writer,"page_");
+        Call(writer,"Insert","scene");
+        Check(source.SelectedText=="INT. LOCATION - DAY","scene template ready to replace");
+        source.SelectedText="INT. OBSERVATORY - NIGHT";
+        Call(writer,"Insert","action");
+        source.SelectedText="A light moves across the far wall.";
+        Call(writer,"Insert","character");
+        var key=new WF.KeyPressEventArgs('m');
+        Call(writer,"TypeCharacter",source,key);
+        Check(key.KeyChar=='M',"speaker template capitalises typing");
+        source.SelectedText="MARA";
+        Call(writer,"Insert","parenthetical");
+        source.SelectedText="quietly";
+        Call(writer,"Insert","dialogue");
+        source.SelectedText="Did you hear that?";
+        Call(writer,"Insert","character");
+        source.SelectedText="JON";
+        Call(writer,"Insert","dialogue");
+        source.SelectedText="Just the wind. Leave the light on.";
+        Call(writer,"Insert","transition");
+        source.Select(source.TextLength,0);
+        Wait(()=>preview.Text.Contains("Just the wind."),"writer shows formatted page preview");
+        Check(preview.Text.Contains("(quietly)")&&preview.Text.Contains("CUT TO:"),"delivery and transition preview: "+source.Text+" / "+preview.Text);
+        Check(!File.Exists(project.ScriptPath),"draft does not write a project");
+        Capture(writer,Path.Combine(directory,"screenplay-writer.png"));
+        var apply=(WF.Button)Field(writer,"apply_");
+        var scenes=(WF.ListBox)Field(writer,"scenes_");
+        var cast=(WF.ListBox)Field(writer,"cast_");
+        var tools=(WF.Control)Field(writer,"tools_");
+        string draft=source.Text;
+        Check(scenes.Items.Count==1&&cast.Items.Count==2,"scene and cast lists use formatted source");
+        source.AppendText("\n\nEXT. RIDGE - DAWN\n\nMARA\nThat was no wind.");
+        Wait(()=>scenes.Items.Count==2,"outline updates during typing");
+        scenes.SelectedIndex=0;Check(source.SelectionStart==0,"outline jumps to first scene");
+        scenes.SelectedIndex=1;
+        Check(source.SelectionStart==source.Text.IndexOf("EXT. RIDGE")&&preview.SelectionStart==preview.Text.IndexOf("EXT. RIDGE"),"second scene synchronises source and preview");
+        cast.SelectedIndex=0;source.Select(source.TextLength,0);
+        ((WF.Button)Field(writer,"cue_")).PerformClick();
+        Check(source.Text.EndsWith("\n\nJON"),"insert a character from the cast");
+        Call(writer,"ShowSearch",false);
+        var find=(WF.TextBox)Field(writer,"find_");
+        var replace=(WF.TextBox)Field(writer,"replacement_");
+        find.Text="wind";replace.Text="rain";
+        Call(writer,"FindMatch",false);
+        Check(source.SelectionStart==source.Text.IndexOf("wind"),"forward search wraps");
+        Call(writer,"FindMatch",true);
+        Check(source.SelectionStart==source.Text.LastIndexOf("wind"),"reverse search wraps");
+        var search=(WF.Control)Field(writer,"search_");
+        foreach(WF.Control child in search.Controls)if(child is WF.Button&&child.Text=="Replace")((WF.Button)child).PerformClick();
+        Check(source.Text.Contains("no rain")&&source.Text.Contains("the wind"),"replace one match");
+        var fullSize=writer.Size;writer.Size=writer.MinimumSize;Pump(100);
+        foreach(WF.Control b in tools.Controls){
+            Check(b.Visible&&tools.ClientRectangle.Contains(b.Bounds),"compact writer command fits "+b.Name);
+            foreach(WF.Control other in tools.Controls)if(b!=other)Check(!b.Bounds.IntersectsWith(other.Bounds),"writer commands are separate");
+        }
+        foreach(WF.Control item in search.Controls)Check(search.ClientRectangle.Contains(item.Bounds),"compact search fits "+item.Text+" "+item.Bounds);
+        Wait(()=>preview.Text.Contains("no rain"),"preview updates after replacement");
+        Capture(writer,Path.Combine(directory,"writer-compact.png"));
+        var scriptTheme=UI.OdysseyThemeManager.CaptureTheme();
+        try{
+            UI.OdysseyThemeManager.SetPreset("Dark");UI.OdysseyThemeManager.Apply(writer);Pump(80);
+            Check(source.Font.Name=="Consolas"&&source.Text.Contains("no rain"),"theme change preserves source typeface and draft");
+            writer.Size=fullSize;Pump(80);
+            Capture(writer,Path.Combine(directory,"writer-dark.png"));
+        }finally{UI.OdysseyThemeManager.ApplyTheme(scriptTheme);UI.OdysseyThemeManager.Apply(writer);}
+        Wait(()=>(int)Field(writer,"installed_")== (int)Field(writer,"revision_"),"theme change finishes formatting");
+        var heading=preview.Text.IndexOf("EXT. RIDGE");
+        Pump(80);
+        var location=preview.GetPositionFromCharIndex(heading+3);
+        location.Y+=6;
+        int hit=preview.GetCharIndexFromPosition(location);
+        Call(writer,"JumpToSource",preview,new WF.MouseEventArgs(WF.MouseButtons.Left,2,location.X,location.Y,0));
+        Check(source.SelectionStart==source.Text.IndexOf("EXT. RIDGE"),"page double-click jumps to the original source paragraph: expected "+source.Text.IndexOf("EXT. RIDGE")+" got "+source.SelectionStart+" at "+location+" hit "+hit+" heading "+heading+" revisions "+Field(writer,"installed_")+"/"+Field(writer,"revision_"));
+        source.Text="INT. FIRST - DAY\n\n"+new string('a',320)+"\n\n[id=0e814a77-fddb-4176-a62b-ba0de80adf60]\nEXT. LAST - NIGHT";
+        Wait(()=>preview.Text.Contains("EXT. LAST"),"long source finishes formatting");
+        scenes.SelectedIndex=1;
+        Check(preview.SelectionStart==preview.Text.IndexOf("EXT. LAST"),"wrapped lines and hidden IDs do not offset the page selection");
+
+        Call(writer,"Command","outline");Call(writer,"Command","preview");
+        Check(!scenes.Visible&&!preview.Visible&&source.Visible,"focus mode keeps source");
+        Call(writer,"Command","outline");Call(writer,"Command","preview");
+        Check(scenes.Visible&&preview.Visible,"restore both panels");
+        writer.Size=fullSize;search.Visible=false;
+        source.Text=draft;Wait(()=>scenes.Items.Count==1,"restore draft");
+        apply.PerformClick();
+        Wait(()=>apply.Enabled&&!workflow.IsBusy,"writer completes its background update");
+        var script=Odyssey.Classes.Systems.Dialogue.Serialization.DialogueProjectSerializer.Load(project.ScriptPath);
+        Check(script.Lines.Count==2&&script.Lines[0].Character=="MARA"&&script.Lines[0].Direction=="quietly"&&script.Lines[1].Character=="JON","apply extracts only spoken lines");
+        Check(script.Screenplay==source.Text && script.Lines[0].Scene=="INT. OBSERVATORY - NIGHT","source and scene survive project reload");
+        string saved=script.Screenplay;
+        source.Text="INT. A ROOM - DAY\n\nNo spoken lines.";
+        apply.PerformClick();
+        Check(workflow.ReadScreenplay()==saved,"invalid draft leaves the script intact");
+        source.Text=saved.Replace("Did you hear that?","Is anyone there?");
+        apply.PerformClick();
+        Wait(()=>apply.Enabled&&!workflow.IsBusy,"reapply updated script");
+        var edited=Odyssey.Classes.Systems.Dialogue.Serialization.DialogueProjectSerializer.Load(project.ScriptPath);
+        Check(edited.Lines[1].Id==script.Lines[1].Id&&edited.Lines[0].Text=="Is anyone there?","unchanged dialogue identity retained");
+        Check(Directory.GetFiles(Path.Combine(project.DirectoryPath,"History"),"screenplay.json",SearchOption.AllDirectories).Length>0,"writer saves previous project script");
+        writer.Close();
+        Check(writer.IsDisposed,"applied writer closes cleanly");
+        bool conflict=false;
+        try{project.UpdateScreenplay(saved,saved,CancellationToken.None);}catch(InvalidOperationException){conflict=true;}
+        Check(conflict&&workflow.ReadScreenplay()==edited.Screenplay,"stale script update rejected without overwriting a newer edit");
+        workflow.ResetWorkspace();
+    }
+
+    static void CheckSpeechPlugin(string directory)
+    {
+        var library=new Odyssey.Classes.Systems.PluginSystem.clsPluginManager();
+        library.LoadPlugins();
+        var entry=library.FindPluginById("odyssey.lipsync.speech");
+        Check(entry!=null&&entry.IsInstalled&&library.ValidatePluginFiles(entry),"speech script registered in the SDK library");
+        var absent=new Odyssey.Classes.Systems.PluginSystem.clsPluginManager(Path.Combine(directory,"absent-library"));
+        var type=typeof(A.ProductionWorkflow).Assembly.GetType("OdysseyLipSync.Application.SpeechPlugin",true);
+        var fallback=Activator.CreateInstance(type,Flags,null,new object[]{absent},null);
+        Check(!(bool)type.GetProperty("Installed",Flags).GetValue(fallback,null),"missing library selects direct SDK fallback");
+        string audio=Environment.GetEnvironmentVariable("ODYSSEY_SPEECH_PLUGIN_TEST_AUDIO");
+        if(String.IsNullOrEmpty(audio))return;
+        var clip=Odyssey.Classes.Systems.Dialogue.Audio.WaveDecoder.Load(audio);
+        string path=Path.Combine(directory,"speech-check.wav");
+        File.WriteAllBytes(path,clip.Trim(0,Math.Min(9,clip.Duration)).ToWave());
+        var model=A.ProductionWorkflow.Create(Path.Combine(directory,"speech-check-"+Guid.NewGuid().ToString("N").Substring(0,8)));
+        model.UpdateScreenplay("INT. HALL - NIGHT\n\nSPEAKER\nWho is this intruder that dares enter Sith dominions?", "",CancellationToken.None);
+        model.AddAudio(new[]{path},CancellationToken.None);
+        var take=model.Manifest.Clips[0];
+        var report=model.Match(take,CancellationToken.None);
+        Check(report.Recognition.Words.Count>0,"SDK script recognises speech");
+        var direct=(Odyssey.Classes.Systems.Dialogue.Alignment.WordRecognitionResult)type.GetMethod("Recognize",Flags).Invoke(fallback,new object[]{path,CancellationToken.None});
+        Check(direct.Words.Count==report.Recognition.Words.Count,"fallback produces the same word count");
+        for(int i=0;i<direct.Words.Count;i++){
+            Check(direct.Words[i].Text==report.Recognition.Words[i].Text,"same word through plugin and fallback");
+            Near(direct.Words[i].Start,report.Recognition.Words[i].Start,"same word onset through plugin and fallback");
+            Near(direct.Words[i].End,report.Recognition.Words[i].End,"same word ending through plugin and fallback");
+        }
+        model.Generate(take,CancellationToken.None,delegate(string message){Console.WriteLine(message);});
+        var project=Odyssey.Classes.Systems.Dialogue.Serialization.DialogueProjectSerializer.Load(model.ClipPath(take,"recording.json"));
+        var line=project.Lines[0];
+        Check(line.Phonemes.Items.Count>0&&line.Animation.Curves.Count>=25,"plugin alignment produces speech curves");
+        Console.WriteLine("SDK speech plugin produced {0} words, {1} phonemes, {2} curves",report.Recognition.Words.Count,line.Phonemes.Items.Count,line.Animation.Curves.Count);
+    }
+
+    static void CheckMenus(WF.Form main,string directory)
+    {
+        var menu=main.MainMenuStrip;
+        var recent=(WF.ToolStripMenuItem)Field(main,"recentMenu_");
+        var commands=new Dictionary<string,WF.ToolStripMenuItem>();
+        var shortcuts=new HashSet<WF.Keys>();
+        string[] headings={"&File","&Edit","&View","&Dialogue","&Audio","A&nimation","&Characters","&Tools","&Help"};
+        Check(menu.Items.Count==headings.Length,"main menu count");
+        for(int i=0;i<headings.Length;i++){
+            var group=(WF.ToolStripMenuItem)menu.Items[i];
+            Check(group.Text==headings[i]&&!group.IsOnOverflow,"menu heading "+headings[i]);
+            CheckMenuGroup(group,recent,commands,shortcuts);
+        }
+        Check(commands.Count==76&&shortcuts.Count==23&&!commands.ContainsKey("upperFace"),"menu commands and shortcuts preserved");
+        Check(commands["properties"].ShortcutKeys==WF.Keys.F4&&!commands.ContainsKey("panel:inspector"),"single facial panel shortcut");
+        Check(commands["play"].ShortcutKeys==WF.Keys.F5&&commands["stop"].ShortcutKeys==(WF.Keys.Shift|WF.Keys.F5),"playback shortcuts");
+        Check(commands["metaHumanPreview"].ShortcutKeys==(WF.Keys.Control|WF.Keys.Shift|WF.Keys.M),"OdysseyDNA shortcut");
+        Check(commands["workflow:export"].OwnerItem==commands["unrealExport"].OwnerItem,"project and current Unreal export together");
+        Check(commands["validate"].OwnerItem==recent.OwnerItem&&commands["validate"].ShortcutKeys==WF.Keys.F7,"project validation in File");
+        foreach(string name in new[]{"preview30","preview60"}){
+            commands[name].PerformClick();
+            Call(Field(main,"commands_"),"Refresh");
+            Check(commands[name].Checked&&commands["preview30"].Checked!=commands["preview60"].Checked,"preview rate check: "+name);
+        }
+        Check(!commands["cancel"].Enabled&&!commands["importLegacyLip"].Enabled,"idle and line-specific commands unavailable in empty project");
+        Check(commands["editPhonemes"].Enabled&&commands["editAnimation"].Enabled,"editors available in empty project");
+        Capture(menu,Path.Combine(directory,"main-menu.png"));
+        foreach(int index in new[]{0,2,4,5,7}){
+            var group=(WF.ToolStripMenuItem)menu.Items[index];
+            group.ShowDropDown();
+            try{Capture(group.DropDown,Path.Combine(directory,"menu-"+group.Text.Replace("&","")+".png"));}
+            finally{group.HideDropDown();}
+        }
+        Console.WriteLine("Verified {0} menu commands and {1} unique shortcuts",commands.Count,shortcuts.Count);
+    }
+
     public static int Run(string directory)
     {
         Directory.CreateDirectory(directory);
+        foreach(var type in typeof(C.AnimationGraphControl).Assembly.GetTypes())
+            if(typeof(WF.Form).IsAssignableFrom(type))
+                Check(typeof(UI.OdysseyWindow).IsAssignableFrom(type),type.Name+" inherits the LipSync window icon");
+        Persistence(directory);
+        AnimationSourceSampling();
+        ConcurrentEditors(directory);
         SpeechPreviewLayout(directory);
         ManualResetAndClock();
         WaveformRuler(directory);
@@ -355,7 +978,7 @@ internal static class EditorWorkspaceTests
             session.Seek(2);setPose.PerformClick();session.Seek(0);next.PerformClick();Near(session.Position,2,"relocated next key navigates the authored pose");Check(frame.Value==120,"frame field follows key navigation");previous.PerformClick();Near(session.Position,0,"relocated previous key navigates back");frame.Value=90;Near(session.Position,1.5,"relocated frame input seeks the shared playhead");session.Seek(3);Check(frame.Value==180,"scrubbing updates the frame input");
             var dock=(OdysseyLipSync.UI.OdysseyDockManager)Field(workflow,"dock_");Check(!dock.Panels.ContainsKey("speech"),"main workspace no longer has a Speech Editor launcher panel");
 
-            var modes=(WF.TabControl)Field(workflow,"animationModes_");Check(modes.TabPages.Count==5&&modes.TabPages[2].Text=="FDS Controls","Animation Editor contains facial animation tools without speech tabs");
+            var modes=(WF.TabControl)Field(workflow,"animationModes_");Check(modes.TabPages.Count==4&&modes.TabPages[2].Text=="FDS Controls"&&modes.TabPages[3].Text=="Unreal return","Animation Editor contains facial animation tools without speech tabs");
             var bar=(C.KeyframeBar)Field(workflow,"keyframeBar_");Check(bar.Height==72,"keyframe bar occupies the reserved 72px strip");Check(bar.Controls.Count==1&&bar.Controls[0] is C.KeyframeStrip&&bar.Controls[0].Bounds==bar.ClientRectangle,"bottom strip contains only the full-height keyframe timeline");var strip=(C.KeyframeStrip)bar.Controls[0];Check(strip.CounterText=="180 / 600"&&strip.CounterBounds.Left<10&&strip.CounterBounds.Bottom==strip.Height&&strip.CounterBounds.Width<strip.Width/2,"counter stays at the lower left of the full-width timeline");Capture(form,Path.Combine(directory,"main-keyframe-workspace.png"));
             var topWave=(C.TimelineControl)Field(workflow,"waveform_");
             int waveHeight=(int)topWave.GetType().GetMethod("PlotTop",Flags).Invoke(topWave,null);
@@ -401,7 +1024,9 @@ internal static class EditorWorkspaceTests
         }
         using(var main=new OdysseyLipSync.Forms.MainForm()){
             main.GetType().GetField("verificationMode_",Flags).SetValue(main,true);main.Show();Pump(200);var ribbon=(WF.ToolStrip)Field(main,"toolbar_");int speechIndex=-1;for(int i=0;i<ribbon.Items.Count;i++)if((string)ribbon.Items[i].Tag=="editPhonemes")speechIndex=i;
+            CheckMenus(main,directory);
             using(var about=new OdysseyLipSync.Forms.AboutForm()){
+                CheckWindowIcon(main);CheckWindowIcon(about);
                 string version=typeof(OdysseyLipSync.Forms.MainForm).Assembly.GetName().Version.ToString(3);
                 string status=((WF.ToolStripItem)Field(main,"versions_")).Text;
                 Check(about.Controls[0].Controls[2].Text.Contains("LipSync: "+version)&&status.Contains("LipSync: "+version),"About and status match assembly");
@@ -414,8 +1039,12 @@ internal static class EditorWorkspaceTests
             Check(main.StartPosition==WF.FormStartPosition.Manual&&WF.Screen.FromControl(main).Primary,"main window starts on the primary desktop");
             Check(main.Left==area.Left+Math.Max(0,(area.Width-main.Width)/2)&&main.Top==area.Top+Math.Max(0,(area.Height-main.Height)/2),"center within the primary working area");
             Check(speechIndex>0&&(string)ribbon.Items[speechIndex-1].Tag=="workflow:audio"&&(string)ribbon.Items[speechIndex+1].Tag=="workflow:match","Speech Editor ribbon button sits between Add Audio and Match Script");Check(ribbon.Items[speechIndex].Image!=null&&ribbon.Items[speechIndex].Text=="Speech Editor","Speech Editor has its own ribbon icon and label");
-            ribbon.Items[speechIndex].PerformClick();var workflow=(C.ProductionWorkflowControl)Field(main,"production_");Check(((WF.Form)Field(workflow,"speechWindow_")).Visible,"ribbon opens the modeless Speech Editor");((WF.Form)Field(workflow,"speechWindow_")).Hide();Capture(main,Path.Combine(directory,"ribbon-and-animation-bar.png"));main.Size=main.MinimumSize;Pump(100);var media=((WF.Control)Field(workflow,"autoKeyButton_")).Parent;foreach(WF.Control item in media.Parent.Controls)Check(media.Parent.ClientRectangle.Contains(item.Bounds),"top media row fits the minimum window width: "+item.Bounds);foreach(WF.Control item in media.Controls)Check(item.Height==24&&media.ClientRectangle.Contains(item.Bounds),"all media controls retain their 24px height");Capture(main,Path.Combine(directory,"minimum-window.png"));main.Close();
+            ribbon.Items[speechIndex].PerformClick();var workflow=(C.ProductionWorkflowControl)Field(main,"production_");Check(((WF.Form)Field(workflow,"speechWindow_")).Visible,"ribbon opens the modeless Speech Editor");((WF.Form)Field(workflow,"speechWindow_")).Hide();
+            CheckWriterAndPlugins(main,directory);
+            Capture(main,Path.Combine(directory,"ribbon-and-animation-bar.png"));main.Size=main.MinimumSize;Pump(100);var media=((WF.Control)Field(workflow,"autoKeyButton_")).Parent;foreach(WF.Control item in media.Parent.Controls)Check(media.Parent.ClientRectangle.Contains(item.Bounds),"top media row fits the minimum window width: "+item.Bounds);foreach(WF.Control item in media.Controls)Check(item.Height==24&&media.ClientRectangle.Contains(item.Bounds),"all media controls retain their 24px height");Capture(main,Path.Combine(directory,"minimum-window.png"));main.Close();
         }
+        // External acoustic processing must not block an open WinForms test window.
+        CheckSpeechPlugin(directory);
         return assertions;
     }
 }

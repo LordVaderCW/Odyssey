@@ -86,6 +86,8 @@ public:
     static void Apply(OdysseyControlPreferences^ preferences);
     static void ApplyMetrics(Control^ root);
     static void ApplyControlMetrics(Control^ control);
+internal:
+    static void ApplyControlMetrics(Control^ control,OdysseyControlPreferences^ preferences);
 private:
     static OdysseyControlPreferences^ current_=gcnew OdysseyControlPreferences();
     static String^ Path();
@@ -168,6 +170,7 @@ ref class OdysseyButton : Button
 {
   public:
     OdysseyButton();
+    static OdysseyButton^ AddMediaTool(ToolStrip^ bar,OdysseyToolTip^ tips,String^ icon,String^ hint,EventHandler^ action);
     property bool Primary;
     property bool PreserveImageColors;
     property bool MediaPlaybackButton;
@@ -245,6 +248,10 @@ ref class OdysseyToolBar : ToolStrip
     virtual void OnPaint(PaintEventArgs ^ e) override;
   private:
     bool commandRibbon_;
+internal:
+    property OdysseyControlPreferences^ PreviewPreferences;
+    void SizePanelHeader(OdysseyControlPreferences^ preferences);
+private:
     Image^ brandLogo_;
 };
 public
@@ -280,12 +287,16 @@ ref class OdysseyTabControl : TabControl
     virtual void OnLayout(LayoutEventArgs ^ e) override;
 
   private:
+internal:
+    property OdysseyControlPreferences^ PreviewPreferences;
+private:
+    OdysseyControlPreferences^ TabPreferences(){return PreviewPreferences==nullptr?OdysseyControlSettings::Current:PreviewPreferences;}
     int firstTab_;
     int hotTab_ = -1;
     bool headerPressed_;
     int headerClicks_;
       int HeaderAt(Point location);
-      int HeaderHeight(){auto p=OdysseyControlSettings::Current;return Math::Max(OdysseyThemeManager::Scale(this,p->TabHeight),Font->Height+2*OdysseyThemeManager::Scale(this,p->TabPaddingY));}
+      int HeaderHeight(){auto p=TabPreferences();return Math::Max(OdysseyThemeManager::Scale(this,p->TabHeight),Font->Height+2*OdysseyThemeManager::Scale(this,p->TabPaddingY));}
     void HideNativeOverflow();
     [System::Runtime::InteropServices::DllImport("user32.dll",EntryPoint="FindWindowExW",CharSet=System::Runtime::InteropServices::CharSet::Unicode)]
     static IntPtr FindTabChild(IntPtr parent,IntPtr after,String^ className,String^ title);

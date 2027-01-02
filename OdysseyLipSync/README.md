@@ -285,13 +285,13 @@ recognized words and acoustically aligned phonemes are in
 ## Dialogue authoring tools
 
 Use **Edit > Find dialogue** to open the **Dialogue resources** tab within the
-guided workspace. Source screenplay editing is available through **Screenplay >
-Open independent screenplay editor**. The former Advanced Editor / Full editor
+guided workspace. Source screenplay editing is available through **Dialogue >
+Screenplay Writer**. The former Advanced Editor / Full editor
 switch has been retired. These tools share the workspace session.
 
 1. Enter or import a text/Fountain or Word `.docx` screenplay. The supported grammar is documented
    in [resource specifications](Documentation/RESOURCE_FORMATS.md).
-2. Choose **Screenplay > Extract dialogue**, then **Write identity tags into
+2. Choose **Dialogue > Extract dialogue**, then **Write identity tags into
    screenplay**. Keep these GUID tags when revising or reordering dialogue.
    Untagged exact-text matching retains IDs where unambiguous; arbitrary rewrites
    of untagged dialogue cannot reliably preserve identity.
@@ -299,15 +299,15 @@ switch has been retired. These tools share the workspace session.
    directions, emotion, intensity, pauses, takes, branches and production status in
    Properties. Project properties expose FPS and estimated words per minute.
 4. Save `.odlg` before associating WAV or MP3 files stored within its directory. Open audio
-   also works without a screenplay for waveform inspection/playback. Use **Load
-   selected recording** after selecting a line with saved audio.
-5. **Estimate selected/all dialogue animations** runs background script estimation.
+   also works without a screenplay for waveform inspection/playback. Use **Audio > Dialogue audio >
+   Load audio for selected line** after selecting a line with saved audio.
+5. Use **Animation > Dialogue animation** to estimate the selected line or all lines.
    The default English grapheme fallback is approximate, with zero acoustic
    confidence. It is not a pronunciation lexicon, speech recognizer or aligner.
    The SDK can load a user-supplied CMU-style dictionary; a dictionary picker is
    not yet connected in the application.
-6. Alternatively import `.ophn` timings and choose **Generate from imported
-   phonemes**. Independent audio-only resource generation is demonstrated in
+6. Alternatively import `.ophn` timings under **Audio > Phoneme timings** and choose
+   **Animation > Dialogue animation > Generate from imported phonemes**. Independent audio-only resource generation is demonstrated in
    `FunctionLibrary.GenerateImportedPerformance`. Importing timings does not
    imply that this application performed acoustic recognition or alignment.
 7. Correct timings in the independent phoneme editor. Corrections validate before
@@ -339,9 +339,59 @@ Character Preview renders a local MetaHuman DNA mesh with standalone RigLogic.
 Import a character head under Settings > LipSync Settings > Character Preview;
 the bundled template is available immediately. See [local mesh setup](Native/README.md).
 
-The starting window is 1280×720, with a 1024×640 minimum. All 13 requested menu
-categories are present. Features without implementations are disabled and labelled.
-Screenplay, waveform, phoneme timing and diagnostics can open in independent windows.
+The main window opens on the primary display with a 1024×640 minimum size.
+The nine menus group related actions. The ribbon keeps common actions one click away.
+
+| Menu | Common actions |
+| --- | --- |
+| File | Open recent projects, save, edit project properties, validate (F7) |
+| Edit | Undo, redo, find dialogue (Ctrl+F) |
+| View | Show panels, choose the preview rate, switch workspaces, reset the layout |
+| Dialogue | Import or edit a script, extract lines, export dialogue as CSV |
+| Audio | Add recordings, match the script, open the Speech Editor, review phoneme timings and playback |
+| Animation | Configure generation, create animation, open the Animation Editor, import LIP, export animation |
+| Characters | Select a character, manage and test rig profiles |
+| Tools | Open settings, plugins and diagnostics. Use **Unreal Engine** for OdysseyDNA and exports |
+| Help | Open workflow help (F1) or check the application version |
+
+### Screenplay Writer
+
+Use **Dialogue > Screenplay Writer**. Enter an INT. or EXT. heading, separate
+action paragraphs with blank lines and put each character name in capitals,
+directly above the dialogue. The toolbar inserts editable examples. Enter
+continues speaker cues and parentheticals or ends the current paragraph.
+Shift+Enter adds a single line break. The formatted page and dialogue count
+update as you write.
+
+```text
+INT. STATION - NIGHT
+
+A lamp flickers above the counter.
+
+MARA
+(quietly)
+Did you hear that?
+
+JON
+Just the wind.
+
+CUT TO:
+```
+
+**Save As** (Ctrl+S) writes the editable source as UTF-8 .fountain or .txt.
+**Apply to project** saves the project screenplay, extracts dialogue and
+updates existing matches. The original imported file stays intact. Keep
+existing Odyssey identity and direction tags in the source when editing.
+The writer supports the screenplay conventions above, not the entire Fountain
+specification. Use [the production workflow](Documentation/PRODUCTION_WORKFLOW.md)
+for matching and animation.
+
+### SDK speech plugin
+
+**Tools > Plugins** shows the installed version and local file checks for word
+recognition and phoneme alignment. **Show output** opens **View > Output**
+(Ctrl+Alt+O) in the main workspace. See [speech plugin](Plugins/Speech/README.md)
+for the C# script, SDK contract and fallback behavior.
 
 ## Architecture and ownership
 
@@ -409,7 +459,7 @@ The setup script downloads dependencies/model weights; recognition subsequently
 uses local files with Hugging Face networking disabled. No recording or manuscript
 is uploaded. PyAV is pinned because version 19 removed an API used by this worker.
 
-Import the screenplay, Extract dialogue, then choose **Audio > Match recording to
+Import the screenplay, Extract dialogue, then choose **Audio > Dialogue audio > Match recording to
 screenplay**. Recognition supplies acoustic word times; the SDK matches these to
 ordered dialogue while allowing skipped branches and textual revisions. The
 independent review window shows persistent dialogue IDs in the exported JSON,
@@ -508,41 +558,28 @@ every two seconds. preview-status.txt reports playback position and jaw value;
 capture writes the actual form's GDI+ rendering to preview.png. To avoid a partial
 command read, write a temporary file then rename it to transport.command.
 
-### MetaHuman eyes and eyebrows
+### Facial expression and recording controls
 
-The schematic now draws eyelids, pupils and independent eyebrows using a
-UE 5.6.1-verified semantic joint/control map. Open Animation > MetaHuman eyes and
-eyebrows, or the recording window's Eyes / eyebrows button. See
-[MetaHuman upper-face authoring](Documentation/METAHUMAN_UPPER_FACE.md) for the
-mapping, preset/range editor, command interface, exports and DNA/RigLogic limits.
+Use **View > Facial Expression Control** (F4) for brows, eyes and eyelids.
+See [MetaHuman upper-face authoring](Documentation/METAHUMAN_UPPER_FACE.md)
+for mapping and preview limits. The separate eyes and eyebrows editor and its
+Ctrl+Shift+E shortcut have been retired.
 
-### Reopening performance and expression windows
-
-The main toolbar has **Recording performance** and **Eyes & eyebrows** buttons.
-Both are also in the **Window** menu. Shortcuts are **Ctrl+Shift+R** for recording
-performance and **Ctrl+Shift+E** for eyes/eyebrows (also under Animation).
-Clicking again restores and focuses the existing window. Closing and reopening
-either view preserves the main document, authored curves, audio and playhead.
-Both views share the main session, including the recording view's Eyes / eyebrows
-button. Window > Close editor windows closes these views without closing the project.
-
-Select a dialogue, then open either editor. If its associated audio has not been
-loaded, the main window decodes it in the background before opening the editor.
-With no selection, the first dialogue is selected. Empty projects can also open
-the views; add/select a dialogue and load audio in the main window to use them.
-These buttons never generate or overwrite animation. Save corrections in the
-recording view saves the shared project; use the expression editor's Save + export
-for its existing animation and rig exports.
+**Audio > Recording performance** (Ctrl+Shift+R) opens the shared performance
+view. Opening it again focuses the existing window. If a recording is associated
+with the selected dialogue, the application loads it in the background.
+Save corrections writes the shared project. Use **View > Close editor windows**
+to close these views while keeping the project open.
 
 A companion **matches.json** beside the project restores the recording's candidate
 script lines on audio load. Its bounded/versioned schema, timings, SHA-256 and
 duration are verified. Missing reports leave a usable current-dialogue preview;
 invalid or unrelated reports are skipped with an Output message. Recognition is
-not rerun when reopening these editors. Match reports exported from the matching
+not rerun when reopening the recording view. Match reports exported from the matching
 review window can be placed beside the project with this name.
 
 `OdysseyLipSync.exe --open-editors "path/to/recording.odlg"` opens a saved project
-and both windows through the same editor handlers, with playback initially paused.
+and shows Recording performance and the Facial Expression Control panel.
 The older `--present-recording` command retains its separate new-output generation
 workflow; it is not used by the toolbar buttons.
 

@@ -211,16 +211,7 @@ namespace OdysseyLipSync { namespace Controls {
         paintedHead_=-1;
         if(session_->Position<view_->Offset-1e-8||session_->Position>view_->Offset+view_->Span+1e-8)return;
         int x=(int)Math::Round(X(session_->Position));paintedHead_=(float)x;
-        int row=RulerHeight(),r=OdysseyThemeManager::Scale(this,5),y=row-OdysseyThemeManager::Scale(this,4);
-        auto gold=OdysseyDrawing::Brush(AnimationPlotColors::RulerHead);
-        auto shadow=OdysseyDrawing::Brush(Color::FromArgb(75,52,12));
-        g->FillRectangle(shadow,x-1,row,2,Height-row);
-        g->FillRectangle(gold,x,row,1,Height-row);
-        auto points=gcnew array<Point>{Point(x-r,y),Point(x+r,y),Point(x+r,row),Point(x,row+r),Point(x-r,row)};
-        g->FillPolygon(gold,points);
-        auto edge=gcnew Pen(Color::FromArgb(158,108,12));
-        try{g->DrawPolygon(edge,points);}finally{delete edge;}
-        g->FillRectangle(shadow,x,y+1,1,row-y);
+        TimelineRuler::DrawHead(this,g,x,Height);
     }
     void KeyframeStrip::OnPaint(PaintEventArgs^ e){
         if(Width<=0||Height<=0)return;

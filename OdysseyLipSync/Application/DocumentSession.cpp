@@ -59,9 +59,14 @@ namespace OdysseyLipSync { namespace Application {
     }
     void PreparedDocument::PrepareAudio(PcmAudio^ audio)
     {Audio=audio;Peaks=audio==nullptr?nullptr:audio->Waveform(Math::Min(16000,Math::Max(1,audio->FrameCount)));}
-    PreviewSample^ DocumentSession::CapturePreview(){
+    // The authoring graph must retain the project's track order during speech auditions.
+    FacialAnimation^ DocumentSession::CaptureSourceAnimation(){
         if(previewCache_==nullptr||previewSource_!=Animation||previewRevision_!=revision_){previewCache_=CopyPreview(Animation,project_->Rig);previewSource_=Animation;previewRevision_=revision_;}
-        auto sample=gcnew PreviewSample();sample->Animation=speechPreview_==nullptr?previewCache_->Animation:speechPreview_;sample->Rig=previewCache_->Rig;sample->Seconds=Position;sample->Upper=upperFacePreview_==nullptr?nullptr:gcnew Dictionary<String^,double>(upperFacePreview_);sample->Layers=layerPreview_==nullptr?nullptr:gcnew Dictionary<String^,double>(layerPreview_);return sample;
+        return previewCache_->Animation;
+    }
+    PreviewSample^ DocumentSession::CapturePreview(){
+        auto source=CaptureSourceAnimation();
+        auto sample=gcnew PreviewSample();sample->Animation=speechPreview_==nullptr?source:speechPreview_;sample->Rig=previewCache_->Rig;sample->Seconds=Position;sample->Upper=upperFacePreview_==nullptr?nullptr:gcnew Dictionary<String^,double>(upperFacePreview_);sample->Layers=layerPreview_==nullptr?nullptr:gcnew Dictionary<String^,double>(layerPreview_);return sample;
     }
     static List<TimelineMarker^>^ CopyMarkers(List<TimelineMarker^>^ source){auto result=gcnew List<TimelineMarker^>();for each(auto marker in source){auto copy=gcnew TimelineMarker();copy->Time=marker->Time;copy->Name=marker->Name;result->Add(copy);}return result;}
     void GenerationEditState::Validate()

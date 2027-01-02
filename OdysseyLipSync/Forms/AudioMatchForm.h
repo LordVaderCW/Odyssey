@@ -1,4 +1,5 @@
 #pragma once
+#include "../UI/OdysseyWindow.h"
 #include "../Application/DocumentSession.h"
 using namespace System;
 using namespace System::Windows::Forms;
@@ -6,7 +7,7 @@ using namespace Odyssey::Classes::Systems::Dialogue::Alignment;
 
 namespace OdysseyLipSync { namespace Forms {
     /// <summary>Independent audition and export surface for acoustic transcript-to-screenplay candidates.</summary>
-    public ref class AudioMatchForm sealed : public Form
+    public ref class AudioMatchForm sealed : public OdysseyLipSync::UI::OdysseyWindow
     {
     public:
         AudioMatchForm(Application::DocumentSession^ session, DialogueAudioMatchReport^ report);

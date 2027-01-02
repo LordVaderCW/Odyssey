@@ -56,8 +56,12 @@ internal static class DialogueRegressionTests
         try
         {
             if(args.Length>1&&Environment.GetEnvironmentVariable("ODYSSEY_REGRESSION_SUITE")=="Playback")return PlaybackTests.Run(args[0],args[1]);
+            if(args.Length>1&&args[1]=="--writer"){
+                Console.WriteLine("PASS: "+EditorWorkspaceTests.Writer(args[0])+" screenplay assertions");return 0;
+            }
             if(args.Length>1&&args[1]=="--editors"){
                 Phonetics();Animation();SpeechPreparation();MouthArticulation();ConnectedSpeech();HmphRecoveryTests();FinalLRelease();PhraseBoundaries();ShortSpeechTransitions();
+                DopeTrackAlignment();LiveCurveDragPreview();
                 assertions+=EditorWorkspaceTests.Run(args[0]);
                 Console.WriteLine("PASS: "+assertions+" speech and editor workspace assertions");return 0;
             }
@@ -83,7 +87,12 @@ internal static class DialogueRegressionTests
             if(args.Length>1&&args[1]=="--docking-interaction"){assertions+=DockingInteractionTests.Run(args[0]);Console.WriteLine("PASS: "+assertions+" docking interaction assertions");return 0;}
             if(args.Length>1&&args[1]=="--desktop-framework"){DesktopFramework(args[0]);Console.WriteLine("PASS: "+assertions+" desktop framework assertions");return 0;}
             if(args.Length>1&&args[1]=="--scrollbar-metrics"){assertions+=ScrollbarMetricsTests.Run(args[0]);Console.WriteLine("PASS: "+assertions+" scrollbar geometry assertions");return 0;}
-            if(args.Length>1&&args[1]=="--settings-appearance"){assertions+=SettingsAppearanceTests.Run(args[0]);Console.WriteLine("PASS: "+assertions+" settings appearance assertions");return 0;}
+            if(args.Length>1&&args[1]=="--settings-appearance"){
+                assertions+=SettingsAppearanceTests.Run(args[0]);
+                ControlCustomisations(args[0]);
+                PluginInstallation(args[0]);
+                Console.WriteLine("PASS: "+assertions+" application settings assertions");return 0;
+            }
             if(args.Length>1&&args[1]=="--appearance"){assertions+=ThemePersistenceTests.Run(args[0]);assertions+=SettingsAppearanceTests.Run(args[0]);assertions+=DockingInteractionTests.Run(args[0]);assertions+=ScrollbarMetricsTests.Run(args[0]);Console.WriteLine("PASS: "+assertions+" appearance and docking assertions");return 0;}
             if(args.Length>1&&args[1]=="--artwork-renderer"){assertions+=ArtworkRendererTests.Run(args[0]);Console.WriteLine("PASS: "+assertions+" artwork renderer assertions");return 0;}
             if(args.Length>1&&args[1]=="--custom-input"){assertions+=CustomControlInputTests.Run(args[0]);Console.WriteLine("PASS: "+assertions+" custom component input assertions");return 0;}
@@ -808,7 +817,9 @@ internal static class DialogueRegressionTests
                 Check(lodButtons==4,"all four LOD controls are present");
                 workflow.ShowAnimation();var editor=(WF.Form)Field(workflow,"animationWindow_");
                 Check(editor.Visible&&editor.TopLevel&&!editor.Modal&&animation.FindForm()==editor,"animation tabs occupy their modeless top-level window at "+form.Size);
-                Check(animation.Bounds==editor.ClientRectangle&&dock.Documents.Panel2Collapsed,"animation fills its own window and reserves no bottom workspace");
+                var content=System.Drawing.Rectangle.FromLTRB(editor.Padding.Left,editor.Padding.Top,
+                    editor.ClientSize.Width-editor.Padding.Right,editor.ClientSize.Height-editor.Padding.Bottom);
+                Check(animation.Bounds==content&&dock.Documents.Panel2Collapsed,"animation fills its padded window and reserves no bottom workspace");
                 Check(!dock.Panels.ContainsKey("speech")&&Field(workflow,"speechWindow_") is WF.Form,
                     "Speech editing uses the separate editor window");
                 foreach(string id in new[]{"project","preview","inspector"})
@@ -842,10 +853,16 @@ internal static class DialogueRegressionTests
                     if(((WF.Control)panel).Region.IsVisible(x,y)&&pixel.R>navy.R&&pixel.R<back.R&&pixel.G>navy.G&&pixel.G<back.G)blended++;
                 }
                 Check(blended>2,"rounded title edge retains antialiased pixels inside its window region");
-                Check(bitmap.GetPixel(0,5).ToArgb()==UI.OdysseyThemeManager.Palette.Navy.ToArgb(),"navy title starts at the panel's outer edge: "+bitmap.GetPixel(0,5));
+                int accentWidth=UI.OdysseyThemeManager.Scale(titleHeader,3);
+                int sampleY=titleHeader.Top+titleHeader.Height/2;
+                var palette=UI.OdysseyThemeManager.Palette;
+                for(int x=0;x<accentWidth;x++)
+                    Check(bitmap.GetPixel(x,sampleY).ToArgb()==palette.LipSyncGreen.ToArgb(),"green accent starts at the panel edge");
+                var start=bitmap.GetPixel(accentWidth,sampleY);
+                Check(Math.Abs(start.R-palette.Navy.R)<=2&&Math.Abs(start.G-palette.Navy.G)<=2&&Math.Abs(start.B-palette.Navy.B)<=2,"navy gradient starts beside the accent");
                 var body=(WF.Control)Field(panel,"body_");int borderPixels=0;
                 for(int x=0;x<4;x++){var pixel=bitmap.GetPixel(x,body.Top+15);if(pixel.B>pixel.R+20&&pixel.G>pixel.R+10)borderPixels++;}
-                Check(body.Top>=titleHeader.Bottom+4&&borderPixels>0,"supplied navy content frame begins below the title gutter");
+                Check(body.Top==titleHeader.Bottom+UI.OdysseyThemeManager.Scale(panel,UI.OdysseyControlSettings.Current.HeaderInset)&&borderPixels>0,"supplied navy content frame begins below the title gutter");
             }
         }
     }
@@ -1031,6 +1048,11 @@ internal static class DialogueRegressionTests
                     foreach(string theme in new[]{"Light","Dark"})
                     {
                         UI.OdysseyThemeManager.SetPreset(theme);UI.OdysseyThemeManager.Apply(settings);WF.Application.DoEvents();
+                        var samplePane=(WF.Control)Field(settings,"controlPreview_");
+                        var tools=(WF.ToolStrip)Field(samplePane,"toolbar_");
+                        var scaled=(UI.OdysseyControlPreferences)Field(samplePane,"draft_");
+                        Check(tools.Visible&&samplePane.ClientRectangle.Contains(tools.Bounds)&&tools.Items[0].Width==UI.OdysseyThemeManager.Scale(settings,scaled.ToolbarButtonSize),
+                            "theme refresh preserves the compact toolbar in "+theme);
                         using(var bitmap=new System.Drawing.Bitmap(settings.Width,settings.Height)){settings.DrawToBitmap(bitmap,new System.Drawing.Rectangle(0,0,bitmap.Width,bitmap.Height));bitmap.Save(Path.Combine(directory,"settings-controls-"+theme+".png"));}
                     }
                     UI.OdysseyThemeManager.ApplyTheme(previousPalette);UI.OdysseyThemeManager.Apply(settings);
@@ -1041,7 +1063,7 @@ internal static class DialogueRegressionTests
                     ((WF.CheckBox)Field(settings,"showPanelMenus_")).Checked=true;
                     ((WF.ComboBox)Field(settings,"frameRate_")).SelectedItem=originalFps==60?"30":"60";
                     ((WF.ComboBox)Field(settings,"previewRate_")).SelectedItem=originalPreview==60?"30":"60";
-                    Check(menu.Available&&session.Project.FramesPerSecond==originalFps,"graphics preview immediately while project settings remain a draft");
+                    Check(!menu.Available&&session.Project.FramesPerSecond==originalFps,"panel options and frame rate stay local until Save");
                     var themeChoice=(WF.ComboBox)Field(settings,"theme_");var baseChoice=(WF.ComboBox)Field(settings,"baseTheme_");Check(themeChoice.Items.Contains("Light")&&themeChoice.Items.Contains("Dark")&&baseChoice.Items.Count==2&&baseChoice.Items.Contains("Light")&&baseChoice.Items.Contains("Dark"),"saved theme choices retain the two supported cloning bases");
                     themeChoice.SelectedItem=previousPalette.BasePreset=="Dark"?"Light":"Dark";Check(UI.OdysseyThemeManager.Preset==(string)themeChoice.SelectedItem,"theme previews before Save");
                     ((WF.ComboBox)Field(settings,"titleAlignment_")).SelectedItem="Right";
@@ -1049,7 +1071,8 @@ internal static class DialogueRegressionTests
                     ((WF.NumericUpDown)Field(settings,"titleHeight_")).Value=48;
                     ((WF.TextBox)Field(settings,"dna_")).Text=OdysseyLipSync.Rendering.MetaHumanModel.DefaultPath();
                     Check(UI.OdysseyControlSettings.Current.PreviewDnaPath==OdysseyLipSync.Rendering.MetaHumanModel.DefaultPath(),"DNA selection previews immediately");
-                    Check(UI.OdysseyControlSettings.Current.TitleAlignment=="Right"&&header.Height>=48,"alignment and height preview immediately");
+                    Check(UI.OdysseyControlSettings.Current.TitleAlignment=="Left"&&header.Height<48&&!menu.Available,
+                        "DNA and theme previews do not publish pending control changes");
                     settings.CancelButton.PerformClick();
                 }
                 Check(UI.OdysseyThemeManager.Preset==previousTheme&&UI.OdysseyControlSettings.Current.TitleHeight==24,"Cancel restores original theme and dimensions");
@@ -1113,7 +1136,7 @@ internal static class DialogueRegressionTests
             {
                 if(!form.Visible)return;
                 visible=true;
-                restoredBeforeVisible=dock.Preset=="Screenplay Editing"&&dock.IsPanelVisible("inspector")&&dock.Panels["inspector"].Fixed&&!dock.IsPanelVisible("animation")&&dock.Documents.Panel2Collapsed;
+                restoredBeforeVisible=dock.Preset=="Screenplay Editing"&&dock.IsPanelVisible("inspector")&&dock.Panels["inspector"].Region=="LowerRight"&&!dock.Panels["inspector"].Fixed&&!dock.IsPanelVisible("animation")&&dock.Documents.Panel2Collapsed;
             };
             workflow.Layout+=delegate{if(visible)lateLayouts++;};
             form.Show();System.Windows.Forms.Application.DoEvents();
@@ -1122,15 +1145,11 @@ internal static class DialogueRegressionTests
             dock.ShowPanel("inspector");dock.HidePanel("inspector");
             Check(dock.Documents.Panel2Collapsed&&!dock.IsPanelVisible("animation"),"unrelated dock visibility changes preserve the screenplay preset's hidden animation");
             Check(!((System.Windows.Forms.Control)form.GetType().GetField("outer_",flags).GetValue(form)).Visible,"startup keeps the advanced editor hidden");
-            var page=dock.Panels["project"].Parent;
-            dock.Move("project","Left");
-            Check(object.ReferenceEquals(page,dock.Panels["project"].Parent)&&!page.IsDisposed,"selecting an already docked panel reuses its tab");
-            dock.HidePanel("project");dock.ShowPanel("project");
-            Check(dock.IsPanelVisible("project")&&dock.Panels["project"].Parent!=null,"hidden panel can still be restored");
-            dock.Move("project","LowerLeft");
-            Check(dock.Panels["project"].Region=="Fixed","project explorer cannot be moved out of its fixed column");
+            var project=dock.Panels["project"];var column=project.Parent;
+            dock.Move("project","Left");dock.HidePanel("project");dock.FloatPanel("project");
+            Check(project.Fixed&&project.Visible&&project.Floating==null&&project.Parent==column,"project explorer cannot move or hide");
             form.Hide();form.Show();System.Windows.Forms.Application.DoEvents();
-            Check(dock.Panels["project"].Region=="Fixed","reshowing keeps the fixed explorer in place");
+            Check(project.Region=="Fixed"&&project.Bottom==column.ClientSize.Height,"reshowing keeps the explorer fixed at full height");
             workflow.SetWorkspace("Animation Authoring");
             Check(!dock.Documents.Panel1Collapsed&&workflow.PanelVisible("animation")&&dock.IsPanelVisible("project")&&dock.IsPanelVisible("dialogue"),"animation preset opens the editor and keeps the main workspace available");
             dock.ShowPanel("project");
@@ -2058,7 +2077,7 @@ internal static class DialogueRegressionTests
             var dock=(UI.OdysseyDockManager)production.GetType().GetField("dock_",flags).GetValue(production);dock.PersistenceEnabled=false;
             production.ShowAnimation();var editor=(WF.Form)Field(production,"animationWindow_");var animationTabs=(WF.Control)Field(production,"animationModes_");dock.FloatPanel("preview");dock.DockWith("dialogue","preview");var detached=dock.Panels["preview"].Floating;
             var disabledField=new UI.OdysseyTextBox{Enabled=false,Visible=false};dock.Panels["inspector"].Content.Controls.Add(disabledField);
-            Check(detached!=null&&dock.Panels["dialogue"].Floating==detached&&dock.Panels["inspector"].Fixed,"background load exercises shared detached editors alongside fixed facial controls");
+            Check(detached!=null&&dock.Panels["dialogue"].Floating==detached&&dock.Panels["inspector"].Region=="LowerRight"&&!dock.Panels["inspector"].Fixed,"background load exercises shared detached editors alongside docked facial controls");
             int ticks=0;long maxGap=0,last=0;var clock=System.Diagnostics.Stopwatch.StartNew();
             using(var pulse=new System.Windows.Forms.Timer()){
                 pulse.Interval=10;pulse.Tick+=delegate{long now=clock.ElapsedMilliseconds;maxGap=Math.Max(maxGap,now-last);last=now;ticks++;};pulse.Start();
@@ -2216,8 +2235,8 @@ internal static class DialogueRegressionTests
                 var values=(System.Windows.Forms.ToolStrip)graph.GetType().GetField("valuesBar_",flags).GetValue(graph);
                 Check(values.Visible&&values.Items.Count>=7,"workspace retains time, value and tangent controls");
                 var toolbar=(System.Windows.Forms.ToolStrip)graph.GetType().GetField("mainBar_",flags).GetValue(graph);
-                bool labeled=false;foreach(System.Windows.Forms.ToolStripItem item in toolbar.Items)if(item.Text=="Box select")labeled=item.DisplayStyle==System.Windows.Forms.ToolStripItemDisplayStyle.Text;
-                Check(labeled,"selection tool retains its readable label");
+                var box=(UI.OdysseyButton)Field(graph,"boxTool_");
+                Check(toolbar.Controls.Contains(box)&&box.AccessibleName=="Box select"&&box.Image!=null,"selection tool retains its accessible name and icon");
                 var down=graph.GetType().GetMethod("OnMouseDown",flags);var move=graph.GetType().GetMethod("OnMouseMove",flags);var up=graph.GetType().GetMethod("OnMouseUp",flags);int x=(int)point.X,y=(int)point.Y;
                 down.Invoke(graph,new object[]{new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.Left,1,x,y,0)});move.Invoke(graph,new object[]{new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.Left,1,x+60,y-20,0)});up.Invoke(graph,new object[]{new System.Windows.Forms.MouseEventArgs(System.Windows.Forms.MouseButtons.Left,1,x+60,y-20,0)});
                 Check(session.Animation.Curves[0].Keys[0].Time>.5&&session.Animation.Curves[0].Keys[0].Value>.5,"compact curve coordinates preserve drag editing");session.Undo();Near(session.Animation.Curves[0].Keys[0].Time,.5,0,"compact curve drag undo");

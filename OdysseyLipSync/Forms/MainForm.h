@@ -1,10 +1,12 @@
 #pragma once
+#include "../UI/OdysseyWindow.h"
 #include "PlaybackScheduler.h"
 #include "../Application/DocumentSession.h"
 #include "../Application/RecentProjects.h"
 #include "../Controls/ProductionWorkflowControl.h"
 #include "../Controls/TimelineControl.h"
 #include "ScreenplayForm.h"
+#include "PluginsForm.h"
 #include "../Controls/AnimationGraphControl.h"
 #include "../Controls/FacialPreviewControl.h"
 #include "RecordingPreviewForm.h"
@@ -13,7 +15,7 @@ using namespace System::ComponentModel;
 using namespace System::Windows::Forms;
 namespace OdysseyLipSync { namespace Forms {
     /// <summary>Application composition root. Data and playback belong to DocumentSession.</summary>
-    public ref class MainForm sealed : public Form, public UI::IDockPlaybackHost
+    public ref class MainForm sealed : public OdysseyLipSync::UI::OdysseyWindow, public UI::IDockPlaybackHost
     {
     public:
         MainForm();
@@ -111,8 +113,8 @@ namespace OdysseyLipSync { namespace Forms {
         BackgroundWorker^ worker_;
         System::Threading::CancellationTokenSource^ speechCancellation_;
         ScreenplayForm^ screenplayWindow_;
+        PluginsForm^ pluginsWindow_;
         RecordingPreviewForm^ recordingWindow_;
-        UpperFaceEditorForm^ upperFaceWindow_;
         Unreal::PreviewController^ unrealPreview_;
         String^ lastPreviewStatus_;
         bool launchMetaHuman_;
@@ -145,7 +147,6 @@ namespace OdysseyLipSync { namespace Forms {
         void Command(Object^ sender, EventArgs^ e);
         void Execute(String^ command);
         void OpenEditor(String^ command);
-        void RequestUpperFace(Object^ sender, EventArgs^ e);
         void RefreshDocument(Object^ sender, EventArgs^ e);
         void RefreshCurves(Object^ sender,EventArgs^ e);
         void CapturePropertyBaseline(Object^ sender,EventArgs^ e);

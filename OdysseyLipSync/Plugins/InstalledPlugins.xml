@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PluginLibrary>
+  <InstalledPlugin>
+    <Id>odyssey.lipsync.speech</Id>
+    <Name>Speech recognition and alignment</Name>
+    <Directory>Speech</Directory>
+    <Manifest>plugin.xml</Manifest>
+    <InstalledVersion>1.0.0</InstalledVersion>
+    <Enabled>True</Enabled>
+  </InstalledPlugin>
+</PluginLibrary>

@@ -164,6 +164,7 @@
     <ClInclude Include="Application\ProjectLoader.h" />
     <ClInclude Include="Application\ApplicationPaths.h" />
     <ClInclude Include="Application\RecentProjects.h" />
+    <ClInclude Include="Application\SpeechPlugin.h" />
     <ClInclude Include="Application\ProductionWorkflow.h" />
     <ClInclude Include="Controls\ProductionWorkflowControl.h" />
     <ClInclude Include="Controls\ScreenplayReadingControl.h" />
@@ -175,6 +176,7 @@
     <ClInclude Include="Forms\AnimationGenerationForm.h" />
     <ClInclude Include="Forms\NewProjectForm.h" />
     <ClInclude Include="UI\OdysseyUI.h" />
+    <ClInclude Include="UI\OdysseyWindow.h" />
     <ClInclude Include="UI\OdysseyThemes.h" />
     <ClInclude Include="UI\OdysseyScrollbars.h" />
     <ClInclude Include="UI\OdysseyFields.h" />
@@ -185,10 +187,9 @@
     <ClInclude Include="UI\OdysseyNavigation.h" />
     <ClInclude Include="UI\OdysseyDockManager.h" />
     <ClInclude Include="Forms\PlaybackScheduler.h" />
-    <ClInclude Include="Forms\ApplicationSettingsForm.h" /><ClInclude Include="Forms\MainForm.h" />
+    <ClInclude Include="Forms\ApplicationSettingsForm.h" /> <ClInclude Include="UI\SettingsControlPreview.h" /><ClInclude Include="Forms\MainForm.h" />
     <ClInclude Include="Forms\AudioMatchForm.h" />
     <ClInclude Include="Forms\RecordingPreviewForm.h" />
-    <ClInclude Include="Forms\UpperFaceEditorForm.h" />
     <ClInclude Include="Unreal\PreviewController.h" />
     <ClInclude Include="Unreal\FacePreviewBridge.h" /><ClInclude Include="Unreal\FaceFeedback.h" /><ClInclude Include="Controls\UnrealFeedbackControl.h" /><ClInclude Include="Controls\FacialSetupControl.h" /><ClInclude Include="Controls\FacialAuthoringLibrary.h" />
     <ClInclude Include="Rendering\MetaHumanSchematicPose.h" />
@@ -197,9 +198,12 @@
     <ClInclude Include="Rendering\MetaHumanModel.h" />
     <ClInclude Include="Controls\AnimationPlotColors.h" />
     <ClInclude Include="Native\MetaHuman\GpuViewport.h" />
+    <ClInclude Include="Forms\PluginsForm.h" />
     <ClInclude Include="Forms\ScreenplayForm.h" />
     <ClInclude Include="Forms\DiagnosticsForm.h" />
     <ClInclude Include="Controls\AnimationGraphControl.h" />
+    <ClInclude Include="Controls\DockingEditorWindow.h" />
+    <ClInclude Include="UI\DockOverlay.h" />
     <ClInclude Include="Controls\FacialPreviewControl.h" />
     <ClInclude Include="Forms\PhonemeEditorForm.h" />
     <ClInclude Include="framework.h" />
@@ -215,6 +219,7 @@
     <ClCompile Include="OdysseyLipSync.cpp" />
     <ClCompile Include="Application\DocumentSession.cpp" />
     <ClCompile Include="Application\ProjectLoader.cpp" />
+    <ClCompile Include="Application\SpeechPlugin.cpp" />
     <ClCompile Include="Application\ProductionWorkflow.cpp" />
     <ClCompile Include="Controls\ProductionWorkflowControl.cpp" />
     <ClCompile Include="Controls\ScreenplayReadingControl.cpp" />
@@ -241,11 +246,11 @@
     <ClCompile Include="Forms\ApplicationSettingsForm.cpp" /><ClCompile Include="Forms\MainForm.cpp" />
     <ClCompile Include="Forms\AudioMatchForm.cpp" />
     <ClCompile Include="Forms\RecordingPreviewForm.cpp" />
-    <ClCompile Include="Forms\UpperFaceEditorForm.cpp" />
     <ClCompile Include="Unreal\PreviewController.cpp" />
     <ClCompile Include="Unreal\FacePreviewBridge.cpp" /><ClCompile Include="Unreal\FaceFeedback.cpp" /><ClCompile Include="Controls\UnrealFeedbackControl.cpp" /><ClCompile Include="Controls\FacialSetupControl.cpp" /><ClCompile Include="Controls\InterpolationEditor.cpp" /><ClCompile Include="Controls\FacialAuthoring.cpp" />
     <ClCompile Include="Rendering\MetaHumanSchematicPose.cpp" />
     <ClCompile Include="Rendering\MouthWireTopology.cpp" />
+    <ClCompile Include="Forms\PluginsForm.cpp" />
     <ClCompile Include="Forms\ScreenplayForm.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -302,6 +307,10 @@
     <None Include="Documentation\DEVELOPMENT_LOG.md" />
     <None Include="Tests\DialogueRegressionTests.cs" />
     <None Include="Tests\Run-Tests.ps1" />
+    <None Include="Plugins\InstalledPlugins.xml" />
+    <None Include="Plugins\AvailablePlugins.xml" />
+    <None Include="Plugins\Speech\Speech.cs" />
+    <None Include="Plugins\Speech\plugin.xml" />
     <None Include="Providers\recognize_words.py" />
     <None Include="Providers\align_phonemes.py" />
     <None Include="Providers\Setup-AlignmentProvider.ps1" />
@@ -322,6 +331,18 @@
     </Link>
   </ItemDefinitionGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <Target Name="SeedPluginLibrary" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'">
+    <!-- Never replace a user's registered packages. -->
+    <Copy SourceFiles="Plugins\InstalledPlugins.xml" DestinationFolder="$(OutDir)Plugins" Condition="!Exists('$(OutDir)Plugins\InstalledPlugins.xml')" />
+    <Copy SourceFiles="Plugins\AvailablePlugins.xml" DestinationFolder="$(OutDir)Plugins" Condition="!Exists('$(OutDir)Plugins\AvailablePlugins.xml')" />
+  </Target>
+  <Target Name="BuildSpeechPlugin" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'"
+          Inputs="Plugins\Speech\Speech.cs;Plugins\Speech\plugin.xml;$(OutDir)Odyssey.dll"
+          Outputs="$(OutDir)Plugins\Speech\OdysseySpeech.dll;$(OutDir)Plugins\Speech\plugin.xml;$(OutDir)Plugins\Speech\Speech.cs">
+    <MakeDir Directories="$(OutDir)Plugins\Speech" />
+    <Exec Command="&quot;$(WINDIR)\Microsoft.NET\Framework64\v4.0.30319\csc.exe&quot; /nologo /langversion:4 /target:library /optimize+ /reference:&quot;$(OutDir)Odyssey.dll&quot; /out:&quot;$(OutDir)Plugins\Speech\OdysseySpeech.dll&quot; &quot;$(MSBuildProjectDirectory)\Plugins\Speech\Speech.cs&quot;" />
+    <Copy SourceFiles="Plugins\Speech\Speech.cs;Plugins\Speech\plugin.xml" DestinationFolder="$(OutDir)Plugins\Speech" />
+  </Target>
   <Target Name="CopyLipSyncConfiguration" AfterTargets="Build">
     <ItemGroup>
       <_LipSyncRibbonIcon Include="$(MSBuildProjectDirectory)\Resources\Ribbon\*.png" />

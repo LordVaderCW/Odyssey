@@ -1,15 +1,15 @@
 #pragma once
+#include "../UI/OdysseyWindow.h"
 #include "../Application/DocumentSession.h"
 #include "../Controls/TimelineControl.h"
 #include "../Controls/FacialPreviewControl.h"
 #include "../Controls/AnimationGraphControl.h"
-#include "UpperFaceEditorForm.h"
 using namespace System::ComponentModel;
 using namespace System::Windows::Forms;
 using namespace Odyssey::Classes::Systems::Dialogue::Alignment;
 namespace OdysseyLipSync { namespace Forms {
     /// <summary>Recording-wide audition window with script candidates and an explicitly estimated articulation performance.</summary>
-    public ref class RecordingPreviewForm sealed : public Form
+    public ref class RecordingPreviewForm sealed : public OdysseyLipSync::UI::OdysseyWindow
     {
     public:
         RecordingPreviewForm(DialogueAudioMatchReport^ report, Odyssey::Classes::Systems::Dialogue::Audio::PcmAudio^ audio, String^ sourceAudio, String^ directory);
@@ -18,7 +18,6 @@ namespace OdysseyLipSync { namespace Forms {
         /// <summary>Sets reviewed candidates for the currently loaded recording, or clears them.</summary>
         void SetReport(DialogueAudioMatchReport^ report);
         /// <summary>Requests the owner's shared expression editor.</summary>
-        event EventHandler^ UpperFaceRequested;
         ~RecordingPreviewForm();
     private:
         void PausePlayback(Object^ sender,EventArgs^ e);
@@ -32,7 +31,6 @@ namespace OdysseyLipSync { namespace Forms {
         Label^ detail_;
         Label^ state_;
         Label^ summary_;
-        UpperFaceEditorForm^ upperFaceWindow_;
         CheckBox^ loop_;
         Timer^ timer_;
         BackgroundWorker^ worker_;
@@ -48,7 +46,6 @@ namespace OdysseyLipSync { namespace Forms {
         void Play(Object^ sender, EventArgs^ e);
         void Restart(Object^ sender, EventArgs^ e);
         void SaveCorrections(Object^ sender, EventArgs^ e);
-        void EditUpperFace(Object^ sender, EventArgs^ e);
         void Seek(Object^ sender, EventArgs^ e);
         void SeekRow(Object^ sender, DataGridViewCellEventArgs^ e);
         void Closing(Object^ sender, FormClosingEventArgs^ e);

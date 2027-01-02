@@ -63,6 +63,16 @@ internal static class FacialAuthoringTests
   Near(session.LayerPreview[Control("Mouth_mouthCornerPullL").Negative.WeightChannel],.5,"independent left corner lowers");Near(session.LayerPreview[Control("Mouth_mouthCornerPullR").Positive.WeightChannel],.5,"independent right corner raises");
   Call(opposite,"OnClick",EventArgs.Empty);Check(symmetry.Checked&&opposite.Checked,"clicking either symmetry icon synchronizes both toggles");Check(((C.OdysseyStrengthSlider)Field(left,"Slider")).Value==75,"enabling right symmetry uses that track as source");
   Call(symmetry,"OnClick",EventArgs.Empty);Check(!symmetry.Checked&&!opposite.Checked,"either button unlinks both tracks");
+  var global=(WF.CheckBox)Field(c,"globalSymmetry_");
+  var revision=session.EditRevision;
+  int leftValue=((C.OdysseyStrengthSlider)Field(left,"Slider")).Value;
+  Call(global,"OnClick",EventArgs.Empty);
+  foreach(var r in (IEnumerable)Field(c,"rows_"))if(Field(r,"Link")!=null)Check(((WF.CheckBox)Field(r,"Link")).Checked,"global links every pair");
+  Check(global.Checked&&session.EditRevision==revision&&((C.OdysseyStrengthSlider)Field(left,"Slider")).Value==leftValue,"linking all controls preserves the pose and revision");
+  Call(symmetry,"OnClick",EventArgs.Empty);Check(!global.Checked&&!opposite.Checked,"unlinking an individual pair clears the global indicator");
+  Call(global,"OnClick",EventArgs.Empty);Call(global,"OnClick",EventArgs.Empty);
+  foreach(var r in (IEnumerable)Field(c,"rows_"))if(Field(r,"Link")!=null)Check(!((WF.CheckBox)Field(r,"Link")).Checked,"global unlinks every pair");
+  ((WF.CheckBox)Field(c,"influenceLink_")).Checked=true;
   var blend=new Dictionary<string,int>{{"Mouth_mouthCornerPullL",25},{"Mouth_mouthCornerPullR",75},{"Jaw_jawOpen",63},{"Cheek_eyeCheekRaiseL",31},{"Cheek_eyeCheekRaiseR",72}};
   foreach(var pair in blend)Pose(c,pair.Key,pair.Value);int face=((C.OdysseyStrengthSlider)Field(Row(c,"Angry"),"Slider")).Value;
   Preset(c,"Lower Face","Combined pose","Save");var saved=C.FacialAuthoringLibrary.Load().Poses.Find(p=>p.Group=="Lower Face"&&p.Name=="Combined pose");

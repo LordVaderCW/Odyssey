@@ -125,7 +125,8 @@ namespace OdysseyLipSync { namespace Controls {
         hint->Margin=System::Windows::Forms::Padding(0,0,10,0);navigation->Controls->Add(hint);
 
         tabs_=gcnew OdysseyTabControl();tabs_->Dock=DockStyle::Fill;tabs_->Margin=System::Windows::Forms::Padding(0);
-        SpeechPlace(right,tabs_,0);
+        auto stage=gcnew OdysseyPanel();stage->Dock=DockStyle::Fill;stage->Margin=System::Windows::Forms::Padding(0);
+        SpeechPlace(right,stage,0);stage->Controls->Add(tabs_);
         for each(String^ name in gcnew array<String^>{"Timeline","Phoneme timings","Speech curves"})tabs_->TabPages->Add(gcnew TabPage(name));
         auto tracks=SpeechGrid(0);tabs_->TabPages[0]->Controls->Add(tracks);
         auto view=gcnew TimelineViewport(session_,true);
@@ -162,7 +163,8 @@ namespace OdysseyLipSync { namespace Controls {
         plot_=gcnew SpeechEnvelopePlot(session_);SpeechPlace(curves,plot_,0);
         tips_->SetToolTip(plot_,"Click to move the playhead.");
         channels_->SelectedIndexChanged+=gcnew EventHandler(this,&SpeechEditorWindow::ChannelSelected);channels_->SelectedIndex=0;
-        tabs_->SelectedIndexChanged+=gcnew EventHandler(this,&SpeechEditorWindow::TabSelected);
+        SetupDocking(tabs_,true);
+        EditorTabChanged+=gcnew EventHandler(this,&SpeechEditorWindow::TabSelected);
     }
     void SpeechEditorWindow::BuildFooter(TableLayoutPanel^ shell){
         auto footer=SpeechGrid(144);footer->ColumnCount=3;footer->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Absolute,220));
@@ -187,8 +189,7 @@ namespace OdysseyLipSync { namespace Controls {
         session_->PositionChanged-=gcnew EventHandler(this,&SpeechEditorWindow::UpdateTransport);
         session_->SpeechPreview=nullptr;if(!worker_->IsBusy)delete worker_;
     }
-    void SpeechEditorWindow::OnFormClosing(FormClosingEventArgs^ e){if(e->CloseReason==CloseReason::UserClosing){e->Cancel=true;Hide();}Form::OnFormClosing(e);}
-    void SpeechEditorWindow::OnVisibleChanged(EventArgs^ e){Form::OnVisibleChanged(e);if(live_==nullptr)return;RequestPreview();}
+    void SpeechEditorWindow::OnVisibleChanged(EventArgs^ e){DockingEditorWindow::OnVisibleChanged(e);if(live_==nullptr)return;RequestPreview();}
     void SpeechEditorWindow::RequestPreview(){QueuePreview(nullptr,EventArgs::Empty);}
     void SpeechEditorWindow::QueuePreview(Object^,EventArgs^){
         if(closing_||debounce_==nullptr)return;
@@ -209,7 +210,7 @@ namespace OdysseyLipSync { namespace Controls {
         timingEdits_=true;UpdateFooter();
     }
     void SpeechEditorWindow::UpdateFooter(){
-        bool timings=tabs_->SelectedIndex==1,sample=sample_->SelectedIndex>0;
+        bool timings=CurrentEditorTab==1,sample=sample_->SelectedIndex>0;
         bool ready=live_->Checked&&previewPhones_!=nullptr&&session_->SpeechPreview!=nullptr;
         apply_->Text=timings?"Apply timings":sample?"Apply sample":"Apply speech";
         apply_->Enabled=timings?timingEdits_||phones_->IsCurrentCellDirty:ready&&!timingEdits_;
@@ -219,7 +220,7 @@ namespace OdysseyLipSync { namespace Controls {
         else if(!live_->Checked)status_->Text="Live preview is off. Showing the recording.";
         else if(!ready)status_->Text=sample||hasPhones_?"Updating preview...":"Choose a sample sound to preview.";
         else if(sample)status_->Text="Applying this sample replaces the line's sounds and curves.";
-        else if(tabs_->SelectedIndex==2)status_->Text="Choose a track to isolate it. Click the graph to seek.";
+        else if(CurrentEditorTab==2)status_->Text="Choose a track to isolate it. Click the graph to seek.";
         else status_->Text="Preview ready. Shift-drag the waveform to select a loop.";
     }
     void SpeechEditorWindow::StartPreview(Object^,EventArgs^){debounce_->Stop();try{PhonemeResource^ phones=nullptr;auto line=session_->SelectedLine;if(sample_->SelectedIndex==0){if(line==nullptr||line->Phonemes==nullptr||line->Phonemes->Items->Count==0){status_->Text="Choose a sample phoneme to preview without a recording.";session_->SpeechPreview=nullptr;return;}phones=PerformanceResourceSerializer::ReadPhonemes(PerformanceResourceSerializer::WritePhonemes(line->Phonemes));}else{phones=gcnew PhonemeResource();for(int i=0;i<3;++i){auto phone=gcnew TimedPhoneme();phone->Symbol=i==1?sample_->Text:"SIL";phone->Start=i;phone->End=i+1;phones->Items->Add(phone);}}pending_=gcnew array<Object^>{version_,session_->CaptureGenerationSettings(),phones,session_->CapturePreview()->Animation};if(!worker_->IsBusy){auto work=pending_;pending_=nullptr;OdysseyUiDispatcher::StartWorker(worker_,work);}}catch(Exception^ error){status_->Text=error->Message;}}
@@ -286,8 +287,8 @@ namespace OdysseyLipSync { namespace Controls {
         if(loop_->Primary!=session_->LoopPlayback){loop_->Primary=session_->LoopPlayback;loop_->Invalidate();}
     }
     void SpeechEditorWindow::TabSelected(Object^,EventArgs^){
-        navigation_->Visible=tabs_->SelectedIndex==0;UpdateFooter();
-        if(tabs_->SelectedIndex!=1||!hasPhones_||phones_->IsCurrentCellInEditMode)return;
+        navigation_->Visible=CurrentEditorTab==0;UpdateFooter();
+        if(CurrentEditorTab!=1||!hasPhones_||phones_->IsCurrentCellInEditMode)return;
         auto phones=session_->SelectedLine->Phonemes;
         int index=Math::Min(phones->Items->Count-1,PhoneIndex(phones,session_->Position));
         if(index<0||index>=phones_->Rows->Count||phones_->Rows[index]->IsNewRow)return;
@@ -386,7 +387,7 @@ namespace OdysseyLipSync { namespace Controls {
                 for each(auto lane in timelines_)lane->Invalidate();
             }
             else if(name=="Apply speech"){
-                if(tabs_->SelectedIndex==1){SavePhones(nullptr,EventArgs::Empty);return;}
+                if(CurrentEditorTab==1){SavePhones(nullptr,EventArgs::Empty);return;}
                 if(timingEdits_){UpdateFooter();return;}
                 if(session_->SpeechPreview==nullptr||worker_->IsBusy||debounce_->Enabled)
                     throw gcnew InvalidOperationException("Wait for the preview to finish.");

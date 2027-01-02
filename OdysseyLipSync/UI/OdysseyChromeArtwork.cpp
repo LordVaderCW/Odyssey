@@ -100,8 +100,10 @@ void OdysseyChromeArtwork::Symbol(Graphics^ g,Rectangle bounds,String^ kind,Stri
 String^ OdysseyChromeArtwork::State(ToolStripItem^ item)
 {
     if(!item->Enabled)return "Disabled";
-    auto button=dynamic_cast<ToolStripButton^>(item);auto menu=dynamic_cast<ToolStripMenuItem^>(item);auto drop=dynamic_cast<ToolStripDropDownItem^>(item);
-    if(item->Pressed||(button!=nullptr&&button->Checked)||(menu!=nullptr&&menu->Checked)||(drop!=nullptr&&drop->HasDropDownItems&&drop->DropDown->Visible))return "Selected";
+    auto button=dynamic_cast<ToolStripButton^>(item);
+    auto drop=dynamic_cast<ToolStripDropDownItem^>(item);
+    // OnRenderItemCheck draws the menu tick. Keep the row free for hover and keyboard focus.
+    if(item->Pressed||(button!=nullptr&&button->Checked)||(drop!=nullptr&&drop->HasDropDownItems&&drop->DropDown->Visible))return "Selected";
     auto owner=item->GetCurrentParent();
     bool hot=owner!=nullptr&&owner->Visible&&item->Bounds.Contains(owner->PointToClient(Control::MousePosition));
     if(hot)return "Hovered";

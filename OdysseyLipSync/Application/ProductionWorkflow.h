@@ -50,6 +50,7 @@ namespace OdysseyLipSync { namespace Application {
         void RequireCharacter();
         bool AnimationCurrent(ProductionClip^ clip);
         void ImportScript(String^ source, CancellationToken cancellation);
+        void UpdateScreenplay(String^ text,String^ expected,CancellationToken cancellation);
         void AddAudio(array<String^>^ sources, CancellationToken cancellation);
         /// <summary>Removes a take from the project, retaining its audio and generated files.</summary>
         void RemoveClip(ProductionClip^ clip);
@@ -69,8 +70,8 @@ namespace OdysseyLipSync { namespace Application {
         static Odyssey::Classes::Systems::Dialogue::Providers::ForcedAlignmentResult^ RetimeAlignment(Odyssey::Classes::Systems::Dialogue::Providers::ForcedAlignmentResult^ aligned,WordRecognitionResult^ words);
         void Log(String^ message);
     private:
+        void StoreScreenplay(String^ source,String^ text,String^ expected,CancellationToken cancellation);
         String^ projectFilePath_;
-        static String^ Setting(String^ variable, String^ fallback);
         static String^ Hash(String^ path);
         void Validate();
         String^ GenerationKey(ProductionClip^ clip);

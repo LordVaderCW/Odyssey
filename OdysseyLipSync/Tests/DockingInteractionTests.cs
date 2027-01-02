@@ -238,7 +238,7 @@ internal static class DockingInteractionTests
             Action checkPosition=delegate
             {
                 Check(selector.Visible&&selector.Parent==column&&selector.Dock==WF.DockStyle.Top,"character selector stays fixed in the left column");
-                Check(selector.Top==0&&selector.Bottom==project.Top&&column.Controls.Count==2,"selector and compact explorer are the only fixed left panels");
+                Check(selector.Top==0&&selector.Bottom==project.Top&&column.Controls.Count==2&&project.Parent==column,"fixed explorer starts below the selector");
                 var waveform=(WF.Control)Field(workflow,"waveform_");var shell=(WF.TableLayoutPanel)dock.Parent;var media=(WF.Control)Field(workflow,"autoKeyButton_");
                 Check(waveform.Parent==shell&&shell.GetRow(waveform)==1&&shell.GetRow(dock)==2&&waveform.Left==dock.Left&&waveform.Width==dock.Width&&waveform.Bottom<=dock.Top,"waveform spans the workspace above every panel and character selection");
                 var bottomStrip=shell.GetControlFromPosition(0,3);
@@ -246,21 +246,33 @@ internal static class DockingInteractionTests
                 Check(selector.Width==root.Panel1.ClientSize.Width,"fixed selector tracks column width");
                 Check(selector.ClientRectangle.Contains(character.Bounds),"character field fits the compact panel");
                 Check(selector.Controls.Count==2&&character.Parent==selector,"selector has only its label and field");
-                Check(project.Height<column.ClientSize.Height-selector.Height,"compact explorer retains space below its content");
-                Check(inspector.Parent==right.Panel2&&inspector.Visible&&right.IsSplitterFixed&&right.Panel2.Width==UI.OdysseyThemeManager.Scale(dock,384),"facial controls keep their fixed width and right-side position");
+                Check(project.Fixed&&project.Dock==WF.DockStyle.Fill&&project.Bottom==column.ClientSize.Height&&project.Width==column.ClientSize.Width,"fixed explorer fills all remaining space");
+                Check(right.Panel2.Contains(inspector)&&inspector.Visible&&!right.IsSplitterFixed&&right.Panel2.Width==UI.OdysseyThemeManager.Scale(dock,384),"facial controls start at their default width and can resize "+right.Panel2.Width);
             };
             checkPosition();
             Check(!dock.Panels.ContainsKey("character")&&!dock.Panels.ContainsKey("animation"),"selector and separate animation window have no docking placements");
             Check(dock.Documents.Panel2Collapsed,"main window has no bottom animation dock");
             Check(groups["Documents"].TabPages.Count==2&&(string)groups["Documents"].TabPages[0].Tag=="preview"&&(string)groups["Documents"].TabPages[1].Tag=="dialogue","preview and dialogue default to adjacent tabs in order: "+groups["Documents"].TabPages.Count+" / "+(groups["Documents"].TabPages.Count>0?groups["Documents"].TabPages[0].Tag:"empty"));
             Check(dock.BackColor==UI.OdysseyThemeManager.Palette.Panel&&root.BackColor==dock.BackColor,"shell and grips use the plain panel background");
-            foreach(var fixedPanel in new[]{project,inspector})
-            {
-                var originalParent=fixedPanel.Parent;
-                foreach(string field in new[]{"menu_","close_","maximize_"})Check(!((WF.ToolStripItem)Field(fixedPanel,field)).Available,"fixed panels have no docking or window buttons");
-                dock.FloatPanel(fixedPanel.Id);dock.HidePanel(fixedPanel.Id);dock.DockWith(fixedPanel.Id,"dialogue");
-                Check(fixedPanel.Parent==originalParent&&fixedPanel.Visible&&fixedPanel.Floating==null,"fixed panel cannot detach, hide or dock elsewhere");
-            }
+            foreach(string name in new[]{"menu_","maximize_","close_"})
+                Check(!((WF.ToolStripItem)Field(project,name)).Available,"fixed explorer has no docking controls");
+            dock.FloatPanel("project");dock.HidePanel("project");dock.DockWith("project","dialogue");
+            dock.BeginPanelDrag("project",project.PointToScreen(Point.Empty),Point.Empty);
+            Check(!dock.IsDragging&&project.Floating==null&&project.Visible&&project.Parent==column,"explorer remains pinned");
+            dock.FloatPanel("inspector");Check(inspector.Floating!=null&&inspector.Floating.Visible,"inspector can float");
+            dock.ReturnPanel("inspector");Check(inspector.Floating==null&&inspector.Region==inspector.Home,"inspector returns home");
+            var sheet=groups["Documents"];
+            sheet.SelectedTab=(WF.TabPage)dock.Panels["dialogue"].Parent;
+            var preview=dock.Panels["preview"];
+            var point=sheet.PointToScreen(new Point(sheet.Width-30,sheet.Height/2));
+            dock.BeginPanelDrag("preview",point,new Point(45,12));dock.UpdatePanelDrag(point);
+            Check(dock.DockPreviewTarget=="split:Documents"&&dock.DockPreviewBounds.Width<sheet.Width&&((WF.Form)Field(dock,"guides_")).Visible,"main editor shows split targets and destination");
+            dock.EndPanelDrag(false);WF.Application.DoEvents();
+            Check(preview.Region.StartsWith("pane-")&&preview.Visible&&dock.Panels["dialogue"].Visible,"main documents split side by side");
+            dock.PersistenceEnabled=true;dock.SaveLayout();dock.SetLayout("Default");dock.RestoreLayout();WF.Application.DoEvents();
+            Check(preview.Region.StartsWith("pane-")&&preview.Visible&&dock.Panels["dialogue"].Visible,"main split restored from disk");
+            dock.SetLayout("Default");dock.PersistenceEnabled=false;
+            Check(sheet.TabCount==2&&groups.Count==8,"main reset returns all panels and removes unused splits");
             foreach(var size in new[]{new Size(1280,720),new Size(1680,950)})
             {form.ClientSize=size;root.SplitterDistance=310;WF.Application.DoEvents();checkPosition();}
             foreach(string preset in new[]{"Screenplay Editing","Animation Authoring","Character Preview","Default"})
@@ -275,10 +287,13 @@ internal static class DockingInteractionTests
             dock.PersistenceEnabled=true;dock.SaveLayout();
             var serializer=new System.Web.Script.Serialization.JavaScriptSerializer();
             var saved=serializer.Deserialize<UI.DockLayout>(File.ReadAllText(dock.LayoutPath));
-            Check(saved.Version==4,"reorganized layout uses version four");
+            Check(saved.Version==5&&saved.Panels.Count==3,"layout only persists the three movable panels");
             foreach(var placement in saved.Panels)Check(placement.Id!="character"&&placement.Id!="project"&&placement.Id!="speech"&&placement.Id!="animation","fixed panels and editor are absent from saved dock placements");
+            saved.Panels.Add(new UI.DockPlacement{Id="project",Region="Documents",Floating=true,Hidden=true});
+            saved.Splits.Add(new UI.WorkspaceSplit{Host="Left",Name="pane-obsolete",Ratio=.5});
+            File.WriteAllText(dock.LayoutPath,serializer.Serialize(saved));dock.RestoreLayout();WF.Application.DoEvents();
+            checkPosition();Check(project.Visible&&project.Floating==null&&!groups.ContainsKey("pane-obsolete"),"older movable explorer placement and splits ignored");
             saved.Version=3;
-            saved.Panels.Add(new UI.DockPlacement{Id="project",Region="Left",Floating=true,Hidden=true});
             saved.Panels.Add(new UI.DockPlacement{Id="animation",Region="Animation",Floating=true,Hidden=false});
             saved.Panels.Add(new UI.DockPlacement{Id="inspector",Region="LowerRight",Floating=true,Hidden=true});saved.RightWidth=600;
             foreach(var placement in saved.Panels)if(placement.Id=="preview"){placement.Region="Preview";placement.Floating=true;}
@@ -316,7 +331,7 @@ internal static class DockingInteractionTests
 
             var tree=(WF.TreeView)Field(workflow,"assets_");var treeHost=UI.OdysseyScrollHost.Find(tree);
             int fixedHeight=project.Height;var audioNode=tree.Nodes[0].Nodes[1];
-            for(int i=0;i<30;i++)audioNode.Nodes.Add("Recording "+i);audioNode.Expand();WF.Application.DoEvents();treeHost.SyncFromContent();
+            for(int i=0;i<tree.ClientSize.Height/tree.ItemHeight+30;i++)audioNode.Nodes.Add("Recording "+i);audioNode.Expand();WF.Application.DoEvents();treeHost.SyncFromContent();
             Check(project.Height==fixedHeight&&treeHost.VerticalBar.Enabled,"expanding project assets scrolls within a fixed-height explorer");
             var top=tree.TopNode;var scroll=typeof(UI.OdysseyScrollBar).GetMethod("ScrollTo",Fields);
             scroll.Invoke(treeHost.VerticalBar,new object[]{WF.ScrollEventType.ThumbTrack,12});treeHost.SyncFromContent();
@@ -325,7 +340,7 @@ internal static class DockingInteractionTests
             for(int cycle=0;cycle<3;cycle++)
             {
                 tree.Nodes[0].Collapse(true);WF.Application.DoEvents();treeHost.SyncFromContent();
-                Check(project.Height==fixedHeight-7*tree.ItemHeight,"collapsed workspace reduces explorer to one root row");
+                Check(project.Height==fixedHeight&&project.Bottom==column.ClientSize.Height,"collapsing the root preserves full explorer height");
                 Check(tree.TopNode==tree.Nodes[0]&&!treeHost.VerticalBar.Enabled&&tree.ClientSize.Height>=tree.ItemHeight,"collapsed workspace stays visible without empty scroll space");
                 Check(column.Controls.Count==2,"collapsing explorer does not restore a speech launcher");
                 if(cycle==0)using(var bitmap=new Bitmap(column.Width,column.Height)){column.DrawToBitmap(bitmap,new Rectangle(Point.Empty,bitmap.Size));bitmap.Save(Path.Combine(directory,"collapsed-workspace.png"));}

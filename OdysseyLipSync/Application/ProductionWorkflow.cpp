@@ -1,5 +1,5 @@
 #include "ProductionWorkflow.h"
-#include "ApplicationPaths.h"
+#include "SpeechPlugin.h"
 #include "../Interoperability/AudioImporter.h"
 using namespace System::IO;
 using namespace System::Text;
@@ -160,9 +160,22 @@ namespace OdysseyLipSync { namespace Application {
     }
     void ProductionWorkflow::ImportScript(String^ source,CancellationToken cancellation)
     {
-        cancellation.ThrowIfCancellationRequested(); String^ saved=ScriptPath;
-        auto project=File::Exists(saved)?DialogueProjectSerializer::Load(saved):gcnew DialogueProject(); project->Name=Path::GetFileNameWithoutExtension(source);
-        project->Screenplay=ScreenplayDocumentImporter::Load(source); cancellation.ThrowIfCancellationRequested();
+        cancellation.ThrowIfCancellationRequested();
+        StoreScreenplay(source,ScreenplayDocumentImporter::Load(source),nullptr,cancellation);
+    }
+    void ProductionWorkflow::UpdateScreenplay(String^ text,String^ expected,CancellationToken cancellation)
+    {
+        StoreScreenplay(nullptr,text,expected,cancellation);
+    }
+    void ProductionWorkflow::StoreScreenplay(String^ source,String^ text,String^ expected,CancellationToken cancellation)
+    {
+        cancellation.ThrowIfCancellationRequested();
+        String^ saved=ScriptPath;
+        auto project=File::Exists(saved)?DialogueProjectSerializer::Load(saved):gcnew DialogueProject();
+        if(source==nullptr && project->Screenplay!=expected)
+            throw gcnew InvalidOperationException("The project script changed. Save a copy and reopen the writer.");
+        if(source!=nullptr)project->Name=Path::GetFileNameWithoutExtension(source);
+        project->Screenplay=text;
         project->Lines=ScreenplayParser::Parse(project->Screenplay,project->Lines);
         if(project->Lines->Count==0) throw gcnew FormatException("No dialogue was found in the screenplay.");
         if(File::Exists(saved))
@@ -170,7 +183,7 @@ namespace OdysseyLipSync { namespace Application {
             String^ history=Path::Combine(DirectoryPath,"History","Script-"+Guid::NewGuid().ToString("N")); Directory::CreateDirectory(history);
             File::Copy(saved,Path::Combine(history,"screenplay.json"));
         }
-        if(Manifest->StorageLayout=="folders-v1")
+        if(source!=nullptr && Manifest->StorageLayout=="folders-v1")
         {
             String^ target=Path::Combine(DirectoryPath,"Script",Path::GetFileName(source));
             if(!String::Equals(Path::GetFullPath(source),target,StringComparison::OrdinalIgnoreCase))
@@ -179,11 +192,14 @@ namespace OdysseyLipSync { namespace Application {
                 File::Copy(source,target,false);
             }
         }
-        DialogueProjectSerializer::Save(project,ScriptPath); Manifest->ScriptName=Path::GetFileName(source);
+        cancellation.ThrowIfCancellationRequested();
+        DialogueProjectSerializer::Save(project,ScriptPath);
+        if(source!=nullptr)Manifest->ScriptName=Path::GetFileName(source);
+        else if(String::IsNullOrEmpty(Manifest->ScriptName))Manifest->ScriptName="Screenplay";
         auto characters=Characters(); bool retained=false;
         for each(String^ name in characters) if(String::Equals(name,Manifest->Character,StringComparison::OrdinalIgnoreCase)) retained=true;
         if(!retained) Manifest->Character=characters->Length==1?characters[0]:"";
-        Save(); Log("Imported "+project->Lines->Count+" dialogue lines from "+Manifest->ScriptName);
+        Save(); Log("Saved "+project->Lines->Count+" dialogue lines in "+Manifest->ScriptName);
         // Script edits change line associations/subtitles, not the recorded phonemes or authored curves.
         // Reuse corrected recognition; the revision hash also permits resuming after cancellation.
         for each(auto clip in Manifest->Clips)
@@ -227,7 +243,6 @@ namespace OdysseyLipSync { namespace Application {
         if(File::Exists(ClipPath(clip,"matches.json"))) return "Script matched - review transcript";
         return "Audio added";
     }
-    String^ ProductionWorkflow::Setting(String^ variable,String^ fallback) { String^ value=Environment::GetEnvironmentVariable(variable); return String::IsNullOrEmpty(value)?Path::GetFullPath(fallback):Path::GetFullPath(value); }
     String^ ProductionWorkflow::Hash(String^ path)
     {
         auto stream=File::OpenRead(path); auto hash=System::Security::Cryptography::SHA256::Create();
@@ -266,9 +281,7 @@ namespace OdysseyLipSync { namespace Application {
         }
         if(words==nullptr)
         {
-        String^ root=ApplicationPaths::SharedPath("Tools/LipSyncSpeech");
-        auto provider=gcnew ExternalWordRecognitionProvider(Setting("ODYSSEY_SPEECH_PYTHON",Path::Combine(root,"Scripts/python.exe")),Setting("ODYSSEY_SPEECH_WORKER",Path::Combine(AppDomain::CurrentDomain->BaseDirectory,"Providers/recognize_words.py")),Setting("ODYSSEY_SPEECH_MODEL",Path::Combine(root,"models/small.en")));
-        words=provider->Recognize(audio,"en",cancellation);
+            words=(gcnew SpeechPlugin())->Recognize(audio,cancellation);
         }
         auto report=DialogueAudioMatcher::MatchRecording(project->Lines,words,Manifest->Character,cancellation); report->RecordingName=Path::GetFileName(audio); report->RecordingSha256=digest;
         report->ScreenplaySha256=scriptDigest;
@@ -422,12 +435,10 @@ namespace OdysseyLipSync { namespace Application {
         else
         {
             progress("4 / 6  Aligning words and phonemes: "+clip->Name);
-            String^ root=Setting("ODYSSEY_ALIGNMENT_ROOT",ApplicationPaths::SharedPath("Tools/LipSyncAlignment"));
-            auto provider=gcnew ExternalForcedAlignmentProvider(root,Setting("ODYSSEY_ALIGNMENT_WORKER",Path::Combine(AppDomain::CurrentDomain->BaseDirectory,"Providers/align_phonemes.py")),Path::Combine(root,"models"));
             // Decoder padding may differ slightly from the recognizer; PCM duration is authoritative.
             if(Math::Abs(report->Recognition->Duration-audio->Duration)>.5) throw gcnew FormatException("Recognition and decoded recording duration differ.");
             report->Recognition->Duration=audio->Duration;
-            aligned=provider->AlignWords(audio,report->Recognition,cancellation);
+            aligned=(gcnew SpeechPlugin())->Align(audio,report->Recognition,cancellation);
             auto codec=gcnew JavaScriptSerializer(); codec->MaxJsonLength=32000000;
             DialogueProjectSerializer::WriteAtomic(ClipPath(clip,"alignment.json"),codec->Serialize(aligned));
             File::Delete(ClipPath(clip,"alignment-stale.txt"));
