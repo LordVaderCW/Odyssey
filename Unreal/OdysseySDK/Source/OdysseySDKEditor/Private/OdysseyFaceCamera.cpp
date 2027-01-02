@@ -33,6 +33,16 @@ bool FOdysseyFaceCamera::Initialize(const USkeletalMeshComponent* Face,const FOd
     const double HalfWidth=EyeSeparation*1.15;
     PortraitBounds=FBox(FVector(Eyes.X-HalfWidth,Eyes.Y-FaceHeight*.45,Chin.Z-FaceHeight*.08),FVector(Eyes.X+HalfWidth,Eyes.Y+FaceHeight*.35,Eyes.Z+FaceHeight*.65));
     Target=(Eyes+Chin)*.5-FVector(0,0,FaceHeight*.04);
+    // Cache the lip midpoint once, independently of the wider speech framing.
+    // Some rigs have only structural lip joints, or place them at the origin.
+    MouthCenter=Target-FVector::UpVector*(FaceHeight*.12);
+    const FName Top(TEXT("FACIAL_C_LipUpper1")),Bottom(TEXT("FACIAL_C_LipLower1"));
+    if(Face->GetBoneIndex(Top)!=INDEX_NONE&&Face->GetBoneIndex(Bottom)!=INDEX_NONE)
+    {
+        const FVector Center=(Face->GetBoneLocation(Top)+Face->GetBoneLocation(Bottom))*.5;
+        if(!Center.ContainsNaN()&&Center.Z>Chin.Z&&Center.Z<Eyes.Z&&FVector::Dist(Center,Target)<FaceHeight*.65)
+            MouthCenter=Center;
+    }
     return !Target.ContainsNaN();
 }
 

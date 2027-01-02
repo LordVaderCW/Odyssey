@@ -10,6 +10,7 @@ struct FOdysseyFaceCamera
     FVector Target=FVector::ZeroVector;
     double FaceHeight=0;
     FVector EyeCenter=FVector::ZeroVector;
+    FVector MouthCenter=FVector::ZeroVector;
     FBox PortraitBounds;
     /** Returns false when the rig lacks usable eye/chin landmarks; callers fit the full mesh. */
     bool Initialize(const USkeletalMeshComponent* Face,const FOdysseyEyelidGuard* FittedEyes=nullptr);

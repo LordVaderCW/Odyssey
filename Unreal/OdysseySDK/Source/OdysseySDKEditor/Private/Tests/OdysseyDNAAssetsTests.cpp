@@ -93,8 +93,30 @@ bool FOdysseyDNASettingsProfileTest::RunTest(const FString&)
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyDNACinematicTest,"Odyssey.DNA.CinematicCameras",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
 bool FOdysseyDNACinematicTest::RunTest(const FString&)
 {
-    for(const auto& Preset:OdysseyCinematicCamera::Presets())for(double Aspect:{.5,1.0,1.777,3.0}){
+    TSet<FString> Labels;
+    const auto& Shots=OdysseyCinematicCamera::Presets();
+    for(const auto& Preset:Shots)
+    {
+        TestTrue(TEXT("Each button is named and unique"),*Preset.Button&&!Labels.Contains(Preset.Button));
+        Labels.Add(Preset.Button);
+        TestTrue(TEXT("Shot command resolves to the correct button"),OdysseyCinematicCamera::Find(Preset.Name)==&Preset);
+    }
+    TestTrue(TEXT("Existing scene labels remain valid"),OdysseyCinematicCamera::Find(TEXT("Portrait close-up · 65 mm"))
+        &&OdysseyCinematicCamera::Find(TEXT("Profile portrait · 85 mm"))&&OdysseyCinematicCamera::Find(TEXT("Dutch portrait · 50 mm")));
+    for(const auto& Preset:Shots)for(double Aspect:{.5,1.0,1.777,2.39,3.0}){
         const FBox Bounds(FVector(-10,-8,-14),FVector(10,8,14));const auto Shot=OdysseyCinematicCamera::Solve(Preset,Bounds,Aspect);
+        TestTrue(TEXT("Lens points at the orbit target"),Shot.Rotation.Vector().Equals((Shot.Target-Shot.Location).GetSafeNormal(),1.e-5));
+        if(FString(Preset.Button).EndsWith(TEXT(" L")))
+        {
+            const FString Opposite=FString(Preset.Button).LeftChop(1)+TEXT("R");
+            const auto* Other=Shots.FindByPredicate([&](const auto& Item){return Opposite==Item.Button;});
+            if(TestNotNull(TEXT("Opposite angle available"),Other))
+            {
+                const auto Paired=OdysseyCinematicCamera::Solve(*Other,Bounds,Aspect);
+                TestTrue(TEXT("Opposite angles preserve framing"),Paired.Location.Equals(FVector(-Shot.Location.X,Shot.Location.Y,Shot.Location.Z),1.e-4)
+                    &&Shot.Target.Equals(Paired.Target)&&Shot.FOV==Paired.FOV&&Shot.Rotation.Roll==-Paired.Rotation.Roll);
+            }
+        }
         TestFalse(TEXT("Finite camera location"),Shot.Location.ContainsNaN());TestFalse(TEXT("Finite camera rotation"),Shot.Rotation.ContainsNaN());TestTrue(TEXT("Camera outside head"),FVector::Distance(Shot.Location,Shot.Target)>Bounds.GetExtent().Size());TestTrue(TEXT("Lens FOV within supported settings"),Shot.FOV>=15&&Shot.FOV<=90);
         FOdysseyFaceSceneSettings Settings;Settings.CameraPreset=Preset.Name;FOdysseyFaceSceneSettings Restored;TestTrue(TEXT("Cinematic preset persists"),Restored.ApplyJson(Settings.ToJson()));TestEqual(TEXT("Restored preset"),Restored.CameraPreset,Settings.CameraPreset);
     }return true;

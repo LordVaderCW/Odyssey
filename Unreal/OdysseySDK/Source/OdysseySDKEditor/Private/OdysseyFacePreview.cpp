@@ -23,6 +23,7 @@
 #include "OdysseyVideoPerformance.h"
 #include "Animation/AnimSequence.h"
 #include "Widgets/Layout/SWrapBox.h"
+#include "Widgets/Layout/SUniformWrapPanel.h"
 #include "Widgets/Layout/SWidgetSwitcher.h"
 #include "Framework/MultiBox/MultiBoxBuilder.h"
 #include "PropertyCustomizationHelpers.h"
@@ -213,12 +214,14 @@ namespace
         TSharedPtr<FOdysseyFaceInspection> InspectionOwner; // Keep the preview scene alive until its viewport client is destroyed.
         TSharedPtr<FFaceViewportClient> Camera;
         bool Wire = false;
+        FString ActiveShot;
         bool CinematicBars=false;
         FPreviewScene* RenderScene=nullptr;
         void Construct(const FArguments&, TSharedRef<FFaceScene> InModel, bool InWire,FPreviewScene* InScene,TSharedPtr<FOdysseyFaceInspection> InInspection)
         { Model=InModel; Wire=InWire;RenderScene=InScene;InspectionOwner=InInspection; SEditorViewport::Construct(SEditorViewport::FArguments()); }
         void SpeechCloseUp()
         {
+            ActiveShot.Reset();
             if(Model->SpeechCamera.FaceHeight<=0){ResetCamera(-55);return;}
             const auto Size=Camera->Viewport?Camera->Viewport->GetSizeXY():FIntPoint(1,1);
             const double RawAspect=Size.Y>0?static_cast<double>(Size.X)/Size.Y:1.0;
@@ -234,15 +237,23 @@ namespace
             FBox Bounds=Model->Face->Bounds.GetBox();
             if(Model->SpeechCamera.FaceHeight>0)Bounds=Model->SpeechCamera.PortraitBounds;
             auto Framing=Preset;
-            // Eye close-ups target the measured eye midpoint, not a percentage of eye-to-chin height.
-            if(FString(Preset.Name).StartsWith(TEXT("Eyes"))&&Model->SpeechCamera.FaceHeight>0)
-            {const FVector Offset=Model->SpeechCamera.EyeCenter-Bounds.GetCenter();Bounds=Bounds.ShiftBy(Offset);Framing.TargetZ=0;}
+            ActiveShot=Preset.Name;
+            // Use the neutral rig so the orbit point stays still as the character talks.
+            const auto& Landmarks=Model->SpeechCamera;
+            if(Landmarks.FaceHeight>0&&Preset.Focus!=OdysseyCinematicCamera::EFocus::Portrait)
+            {
+                const FVector Center=Preset.Focus==OdysseyCinematicCamera::EFocus::Eyes
+                    ?Landmarks.EyeCenter:Landmarks.MouthCenter;
+                Bounds=Bounds.ShiftBy(Center-Bounds.GetCenter());
+                Framing.TargetZ=0;
+            }
             const double Aspect=Size.Y>0?double(Size.X)/Size.Y:1;
             const auto Shot=OdysseyCinematicCamera::Solve(Framing,Bounds,CinematicBars?FMath::Max(2.39,Aspect):Aspect);
             Camera->ViewFOV=Camera->FOVAngle=Shot.FOV;Camera->SetViewLocation(Shot.Location);Camera->SetLookAtLocation(Shot.Target);Camera->SetViewRotation(Shot.Rotation);Invalidate();
         }
         void ResetCamera(float Angle=0)
         {
+            ActiveShot.Reset();
             FVector Center=Model->Face ? Model->Face->Bounds.Origin : FVector::ZeroVector;
             const float Radius=Model->Face ? Model->Face->Bounds.SphereRadius : 40.f;
             const FVector Location=Center+FVector(0, FMath::Max(60.f,Radius*2.3f), 0).RotateAngleAxis(Angle,FVector::UpVector);
@@ -1147,10 +1158,14 @@ namespace
         void UnlinkRight(){LinkCameras=false;}
         void RightAngle(float Angle){UnlinkRight();Wire->ResetCamera(Angle);}
         void FitRight()
-        {UnlinkRight();if(Model->Face)Wire->Camera->FocusViewportOnBox(Model->Face->Bounds.GetBox(),true);Wire->Invalidate();}
+        {UnlinkRight();Wire->ActiveShot.Reset();if(Model->Face)Wire->Camera->FocusViewportOnBox(Model->Face->Bounds.GetBox(),true);Wire->Invalidate();}
         bool CameraCommand(const FString& Action)
         {
-            if(OdysseyCinematicCamera::Find(Action))CinematicCamera(Action);
+            if(const auto* Preset=OdysseyCinematicCamera::Find(Action))
+            {
+                if(ViewLayout==2&&!LinkCameras)Wire->CinematicCamera(*Preset);
+                else CinematicCamera(Action);
+            }
             else if(Action==TEXT("Speech"))SpeechCloseUp();
             else if(Action==TEXT("RightSpeech"))SpeechCloseUp(true);
             else if(Action==TEXT("RightFront"))RightAngle(0);
@@ -1293,6 +1308,7 @@ namespace
         void FrameCharacter()
         {
             if(!CharacterAssembly)return;
+            Shaded->ActiveShot.Reset();Wire->ActiveShot.Reset();
             CharacterAssembly->Synchronize(Settings.ShadedLOD,Inspector->Settings.LOD);
             for(bool Right:{false,true})
             {
@@ -1356,14 +1372,40 @@ namespace
         }
         TSharedRef<SWidget> CameraPresets()
         {
-            FMenuBuilder Menu(true,nullptr);
+            // Wrap pairs together so matching left and right angles stay side by side.
+            auto Grid=SNew(SUniformWrapPanel).MinDesiredSlotWidth(122).MinDesiredSlotHeight(22)
+                .HAlign(HAlign_Fill).EvenRowDistribution(true);
+            auto Details=SNew(SHorizontalBox);
+            TSharedPtr<SHorizontalBox> Pair;
             for(const auto& Preset:OdysseyCinematicCamera::Presets())
             {
                 const FString Name=Preset.Name;
-                Menu.AddMenuEntry(FText::FromString(Name),FText::FromString(TEXT("Apply this camera framing.")),FSlateIcon(),
-                    FUIAction(FExecuteAction::CreateSPLambda(this,[this,Name]{CinematicCamera(Name);})));
+                const bool Mouth=Preset.Focus==OdysseyCinematicCamera::EFocus::Mouth;
+                if(!Mouth&&(!Pair||Pair->NumSlots()==2))
+                {
+                    Pair=SNew(SHorizontalBox);
+                    Grid->AddSlot()[Pair.ToSharedRef()];
+                }
+                auto& Row=Mouth?Details.Get():*Pair;
+                Row.AddSlot().FillWidth(1).Padding(1)[SNew(SButton).HAlign(HAlign_Center).VAlign(VAlign_Center)
+                    .ContentPadding(FMargin(2,2)).NormalPaddingOverride(FMargin(0)).PressedPaddingOverride(FMargin(0))
+                    .ToolTipText(FText::FromString(Name))
+                    .ButtonColorAndOpacity_Lambda([this,Name]{
+                        const auto& View=ViewLayout==2&&!LinkCameras?Wire:Shaded;
+                        return FSlateColor(View.IsValid()&&View->ActiveShot==Name?
+                            FLinearColor(.12f,1.6f,1.15f):FLinearColor(.76f,.84f,.9f));
+                    })
+                    .OnClicked_Lambda([this,Name]{CameraCommand(Name);return FReply::Handled();})
+                    [SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Regular",9))
+                        .Text(FText::FromString(Preset.Button))]];
             }
-            return Menu.MakeWidget();
+            return SNew(SVerticalBox)
+                +SVerticalBox::Slot().AutoHeight().Padding(1,0,1,2)[OdysseyDNAWorkbench::Row(TEXT("Shots"),
+                    SNew(STextBlock).ColorAndOpacity(OdysseyDNAWorkbench::Muted)
+                    .Text_Lambda([this]{return FText::FromString(LinkCameras?TEXT("Linked views"):
+                        ViewLayout==2?TEXT("Inspection"):TEXT("Shaded"));}))]
+                +SVerticalBox::Slot().AutoHeight()[Grid]
+                +SVerticalBox::Slot().AutoHeight()[Details];
         }
         TSharedRef<SWidget> CameraAngles(bool Inspection)
         {
@@ -1381,11 +1423,7 @@ namespace
         {
             using namespace OdysseyDNAWorkbench;
             return SNew(SVerticalBox)
-                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,3)[Field(TEXT("Framing"),SNew(SComboButton)
-                    .OnGetMenuContent(this,&SDualFacePreview::CameraPresets)
-                    .ToolTipText(FText::FromString(TEXT("Choose a shot and lens.")))
-                    .ButtonContent()[SNew(STextBlock).OverflowPolicy(ETextOverflowPolicy::Ellipsis)
-                        .Text_Lambda([this]{return FText::FromString(Settings.CameraPreset.IsEmpty()?FString(TEXT("Choose shot...")):Settings.CameraPreset);})])]
+                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,4)[CameraPresets()]
                 +SVerticalBox::Slot().AutoHeight()[Number(TEXT("Field of view"),&FOdysseyFaceSceneSettings::FieldOfView,15,90,TEXT("Set the lens angle in both views."))]
                 +SVerticalBox::Slot().AutoHeight().Padding(0,3)[CameraAngles(false)]
                 +SVerticalBox::Slot().AutoHeight()[CameraAngles(true)]
@@ -1628,7 +1666,8 @@ namespace
                 SAssignNew(Toolboxes,SOdysseyToolboxWorkspace,Owner.ToSharedRef(),ToolboxBodies);
                 ToolboxHost->SetContent(Toolboxes.ToSharedRef());
             }
-            Wire->Camera->CameraInteraction=FSimpleDelegate::CreateSP(this,&SDualFacePreview::UnlinkRight);
+            Shaded->Camera->CameraInteraction=FSimpleDelegate::CreateSPLambda(this,[this]{Shaded->ActiveShot.Reset();});
+            Wire->Camera->CameraInteraction=FSimpleDelegate::CreateSPLambda(this,[this]{UnlinkRight();Wire->ActiveShot.Reset();});
             ApplyScene();ApplyInspection();
             if(Previous.IsValid())RestoreCameraPreset();else FitStartupCameras();
             if(Previous.IsValid())
@@ -1684,6 +1723,8 @@ namespace
             {
                 const FVector Target=Shaded->Camera->GetLookAtLocation();
                 const double Ratio=ViewAspects[0]>0&&ViewAspects[1]>0?ViewAspects[1]/ViewAspects[0]:1;
+                if(Wire->ActiveShot!=Shaded->ActiveShot)Wire->ActiveShot=Shaded->ActiveShot;
+                Wire->Camera->ViewFOV=Wire->Camera->FOVAngle=Shaded->Camera->ViewFOV;
                 Wire->Camera->SetViewLocation(Target+(Shaded->Camera->GetViewLocation()-Target)*Ratio);
                 Wire->Camera->SetViewRotation(Shaded->Camera->GetViewRotation());
                 Wire->Camera->SetLookAtLocation(Shaded->Camera->GetLookAtLocation());
