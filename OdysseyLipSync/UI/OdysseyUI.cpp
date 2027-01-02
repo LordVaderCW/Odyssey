@@ -166,6 +166,11 @@ Drawing::Font ^ OdysseyThemeManager::Font::get()
     if(font_==nullptr)font_=gcnew Drawing::Font("Segoe UI",10);
     return font_;
 }
+Drawing::Font^ OdysseyThemeManager::PanelTitleFont::get()
+{
+    if(panelTitleFont_==nullptr)panelTitleFont_=gcnew Drawing::Font("Segoe UI Semibold",9.5f,FontStyle::Regular);
+    return panelTitleFont_;
+}
 int OdysseyThemeManager::Scale(Control ^ c, int logical)
 {
     return static_cast<int>(Math::Round(logical * c->DeviceDpi / 96.0));
@@ -203,7 +208,7 @@ void OdysseyThemeManager::SetAutoKeyCaption(Form^ form,bool active)
 void OdysseyThemeManager::Apply(Control ^ c)
 {
     c->Font = dynamic_cast<String^>(c->Tag)=="output-log" ? gcnew Drawing::Font("Consolas",9) : Font;
-    if(dynamic_cast<String^>(c->Tag)=="small-label")
+    if(dynamic_cast<String^>(c->Tag)=="small-label"||dynamic_cast<OdysseySidebarTreeView^>(c)!=nullptr)
     {
         if(toolbarFont_==nullptr)toolbarFont_=gcnew Drawing::Font("Segoe UI",9);
         c->Font=toolbarFont_;
@@ -255,6 +260,7 @@ void OdysseyThemeManager::Apply(Control ^ c)
         b->FlatAppearance->BorderColor = p->Border;
         b->FlatAppearance->MouseOverBackColor=p->Hover;
         b->FlatAppearance->MouseDownBackColor=p->Pressed;
+        if(dynamic_cast<OdysseySectionHeader^>(b)!=nullptr)b->Font=PanelTitleFont;
         auto custom=dynamic_cast<OdysseyButton^>(b);
         if(custom==nullptr||!custom->SemanticFace)b->BackColor=p->Secondary;
         else if(dynamic_cast<String^>(b->Tag)=="autoKey"){Object^ state=nullptr;auto captionForm=b->FindForm();b->BackColor=captionForm!=nullptr&&autoKeyCaptions_->TryGetValue(captionForm,state)?p->AutoKeyOn:p->AutoKeyOff;}
@@ -312,17 +318,48 @@ static Rectangle HeaderIconBounds(ToolStripItem^ item)
     {int text=Math::Min(Math::Max(0,item->Width-w-6),TextRenderer::MeasureText(item->Text,item->Font).Width);return Rectangle(Math::Max(0,(item->Width-w-6-text)/2),(item->Height-h)/2,w,h);}
     return Rectangle(p->IconAlignment=="Right"?item->Width-w:p->IconAlignment=="Center"?(item->Width-w)/2:0,(item->Height-h)/2,w,h);
 }
+static void DrawPanelSurface(Graphics^ g,Control^ owner,float margin,bool hover,bool pressed)
+{
+    g->Clear(owner->Parent==nullptr?OdysseyThemeManager::Palette->Separator:owner->Parent->BackColor);
+    float w=owner->Width-2*margin,h=owner->Height-2*margin;
+    float r=Math::Min((float)OdysseyThemeManager::Scale(owner,6),h/2);
+    if(w<=2*r||h<=r)return;
+    auto path=gcnew Drawing2D::GraphicsPath();auto state=g->Save();
+    auto palette=OdysseyThemeManager::Palette;
+    auto fill=gcnew Drawing2D::LinearGradientBrush(RectangleF(0.f,0.f,w,h),palette->Navy,Color::FromArgb(15,66,91),0.f);
+    try{
+        g->SmoothingMode=Drawing2D::SmoothingMode::AntiAlias;
+        g->PixelOffsetMode=Drawing2D::PixelOffsetMode::HighQuality;
+        g->TranslateTransform(margin,margin);
+        path->AddLine(0.f,0.f,w-r,0.f);
+        path->AddArc(w-2*r,0.f,2*r,2*r,270.f,90.f);
+        path->AddArc(w-2*r,h-2*r,2*r,2*r,0.f,90.f);
+        path->AddLine(w-r,h,0.f,h);path->CloseFigure();
+        g->FillPath(fill,path);
+        if(pressed||hover)
+            g->FillPath(OdysseyDrawing::Brush(pressed?Color::FromArgb(44,Color::Black):Color::FromArgb(26,Color::White)),path);
+        g->FillRectangle(OdysseyDrawing::Brush(palette->LipSyncGreen),0.f,0.f,(float)OdysseyThemeManager::Scale(owner,3),h);
+    }
+    finally{g->Restore(state);delete fill;delete path;}
+}
+static void DrawPanelTitle(Graphics^ g,Rectangle area,String^ text,Drawing::Font^ font,Color color,StringAlignment alignment)
+{
+    if(area.Width<=0)return;
+    auto format=gcnew StringFormat(StringFormatFlags::NoWrap);
+    auto state=g->Save();
+    try{
+        format->Alignment=alignment;
+        format->LineAlignment=StringAlignment::Center;format->Trimming=StringTrimming::EllipsisCharacter;
+        g->TextRenderingHint=System::Drawing::Text::TextRenderingHint::AntiAliasGridFit;
+        g->DrawString(text,font,OdysseyDrawing::Brush(color),RectangleF((float)area.X,(float)area.Y,(float)area.Width,(float)area.Height),format);
+    }finally{g->Restore(state);delete format;}
+}
 void OdysseyFlatRenderer::OnRenderToolStripBackground(ToolStripRenderEventArgs ^ e)
 {
     if(PanelHeader(e->ToolStrip))
     {
-        auto g=e->Graphics;g->Clear(e->ToolStrip->Parent==nullptr?OdysseyThemeManager::Palette->Separator:e->ToolStrip->Parent->BackColor);
-        float margin=static_cast<float>(OdysseyThemeManager::Scale(e->ToolStrip,OdysseyControlSettings::Current->HeaderMargin));
-        float w=e->ToolStrip->Width-2*margin,h=e->ToolStrip->Height-2*margin,r=Math::Min(10.0f,h/2);
-        if(w<=r||h<=r)return;
-        auto path=gcnew Drawing2D::GraphicsPath();auto state=g->Save();
-        try{g->SmoothingMode=Drawing2D::SmoothingMode::AntiAlias;g->PixelOffsetMode=Drawing2D::PixelOffsetMode::HighQuality;g->TranslateTransform(margin,margin);path->AddLine(0.0f,0.0f,w-r,0.0f);path->AddArc(w-2*r,0.0f,2*r,2*r,270.0f,90.0f);path->AddArc(w-2*r,h-2*r,2*r,2*r,0,90);path->AddLine(w-r,h,0.0f,h);path->CloseFigure();g->FillPath(OdysseyDrawing::Brush(OdysseyThemeManager::Palette->Navy),path);}
-        finally{g->Restore(state);delete path;}return;
+        DrawPanelSurface(e->Graphics,e->ToolStrip,(float)OdysseyThemeManager::Scale(e->ToolStrip,OdysseyControlSettings::Current->HeaderMargin),false,false);
+        return;
     }
     String^ kind=dynamic_cast<ToolStripDropDown^>(e->ToolStrip)!=nullptr?"ContextMenu":dynamic_cast<MenuStrip^>(e->ToolStrip)!=nullptr?"MenuBar":dynamic_cast<StatusStrip^>(e->ToolStrip)!=nullptr?"StatusBar":"Toolbar";
     auto palette=OdysseyThemeManager::Palette;
@@ -469,7 +506,6 @@ void OdysseyFlatRenderer::OnRenderItemText(ToolStripItemTextRenderEventArgs^ e)
     if(PanelHeader(e->ToolStrip)&&dynamic_cast<ToolStripLabel^>(e->Item)!=nullptr)
     {
         auto p=OdysseyControlSettings::Current;auto area=Rectangle(0,0,e->Item->Width,e->Item->Height);
-        auto flags=TextFormatFlags::VerticalCenter|TextFormatFlags::EndEllipsis|TextFormatFlags::SingleLine|TextFormatFlags::NoPrefix;
         if(p->ShowPanelIcons)
         {
             auto icon=HeaderIconBounds(e->Item);int gap=6;
@@ -479,8 +515,9 @@ void OdysseyFlatRenderer::OnRenderItemText(ToolStripItemTextRenderEventArgs^ e)
             else if(p->TitleAlignment=="Right"){area.X=icon.Right+gap;area.Width-=area.X;}
             else area.Width=Math::Max(0,icon.Left-gap);
         }
-        flags=flags|(p->TitleAlignment=="Center"?TextFormatFlags::HorizontalCenter:p->TitleAlignment=="Right"?TextFormatFlags::Right:TextFormatFlags::Left);
-        if(area.Width>0)TextRenderer::DrawText(e->Graphics,e->Text,e->TextFont,area,e->TextColor,flags);return;
+        auto alignment=p->TitleAlignment=="Center"?StringAlignment::Center:p->TitleAlignment=="Right"?StringAlignment::Far:StringAlignment::Near;
+        DrawPanelTitle(e->Graphics,area,e->Text,e->Item->Font,e->TextColor,alignment);
+        return;
     }
     // The stock renderer substitutes system grey for disabled item text.
     // Paint the existing text/font/bounds directly to honour the disabled token.
@@ -533,6 +570,39 @@ void OdysseyFlatRenderer::OnRenderSeparator(ToolStripSeparatorRenderEventArgs^ e
 }
 void OdysseyFlatRenderer::OnRenderImageMargin(ToolStripRenderEventArgs ^)
 { /* Keep the supplied context-menu surface beneath native checks and icons. */ }
+OdysseySectionHeader::OdysseySectionHeader()
+{
+    CompactHeight=true;
+    int h=OdysseyThemeManager::Scale(this,24);
+    MinimumSize=Drawing::Size(0,h);
+    Height=h;
+    Font=OdysseyThemeManager::PanelTitleFont;
+    Cursor=Cursors::Hand;
+}
+void OdysseySectionHeader::OnPaint(PaintEventArgs^ e)
+{
+    auto g=e->Graphics;
+    auto palette=OdysseyThemeManager::Palette;
+    DrawPanelSurface(g,this,0.f,Enabled&&hot_,Enabled&&pressed_&&(hot_||!Capture));
+    auto color=Enabled?palette->BrandWhite:palette->DisabledText;
+    int inset=OdysseyThemeManager::Scale(this,24);
+    auto area=Rectangle(inset,0,Width-inset-OdysseyThemeManager::Scale(this,6),Height);
+    DrawPanelTitle(g,area,AccessibleName,Font,color,StringAlignment::Near);
+    // Keep the disclosure mark centered independently of the font's glyph metrics.
+    float x=static_cast<float>(OdysseyThemeManager::Scale(this,14)),y=Height*.5f;
+    float r=static_cast<float>(OdysseyThemeManager::Scale(this,4));
+    auto saved=g->Save();
+    auto pen=gcnew Drawing::Pen(color,1.6f*DeviceDpi/96.f);
+    try{
+        g->SmoothingMode=Drawing2D::SmoothingMode::AntiAlias;
+        pen->LineJoin=Drawing2D::LineJoin::Round;
+        g->TranslateTransform(x,y);
+        if(Expanded)g->RotateTransform(90.f);
+        g->DrawLines(pen,gcnew array<PointF>{PointF(-r*.5f,-r),PointF(r*.5f,0.f),PointF(-r*.5f,r)});
+    }finally{delete pen;g->Restore(saved);}
+    if(Focused&&ShowFocusCues&&area.Width>0)
+        ControlPaint::DrawFocusRectangle(g,Rectangle::Inflate(area,0,-2),color,palette->Navy);
+}
 OdysseyButton::OdysseyButton()
 {
     SetStyle(ControlStyles::UserPaint|ControlStyles::AllPaintingInWmPaint|ControlStyles::OptimizedDoubleBuffer|ControlStyles::ResizeRedraw,true);
@@ -1393,7 +1463,7 @@ OdysseySidebarTreeView::OdysseySidebarTreeView()
 {
     ShowLines=false;ShowRootLines=true;ShowPlusMinus=true;
     DrawMode=TreeViewDrawMode::OwnerDrawAll;
-    ItemHeight=OdysseyThemeManager::Scale(this,36);Indent=OdysseyThemeManager::Scale(this,16);
+    ItemHeight=OdysseyThemeManager::Scale(this,24);Indent=OdysseyThemeManager::Scale(this,13);
     AccessibleName="Project Explorer";
     if(headingFont_==nullptr)headingFont_=gcnew Drawing::Font(Font,FontStyle::Bold);
 }
@@ -1415,15 +1485,15 @@ void OdysseySidebarTreeView::OnDrawNode(DrawTreeNodeEventArgs^ e)
     auto row=Rectangle(0,e->Node->Bounds.Y,ClientSize.Width,ItemHeight);
     int textX=e->Node->Bounds.X;
     Color foreground=state=="Disabled"?OdysseyThemeManager::Palette->DisabledText:state=="Selected"?OdysseyThemeManager::Palette->BrandWhite:OdysseyThemeManager::Palette->Text;
-    int padding=OdysseyThemeManager::Scale(this,4);textX+=padding;
+    int padding=OdysseyThemeManager::Scale(this,2);textX+=padding;
     String^ label=e->Node->Text->ToLowerInvariant();
     String^ icon=e->Node->Level==0||label->Contains("screenplays")?"open"
         :label->Contains("audio")||e->Node->Parent!=nullptr&&e->Node->Parent->Text=="Audio recordings"?"audio"
         :label->Contains("animation")?"animation":label->Contains("character")?"dna"
         :label->Contains("export")?"export":"script";
-    int iconSize=OdysseyThemeManager::Scale(this,16);
+    int iconSize=OdysseyThemeManager::Scale(this,14);
     NavigationIcon(e->Graphics,OdysseyIconRegistry::Get(icon,iconSize),Rectangle(textX,row.Y+(row.Height-iconSize)/2,iconSize,iconSize),state=="Selected"?foreground:Color::FromArgb(state=="Disabled"?107:255,OdysseyThemeManager::Palette->Focus));
-    textX+=iconSize+OdysseyThemeManager::Scale(this,6);
+    textX+=iconSize+OdysseyThemeManager::Scale(this,4);
     TextRenderer::DrawText(e->Graphics,e->Node->Text,e->Node->Level<=1?headingFont_:Font,
         Rectangle(textX,row.Y,Math::Max(0,row.Width-textX-padding),row.Height),foreground,
         TextFormatFlags::VerticalCenter|TextFormatFlags::EndEllipsis|TextFormatFlags::NoPrefix);

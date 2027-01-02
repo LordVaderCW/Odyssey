@@ -61,7 +61,7 @@ internal static class DialogueRegressionTests
                 assertions+=EditorWorkspaceTests.Run(args[0]);
                 Console.WriteLine("PASS: "+assertions+" speech and editor workspace assertions");return 0;
             }
-            if(args.Length>1&&args[1]=="--authoring"){assertions+=FacialAuthoringTests.Run(args[0]);CenteredExpressionControls(args[0]);AllPairedExpressionControls();FacialSetupLayers(args[0]);AutoKeyAndDirections(args[0]);Console.WriteLine("PASS: "+assertions+" facial authoring assertions");return 0;}
+            if(args.Length>1&&args[1]=="--authoring"){SpeechEnvelopeControls(args[0]);GenerationCurveSettings(args[0]);assertions+=FacialAuthoringTests.Run(args[0]);CenteredExpressionControls(args[0]);AllPairedExpressionControls();FacialSetupLayers(args[0]);AutoKeyAndDirections(args[0]);Console.WriteLine("PASS: "+assertions+" facial authoring assertions");return 0;}
             if(args.Length>1&&args[1]=="--workspace"){
                 Stage(args[0],"FixedWorkspace",delegate{assertions+=DockingInteractionTests.RunCharacterPanel(args[0]);});
                 Stage(args[0],"GuidedWorkspace",delegate{GuidedWorkspace(args[0]);});
@@ -324,7 +324,7 @@ internal static class DialogueRegressionTests
                 var audio=root.Nodes.Add("Audio");var clip=audio.Nodes.Add("Dialogue take");clip.Tag="recording-1";
                 root.Nodes.Add("Matched dialogue");root.Nodes.Add("Animation Assets");root.Nodes.Add("Characters");root.Nodes.Add("Reference Videos");
                 root.Nodes.Add("Exported Assets").Nodes.Add("Dialogue take / curves with a long filename.csv");tree.ExpandAll();tree.SelectedNode=clip;host.Show();WF.Application.DoEvents();
-                Check(!tree.ShowLines&&tree.FullRowSelect&&tree.ItemHeight==36,"explorer uses sidebar spacing and omits connector lines");
+                Check(!tree.ShowLines&&tree.FullRowSelect&&tree.ItemHeight==24,"explorer uses sidebar spacing and omits connector lines");
                 Check(clip.Bounds.X>audio.Bounds.X&&audio.Bounds.X>root.Bounds.X,"tree hierarchy retains indentation");
                 foreach(string theme in new[]{"Light","Dark"})
                 {
@@ -1052,7 +1052,7 @@ internal static class DialogueRegressionTests
                     Check(UI.OdysseyControlSettings.Current.TitleAlignment=="Right"&&header.Height>=48,"alignment and height preview immediately");
                     settings.CancelButton.PerformClick();
                 }
-                Check(UI.OdysseyThemeManager.Preset==previousTheme&&UI.OdysseyControlSettings.Current.TitleHeight==36,"Cancel restores original theme and dimensions");
+                Check(UI.OdysseyThemeManager.Preset==previousTheme&&UI.OdysseyControlSettings.Current.TitleHeight==24,"Cancel restores original theme and dimensions");
                 var restoredPalette=UI.OdysseyThemeManager.CaptureTheme();foreach(var role in previousPalette.Colors)Check(restoredPalette.Colors[role.Key]==role.Value,"Cancel restores custom palette role: "+role.Key);
                 Check(string.IsNullOrEmpty(UI.OdysseyControlSettings.Current.PreviewDnaPath),"Cancel restores the previous DNA selection");
                 Check(!File.Exists(path)&&!menu.Available&&session.Project.FramesPerSecond==originalFps&&session.PreviewFramesPerSecond==originalPreview,"Cancel leaves persisted and live settings unchanged");
@@ -1201,6 +1201,13 @@ internal static class DialogueRegressionTests
             var changed=FacialAnimationGenerator.Generate(phones,60,1,null,.08,FacialInterpolation.Linear,settings);
             string channel=symbol=="AA"?"jawOpen":"lowerLipBite";
             Check(Math.Abs(baseline.Evaluate(channel,.15)-changed.Evaluate(channel,.15))>.001,"speech envelope reaches actual generated "+symbol+" curve");
+            if(symbol=="AA"){
+                var optIn=settings.Copy();optIn.SmoothVowelEntry=true;
+                Check(!settings.SmoothVowelEntry&&!settings.Matches(optIn),"vowel entry smoothing defaults off and participates in change detection");
+                var smoothed=FacialAnimationGenerator.Generate(phones,60,1,null,.08,FacialInterpolation.Linear,optIn);
+                Near(smoothed.Evaluate(channel,.15),baseline.Evaluate(channel,.15),1e-12,"explicit smoothing restores engine phrase entry");
+                Check(PerformanceResourceSerializer.ReadAnimation(PerformanceResourceSerializer.WriteAnimation(smoothed)).GenerationSettings.SmoothVowelEntry,"vowel override persists in animation");
+            }
             var unrelated=new CurveGenerationSettings();if(symbol=="AA")unrelated.Consonants.Mode=FacialInterpolation.Constant;else unrelated.Vowels.Mode=FacialInterpolation.Constant;
             var isolated=FacialAnimationGenerator.Generate(phones,60,1,null,.08,FacialInterpolation.Linear,unrelated);Near(isolated.Evaluate(channel,.15),baseline.Evaluate(channel,.15),1e-12,"other phoneme class does not alter "+symbol);
             var round=PerformanceResourceSerializer.ReadAnimation(PerformanceResourceSerializer.WriteAnimation(changed));Check(round.GenerationSettings.Matches(settings),"animation speech curves round trip");
@@ -1210,6 +1217,9 @@ internal static class DialogueRegressionTests
             using(var setup=new OdysseyLipSync.Controls.FacialSetupControl(session)){
                 setup.BindGeneration(60,.08,FacialInterpolation.Bezier,settings);Check(setup.GenerationSettings.Matches(settings),"all speech controls bind without losing data");
                 var vowels=(OdysseyLipSync.Controls.SpeechCurveEditor)Field(setup,"vowels_");var consonants=(OdysseyLipSync.Controls.SpeechCurveEditor)Field(setup,"consonants_");int edits=0;setup.GenerationChanged+=delegate{edits++;};
+                var opt=(WF.CheckBox)Field(setup,"smoothVowelEntry_");Check(!opt.Checked,"smoothing checkbox starts off");opt.Checked=true;
+                Check(edits==1&&setup.GenerationSettings.SmoothVowelEntry&&setup.GenerationSettings.Vowels.Mode==FacialInterpolation.EaseIn,"opt-in preserves selected vowel mode");
+                setup.BindGeneration(60,.08,FacialInterpolation.Bezier,settings);Check(!opt.Checked,"rebind restores project preference");edits=0;
                 ((System.Windows.Forms.ComboBox)Field(vowels,"mode_")).SelectedIndex=(int)FacialInterpolation.EaseOut;Check(edits==1&&setup.GenerationSettings.Vowels.Mode==FacialInterpolation.EaseOut,"vowel control publishes generation change immediately");Near(((OdysseyLipSync.Controls.InterpolationPreview)Field(vowels,"preview_")).Curve.Evaluate(.25),.578125,1e-12,"visible vowel graph refreshes on edit");
                 using(var host=new System.Windows.Forms.Form()){
                     host.ShowInTaskbar=false;host.StartPosition=System.Windows.Forms.FormStartPosition.Manual;host.Location=new System.Drawing.Point(-30000,-30000);host.ClientSize=new System.Drawing.Size(390,350);host.Controls.Add(vowels);host.Show();OdysseyLipSync.UI.OdysseyThemeManager.Apply(host);
@@ -1308,7 +1318,7 @@ internal static class DialogueRegressionTests
                 host.Controls.Add(setup);var sections=(System.Windows.Forms.FlowLayoutPanel)Field(setup,"sections_");bool neck=false;foreach(System.Windows.Forms.Control group in sections.Controls)foreach(System.Windows.Forms.Control child in group.Controls){var button=child as System.Windows.Forms.Button;if(button==null)continue;if(button.Text.EndsWith("Neck Position"))neck=true;if(button.Text.EndsWith("Eyes"))button.PerformClick();}Check(neck,"neck position has the corrected visible label");
                 object eye=null;foreach(object row in (System.Collections.IEnumerable)Field(setup,"rows_"))if(((FacialLayerDefinition)Field(row,"Definition")).Id=="Eyes_eyeLookRightL")eye=row;
                 var slider=(OdysseyLipSync.Controls.OdysseyStrengthSlider)Field(eye,"Slider");var enabled=(System.Windows.Forms.CheckBox)Field(eye,"Enabled");var value=(System.Windows.Forms.Label)Field(eye,"Value");var area=(System.Windows.Forms.TableLayoutPanel)slider.Parent;
-                Check(slider.Value==50&&slider.Centered,"directional slider starts centered");Check(area.GetColumn(value)>area.GetColumn(slider)&&area.GetRow(value)==area.GetRow(slider),"percentage sits on slider right");Check(area.GetColumn(enabled)>area.GetColumn(value)&&area.GetRow(enabled)==area.GetRow(slider)&&enabled.Text=="On","On checkbox follows percentage on slider row");enabled.Checked=true;
+                Check(slider.Value==50&&slider.Centered,"directional slider starts centered");Check(area.GetColumn(value)>area.GetColumn(slider)&&area.GetRow(value)==area.GetRow(slider),"percentage sits on slider right");Check(area.GetColumn(enabled)<area.GetColumn(slider)&&area.GetRow(enabled)==area.GetRow(slider)&&enabled.Text=="","unlabelled checkbox precedes the slider");enabled.Checked=true;
                 sections.ScrollControlIntoView(area.Parent.Parent);System.Windows.Forms.Application.DoEvents();int positions=0,previews=0,paints=0;EventHandler position=delegate{positions++;};EventHandler preview=delegate{previews++;};session.PositionChanged+=position;session.PreviewChanged+=preview;slider.Invalidated+=delegate{paints++;};
                 var move=slider.GetType().GetMethod("MoveValue",flags);int initial=paints;move.Invoke(slider,new object[]{6});Check(paints>initial&&slider.Value==0&&value.Text=="0%","thumb and percentage update synchronously during drag");Near(session.LayerPreview["ODYSSEY_layer_Eyes_eyeLookLeftL"],1,0,"left endpoint drives left gaze");move.Invoke(slider,new object[]{slider.Width-6});Near(session.LayerPreview["ODYSSEY_layer_Eyes_eyeLookRightL"],1,0,"right endpoint drives right gaze");Check(positions==0&&previews==2,"slider audition does not refresh playback UI");session.PositionChanged-=position;session.PreviewChanged-=preview;
                 slider.GetType().GetMethod("OnKeyDown",flags).Invoke(slider,new object[]{new System.Windows.Forms.KeyEventArgs(System.Windows.Forms.Keys.Home)});Check(slider.Value==50&&value.Text=="50%","Home restores neutral on a centered axis");
@@ -2777,9 +2787,18 @@ internal static class DialogueRegressionTests
                     double t=i/(double)fps;
                     Check(Math.Abs(a.Evaluate("lipClose",t)-a.Evaluate("lipClose",t-1.0/fps))*fps<17,"gradual contact across UW to M");
                 }
+                // The engine opening is optional. Test its original velocity bound separately
+                // from the steeper, explicitly selected EaseInOut envelope.
+                var overrideSettings=settings.Copy();overrideSettings.SmoothVowelEntry=true;
+                var softened=FacialAnimationGenerator.Generate(phrase,fps,1,null,.14,FacialInterpolation.SmoothStep,overrideSettings);
+                double phase=(2.35-2.44+.14)/.14;
+                // Lip closure directly reflects the gate before the onset. Jaw motion also
+                // includes the constraints of the subsequent consonant and the current seal.
+                Near(1-softened.Evaluate("lipClose",2.35),phase*phase*(3-2*phase),1e-6,"opt-in entry follows SmoothStep");
+                Near(1-a.Evaluate("lipClose",2.35),settings.Vowels.CreateCurve().Evaluate(phase),1e-6,"vowel-led phrase follows selected EaseInOut without override");
                 for(int i=(int)(2.29*fps)+1;i<=2.44*fps;i++){
                     double t=i/(double)fps;
-                    Check(Math.Abs(a.Evaluate("jawOpen",t)-a.Evaluate("jawOpen",t-1.0/fps))*fps<12,"no jump into vowel-initial speech");
+                    Check(Math.Abs(softened.Evaluate("jawOpen",t)-softened.Evaluate("jawOpen",t-1.0/fps))*fps<12,"no jump into vowel-initial speech with smoothing enabled");
                 }
             }
             var sequence=new PhonemeResource();

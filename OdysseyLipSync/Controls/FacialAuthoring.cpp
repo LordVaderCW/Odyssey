@@ -46,14 +46,14 @@ void FacialSetupControl::RefreshPoseStates(){
   bar->Save->BackColor=saved?Color::FromArgb(8,122,88):Color::FromArgb(192,57,57);bar->Save->AccessibleDescription=saved?"Pose saved":"Pose has unsaved changes";
  }
 }
-void FacialSetupControl::KeyPose(String^ group){
+void FacialSetupControl::KeyPose(String^ group,bool automatic){
  if(keyWorker_->IsBusy)throw gcnew InvalidOperationException("Wait for the pending key edit.");
  editing_=true;
  try{
   EnsureAuthoring();
   auto names=gcnew List<String^>();for each(auto r in rows_)if(group==nullptr||FacialPoseGroups::Contains(group,r->Definition->Group))names->AddRange(FacialLayerAuthoring::ControlChannels(r->Control));
   auto before=session_->CaptureNamedCurves(names->ToArray());auto candidate=gcnew FacialAnimation();candidate->Duration=session_->Animation->Duration;candidate->FramesPerSecond=session_->Animation->FramesPerSecond;for each(auto c in before->Values)if(c!=nullptr)candidate->Curves->Add(FacialAnimationGenerator::Copy(c));
-  for each(auto r in rows_)if(group==nullptr||FacialPoseGroups::Contains(group,r->Definition->Group))FacialLayerAuthoring::SetAutoKey(candidate,r->Control,session_->Position,r->Slider->Value/100.0,r->Enabled->Checked,Interpolation);
+  for each(auto r in rows_)if(group==nullptr||FacialPoseGroups::Contains(group,r->Definition->Group))FacialLayerAuthoring::SetFrameKey(candidate,r->Control,session_->Position,r->Slider->Value/100.0,r->Enabled->Checked,Interpolation,automatic);
   auto after=gcnew Dictionary<String^,FacialCurve^>();for each(auto c in candidate->Curves)after[c->Channel]=c;
   session_->CommitNamedCurves(before,after);for each(auto r in rows_)if(group==nullptr||FacialPoseGroups::Contains(group,r->Definition->Group)){r->Audition=false;r->AutoPending=false;}PublishPreview();
  }finally{editing_=false;}
@@ -62,7 +62,7 @@ void FacialSetupControl::KeyPose(String^ group){
 void FacialSetupControl::PoseAction(Object^ sender,EventArgs^){
  auto b=safe_cast<Button^>(sender);auto bar=safe_cast<FacialPresetToolbar^>(b->Tag);
  try{
-  if(b->Name=="Key pose"){KeyPose(bar->Group);StatusChanged("Keyed "+GroupTitle(bar->Group)+" at the playhead.");return;}
+  if(b->Name=="Key pose"){KeyPose(bar->Group,false);StatusChanged("Keyed "+GroupTitle(bar->Group)+" at the playhead.");return;}
   auto name=PresetName(bar->Names);auto preset=FindPreset(library_->Poses,bar->Group,name);
   if(b->Name=="Save"){
    if(!libraryWritable_)throw gcnew InvalidOperationException(libraryError_);auto saved=gcnew FacialAuthoringPreset();saved->Name=name;saved->Group=bar->Group;
@@ -74,7 +74,7 @@ void FacialSetupControl::PoseAction(Object^ sender,EventArgs^){
    if(b->Name=="Delete"){if(!libraryWritable_)throw gcnew InvalidOperationException(libraryError_);int index=library_->Poses->IndexOf(preset);library_->Poses->RemoveAt(index);try{library_->Save();}catch(Exception^){library_->Poses->Insert(index,preset);throw;}}
    else{
     if(preset->Values==nullptr)throw gcnew FormatException("This preset has no pose values.");for each(auto v in preset->Values->Values)if(v==nullptr||v->Position<0||v->Position>100)throw gcnew FormatException("Invalid pose strength.");
-    refreshing_=true;try{for each(auto r in rows_)if(FacialPoseGroups::Contains(bar->Group,r->Definition->Group)){FacialPoseValue^ v;bool found=preset->Values->TryGetValue(r->Definition->Id,v);r->Slider->Value=found?v->Position:r->Control->Negative==nullptr?0:50;r->Enabled->Checked=found&&v->Enabled;r->Audition=true;++r->PreviewRevision;r->Value->Text=r->Slider->Value.ToString()+"%";}}finally{refreshing_=false;}PublishPreview();if(session_->AutoKey)KeyPose(bar->Group);
+    refreshing_=true;try{for each(auto r in rows_)if(FacialPoseGroups::Contains(bar->Group,r->Definition->Group)){FacialPoseValue^ v;bool found=preset->Values->TryGetValue(r->Definition->Id,v);r->Slider->Value=found?v->Position:r->Control->Negative==nullptr?0:50;r->Enabled->Checked=found&&v->Enabled;r->Audition=true;++r->PreviewRevision;r->Value->Text=r->Slider->Value.ToString()+"%";}}finally{refreshing_=false;}PublishPreview();if(session_->AutoKey)KeyPose(bar->Group,true);
    }
   }
   if(b->Name=="Save"||b->Name=="Delete"){bar->Updating=true;try{bar->Names->Items->Clear();for each(auto p in library_->Poses)if(p!=nullptr&&p->Group==bar->Group)bar->Names->Items->Add(p->Name);bar->Names->Text=b->Name=="Delete"?"":name;}finally{bar->Updating=false;}}RefreshPoseStates();StatusChanged(b->Name+": "+GroupTitle(bar->Group)+" preset "+name+".");
@@ -125,14 +125,15 @@ void FacialSetupControl::InfluenceChanged(Object^ sender,EventArgs^){
  }finally{bindingInfluence_=false;}
  if(sender!=row->Slider&&session_->AutoKey)InfluenceCommitted(sender,EventArgs::Empty);
 }
-void FacialSetupControl::KeyInfluences(FacialInfluenceRow^ selected){
+void FacialSetupControl::KeyInfluences(FacialInfluenceRow^ selected){RecordInfluences(selected,false);}
+void FacialSetupControl::RecordInfluences(FacialInfluenceRow^ selected,bool automatic){
  if(influenceSource_==nullptr)return;if(keyWorker_->IsBusy)throw gcnew InvalidOperationException("Wait for the pending key edit.");EnsureAuthoring();auto targets=gcnew List<FacialInfluenceRow^>();auto names=gcnew List<String^>();
  for each(auto row in influenceRows_)if(selected==nullptr||row==selected||(influenceLink_->Checked&&influenceSides_[0]->Checked&&selected->Target->Pair==row->Target)){targets->Add(row);names->AddRange(FacialLayerAuthoring::InfluenceChannels(influenceSource_->Control,row->Target->Control));}
  auto before=session_->CaptureNamedCurves(names->ToArray());auto candidate=gcnew FacialAnimation();candidate->Duration=session_->Animation->Duration;candidate->FramesPerSecond=session_->Animation->FramesPerSecond;for each(auto c in before->Values)if(c!=nullptr)candidate->Curves->Add(FacialAnimationGenerator::Copy(c));
- for each(auto row in targets)FacialLayerAuthoring::SetInfluenceKey(candidate,influenceSource_->Control,row->Target->Control,session_->Position,row->Enabled->Checked?Decimal::ToDouble(row->Amount->Value)/100:0,Interpolation);
+ for each(auto row in targets)FacialLayerAuthoring::SetInfluenceKey(candidate,influenceSource_->Control,row->Target->Control,session_->Position,row->Enabled->Checked?Decimal::ToDouble(row->Amount->Value)/100:0,Interpolation,automatic);
  auto after=gcnew Dictionary<String^,FacialCurve^>();for each(auto c in candidate->Curves)after[c->Channel]=c;session_->CommitNamedCurves(before,after);for each(auto name in names)influencePreview_->Remove(name);PublishPreview();RefreshInfluences();StatusChanged("Keyed influence at "+session_->Position.ToString("F3")+" s.");
 }
-void FacialSetupControl::InfluenceCommitted(Object^ sender,EventArgs^){if(bindingInfluence_||(!session_->AutoKey&&dynamic_cast<Button^>(sender)==nullptr))return;try{KeyInfluences(safe_cast<FacialInfluenceRow^>(safe_cast<Control^>(sender)->Tag));}catch(Exception^ e){StatusChanged(e->Message);}}
+void FacialSetupControl::InfluenceCommitted(Object^ sender,EventArgs^){if(bindingInfluence_||(!session_->AutoKey&&dynamic_cast<Button^>(sender)==nullptr))return;try{RecordInfluences(safe_cast<FacialInfluenceRow^>(safe_cast<Control^>(sender)->Tag),dynamic_cast<Button^>(sender)==nullptr);}catch(Exception^ e){StatusChanged(e->Message);}}
 void FacialSetupControl::ClearInfluencePreview(){influencePreview_->Clear();PublishPreview();RefreshInfluences();}
 void FacialSetupControl::InfluencePreset(Object^ sender,EventArgs^){
  auto action=safe_cast<Control^>(sender)->Name;if(influenceSource_==nullptr)return;
@@ -143,7 +144,7 @@ void FacialSetupControl::InfluencePreset(Object^ sender,EventArgs^){
   }else{
    if(preset==nullptr)throw gcnew InvalidOperationException("Choose a saved influence preset first.");if(action=="Delete"){if(!libraryWritable_)throw gcnew InvalidOperationException(libraryError_);library_->Influences->Remove(preset);library_->Save();}
    else{if(preset->Amounts==nullptr)throw gcnew FormatException("This preset has no influence values.");for each(auto row in influenceRows_){double amount;if(preset->Amounts->TryGetValue(row->Target->Definition->Id,amount))FacialLayerAuthoring::InfluenceCurves(influenceSource_->Control,row->Target->Control,amount);}
-    bindingInfluence_=true;try{for each(auto row in influenceRows_){double amount;if(!preset->Amounts->TryGetValue(row->Target->Definition->Id,amount))amount=0;row->Amount->Value=Decimal(Math::Round(amount*100));row->Enabled->Checked=amount!=0;PreviewInfluence(row);}}finally{bindingInfluence_=false;}PublishPreview();RefreshInfluences();if(session_->AutoKey)KeyInfluences(nullptr);
+    bindingInfluence_=true;try{for each(auto row in influenceRows_){double amount;if(!preset->Amounts->TryGetValue(row->Target->Definition->Id,amount))amount=0;row->Amount->Value=Decimal(Math::Round(amount*100));row->Enabled->Checked=amount!=0;PreviewInfluence(row);}}finally{bindingInfluence_=false;}PublishPreview();RefreshInfluences();if(session_->AutoKey)RecordInfluences(nullptr,true);
    }
   }
   influencePresets_->Items->Clear();for each(auto p in library_->Influences)if(p!=nullptr&&p->Group==group)influencePresets_->Items->Add(p->Name);influencePresets_->Text=action=="Delete"?"":name;StatusChanged(action+": influence preset "+name+".");

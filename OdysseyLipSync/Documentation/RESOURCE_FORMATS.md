@@ -342,6 +342,26 @@ are source-generation metadata, not Unreal post-processing preferences. Changed
 settings take effect on explicit Create animation, preserving manual/locked tracks.
 
 
+### Custom transitions (LipSync 1.9.5 and SDK 1.4.3)
+
+The Custom item is stored as Bezier with CustomBezier enabled. The optional
+Points list in source, vowel and consonant settings holds up to 32 interior
+FacialKey records, ordered by normalized time. Time and value run from 0 to
+1 with fixed endpoints. Neighboring times must differ by at least 0.0001.
+Interior slopes can be signed with magnitude up to 1000. Handle weights
+are fractions of the respective neighboring intervals. Empty or absent
+lists retain two endpoints.
+
+Generated source curves flag inserted keys with TransitionPoint so a new
+fit can replace them without accumulating extra keys. The local preset
+dictionary lives in facial-authoring.curves.json alongside the pose library.
+Project settings store a copy of the shape independent of the preset file.
+
+The project setting `SmoothVowelEntry` defaults to false, including when
+absent from older settings. True uses engine SmoothStep on the shared
+opening of vowel-led phrases without replacing the stored vowel curve.
+This setting is independent of the named presets.
+
 ### Speech envelope settings (articulation revision 4)
 
 `CurveGenerationSettings.Vowels` and `.Consonants` each contain `Mode`, `InWeight`,

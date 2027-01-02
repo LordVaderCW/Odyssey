@@ -109,11 +109,87 @@ internal static class FacialAuthoringTests
    using(var session=new App.DocumentSession())using(var c=new C.FacialSetupControl(session))for(int g=0;g<groups.Length;g++){Check(((WF.ComboBox)Field(Bar(c,groups[g]),"Names")).Items.Count==3,"migration is idempotent");Check(Header(c,groups[g]).Text.StartsWith("▸"),"new collapsed state overrides legacy expanded state");}
   }finally{Environment.SetEnvironmentVariable("ODYSSEY_AUTHORING_SETTINGS_PATH",previous);}
  }
+ static void CustomTransitions(string directory){
+  using(var form=new WF.Form{ClientSize=new Size(350,360),StartPosition=WF.FormStartPosition.Manual,Location=new Point(-30000,-30000),ShowInTaskbar=false})
+  using(var editor=new C.SpeechCurveEditor(true)){
+   form.Controls.Add(editor);form.Show();UI.OdysseyThemeManager.Apply(form);WF.Application.DoEvents();
+   var mode=(WF.ComboBox)Field(editor,"mode_");var graph=editor.Graph;
+   var names=(WF.ComboBox)Field(editor,"names_");var numbers=(WF.NumericUpDown[])Field(editor,"handles_");
+   var plot=(Rectangle)Call(graph,"Plot");
+   int edits=0;editor.Changed+=delegate{edits++;};
+   Action<string,Point,int> mouse=delegate(string method,Point p,int clicks){Call(graph,method,new WF.MouseEventArgs(WF.MouseButtons.Left,clicks,p.X,p.Y,0));};
+   var add=(WF.Button)Field(graph,"add_");var remove=(WF.Button)Field(graph,"remove_");
+   Check(add.Visible&&add.Enabled&&remove.Visible&&!remove.Enabled&&add.Right<remove.Left&&remove.Right<=graph.Width,"add and remove actions visible on graph");
+   add.PerformClick();Check(remove.Enabled&&graph.Selection==1&&graph.Curve.Keys.Count==3,"Add point inserts and selects");
+   Near(graph.Curve.Keys[1].Time,.5,"add button splits interval");Near(graph.Curve.Keys[1].Value,.5,"add button stays on curve");
+   remove.PerformClick();Check(graph.Curve.Keys.Count==2&&!remove.Enabled,"Remove point restores endpoint pair");
+   editor.Bind(new SpeechCurveSettings());edits=0;
+   var mid=new Point(plot.Left+plot.Width/2,plot.Top+plot.Height/2);
+   mouse("OnMouseDown",mid,2);
+   Check(mode.Text=="Custom"&&editor.Settings.Points.Count==1&&edits==1,"insert selects Custom with one commit");
+   for(int i=1;i<20;++i){double t=i/20.0;Near(graph.Curve.Evaluate(t),t*t*(3-2*t),"splitting preserves smoothstep");}
+   mouse("OnMouseDown",mid,1);var target=new Point(mid.X-20,mid.Y-22);
+   mouse("OnMouseMove",target,0);mouse("OnMouseUp",target,1);
+   Check(edits==2&&editor.Settings.Points[0].Value>.6&&editor.Settings.Points[0].Time<.48,"drag repositions point with one commit");
+   var handle=Point.Round((PointF)Call(graph,"HandleAt",1,1));var end=new Point(handle.X+12,handle.Y+8);
+   double weight=editor.Settings.Points[0].OutWeight;
+   mouse("OnMouseDown",handle,1);mouse("OnMouseMove",end,0);mouse("OnMouseUp",end,1);
+   Check(edits==3&&editor.Settings.Points[0].OutWeight>weight,"outgoing handle drag changes segment weight");
+   Near((double)numbers[1].Value,editor.Settings.Points[0].OutWeight,"selected point weight is shown");
+   names.Text="Soft lift";using(var b=new WF.Button{Name="Save"})Call(editor,"PresetAction",b,EventArgs.Empty);
+   var saved=editor.Settings;
+   using(var image=new Bitmap(editor.Width,editor.Height)){editor.DrawToBitmap(image,editor.ClientRectangle);image.Save(Path.Combine(directory,"custom-transition.png"));}
+   Call(graph,"OnKeyDown",new WF.KeyEventArgs(WF.Keys.Delete));Check(graph.Curve.Keys.Count==2&&editor.Settings.Points==null,"Delete removes the selected interior point");
+   mouse("OnMouseDown",new Point(plot.Left,plot.Bottom),1);Call(graph,"OnKeyDown",new WF.KeyEventArgs(WF.Keys.Delete));Check(graph.Curve.Keys.Count==2,"endpoints protected");
+   mode.SelectedIndex=(int)FacialInterpolation.Linear;numbers[1].Value=.45m;Check(mode.Text=="Custom"&&editor.Settings.OutWeight==.45,"numeric edit selects Custom");
+   using(var other=new C.SpeechCurveEditor()){
+    var list=(WF.ComboBox)Field(other,"names_");list.SelectedIndex=list.FindStringExact("Soft lift");
+    Check(other.Settings.Matches(saved),"saved transition applies in another editor");
+    using(var b=new WF.Button{Name="Delete"})Call(other,"PresetAction",b,EventArgs.Empty);
+    Check(list.Items.Count==0&&other.Settings.Matches(saved),"deleting library entry leaves active transition intact");
+   }
+   var config=new CurveGenerationSettings{ReductionTolerance=0,SmoothVowelEntry=true};config.SetTransition(saved);config.Vowels=saved.Copy();
+   var phones=new Odyssey.Classes.Systems.Dialogue.Phonetics.PhonemeResource();
+   phones.Items.Add(new Odyssey.Classes.Systems.Dialogue.Phonetics.TimedPhoneme{Symbol="AA",Start=.2,End=.5});
+   var animation=FacialAnimationGenerator.Generate(phones,60,1,null,.08,FacialInterpolation.Bezier,config);
+   var selectedCurve=config.Copy();selectedCurve.SmoothVowelEntry=false;
+   var shaped=FacialAnimationGenerator.Generate(phones,60,1,null,.08,FacialInterpolation.Bezier,selectedCurve);
+   Check(Math.Abs(shaped.Evaluate("jawOpen",.15)-animation.Evaluate("jawOpen",.15))>.001,"custom vowel opening reaches motion when engine override is off");
+   var roundtrip=PerformanceResourceSerializer.ReadAnimation(PerformanceResourceSerializer.WriteAnimation(animation));
+   Check(roundtrip.GenerationSettings.Matches(config)&&roundtrip.Curves.Exists(curve=>curve.Keys.Exists(k=>k.TransitionPoint)),"generated speech has reusable custom points after animation round trip");
+   using(var dialog=new OdysseyLipSync.Forms.AnimationGenerationForm(new App.ProductionManifest{GenerationSettings=config,GenerationInterpolation=FacialInterpolation.Bezier},animation,null)){
+    dialog.StartPosition=WF.FormStartPosition.Manual;dialog.Location=new Point(-30000,-30000);dialog.ShowInTaskbar=false;dialog.Show();
+    var large=(C.SpeechCurveEditor)Field(dialog,"editor_");var clock=System.Diagnostics.Stopwatch.StartNew();
+    while(Field(Field(dialog,"preview_"),"Transition")==null&&clock.ElapsedMilliseconds<5000){WF.Application.DoEvents();System.Threading.Thread.Sleep(5);}
+    var proposed=(double[])Field(Field(dialog,"preview_"),"Transition");
+    Check(proposed!=null&&dialog.Settings.Matches(config)&&large.Graph.Width>400,"generation window binds custom points and exposes expanded editing surface");
+    Near(proposed[200],large.Graph.Curve.Evaluate(200.0/599),"generation preview uses edited transition");
+    using(var image=new Bitmap(dialog.Width,dialog.Height)){dialog.DrawToBitmap(image,dialog.ClientRectangle);image.Save(Path.Combine(directory,"custom-generation.png"));}
+    dialog.Close();
+   }
+   var isolated=config.Copy();isolated.Points[0].Value=.03;Check(!config.Matches(isolated)&&config.Points[0].Value>.6,"deep copy of points");
+   isolated.Points[0].Time=double.NaN;bool rejected=false;try{isolated.Validate();}catch(FormatException){rejected=true;}Check(rejected,"reject invalid point");
+   var source=new FacialCurve{Channel="jawOpen"};source.Keys.Add(new FacialKey{Time=0,Value=.2});source.Keys.Add(new FacialKey{Time=.5,Value=.9});source.Keys.Add(new FacialKey{Time=1,Value=.2});
+   for(int run=0;run<2;run++){
+    FacialAnimationGenerator.ConfigureCurve(source,FacialInterpolation.Bezier,config);
+    Check(source.Keys.Count==5,"refitting does not duplicate interior points");
+    var shape=saved.CreateCurve();
+    for(int j=0;j<=20;j++){double t=j/20.0;Near(source.Evaluate(.5*t),.2+.7*shape.Evaluate(t),"rising fit");Near(source.Evaluate(.5+.5*t),.9-.7*shape.Evaluate(t),"falling fit");}
+   }
+   using(var session=new App.DocumentSession()){
+    session.AddLine();var next=session.CaptureGenerationSettings();next.Settings=config;next.Interpolation=FacialInterpolation.Bezier;session.CommitGenerationSettings(next);
+    var path=Path.Combine(directory,"multi-point.json");session.Save(path);
+    Check(DialogueProjectSerializer.Load(path).GenerationSettings.Matches(config),"transition points survive project round trip");
+    session.Undo();Check(session.Project.GenerationSettings.Points==null,"transition undo");session.Redo();Check(session.Project.GenerationSettings.Matches(config),"transition redo");
+   }
+  }
+ }
  public static int Run(string directory)
  {
   checks=0;var preferences=UI.OdysseyControlSettings.Current;var instant=preferences.Copy();instant.SectionTransitionMs=0;UI.OdysseyControlSettings.Apply(instant);
   try{
-   using(var session=new App.DocumentSession())using(var form=new WF.Form{TopMost=true,ClientSize=new Size(480,850),Location=new Point(30,30),StartPosition=WF.FormStartPosition.Manual})
+   CustomTransitions(directory);
+   using(var session=new App.DocumentSession())using(var form=new WF.Form{TopMost=true,ClientSize=new Size(360,850),Location=new Point(30,30),StartPosition=WF.FormStartPosition.Manual})
    using(var c=new C.FacialSetupControl(session)){
     form.Controls.Add(c);form.Show();ShowWindow(form.Handle,5);WF.Application.DoEvents();
     foreach(var r in (IEnumerable)Field(c,"rows_")){
@@ -121,25 +197,27 @@ internal static class FacialAuthoringTests
      Check(key.Size==new Size(24,24)&&remove.Size==new Size(24,24),"key buttons remain 24px square after theme metrics");
      Check(key.Image!=null&&remove.Image!=null&&key.Text.Length==0&&remove.Text.Length==0,"centered image-only key buttons");
      foreach(WF.Control action in key.Parent.Controls)Check(action.Bottom<=key.Parent.ClientSize.Height&&action.Right<=key.Parent.ClientSize.Width,"compact actions remain inside their row");
-     var area=(WF.TableLayoutPanel)slider.Parent;var label=area.GetControlFromPosition(0,0);var influence=(WF.Button)area.GetControlFromPosition(4,1);
-     Check(label.Bottom<=slider.Top&&slider.Right==value.Left&&value.Right<=key.Left&&key.Right<=remove.Left&&remove.Right<=influence.Left&&influence.Right<=reset.Left&&reset.Right+6<=enabled.Left,"single-row track controls stay ordered without overlap");
-     foreach(var control in new WF.Control[]{slider,key,remove,value,enabled,influence,reset})Check(area.GetRow(control)==1,"actions share the slider row beneath its label");
+     var area=(WF.TableLayoutPanel)slider.Parent;var label=area.GetControlFromPosition(0,0);var influence=(WF.Button)area.GetControlFromPosition(4,0);
+     Check(label.Right<=key.Left&&key.Right<=remove.Left&&remove.Right<=influence.Left&&influence.Right<=reset.Left,"label and actions share the upper line");
+     Check(label.Bottom<=slider.Top&&enabled.Right<=slider.Left&&slider.Right==value.Left,"Checkbox, slider and percentage share the lower line");
+     foreach(var control in new WF.Control[]{slider,value,enabled})Check(area.GetRow(control)==1,"slider controls occupy the second row");
+     foreach(var control in new WF.Control[]{key,remove,influence,reset})Check(area.GetRow(control)==0,"actions share the label row");
      Check(influence.Text.Length==0&&influence.Image!=null&&influence.Size==new Size(24,24)&&influence.AccessibleName.EndsWith(" influence"),"influence icon is compact and accessible: "+influence.Size+" / "+influence.Text+" / "+influence.AccessibleName);
      Check(reset.Size==new Size(24,24)&&reset.Image!=null&&reset.Text.Length==0,"each track has compact reset icon");
      Check(((WF.ToolTip)Field(c,"tips_")).GetToolTip(slider).Length==0,"no slider thumb tooltip");
      Check(value.Width>=WF.TextRenderer.MeasureText("100%",value.Font).Width,"percentage cell fits 100 percent without clipping");
-     Check(enabled.Text=="On","compact enable label");
+     Check(enabled.Text==""&&enabled.AccessibleName.StartsWith("Enable ")&&((WF.ToolTip)Field(c,"tips_")).GetToolTip(enabled)==enabled.AccessibleName,"enable toggle keeps a tooltip and accessible name");
      var strength=(C.OdysseyStrengthSlider)slider;var original=((FacialControlDefinition)Field(r,"Control")).Name;
-     Check(area.GetRow(label)==0&&area.GetColumnSpan(label)==8&&label.Font.SizeInPoints<slider.Font.SizeInPoints,"small caption spans the row above its controls");
+     Check(area.GetRow(label)==0&&area.GetColumnSpan(label)==2&&label.Font.SizeInPoints<slider.Font.SizeInPoints,"small caption leaves space for actions");
      Check(label.Height>=WF.TextRenderer.MeasureText(label.Text,label.Font).Height,"small caption fits vertically");
      Check(label.Text==original,"track label identifies its complete movement and side: "+original);
      Check(label.Width>=WF.TextRenderer.MeasureText(label.Text,label.Font).Width,"full track label fits without ellipsis: "+label.Text+" / "+label.Width);
-     Check(slider.Width>=140,"track retains usable drag width alongside the full label");
+     Check(slider.Width>=220,"track retains usable drag width alongside the full label");
      bool vertical=strength.RightCaption=="↑"||strength.RightCaption=="↓";
      if(vertical){Check(strength.LeftCaption==(((FacialControlDefinition)Field(r,"Control")).Negative==null?"":"↓"),"vertical markers describe movement range");}
      else Check(strength.LeftCaption==(System.Text.RegularExpressions.Regex.IsMatch(original,@"\bleft\b",System.Text.RegularExpressions.RegexOptions.IgnoreCase)?"L":"")&&strength.RightCaption==(System.Text.RegularExpressions.Regex.IsMatch(original,@"\bright\b",System.Text.RegularExpressions.RegexOptions.IgnoreCase)?"R":""),"horizontal direction markers preserved");
      Check(area.RowCount==2&&area.Height==46,"tracks use a compact caption and control row");
-     var symmetry=(WF.CheckBox)Field(r,"Link");if(Field(r,"Pair")!=null){Check(symmetry is C.FacialSymmetryButton&&symmetry.Text==""&&symmetry.Size==new Size(24,24),"symmetry is an image-only 24px toggle");Check(symmetry.Parent==area&&area.GetRow(symmetry)==1&&reset.Right<=symmetry.Left&&symmetry.Right+6<=enabled.Left,"symmetry sits between reset and On on the same track row");}
+     var symmetry=(WF.CheckBox)Field(r,"Link");if(Field(r,"Pair")!=null){Check(symmetry is C.FacialSymmetryButton&&symmetry.Text==""&&symmetry.Size==new Size(24,24),"symmetry is an image-only 24px toggle");Check(symmetry.Parent==area&&area.GetRow(symmetry)==0&&reset.Right<=symmetry.Left&&symmetry.Right<=area.Width,"symmetry follows reset on the label row");}
 
     }
     foreach(var b in (IEnumerable)Field(c,"presetBars_")){
@@ -206,9 +284,22 @@ internal static class FacialAuthoringTests
     session.Seek(4);session.AutoKey=true;((WF.NumericUpDown)Field(left,"Amount")).Value=75;Near(session.Animation.Evaluate(channel,4),.75,"AutoKey records live influence");Near(session.Animation.Evaluate(channel,2),.25,"new influence key preserves earlier key");session.AutoKey=false;
     session.Undo();Near(session.Animation.Evaluate(channel,4),.25,"influence edit undo");session.Redo();Near(session.Animation.Evaluate(channel,4),.75,"influence edit redo");
     string path=Path.Combine(directory,"authored-pose.json");session.Save(path);session.Open(path);session.SelectLine(0);session.Seek(4);Near(session.Animation.Evaluate(channel,4),.75,"influence animation round trips");
+    var authored=session.Animation.Curves.Find(curve=>curve.Channel==channel).Keys;
+    Check(!authored.Find(k=>k.Time==2).AutoKeyed&&authored.Find(k=>k.Time==4).AutoKeyed,"influence keys preserve explicit and recorded origins after undo, redo and reload");
     Check(window.IsDisposed||!window.Visible,"changing document closes stale modeless editor");
     using(var b=new WF.Button{Tag=Row(c,"Happy")})Call(c,"ShowInfluence",b,EventArgs.Empty);window=(WF.Form)Field(c,"influenceWindow_");Capture(window,Path.Combine(directory,"influence-editor.png"));window.Size=window.MinimumSize;Capture(window,Path.Combine(directory,"influence-editor-small.png"));Check(window.ClientRectangle.Contains(((WF.ComboBox)Field(c,"influencePresets_")).Parent.Bounds),"preset toolbar fits minimum window size");window.Close();
     form.Activate();Check(form.Visible&&form.Enabled&&!form.IsDisposed,"main window remains open after closing influence editor");Capture(c,Path.Combine(directory,"pose-controls.png"));
+    var longRow=Row(c,"Happy");
+    var track=(WF.Control)Field(longRow,"Slider");var grid=(WF.TableLayoutPanel)track.Parent;
+    var caption=(WF.Label)Field(longRow,"Caption");string originalCaption=caption.Text;
+    int originalWidth=track.Width;
+    caption.Text="Upper and lower lip corner movement on the left side";
+    WF.Application.DoEvents();
+    var actionKey=(WF.Control)Field(longRow,"Key");
+    Check(grid.Visible&&grid.RowCount==3&&caption.Bottom<=actionKey.Top&&actionKey.Bottom<=track.Top&&track.Width==originalWidth,"long name moves above buttons without shrinking slider");
+    using(var image=new Bitmap(grid.Width,grid.Height)){grid.DrawToBitmap(image,grid.ClientRectangle);image.Save(Path.Combine(directory,"long-track-label.png"));}
+    caption.Text=originalCaption;WF.Application.DoEvents();
+    Check(grid.RowCount==2&&track.Width==originalWidth,"normal name returns to compact arrangement");
     foreach(var title in new[]{"Vowel curve","Face Expression"}){var h=Header(c,title);if(h.Text.StartsWith("▾"))h.PerformClick();}
     LowerFaceChecks(c,session);
     var lower=Header(c,"Lower Face");if(lower.Text.StartsWith("▸"))lower.PerformClick();Capture(c,Path.Combine(directory,"lower-face-controls.png"));lower.PerformClick();

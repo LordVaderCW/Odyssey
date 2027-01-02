@@ -27,6 +27,8 @@
     <ClCompile Include="Audio\NativeMp3Decoder.cpp"><Filter>Audio</Filter></ClCompile>
     <ClCompile Include="Interoperability\AudioImporter.cpp"><Filter>Interoperability</Filter></ClCompile>
     <ClInclude Include="Controls\TimelineControl.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\TimelineRuler.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\TimelineViewport.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Forms\AnimationGenerationForm.h" />
     <ClInclude Include="Forms\NewProjectForm.h" />
     <ClInclude Include="UI\OdysseyUI.h" />
@@ -49,7 +51,7 @@
     <ClCompile Include="Unreal\PreviewController.cpp"><Filter>Forms</Filter></ClCompile>
     <ClInclude Include="Unreal\FacePreviewBridge.h"><Filter>Interoperability</Filter></ClInclude><ClInclude Include="Unreal\FaceFeedback.h"><Filter>Interoperability</Filter></ClInclude><ClInclude Include="Controls\FacialSetupControl.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="Controls\UnrealFeedbackControl.h"><Filter>Controls</Filter></ClInclude>
-    <ClCompile Include="Unreal\FacePreviewBridge.cpp"><Filter>Interoperability</Filter></ClCompile><ClCompile Include="Unreal\FaceFeedback.cpp"><Filter>Interoperability</Filter></ClCompile><ClCompile Include="Controls\FacialSetupControl.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="Unreal\FacePreviewBridge.cpp"><Filter>Interoperability</Filter></ClCompile><ClCompile Include="Unreal\FaceFeedback.cpp"><Filter>Interoperability</Filter></ClCompile><ClCompile Include="Controls\FacialSetupControl.cpp"><Filter>Source Files</Filter></ClCompile><ClCompile Include="Controls\InterpolationEditor.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="Controls\UnrealFeedbackControl.cpp"><Filter>Controls</Filter></ClCompile>
     <ClCompile Include="Forms\UpperFaceEditorForm.cpp"><Filter>Forms</Filter></ClCompile>
     <ClInclude Include="Rendering\MetaHumanSchematicPose.h"><Filter>Rendering</Filter></ClInclude>

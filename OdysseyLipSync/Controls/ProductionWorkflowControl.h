@@ -178,6 +178,7 @@ namespace OdysseyLipSync { namespace Controls {
         DataGridView^ transcript_;
         Button^ saveTranscript_;
         TimelineControl^ waveform_;
+        void DrawWaveSeparator(Object^,TableLayoutCellPaintEventArgs^);
         String^ job_;
         array<String^>^ paths_;
         String^ previewProject_;

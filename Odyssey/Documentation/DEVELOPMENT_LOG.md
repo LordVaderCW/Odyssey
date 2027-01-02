@@ -155,3 +155,16 @@
 - Detect isolated, sharp, noisy intakes in the last 600 ms of long pauses before a vowel. Split the character silence into SIL, GASP and SIL without changing the transcript or provider alignment. A short opening yields to the next vowel. The heuristic is deliberately limited to this acoustic pattern and does not classify emotion.
 - Improved F/V release into L and short vowels, lip seals across ND-B and P-Y-UW, tongue lifts in K-T-R and UW-T-ER, and the transition from N to DH. The largest single-frame change in lower lip contact fell from 0.455 to 0.242 in *flattened*. The tip step in *worked right* fell from 0.530 to 0.280.
 - Atton produced one GASP interval from 20.63 to 20.93 seconds. No intakes were added in Kreia, Vitiate or Mandalore. No anterior tongue and teeth intersections were detected at four detail levels in 2,370 Atton samples, 3,120 quarter-frame samples or the other recordings' changed poses. The scan excludes posterior geometry and shared attachment vertices.
+
+## 2027-01-02 - SDK 1.4.2 - Auto Key origin
+
+- Incremented the final component from 1.4.1 to 1.4.2 so applications can identify individually recorded Auto Keys after saving, reloading or retiming a performance.
+- FacialKey.AutoKeyed is optional in project JSON. Only recorded keys write the field. Explicit pose and influence keys, neutral anchors and older files default to false. Track ownership and evaluation are unchanged.
+- Verified version 1.4.2.0 in the assembly, file and product metadata and 1.4.2 in LipSync About and status. The editor and authoring suites passed, including explicit and recorded key persistence.
+
+## 2027-01-02 - SDK 1.4.3 - Multi-point speech and source transitions
+
+- Incremented the final component from 1.4.2 to 1.4.3 for persisted custom interpolation points and explicit SmoothVowelEntry control in generation settings.
+- Deep copy, validation, comparisons and project snapshots include normalized points and tangent weights. Source generation scales the normalized transition into rising and falling segments and marks its inserted points for replacement on refit. Existing manual and locked curves remain protected.
+- Vowel-led phrases use the chosen vowel envelope by default. Opting in restores the previous engine smoothing. Connected sounds share the entry shape, with default SmoothStep unchanged.
+- Verified assembly, file and product 1.4.3.0 and LipSync About and status at 1.4.3. Tests covered custom curve sampling, repeated fits, project and animation round trips, undo and redo, selected vowel curves, and opt-in phrase opening velocity at 60 and 120 FPS.

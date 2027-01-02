@@ -9,13 +9,17 @@ namespace OdysseyLipSync { namespace Forms {
         for(int i=0;i<values->Length;++i)points[i]=PointF(static_cast<float>(area.Left+i*area.Width/(values->Length-1.0)),static_cast<float>(area.Bottom-values[i]*area.Height));
         auto saved=g->Save();g->SetClip(area);auto pen=gcnew Pen(color,1.8f);g->DrawLines(pen,points);delete pen;g->Restore(saved);
     }
+    void GenerationCurvePreview::OnResize(EventArgs^ e){
+        Control::OnResize(e);
+        if(Graph!=nullptr)Graph->SetBounds(12,30,Math::Max(1,Width-24),Math::Max(1,Height/2-30));
+    }
     void GenerationCurvePreview::OnPaint(PaintEventArgs^ e)
     {
-        Control::OnPaint(e);auto g=e->Graphics;g->SmoothingMode=Drawing2D::SmoothingMode::AntiAlias;
-        for(int row=0;row<2;++row){Rectangle area(40,40+row*(Height/2),Math::Max(1,Width-62),Math::Max(1,Height/2-72));
-            g->DrawString(row==0?"TRANSITION  /  normalized time":Caption,Font,UI::OdysseyDrawing::Brush(UI::OdysseyThemeManager::Palette->Text),16.0f,static_cast<float>(area.Top-28));
+        Control::OnPaint(e);auto g=e->Graphics;g->DrawString("TRANSITION  /  normalized time",Font,UI::OdysseyDrawing::Brush(UI::OdysseyThemeManager::Palette->Text),16.f,10.f);g->SmoothingMode=Drawing2D::SmoothingMode::AntiAlias;
+        {Rectangle area(40,40+Height/2,Math::Max(1,Width-62),Math::Max(1,Height/2-72));
+            g->DrawString(Caption,Font,UI::OdysseyDrawing::Brush(UI::OdysseyThemeManager::Palette->Text),16.0f,static_cast<float>(area.Top-28));
             for(int i=0;i<=4;++i){float x=static_cast<float>(area.Left+area.Width*i/4.0),y=static_cast<float>(area.Bottom-area.Height*i/4.0);g->DrawLine(UI::OdysseyDrawing::Pen(UI::OdysseyThemeManager::Palette->Grid),x,static_cast<float>(area.Top),x,static_cast<float>(area.Bottom));g->DrawLine(UI::OdysseyDrawing::Pen(UI::OdysseyThemeManager::Palette->Grid),static_cast<float>(area.Left),y,static_cast<float>(area.Right),y);g->DrawString((i*.25).ToString("0.##"),Font,UI::OdysseyDrawing::Brush(UI::OdysseyThemeManager::Palette->Muted),3.0f,y-7);}
-            if(row==0)DrawSeries(g,Transition,area,UI::OdysseyThemeManager::Palette->Accent);else{DrawSeries(g,Original,area,UI::OdysseyThemeManager::Palette->Muted);DrawSeries(g,Source,area,UI::OdysseyThemeManager::Palette->Warning);}
+            DrawSeries(g,Original,area,UI::OdysseyThemeManager::Palette->Muted);DrawSeries(g,Source,area,UI::OdysseyThemeManager::Palette->Warning);
         }
     }
     void AnimationGenerationForm::AddRow(TableLayoutPanel^ grid,String^ name,Control^ control)
@@ -45,20 +49,22 @@ namespace OdysseyLipSync { namespace Forms {
         sourceSettings_=settings->Copy();
         lead_=Number(grid,"Mouth preparation (ms)",manifest->AnticipationSeconds*1000,0,200,0);
         rate_=Choice(grid,"Frame rate",gcnew array<String^>{"60 FPS","30 FPS"},manifest->FramesPerSecond==30?1:0);
-        mode_=Choice(grid,"Interpolation",Enum::GetNames(FacialInterpolation::typeid),static_cast<int>(manifest->GenerationInterpolation));
+        editor_=gcnew OdysseyLipSync::Controls::SpeechCurveEditor(true);
+        editor_->Bind(settings->Transition(manifest->GenerationInterpolation));
+        editor_->Changed+=gcnew EventHandler(this,&AnimationGenerationForm::Changed);
+        int editorRow=grid->RowCount++;grid->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,188));grid->Controls->Add(editor_,0,editorRow);grid->SetColumnSpan(editor_,2);
         reduction_=Number(grid,"Key fitting tolerance",settings->ReductionTolerance,0,.02,4);
-        custom_=gcnew OdysseyLipSync::UI::OdysseyCheckBox();custom_->Text="Custom handles";custom_->Checked=settings->CustomBezier;custom_->CheckedChanged+=gcnew EventHandler(this,&AnimationGenerationForm::Changed);AddRow(grid,"Bezier",custom_);
-        outWeight_=Number(grid,"Outgoing weight",settings->OutWeight,.001,1,3);inWeight_=Number(grid,"Incoming weight",settings->InWeight,.001,1,3);
-        outSlope_=Number(grid,"Outgoing slope",settings->OutSlope,0,3,2);inSlope_=Number(grid,"Incoming slope",settings->InSlope,0,3,2);
         tracks_=gcnew List<FacialCurve^>();if(animation!=nullptr)for each(auto curve in animation->Curves)if(!curve->RigBaked)tracks_->Add(FacialAnimationGenerator::Copy(curve));
         auto names=gcnew List<String^>();for each(auto curve in tracks_)names->Add(curve->Channel+(curve->Manual||curve->Locked?" (preserved)":""));if(names->Count==0){if(phonemes_!=nullptr){auto sample=gcnew FacialCurve();sample->Channel="jawOpen";tracks_->Add(sample);names->Add("jawOpen");}else names->Add("Sample pulse");}track_=Choice(grid,"Preview track",names->ToArray(),0);
         auto help=gcnew Label();help->AutoSize=true;help->MaximumSize=Drawing::Size(325,0);help->Text="Tolerance 0 retains every source key. Higher values fit fewer keys while retaining contacts and extrema.\n\nBezier weights are fractions of segment time; slopes are relative to the segment rise.\n\nGray: existing curve. Gold: proposed source fit. Manual and locked tracks stay unchanged.\n\nSave, then choose Create animation to apply. Audio and subtitle timing stay unchanged.";int row=grid->RowCount++;grid->Controls->Add(help,0,row);grid->SetColumnSpan(help,2);
-        preview_=gcnew GenerationCurvePreview();body->Panel2->Controls->Add(preview_);state_=gcnew Label();state_->Dock=DockStyle::Bottom;state_->Height=28;body->Panel2->Controls->Add(state_);
+        preview_=gcnew GenerationCurvePreview();
+        preview_->Graph=editor_->Graph;preview_->Graph->Dock=DockStyle::None;preview_->Controls->Add(preview_->Graph);
+        body->Panel2->Controls->Add(preview_);state_=gcnew Label();state_->Dock=DockStyle::Bottom;state_->Height=28;body->Panel2->Controls->Add(state_);
         worker_=gcnew BackgroundWorker();worker_->DoWork+=gcnew DoWorkEventHandler(this,&AnimationGenerationForm::Sample);worker_->RunWorkerCompleted+=gcnew RunWorkerCompletedEventHandler(this,&AnimationGenerationForm::Sampled);
         debounce_=gcnew System::Windows::Forms::Timer();debounce_->Interval=60;debounce_->Tick+=gcnew EventHandler(this,&AnimationGenerationForm::StartPreview);ready_=true;Changed(nullptr,EventArgs::Empty);
     }
-    CurveGenerationSettings^ AnimationGenerationForm::Settings::get(){auto s=sourceSettings_->Copy();s->ReductionTolerance=Decimal::ToDouble(reduction_->Value);s->InWeight=Decimal::ToDouble(inWeight_->Value);s->OutWeight=Decimal::ToDouble(outWeight_->Value);s->InSlope=Decimal::ToDouble(inSlope_->Value);s->OutSlope=Decimal::ToDouble(outSlope_->Value);s->CustomBezier=custom_->Checked;return s;}
-    void AnimationGenerationForm::Changed(Object^,EventArgs^){if(!ready_)return;++revision_;pending_=true;bool bezier=Interpolation==FacialInterpolation::Bezier;custom_->Enabled=bezier;for each(Control^ n in gcnew array<Control^>{inWeight_,outWeight_,inSlope_,outSlope_})n->Enabled=bezier&&custom_->Checked;state_->Text="Updating preview...";debounce_->Stop();debounce_->Start();}
+    CurveGenerationSettings^ AnimationGenerationForm::Settings::get(){auto s=sourceSettings_->Copy();s->ReductionTolerance=Decimal::ToDouble(reduction_->Value);s->SetTransition(editor_->Settings);return s;}
+    void AnimationGenerationForm::Changed(Object^,EventArgs^){if(!ready_)return;++revision_;pending_=true;state_->Text="Updating preview...";debounce_->Stop();debounce_->Start();}
     void AnimationGenerationForm::StartPreview(Object^,EventArgs^)
     {
         debounce_->Stop();if(closed_||!pending_||worker_->IsBusy)return;pending_=false;FacialCurve^ source=nullptr;if(track_->SelectedIndex<tracks_->Count)source=FacialAnimationGenerator::Copy(tracks_[track_->SelectedIndex]);
@@ -80,7 +86,7 @@ namespace OdysseyLipSync { namespace Forms {
     {
         if(closed_||IsDisposed)return;if(e->Error!=nullptr)state_->Text="Preview failed: "+e->Error->Message;else{auto r=safe_cast<array<Object^>^>(e->Result);if(safe_cast<int>(r[0])==revision_){preview_->Transition=safe_cast<array<double>^>(r[1]);preview_->Source=safe_cast<array<double>^>(r[2]);preview_->Original=safe_cast<array<double>^>(r[3]);preview_->Caption=String::Format("{0}  /  0–{1:F2} s",track_->Text,r[6]);state_->Text=String::Format("{0} → {1} source keys{2}",r[4],r[5],safe_cast<bool>(r[7])?"  •  manual / locked track preserved":"");preview_->Invalidate();}}StartPreview(nullptr,EventArgs::Empty);
     }
-    void AnimationGenerationForm::Reset(Object^,EventArgs^){ready_=false;sourceSettings_=gcnew CurveGenerationSettings();lead_->Value=80;rate_->SelectedIndex=0;mode_->SelectedIndex=static_cast<int>(FacialInterpolation::AutoClamped);reduction_->Value=Decimal(.0025);custom_->Checked=false;inWeight_->Value=Decimal(1.0/3);outWeight_->Value=Decimal(1.0/3);inSlope_->Value=0;outSlope_->Value=0;ready_=true;Changed(nullptr,EventArgs::Empty);}
+    void AnimationGenerationForm::Reset(Object^,EventArgs^){ready_=false;sourceSettings_=gcnew CurveGenerationSettings();lead_->Value=80;rate_->SelectedIndex=0;editor_->Bind(sourceSettings_->Transition(FacialInterpolation::AutoClamped));reduction_->Value=Decimal(.0025);ready_=true;Changed(nullptr,EventArgs::Empty);}
     void AnimationGenerationForm::OnFormClosed(FormClosedEventArgs^ e){closed_=true;debounce_->Stop();Form::OnFormClosed(e);}
     AnimationGenerationForm::~AnimationGenerationForm(){closed_=true;if(debounce_!=nullptr){debounce_->Stop();delete debounce_;debounce_=nullptr;}}
 }}

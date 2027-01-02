@@ -9,12 +9,63 @@ using namespace Odyssey::Classes::Systems::Dialogue::Animation;
 using namespace Odyssey::Classes::Systems::Dialogue::Expressions;
 namespace OdysseyLipSync { namespace Controls {
     public ref class InterpolationPreview sealed : public Control {
-    public: InterpolationPreview();FacialCurve^ Curve;
-    protected: virtual void OnPaint(PaintEventArgs^ e) override;
+    public:
+        InterpolationPreview();
+        FacialCurve^ Curve;
+        event EventHandler^ Edited;
+        event EventHandler^ SelectionChanged;
+        property int Selection { int get(){return selected_;} }
+        void Bind(FacialCurve^ curve);
+        void MakeCustom();
+    protected:
+        virtual void OnPaint(PaintEventArgs^ e) override;
+        virtual void OnMouseDown(MouseEventArgs^ e) override;
+        virtual void OnMouseMove(MouseEventArgs^ e) override;
+        virtual void OnMouseUp(MouseEventArgs^ e) override;
+        virtual void OnMouseCaptureChanged(EventArgs^ e) override;
+        virtual void OnKeyDown(KeyEventArgs^ e) override;
+        virtual bool IsInputKey(Keys key) override;
+        virtual void OnResize(EventArgs^ e) override;
+    private:
+        OdysseyLipSync::UI::OdysseyButton^ add_;
+        OdysseyLipSync::UI::OdysseyButton^ remove_;
+        void UpdateActions();
+        void PointAction(Object^ sender,EventArgs^ e);
+        void InsertAt(double x,double y);
+        Rectangle Plot();
+        PointF Pixel(double x,double y);
+        PointF HandleAt(int index,int side);
+        int Hit(Point location,int% side);
+        void InsertPoint(Point location);
+        void RemovePoint();
+        void Finish();
+        void MenuAction(Object^ sender,EventArgs^ e);
+        int selected_,side_,drag_;
+        Point menuPoint_,origin_;
+        FacialCurve^ original_;
+        bool dirty_;
     };
     public ref class SpeechCurveEditor sealed : public UserControl {
-    public: SpeechCurveEditor();void Bind(SpeechCurveSettings^ settings);property SpeechCurveSettings^ Settings {SpeechCurveSettings^ get();}event EventHandler^ Changed;
-    private: ComboBox^ mode_;array<NumericUpDown^>^ handles_;InterpolationPreview^ preview_;bool binding_;void Edited(Object^,EventArgs^);
+    public:
+        SpeechCurveEditor();
+        SpeechCurveEditor(bool source);
+        ~SpeechCurveEditor();
+        void Bind(SpeechCurveSettings^ settings);
+        property SpeechCurveSettings^ Settings {SpeechCurveSettings^ get(){return shape_->Copy();}}
+        property FacialInterpolation Mode {FacialInterpolation get(){return shape_->Mode;}}
+        property InterpolationPreview^ Graph {InterpolationPreview^ get(){return preview_;}}
+        event EventHandler^ Changed;
+    private:
+        ComboBox^ mode_;ComboBox^ names_;array<NumericUpDown^>^ handles_;InterpolationPreview^ preview_;
+        SpeechCurveSettings^ shape_;bool binding_,source_;
+        OdysseyLipSync::UI::OdysseyToolTip^ tips_;
+        void DisplayHandles(Object^ sender,EventArgs^ e);
+        void Edited(Object^ sender,EventArgs^ e);
+        void ModeChanged(Object^ sender,EventArgs^ e);
+        void PresetSelected(Object^ sender,EventArgs^ e);
+        void PresetAction(Object^ sender,EventArgs^ e);
+        void LoadNames(Object^ sender,EventArgs^ e);
+        void ShowShape();
     };
     public ref class FacialSymmetryButton sealed : public OdysseyLipSync::UI::OdysseyCheckBox {
     public:FacialSymmetryButton();
@@ -28,7 +79,7 @@ namespace OdysseyLipSync { namespace Controls {
     private:int value_;bool dragging_,hot_;void MoveValue(int x);int TrackInset();int SnapValue(int value);
     };
     ref class FacialLayerRow sealed {
-    public:FacialLayerDefinition^ Definition;FacialControlDefinition^ Control;OdysseyStrengthSlider^ Slider;CheckBox^ Enabled;CheckBox^ Link;FacialLayerRow^ Pair;Label^ Value;Button^ Key;Button^ Remove;Button^ Reset;bool Audition;bool AutoPending;double AutoTime;FacialAnimation^ AutoAnimation;long long AutoRevision;long long PreviewRevision;
+    public:FacialLayerDefinition^ Definition;FacialControlDefinition^ Control;OdysseyStrengthSlider^ Slider;CheckBox^ Enabled;CheckBox^ Link;FacialLayerRow^ Pair;Label^ Caption;Label^ Value;Button^ Key;Button^ Remove;Button^ Reset;bool Audition;bool AutoPending;double AutoTime;FacialAnimation^ AutoAnimation;long long AutoRevision;long long PreviewRevision;
     };
     ref class FacialSectionTransition sealed {
     public: Button^ Header;Panel^ Body;bool Expanded;int StartHeight;int TargetHeight;double Started;double Duration;
@@ -42,7 +93,7 @@ namespace OdysseyLipSync { namespace Controls {
     public ref class FacialSetupControl sealed : public UserControl {
     public: FacialSetupControl(Application::DocumentSession^ session);~FacialSetupControl();
         property bool IsBusy {bool get(){return keyWorker_->IsBusy;}}
-        void KeyAll(){KeyPose(nullptr);}
+        void KeyAll(){KeyPose(nullptr,false);}
         void CancelPendingKey(){keyCancelled_=true;}
         event EventHandler^ GenerationChanged;
         event Action<String^>^ StatusChanged;
@@ -55,7 +106,7 @@ namespace OdysseyLipSync { namespace Controls {
         void BindGeneration(int fps,double seconds,FacialInterpolation mode,CurveGenerationSettings^ settings);
         property int FrameRate {int get(){return Decimal::ToInt32(fps_->Value);}}
         property double LeadSeconds {double get(){return Decimal::ToDouble(lead_->Value)/1000;}}
-        property FacialInterpolation Interpolation {FacialInterpolation get(){return static_cast<FacialInterpolation>(mode_->SelectedIndex);}}
+        property FacialInterpolation Interpolation {FacialInterpolation get(){return transition_->Mode;}}
         property CurveGenerationSettings^ GenerationSettings {CurveGenerationSettings^ get();}
     internal:
         bool LockingForLoad;
@@ -64,23 +115,25 @@ namespace OdysseyLipSync { namespace Controls {
         virtual void OnResize(EventArgs^ e) override;
     private:Application::DocumentSession^ session_;FlowLayoutPanel^ sections_;ToolTip^ tips_;bool refreshing_,editing_,disposed_,keyCancelled_,layingOutSections_;
         FlowLayoutPanel^ speechSections_;Control^ speechHost_;array<Control^>^ speechGroups_;void LayoutSections(Object^,EventArgs^);
+        void LayoutTracks();int trackWidth_;
         System::Windows::Forms::Timer^ sectionTimer_;System::Diagnostics::Stopwatch^ sectionClock_;
         System::Collections::Generic::Dictionary<Button^,FacialSectionTransition^>^ sectionStates_;
         System::Collections::Generic::List<FacialSectionTransition^>^ sectionTransitions_;
         void AnimateSections(Object^,EventArgs^);
-        InterpolationPreview^ interpolationPreview_;SpeechCurveEditor^ vowels_;SpeechCurveEditor^ consonants_;void UpdateCurve();void LinkChanged(Object^,EventArgs^);
+        SpeechCurveEditor^ transition_;SpeechCurveEditor^ vowels_;SpeechCurveEditor^ consonants_;void LinkChanged(Object^,EventArgs^);
         System::ComponentModel::BackgroundWorker^ keyWorker_;FacialAnimation^ boundAnimation_;Odyssey::Classes::Systems::Dialogue::Script::DialogueProject^ boundProject_;
         void EditKey(Object^,System::ComponentModel::DoWorkEventArgs^);void KeyEdited(Object^,System::ComponentModel::RunWorkerCompletedEventArgs^);void RemoveLayer(Object^,EventArgs^);void PublishPreview();void EnsureAuthoring();
         System::Collections::Generic::List<FacialLayerRow^>^ rows_;
         FacialAuthoringLibrary^ library_;bool libraryWritable_;double lastLayerPosition_;String^ libraryError_;
         ComboBox^ snap_;void SnapChanged(Object^,EventArgs^);void ResetLayer(Object^,EventArgs^);void ResetInfluence(Object^,EventArgs^);
         void RefreshPoseStates();void PoseSelected(Object^,EventArgs^);void PoseNameChanged(Object^,EventArgs^);
-        void MigrateLowerFacePoses();void MigratePoseGroup(String^ group);void SaveLibrary();void AddPresetToolbar(Panel^ body,String^ group);void PoseAction(Object^,EventArgs^);void KeyPose(String^ group);
+        void MigrateLowerFacePoses();void MigratePoseGroup(String^ group);void SaveLibrary();void AddPresetToolbar(Panel^ body,String^ group);void PoseAction(Object^,EventArgs^);void KeyPose(String^ group,bool automatic);
         List<FacialPresetToolbar^>^ presetBars_;
         FacialLayerRow^ influenceSource_;Form^ influenceWindow_;List<FacialInfluenceRow^>^ influenceRows_;
         Dictionary<String^,double>^ influencePreview_;bool bindingInfluence_;CheckBox^ influenceLink_;ComboBox^ influencePresets_;array<RadioButton^>^ influenceSides_;
-        void ShowInfluence(Object^,EventArgs^);void InfluenceClosed(Object^,FormClosedEventArgs^);void RefreshInfluences();void InfluenceChanged(Object^,EventArgs^);void InfluenceCommitted(Object^,EventArgs^);void InfluenceFilter(Object^,EventArgs^);void InfluencePreset(Object^,EventArgs^);void KeyInfluences(FacialInfluenceRow^ row);void PreviewInfluence(FacialInfluenceRow^ row);void ClearInfluencePreview();
-        NumericUpDown^ fps_;NumericUpDown^ lead_;ComboBox^ mode_;ComboBox^ language_;NumericUpDown^ reduction_;NumericUpDown^ inWeight_;NumericUpDown^ outWeight_;NumericUpDown^ inSlope_;NumericUpDown^ outSlope_;CheckBox^ custom_;
+        void ShowInfluence(Object^,EventArgs^);void InfluenceClosed(Object^,FormClosedEventArgs^);void RefreshInfluences();void InfluenceChanged(Object^,EventArgs^);void InfluenceCommitted(Object^,EventArgs^);void InfluenceFilter(Object^,EventArgs^);void InfluencePreset(Object^,EventArgs^);void KeyInfluences(FacialInfluenceRow^ row);void RecordInfluences(FacialInfluenceRow^ row,bool automatic);void PreviewInfluence(FacialInfluenceRow^ row);void ClearInfluencePreview();
+        NumericUpDown^ fps_;NumericUpDown^ lead_;ComboBox^ language_;NumericUpDown^ reduction_;
+        CheckBox^ smoothVowelEntry_;
         CheckBox^ directionOverride_;array<NumericUpDown^>^ directionTimes_;Button^ directionApply_;void DirectionTimingChanged(Object^,EventArgs^);void RefreshDirectionTiming(Object^,EventArgs^);void ApplyDirectionTiming(Object^,EventArgs^);
         Panel^ Section(String^ title,int height,bool expanded);void Toggle(Object^,EventArgs^);void Changed(Object^,EventArgs^);void RefreshSession(Object^,EventArgs^);void RefreshPosition(Object^,EventArgs^);
         void PreviewLayer(Object^,EventArgs^);void CommitLayer(Object^,EventArgs^);void LayerEnabled(Object^,EventArgs^);void KeyLayer(Object^,EventArgs^);void WriteLayer(FacialLayerRow^ row,bool remove);void InvokeCommand(Object^,EventArgs^);

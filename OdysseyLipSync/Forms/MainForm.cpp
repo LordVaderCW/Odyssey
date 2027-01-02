@@ -60,8 +60,15 @@ namespace OdysseyLipSync { namespace Forms {
         recentProjects_=gcnew Application::RecentProjects(Path::Combine(Environment::GetFolderPath(Environment::SpecialFolder::LocalApplicationData),"OdysseyLipSync","recent-projects.json"));
         session_ = gcnew Application::DocumentSession();
         unrealPreview_=gcnew Unreal::PreviewController(session_,gcnew Unreal::PreviewSettings());
-        Text = "OdysseyLipSync"; Name = "OdysseyLipSyncMainForm"; Size = Drawing::Size(Math::Min(1680,Screen::PrimaryScreen->WorkingArea.Width-80),Math::Min(950,Screen::PrimaryScreen->WorkingArea.Height-80)); MinimumSize = Drawing::Size(1024, 640);
-        StartPosition = FormStartPosition::CenterScreen; AutoScaleMode = System::Windows::Forms::AutoScaleMode::Dpi;
+        Text = "OdysseyLipSync"; Name = "OdysseyLipSyncMainForm";
+        AutoScaleMode = System::Windows::Forms::AutoScaleMode::Dpi;
+        // WinForms CenterScreen follows the pointer. Use the primary working
+        // area, including its taskbar offsets, only for initial placement.
+        auto area=Screen::PrimaryScreen->WorkingArea;
+        MinimumSize=Drawing::Size(1024,640);
+        Size=Drawing::Size(Math::Min(1680,area.Width-80),Math::Min(950,area.Height-80));
+        StartPosition=FormStartPosition::Manual;
+        Location=Point(area.Left+Math::Max(0,(area.Width-Width)/2),area.Top+Math::Max(0,(area.Height-Height)/2));
         commands_=gcnew OdysseyCommandManager();commands_->Checked=gcnew Func<String^,bool>(this,&MainForm::CommandChecked);Font=OdysseyThemeManager::Font;BackColor=OdysseyThemeManager::Palette->Background;
         BuildWorkspace(); BuildMenus();
         status_ = gcnew OdysseyLipSync::UI::OdysseyStatusBar(); statusText_ = gcnew OdysseyLipSync::UI::OdysseyStatusItem("Ready"); statusText_->Spring = true;statusText_->AutoToolTip=true; statusText_->TextAlign = ContentAlignment::MiddleLeft;
@@ -1198,8 +1205,9 @@ namespace OdysseyLipSync { namespace Forms {
             auto search=safe_cast<TextBox^>(editGraph->GetType()->GetField("search_",flags)->GetValue(editGraph));search->Text="lipClose";auto ids=safe_cast<System::Collections::Generic::List<int>^>(editGraph->GetType()->GetField("channelIds_",flags)->GetValue(editGraph));if(ids->Count!=1||ids[0]!=1)throw gcnew InvalidOperationException("Filtered track identity changed.");search->Clear();dope->Checked=false;
             auto generation=gcnew AnimationGenerationForm(gcnew Application::ProductionManifest(),editSession->Animation,nullptr);generation->ShowInTaskbar=false;generation->StartPosition=FormStartPosition::Manual;generation->Location=Point(-30000,-30000);generation->Show();
             auto preview=safe_cast<GenerationCurvePreview^>(generation->GetType()->GetField("preview_",flags)->GetValue(generation));auto wait=System::Diagnostics::Stopwatch::StartNew();while(preview->Transition==nullptr&&wait->Elapsed.TotalSeconds<4){System::Windows::Forms::Application::DoEvents();System::Threading::Thread::Sleep(10);}if(preview->Transition==nullptr)throw gcnew InvalidOperationException("Generation curve preview did not complete asynchronously.");
-            auto generationMode=safe_cast<ComboBox^>(generation->GetType()->GetField("mode_",flags)->GetValue(generation));generationMode->SelectedIndex=static_cast<int>(FacialInterpolation::Bezier);safe_cast<CheckBox^>(generation->GetType()->GetField("custom_",flags)->GetValue(generation))->Checked=true;
-            auto weight=safe_cast<NumericUpDown^>(generation->GetType()->GetField("outWeight_",flags)->GetValue(generation));weight->Value=Decimal(.6);weight->Value=Decimal(.7);weight->Value=Decimal(.8);auto priorPreview=preview->Transition;wait->Restart();while(preview->Transition==priorPreview&&wait->Elapsed.TotalSeconds<4){System::Windows::Forms::Application::DoEvents();System::Threading::Thread::Sleep(10);}
+            auto editor=safe_cast<OdysseyLipSync::Controls::SpeechCurveEditor^>(generation->GetType()->GetField("editor_",flags)->GetValue(generation));
+            auto generationMode=safe_cast<ComboBox^>(editor->GetType()->GetField("mode_",flags)->GetValue(editor));generationMode->SelectedIndex=static_cast<int>(FacialInterpolation::Bezier);
+            auto weight=safe_cast<array<NumericUpDown^>^>(editor->GetType()->GetField("handles_",flags)->GetValue(editor))[1];weight->Value=Decimal(.6);weight->Value=Decimal(.7);weight->Value=Decimal(.8);auto priorPreview=preview->Transition;wait->Restart();while(preview->Transition==priorPreview&&wait->Elapsed.TotalSeconds<4){System::Windows::Forms::Application::DoEvents();System::Threading::Thread::Sleep(10);}
             if(preview->Transition==priorPreview)throw gcnew InvalidOperationException("Live custom handle preview did not update.");auto expected=gcnew FacialCurve();auto left=gcnew FacialKey();auto right=gcnew FacialKey();right->Time=1;right->Value=1;expected->Keys->Add(left);expected->Keys->Add(right);FacialAnimationGenerator::ConfigureCurve(expected,FacialInterpolation::Bezier,generation->Settings);if(Math::Abs(preview->Transition[150]-expected->Evaluate(150/599.0))>1e-8)throw gcnew InvalidOperationException("A stale worker result replaced the latest custom handle settings.");
             capture=gcnew Bitmap(generation->Width,generation->Height);generation->DrawToBitmap(capture,Rectangle(0,0,capture->Width,capture->Height));capture->Save(Path::Combine(evidenceDirectory,"animation-generation.png"));delete capture;generation->Close();delete generation;
             File::WriteAllText(Path::Combine(evidenceDirectory,"curve-editing.txt"),"PASS: middle-mouse pan, capture loss, coordinate round trip, drag/release, undo/redo, box selection, group dragging, batch interpolation, lock protection, M markers shared by waveform and curves.");

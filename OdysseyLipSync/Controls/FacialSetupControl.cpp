@@ -6,27 +6,6 @@ using namespace OdysseyLipSync::UI;
 using namespace System::Collections::Generic;
 using namespace System::ComponentModel;
 namespace OdysseyLipSync { namespace Controls {
-    InterpolationPreview::InterpolationPreview(){Height=144;AccessibleName="Interpolation curve preview";SetStyle(ControlStyles::UserPaint|ControlStyles::OptimizedDoubleBuffer|ControlStyles::AllPaintingInWmPaint|ControlStyles::ResizeRedraw,true);}
-    void InterpolationPreview::OnPaint(PaintEventArgs^ e){
-        auto p=OdysseyThemeManager::Palette;auto g=e->Graphics;g->Clear(p->Panel);if(Width<60||Height<50)return;
-        auto plot=Rectangle(28,8,Width-40,Height-36);g->SmoothingMode=System::Drawing::Drawing2D::SmoothingMode::AntiAlias;
-        auto grid=gcnew Pen(p->Grid);auto line=gcnew Pen(p->Accent,2);
-        try{for(int i=0;i<=4;++i){int x=plot.Left+plot.Width*i/4,y=plot.Top+plot.Height*i/4;g->DrawLine(grid,x,plot.Top,x,plot.Bottom);g->DrawLine(grid,plot.Left,y,plot.Right,y);}
-            if(Curve!=nullptr){auto points=gcnew array<PointF>(161);for(int i=0;i<points->Length;++i){double t=i/160.0;points[i]=PointF(static_cast<float>(plot.Left+t*plot.Width),static_cast<float>(plot.Bottom-Curve->Evaluate(t)*plot.Height));}g->DrawLines(line,points);}
-            TextRenderer::DrawText(g,"1",Font,Point(6,plot.Top),p->Muted);TextRenderer::DrawText(g,"0",Font,Point(6,plot.Bottom-12),p->Muted);TextRenderer::DrawText(g,"0%     Transition time     100%",Font,Rectangle(plot.Left,plot.Bottom+4,plot.Width,22),p->Muted,TextFormatFlags::HorizontalCenter);
-        }finally{delete grid;delete line;}
-    }
-    SpeechCurveEditor::SpeechCurveEditor(){
-        Dock=DockStyle::Fill;binding_=true;auto layout=gcnew OdysseyLipSync::UI::OdysseyTableLayoutPanel();layout->Dock=DockStyle::Fill;layout->ColumnCount=2;layout->RowCount=6;layout->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Percent,100));layout->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Absolute,82));Controls->Add(layout);
-        mode_=gcnew OdysseyLipSync::UI::OdysseyComboBox();mode_->DropDownStyle=ComboBoxStyle::DropDownList;mode_->Items->AddRange(Enum::GetNames(FacialInterpolation::typeid));mode_->SelectedIndex=1;mode_->Dock=DockStyle::Fill;layout->Controls->Add(mode_,0,0);layout->SetColumnSpan(mode_,2);layout->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,30));mode_->SelectedIndexChanged+=gcnew EventHandler(this,&SpeechCurveEditor::Edited);
-        handles_=gcnew array<NumericUpDown^>(4);auto labels=gcnew array<String^>{"Incoming weight","Outgoing weight","Incoming slope","Outgoing slope"};
-        for(int i=0;i<4;++i){auto label=gcnew Label();label->Text=labels[i];label->Dock=DockStyle::Fill;layout->Controls->Add(label,0,i+1);auto n=gcnew OdysseyLipSync::UI::OdysseyNumericUpDown();n->Minimum=Decimal(i<2?.001:0);n->Maximum=i<2?1:3;n->DecimalPlaces=3;n->Increment=Decimal(.01);n->Dock=DockStyle::Fill;n->AccessibleName=labels[i];handles_[i]=n;layout->Controls->Add(n,1,i+1);layout->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,30));n->ValueChanged+=gcnew EventHandler(this,&SpeechCurveEditor::Edited);}
-        preview_=gcnew InterpolationPreview();preview_->Dock=DockStyle::Fill;layout->Controls->Add(preview_,0,5);layout->SetColumnSpan(preview_,2);layout->RowStyles->Add(gcnew RowStyle(SizeType::Percent,100));Bind(gcnew SpeechCurveSettings());
-    }
-    void SpeechCurveEditor::Bind(SpeechCurveSettings^ settings){binding_=true;mode_->SelectedIndex=static_cast<int>(settings->Mode);handles_[0]->Value=Decimal(settings->InWeight);handles_[1]->Value=Decimal(settings->OutWeight);handles_[2]->Value=Decimal(settings->InSlope);handles_[3]->Value=Decimal(settings->OutSlope);binding_=false;Edited(nullptr,EventArgs::Empty);}
-    SpeechCurveSettings^ SpeechCurveEditor::Settings::get(){auto s=gcnew SpeechCurveSettings();s->Mode=static_cast<FacialInterpolation>(mode_->SelectedIndex);s->InWeight=Decimal::ToDouble(handles_[0]->Value);s->OutWeight=Decimal::ToDouble(handles_[1]->Value);s->InSlope=Decimal::ToDouble(handles_[2]->Value);s->OutSlope=Decimal::ToDouble(handles_[3]->Value);return s;}
-    void SpeechCurveEditor::Edited(Object^ sender,EventArgs^){if(binding_)return;auto settings=Settings;for(int i=0;i<4;++i)handles_[i]->Enabled=settings->Mode==FacialInterpolation::Bezier||(i>=2&&settings->Mode==FacialInterpolation::Cubic);preview_->Curve=settings->CreateCurve();preview_->Invalidate();if(sender!=nullptr)Changed(this,EventArgs::Empty);}
-    void FacialSetupControl::UpdateCurve(){if(interpolationPreview_==nullptr)return;auto curve=gcnew FacialCurve();curve->Keys->Add(gcnew FacialKey());auto end=gcnew FacialKey();end->Time=1;end->Value=1;curve->Keys->Add(end);FacialAnimationGenerator::ConfigureCurve(curve,Interpolation,GenerationSettings);interpolationPreview_->Curve=curve;interpolationPreview_->Invalidate();bool bezier=Interpolation==FacialInterpolation::Bezier;custom_->Enabled=bezier;for each(Control^ c in gcnew array<Control^>{inWeight_,outWeight_,inSlope_,outSlope_})c->Enabled=bezier&&custom_->Checked;}
     void FacialSetupControl::LinkChanged(Object^ sender,EventArgs^ e){
         if(refreshing_)return;auto link=safe_cast<CheckBox^>(sender);auto row=safe_cast<FacialLayerRow^>(link->Tag);
         refreshing_=true;try{if(row->Pair!=nullptr&&row->Pair->Link!=nullptr)row->Pair->Link->Checked=link->Checked;}finally{refreshing_=false;}
@@ -128,13 +107,16 @@ namespace OdysseyLipSync { namespace Controls {
     Panel^ FacialSetupControl::Section(String^ title,int height,bool expanded)
     {
         bool saved;if(library_->Sections->TryGetValue(title,saved))expanded=saved;
-        auto group=gcnew OdysseyPanel();group->Width=260;group->Height=28+(expanded?height:0);
-        group->Margin=System::Windows::Forms::Padding(0,0,0,4);
+        auto header=gcnew OdysseySectionHeader();
+        header->Expanded=expanded;
+        header->AccessibleName=title;
+        header->Dock=DockStyle::Top;
+        auto group=gcnew OdysseyPanel();group->Width=260;group->Height=header->Height+(expanded?height:0);
+        group->Margin=System::Windows::Forms::Padding(0,0,0,OdysseyThemeManager::Scale(this,2));
         // Reveal a full-size body by clipping its parent, keeping child layouts stable during the slide.
-        auto body=gcnew OdysseyPanel();body->SetBounds(0,28,group->ClientSize.Width,height);
+        auto body=gcnew OdysseyPanel();body->SetBounds(0,header->Height,group->ClientSize.Width,height);
         body->Anchor=AnchorStyles::Top|AnchorStyles::Left|AnchorStyles::Right;
         body->Padding=System::Windows::Forms::Padding(6);body->Visible=expanded;body->Tag=height;group->Controls->Add(body);
-        auto header=gcnew OdysseyButton();header->Dock=DockStyle::Top;header->Height=28;
         header->UseMnemonic=false;header->Text=(expanded?"▾ ":"▸ ")+title;header->TextAlign=ContentAlignment::MiddleLeft;header->Tag=body;
         header->Click+=gcnew EventHandler(this,&FacialSetupControl::Toggle);group->Controls->Add(header);
         auto state=gcnew FacialSectionTransition();state->Header=header;state->Body=body;state->Expanded=expanded;
@@ -143,9 +125,10 @@ namespace OdysseyLipSync { namespace Controls {
     void FacialSetupControl::Toggle(Object^ sender,EventArgs^)
     {
         if(disposed_)return;
-        auto header=safe_cast<Button^>(sender);auto state=sectionStates_[header];auto group=header->Parent;
-        state->Expanded=!state->Expanded;library_->Sections[header->Text->Substring(2)]=state->Expanded;SaveLibrary();
-        header->Text=(state->Expanded?"▾ ":"▸ ")+header->Text->Substring(2);
+        auto header=safe_cast<OdysseySectionHeader^>(sender);auto state=sectionStates_[header];auto group=header->Parent;
+        state->Expanded=!state->Expanded;library_->Sections[header->AccessibleName]=state->Expanded;SaveLibrary();
+        header->Text=(state->Expanded?"▾ ":"▸ ")+header->AccessibleName;
+        header->Expanded=state->Expanded;
         state->StartHeight=group->Height;
         state->TargetHeight=header->Height+(state->Expanded?state->Body->Height:0);
         state->Started=sectionClock_->Elapsed.TotalMilliseconds;
@@ -220,14 +203,25 @@ namespace OdysseyLipSync { namespace Controls {
         auto toolbar=gcnew OdysseyFlowLayoutPanel();toolbar->Name="Facial tools";toolbar->AccessibleName="Facial animation tools";toolbar->Dock=DockStyle::Top;toolbar->Height=34;toolbar->WrapContents=false;toolbar->Padding=System::Windows::Forms::Padding(4,2,4,2);
         auto snapLabel=gcnew Label();snapLabel->Text="Snap (%)";snapLabel->AutoSize=true;snapLabel->Margin=System::Windows::Forms::Padding(0,6,6,0);toolbar->Controls->Add(snapLabel);
         snap_=gcnew OdysseyComboBox();snap_->AccessibleName="Track percentage snap";snap_->DropDownStyle=ComboBoxStyle::DropDownList;snap_->Width=70;snap_->Items->AddRange(gcnew array<Object^>{"Off","1","2","5","10","20","25"});int snapIndex=snap_->Items->IndexOf(library_->SnapPercent.ToString());snap_->SelectedIndex=Math::Max(0,snapIndex);library_->SnapPercent=snapIndex>0?library_->SnapPercent:0;snap_->SelectedIndexChanged+=gcnew EventHandler(this,&FacialSetupControl::SnapChanged);toolbar->Controls->Add(snap_);Controls->Add(toolbar);
-        auto articulationGroup=Section("Facial Articulation",424,false);auto articulation=gcnew OdysseyPanel();articulation->Dock=DockStyle::Top;articulation->Height=80;articulationGroup->Controls->Add(articulation);auto pair=gcnew OdysseyLipSync::UI::OdysseyFlowLayoutPanel();pair->Dock=DockStyle::Top;pair->AutoSize=true;pair->AutoSizeMode=System::Windows::Forms::AutoSizeMode::GrowAndShrink;pair->Height=32;pair->WrapContents=false;
+        auto articulationGroup=Section("Facial Articulation",424,false);auto articulation=gcnew OdysseyPanel();articulation->Dock=DockStyle::Top;articulation->Height=32;articulationGroup->Controls->Add(articulation);auto pair=gcnew OdysseyLipSync::UI::OdysseyFlowLayoutPanel();pair->Dock=DockStyle::Top;pair->AutoSize=true;pair->AutoSizeMode=System::Windows::Forms::AutoSizeMode::GrowAndShrink;pair->Height=32;pair->WrapContents=false;
         auto fpsPair=gcnew OdysseyLipSync::UI::OdysseyFlowLayoutPanel();fpsPair->Size=Drawing::Size(145,26);fpsPair->WrapContents=false;fpsPair->AutoSize=true;fpsPair->AutoSizeMode=System::Windows::Forms::AutoSizeMode::GrowAndShrink;fpsPair->Margin=System::Windows::Forms::Padding(0);pair->Controls->Add(fpsPair);auto leadPair=gcnew OdysseyLipSync::UI::OdysseyFlowLayoutPanel();leadPair->Size=Drawing::Size(195,26);leadPair->WrapContents=false;leadPair->AutoSize=true;leadPair->AutoSizeMode=System::Windows::Forms::AutoSizeMode::GrowAndShrink;leadPair->Margin=System::Windows::Forms::Padding(0);pair->Controls->Add(leadPair);auto f=gcnew Label();f->Text="FPS (target):";f->AutoSize=true;f->Margin=System::Windows::Forms::Padding(0,5,2,0);fpsPair->Controls->Add(f);fps_=gcnew OdysseyLipSync::UI::OdysseyNumericUpDown();fps_->Minimum=30;fps_->Maximum=60;fps_->Increment=30;fps_->Width=52;fps_->Value=60;fpsPair->Controls->Add(fps_);auto l=gcnew Label();l->Text="Speech Lead (ms):";l->AutoSize=true;l->Margin=System::Windows::Forms::Padding(4,5,2,0);leadPair->Controls->Add(l);lead_=gcnew OdysseyLipSync::UI::OdysseyNumericUpDown();lead_->Minimum=0;lead_->Maximum=200;lead_->Width=58;lead_->Value=80;leadPair->Controls->Add(lead_);articulation->Controls->Add(pair);
-        auto modeLabel=gcnew Label();modeLabel->Text="Interpolation Mode:";modeLabel->Dock=DockStyle::Bottom;modeLabel->Height=22;articulation->Controls->Add(modeLabel);mode_=gcnew OdysseyLipSync::UI::OdysseyComboBox();mode_->DropDownStyle=ComboBoxStyle::DropDownList;mode_->Items->AddRange(Enum::GetNames(FacialInterpolation::typeid));mode_->SelectedIndex=1;mode_->Dock=DockStyle::Bottom;mode_->Height=24;articulation->Controls->Add(mode_);
-        fps_->ValueChanged+=gcnew EventHandler(this,&FacialSetupControl::Changed);lead_->ValueChanged+=gcnew EventHandler(this,&FacialSetupControl::Changed);mode_->SelectedIndexChanged+=gcnew EventHandler(this,&FacialSetupControl::Changed);
-        auto settings=gcnew OdysseyPanel();settings->Dock=DockStyle::Fill;articulationGroup->Controls->Add(settings);settings->BringToFront();reduction_=Number(settings,"Fitting tolerance",.0025,0,.02,4,6);custom_=gcnew OdysseyLipSync::UI::OdysseyCheckBox();custom_->Text="Custom Bezier handles";custom_->SetBounds(6,35,220,24);custom_->CheckedChanged+=gcnew EventHandler(this,&FacialSetupControl::Changed);settings->Controls->Add(custom_);inWeight_=Number(settings,"Incoming weight",1.0/3,.001,1,3,66);outWeight_=Number(settings,"Outgoing weight",1.0/3,.001,1,3,96);inSlope_=Number(settings,"Incoming slope",0,0,3,2,126);outSlope_=Number(settings,"Outgoing slope",0,0,3,2,156);
-        interpolationPreview_=gcnew InterpolationPreview();interpolationPreview_->SetBounds(6,192,settings->ClientSize.Width-12,144);interpolationPreview_->Anchor=AnchorStyles::Top|AnchorStyles::Left|AnchorStyles::Right;settings->Controls->Add(interpolationPreview_);
-        auto vowelBody=Section("Vowel curve",312,false);vowels_=gcnew SpeechCurveEditor();vowelBody->Controls->Add(vowels_);vowels_->Changed+=gcnew EventHandler(this,&FacialSetupControl::Changed);
-        auto consonantBody=Section("Consonant curve",312,false);consonants_=gcnew SpeechCurveEditor();consonantBody->Controls->Add(consonants_);consonants_->Changed+=gcnew EventHandler(this,&FacialSetupControl::Changed);
+        fps_->ValueChanged+=gcnew EventHandler(this,&FacialSetupControl::Changed);
+        lead_->ValueChanged+=gcnew EventHandler(this,&FacialSetupControl::Changed);
+        auto settings=gcnew OdysseyPanel();settings->Dock=DockStyle::Fill;articulationGroup->Controls->Add(settings);settings->BringToFront();
+        transition_=gcnew SpeechCurveEditor(true);settings->Controls->Add(transition_);
+        transition_->Changed+=gcnew EventHandler(this,&FacialSetupControl::Changed);
+        auto tolerance=gcnew OdysseyPanel();tolerance->Dock=DockStyle::Bottom;tolerance->Height=32;settings->Controls->Add(tolerance);
+        reduction_=Number(tolerance,"Fitting tolerance",.0025,0,.02,4,3);
+        auto vowelBody=Section("Vowel curve",382,false);
+        vowels_=gcnew SpeechCurveEditor();vowelBody->Controls->Add(vowels_);
+        vowels_->Changed+=gcnew EventHandler(this,&FacialSetupControl::Changed);
+        smoothVowelEntry_=gcnew OdysseyCheckBox();smoothVowelEntry_->Text="Smooth vowel starts (engine)";
+        smoothVowelEntry_->Dock=DockStyle::Bottom;smoothVowelEntry_->Height=28;
+        smoothVowelEntry_->AccessibleName="Use engine smoothing at vowel starts";
+        tips_->SetToolTip(smoothVowelEntry_,"Override the opening of vowel-led phrases with SmoothStep. Leave off to use the selected curve.");
+        smoothVowelEntry_->CheckedChanged+=gcnew EventHandler(this,&FacialSetupControl::Changed);
+        vowelBody->Controls->Add(smoothVowelEntry_);
+        auto consonantBody=Section("Consonant curve",354,false);consonants_=gcnew SpeechCurveEditor();consonantBody->Controls->Add(consonants_);consonants_->Changed+=gcnew EventHandler(this,&FacialSetupControl::Changed);
         auto phones=Section("Phoneme configuration",62,false);language_=gcnew OdysseyLipSync::UI::OdysseyComboBox();language_->DropDownStyle=ComboBoxStyle::DropDownList;language_->Items->Add("English (en) — SDK profile");language_->SelectedIndex=0;language_->Dock=DockStyle::Top;phones->Controls->Add(language_);tips_->SetToolTip(language_,"The installed articulation and alignment provider supports English.");speechGroups_=gcnew array<Control^>{vowelBody->Parent,consonantBody->Parent,phones->Parent};
         auto directionBody=Section("Direction Control",226,true);
         directionOverride_=gcnew OdysseyLipSync::UI::OdysseyCheckBox();directionOverride_->Text="Override screenplay timing";directionOverride_->SetBounds(6,5,260,24);directionBody->Controls->Add(directionOverride_);
@@ -246,28 +240,36 @@ namespace OdysseyLipSync { namespace Controls {
             for each(auto c in controls){
                 auto d=c->Positive;bool paired=d->Id->EndsWith("L")||d->Id->EndsWith("R");auto row=gcnew FacialLayerRow();row->Definition=d;row->Control=c;
                 auto area=gcnew OdysseyLipSync::UI::OdysseyTableLayoutPanel();area->SetBounds(4,y,body->ClientSize.Width-8,46);area->Anchor=AnchorStyles::Top|AnchorStyles::Left|AnchorStyles::Right;
-                area->ColumnCount=8;area->RowCount=2;
+                // Label and actions above, On and a continuous slider below.
+                area->ColumnCount=7;area->RowCount=2;
+                area->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Absolute,24.f));
                 area->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Percent,100));
-                for each(int width in gcnew array<int>{44,26,26,26,26,paired?26:0,50})area->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Absolute,(float)width));
-                for(int i=0;i<area->RowCount;++i)area->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,i==0?18.0f:28.0f));
-                auto name=gcnew Label();name->Text=c->Name;name->Tag="small-label";name->AutoEllipsis=true;name->Dock=DockStyle::Fill;name->TextAlign=ContentAlignment::MiddleLeft;name->Margin=System::Windows::Forms::Padding(0,0,4,0);area->Controls->Add(name,0,0);area->SetColumnSpan(name,8);tips_->SetToolTip(name,c->Name);
-                row->Slider=gcnew OdysseyStrengthSlider();row->Slider->SnapPercent=library_->SnapPercent;name->Text=row->Slider->SetDirectionalControl(c);row->Slider->Dock=DockStyle::Fill;row->Slider->Margin=System::Windows::Forms::Padding(0);row->Slider->Tag=row;row->Slider->Centered=c->Negative!=nullptr;row->Slider->AccessibleName=c->Name;row->Slider->Value=c->Negative==nullptr?0:50;row->Slider->Committed+=gcnew EventHandler(this,&FacialSetupControl::CommitLayer);row->Slider->ValueChanged+=gcnew EventHandler(this,&FacialSetupControl::PreviewLayer);area->Controls->Add(row->Slider,0,1);
-                row->Value=gcnew Label();row->Value->Dock=DockStyle::Fill;row->Value->TextAlign=ContentAlignment::MiddleCenter;row->Value->Margin=System::Windows::Forms::Padding(0);area->Controls->Add(row->Value,1,1);
-                row->Enabled=gcnew OdysseyLipSync::UI::OdysseyCheckBox();row->Enabled->Text="On";row->Enabled->AccessibleName=c->Name+" on";row->Enabled->Dock=DockStyle::Fill;row->Enabled->Margin=System::Windows::Forms::Padding(6,0,0,0);row->Enabled->CheckAlign=ContentAlignment::MiddleLeft;row->Enabled->TextAlign=ContentAlignment::MiddleLeft;row->Enabled->Tag=row;row->Enabled->CheckedChanged+=gcnew EventHandler(this,&FacialSetupControl::LayerEnabled);area->Controls->Add(row->Enabled,7,1);
-                row->Key=gcnew OdysseyButton();safe_cast<OdysseyButton^>(row->Key)->CompactSquare=true;row->Key->Image=OdysseyIconRegistry::Get("keyframe",16);row->Key->Size=Drawing::Size(24,24);row->Key->Anchor=AnchorStyles::Left;row->Key->AccessibleName=c->Name+" insert key";row->Key->Margin=System::Windows::Forms::Padding(1);row->Key->Tag=row;row->Key->Click+=gcnew EventHandler(this,&FacialSetupControl::KeyLayer);area->Controls->Add(row->Key,2,1);tips_->SetToolTip(row->Key,"Key "+c->Name+" at playhead");
-                row->Remove=gcnew OdysseyButton();safe_cast<OdysseyButton^>(row->Remove)->CompactSquare=true;row->Remove->Image=OdysseyIconRegistry::Get("remove-key",16);row->Remove->Size=Drawing::Size(24,24);row->Remove->Anchor=AnchorStyles::Left;row->Remove->AccessibleName=c->Name+" remove key";row->Remove->Margin=System::Windows::Forms::Padding(1);row->Remove->Tag=row;row->Remove->Click+=gcnew EventHandler(this,&FacialSetupControl::RemoveLayer);area->Controls->Add(row->Remove,3,1);tips_->SetToolTip(row->Remove,"Remove both direction keys at playhead");
-                auto influence=gcnew OdysseyButton();influence->CompactSquare=true;influence->Image=OdysseyIconRegistry::Get("influence",16);influence->Size=Drawing::Size(24,24);influence->Anchor=AnchorStyles::Left;influence->Margin=System::Windows::Forms::Padding(1);influence->AccessibleName=c->Name+" influence";tips_->SetToolTip(influence,"Edit influence from "+c->Name);influence->Tag=row;influence->Click+=gcnew EventHandler(this,&FacialSetupControl::ShowInfluence);area->Controls->Add(influence,4,1);
-                row->Reset=gcnew OdysseyButton();safe_cast<OdysseyButton^>(row->Reset)->CompactSquare=true;row->Reset->Image=OdysseyIconRegistry::Get("reset",16);row->Reset->Size=Drawing::Size(24,24);row->Reset->Anchor=AnchorStyles::Left;row->Reset->Margin=System::Windows::Forms::Padding(1);row->Reset->AccessibleName=c->Name+" reset to default";row->Reset->Tag=row;row->Reset->Click+=gcnew EventHandler(this,&FacialSetupControl::ResetLayer);area->Controls->Add(row->Reset,5,1);tips_->SetToolTip(row->Reset,"Reset to "+(c->Negative==nullptr?"0%":"50%"));
+                for(int i=0;i<5;++i)area->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Absolute,i==4&&!paired?0.f:26.f));
+                area->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,26.f));
+                area->RowStyles->Add(gcnew RowStyle(SizeType::Percent,100.f));
+                auto name=gcnew Label();row->Caption=name;name->Text=c->Name;name->Tag="small-label";name->AutoEllipsis=true;name->Dock=DockStyle::Fill;name->TextAlign=ContentAlignment::MiddleLeft;name->Margin=System::Windows::Forms::Padding(0,0,4,0);area->Controls->Add(name,0,0);area->SetColumnSpan(name,2);tips_->SetToolTip(name,c->Name);
+                row->Slider=gcnew OdysseyStrengthSlider();row->Slider->SnapPercent=library_->SnapPercent;name->Text=row->Slider->SetDirectionalControl(c);row->Slider->Dock=DockStyle::Fill;row->Slider->Margin=System::Windows::Forms::Padding(0);row->Slider->Tag=row;row->Slider->Centered=c->Negative!=nullptr;row->Slider->AccessibleName=c->Name;row->Slider->Value=c->Negative==nullptr?0:50;row->Slider->Committed+=gcnew EventHandler(this,&FacialSetupControl::CommitLayer);row->Slider->ValueChanged+=gcnew EventHandler(this,&FacialSetupControl::PreviewLayer);area->Controls->Add(row->Slider,1,1);area->SetColumnSpan(row->Slider,paired?4:3);
+                row->Value=gcnew Label();row->Value->Dock=DockStyle::Fill;row->Value->TextAlign=ContentAlignment::MiddleCenter;row->Value->Margin=System::Windows::Forms::Padding(0);area->Controls->Add(row->Value,paired?5:4,1);area->SetColumnSpan(row->Value,2);
+                row->Enabled=gcnew OdysseyLipSync::UI::OdysseyCheckBox();row->Enabled->Text="";row->Enabled->AccessibleName="Enable "+c->Name;tips_->SetToolTip(row->Enabled,row->Enabled->AccessibleName);row->Enabled->Dock=DockStyle::Fill;row->Enabled->Margin=System::Windows::Forms::Padding(0);row->Enabled->CheckAlign=ContentAlignment::MiddleCenter;row->Enabled->TextAlign=ContentAlignment::MiddleLeft;row->Enabled->Tag=row;row->Enabled->CheckedChanged+=gcnew EventHandler(this,&FacialSetupControl::LayerEnabled);area->Controls->Add(row->Enabled,0,1);
+                row->Key=gcnew OdysseyButton();safe_cast<OdysseyButton^>(row->Key)->CompactSquare=true;row->Key->Image=OdysseyIconRegistry::Get("keyframe",16);row->Key->Size=Drawing::Size(24,24);row->Key->Anchor=AnchorStyles::Left;row->Key->AccessibleName=c->Name+" insert key";row->Key->Margin=System::Windows::Forms::Padding(1);row->Key->Tag=row;row->Key->Click+=gcnew EventHandler(this,&FacialSetupControl::KeyLayer);area->Controls->Add(row->Key,2,0);tips_->SetToolTip(row->Key,"Key "+c->Name+" at playhead");
+                row->Remove=gcnew OdysseyButton();safe_cast<OdysseyButton^>(row->Remove)->CompactSquare=true;row->Remove->Image=OdysseyIconRegistry::Get("remove-key",16);row->Remove->Size=Drawing::Size(24,24);row->Remove->Anchor=AnchorStyles::Left;row->Remove->AccessibleName=c->Name+" remove key";row->Remove->Margin=System::Windows::Forms::Padding(1);row->Remove->Tag=row;row->Remove->Click+=gcnew EventHandler(this,&FacialSetupControl::RemoveLayer);area->Controls->Add(row->Remove,3,0);tips_->SetToolTip(row->Remove,"Remove both direction keys at playhead");
+                auto influence=gcnew OdysseyButton();influence->CompactSquare=true;influence->Image=OdysseyIconRegistry::Get("influence",16);influence->Size=Drawing::Size(24,24);influence->Anchor=AnchorStyles::Left;influence->Margin=System::Windows::Forms::Padding(1);influence->AccessibleName=c->Name+" influence";tips_->SetToolTip(influence,"Edit influence from "+c->Name);influence->Tag=row;influence->Click+=gcnew EventHandler(this,&FacialSetupControl::ShowInfluence);area->Controls->Add(influence,4,0);
+                row->Reset=gcnew OdysseyButton();safe_cast<OdysseyButton^>(row->Reset)->CompactSquare=true;row->Reset->Image=OdysseyIconRegistry::Get("reset",16);row->Reset->Size=Drawing::Size(24,24);row->Reset->Anchor=AnchorStyles::Left;row->Reset->Margin=System::Windows::Forms::Padding(1);row->Reset->AccessibleName=c->Name+" reset to default";row->Reset->Tag=row;row->Reset->Click+=gcnew EventHandler(this,&FacialSetupControl::ResetLayer);area->Controls->Add(row->Reset,5,0);tips_->SetToolTip(row->Reset,"Reset to "+(c->Negative==nullptr?"0%":"50%"));
                 body->Controls->Add(area);rows_->Add(row);y+=48;
             }
         }
         for each(auto row in rows_)if(row->Definition->Name->EndsWith(" left"))for each(auto other in rows_)if(other->Definition->Group==row->Definition->Group&&other->Definition->Id==row->Definition->Id->Substring(0,row->Definition->Id->Length-1)+"R"){
             row->Pair=other;other->Pair=row;
             for each(auto current in gcnew array<FacialLayerRow^>{row,other}){
-                auto area=safe_cast<TableLayoutPanel^>(current->Slider->Parent);auto link=gcnew FacialSymmetryButton();link->Anchor=AnchorStyles::Left;link->Margin=System::Windows::Forms::Padding(1);link->Tag=current;link->AccessibleName=current->Control->Name+" symmetry";link->AccessibleDescription="Link the left and right tracks";area->Controls->Add(link,6,1);current->Link=link;link->CheckedChanged+=gcnew EventHandler(this,&FacialSetupControl::LinkChanged);tips_->SetToolTip(link,"Symmetry: link both sides for strength, enable, reset and keyframes.");
+                auto area=safe_cast<TableLayoutPanel^>(current->Slider->Parent);auto link=gcnew FacialSymmetryButton();link->Anchor=AnchorStyles::Left;link->Margin=System::Windows::Forms::Padding(1);link->Tag=current;link->AccessibleName=current->Control->Name+" symmetry";link->AccessibleDescription="Link the left and right tracks";area->Controls->Add(link,6,0);current->Link=link;link->CheckedChanged+=gcnew EventHandler(this,&FacialSetupControl::LinkChanged);tips_->SetToolTip(link,"Symmetry: link both sides for strength, enable, reset and keyframes.");
             }break;
         }
-        refreshing_=false;UpdateCurve();session_->CurvesChanged+=gcnew EventHandler(this,&FacialSetupControl::RefreshDirectionTiming);session_->Changed+=gcnew EventHandler(this,&FacialSetupControl::RefreshSession);session_->PositionChanged+=gcnew EventHandler(this,&FacialSetupControl::RefreshPosition);RefreshSession(nullptr,EventArgs::Empty);OdysseyThemeManager::Apply(this);
+        refreshing_=false;session_->CurvesChanged+=gcnew EventHandler(this,&FacialSetupControl::RefreshDirectionTiming);session_->Changed+=gcnew EventHandler(this,&FacialSetupControl::RefreshSession);session_->PositionChanged+=gcnew EventHandler(this,&FacialSetupControl::RefreshPosition);RefreshSession(nullptr,EventArgs::Empty);OdysseyThemeManager::Apply(this);
+        for each(auto row in rows_){
+            row->Caption->FontChanged+=gcnew EventHandler(this,&FacialSetupControl::LayoutSections);
+            row->Caption->TextChanged+=gcnew EventHandler(this,&FacialSetupControl::LayoutSections);
+        }
+        trackWidth_=0;LayoutSections(nullptr,EventArgs::Empty);
     }
     FacialSetupControl::~FacialSetupControl(){disposed_=true;if(influenceWindow_!=nullptr)influenceWindow_->Close();sectionTimer_->Stop();delete sectionTimer_;sectionTransitions_->Clear();sectionClock_->Stop();if(!keyWorker_->IsBusy)delete keyWorker_;session_->CurvesChanged-=gcnew EventHandler(this,&FacialSetupControl::RefreshDirectionTiming);session_->Changed-=gcnew EventHandler(this,&FacialSetupControl::RefreshSession);session_->PositionChanged-=gcnew EventHandler(this,&FacialSetupControl::RefreshPosition);session_->LayerPreview=nullptr;delete tips_;}
     Control^ FacialSetupControl::DetachSpeechControls()
@@ -297,7 +299,59 @@ namespace OdysseyLipSync { namespace Controls {
         for each(Control^ group in sections_->Controls)height+=group->Height+group->Margin.Vertical;
         return height;
     }
-    void FacialSetupControl::LayoutSections(Object^,EventArgs^)
+    void FacialSetupControl::LayoutTracks()
+    {
+        if(rows_==nullptr||!rows_->Count||disposed_)return;
+        int width=rows_[0]->Caption->Parent->Width;
+        if(width<=0||width==trackWidth_)return;
+        trackWidth_=width;
+        int gap=OdysseyThemeManager::Scale(this,2);
+        auto heights=gcnew Dictionary<Control^,int>();
+        for each(auto row in rows_){
+            auto label=row->Caption;
+            auto area=safe_cast<TableLayoutPanel^>(label->Parent);
+            auto body=area->Parent;
+            int y;
+            if(!heights->TryGetValue(body,y))y=OdysseyThemeManager::Scale(this,36);
+            int available=area->ClientSize.Width-label->Margin.Horizontal;
+            for(int i=2;i<area->ColumnCount;++i)available-=(int)area->ColumnStyles[i]->Width;
+            bool stack=TextRenderer::MeasureText(label->Text,label->Font).Width>available;
+            int extra=0;
+            if(stack){
+                int full=Math::Max(1,area->ClientSize.Width-label->Margin.Horizontal);
+                extra=TextRenderer::MeasureText(label->Text,label->Font,Drawing::Size(full,Int32::MaxValue),
+                    TextFormatFlags::WordBreak|TextFormatFlags::NoPrefix).Height+gap;
+            }
+            area->SuspendLayout();
+            try{
+                if(stack!=(area->RowCount==3)){
+                    // Shift the action and slider rows together, keeping the
+                    // same controls, handlers, tab order and slider width.
+                    if(stack){
+                        area->RowCount=3;
+                        area->RowStyles->Insert(0,gcnew RowStyle(SizeType::Absolute,(float)extra));
+                    }
+                    for each(Control^ child in area->Controls)if(child!=label)
+                        area->SetRow(child,area->GetRow(child)+(stack?1:-1));
+                    area->SetColumnSpan(label,stack?area->ColumnCount:2);
+                    if(!stack){area->RowStyles->RemoveAt(0);area->RowCount=2;}
+                }
+                if(stack)area->RowStyles[0]->Height=(float)extra;
+                area->Top=y;area->Height=OdysseyThemeManager::Scale(this,46)+extra;
+            }finally{area->ResumeLayout(true);}
+            heights[body]=y+area->Height+gap;
+        }
+        for each(auto state in sectionStates_->Values){
+            int height;
+            if(!heights->TryGetValue(state->Body,height)||state->Body->Height==height)continue;
+            state->Body->Height=height;
+            if(!state->Expanded)continue;
+            state->TargetHeight=state->Header->Height+height;
+            if(!sectionTransitions_->Contains(state))state->Header->Parent->Height=state->TargetHeight;
+        }
+        FacialLayoutChanged(this,EventArgs::Empty);
+    }
+    void FacialSetupControl::LayoutSections(Object^ sender,EventArgs^)
     {
         if(layingOutSections_)return;
         layingOutSections_=true;
@@ -311,13 +365,26 @@ namespace OdysseyLipSync { namespace Controls {
                     int width=Math::Max(1,viewportWidth-list->Padding.Horizontal-group->Margin.Horizontal);
                     if(group->Width!=width)group->Width=width;
                 }
+            if(dynamic_cast<Label^>(sender)!=nullptr)trackWidth_=0;
+            LayoutTracks();
         }
         finally{layingOutSections_=false;}
     }
     void FacialSetupControl::OnResize(EventArgs^ e){UserControl::OnResize(e);LayoutSections(nullptr,EventArgs::Empty);}
-    void FacialSetupControl::BindGeneration(int fps,double seconds,FacialInterpolation mode,CurveGenerationSettings^ settings){refreshing_=true;fps_->Value=Decimal(Math::Max(30,Math::Min(60,fps)));lead_->Value=Decimal(Math::Max(0.0,Math::Min(200.0,seconds*1000)));mode_->SelectedIndex=static_cast<int>(mode);if(settings==nullptr)settings=gcnew CurveGenerationSettings();reduction_->Value=Decimal(settings->ReductionTolerance);custom_->Checked=settings->CustomBezier;inWeight_->Value=Decimal(settings->InWeight);outWeight_->Value=Decimal(settings->OutWeight);inSlope_->Value=Decimal(settings->InSlope);outSlope_->Value=Decimal(settings->OutSlope);vowels_->Bind(settings->Vowels);consonants_->Bind(settings->Consonants);refreshing_=false;UpdateCurve();}
-    CurveGenerationSettings^ FacialSetupControl::GenerationSettings::get(){auto s=gcnew CurveGenerationSettings();s->ReductionTolerance=Decimal::ToDouble(reduction_->Value);s->CustomBezier=custom_->Checked;s->InWeight=Decimal::ToDouble(inWeight_->Value);s->OutWeight=Decimal::ToDouble(outWeight_->Value);s->InSlope=Decimal::ToDouble(inSlope_->Value);s->OutSlope=Decimal::ToDouble(outSlope_->Value);s->Vowels=vowels_->Settings;s->Consonants=consonants_->Settings;return s;}
-    void FacialSetupControl::Changed(Object^,EventArgs^){if(refreshing_)return;UpdateCurve();GenerationChanged(this,EventArgs::Empty);}
+    void FacialSetupControl::BindGeneration(int fps,double seconds,FacialInterpolation mode,CurveGenerationSettings^ settings){
+        refreshing_=true;
+        try{
+            fps_->Value=Decimal(Math::Max(30,Math::Min(60,fps)));lead_->Value=Decimal(Math::Max(0.0,Math::Min(200.0,seconds*1000)));
+            if(settings==nullptr)settings=gcnew CurveGenerationSettings();
+            reduction_->Value=Decimal(settings->ReductionTolerance);transition_->Bind(settings->Transition(mode));
+            smoothVowelEntry_->Checked=settings->SmoothVowelEntry;vowels_->Bind(settings->Vowels);consonants_->Bind(settings->Consonants);
+        }finally{refreshing_=false;}
+    }
+    CurveGenerationSettings^ FacialSetupControl::GenerationSettings::get(){
+        auto s=gcnew CurveGenerationSettings();s->ReductionTolerance=Decimal::ToDouble(reduction_->Value);
+        s->SetTransition(transition_->Settings);s->SmoothVowelEntry=smoothVowelEntry_->Checked;s->Vowels=vowels_->Settings;s->Consonants=consonants_->Settings;return s;
+    }
+    void FacialSetupControl::Changed(Object^,EventArgs^){if(!refreshing_)GenerationChanged(this,EventArgs::Empty);}
     void FacialSetupControl::DirectionTimingChanged(Object^,EventArgs^){if(refreshing_)return;try{auto settings=gcnew DirectionTimingSettings();settings->Enabled=directionOverride_->Checked;settings->Transition=Decimal::ToDouble(directionTimes_[0]->Value);settings->Hold=Decimal::ToDouble(directionTimes_[1]->Value);settings->Release=Decimal::ToDouble(directionTimes_[2]->Value);EnsureAuthoring();session_->SetDirectionTiming(settings);StatusChanged("Direction timing saved in the animation. Choose Apply direction timing to rebuild detected directions.");}catch(Exception^ error){StatusChanged(error->Message);RefreshSession(nullptr,EventArgs::Empty);}}
     void FacialSetupControl::ApplyDirectionTiming(Object^,EventArgs^){Command("workflow:directions");}
     void FacialSetupControl::EnsureAuthoring(){if(session_->Animation!=nullptr)return;bool wasEditing=editing_;editing_=true;try{session_->EnsureManualAnimation();}finally{editing_=wasEditing;}PublishPreview();}

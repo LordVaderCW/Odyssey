@@ -195,7 +195,12 @@ internal static class PlaybackTests
                     }
                 }
             }
-            var strip=(WF.Control)Field(Field(w,"keyframeBar_"),"strip_");
+            var strip=(KeyframeStrip)Field(Field(w,"keyframeBar_"),"strip_");
+            var waveform=(TimelineControl)Field(w,"waveform_");
+            using(var bar=new System.Drawing.Bitmap(strip.Width,strip.Height)){
+                strip.DrawToBitmap(bar,strip.ClientRectangle);
+                bar.Save(Path.Combine(evidence,"playback-keyframe-bar.png"));
+            }
             var clock=new Stopwatch();long submitted=0,poses=0;
             object mesh=Field(face,"mesh_");
             var poseCounter=mesh.GetType().GetProperty("PresentedPoses");
@@ -230,6 +235,9 @@ internal static class PlaybackTests
                 if(phase==0){
                     Check(s.Audio!=null&&s.Animation!=null,"Reopened copy missing audio/animation");
                     Console.WriteLine("Visible {0}, face {1}, LOD {2}, {3}",f.Size,face.Size,face.DetailLevel,face.RendererStatus);
+                    f.Text="Automated playback test in progress - OdysseyLipSync";
+                    // Exercise the cached strip across multiple zoomed pages of real playback.
+                    strip.GetType().GetMethod("ZoomAt",Flags).Invoke(strip,new object[]{0,8*120});
                     s.PreviewFramesPerSecond=60;s.Play();step.Interval=2000;
                 }else if(phase==1){
                     Check(face.Visible&&face.HardwareRendering&&s.Position>0,"Hardware preview and audio required");
@@ -250,8 +258,22 @@ internal static class PlaybackTests
                     observer=null;
                     Console.WriteLine("Full keyframe strip invalidations during playback: "+fullInvalidations);
                     Check(cache!=null&&Object.ReferenceEquals(cache,Field(strip,"backdrop_")),"Keyframe background replaced during playback");
+                    double start=strip.ViewStart,span=strip.ViewSpan;
+                    Check(Math.Abs(waveform.ViewOffset-start)<1e-8&&Math.Abs(s.Duration/waveform.ViewZoom-span)<1e-8,"Playback rulers diverged");
+                    Console.WriteLine("Zoomed strip followed {0:F3}s into page {1:F3}-{2:F3}s",s.Position,start,start+span);
+                    Check(start>0&&s.Position>=start&&s.Position<=start+span,"Zoomed strip lost the playback pick");
+                    s.Pause();
+                    using(var bar=new System.Drawing.Bitmap(strip.Width,strip.Height)){
+                        strip.DrawToBitmap(bar,strip.ClientRectangle);
+                        bar.Save(Path.Combine(evidence,"playback-keyframe-follow.png"));
+                    }
+                    using(var both=new System.Drawing.Bitmap(strip.Width,waveform.Height+strip.Height)){
+                        waveform.DrawToBitmap(both,waveform.ClientRectangle);
+                        strip.DrawToBitmap(both,new System.Drawing.Rectangle(0,waveform.Height,strip.Width,strip.Height));
+                        both.Save(Path.Combine(evidence,"linked-timelines.png"));
+                    }
                     Check(fps>=59&&poseRate>=59&&poseRate<=61&&displayed/seconds>=59&&gap<20&&repeats==0&&jump<20&&error<50,"Playback missed the 60 Hz pacing target");
-                    s.Pause();s.Seek(1);s.PreviewFramesPerSecond=30;s.Play();step.Interval=1000;
+                    s.Seek(1);s.PreviewFramesPerSecond=30;s.Play();step.Interval=1000;
                 }else if(phase==3){
                     poses=(long)poseCounter.GetValue(mesh,null);clock.Restart();step.Interval=3000;
                 }else{

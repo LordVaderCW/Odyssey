@@ -2584,3 +2584,41 @@ Validation/deployment:
 - Backed up Atton - Speech Only in Build/Backups/LipSync190. Regenerated with Directions off and 45,699 keys. The only phoneme change was splitting a silence to include GASP at 20.63-20.93 seconds before Exile. Verified unchanged spoken timings, transcript, audio, raw alignment and six disabled cues.
 - Checked the shaded, wireframe and side sections in the six audio comparisons linked from Build/Diagnostics/Atton190/gasp.html. Verified all 74 CSV curves and the intake after reset, undo, redo, save and export on a copy. All 5,416 speech and editor assertions passed.
 - GTX 1060 playback at LOD 3 for 36.364 s averaged 59.98 distinct poses/s and 59.21 observed displayed frames/s with zero repeated or reversed positions. Paint gaps were 18.46 ms at p95 and 40.66 ms maximum.
+
+## 2027-01-02 - LipSync 1.9.1 - Keyframe bar
+
+- Incremented the final component from 1.9.0 to 1.9.1 for the full-width shaded ruler, draggable gold pick, separate lower-left readout and independent mouse navigation.
+- Ctrl+wheel zooms at the pointer. Middle drag pans and double middle-click fits the active range. Left click selects, Ctrl-click toggles, left drag selects a range or moves markers, and Shift-drag clones. Right-click targets the marker and can isolate a single channel for editing.
+- Red, green and blue bands show X, Y and Z. Directional facial controls use horizontal, vertical and depth axes. Other scalar keys stay slate. SDK 1.4.2 tracks Auto Key origin so newly recorded keys stay yellow after reopening. Legacy recordings have no such flag.
+- The antialiased dark ruler and pointing-hand pick leave the full-width key lane and lower-left counter in place. During zoomed playback the strip advances with one-eighth overlap. The main window opens centered in the primary working area independently of the pointer.
+- Verified LipSync and SDK assembly, product and file versions 1.9.1.0 and 1.4.2.0, plus About and status. Passed 5,446 speech and editor assertions and 3,663 facial authoring assertions. With the pointer on display 1 the main window opened on primary display 4.
+- On a diagnostic Atton copy with Directions off, the pick followed 37.743 s into the 34.495-38.073 s page. The final 36.365 s run recorded 60.00 poses and presents/s, 11 full strip invalidations, no repeated or reversed positions and an 18.12 ms p95 paint interval. The playback suite failed the 59 distinct displayed frames/s minimum at 58.13/s observed by DXGI. See Build/Diagnostics/Keyframe191/PlaybackManual7/sdk-tests.log.
+
+## 2027-01-02 - LipSync 1.9.2 - Compact timeline rulers
+
+- Incremented the final component from 1.9.1 to 1.9.2 for the shared compact ruler on the workspace waveform and keyframe bar. The SDK and Unreal plugin are unchanged in this update.
+- Both timelines use the same graphite band, antialiased labels and ticks. The waveform retains seconds and shows a one-pixel moving line with no pick. Its existing compact row, mouse mapping and waveform height are preserved. The keyframe bar retains its draggable gold pick, lower-left count, key editing and automatic panning.
+- Verified assembly, file and product versions 1.9.2.0 and the About and status displays at 1.9.2. Passed 5,455 editor and speech assertions and 450 fixed character panel assertions. Checked the ruler height, ticker width, cached redraw, zoomed scrubbing and pick interaction. Captures are in Build/Diagnostics/Waveform192/Editors.
+
+## 2027-01-02 - LipSync 1.9.3 - Linked timelines and compact workspace
+
+- Incremented the final component from 1.9.2 to 1.9.3 for synchronized timeline navigation and the compact workspace. No SDK or Unreal plugin version change.
+- The waveform in seconds and keyframe ruler in frames share their time window, horizontal padding, tick positions, pointer zoom, middle-button pan, fit and automatic playback follow. A light separator marks the bottom of the waveform.
+- Project Explorer defaults to 255 logical pixels with smaller text, icons and 24-pixel rows. Panel headers use compact antialiased titles and a navy-to-teal background with a green accent.
+- The 384-pixel facial inspector keeps actions next to short captions and moves long captions above them. Each slider has an unlabeled checkbox on the left with a control-specific tooltip and accessible name, and the percentage on the right.
+- Verified assembly, file and product versions 1.9.3.0 plus About and status at 1.9.3. Passed 5,515 editor and speech assertions, 3,727 facial authoring assertions and 451 fixed character panel assertions. Checked the compact and long-caption renderings.
+- Atton with Directions off on a diagnostic copy passed playback at LOD 3 on the GTX 1060. The 36.358 s sample measured 59.99 poses/s, 59.30 distinct displayed frames/s observed by DXGI, no repeated or reversed positions and 18.38 ms p95 paint gap. Both timelines followed 37.711 s into the same 34.479-38.057 s page. The 30 Hz test measured 30.04 poses/s. Evidence is in Build/Diagnostics/Workspace193/PlaybackManual.
+
+## 2027-01-02 - LipSync 1.9.4 - Compact facial and speech section headers
+
+- Incremented the final component from 1.9.3 to 1.9.4 to bring all nine Facial Expression Control and three Speech Editor sections in line with the main panel titles. No SDK or Unreal plugin change.
+- Reused the panel gradient, green accent, semibold font and antialiased title rendering. The 24-pixel headers have a two-pixel gap, directional chevrons, pointer feedback and keyboard focus cues. The body offset follows the header height.
+- Verified assembly, file and product versions 1.9.4.0 plus About and status at 1.9.4. Passed 481 character panel, 3,727 facial authoring and 5,515 editor and speech assertions. Checked light and dark renderings, saved section state, animated and instant toggles and scrolling. See Build/Diagnostics/Sections194.
+
+## 2027-01-02 - LipSync 1.9.5 - Editable interpolation and reusable presets
+
+- Incremented the final component from 1.9.4 to 1.9.5 for editable transitions, shared named presets, lighter combo rows and opt-in vowel entry smoothing.
+- Replaced boxed dropdown items with a single inset hairline and retained the solid selection. Facial Articulation puts the mode and selector on one row. The graph replaces the custom handles checkbox in the inspector and generation window.
+- Added draggable handles, point and tangent selection, numeric weights and slopes, Add point and Remove point buttons, double-click insertion, right-click editing, Delete and Escape. Edits switch to Custom. Source, vowel and consonant editors share a local preset library while each project stores its active curves independently.
+- Smooth vowel starts (engine) is off by default. Turning it on restores the previous SmoothStep phrase opening without changing the selected curve. Create animation applies the settings to generated tracks.
+- Verified assembly, product and file 1.9.5.0 and SDK 1.4.3.0 plus About and status. Passed 5,145 authoring, 5,520 editor and speech, 482 character panel and 220 combo assertions. Captures and logs are in Build/Diagnostics/Curves195.

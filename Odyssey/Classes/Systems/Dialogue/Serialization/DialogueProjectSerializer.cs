@@ -42,9 +42,20 @@ namespace Odyssey.Classes.Systems.Dialogue.Serialization
                 // Keys dominate large projects; avoid reflection for each numeric
                 // member while retaining the same alphabetical member order.
                 var key=value as Animation.FacialKey;
-                if(key!=null)return new Dictionary<string,object>(7){
-                    {"InTangent",key.InTangent},{"InWeight",key.InWeight},{"Interpolation",key.Interpolation},
-                    {"OutTangent",key.OutTangent},{"OutWeight",key.OutWeight},{"Time",key.Time},{"Value",key.Value}};
+                if(key!=null)
+                {
+                    var fields=new Dictionary<string,object>(key.AutoKeyed?8:7);
+                    if(key.AutoKeyed)fields.Add("AutoKeyed",true);
+                    fields.Add("InTangent",key.InTangent);
+                    fields.Add("InWeight",key.InWeight);
+                    fields.Add("Interpolation",key.Interpolation);
+                    fields.Add("OutTangent",key.OutTangent);
+                    fields.Add("OutWeight",key.OutWeight);
+                    fields.Add("Time",key.Time);
+                    if(key.TransitionPoint)fields.Add("TransitionPoint",true);
+                    fields.Add("Value",key.Value);
+                    return fields;
+                }
                 var result=new Dictionary<string,object>();
                 foreach(var property in Properties[value.GetType()])
                     if(property.CanRead&&property.GetIndexParameters().Length==0&&!Attribute.IsDefined(property,typeof(ScriptIgnoreAttribute)))result.Add(property.Name,property.GetValue(value,null));

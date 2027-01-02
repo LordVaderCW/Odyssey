@@ -167,6 +167,25 @@ cadence independently of the recording's animation frame rate. The preview follo
 the audio position between device updates. When paused, a seek displays the exact
 requested time.
 
+Drag the gold handle or click the keyframe ruler to scrub. The waveform and
+keyframe bar share one time range. Over either strip, **Ctrl + wheel** zooms
+around the pointer, **middle-drag** pans and **double middle-click** fits
+the active range. During zoomed playback both strips advance together when
+the playhead leaves the visible range. The next view retains one eighth of
+the previous page for context. Pausing leaves the view in place.
+
+Click a marker to select that time, Ctrl-click to toggle it, or drag across
+empty lane space to select a range. Drag selected markers to move them or
+Shift-drag to copy. Right-click a marker for **Go to key** and **Delete**.
+When multiple keys share a time, use **Select channel** to isolate one before
+dragging or deleting it. The menu shows how many keys a deletion would affect.
+
+X, Y and Z use red, green and blue. Stacked stripes show simultaneous axes.
+For directional facial controls the axes represent horizontal, vertical and
+depth movement in the preview. Other scalar controls use slate. Yellow takes
+priority for keys recorded by Auto Key from LipSync 1.9.1 onward. Earlier
+projects have no saved Auto Key origin.
+
 Choose **Animation → Clear manual keyframes…** or right-click the bottom keyframe
 bar. Confirm to reset the selected recording. This clears unlocked manual tracks,
 pose keys, influence keys and manual overrides on generated tracks. When phonemes
@@ -184,6 +203,33 @@ For a visible GPU playback check, give `Tests/Run-Tests.ps1 -Suite Playback
 the first recording in a maximized window. Leave it visible and uninterrupted
 during measurement. Its report distinguishes clock ticks, presented poses and
 distinct presents observed through DXGI.
+
+## Editing interpolation
+
+Open **Facial Articulation** for the source transition, or the **Vowel curve**
+and **Consonant curve** sections of the Speech Editor for phoneme envelopes.
+Choose a mode as a starting point. Drag a circular handle or edit its weight
+and slope to switch to **Custom**. The fields show the selected interior
+point's handles. Click the background to edit the two endpoint handles.
+
+**Add point** inserts a selected point halfway through the widest interval.
+**Remove point** deletes the selected interior point. You can also
+double-click to insert a point. A click near the curve splits the
+segment, while a click away from it sets a new value. Drag the square to
+move it. Press **Esc** during a drag to cancel. Select an interior point and
+press **Delete**, or right-click to add or remove points. The endpoints stay
+fixed. A transition supports up to 32 interior points.
+
+Type a name in **Preset** and click the disk to save or replace that shape.
+Choose a name to load it in any curve editor. The trash button removes the
+library entry and leaves the current curve in the project. Use **Create
+animation** to apply new settings to source tracks. Manual and locked tracks
+are preserved.
+
+By default, the vowel curve controls how a vowel-led phrase opens. Enable
+**Smooth vowel starts (engine)** in the Vowel curve section to apply the
+engine's SmoothStep opening instead. This is a project setting. Changing
+presets keeps the checkbox as you set it.
 
 ## Build and run
 

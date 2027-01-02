@@ -171,7 +171,7 @@ namespace OdysseyLipSync { namespace Application {
         auto check=gcnew FacialAnimation();check->Duration=Animation->Duration;bool changed=false;
         for each(auto pair in state->Curves){auto a=pair.Value;auto b=Animation->Curves[pair.Key];check->Curves->Add(b);
             if(a->Keys->Count!=b->Keys->Count||a->Manual!=b->Manual||a->Locked!=b->Locked||a->Visible!=b->Visible)changed=true;
-            else for(int i=0;i<a->Keys->Count&&!changed;++i){auto x=a->Keys[i];auto y=b->Keys[i];changed=x->Time!=y->Time||x->Value!=y->Value||x->Interpolation!=y->Interpolation||x->InWeight!=y->InWeight||x->OutWeight!=y->OutWeight||x->InTangent!=y->InTangent||x->OutTangent!=y->OutTangent;}}
+            else for(int i=0;i<a->Keys->Count&&!changed;++i){auto x=a->Keys[i];auto y=b->Keys[i];changed=x->AutoKeyed!=y->AutoKeyed||x->Time!=y->Time||x->Value!=y->Value||x->Interpolation!=y->Interpolation||x->InWeight!=y->InWeight||x->OutWeight!=y->OutWeight||x->InTangent!=y->InTangent||x->OutTangent!=y->OutTangent;}}
         try{check->Validate();}catch(Exception^){CancelCurveEdit(state);throw;}
         if(!changed)return;auto entry=gcnew SessionHistory();entry->Curves=state;entry->Revision=revision_;undo_->Add(entry);redo_->Clear();revision_=++nextRevision_;TrimHistory();NotifyCurves();
     }

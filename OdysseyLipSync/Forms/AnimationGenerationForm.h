@@ -1,4 +1,5 @@
 #pragma once
+#include "../Controls/FacialSetupControl.h"
 #include "../Application/ProductionWorkflow.h"
 using namespace System::Windows::Forms;
 using namespace System::Drawing;
@@ -10,6 +11,8 @@ namespace OdysseyLipSync { namespace Forms {
     public:
         GenerationCurvePreview();
         array<double>^ Transition;
+        OdysseyLipSync::Controls::InterpolationPreview^ Graph;
+        virtual void OnResize(EventArgs^ e) override;
         array<double>^ Source;
         array<double>^ Original;
         String^ Caption;
@@ -25,7 +28,7 @@ namespace OdysseyLipSync { namespace Forms {
         ~AnimationGenerationForm();
         property double Anticipation { double get(){return Decimal::ToDouble(lead_->Value)/1000;} }
         property int FrameRate { int get(){return rate_->SelectedIndex==1?30:60;} }
-        property FacialInterpolation Interpolation { FacialInterpolation get(){return static_cast<FacialInterpolation>(mode_->SelectedIndex);} }
+        property FacialInterpolation Interpolation { FacialInterpolation get(){return editor_->Mode;} }
         property CurveGenerationSettings^ Settings { CurveGenerationSettings^ get(); }
     protected:
         virtual void OnFormClosed(FormClosedEventArgs^ e) override;
@@ -33,13 +36,8 @@ namespace OdysseyLipSync { namespace Forms {
         CurveGenerationSettings^ sourceSettings_;
         NumericUpDown^ lead_;
         NumericUpDown^ reduction_;
-        NumericUpDown^ inWeight_;
-        NumericUpDown^ outWeight_;
-        NumericUpDown^ inSlope_;
-        NumericUpDown^ outSlope_;
-        CheckBox^ custom_;
         ComboBox^ rate_;
-        ComboBox^ mode_;
+        OdysseyLipSync::Controls::SpeechCurveEditor^ editor_;
         ComboBox^ track_;
         Label^ state_;
         GenerationCurvePreview^ preview_;

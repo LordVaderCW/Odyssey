@@ -195,7 +195,7 @@ OdysseyDockPanel::OdysseyDockPanel(String ^ id, String ^ title, Control ^ conten
     title_=name;name->AutoSize=false;name->AccessibleName=title;
     header_->Layout+=gcnew LayoutEventHandler(this,&OdysseyDockPanel::HeaderLayout);
     name->Image = OdysseyIconRegistry::Get(id == "project" ? "inverse:open" : id == "preview" ? "dna" : id=="animation"?"animation":"settings", 22);
-    name->Font = gcnew Drawing::Font(OdysseyThemeManager::Font, FontStyle::Bold);
+    name->Font = OdysseyThemeManager::PanelTitleFont;
     header_->Items->Add(name);
     auto close = gcnew OdysseyLipSync::UI::OdysseyToolbarButton("Hide panel");
     close_=close;
@@ -256,7 +256,8 @@ void OdysseyDockPanel::ApplyHeaderPreferences(Object^,EventArgs^)
         int contentHeight=Math::Max(preferences->TitleHeight,Math::Max(preferences->ShowPanelIcons?iconHeight:0,
             preferences->ShowPanelMenus||preferences->ShowPanelCloseButtons||preferences->ShowPanelMaximizeButtons?actionHeight:0));
         header_->Height=OdysseyThemeManager::Scale(this,contentHeight+2*preferences->HeaderPadding+2*preferences->HeaderMargin);
-        header_->Padding=System::Windows::Forms::Padding(OdysseyThemeManager::Scale(this,preferences->HeaderPadding+preferences->HeaderMargin));
+        int inset=OdysseyThemeManager::Scale(this,preferences->HeaderPadding+preferences->HeaderMargin);
+        header_->Padding=System::Windows::Forms::Padding(inset+OdysseyThemeManager::Scale(this,7),inset,inset+OdysseyThemeManager::Scale(this,3),inset);
         title_->Margin=System::Windows::Forms::Padding(0);
         header_->ImageScalingSize=Drawing::Size(OdysseyThemeManager::Scale(this,iconWidth),OdysseyThemeManager::Scale(this,iconHeight));
         title_->Image=OdysseyIconRegistry::Get(Id=="project"?"inverse:open":Id=="preview"?"dna":Id=="animation"?"animation":"settings",OdysseyThemeManager::Scale(this,Math::Max(iconWidth,iconHeight)));
@@ -287,7 +288,7 @@ void OdysseyDockPanel::ClipHeader(Object^,EventArgs^)
 {
     if(header_==nullptr||Width<=0||Height<=0)return;
     float margin=static_cast<float>(OdysseyThemeManager::Scale(this,OdysseyControlSettings::Current->HeaderMargin));
-    float w=Width-2*margin,h=header_->Height-2*margin,r=Math::Min(10.0f,h/2);
+    float w=Width-2*margin,h=header_->Height-2*margin,r=Math::Min((float)OdysseyThemeManager::Scale(this,6),h/2);
     if(w<=r||h<=r)return;
     auto path=gcnew Drawing2D::GraphicsPath();
     path->AddLine(margin,margin,margin+w-r,margin);
@@ -953,7 +954,7 @@ void OdysseyDockManager::SetLayout(String ^ name)
     center_->Panel1Collapsed = false;
     center_->Panel2Collapsed = false;
     topWorkspace_->Panel1Collapsed = false;
-    int left = Math::Min(OdysseyThemeManager::Scale(this, 280), Math::Max(210, Width * 18 / 100));
+    int left = OdysseyThemeManager::Scale(this,255);
     int inspector = Math::Min(OdysseyThemeManager::Scale(this, 370), Math::Max(270, Width * 22 / 100));
     SetDistance(root_, Math::Min(left, Math::Max(25, root_->Width - 500)));
     root_->PerformLayout();

@@ -32,6 +32,10 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
     {
         /// <summary>Creates one-third-length Bezier handles.</summary>
         public FacialKey() { InWeight = OutWeight = 1.0/3.0; }
+        /// <summary>Recorded by Auto Key. Absent on legacy and explicitly inserted keys.</summary>
+        public bool AutoKeyed { get; set; }
+        /// <summary>Interior sample from a reusable transition. Replaced when refitting generated tracks.</summary>
+        public bool TransitionPoint { get; set; }
         /// <summary>Incoming handle length as a fraction of the preceding segment.</summary>
         public double InWeight { get; set; }
         /// <summary>Outgoing handle length as a fraction of the following segment.</summary>
@@ -141,13 +145,45 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
         public double InSlope { get; set; }
         /// <summary>Outgoing normalized slope.</summary>
         public double OutSlope { get; set; }
+        /// <summary>Optional interior points in normalized time. Endpoints remain implicit.</summary>
+        public List<FacialKey> Points { get; set; }
+        /// <summary>Whether the Bezier handles were authored explicitly.</summary>
+        public bool CustomBezier { get; set; }
+        internal static List<FacialKey> CopyPoints(List<FacialKey> points)
+        {
+            return points==null ? null : FacialAnimationGenerator.Copy(new FacialCurve{Keys=points}).Keys;
+        }
+        internal static bool SamePoints(List<FacialKey> a,List<FacialKey> b)
+        {
+            if((a==null?0:a.Count)!=(b==null?0:b.Count))return false;
+            if(a!=null)for(int i=0;i<a.Count;i++){
+                var x=a[i];var y=b[i];
+                if(x.Time!=y.Time||x.Value!=y.Value||x.InWeight!=y.InWeight||x.OutWeight!=y.OutWeight||
+                    x.InTangent!=y.InTangent||x.OutTangent!=y.OutTangent)return false;
+            }
+            return true;
+        }
+        internal static void ValidatePoints(List<FacialKey> points)
+        {
+            if(points==null)return;
+            if(points.Count>32)throw new FormatException("A transition supports up to 32 interior points.");
+            double last=0;
+            foreach(var p in points){
+                if(p==null||!(p.Time>=last+.0001&&p.Time<=.9999&&p.Value>=0&&p.Value<=1&&
+                    p.InWeight>=.001&&p.InWeight<=1&&p.OutWeight>=.001&&p.OutWeight<=1&&
+                    Math.Abs(p.InTangent)<=1000&&Math.Abs(p.OutTangent)<=1000))
+                    throw new FormatException("Invalid transition point or handle.");
+                last=p.Time;
+            }
+        }
         /// <summary>Independent settings for history and worker snapshots.</summary>
-        public SpeechCurveSettings Copy() { return (SpeechCurveSettings)MemberwiseClone(); }
+        public SpeechCurveSettings Copy() { var s=(SpeechCurveSettings)MemberwiseClone();s.Points=CopyPoints(Points);return s; }
         /// <summary>Compares the complete envelope.</summary>
-        public bool Matches(SpeechCurveSettings other) { return other!=null&&Mode==other.Mode&&InWeight==other.InWeight&&OutWeight==other.OutWeight&&InSlope==other.InSlope&&OutSlope==other.OutSlope; }
+        public bool Matches(SpeechCurveSettings other) { return other!=null&&Mode==other.Mode&&InWeight==other.InWeight&&OutWeight==other.OutWeight&&InSlope==other.InSlope&&OutSlope==other.OutSlope&&CustomBezier==other.CustomBezier&&SamePoints(Points,other.Points); }
         /// <summary>Reject invalid persisted interpolation and handles.</summary>
         public void Validate()
         {
+            ValidatePoints(Points);
             if(!Enum.IsDefined(typeof(FacialInterpolation),Mode))throw new FormatException("Invalid speech curve interpolation.");
             foreach(double v in new[]{InWeight,OutWeight,InSlope,OutSlope})if(double.IsNaN(v)||double.IsInfinity(v))throw new FormatException("Speech curve handles must be finite.");
             if(InWeight<.001||InWeight>1||OutWeight<.001||OutWeight>1||InSlope<0||InSlope>3||OutSlope<0||OutSlope>3)throw new FormatException("Speech curve handles are out of range.");
@@ -157,6 +193,8 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
         {
             Validate();var curve=new FacialCurve();
             curve.Keys.Add(new FacialKey{Time=0,Value=0,Interpolation=Mode,OutWeight=OutWeight,OutTangent=OutSlope});
+            if(Mode==FacialInterpolation.Bezier&&Points!=null)
+                foreach(var p in CopyPoints(Points)){p.Interpolation=Mode;curve.Keys.Add(p);}
             curve.Keys.Add(new FacialKey{Time=1,Value=1,InWeight=InWeight,InTangent=InSlope});return curve;
         }
     }
@@ -165,6 +203,8 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
     {
         /// <summary>Compatible defaults for existing projects.</summary>
         public CurveGenerationSettings() { ReductionTolerance=.0025; InWeight=OutWeight=1.0/3; InSlope=OutSlope=0; Vowels=new SpeechCurveSettings();Consonants=new SpeechCurveSettings(); }
+        /// <summary>Opt into engine smoothstep in place of the selected envelope on vowel-led phrase entries.</summary>
+        public bool SmoothVowelEntry { get; set; }
         /// <summary>Vowel attack/release shape.</summary>
         public SpeechCurveSettings Vowels { get; set; }
         /// <summary>Consonant attack/release shape.</summary>
@@ -181,17 +221,32 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
         public double OutSlope { get; set; }
         /// <summary>Use explicitly authored Bezier handles instead of automatic tangents.</summary>
         public bool CustomBezier { get; set; }
+        /// <summary>Normalized interior points in the custom source transition.</summary>
+        public List<FacialKey> Points { get; set; }
+        /// <summary>Separate editable source shape from fitting and phoneme controls.</summary>
+        public SpeechCurveSettings Transition(FacialInterpolation mode)
+        {
+            return new SpeechCurveSettings{Mode=mode,CustomBezier=CustomBezier,InWeight=InWeight,OutWeight=OutWeight,
+                InSlope=InSlope,OutSlope=OutSlope,Points=SpeechCurveSettings.CopyPoints(Points)};
+        }
+        /// <summary>Apply an edited shape without changing unrelated speech settings.</summary>
+        public void SetTransition(SpeechCurveSettings shape)
+        {
+            shape.Validate();CustomBezier=shape.CustomBezier;InWeight=shape.InWeight;OutWeight=shape.OutWeight;
+            InSlope=shape.InSlope;OutSlope=shape.OutSlope;Points=SpeechCurveSettings.CopyPoints(shape.Points);
+        }
         /// <summary>Independent editable settings.</summary>
-        public CurveGenerationSettings Copy() { var copy=(CurveGenerationSettings)MemberwiseClone();copy.Vowels=Vowels.Copy();copy.Consonants=Consonants.Copy();return copy; }
+        public CurveGenerationSettings Copy() { var copy=(CurveGenerationSettings)MemberwiseClone();copy.Points=SpeechCurveSettings.CopyPoints(Points);copy.Vowels=Vowels.Copy();copy.Consonants=Consonants.Copy();return copy; }
         /// <summary>Whether these settings produce the same source fit.</summary>
         public bool Matches(CurveGenerationSettings other)
         {
             if(other==null)other=new CurveGenerationSettings();
-            return ReductionTolerance==other.ReductionTolerance && InWeight==other.InWeight && OutWeight==other.OutWeight && InSlope==other.InSlope && OutSlope==other.OutSlope && CustomBezier==other.CustomBezier && Vowels.Matches(other.Vowels) && Consonants.Matches(other.Consonants);
+            return SmoothVowelEntry==other.SmoothVowelEntry && ReductionTolerance==other.ReductionTolerance && InWeight==other.InWeight && OutWeight==other.OutWeight && InSlope==other.InSlope && OutSlope==other.OutSlope && CustomBezier==other.CustomBezier && SpeechCurveSettings.SamePoints(Points,other.Points) && Vowels.Matches(other.Vowels) && Consonants.Matches(other.Consonants);
         }
         /// <summary>Reject corrupt or non-finite persisted settings.</summary>
         public void Validate()
         {
+            SpeechCurveSettings.ValidatePoints(Points);
             if(Vowels==null||Consonants==null)throw new FormatException("Missing speech curve settings.");Vowels.Validate();Consonants.Validate();
             double[] values={ReductionTolerance,InWeight,OutWeight,InSlope,OutSlope};
             foreach(double v in values)if(double.IsNaN(v)||double.IsInfinity(v))throw new FormatException("Curve settings must be finite.");
@@ -1055,6 +1110,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
                 if(english && symbols[i]=="GASP") {gasps.Add(i);symbols[i]="SIL";}
             }
             var smoothEntry=new bool[count];
+            var entryEnvelope=new FacialCurve[count];
             var gradualLift=new bool[count];
             var restFade=new double[count];
             var starts = new double[count]; var ends = new double[count]; var leads = new double[count];
@@ -1072,6 +1128,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
                 if(hums.Count>0 && i<=hums[hums.Count-1]+1)symbols[i]="SIL";
                 glides[i]=english ? GlideTarget(symbols[i]) : null;
                 envelopes[i]=IsVowel(symbols[i])?vowelCurve:consonantCurve;
+                entryEnvelope[i]=envelopes[i];
                 smoothEntry[i]=english && (envelopes[i]==vowelCurve ||
                     (symbols[i]=="DH" && Joined(phonemes.Items,i) && Joined(phonemes.Items,i+1)
                     && symbols[i+1]=="EH" && symbols[i+2]=="N"));
@@ -1079,6 +1136,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
                 {
                     starts[i] = starts[i-1];
                     smoothEntry[i]=smoothEntry[i-1];
+                    entryEnvelope[i]=entryEnvelope[i-1];
                     // K/G leave the lips free to shape a vowel as an earlier
                     // closure releases, for example the M-K-AH in "him come".
                     bool freeLips=english && i>=2 && Bilabial(symbols[i-2]) && envelopes[i]==vowelCurve
@@ -1332,8 +1390,11 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
                     if(rests[i].Duration>0)gateRelease=1-rests[i].Progress(time);
                     // Keep a single opening for vowel and DH-EH-N entries. Using the
                     // next consonant's envelope can advance the jaw in one frame.
-                    if(smoothEntry[i] && anticipationSeconds>0)
-                        gateAttack=Ease((time-starts[i]+anticipationSeconds)/anticipationSeconds);
+                    if(smoothEntry[i] && anticipationSeconds>0) {
+                        double phase=(time-starts[i]+anticipationSeconds)/anticipationSeconds;
+                        gateAttack=entryEnvelope[i]==vowelCurve&&!settings.SmoothVowelEntry
+                            ? vowelCurve.Evaluate(phase) : Ease(phase);
+                    }
                     if(releases[i].CarryAcrossPause)gateRelease=1;
                     if((symbol=="EH" || symbol=="AO") && attacks[i].Duration>0 && starts[i]==phone.Start)
                         gateAttack=Math.Max(gateAttack,Ease((time-attacks[i].Start)/(.5*attacks[i].Duration)));
@@ -1600,15 +1661,29 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
         {
             settings.Validate();if(!Enum.IsDefined(typeof(FacialInterpolation),interpolation))throw new ArgumentOutOfRangeException("interpolation");
             if(curve.Locked||curve.Manual)return;
+            curve.Keys.RemoveAll(k=>k.TransitionPoint);
             ReduceSourceKeys(curve,settings.ReductionTolerance,interpolation==FacialInterpolation.SmoothStep);
             for(int i=0;i<curve.Keys.Count;++i)curve.SetInterpolation(i,interpolation);
-            if(interpolation==FacialInterpolation.Bezier&&settings.CustomBezier)
-                for(int i=0;i+1<curve.Keys.Count;++i)
-                {
-                    var a=curve.Keys[i];var b=curve.Keys[i+1];double slope=(b.Value-a.Value)/(b.Time-a.Time);
-                    a.OutWeight=settings.OutWeight;b.InWeight=settings.InWeight;
-                    a.OutTangent=slope*settings.OutSlope;b.InTangent=slope*settings.InSlope;
+            if(interpolation!=FacialInterpolation.Bezier||!settings.CustomBezier||curve.Keys.Count<2)return;
+            var expanded=settings.Points!=null&&settings.Points.Count>0?new List<FacialKey>():null;
+            for(int i=0;i+1<curve.Keys.Count;++i)
+            {
+                var a=curve.Keys[i];var b=curve.Keys[i+1];
+                double span=b.Time-a.Time,rise=b.Value-a.Value,slope=rise/span;
+                a.OutWeight=settings.OutWeight;b.InWeight=settings.InWeight;
+                a.OutTangent=slope*settings.OutSlope;b.InTangent=slope*settings.InSlope;
+                if(expanded==null)continue;
+                expanded.Add(a);
+                if(rise==0)continue;
+                foreach(var p in settings.Points){
+                    double time=a.Time+p.Time*span;
+                    if(time<=expanded[expanded.Count-1].Time||time>=b.Time)continue;
+                    expanded.Add(new FacialKey{Time=time,Value=FacialCurve.Clamp(a.Value+p.Value*rise),
+                        Interpolation=FacialInterpolation.Bezier,TransitionPoint=true,
+                        InWeight=p.InWeight,OutWeight=p.OutWeight,InTangent=p.InTangent*slope,OutTangent=p.OutTangent*slope});
                 }
+            }
+            if(expanded!=null){expanded.Add(curve.Keys[curve.Keys.Count-1]);curve.Keys=expanded;}
         }
         private static bool Speech(string symbol) { return symbol != "SIL" && symbol != "UNK"; }
         /// <summary>ARPABET vowels, including optional stress suffixes.</summary>
@@ -1642,7 +1717,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Animation
         public static FacialCurve Copy(FacialCurve source)
         {
             var result = new FacialCurve { Channel = source.Channel, Locked = source.Locked, Manual = source.Manual, Visible = source.Visible, RigBaked = source.RigBaked };
-            foreach (var key in source.Keys) result.Keys.Add(new FacialKey { Time = key.Time, Value = key.Value, Interpolation = key.Interpolation, InTangent = key.InTangent, OutTangent = key.OutTangent, InWeight=key.InWeight, OutWeight=key.OutWeight }); return result;
+            foreach (var key in source.Keys) result.Keys.Add(new FacialKey { AutoKeyed = key.AutoKeyed, TransitionPoint = key.TransitionPoint, Time = key.Time, Value = key.Value, Interpolation = key.Interpolation, InTangent = key.InTangent, OutTangent = key.OutTangent, InWeight=key.InWeight, OutWeight=key.OutWeight }); return result;
         }
     }
 }

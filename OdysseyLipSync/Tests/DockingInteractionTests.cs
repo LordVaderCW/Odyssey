@@ -55,7 +55,8 @@ internal static class DockingInteractionTests
                 Check(changed>0&&changed<rectangle.Width*rectangle.Height/2,"overlay draws text while preserving the underlying waveform pixels");
                 Check(transparent.GetPixel(rectangle.Left,rectangle.Top).ToArgb()==Color.Magenta.ToArgb(),"overlay corner has no opaque background");}
         }
-        double target=session.Duration*(right.Left+right.Width/2)/waveform.Width;
+        int inset=UI.OdysseyThemeManager.Scale(waveform,8);
+        double target=session.Duration*(right.Left+right.Width/2-inset)/(waveform.Width-2*inset);
         waveform.GetType().GetMethod("OnMouseDown",Fields).Invoke(waveform,new object[]{new WF.MouseEventArgs(WF.MouseButtons.Left,1,right.Left+right.Width/2,waveform.Height-2,0)});
         waveform.GetType().GetMethod("OnMouseUp",Fields).Invoke(waveform,new object[]{new WF.MouseEventArgs(WF.MouseButtons.Left,1,0,0,0)});
         Check(Math.Abs(session.Position-target)<.0001,"scrubbing works through the time overlay");
@@ -245,7 +246,7 @@ internal static class DockingInteractionTests
                 Check(selector.ClientRectangle.Contains(character.Bounds),"character field fits the compact panel");
                 Check(selector.Controls.Count==2&&character.Parent==selector,"selector has only its label and field");
                 Check(project.Height<column.ClientSize.Height-selector.Height,"compact explorer retains space below its content");
-                Check(inspector.Parent==right.Panel2&&inspector.Visible&&right.IsSplitterFixed&&right.Panel2.Width==UI.OdysseyThemeManager.Scale(dock,480),"facial controls keep their fixed width and right-side position");
+                Check(inspector.Parent==right.Panel2&&inspector.Visible&&right.IsSplitterFixed&&right.Panel2.Width==UI.OdysseyThemeManager.Scale(dock,384),"facial controls keep their fixed width and right-side position");
             };
             checkPosition();
             Check(!dock.Panels.ContainsKey("character")&&!dock.Panels.ContainsKey("animation"),"selector and separate animation window have no docking placements");
@@ -263,6 +264,7 @@ internal static class DockingInteractionTests
             {form.ClientSize=size;root.SplitterDistance=310;WF.Application.DoEvents();checkPosition();}
             foreach(string preset in new[]{"Screenplay Editing","Animation Authoring","Character Preview","Default"})
             {workflow.SetWorkspace(preset);WF.Application.DoEvents();Check(selector.Visible&&project.Visible,"fixed column survives preset "+preset);checkPosition();}
+            Check(column.Width==UI.OdysseyThemeManager.Scale(dock,255),"workspace presets use the compact explorer width");
             var editor=(WF.Form)Field(workflow,"animationWindow_");workflow.ShowAnimation();WF.Application.DoEvents();
             Check(editor.TopLevel&&editor.Visible&&editor.Owner==form&&!editor.Modal,"animation editor is a modeless top-level owned window");
             Check(((WF.Control)Field(workflow,"animationModes_")).FindForm()==editor,"all animation tabs belong to the separate editor");
@@ -295,6 +297,16 @@ internal static class DockingInteractionTests
             foreach(WF.Control group in sections.Controls)foreach(WF.Control child in group.Controls)if(child is WF.Button&&child.Text.StartsWith("▾"))((WF.Button)child).PerformClick();
             WaitForSections(setup);WF.Application.DoEvents();
             int collapsedFacialHeight=inspector.Height;
+            foreach(WF.Control group in sections.Controls)foreach(WF.Control child in group.Controls)if(child is WF.Button){
+                var body=(WF.Control)child.Tag;
+                Check(child.Height==UI.OdysseyThemeManager.Scale(child,24)&&group.Height==child.Height&&body.Top==child.Bottom,"compact section body begins below the title");
+                Check(child.AccessibleName==child.Text.Substring(2)&&child.Font.Equals(UI.OdysseyThemeManager.PanelTitleFont),"section shares the panel title font and has a plain accessible name");
+                using(var headerImage=new Bitmap(child.Width,child.Height)){
+                    child.DrawToBitmap(headerImage,child.ClientRectangle);
+                    Check(headerImage.GetPixel(1,child.Height/2).ToArgb()==UI.OdysseyThemeManager.Palette.LipSyncGreen.ToArgb(),"branded left accent on "+child.AccessibleName);
+                }
+            }
+            using(var image=new Bitmap(inspector.Width,inspector.Height)){inspector.DrawToBitmap(image,inspector.ClientRectangle);image.Save(Path.Combine(directory,"facial-sections.png"));}
             Check(inspector.Dock==WF.DockStyle.Top&&setup.Height==setup.FacialPreferredHeight&&inspector.Height<inspector.Parent.ClientSize.Height,"collapsed facial panel shrinks to its content");
             WF.Button combinedHeader=null;foreach(WF.Control group in sections.Controls)foreach(WF.Control child in group.Controls)if(child is WF.Button&&child.Text.EndsWith("Eyes & Eyelids"))combinedHeader=(WF.Button)child;
             combinedHeader.PerformClick();WaitForSections(setup);
@@ -336,6 +348,9 @@ internal static class DockingInteractionTests
             };
             checkWidths();int compact=speech.Height;var speechButtons=new List<WF.Button>();
             foreach(WF.Control group in speechSections.Controls)foreach(WF.Control child in group.Controls)if(child is WF.Button)speechButtons.Add((WF.Button)child);
+            foreach(var button in speechButtons)
+                Check(button.Height==UI.OdysseyThemeManager.Scale(button,24)&&button.Font.Equals(UI.OdysseyThemeManager.PanelTitleFont)&&((WF.Control)button.Tag).Top==button.Bottom,"compact speech title and body meet at the header edge");
+            using(var image=new Bitmap(speechHost.Width,speechHost.Height)){speechHost.DrawToBitmap(image,speechHost.ClientRectangle);image.Save(Path.Combine(directory,"speech-sections.png"));}
             var firstBody=(WF.Control)speechButtons[0].Tag;int bodyHeight=firstBody.Height;
             var originalPreferences=UI.OdysseyControlSettings.Current;
             try
@@ -381,7 +396,8 @@ internal static class DockingInteractionTests
             Check(speech.Height==compact&&!speechHost.VerticalBar.Enabled,"collapsed speech releases unused scrolling within its editor");checkWidths();
             foreach(int width in new[]{240,360,280}){root.SplitterDistance=width;checkWidths();}
             WF.Control fps=(WF.Control)Field(setup,"fps_"),tolerance=(WF.Control)Field(setup,"reduction_");
-            Check(fps.Parent.Parent.Parent.Parent==tolerance.Parent.Parent.Parent,"articulation and interpolation share one expandable group");
+            var articulationBody=fps.Parent.Parent.Parent.Parent;
+            Check(articulationBody.Contains(tolerance)&&articulationBody.Contains((WF.Control)Field(setup,"transition_")),"articulation and interpolation share one expandable group");
             object jaw=null;foreach(object row in (System.Collections.IEnumerable)Field(setup,"rows_"))if(((Odyssey.Classes.Systems.Dialogue.Expressions.FacialLayerDefinition)row.GetType().GetField("Definition").GetValue(row)).Id=="Jaw_jawOpen")jaw=row;
             Check(jaw!=null,"jaw authoring row exists");
             var slider=(OdysseyLipSync.Controls.OdysseyStrengthSlider)jaw.GetType().GetField("Slider").GetValue(jaw);
@@ -409,22 +425,24 @@ internal static class DockingInteractionTests
             PlaybackStripChecks(workflow,session,directory);
             dock.ShowPanel("preview");WF.Application.DoEvents();
             foreach(WF.Control group in sections.Controls)foreach(WF.Control control in group.Controls)if(control is WF.Button&&control.Text.EndsWith("Facial Articulation"))((WF.Button)control).PerformClick();
-            var articulationBody=fps.Parent.Parent.Parent.Parent;
             WaitForSections(setup);Check(sawPartialFacial,"facial sections render intermediate slide heights");Check(fps.Visible&&tolerance.Visible,"one articulation expander reveals both generation and interpolation settings");
             transitionTimer.Tick-=checkFrame;
             Check(observedFrames>=10&&movingTrackError==null,"every animation frame keeps native bars cropped and custom tracks pinned: "+movingTrackError);
             checkWidths();
             foreach(var list in new[]{speechSections,sections})foreach(WF.Control group in list.Controls)foreach(WF.Control child in group.Controls)
                 if(child is WF.Panel)Check(child.Width<=group.ClientSize.Width,"section body fits its group: body="+child.Bounds+" group="+group.ClientRectangle);
-            var lead=(WF.Control)Field(setup,"lead_");var mode=(WF.Control)Field(setup,"mode_");
+            var lead=(WF.Control)Field(setup,"lead_");var transitionEditor=Field(setup,"transition_");var mode=(WF.Control)Field(transitionEditor,"mode_");
             var fpsBounds=new Rectangle(fps.PointToScreen(Point.Empty),fps.Size);var leadBounds=new Rectangle(lead.PointToScreen(Point.Empty),lead.Size);
             Check(fpsBounds.Top==leadBounds.Top&&fpsBounds.Right<leadBounds.Left,"FPS and speech lead fields sit side by side on one row");
             Check(lead.Parent.Parent.ClientRectangle.Contains(lead.Parent.Bounds)&&lead.Parent.ClientRectangle.Contains(lead.Bounds),"speech lead field fits the fixed width without clipping");
             Check(mode.PointToScreen(Point.Empty).Y-fpsBounds.Bottom<=UI.OdysseyThemeManager.Scale(setup,32),"interpolation follows the first row without the former blank gap");
             Check(!UI.OdysseyScrollHost.Find(sections).HorizontalBar.Enabled,"fixed facial panel needs no horizontal scrolling");
-            foreach(string field in new[]{"fps_","lead_","reduction_","inWeight_","outWeight_","inSlope_","outSlope_"})
+            Check(mode.Left>100&&mode.Right<=mode.Parent.Width,"interpolation label and selector share one line");
+            var numbers=new List<WF.Control>((WF.NumericUpDown[])Field(transitionEditor,"handles_"));
+            foreach(string field in new[]{"fps_","lead_","reduction_"})numbers.Add((WF.Control)Field(setup,field));
+            foreach(var number in numbers)
             {
-                var number=(WF.Control)Field(setup,field);
+                var field=number.AccessibleName;
                 Check(number.Parent.ClientRectangle.Contains(number.Bounds),"numeric row contains the entire field and bottom border: "+field);
                 Check(number.Height>=UI.OdysseyThemeManager.Scale(number,UI.OdysseyControlSettings.Current.FieldHeight),"numeric field retains the configured height: "+field);
             }

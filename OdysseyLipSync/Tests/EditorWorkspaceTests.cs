@@ -68,10 +68,131 @@ internal static class EditorWorkspaceTests
             s.Seek(.01);Near(advance(.01,.02),.01,"Seek clears interpolation history");
         }
     }
+    static void WaveformRuler(string directory)
+    {
+        using(var s=new A.DocumentSession()){
+            var audio=new Odyssey.Classes.Systems.Dialogue.Audio.PcmAudio(8000,1,new float[80000]);
+            var peaks=new float[3200];
+            for(int i=0;i<peaks.Length;i++)peaks[i]=(float)(.85*Math.Abs(Math.Sin(i*.014)*Math.Cos(i*.038)*Math.Sin(i*.8)));
+            s.SetAudio(audio);s.CacheWaveform(audio,peaks);
+            using(var wave=new C.TimelineControl(s,"Audio",true){Compact=true,PlaybackOverlay=true,Size=new Size(1100,66)})
+            using(var image=new Bitmap(wave.Width,wave.Height)){
+                s.Seek(2.5);wave.DrawToBitmap(image,wave.ClientRectangle);
+                image.Save(Path.Combine(directory,"waveform-ruler.png"));
+                int top=wave.Font.Height+1;
+                var plot=(Bitmap)Field(wave,"plot_");
+                Check(wave.Controls.Count==0&&image.GetPixel(70,1)==Color.FromArgb(54,69,84),"integrated graphite ruler without child controls");
+                Check(image.GetPixel(22,top-1)==Color.FromArgb(163,183,201),"minor time ticks in compact row");
+                int changed=0;
+                for(int y=0;y<top;y++)for(int x=0;x<wave.Width;x++)
+                    if(image.GetPixel(x,y)!=plot.GetPixel(x,y))changed++;
+                Check(changed==top&&image.GetPixel(275,1)==Color.FromArgb(255,191,50),"only a single moving line across the audio ruler");
+                s.Seek(3.5);wave.DrawToBitmap(image,wave.ClientRectangle);
+                Check(plot==Field(wave,"plot_")&&!(bool)Field(wave,"dirtyPlot_")&&image.GetPixel(275,1)==plot.GetPixel(275,1),"seek restores cached ruler without a trail");
+                wave.SetViewport(2,2);
+                var click=new WF.MouseEventArgs(WF.MouseButtons.Left,1,275,4,0);
+                Call(wave,"OnMouseDown",click);Call(wave,"OnMouseUp",click);
+                Near(s.Position,3.25,"ruler keeps existing zoomed audio scrub mapping");
+                wave.DrawToBitmap(image,wave.ClientRectangle);
+                Check(image.GetPixel(275,1)==Color.FromArgb(255,191,50),"ticker aligned after zoom");
+                wave.PlaybackOverlay=false;wave.DrawToBitmap(image,wave.ClientRectangle);
+                Check(image.GetPixel(70,1)!=Color.FromArgb(54,69,84),"other timelines retain their original header");
+            }
+        }
+    }
+    static void KeyStripInteraction(string directory)
+    {
+        using(var s=new A.DocumentSession())
+        using(var form=new WF.Form{ClientSize=new Size(1092,118),StartPosition=WF.FormStartPosition.CenterScreen})
+        using(var strip=new C.KeyframeStrip(s){Dock=WF.DockStyle.Bottom,Height=72}){
+            var focus=new WF.TextBox();
+            form.Controls.Add(focus);form.Controls.Add(strip);
+            s.ConfigureTimeline(60,1,0,10,1,false,false);
+            foreach(string axis in new[]{"X","Y","Z"}){
+                var curve=new FacialCurve{Channel="Position."+axis};
+                curve.Keys.Add(new FacialKey{Time=axis[0]-'X'+1,Value=.25});
+                curve.Keys.Add(new FacialKey{Time=4,Value=.5});
+                s.Animation.Curves.Add(curve);
+            }
+            var control=FacialLayerAuthoring.Controls[0];
+            s.AutoKey=true;s.AutoKeyControls(new[]{control},6,.8,true,FacialInterpolation.Linear);s.AutoKey=false;
+            string weight=control.Positive.WeightChannel;
+            var saved=Odyssey.Classes.Systems.Dialogue.Serialization.DialogueProjectSerializer.Deserialize(s.Snapshot());
+            var keys=saved.Lines[s.SelectedIndex].Animation.Curves.Find(c=>c.Channel==weight).Keys;
+            Check(!keys[0].AutoKeyed&&keys[1].AutoKeyed,"Auto Key origin survives serialization, excluding the neutral anchor");
+            FacialLayerAuthoring.SetControlKey(saved.Lines[s.SelectedIndex].Animation,control,6,.7,true,FacialInterpolation.Linear);
+            Check(!keys[1].AutoKeyed,"explicit key replaces recorded origin");
+            s.Seek(5);
+            // The regression host starts hidden. The second Show exposes the native
+            // window for hit testing without moving the user's mouse.
+            form.Show();form.Hide();form.TopMost=true;form.Show();form.Activate();focus.Focus();Pump(250);
+            Func<double,int> x=t=>(int)Math.Round((float)strip.GetType().GetMethod("X",Flags).Invoke(strip,new object[]{t}));
+            int y=(int)strip.GetType().GetMethod("LaneY",Flags).Invoke(strip,null);
+            Action<string,WF.MouseButtons,int,int> mouse=(action,button,px,py)=>Call(strip,"OnMouse"+action,new WF.MouseEventArgs(button,1,px,py,0));
+            var left=WF.MouseButtons.Left;var middle=WF.MouseButtons.Middle;
+            using(var bitmap=new Bitmap(strip.Width,strip.Height)){
+                strip.DrawToBitmap(bitmap,strip.ClientRectangle);bitmap.Save(Path.Combine(directory,"keyframe-colors.png"));
+                Check(x(0)<12&&x(10)>strip.Width-12&&strip.CounterBounds.Top>y+6,"full-width plot with readout below markers");
+                Color r=bitmap.GetPixel(x(1),y),g=bitmap.GetPixel(x(2),y),b=bitmap.GetPixel(x(3),y),a=bitmap.GetPixel(x(6),y);
+                Check(r.R>r.G&&g.G>g.B&&b.B>b.R&&a.R>220&&a.G>190&&a.B<90,"X, Y, Z and Auto Key colors");
+                Check(bitmap.GetPixel(x(4),y-4)==r&&bitmap.GetPixel(x(4),y)==g&&bitmap.GetPixel(x(4),y+4)==b,"three-axis bands on one key");
+            }
+            int anchor=x(4);
+            Point screen=strip.PointToScreen(new Point(anchor,y));
+            var wheel=WF.Message.Create(focus.Handle,0x20A,(IntPtr)((120<<16)|8),(IntPtr)((screen.Y<<16)|(screen.X&65535)));
+            Check(strip.PreFilterMessage(ref wheel),"Ctrl+wheel targets the hovered strip");
+            Check(form.ActiveControl==focus,"wheel zoom preserves input focus");
+            Check(strip.ViewSpan<10&&Math.Abs(x(4)-anchor)<=1,"zoom anchors at cursor");
+            mouse("Down",middle,anchor,y);mouse("Move",middle,anchor+50,y);mouse("Up",middle,anchor+50,y);
+            Check(Math.Abs(x(4)-anchor-50)<=1&&s.RangeStart==0&&s.RangeEnd==10&&s.Position==5,"pan without transport changes");
+            Call(strip,"ZoomAt",anchor,-120);Near(strip.ViewSpan,10,"wheel zoom out");
+            mouse("Down",left,x(1),y);mouse("Up",left,x(1),y);
+            var selection=(HashSet<double>)Field(strip,"selected_");
+            Check(selection.SetEquals(new[]{1.0})&&s.Position==5,"left key click selects without seeking");
+            int pickY=strip.Font.Height-1;
+            mouse("Move",WF.MouseButtons.None,x(5),pickY);
+            Check(strip.Cursor==WF.Cursors.Hand,"pointing hand over pick");
+            mouse("Down",left,x(5),pickY);mouse("Move",left,x(7),pickY);
+            Check(strip.Cursor==WF.Cursors.Hand,"pointing hand while scrubbing");
+            mouse("Up",left,x(7),pickY);
+            Check(strip.Cursor==WF.Cursors.Hand,"pointing hand after ruler release");
+            Check(selection.Contains(1)&&s.Position==7,"ruler drag seeks without replacing selection");
+            mouse("Down",WF.MouseButtons.Right,x(4),y);
+            Call(strip,"PrepareMenu",strip.ContextMenuStrip,new System.ComponentModel.CancelEventArgs());
+            var submenu=(WF.ToolStripMenuItem)Field(strip,"channels_");
+            Check(selection.SetEquals(new[]{4.0})&&submenu.DropDownItems.Count==4,"right-click targets a stacked key");
+            submenu.DropDownItems[2].PerformClick();
+            Call(strip,"PrepareMenu",strip.ContextMenuStrip,new System.ComponentModel.CancelEventArgs());
+            ((WF.ToolStripItem)Field(strip,"remove_")).PerformClick();
+            Check(Curve(s,"Position.Y").Keys.Count==1&&Curve(s,"Position.X").Keys.Count==2&&Curve(s,"Position.Z").Keys.Count==2,"individual delete preserves adjacent channels");
+            s.Undo();Check(Curve(s,"Position.Y").Keys.Count==2,"channel delete undo");
+            strip.SelectTime(6,false);strip.MoveSelected(1,false);
+            Check(Curve(s,weight).Keys.Find(k=>k.Time==7).AutoKeyed,"retiming preserves recorded origin");
+            Call(strip,"ZoomAt",x(5),3600);
+            Check(strip.ViewSpan>=4.0/60,"bounded frame-level zoom");
+            double zoom=strip.ViewSpan;
+            double start=strip.ViewStart;
+            s.Seek(1);Near(strip.ViewStart,start,"paused seek preserves manual pan");
+            s.Play();
+            Check(x(1)>=0&&x(1)<strip.Width,"playback brings the pick into the current zoom");
+            start=strip.ViewStart;
+            s.Seek(start+zoom*.9);Near(strip.ViewStart,start,"keep backdrop stable inside the visible page");
+            s.Seek(start+zoom*1.01);
+            Check(strip.ViewStart>start&&x(s.Position)>0&&x(s.Position)<strip.Width/4,"page forward with overlap");
+            s.Seek(9.99);Near(strip.ViewStart+zoom,10,"last page clamps to range end");
+            s.Seek(0);Near(strip.ViewStart,0,"loop returns to the first page");
+            Near(strip.ViewSpan,zoom,"auto pan preserves zoom");
+            s.Pause();
+            mouse("DoubleClick",middle,anchor,y);Near(strip.ViewSpan,10,"fit restores full range");
+            form.Close();
+        }
+    }
     public static int Run(string directory)
     {
         Directory.CreateDirectory(directory);
         ManualResetAndClock();
+        WaveformRuler(directory);
+        KeyStripInteraction(directory);
         using(var session=new A.DocumentSession())
         using(var strip=new C.KeyframeStrip(session){Size=new Size(1600,72)})
         using(var surface=new Bitmap(1600,72)){
@@ -162,7 +283,36 @@ internal static class EditorWorkspaceTests
             var dock=(OdysseyLipSync.UI.OdysseyDockManager)Field(workflow,"dock_");Check(!dock.Panels.ContainsKey("speech"),"main workspace no longer has a Speech Editor launcher panel");
 
             var modes=(WF.TabControl)Field(workflow,"animationModes_");Check(modes.TabPages.Count==5&&modes.TabPages[2].Text=="FDS Controls","Animation Editor contains facial animation tools without speech tabs");
-            var bar=(C.KeyframeBar)Field(workflow,"keyframeBar_");Check(bar.Height==72,"keyframe bar occupies the reserved 72px strip");Check(bar.Controls.Count==1&&bar.Controls[0] is C.KeyframeStrip&&bar.Controls[0].Bounds==bar.ClientRectangle,"bottom strip contains only the full-height keyframe timeline");var strip=(C.KeyframeStrip)bar.Controls[0];Check(strip.CounterText=="180 / 600"&&strip.CounterBounds.Left<10&&strip.CounterBounds.Bottom==strip.Height,"counter overlays the lower-left corner of the keyframe timeline");Capture(form,Path.Combine(directory,"main-keyframe-workspace.png"));
+            var bar=(C.KeyframeBar)Field(workflow,"keyframeBar_");Check(bar.Height==72,"keyframe bar occupies the reserved 72px strip");Check(bar.Controls.Count==1&&bar.Controls[0] is C.KeyframeStrip&&bar.Controls[0].Bounds==bar.ClientRectangle,"bottom strip contains only the full-height keyframe timeline");var strip=(C.KeyframeStrip)bar.Controls[0];Check(strip.CounterText=="180 / 600"&&strip.CounterBounds.Left<10&&strip.CounterBounds.Bottom==strip.Height&&strip.CounterBounds.Width<strip.Width/2,"counter stays at the lower left of the full-width timeline");Capture(form,Path.Combine(directory,"main-keyframe-workspace.png"));
+            var topWave=(C.TimelineControl)Field(workflow,"waveform_");
+            int waveHeight=(int)topWave.GetType().GetMethod("PlotTop",Flags).Invoke(topWave,null);
+            int barHeight=(int)strip.GetType().GetMethod("RulerHeight",Flags).Invoke(strip,null);
+            Check(barHeight==waveHeight&&barHeight==strip.Font.Height+1,"both rulers use the same compact height");
+            Check(topWave.PointToScreen(Point.Empty).X==strip.PointToScreen(Point.Empty).X&&strip.Width==topWave.Width,"aligned timeline client edges");
+            Action verifyView=delegate{
+                Near(topWave.ViewOffset,strip.ViewStart,"shared timeline offset");
+                Near(session.Duration/topWave.ViewZoom,strip.ViewSpan,"shared timeline span");
+                foreach(double f in new[]{0,.25,.5,.9,1}){
+                    var times=new object[]{strip.ViewStart+strip.ViewSpan*f};
+                    float audioX=(float)topWave.GetType().GetMethod("PixelAt",Flags).Invoke(topWave,times);
+                    Near(audioX,(float)strip.GetType().GetMethod("X",Flags).Invoke(strip,times),"peaks and keys share pixel coordinates");
+                }
+            };
+            verifyView();
+            Call(strip,"ZoomAt",strip.Width/2,480);verifyView();
+            var middle=WF.MouseButtons.Middle;
+            double beforePan=strip.ViewStart;
+            Call(topWave,"OnMouseDown",new WF.MouseEventArgs(middle,1,640,25,0));
+            Call(topWave,"OnMouseMove",new WF.MouseEventArgs(middle,1,740,25,0));
+            Call(topWave,"OnMouseUp",new WF.MouseEventArgs(middle,1,740,25,0));
+            Check(strip.ViewStart<beforePan&&session.Position==3,"waveform middle drag pans both without seeking");
+            verifyView();Call(topWave,"NavigateWheel",500,120,true);verifyView();
+            topWave.ZoomBy(1.25);verifyView();
+            session.Play();session.Seek(9.5);verifyView();
+            Check(strip.ViewStart>0&&strip.ViewStart+strip.ViewSpan>=9.5,"both follow playback");
+            session.Seek(.01);verifyView();session.Pause();
+            topWave.ResetView();verifyView();Near(strip.ViewSpan,10,"audio fit resets both timelines");
+            session.Seek(3);
             Call(workflow,"PlayContext",auto,new WF.MouseEventArgs(WF.MouseButtons.Right,1,0,0,0));Check(((WF.Form)Field(bar,"timeWindow_")).Visible,"right-click Play opens modeless Time Configuration");((WF.Form)Field(bar,"timeWindow_")).Close();
             workflow.ShowSpeech();var speech=(C.SpeechEditorWindow)Field(workflow,"speechWindow_");var sample=(WF.ComboBox)Field(speech,"sample_");sample.SelectedItem="AA";speech.LivePreview=true;speech.RequestPreview();Wait(()=>session.SpeechPreview!=null,"sample phoneme builds live preview without a recording");
             session.Seek(1.5);var face=session.CapturePreview().Evaluate();Check(face.Count>0,"speech preview reaches character evaluation");string saved=session.Snapshot();string previousPreview=Odyssey.Classes.Systems.Dialogue.Serialization.PerformanceResourceSerializer.WriteAnimation(session.SpeechPreview);var settings=session.CaptureGenerationSettings();
@@ -178,6 +328,18 @@ internal static class EditorWorkspaceTests
         }
         using(var main=new OdysseyLipSync.Forms.MainForm()){
             main.GetType().GetField("verificationMode_",Flags).SetValue(main,true);main.Show();Pump(200);var ribbon=(WF.ToolStrip)Field(main,"toolbar_");int speechIndex=-1;for(int i=0;i<ribbon.Items.Count;i++)if((string)ribbon.Items[i].Tag=="editPhonemes")speechIndex=i;
+            using(var about=new OdysseyLipSync.Forms.AboutForm()){
+                string version=typeof(OdysseyLipSync.Forms.MainForm).Assembly.GetName().Version.ToString(3);
+                string status=((WF.ToolStripItem)Field(main,"versions_")).Text;
+                Check(about.Controls[0].Controls[2].Text.Contains("LipSync: "+version)&&status.Contains("LipSync: "+version),"About and status match assembly");
+                string sdk=typeof(Odyssey.Classes.Systems.Dialogue.Animation.FacialCurve).Assembly.GetName().Version.ToString(3);
+                Check(about.Controls[0].Controls[2].Text.Contains("SDK: "+sdk)&&status.Contains("SDK: "+sdk),"SDK About and status match assembly");
+                Console.WriteLine("Verified About and status for LipSync "+version+", SDK "+sdk);
+            }
+            var area=WF.Screen.PrimaryScreen.WorkingArea;
+            Console.WriteLine("Pointer display {0}, main window {1}, primary {2}, bounds {3}",WF.Screen.FromPoint(WF.Cursor.Position).DeviceName,WF.Screen.FromControl(main).DeviceName,WF.Screen.PrimaryScreen.DeviceName,main.Bounds);
+            Check(main.StartPosition==WF.FormStartPosition.Manual&&WF.Screen.FromControl(main).Primary,"main window starts on the primary desktop");
+            Check(main.Left==area.Left+Math.Max(0,(area.Width-main.Width)/2)&&main.Top==area.Top+Math.Max(0,(area.Height-main.Height)/2),"center within the primary working area");
             Check(speechIndex>0&&(string)ribbon.Items[speechIndex-1].Tag=="workflow:audio"&&(string)ribbon.Items[speechIndex+1].Tag=="workflow:match","Speech Editor ribbon button sits between Add Audio and Match Script");Check(ribbon.Items[speechIndex].Image!=null&&ribbon.Items[speechIndex].Text=="Speech Editor","Speech Editor has its own ribbon icon and label");
             ribbon.Items[speechIndex].PerformClick();var workflow=(C.ProductionWorkflowControl)Field(main,"production_");Check(((WF.Form)Field(workflow,"speechWindow_")).Visible,"ribbon opens the modeless Speech Editor");((WF.Form)Field(workflow,"speechWindow_")).Hide();Capture(main,Path.Combine(directory,"ribbon-and-animation-bar.png"));main.Size=main.MinimumSize;Pump(100);var media=((WF.Control)Field(workflow,"autoKeyButton_")).Parent;foreach(WF.Control item in media.Parent.Controls)Check(media.Parent.ClientRectangle.Contains(item.Bounds),"top media row fits the minimum window width: "+item.Bounds);foreach(WF.Control item in media.Controls)Check(item.Height==24&&media.ClientRectangle.Contains(item.Bounds),"all media controls retain their 24px height");Capture(main,Path.Combine(directory,"minimum-window.png"));main.Close();
         }

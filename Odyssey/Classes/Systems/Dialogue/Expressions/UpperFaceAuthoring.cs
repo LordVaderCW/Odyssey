@@ -51,7 +51,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Expressions
             {
                 var old=MetaHumanFaceMap.SourceCurve(animation,item.Key); if(old!=null && old.Locked) continue; if(old!=null)old=ExplicitCurve(old);
                 var curve=new FacialCurve{Channel=item.Key,Manual=true,Visible=old==null || old.Visible};
-                if(old!=null) foreach(var key in old.Keys) if(key.Time<start||key.Time>end) curve.Keys.Add(new FacialKey{Time=key.Time,Value=key.Value,Interpolation=key.Interpolation,InTangent=key.InTangent,OutTangent=key.OutTangent,InWeight=key.InWeight,OutWeight=key.OutWeight});
+                if(old!=null) foreach(var key in old.Keys) if(key.Time<start||key.Time>end) curve.Keys.Add(new FacialKey{AutoKeyed=key.AutoKeyed,Time=key.Time,Value=key.Value,Interpolation=key.Interpolation,InTangent=key.InTangent,OutTangent=key.OutTangent,InWeight=key.InWeight,OutWeight=key.OutWeight});
                 // Keep neutral outside a newly authored region, including an explicit origin.
                 if(old==null && start>0) curve.Keys.Add(new FacialKey{Time=0,Value=0,Interpolation=FacialInterpolation.Constant});
                 var startKey=new FacialKey{Time=start,Value=old==null?0:old.Evaluate(start),Interpolation=FacialInterpolation.SmoothStep}; curve.Keys.Add(startKey);
@@ -100,7 +100,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Expressions
         private static FacialCurve ExplicitCurve(FacialCurve source)
         {
             var result=new FacialCurve{Channel=source.Channel,Visible=source.Visible,Manual=source.Manual};
-            foreach(var k in source.Keys)result.Keys.Add(new FacialKey{Time=k.Time,Value=k.Value,Interpolation=k.Interpolation,InTangent=k.InTangent,OutTangent=k.OutTangent,InWeight=k.InWeight,OutWeight=k.OutWeight});
+            foreach(var k in source.Keys)result.Keys.Add(new FacialKey{AutoKeyed=k.AutoKeyed,Time=k.Time,Value=k.Value,Interpolation=k.Interpolation,InTangent=k.InTangent,OutTangent=k.OutTangent,InWeight=k.InWeight,OutWeight=k.OutWeight});
             var mids=new List<FacialKey>();
             for(int i=0;i+1<source.Keys.Count;++i)
             {

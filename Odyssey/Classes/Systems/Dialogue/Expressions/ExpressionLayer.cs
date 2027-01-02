@@ -52,14 +52,19 @@ namespace Odyssey.Classes.Systems.Dialogue.Expressions
         {var names=new List<string>();foreach(var d in new[]{control.Positive,control.Negative})if(d!=null){names.Add(d.WeightChannel);names.Add(d.EnabledChannel);}if(control.Negative!=null)names.Add(AxisChannel(control));return names.ToArray();}
         /// <summary>Keys both endpoints atomically, including the centered-axis evaluation marker.</summary>
         public static void SetControlKey(FacialAnimation animation,FacialControlDefinition control,double time,double position,bool enabled,FacialInterpolation mode)
+        { SetControlKey(animation,control,time,position,enabled,mode,false); }
+        private static void SetControlKey(FacialAnimation animation,FacialControlDefinition control,double time,double position,bool enabled,FacialInterpolation mode,bool autoKeyed)
         {
             if(animation==null||control==null||!controls.Contains(control)||double.IsNaN(position)||double.IsInfinity(position)||position<0||position>1)throw new ArgumentException("Invalid expression control key.");
             foreach(string name in ControlChannels(control)){var curve=animation.Curves.Find(delegate(FacialCurve c){return c.Channel==name;});if(curve!=null&&curve.Locked)throw new InvalidOperationException("This expression track is locked.");}
-            SetKey(animation,control.Positive,time,control.PositiveStrength(position),enabled,mode);
-            if(control.Negative!=null){SetKey(animation,control.Negative,time,control.NegativeStrength(position),enabled,mode);Insert(animation,AxisChannel(control),0,1,FacialInterpolation.Constant);}
+            SetKey(animation,control.Positive,time,control.PositiveStrength(position),enabled,mode,autoKeyed);
+            if(control.Negative!=null){SetKey(animation,control.Negative,time,control.NegativeStrength(position),enabled,mode,autoKeyed);Insert(animation,AxisChannel(control),0,1,FacialInterpolation.Constant);}
         }
         /// <summary>Auto Key preserves existing animation and establishes neutral frame-zero values for new tracks.</summary>
         public static void SetAutoKey(FacialAnimation animation,FacialControlDefinition control,double time,double position,bool enabled,FacialInterpolation mode)
+        { SetFrameKey(animation,control,time,position,enabled,mode,true); }
+        /// <summary>Replace a control frame, distinguishing explicit pose insertion from Auto Key recording.</summary>
+        public static void SetFrameKey(FacialAnimation animation,FacialControlDefinition control,double time,double position,bool enabled,FacialInterpolation mode,bool autoKeyed)
         {
             if(animation==null||control==null||!controls.Contains(control)||double.IsNaN(time)||double.IsInfinity(time)||time<0||time>animation.Duration||animation.FramesPerSecond<=0||double.IsNaN(position)||double.IsInfinity(position)||position<0||position>1||!Enum.IsDefined(typeof(FacialInterpolation),mode))throw new ArgumentException("Invalid Auto Key time, value or control.");
             foreach(string name in ControlChannels(control)){var curve=animation.Curves.Find(delegate(FacialCurve c){return c.Channel==name;});if(curve!=null&&curve.Locked)throw new InvalidOperationException("This expression track is locked.");}
@@ -73,7 +78,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Expressions
                     // Replace a key in the selected frame rather than creating almost coincident keys.
                     curve.Keys.RemoveAll(delegate(FacialKey key){return Math.Abs(key.Time-time)<.5/animation.FramesPerSecond+1e-9;});
                 }
-            SetControlKey(animation,control,time,position,enabled,mode);
+            SetControlKey(animation,control,time,position,enabled,mode,autoKeyed);
         }
         /// <summary>Stable, ordinary manual curve containing an influence strength.</summary>
         public static string InfluenceChannel(FacialLayerDefinition source,FacialLayerDefinition target) {return "ODYSSEY_influence_"+source.Id+"__"+target.Id;}
@@ -96,6 +101,9 @@ namespace Odyssey.Classes.Systems.Dialogue.Expressions
         {string channel=InfluenceChannel(source,target);result[channel]=new FacialCurve{Channel=channel,Manual=true,Keys=new List<FacialKey>{new FacialKey{Time=0,Value=amount,Interpolation=FacialInterpolation.Constant}}};}
         /// <summary>Keys every direction of a relationship without discarding other animation keys.</summary>
         public static void SetInfluenceKey(FacialAnimation animation,FacialControlDefinition source,FacialControlDefinition target,double time,double amount,FacialInterpolation mode)
+        { SetInfluenceKey(animation,source,target,time,amount,mode,false); }
+        /// <summary>Record the origin of a frame-snapped influence key.</summary>
+        public static void SetInfluenceKey(FacialAnimation animation,FacialControlDefinition source,FacialControlDefinition target,double time,double amount,FacialInterpolation mode,bool autoKeyed)
         {
             var values=InfluenceCurves(source,target,amount);
             if(animation==null||double.IsNaN(time)||double.IsInfinity(time)||time<0||time>animation.Duration||animation.FramesPerSecond<=0||!Enum.IsDefined(typeof(FacialInterpolation),mode))throw new ArgumentException("Invalid influence key time or interpolation.");
@@ -105,7 +113,7 @@ namespace Odyssey.Classes.Systems.Dialogue.Expressions
             {
                 var curve=animation.Curves.Find(delegate(FacialCurve c){return c.Channel==value.Key;});
                 if(curve!=null)curve.Keys.RemoveAll(delegate(FacialKey k){return Math.Abs(k.Time-time)<.5/animation.FramesPerSecond+1e-9;});
-                Insert(animation,value.Key,time,value.Value==null?0:value.Value.Evaluate(0),mode);
+                Insert(animation,value.Key,time,value.Value==null?0:value.Value.Evaluate(0),mode,autoKeyed);
             }
         }
         /// <summary>Whether the animation contains authored layer controls.</summary>
@@ -116,18 +124,20 @@ namespace Odyssey.Classes.Systems.Dialogue.Expressions
         public static bool Enabled(FacialAnimation animation,FacialLayerDefinition definition,double time) {return animation!=null&&animation.Evaluate(definition.EnabledChannel,time)>=.5;}
         /// <summary>Writes validated manual intensity and enabled keys, preserving locked tracks.</summary>
         public static void SetKey(FacialAnimation animation,FacialLayerDefinition definition,double time,double strength,bool enabled,FacialInterpolation interpolation)
+        { SetKey(animation,definition,time,strength,enabled,interpolation,false); }
+        private static void SetKey(FacialAnimation animation,FacialLayerDefinition definition,double time,double strength,bool enabled,FacialInterpolation interpolation,bool autoKeyed)
         {
             if(!Enum.IsDefined(typeof(FacialInterpolation),interpolation)||animation==null||definition==null||!definitions.Contains(definition)||double.IsNaN(time)||double.IsInfinity(time)||time<0||time>animation.Duration||double.IsNaN(strength)||double.IsInfinity(strength)||strength<0||strength>1)throw new ArgumentException("Invalid expression key.");
             foreach(string name in new[]{definition.WeightChannel,definition.EnabledChannel}){var existing=animation.Curves.Find(delegate(FacialCurve c){return c.Channel==name;});if(existing!=null&&existing.Locked)throw new InvalidOperationException("This expression track is locked.");}
-            Insert(animation,definition.WeightChannel,time,strength,interpolation);Insert(animation,definition.EnabledChannel,time,enabled?1:0,FacialInterpolation.Constant);
+            Insert(animation,definition.WeightChannel,time,strength,interpolation,autoKeyed);Insert(animation,definition.EnabledChannel,time,enabled?1:0,FacialInterpolation.Constant,autoKeyed);
         }
-        private static void Insert(FacialAnimation animation,string channel,double time,double value,FacialInterpolation mode)
+        private static void Insert(FacialAnimation animation,string channel,double time,double value,FacialInterpolation mode,bool autoKeyed=false)
         {
             var curve=animation.Curves.Find(delegate(FacialCurve c){return c.Channel==channel;});
             if(curve==null){curve=new FacialCurve{Channel=channel,Manual=true};animation.Curves.Add(curve);if(time>0)curve.Keys.Add(new FacialKey{Time=0,Value=0,Interpolation=FacialInterpolation.Constant});}
             curve.Manual=true;var key=curve.Keys.Find(delegate(FacialKey k){return Math.Abs(k.Time-time)<1e-8;});
             if(key==null){key=new FacialKey{Time=time};curve.Keys.Add(key);curve.Keys.Sort(delegate(FacialKey a,FacialKey b){return a.Time.CompareTo(b.Time);});}
-            key.Value=value;key.Interpolation=mode;
+            key.Value=value;key.Interpolation=mode;key.AutoKeyed=autoKeyed;
         }
         /// <summary>Composes keyed layers and optional transient audition into evaluated controls.</summary>
         public static void Apply(FacialAnimation animation,double time,Dictionary<string,double> controls,IDictionary<string,double> preview)

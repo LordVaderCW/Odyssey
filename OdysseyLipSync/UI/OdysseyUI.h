@@ -37,7 +37,7 @@ ref class OdysseyPalette sealed
 public ref class OdysseyControlPreferences sealed
 {
 public:
-    OdysseyControlPreferences(){Version=4;ShowPanelMaximizeButtons=true;ShowPanelIcons=true;ShowPanelMenus=true;ShowPanelCloseButtons=true;TitleAlignment="Left";IconAlignment="Left";TitleHeight=36;IconWidth=22;IconHeight=22;HeaderPadding=4;HeaderMargin=0;HeaderInset=4;HeaderButtonPadding=4;ToolbarButtonSize=32;ToolbarIconSize=24;ToolbarHeight=40;ToolbarPadding=4;RibbonButtonHeight=56;RibbonIconSize=24;RibbonPadding=4;TabHeight=30;TabPaddingX=12;TabPaddingY=4;ContentInset=4;CommandRowHeight=44;CommandPadding=6;ButtonHeight=28;FieldHeight=26;RowHeight=24;ScrollBarWidth=10;SplitterWidth=10;SectionTransitionMs=250;}
+    OdysseyControlPreferences(){Version=4;ShowPanelMaximizeButtons=true;ShowPanelIcons=true;ShowPanelMenus=true;ShowPanelCloseButtons=true;TitleAlignment="Left";IconAlignment="Left";TitleHeight=24;IconWidth=16;IconHeight=16;HeaderPadding=2;HeaderMargin=0;HeaderInset=2;HeaderButtonPadding=4;ToolbarButtonSize=32;ToolbarIconSize=24;ToolbarHeight=40;ToolbarPadding=4;RibbonButtonHeight=56;RibbonIconSize=24;RibbonPadding=4;TabHeight=30;TabPaddingX=12;TabPaddingY=4;ContentInset=4;CommandRowHeight=44;CommandPadding=6;ButtonHeight=28;FieldHeight=26;RowHeight=24;ScrollBarWidth=10;SplitterWidth=10;SectionTransitionMs=250;}
     property String^ PreviewDnaPath;
     property String^ TitleAlignment;
     property String^ IconAlignment;
@@ -94,6 +94,7 @@ public
 ref class OdysseyThemeManager abstract sealed
 {
   public:
+    static property Drawing::Font^ PanelTitleFont { Drawing::Font^ get(); }
     static property OdysseyPalette ^ Palette { OdysseyPalette ^ get(); } static property Drawing::Font ^
         Font { Drawing::Font ^ get(); } static void Apply(Control ^ root);
     static int Scale(Control ^ control, int logical);
@@ -117,6 +118,7 @@ ref class OdysseyThemeManager abstract sealed
   private:
     static OdysseyPalette ^ palette_;
     static Drawing::Font ^ font_;
+    static Drawing::Font ^ panelTitleFont_;
     static Drawing::Font ^ toolbarFont_;
     static String^ preset_="Light";
     static String^ basePreset_="Light";
@@ -184,9 +186,16 @@ ref class OdysseyButton : Button
     virtual void OnKeyUp(KeyEventArgs ^ e) override;
     virtual void OnLostFocus(EventArgs ^ e) override;
 
-  private:
     bool hot_;
     bool pressed_;
+};
+ref class OdysseySectionHeader sealed : OdysseyButton
+{
+  public:
+    OdysseySectionHeader();
+    property bool Expanded;
+  protected:
+    virtual void OnPaint(PaintEventArgs^ e) override;
 };
 /// <summary>Native selection behavior with supplied Odyssey artwork.</summary>
 public ref class OdysseyCheckBox : CheckBox

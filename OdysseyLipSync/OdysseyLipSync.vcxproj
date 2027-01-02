@@ -170,6 +170,8 @@
     <ClInclude Include="Audio\NativeMp3Decoder.h" />
     <ClInclude Include="Interoperability\AudioImporter.h" />
     <ClInclude Include="Controls\TimelineControl.h" /><ClInclude Include="Controls\KeyframeBar.h" /><ClInclude Include="Controls\SpeechEditor.h" />
+    <ClInclude Include="Controls\TimelineRuler.h" />
+    <ClInclude Include="Controls\TimelineViewport.h" />
     <ClInclude Include="Forms\AnimationGenerationForm.h" />
     <ClInclude Include="Forms\NewProjectForm.h" />
     <ClInclude Include="UI\OdysseyUI.h" />
@@ -241,7 +243,7 @@
     <ClCompile Include="Forms\RecordingPreviewForm.cpp" />
     <ClCompile Include="Forms\UpperFaceEditorForm.cpp" />
     <ClCompile Include="Unreal\PreviewController.cpp" />
-    <ClCompile Include="Unreal\FacePreviewBridge.cpp" /><ClCompile Include="Unreal\FaceFeedback.cpp" /><ClCompile Include="Controls\UnrealFeedbackControl.cpp" /><ClCompile Include="Controls\FacialSetupControl.cpp" /><ClCompile Include="Controls\FacialAuthoring.cpp" />
+    <ClCompile Include="Unreal\FacePreviewBridge.cpp" /><ClCompile Include="Unreal\FaceFeedback.cpp" /><ClCompile Include="Controls\UnrealFeedbackControl.cpp" /><ClCompile Include="Controls\FacialSetupControl.cpp" /><ClCompile Include="Controls\InterpolationEditor.cpp" /><ClCompile Include="Controls\FacialAuthoring.cpp" />
     <ClCompile Include="Rendering\MetaHumanSchematicPose.cpp" />
     <ClCompile Include="Rendering\MouthWireTopology.cpp" />
     <ClCompile Include="Forms\ScreenplayForm.cpp" />

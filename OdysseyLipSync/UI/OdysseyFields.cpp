@@ -39,14 +39,10 @@ void OdysseyFieldArtwork::Field(Graphics^ g,Rectangle bounds,String^ kind,int bu
 }
 void OdysseyFieldArtwork::MenuItem(Graphics^ g,Rectangle bounds,bool enabled,bool selected)
 {
-    auto saved=g->Save();
-    try
-    {
-        g->InterpolationMode=Drawing2D::InterpolationMode::HighQualityBicubic;g->PixelOffsetMode=Drawing2D::PixelOffsetMode::HighQuality;
-        auto image=OdysseyIconRegistry::GetFieldComponent("DropdownMenus","MenuItem"+FieldState(enabled,selected));
-        FieldStrip(g,image,selected&&enabled?Rectangle(16,100,224,56):Rectangle(15,99,226,58),bounds,6,3);
-    }
-    finally{g->Restore(saved);}
+    auto p=OdysseyThemeManager::Palette;
+    if(enabled&&selected)g->FillRectangle(OdysseyDrawing::Brush(p->Navy),bounds);
+    else if(bounds.Width>12)
+        g->DrawLine(OdysseyDrawing::Pen(Color::FromArgb(70,p->Grid)),bounds.Left+6,bounds.Bottom-1,bounds.Right-7,bounds.Bottom-1);
 }
 void OdysseyFieldArtwork::MenuSurface(Graphics^ g,Rectangle bounds,bool enabled)
 {
