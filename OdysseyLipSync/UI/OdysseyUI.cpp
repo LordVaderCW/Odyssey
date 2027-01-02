@@ -570,6 +570,22 @@ void OdysseyFlatRenderer::OnRenderSeparator(ToolStripSeparatorRenderEventArgs^ e
 }
 void OdysseyFlatRenderer::OnRenderImageMargin(ToolStripRenderEventArgs ^)
 { /* Keep the supplied context-menu surface beneath native checks and icons. */ }
+OdysseyPanelTitle::OdysseyPanelTitle(String^ caption)
+{
+    Text=caption;Dock=DockStyle::Fill;Margin=System::Windows::Forms::Padding(0);
+    SetStyle(ControlStyles::UserPaint|ControlStyles::OptimizedDoubleBuffer|ControlStyles::ResizeRedraw,true);
+    AccessibleRole=System::Windows::Forms::AccessibleRole::StaticText;
+}
+void OdysseyPanelTitle::OnPaint(PaintEventArgs^ e)
+{
+    auto p=OdysseyThemeManager::Palette;
+    DrawPanelSurface(e->Graphics,this,0.f,false,false);
+    int pad=OdysseyThemeManager::Scale(this,10);
+    auto font=OdysseyThemeManager::PanelTitleFont;
+    int detail=String::IsNullOrEmpty(detail_)?0:Math::Min(Width/2,TextRenderer::MeasureText(detail_,font).Width+pad);
+    DrawPanelTitle(e->Graphics,Rectangle(pad,0,Width-2*pad-detail,Height),Text,font,p->BrandWhite,StringAlignment::Near);
+    if(detail>0)DrawPanelTitle(e->Graphics,Rectangle(Width-pad-detail,0,detail,Height),detail_,font,p->BrandWhite,StringAlignment::Far);
+}
 OdysseySectionHeader::OdysseySectionHeader()
 {
     CompactHeight=true;
@@ -1205,7 +1221,7 @@ ref class BoundRowComparer sealed : IComparer<Object ^>
 };
 void OdysseyDataGrid::SortColumn(Object ^, DataGridViewCellMouseEventArgs ^ e)
 {
-    if (e->ColumnIndex < 0 || IsCurrentCellInEditMode || sortWorker_->IsBusy)
+    if (e->ColumnIndex < 0 || Columns[e->ColumnIndex]->SortMode == DataGridViewColumnSortMode::NotSortable || IsCurrentCellInEditMode || sortWorker_->IsBusy)
         return;
     descending_ = sorted_ == e->ColumnIndex ? !descending_ : false;
     sorted_ = e->ColumnIndex;

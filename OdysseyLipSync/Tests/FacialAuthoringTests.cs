@@ -164,8 +164,45 @@ internal static class FacialAuthoringTests
     var proposed=(double[])Field(Field(dialog,"preview_"),"Transition");
     Check(proposed!=null&&dialog.Settings.Matches(config)&&large.Graph.Width>400,"generation window binds custom points and exposes expanded editing surface");
     Near(proposed[200],large.Graph.Curve.Evaluate(200.0/599),"generation preview uses edited transition");
-    using(var image=new Bitmap(dialog.Width,dialog.Height)){dialog.DrawToBitmap(image,dialog.ClientRectangle);image.Save(Path.Combine(directory,"custom-generation.png"));}
+    using(var image=new Bitmap(dialog.ClientSize.Width,dialog.ClientSize.Height)){foreach(WF.Control child in dialog.Controls)child.DrawToBitmap(image,child.Bounds);image.Save(Path.Combine(directory,"custom-generation.png"));}
+    var rate=(WF.ComboBox)Field(dialog,"rate_");var lead=(WF.NumericUpDown)Field(dialog,"lead_");
+    var tolerance=(WF.NumericUpDown)Field(dialog,"reduction_");
+    foreach(var n in new[]{lead,tolerance})Check(n.Height>=UI.OdysseyThemeManager.Scale(n,UI.OdysseyControlSettings.Current.FieldHeight)&&n.Parent.ClientRectangle.Contains(n.Bounds),"generation numeric field fits "+n.AccessibleName+" "+n.Bounds+" in "+n.Parent.ClientRectangle);
+    Check(rate.Height>=24&&rate.Parent.ClientRectangle.Contains(rate.Bounds),"generation FPS selector fits");
+    var preview=(OdysseyLipSync.Forms.GenerationCurvePreview)Field(dialog,"preview_");
+    var existing=(WF.CheckBox)Field(dialog,"current_");var candidate=(WF.CheckBox)Field(dialog,"proposed_");
+    existing.Checked=false;candidate.Checked=false;Check(existing.Checked,"comparison always shows at least one curve");
+    candidate.Checked=true;
+    double span=preview.Span;Call(preview,"View",span*.2,span*.25);Near(preview.Span,span*.25,"preview zoom");
+    Call(preview,"OnMouseDown",new WF.MouseEventArgs(WF.MouseButtons.Middle,1,160,60,0));
+    Call(preview,"OnMouseMove",new WF.MouseEventArgs(WF.MouseButtons.Middle,1,80,60,0));
+    Call(preview,"OnMouseUp",new WF.MouseEventArgs(WF.MouseButtons.Middle,1,80,60,0));
+    Check(preview.Offset>span*.2,"preview middle drag pans");
+    preview.Fit();Near(preview.Span,span,"preview fits the original clip");
+    Call(dialog,"Reset",null,EventArgs.Empty);
+    Check(dialog.Settings.Vowels.Matches(config.Vowels)&&dialog.Settings.SmoothVowelEntry,"defaults preserve speech settings");
+    ((WF.Button)Field(dialog,"revert_")).PerformClick();
+    Check(dialog.Settings.Matches(config)&&dialog.Interpolation==FacialInterpolation.Bezier,"revert restores original points and handles");
+    dialog.Size=dialog.MinimumSize;WF.Application.DoEvents();
+    Check(large.Graph.Width>400&&large.Graph.Height>140&&preview.Height>140,"both plots remain usable at minimum size");
+    using(var image=new Bitmap(dialog.ClientSize.Width,dialog.ClientSize.Height)){foreach(WF.Control child in dialog.Controls)child.DrawToBitmap(image,child.Bounds);image.Save(Path.Combine(directory,"generation-minimum.png"));}
     dialog.Close();
+   }
+   string fixture=Environment.GetEnvironmentVariable("ODYSSEY_GENERATION_PREVIEW_FIXTURE");
+   if(!String.IsNullOrEmpty(fixture)){
+    var recording=DialogueProjectSerializer.Load(fixture);var line=recording.Lines[0];
+    var manifest=new App.ProductionManifest{FramesPerSecond=recording.FramesPerSecond,AnticipationSeconds=recording.AnticipationSeconds,GenerationInterpolation=recording.GenerationInterpolation,GenerationSettings=recording.GenerationSettings};
+    using(var dialog=new OdysseyLipSync.Forms.AnimationGenerationForm(manifest,line.Animation,line.Phonemes)){
+     dialog.StartPosition=WF.FormStartPosition.Manual;dialog.Location=new Point(-30000,-30000);dialog.ShowInTaskbar=false;dialog.Show();
+     var preview=(OdysseyLipSync.Forms.GenerationCurvePreview)Field(dialog,"preview_");var clock=System.Diagnostics.Stopwatch.StartNew();
+     while(preview.Transition==null&&clock.Elapsed.TotalSeconds<15){WF.Application.DoEvents();System.Threading.Thread.Sleep(5);}
+     Check(preview.Transition!=null&&preview.Span>1,"recording track preview ready");
+     foreach(string theme in new[]{"Light","Dark"}){
+      UI.OdysseyThemeManager.SetPreset(theme);UI.OdysseyThemeManager.Apply(dialog);WF.Application.DoEvents();
+      using(var image=new Bitmap(dialog.ClientSize.Width,dialog.ClientSize.Height)){foreach(WF.Control child in dialog.Controls)child.DrawToBitmap(image,child.Bounds);image.Save(Path.Combine(directory,"generation-"+theme+".png"));}
+     }
+     UI.OdysseyThemeManager.SetPreset("Light");dialog.Close();
+    }
    }
    var isolated=config.Copy();isolated.Points[0].Value=.03;Check(!config.Matches(isolated)&&config.Points[0].Value>.6,"deep copy of points");
    isolated.Points[0].Time=double.NaN;bool rejected=false;try{isolated.Validate();}catch(FormatException){rejected=true;}Check(rejected,"reject invalid point");

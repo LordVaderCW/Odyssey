@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Threading;
 using WF=System.Windows.Forms;
 using C=OdysseyLipSync.Controls;
+using UI=OdysseyLipSync.UI;
 using A=OdysseyLipSync.Application;
 using Odyssey.Classes.Systems.Dialogue.Animation;
 using Odyssey.Classes.Systems.Dialogue.Expressions;
@@ -187,9 +188,81 @@ internal static class EditorWorkspaceTests
             form.Close();
         }
     }
+    static void SpeechPreviewLayout(string directory)
+    {
+        var source=Environment.GetEnvironmentVariable("ODYSSEY_GENERATION_PREVIEW_FIXTURE");
+        if(String.IsNullOrEmpty(source))return;
+        var theme=UI.OdysseyThemeManager.Preset;
+        try{
+            using(var session=new A.DocumentSession())
+            using(var setup=new C.FacialSetupControl(session))
+            using(var speech=new C.SpeechEditorWindow(session,setup)){
+                session.Open(source);session.SelectLine(0);
+                string audio=Environment.GetEnvironmentVariable("ODYSSEY_SPEECH_AUDIO");
+                if(!String.IsNullOrEmpty(audio))session.SetAudio(Odyssey.Classes.Systems.Dialogue.Audio.WaveDecoder.Load(audio));
+                string original=session.Snapshot();
+                speech.StartPosition=WF.FormStartPosition.Manual;speech.Location=new Point(-30000,-30000);speech.ShowInTaskbar=false;speech.Show();
+                var sample=(WF.ComboBox)Field(speech,"sample_");var tabs=(WF.TabControl)Field(speech,"tabs_");
+                var viseme=(WF.ComboBox)Field(speech,"viseme_");var apply=(WF.Button)Field(speech,"apply_");
+                var lanes=(C.TimelineControl[])Field(speech,"timelines_");
+                Check(sample.SelectedIndex==0,"loading a recording after editor construction selects its phonemes");
+                Wait(()=>apply.Enabled&&lanes[1].PreviewPhonemes!=null,"recording preview is ready");
+                Check(lanes[1].PreviewPhonemes.Items.Count==session.SelectedLine.Phonemes.Items.Count,"recorded timing count matches");
+                var sections=(WF.Control)Field(setup,"speechSections_");
+                foreach(WF.Control child in sections.Controls[0].Controls)
+                    if(child is WF.Button&&!((WF.Control)child.Tag).Visible)((WF.Button)child).PerformClick();
+                Pump(500);session.Seek(8.1);
+                Action<string> capture=name=>{
+                    Pump(120);
+                    using(var image=new Bitmap(speech.ClientSize.Width,speech.ClientSize.Height)){
+                        foreach(WF.Control child in speech.Controls)child.DrawToBitmap(image,child.Bounds);
+                        image.Save(Path.Combine(directory,"speech-"+name+".png"));
+                    }
+                };
+                foreach(string preset in new[]{"Light","Dark"}){
+                    UI.OdysseyThemeManager.SetPreset(preset);UI.OdysseyThemeManager.Apply(speech);capture(preset);
+                }
+                lanes[0].ZoomBy(22);Near(lanes[0].ViewZoom,lanes[2].ViewZoom,"recording zoom reaches visemes");
+                lanes[2].SetViewport(28,7.5);Near(lanes[1].ViewOffset,7.5,"panning a viseme lane moves phonemes");
+                capture("detail");
+                var title=(WF.Control)Field(speech,"transportTitle_");
+                Check(title.Text!="Playback","the current sound and viseme are visible even when blocks are too small");
+                lanes[2].SelectionStart=8;lanes[2].SelectionEnd=8.25;lanes[2].LoopRange(null,EventArgs.Empty);
+                Near(lanes[0].SelectionStart,8,"selected region shared with waveform");
+                lanes[0].ClearRange(null,EventArgs.Empty);Near(lanes[2].SelectionEnd,0,"clearing waveform range clears all lanes");
+                session.LoopPlayback=false;
+                tabs.SelectedIndex=1;capture("timings");
+                var table=(WF.DataGridView)Field(speech,"phones_");
+                Near(session.Position,8.1,"opening timings keeps the playhead in place");
+                Check(table.CurrentRow.Index>0&&Convert.ToDouble(table.CurrentRow.Cells[1].Value)<=8.1&&Convert.ToDouble(table.CurrentRow.Cells[2].Value)>8.1,"timings jump to the playing phoneme");
+                Check(Convert.ToString(table.CurrentRow.Cells[1].FormattedValue)==Convert.ToDouble(table.CurrentRow.Cells[1].Value).ToString("F3"),"grid shows seconds to three decimals");
+                Check(apply.Text=="Apply timings"&&!apply.Enabled,"only the timing action is offered on the timing tab");
+                tabs.SelectedIndex=2;capture("overview");
+                var channels=(WF.ComboBox)Field(speech,"channels_");channels.SelectedItem="jawOpen";capture("jaw");
+                tabs.SelectedIndex=0;speech.Size=speech.MinimumSize;capture("compact");
+                Check(!apply.Parent.ClientRectangle.IsEmpty&&apply.Parent.ClientRectangle.Contains(apply.Bounds),"primary action fits compact footer");
+                viseme.SelectedItem="Open";Check(!apply.Enabled&&sample.SelectedIndex>0,"choosing a viseme invalidates the previous result");
+                Wait(()=>apply.Enabled&&apply.Text=="Apply sample","sample action identifies replacement");
+                speech.LivePreview=false;
+                Check(!apply.Enabled&&session.SpeechPreview==null,"no stale preview can be applied");
+                Check(session.Snapshot()==original,"preview and theme changes leave the recording intact");
+                tabs.SelectedIndex=1;var row=table.CurrentRow;var previous=session.SelectedLine.Phonemes.Items[0];
+                row.Cells[3].Value="test";
+                Check(apply.Enabled,"editing a phoneme enables the timing action");
+                tabs.SelectedIndex=0;speech.LivePreview=true;Wait(()=>session.SpeechPreview!=null,"preview available during a timing edit");
+                Check(!apply.Enabled,"pending timings block applying an outdated preview");
+                tabs.SelectedIndex=1;apply.PerformClick();
+                var updated=session.SelectedLine.Phonemes.Items[0];
+                Check(updated.End==previous.End&&updated.Manual==previous.Manual&&updated.Confidence==previous.Confidence,"untouched phoneme precision and flags survive editing another row");
+                Check(session.SelectedLine.Phonemes.Items.Exists(x=>x.Word=="test"),"footer applies edited grid values");
+                speech.Close();
+            }
+        }finally{UI.OdysseyThemeManager.SetPreset(theme);}
+    }
     public static int Run(string directory)
     {
         Directory.CreateDirectory(directory);
+        SpeechPreviewLayout(directory);
         ManualResetAndClock();
         WaveformRuler(directory);
         KeyStripInteraction(directory);
@@ -320,7 +393,7 @@ internal static class EditorWorkspaceTests
             var vowel=settings.Settings.Vowels;var modeProperty=vowel.GetType().GetProperty("Mode");modeProperty.SetValue(vowel,Enum.Parse(modeProperty.PropertyType,"EaseIn"),null);session.CommitGenerationSettings(settings);Wait(()=>session.SpeechPreview!=null,"changing vowel curve regenerates live preview");Check(previousPreview!=Odyssey.Classes.Systems.Dialogue.Serialization.PerformanceResourceSerializer.WriteAnimation(session.SpeechPreview),"vowel settings change generated preview data");Check(session.Animation.Curves.Count>50,"live preview preserves authored facial tracks");
             var timelines=(C.TimelineControl[])Field(speech,"timelines_");timelines[0].ZoomBy(2);Near(timelines[1].ViewZoom,timelines[0].ViewZoom,"phoneme zoom follows audio");Near(timelines[2].ViewOffset,timelines[0].ViewOffset,"viseme pan follows audio");
             using(var button=new WF.Button{Tag="Apply speech"})Call(speech,"Command",button,EventArgs.Empty);Check(session.Animation.Curves.Count>50,"applying speech preserves manual face curves");Wait(()=>session.SpeechPreview!=null,"applied speech refreshes its live preview");Check(session.SelectedLine.Phonemes!=null&&session.SelectedLine.Phonemes.Items.Count==3,"applying audition saves its phoneme timing with the animation");Capture(speech,Path.Combine(directory,"speech-editor.png"));
-            var speechTabs=(WF.TabControl)Field(speech,"tabs_");speechTabs.SelectedIndex=3;Capture(speech,Path.Combine(directory,"speech-curves.png"));speech.Size=speech.MinimumSize;Pump(50);
+            var speechTabs=(WF.TabControl)Field(speech,"tabs_");speechTabs.SelectedIndex=2;Capture(speech,Path.Combine(directory,"speech-curves.png"));speech.Size=speech.MinimumSize;Pump(50);
             var toolbar=((WF.Control)Field(speech,"live_")).Parent;foreach(WF.Control control in toolbar.Controls)Check(toolbar.ClientRectangle.Contains(control.Bounds),"speech toolbar fits minimum window size");Capture(speech,Path.Combine(directory,"speech-editor-small.png"));
             speechTabs.SelectedIndex=1;var grid=(WF.DataGridView)Field(speech,"phones_");string beforePhones=session.Snapshot();grid.Rows.Clear();grid.Rows.Add("AA",1,2,"a");grid.Rows.Add("B",1.5,2.5,"b");Call(speech,"SavePhones",null,EventArgs.Empty);Check(session.Snapshot()==beforePhones,"overlapping phoneme timings are rejected atomically");grid.Rows[1].Cells[1].Value=2.1;Call(speech,"SavePhones",null,EventArgs.Empty);Check(session.SelectedLine.Phonemes.Items.Count==2&&session.SelectedLine.Phonemes.Items[1].Manual,"valid timing edits are saved as manual phonemes");session.Undo();Check(session.SelectedLine.Phonemes.Items.Count==3,"phoneme timing edits are undoable");
             speech.RequestPreview();speech.Hide();Pump(200);Check(session.SpeechPreview==null,"stale preview result cannot reappear after hiding editor");speech.Show(form);Wait(()=>session.SpeechPreview!=null,"reopening speech restores live audition");

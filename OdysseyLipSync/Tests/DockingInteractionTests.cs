@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
@@ -290,7 +291,7 @@ internal static class DockingInteractionTests
             var setup=(OdysseyLipSync.Controls.FacialSetupControl)Field(workflow,"facialSetup_");
             var sections=(WF.FlowLayoutPanel)Field(setup,"sections_");var speechSections=(WF.FlowLayoutPanel)Field(setup,"speechSections_");
             var titles=new List<string>();foreach(WF.Control group in sections.Controls)foreach(WF.Control control in group.Controls)if(control is WF.Button)titles.Add(control.Text.Substring(2));
-            Check(titles.Contains("Facial Articulation")&&titles.Contains("Face Expression")&&!titles.Contains("Face")&&!titles.Contains("Interpolation Settings")&&!titles.Contains("Configuration"),"facial groups are merged, renamed and cleaned up");
+            Check(!titles.Contains("Facial Articulation")&&titles.Contains("Direction Control")&&titles.Contains("Face Expression")&&!titles.Contains("Face")&&!titles.Contains("Interpolation Settings")&&!titles.Contains("Configuration"),"facial groups are merged, renamed and cleaned up");
             Check(speechSections.Controls.Count==3&&((WF.Form)Field(workflow,"speechWindow_")).Contains(speechSections),"three speech groups live together in the Speech Editor");
             var anatomy=new[]{"Brows & Forehead","Eyes & Eyelids","Ears","Lower Face","Head Direction & Tilt","Neck Position"};
             for(int i=0;i<anatomy.Length;i++)Check(titles.IndexOf(anatomy[i])>=0&&(i==0||titles.IndexOf(anatomy[i-1])<titles.IndexOf(anatomy[i])),"merged sections follow anatomical order");
@@ -368,7 +369,7 @@ internal static class DockingInteractionTests
             EventHandler checkFrame=delegate{
                 observedFrames++;
                 foreach(WF.Control group in sections.Controls)foreach(WF.Control child in group.Controls)
-                    if(child is WF.Button&&child.Text.EndsWith("Facial Articulation")){var body=(WF.Control)child.Tag;if(group.Height>child.Height&&group.Height<child.Height+body.Height)sawPartialFacial=true;}
+                    if(child is WF.Button&&child.Text.EndsWith("Direction Control")){var body=(WF.Control)child.Tag;if(group.Height>child.Height&&group.Height<child.Height+body.Height)sawPartialFacial=true;}
                 foreach(var list in new[]{speechSections,sections})
                 {
                     var host=UI.OdysseyScrollHost.Find(list);var track=host.VerticalBar;var view=host.ViewportBounds;
@@ -395,9 +396,8 @@ internal static class DockingInteractionTests
             foreach(var button in speechButtons)button.PerformClick();WaitForSections(setup);speechHost.SyncFromContent();
             Check(speech.Height==compact&&!speechHost.VerticalBar.Enabled,"collapsed speech releases unused scrolling within its editor");checkWidths();
             foreach(int width in new[]{240,360,280}){root.SplitterDistance=width;checkWidths();}
-            WF.Control fps=(WF.Control)Field(setup,"fps_"),tolerance=(WF.Control)Field(setup,"reduction_");
-            var articulationBody=fps.Parent.Parent.Parent.Parent;
-            Check(articulationBody.Contains(tolerance)&&articulationBody.Contains((WF.Control)Field(setup,"transition_")),"articulation and interpolation share one expandable group");
+            var directionHeader=sections.Controls.Cast<WF.Control>().SelectMany(g=>g.Controls.Cast<WF.Control>()).OfType<WF.Button>().First(b=>b.Text.EndsWith("Direction Control"));
+            var directionBody=(WF.Control)directionHeader.Tag;
             object jaw=null;foreach(object row in (System.Collections.IEnumerable)Field(setup,"rows_"))if(((Odyssey.Classes.Systems.Dialogue.Expressions.FacialLayerDefinition)row.GetType().GetField("Definition").GetValue(row)).Id=="Jaw_jawOpen")jaw=row;
             Check(jaw!=null,"jaw authoring row exists");
             var slider=(OdysseyLipSync.Controls.OdysseyStrengthSlider)jaw.GetType().GetField("Slider").GetValue(jaw);
@@ -424,31 +424,17 @@ internal static class DockingInteractionTests
             Check(session.CapturePreview().Evaluate()["CTRL_expressions_jawOpen"]>.7,"standalone manual animation saves and reloads its keys");
             PlaybackStripChecks(workflow,session,directory);
             dock.ShowPanel("preview");WF.Application.DoEvents();
-            foreach(WF.Control group in sections.Controls)foreach(WF.Control control in group.Controls)if(control is WF.Button&&control.Text.EndsWith("Facial Articulation"))((WF.Button)control).PerformClick();
-            WaitForSections(setup);Check(sawPartialFacial,"facial sections render intermediate slide heights");Check(fps.Visible&&tolerance.Visible,"one articulation expander reveals both generation and interpolation settings");
+            directionHeader.PerformClick();WaitForSections(setup);
+            Check(sawPartialFacial&&directionBody.Visible,"facial sections render intermediate slide heights");
             transitionTimer.Tick-=checkFrame;
             Check(observedFrames>=10&&movingTrackError==null,"every animation frame keeps native bars cropped and custom tracks pinned: "+movingTrackError);
             checkWidths();
             foreach(var list in new[]{speechSections,sections})foreach(WF.Control group in list.Controls)foreach(WF.Control child in group.Controls)
                 if(child is WF.Panel)Check(child.Width<=group.ClientSize.Width,"section body fits its group: body="+child.Bounds+" group="+group.ClientRectangle);
-            var lead=(WF.Control)Field(setup,"lead_");var transitionEditor=Field(setup,"transition_");var mode=(WF.Control)Field(transitionEditor,"mode_");
-            var fpsBounds=new Rectangle(fps.PointToScreen(Point.Empty),fps.Size);var leadBounds=new Rectangle(lead.PointToScreen(Point.Empty),lead.Size);
-            Check(fpsBounds.Top==leadBounds.Top&&fpsBounds.Right<leadBounds.Left,"FPS and speech lead fields sit side by side on one row");
-            Check(lead.Parent.Parent.ClientRectangle.Contains(lead.Parent.Bounds)&&lead.Parent.ClientRectangle.Contains(lead.Bounds),"speech lead field fits the fixed width without clipping");
-            Check(mode.PointToScreen(Point.Empty).Y-fpsBounds.Bottom<=UI.OdysseyThemeManager.Scale(setup,32),"interpolation follows the first row without the former blank gap");
             Check(!UI.OdysseyScrollHost.Find(sections).HorizontalBar.Enabled,"fixed facial panel needs no horizontal scrolling");
-            Check(mode.Left>100&&mode.Right<=mode.Parent.Width,"interpolation label and selector share one line");
-            var numbers=new List<WF.Control>((WF.NumericUpDown[])Field(transitionEditor,"handles_"));
-            foreach(string field in new[]{"fps_","lead_","reduction_"})numbers.Add((WF.Control)Field(setup,field));
-            foreach(var number in numbers)
-            {
-                var field=number.AccessibleName;
-                Check(number.Parent.ClientRectangle.Contains(number.Bounds),"numeric row contains the entire field and bottom border: "+field);
-                Check(number.Height>=UI.OdysseyThemeManager.Scale(number,UI.OdysseyControlSettings.Current.FieldHeight),"numeric field retains the configured height: "+field);
-            }
             foreach(WF.Control number in (WF.NumericUpDown[])Field(setup,"directionTimes_"))
                 Check(number.Parent.ClientRectangle.Contains(number.Bounds),"direction timing row includes its numeric bottom border");
-            using(var bitmap=new Bitmap(setup.Width,setup.Height)){setup.DrawToBitmap(bitmap,new Rectangle(Point.Empty,bitmap.Size));bitmap.Save(Path.Combine(directory,"facial-articulation.png"));}
+            using(var bitmap=new Bitmap(setup.Width,setup.Height)){setup.DrawToBitmap(bitmap,new Rectangle(Point.Empty,bitmap.Size));bitmap.Save(Path.Combine(directory,"facial-directions.png"));}
             using(var bitmap=new Bitmap(workflow.Width,workflow.Height)){workflow.DrawToBitmap(bitmap,new Rectangle(Point.Empty,bitmap.Size));bitmap.Save(Path.Combine(directory,"fixed-workspace.png"));}
             // WM_PRINT can paint clipped native children over sibling custom bars.
             // Capture the visible composite as well to inspect the actual tracks.
@@ -458,7 +444,7 @@ internal static class DockingInteractionTests
                 form.Location=new Point(20,20);form.TopMost=true;form.Refresh();WF.Application.DoEvents();
                 PumpFor(100);
                 var geometry=new System.Text.StringBuilder();
-                for(WF.Control current=articulationBody;current!=null;current=current.Parent)
+                for(WF.Control current=directionBody;current!=null;current=current.Parent)
                     geometry.AppendLine(current.GetType().Name+" bounds="+current.Bounds+" client="+current.ClientRectangle+" display="+(current is WF.ScrollableControl?((WF.ScrollableControl)current).DisplayRectangle.ToString():""));
                 geometry.AppendLine("track="+UI.OdysseyScrollHost.Find(sections).VerticalBar.Bounds+" viewport="+UI.OdysseyScrollHost.Find(sections).ViewportBounds);
                 File.WriteAllText(Path.Combine(directory,"section-geometry.txt"),geometry.ToString());
@@ -476,13 +462,11 @@ internal static class DockingInteractionTests
                     }
                     frames.Add(bitmap);frameTimes.Add(captureClock.ElapsedMilliseconds);
                 };
-                WF.Button articulationHeader=null;
-                foreach(WF.Control child in articulationBody.Parent.Controls)if(child is WF.Button)articulationHeader=(WF.Button)child;
                 transitionTimer.Tick+=capture;
                 try
                 {
-                    speechButtons[0].PerformClick();articulationHeader.PerformClick();WaitForSections(setup);PumpFor(50);
-                    speechButtons[0].PerformClick();articulationHeader.PerformClick();WaitForSections(setup);PumpFor(50);
+                    speechButtons[0].PerformClick();directionHeader.PerformClick();WaitForSections(setup);PumpFor(50);
+                    speechButtons[0].PerformClick();directionHeader.PerformClick();WaitForSections(setup);PumpFor(50);
                 }
                 finally{transitionTimer.Tick-=capture;}
                 Directory.CreateDirectory(Path.Combine(directory,"slide-frames"));

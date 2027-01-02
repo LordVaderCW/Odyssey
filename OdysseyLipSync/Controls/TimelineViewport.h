@@ -10,19 +10,23 @@ namespace OdysseyLipSync { namespace Controls {
     // transform includes the end padding needed to show the outermost keys.
     ref class TimelineViewport sealed {
         Application::DocumentSession^ session_;
+        bool fullClip_;
         double panStart_;
         int anchor_;
         double LimitSpan(double value){
             return Math::Min(Math::Max(.001,End-Start),Math::Max(4.0/session_->Project->FramesPerSecond,value));
         }
     public:
-        TimelineViewport(Application::DocumentSession^ session){session_=session;Sync();}
+        TimelineViewport(Application::DocumentSession^ session):TimelineViewport(session,false){}
+        // A speech audition can extend beyond the workspace playback range.
+        TimelineViewport(Application::DocumentSession^ session,bool fullClip){session_=session;fullClip_=fullClip;Sync();}
         double Start,End,Offset,Span;
         bool Panning;
         event EventHandler^ Changed;
         void Sync(){
-            if(Start==session_->RangeStart&&End==session_->RangeEnd&&Span>0)return;
-            Start=session_->RangeStart;End=session_->RangeEnd;
+            double start=fullClip_?0.:session_->RangeStart,end=fullClip_?session_->Duration:session_->RangeEnd;
+            if(Start==start&&End==end&&Span>0)return;
+            Start=start;End=end;
             Offset=Start;Span=Math::Max(.001,End-Start);
             Changed(this,EventArgs::Empty);
         }

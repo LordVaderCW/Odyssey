@@ -189,6 +189,16 @@ ref class OdysseyButton : Button
     bool hot_;
     bool pressed_;
 };
+ref class OdysseyPanelTitle sealed : Control
+{
+  public:
+    OdysseyPanelTitle(String^ caption);
+    property String^ Detail {String^ get(){return detail_;} void set(String^ value){detail_=value;Invalidate();}}
+  protected:
+    virtual void OnPaint(PaintEventArgs^ e) override;
+  private:
+    String^ detail_;
+};
 ref class OdysseySectionHeader sealed : OdysseyButton
 {
   public:

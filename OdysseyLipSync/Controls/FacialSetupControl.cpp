@@ -193,6 +193,7 @@ namespace OdysseyLipSync { namespace Controls {
         UserControl::OnParentEnabledChanged(e);
     }
     FacialSetupControl::FacialSetupControl(Application::DocumentSession^ session){
+        boundSettings_=gcnew CurveGenerationSettings();frameRate_=60;leadSeconds_=.08;interpolation_=FacialInterpolation::Linear;
         libraryWritable_=true;try{library_=FacialAuthoringLibrary::Load();}catch(Exception^ error){library_=gcnew FacialAuthoringLibrary();libraryWritable_=false;libraryError_=error->Message;}
         MigrateLowerFacePoses();
         presetBars_=gcnew List<FacialPresetToolbar^>();influencePreview_=gcnew Dictionary<String^,double>();influenceRows_=gcnew List<FacialInfluenceRow^>();
@@ -203,22 +204,13 @@ namespace OdysseyLipSync { namespace Controls {
         auto toolbar=gcnew OdysseyFlowLayoutPanel();toolbar->Name="Facial tools";toolbar->AccessibleName="Facial animation tools";toolbar->Dock=DockStyle::Top;toolbar->Height=34;toolbar->WrapContents=false;toolbar->Padding=System::Windows::Forms::Padding(4,2,4,2);
         auto snapLabel=gcnew Label();snapLabel->Text="Snap (%)";snapLabel->AutoSize=true;snapLabel->Margin=System::Windows::Forms::Padding(0,6,6,0);toolbar->Controls->Add(snapLabel);
         snap_=gcnew OdysseyComboBox();snap_->AccessibleName="Track percentage snap";snap_->DropDownStyle=ComboBoxStyle::DropDownList;snap_->Width=70;snap_->Items->AddRange(gcnew array<Object^>{"Off","1","2","5","10","20","25"});int snapIndex=snap_->Items->IndexOf(library_->SnapPercent.ToString());snap_->SelectedIndex=Math::Max(0,snapIndex);library_->SnapPercent=snapIndex>0?library_->SnapPercent:0;snap_->SelectedIndexChanged+=gcnew EventHandler(this,&FacialSetupControl::SnapChanged);toolbar->Controls->Add(snap_);Controls->Add(toolbar);
-        auto articulationGroup=Section("Facial Articulation",424,false);auto articulation=gcnew OdysseyPanel();articulation->Dock=DockStyle::Top;articulation->Height=32;articulationGroup->Controls->Add(articulation);auto pair=gcnew OdysseyLipSync::UI::OdysseyFlowLayoutPanel();pair->Dock=DockStyle::Top;pair->AutoSize=true;pair->AutoSizeMode=System::Windows::Forms::AutoSizeMode::GrowAndShrink;pair->Height=32;pair->WrapContents=false;
-        auto fpsPair=gcnew OdysseyLipSync::UI::OdysseyFlowLayoutPanel();fpsPair->Size=Drawing::Size(145,26);fpsPair->WrapContents=false;fpsPair->AutoSize=true;fpsPair->AutoSizeMode=System::Windows::Forms::AutoSizeMode::GrowAndShrink;fpsPair->Margin=System::Windows::Forms::Padding(0);pair->Controls->Add(fpsPair);auto leadPair=gcnew OdysseyLipSync::UI::OdysseyFlowLayoutPanel();leadPair->Size=Drawing::Size(195,26);leadPair->WrapContents=false;leadPair->AutoSize=true;leadPair->AutoSizeMode=System::Windows::Forms::AutoSizeMode::GrowAndShrink;leadPair->Margin=System::Windows::Forms::Padding(0);pair->Controls->Add(leadPair);auto f=gcnew Label();f->Text="FPS (target):";f->AutoSize=true;f->Margin=System::Windows::Forms::Padding(0,5,2,0);fpsPair->Controls->Add(f);fps_=gcnew OdysseyLipSync::UI::OdysseyNumericUpDown();fps_->Minimum=30;fps_->Maximum=60;fps_->Increment=30;fps_->Width=52;fps_->Value=60;fpsPair->Controls->Add(fps_);auto l=gcnew Label();l->Text="Speech Lead (ms):";l->AutoSize=true;l->Margin=System::Windows::Forms::Padding(4,5,2,0);leadPair->Controls->Add(l);lead_=gcnew OdysseyLipSync::UI::OdysseyNumericUpDown();lead_->Minimum=0;lead_->Maximum=200;lead_->Width=58;lead_->Value=80;leadPair->Controls->Add(lead_);articulation->Controls->Add(pair);
-        fps_->ValueChanged+=gcnew EventHandler(this,&FacialSetupControl::Changed);
-        lead_->ValueChanged+=gcnew EventHandler(this,&FacialSetupControl::Changed);
-        auto settings=gcnew OdysseyPanel();settings->Dock=DockStyle::Fill;articulationGroup->Controls->Add(settings);settings->BringToFront();
-        transition_=gcnew SpeechCurveEditor(true);settings->Controls->Add(transition_);
-        transition_->Changed+=gcnew EventHandler(this,&FacialSetupControl::Changed);
-        auto tolerance=gcnew OdysseyPanel();tolerance->Dock=DockStyle::Bottom;tolerance->Height=32;settings->Controls->Add(tolerance);
-        reduction_=Number(tolerance,"Fitting tolerance",.0025,0,.02,4,3);
         auto vowelBody=Section("Vowel curve",382,false);
         vowels_=gcnew SpeechCurveEditor();vowelBody->Controls->Add(vowels_);
         vowels_->Changed+=gcnew EventHandler(this,&FacialSetupControl::Changed);
         smoothVowelEntry_=gcnew OdysseyCheckBox();smoothVowelEntry_->Text="Smooth vowel starts (engine)";
         smoothVowelEntry_->Dock=DockStyle::Bottom;smoothVowelEntry_->Height=28;
         smoothVowelEntry_->AccessibleName="Use engine smoothing at vowel starts";
-        tips_->SetToolTip(smoothVowelEntry_,"Override the opening of vowel-led phrases with SmoothStep. Leave off to use the selected curve.");
+        tips_->SetToolTip(smoothVowelEntry_,"Use SmoothStep when a phrase starts with a vowel.");
         smoothVowelEntry_->CheckedChanged+=gcnew EventHandler(this,&FacialSetupControl::Changed);
         vowelBody->Controls->Add(smoothVowelEntry_);
         auto consonantBody=Section("Consonant curve",354,false);consonants_=gcnew SpeechCurveEditor();consonantBody->Controls->Add(consonants_);consonants_->Changed+=gcnew EventHandler(this,&FacialSetupControl::Changed);
@@ -374,15 +366,15 @@ namespace OdysseyLipSync { namespace Controls {
     void FacialSetupControl::BindGeneration(int fps,double seconds,FacialInterpolation mode,CurveGenerationSettings^ settings){
         refreshing_=true;
         try{
-            fps_->Value=Decimal(Math::Max(30,Math::Min(60,fps)));lead_->Value=Decimal(Math::Max(0.0,Math::Min(200.0,seconds*1000)));
+            frameRate_=fps;leadSeconds_=seconds;interpolation_=mode;
             if(settings==nullptr)settings=gcnew CurveGenerationSettings();
-            reduction_->Value=Decimal(settings->ReductionTolerance);transition_->Bind(settings->Transition(mode));
+            boundSettings_=settings->Copy();
             smoothVowelEntry_->Checked=settings->SmoothVowelEntry;vowels_->Bind(settings->Vowels);consonants_->Bind(settings->Consonants);
         }finally{refreshing_=false;}
     }
     CurveGenerationSettings^ FacialSetupControl::GenerationSettings::get(){
-        auto s=gcnew CurveGenerationSettings();s->ReductionTolerance=Decimal::ToDouble(reduction_->Value);
-        s->SetTransition(transition_->Settings);s->SmoothVowelEntry=smoothVowelEntry_->Checked;s->Vowels=vowels_->Settings;s->Consonants=consonants_->Settings;return s;
+        auto s=boundSettings_->Copy();
+        s->SmoothVowelEntry=smoothVowelEntry_->Checked;s->Vowels=vowels_->Settings;s->Consonants=consonants_->Settings;return s;
     }
     void FacialSetupControl::Changed(Object^,EventArgs^){if(!refreshing_)GenerationChanged(this,EventArgs::Empty);}
     void FacialSetupControl::DirectionTimingChanged(Object^,EventArgs^){if(refreshing_)return;try{auto settings=gcnew DirectionTimingSettings();settings->Enabled=directionOverride_->Checked;settings->Transition=Decimal::ToDouble(directionTimes_[0]->Value);settings->Hold=Decimal::ToDouble(directionTimes_[1]->Value);settings->Release=Decimal::ToDouble(directionTimes_[2]->Value);EnsureAuthoring();session_->SetDirectionTiming(settings);StatusChanged("Direction timing saved in the animation. Choose Apply direction timing to rebuild detected directions.");}catch(Exception^ error){StatusChanged(error->Message);RefreshSession(nullptr,EventArgs::Empty);}}

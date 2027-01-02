@@ -14,6 +14,7 @@ namespace OdysseyLipSync { namespace Controls {
         FacialCurve^ Curve;
         event EventHandler^ Edited;
         event EventHandler^ SelectionChanged;
+        property bool ShowTimeScale;
         property int Selection { int get(){return selected_;} }
         void Bind(FacialCurve^ curve);
         void MakeCustom();
@@ -104,9 +105,9 @@ namespace OdysseyLipSync { namespace Controls {
         property int FacialPreferredHeight {int get();}
         event EventHandler^ FacialLayoutChanged;
         void BindGeneration(int fps,double seconds,FacialInterpolation mode,CurveGenerationSettings^ settings);
-        property int FrameRate {int get(){return Decimal::ToInt32(fps_->Value);}}
-        property double LeadSeconds {double get(){return Decimal::ToDouble(lead_->Value)/1000;}}
-        property FacialInterpolation Interpolation {FacialInterpolation get(){return transition_->Mode;}}
+        property int FrameRate {int get(){return frameRate_;}}
+        property double LeadSeconds {double get(){return leadSeconds_;}}
+        property FacialInterpolation Interpolation {FacialInterpolation get(){return interpolation_;}}
         property CurveGenerationSettings^ GenerationSettings {CurveGenerationSettings^ get();}
     internal:
         bool LockingForLoad;
@@ -120,7 +121,7 @@ namespace OdysseyLipSync { namespace Controls {
         System::Collections::Generic::Dictionary<Button^,FacialSectionTransition^>^ sectionStates_;
         System::Collections::Generic::List<FacialSectionTransition^>^ sectionTransitions_;
         void AnimateSections(Object^,EventArgs^);
-        SpeechCurveEditor^ transition_;SpeechCurveEditor^ vowels_;SpeechCurveEditor^ consonants_;void LinkChanged(Object^,EventArgs^);
+        SpeechCurveEditor^ vowels_;SpeechCurveEditor^ consonants_;void LinkChanged(Object^,EventArgs^);
         System::ComponentModel::BackgroundWorker^ keyWorker_;FacialAnimation^ boundAnimation_;Odyssey::Classes::Systems::Dialogue::Script::DialogueProject^ boundProject_;
         void EditKey(Object^,System::ComponentModel::DoWorkEventArgs^);void KeyEdited(Object^,System::ComponentModel::RunWorkerCompletedEventArgs^);void RemoveLayer(Object^,EventArgs^);void PublishPreview();void EnsureAuthoring();
         System::Collections::Generic::List<FacialLayerRow^>^ rows_;
@@ -132,7 +133,9 @@ namespace OdysseyLipSync { namespace Controls {
         FacialLayerRow^ influenceSource_;Form^ influenceWindow_;List<FacialInfluenceRow^>^ influenceRows_;
         Dictionary<String^,double>^ influencePreview_;bool bindingInfluence_;CheckBox^ influenceLink_;ComboBox^ influencePresets_;array<RadioButton^>^ influenceSides_;
         void ShowInfluence(Object^,EventArgs^);void InfluenceClosed(Object^,FormClosedEventArgs^);void RefreshInfluences();void InfluenceChanged(Object^,EventArgs^);void InfluenceCommitted(Object^,EventArgs^);void InfluenceFilter(Object^,EventArgs^);void InfluencePreset(Object^,EventArgs^);void KeyInfluences(FacialInfluenceRow^ row);void RecordInfluences(FacialInfluenceRow^ row,bool automatic);void PreviewInfluence(FacialInfluenceRow^ row);void ClearInfluencePreview();
-        NumericUpDown^ fps_;NumericUpDown^ lead_;ComboBox^ language_;NumericUpDown^ reduction_;
+        // Speech edits retain the source settings owned by Animation Generation.
+        CurveGenerationSettings^ boundSettings_;int frameRate_;double leadSeconds_;FacialInterpolation interpolation_;
+        ComboBox^ language_;
         CheckBox^ smoothVowelEntry_;
         CheckBox^ directionOverride_;array<NumericUpDown^>^ directionTimes_;Button^ directionApply_;void DirectionTimingChanged(Object^,EventArgs^);void RefreshDirectionTiming(Object^,EventArgs^);void ApplyDirectionTiming(Object^,EventArgs^);
         Panel^ Section(String^ title,int height,bool expanded);void Toggle(Object^,EventArgs^);void Changed(Object^,EventArgs^);void RefreshSession(Object^,EventArgs^);void RefreshPosition(Object^,EventArgs^);

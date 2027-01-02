@@ -1,92 +1,337 @@
 #include "../UI/OdysseyUI.h"
 #include "AnimationGenerationForm.h"
 using namespace Odyssey::Classes::Systems::Dialogue::Phonetics;
+using namespace OdysseyLipSync::UI;
+using namespace System::Collections::Generic;
 namespace OdysseyLipSync { namespace Forms {
-    GenerationCurvePreview::GenerationCurvePreview(){SetStyle(ControlStyles::AllPaintingInWmPaint|ControlStyles::UserPaint|ControlStyles::OptimizedDoubleBuffer|ControlStyles::ResizeRedraw,true);BackColor=UI::OdysseyThemeManager::Palette->Panel;Dock=DockStyle::Fill;Caption="Source track preview";}
-    void GenerationCurvePreview::DrawSeries(Graphics^ g,array<double>^ values,Rectangle area,Color color)
-    {
-        if(values==nullptr||values->Length<2)return;auto points=gcnew array<PointF>(values->Length);
-        for(int i=0;i<values->Length;++i)points[i]=PointF(static_cast<float>(area.Left+i*area.Width/(values->Length-1.0)),static_cast<float>(area.Bottom-values[i]*area.Height));
-        auto saved=g->Save();g->SetClip(area);auto pen=gcnew Pen(color,1.8f);g->DrawLines(pen,points);delete pen;g->Restore(saved);
+    GenerationCurvePreview::GenerationCurvePreview(){
+        SetStyle(ControlStyles::AllPaintingInWmPaint|ControlStyles::UserPaint|ControlStyles::OptimizedDoubleBuffer|ControlStyles::ResizeRedraw,true);
+        BackColor=OdysseyThemeManager::Palette->Panel;Dock=DockStyle::Fill;
+        AccessibleName="Track comparison";current_=true;candidate_=true;hover_=-1;span_=1;duration_=1;
     }
-    void GenerationCurvePreview::OnResize(EventArgs^ e){
-        Control::OnResize(e);
-        if(Graph!=nullptr)Graph->SetBounds(12,30,Math::Max(1,Width-24),Math::Max(1,Height/2-30));
+    Rectangle GenerationCurvePreview::Plot(){
+        int x=OdysseyThemeManager::Scale(this,42),y=OdysseyThemeManager::Scale(this,13);
+        return Rectangle(x,y,Math::Max(1,Width-x-2*y),Math::Max(1,Height-y-OdysseyThemeManager::Scale(this,53)));
     }
-    void GenerationCurvePreview::OnPaint(PaintEventArgs^ e)
-    {
-        Control::OnPaint(e);auto g=e->Graphics;g->DrawString("TRANSITION  /  normalized time",Font,UI::OdysseyDrawing::Brush(UI::OdysseyThemeManager::Palette->Text),16.f,10.f);g->SmoothingMode=Drawing2D::SmoothingMode::AntiAlias;
-        {Rectangle area(40,40+Height/2,Math::Max(1,Width-62),Math::Max(1,Height/2-72));
-            g->DrawString(Caption,Font,UI::OdysseyDrawing::Brush(UI::OdysseyThemeManager::Palette->Text),16.0f,static_cast<float>(area.Top-28));
-            for(int i=0;i<=4;++i){float x=static_cast<float>(area.Left+area.Width*i/4.0),y=static_cast<float>(area.Bottom-area.Height*i/4.0);g->DrawLine(UI::OdysseyDrawing::Pen(UI::OdysseyThemeManager::Palette->Grid),x,static_cast<float>(area.Top),x,static_cast<float>(area.Bottom));g->DrawLine(UI::OdysseyDrawing::Pen(UI::OdysseyThemeManager::Palette->Grid),static_cast<float>(area.Left),y,static_cast<float>(area.Right),y);g->DrawString((i*.25).ToString("0.##"),Font,UI::OdysseyDrawing::Brush(UI::OdysseyThemeManager::Palette->Muted),3.0f,y-7);}
-            DrawSeries(g,Original,area,UI::OdysseyThemeManager::Palette->Muted);DrawSeries(g,Source,area,UI::OdysseyThemeManager::Palette->Warning);
+    void GenerationCurvePreview::ClearSamples(){before_=nullptr;after_=nullptr;Invalidate();}
+    void GenerationCurvePreview::OnResize(EventArgs^ e){Control::OnResize(e);ClearSamples();}
+    void GenerationCurvePreview::SetCurves(FacialCurve^ original,FacialCurve^ proposed,double duration){
+        bool fit=span_>=duration_||original_==nullptr||original_->Channel!=original->Channel;
+        original_=original;proposed_=proposed;duration_=Math::Max(.001,duration);
+        if(fit)Fit();else View(offset_,span_);
+    }
+    void GenerationCurvePreview::ShowSeries(bool current,bool proposed){
+        current_=current;candidate_=proposed;Invalidate();
+    }
+    void GenerationCurvePreview::View(double start,double span){
+        span_=Math::Min(duration_,Math::Max(.05,span));
+        offset_=Math::Max(0.,Math::Min(duration_-span_,start));ClearSamples();
+    }
+    void GenerationCurvePreview::Fit(){View(0,duration_);}
+    void GenerationCurvePreview::OnMouseWheel(MouseEventArgs^ e){
+        if((ModifierKeys&Keys::Control)!=Keys::Control){Control::OnMouseWheel(e);return;}
+        auto r=Plot();double anchor=Math::Max(0.,Math::Min(1.,(e->X-r.Left)/(double)r.Width));
+        double next=Math::Min(duration_,Math::Max(.05,span_*Math::Pow(1.35,-e->Delta/120.)));
+        View(offset_+anchor*(span_-next),next);
+        auto handled=dynamic_cast<HandledMouseEventArgs^>(e);if(handled!=nullptr)handled->Handled=true;
+    }
+    void GenerationCurvePreview::OnMouseDown(MouseEventArgs^ e){
+        Control::OnMouseDown(e);Focus();
+        if(e->Button!=System::Windows::Forms::MouseButtons::Middle)return;
+        if(e->Clicks==2){Fit();return;}
+        panning_=true;Capture=true;anchor_=e->X;panStart_=offset_;Cursor=Cursors::SizeWE;
+    }
+    void GenerationCurvePreview::OnMouseUp(MouseEventArgs^ e){if(panning_)Capture=false;Control::OnMouseUp(e);}
+    void GenerationCurvePreview::OnMouseCaptureChanged(EventArgs^ e){
+        if(!Capture){panning_=false;Cursor=Cursors::Default;}Control::OnMouseCaptureChanged(e);
+    }
+    void GenerationCurvePreview::OnMouseMove(MouseEventArgs^ e){
+        Control::OnMouseMove(e);auto r=Plot();
+        if(panning_)View(panStart_+(anchor_-e->X)*span_/r.Width,span_);
+        int x=r.Contains(e->Location)?e->X:-1;if(x!=hover_){hover_=x;Invalidate();}
+    }
+    void GenerationCurvePreview::OnMouseLeave(EventArgs^ e){Control::OnMouseLeave(e);hover_=-1;Invalidate();}
+    array<PointF>^ GenerationCurvePreview::SampleLine(FacialCurve^ curve,Rectangle plot){
+        // Include subpixel extrema between sampled positions, even at full-clip zoom.
+        auto points=gcnew List<PointF>(plot.Width+1);auto keys=curve->Keys;int k=0;
+        while(k<keys->Count&&keys[k]->Time<=offset_)++k;
+        for(int i=0;i<=plot.Width;++i){
+            double time=offset_+span_*i/plot.Width;
+            while(k<keys->Count&&keys[k]->Time<=time){
+                auto key=keys[k++];
+                points->Add(PointF((float)(plot.Left+plot.Width*(key->Time-offset_)/span_),(float)(plot.Bottom-key->Value*plot.Height)));
+            }
+            points->Add(PointF((float)(plot.Left+i),(float)(plot.Bottom-curve->Evaluate(time)*plot.Height)));
         }
+        return points->ToArray();
     }
-    void AnimationGenerationForm::AddRow(TableLayoutPanel^ grid,String^ name,Control^ control)
-    {
-        int row=grid->RowCount++;grid->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,38));auto label=gcnew Label();label->Text=name;label->Dock=DockStyle::Fill;label->TextAlign=ContentAlignment::MiddleLeft;grid->Controls->Add(label,0,row);control->Dock=DockStyle::Fill;control->Margin=System::Windows::Forms::Padding(3,7,3,5);grid->Controls->Add(control,1,row);
+    void GenerationCurvePreview::OnPaint(PaintEventArgs^ e){
+        auto g=e->Graphics;auto p=OdysseyThemeManager::Palette;g->Clear(p->Panel);
+        if(Width<120||Height<80||original_==nullptr)return;
+        auto r=Plot();auto grid=OdysseyDrawing::Pen(p->Grid);
+        for(int i=0;i<=4;++i){
+            int y=r.Bottom-r.Height*i/4;g->DrawLine(grid,r.Left,y,r.Right,y);
+            TextRenderer::DrawText(g,(i*.25).ToString("0.##"),Font,Rectangle(0,y-12,r.Left-4,24),p->Muted,TextFormatFlags::Right|TextFormatFlags::VerticalCenter);
+        }
+        int divisions=Math::Max(2,r.Width/OdysseyThemeManager::Scale(this,96));
+        for(int i=0;i<=divisions;++i){
+            int x=r.Left+r.Width*i/divisions;g->DrawLine(grid,x,r.Top,x,r.Bottom);
+            auto label=(offset_+span_*i/divisions).ToString(span_<1?"F3":"F2")+" s";
+            TextRenderer::DrawText(g,label,Font,Rectangle(Math::Max(0,Math::Min(Width-96,x-48)),r.Bottom+3,96,Font->Height+4),p->Muted,TextFormatFlags::HorizontalCenter);
+        }
+        if(before_==nullptr)before_=SampleLine(original_,r);
+        if(after_==nullptr)after_=SampleLine(proposed_,r);
+        auto saved=g->Save();auto oldPen=gcnew Pen(p->Muted,2.2f);auto newPen=gcnew Pen(p->Warning,1.6f);
+        try{
+            g->SmoothingMode=Drawing2D::SmoothingMode::AntiAlias;
+            if(current_)g->DrawLines(oldPen,before_);
+            if(candidate_)g->DrawLines(newPen,after_);
+        }finally{delete oldPen;delete newPen;g->Restore(saved);}
+        String^ readout="Ctrl + wheel to zoom     Middle-drag to pan";
+        if(hover_>=r.Left&&hover_<=r.Right){
+            double time=offset_+(hover_-r.Left)*span_/r.Width;
+            g->DrawLine(OdysseyDrawing::Pen(p->Accent),hover_,r.Top,hover_,r.Bottom);
+            readout=time.ToString("F3")+" s";
+            for(int i=0;i<2;++i){
+                if(i==0?!current_:!candidate_)continue;
+                double v=(i==0?original_:proposed_)->Evaluate(time);
+                readout+=(i==0?"     Current  ":"     Proposed  ")+v.ToString("F3");
+                g->FillEllipse(OdysseyDrawing::Brush(i==0?p->Muted:p->Warning),hover_-3,r.Bottom-(int)Math::Round(v*r.Height)-3,7,7);
+            }
+        }
+        TextRenderer::DrawText(g,readout,Font,Rectangle(0,Height-Font->Height-6,Width,Font->Height+4),p->Text,TextFormatFlags::HorizontalCenter|TextFormatFlags::SingleLine);
     }
-    NumericUpDown^ AnimationGenerationForm::Number(TableLayoutPanel^ grid,String^ name,double value,double min,double max,int decimals)
-    {
-        auto n=gcnew OdysseyLipSync::UI::OdysseyNumericUpDown();n->Minimum=Decimal(min);n->Maximum=Decimal(max);n->DecimalPlaces=decimals;n->Increment=Decimal(decimals==0?5.0:decimals==4?.0005:.05);n->Value=Decimal(value);n->BackColor=UI::OdysseyThemeManager::Palette->Panel;n->ForeColor=UI::OdysseyThemeManager::Palette->Text;n->ValueChanged+=gcnew EventHandler(this,&AnimationGenerationForm::Changed);AddRow(grid,name,n);return n;
+    static OdysseyTableLayoutPanel^ Grid(int columns){
+        auto grid=gcnew OdysseyTableLayoutPanel();grid->Dock=DockStyle::Fill;
+        grid->Margin=System::Windows::Forms::Padding(0);grid->ColumnCount=columns;grid->RowCount=0;return grid;
     }
-    ComboBox^ AnimationGenerationForm::Choice(TableLayoutPanel^ grid,String^ name,array<String^>^ choices,int selected)
-    {
-        auto c=gcnew OdysseyLipSync::UI::OdysseyComboBox();c->DropDownStyle=ComboBoxStyle::DropDownList;c->Items->AddRange(choices);c->SelectedIndex=selected;c->BackColor=UI::OdysseyThemeManager::Palette->Panel;c->ForeColor=UI::OdysseyThemeManager::Palette->Text;c->SelectedIndexChanged+=gcnew EventHandler(this,&AnimationGenerationForm::Changed);AddRow(grid,name,c);return c;
+    static int Row(TableLayoutPanel^ grid,int height){
+        int row=grid->RowCount++;grid->RowStyles->Add(gcnew RowStyle(height?SizeType::Absolute:SizeType::Percent,height?(float)height:100.f));return row;
+    }
+    static void Place(TableLayoutPanel^ grid,Control^ item,int height){
+        grid->Controls->Add(item,0,Row(grid,height));grid->SetColumnSpan(item,grid->ColumnCount);
+    }
+    static OdysseyButton^ ActionButton(String^ text,int width){
+        auto b=gcnew OdysseyButton();b->Text=text;b->Width=width;b->AccessibleName=text;
+        return b;
+    }
+    static Label^ Line(String^ text){
+        auto label=gcnew Label();label->Text=text;label->TextAlign=ContentAlignment::MiddleLeft;
+        label->Dock=DockStyle::Fill;label->AutoEllipsis=true;return label;
+    }
+    void AnimationGenerationForm::AddRow(TableLayoutPanel^ grid,String^ name,Control^ control){
+        int row=Row(grid,33);
+        auto label=Line(name);control->AccessibleName=name;grid->Controls->Add(label,0,row);
+        auto slot=gcnew OdysseyPanel();slot->Margin=System::Windows::Forms::Padding(3,4,3,3);slot->Dock=DockStyle::Fill;
+        control->Width=OdysseyThemeManager::Scale(this,146);
+        control->Dock=DockStyle::Right;slot->Controls->Add(control);grid->Controls->Add(slot,1,row);
+    }
+    NumericUpDown^ AnimationGenerationForm::Number(TableLayoutPanel^ grid,String^ name,double value,double min,double max,int decimals){
+        auto n=gcnew OdysseyNumericUpDown();n->Minimum=Decimal(min);n->Maximum=Decimal(max);
+        n->Height=OdysseyThemeManager::Scale(this,OdysseyControlSettings::Current->FieldHeight);
+        n->DecimalPlaces=decimals;n->Increment=Decimal(decimals==0?5.0:.0005);n->Value=Decimal(value);
+        n->ValueChanged+=gcnew EventHandler(this,&AnimationGenerationForm::Changed);AddRow(grid,name,n);return n;
+    }
+    static OdysseyComboBox^ Choice(array<String^>^ choices,int selected){
+        auto c=gcnew OdysseyComboBox();c->DropDownStyle=ComboBoxStyle::DropDownList;
+        c->Items->AddRange(choices);c->SelectedIndex=selected;return c;
+    }
+    static CheckBox^ Legend(TableLayoutPanel^ grid,String^ title,Color color,Label^% count){
+        auto line=Grid(3);line->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Absolute,24));
+        line->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Percent,100));
+        line->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Absolute,120));
+        Row(line,28);Place(grid,line,28);
+        auto swatch=gcnew Label();swatch->Size=Drawing::Size(16,4);swatch->Anchor=AnchorStyles::None;swatch->BackColor=color;
+        line->Controls->Add(swatch,0,0);
+        auto box=gcnew OdysseyCheckBox();box->Text=title;box->Checked=true;box->Dock=DockStyle::Fill;
+        line->Controls->Add(box,1,0);count=Line("");count->TextAlign=ContentAlignment::MiddleRight;line->Controls->Add(count,2,0);
+        return box;
     }
     AnimationGenerationForm::AnimationGenerationForm(Application::ProductionManifest^ manifest,FacialAnimation^ animation,PhonemeResource^ phonemes)
     {
-        if(phonemes!=nullptr){phonemes_=gcnew PhonemeResource();phonemes_->DialogueId=phonemes->DialogueId;phonemes_->Language=phonemes->Language;phonemes_->Provider=phonemes->Provider;phonemes_->Estimated=phonemes->Estimated;for each(auto phone in phonemes->Items){auto copy=gcnew TimedPhoneme();copy->Symbol=phone->Symbol;copy->Start=phone->Start;copy->End=phone->End;copy->Ipa=phone->Ipa;copy->Word=phone->Word;copy->Confidence=phone->Confidence;copy->Manual=phone->Manual;phonemes_->Items->Add(copy);}}
-        Text="Animation generation";ClientSize=Drawing::Size(1040,700);MinimumSize=Drawing::Size(950,650);StartPosition=FormStartPosition::CenterParent;BackColor=UI::OdysseyThemeManager::Palette->Background;ForeColor=UI::OdysseyThemeManager::Palette->Text;Font=gcnew Drawing::Font("Segoe UI",9);MinimizeBox=false;
-        auto title=gcnew Label();title->Text="SOURCE ANIMATION   /   shape the keys before rig processing";title->Dock=DockStyle::Top;title->Height=48;title->Padding=System::Windows::Forms::Padding(16,14,0,0);Controls->Add(title);
-        auto footer=gcnew OdysseyLipSync::UI::OdysseyFlowLayoutPanel();footer->Dock=DockStyle::Bottom;footer->Height=48;footer->FlowDirection=FlowDirection::RightToLeft;footer->Padding=System::Windows::Forms::Padding(8);Controls->Add(footer);
-        auto cancel=gcnew OdysseyLipSync::UI::OdysseyButton();cancel->Text="Cancel";cancel->DialogResult=System::Windows::Forms::DialogResult::Cancel;footer->Controls->Add(cancel);CancelButton=cancel;
-        auto save=gcnew OdysseyLipSync::UI::OdysseyButton();save->Text="Save settings";save->Width=120;save->DialogResult=System::Windows::Forms::DialogResult::OK;footer->Controls->Add(save);AcceptButton=save;
-        auto reset=gcnew OdysseyLipSync::UI::OdysseyButton();reset->Text="Reset";reset->Click+=gcnew EventHandler(this,&AnimationGenerationForm::Reset);footer->Controls->Add(reset);
-        auto body=gcnew OdysseyLipSync::UI::OdysseySplitContainer();body->Dock=DockStyle::Fill;body->FixedPanel=FixedPanel::Panel1;body->Size=Drawing::Size(1000,524);body->SplitterDistance=370;body->Panel1MinSize=350;body->Panel2MinSize=400;Controls->Add(body);body->BringToFront();auto settingsScroll=gcnew OdysseyLipSync::UI::OdysseyPanel();settingsScroll->Dock=DockStyle::Fill;settingsScroll->Padding=System::Windows::Forms::Padding(14,0,14,0);settingsScroll->AutoScroll=true;body->Panel1->Controls->Add(OdysseyLipSync::UI::OdysseyScrollHost::Wrap(settingsScroll));
-        auto grid=gcnew OdysseyLipSync::UI::OdysseyTableLayoutPanel();grid->Dock=DockStyle::Top;grid->AutoSize=true;grid->ColumnCount=2;grid->RowCount=0;grid->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Percent,55));grid->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Percent,45));settingsScroll->Controls->Add(grid);
-        auto settings=manifest->GenerationSettings==nullptr?gcnew CurveGenerationSettings():manifest->GenerationSettings;
-        sourceSettings_=settings->Copy();
-        lead_=Number(grid,"Mouth preparation (ms)",manifest->AnticipationSeconds*1000,0,200,0);
-        rate_=Choice(grid,"Frame rate",gcnew array<String^>{"60 FPS","30 FPS"},manifest->FramesPerSecond==30?1:0);
+        if(phonemes!=nullptr){
+            phonemes_=gcnew PhonemeResource();phonemes_->DialogueId=phonemes->DialogueId;phonemes_->Language=phonemes->Language;
+            phonemes_->Provider=phonemes->Provider;phonemes_->Estimated=phonemes->Estimated;
+            for each(auto phone in phonemes->Items){
+                auto copy=gcnew TimedPhoneme();copy->Symbol=phone->Symbol;copy->Start=phone->Start;copy->End=phone->End;
+                copy->Ipa=phone->Ipa;copy->Word=phone->Word;copy->Confidence=phone->Confidence;phonemes_->Items->Add(copy);
+            }
+        }
+        SuspendLayout();
+        Text="Animation Generation";StartPosition=FormStartPosition::CenterParent;MinimizeBox=false;
+        AutoScaleMode=System::Windows::Forms::AutoScaleMode::Dpi;AutoScaleDimensions=SizeF(96,96);
+        ClientSize=Drawing::Size(1000,616);MinimumSize=SizeFromClientSize(Drawing::Size(870,568));
+        Font=OdysseyThemeManager::Font;tips_=gcnew OdysseyToolTip();
+        originalSettings_=manifest->GenerationSettings==nullptr?gcnew CurveGenerationSettings():manifest->GenerationSettings->Copy();
+        originalMode_=manifest->GenerationInterpolation;originalRate_=manifest->FramesPerSecond;originalLead_=manifest->AnticipationSeconds;
+        auto main=Grid(2);main->Padding=System::Windows::Forms::Padding(10,10,10,6);
+        main->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Absolute,342));main->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Percent,100));
+        Row(main,0);Row(main,42);Controls->Add(main);
+        auto left=Grid(2);left->Margin=System::Windows::Forms::Padding(0,0,12,0);
+        left->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Percent,100));left->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Absolute,152));
+        main->Controls->Add(left,0,0);
+        Place(left,gcnew OdysseyPanelTitle("Facial articulation"),26);
+        rate_=Choice(gcnew array<String^>{"60 FPS","30 FPS"},originalRate_==30?1:0);
+        AddRow(left,"Frame rate",rate_);rate_->SelectedIndexChanged+=gcnew EventHandler(this,&AnimationGenerationForm::Changed);
+        lead_=Number(left,"Speech lead (ms)",originalLead_*1000,0,200,0);
+        reduction_=Number(left,"Fitting tolerance",originalSettings_->ReductionTolerance,0,.02,4);
+        tips_->SetToolTip(rate_,"Sets the number of animation frames per second.");
+        tips_->SetToolTip(lead_,"Moves the mouth before the sound starts.");
+        tips_->SetToolTip(reduction_,"Higher values keep fewer keys.");
+        Row(left,8);
+        Place(left,gcnew OdysseyPanelTitle("Interpolation"),26);
         editor_=gcnew OdysseyLipSync::Controls::SpeechCurveEditor(true);
-        editor_->Bind(settings->Transition(manifest->GenerationInterpolation));
+        editor_->Bind(originalSettings_->Transition(originalMode_));
         editor_->Changed+=gcnew EventHandler(this,&AnimationGenerationForm::Changed);
-        int editorRow=grid->RowCount++;grid->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,188));grid->Controls->Add(editor_,0,editorRow);grid->SetColumnSpan(editor_,2);
-        reduction_=Number(grid,"Key fitting tolerance",settings->ReductionTolerance,0,.02,4);
-        tracks_=gcnew List<FacialCurve^>();if(animation!=nullptr)for each(auto curve in animation->Curves)if(!curve->RigBaked)tracks_->Add(FacialAnimationGenerator::Copy(curve));
-        auto names=gcnew List<String^>();for each(auto curve in tracks_)names->Add(curve->Channel+(curve->Manual||curve->Locked?" (preserved)":""));if(names->Count==0){if(phonemes_!=nullptr){auto sample=gcnew FacialCurve();sample->Channel="jawOpen";tracks_->Add(sample);names->Add("jawOpen");}else names->Add("Sample pulse");}track_=Choice(grid,"Preview track",names->ToArray(),0);
-        auto help=gcnew Label();help->AutoSize=true;help->MaximumSize=Drawing::Size(325,0);help->Text="Tolerance 0 retains every source key. Higher values fit fewer keys while retaining contacts and extrema.\n\nBezier weights are fractions of segment time; slopes are relative to the segment rise.\n\nGray: existing curve. Gold: proposed source fit. Manual and locked tracks stay unchanged.\n\nSave, then choose Create animation to apply. Audio and subtitle timing stay unchanged.";int row=grid->RowCount++;grid->Controls->Add(help,0,row);grid->SetColumnSpan(help,2);
-        preview_=gcnew GenerationCurvePreview();
-        preview_->Graph=editor_->Graph;preview_->Graph->Dock=DockStyle::None;preview_->Controls->Add(preview_->Graph);
-        body->Panel2->Controls->Add(preview_);state_=gcnew Label();state_->Dock=DockStyle::Bottom;state_->Height=28;body->Panel2->Controls->Add(state_);
-        worker_=gcnew BackgroundWorker();worker_->DoWork+=gcnew DoWorkEventHandler(this,&AnimationGenerationForm::Sample);worker_->RunWorkerCompleted+=gcnew RunWorkerCompletedEventHandler(this,&AnimationGenerationForm::Sampled);
-        debounce_=gcnew System::Windows::Forms::Timer();debounce_->Interval=60;debounce_->Tick+=gcnew EventHandler(this,&AnimationGenerationForm::StartPreview);ready_=true;Changed(nullptr,EventArgs::Empty);
+        editor_->Margin=System::Windows::Forms::Padding(0,3,0,3);Place(left,editor_,186);
+        Row(left,8);
+        Place(left,gcnew OdysseyPanelTitle("Track comparison"),26);
+        tracks_=gcnew List<FacialCurve^>();
+        if(animation!=nullptr)for each(auto curve in animation->Curves)if(!curve->RigBaked)tracks_->Add(FacialAnimationGenerator::Copy(curve));
+        auto names=gcnew List<String^>();
+        for each(auto curve in tracks_)names->Add(curve->Channel);
+        if(names->Count==0){
+            if(phonemes_!=nullptr){auto sample=gcnew FacialCurve();sample->Channel="jawOpen";tracks_->Add(sample);names->Add("jawOpen");}
+            else names->Add("Sample pulse");
+        }
+        track_=Choice(names->ToArray(),0);track_->AccessibleName="Preview track";track_->Dock=DockStyle::Fill;
+        track_->Margin=System::Windows::Forms::Padding(3,6,3,4);Place(left,track_,36);
+        track_->SelectedIndexChanged+=gcnew EventHandler(this,&AnimationGenerationForm::Changed);
+        tips_->SetToolTip(track_,"Choose a track to preview.");
+        current_=Legend(left,"Current",OdysseyThemeManager::Palette->Muted,currentCount_);
+        proposed_=Legend(left,"Proposed",OdysseyThemeManager::Palette->Warning,proposedCount_);
+        current_->CheckedChanged+=gcnew EventHandler(this,&AnimationGenerationForm::ToggleSeries);
+        proposed_->CheckedChanged+=gcnew EventHandler(this,&AnimationGenerationForm::ToggleSeries);
+        tips_->SetToolTip(current_,"Show the existing animation.");
+        tips_->SetToolTip(proposed_,"Show what these settings would generate.");
+        state_=Line("");state_->TextAlign=ContentAlignment::TopLeft;state_->Margin=System::Windows::Forms::Padding(4,5,2,0);Place(left,state_,0);
+        auto right=Grid(1);main->Controls->Add(right,1,0);
+        graphTitle_=gcnew OdysseyPanelTitle("Transition curve");Place(right,graphTitle_,26);
+        auto graph=editor_->Graph;graph->ShowTimeScale=true;
+        graph->Margin=System::Windows::Forms::Padding(4,4,4,8);Place(right,graph,0);
+        trackTitle_=gcnew OdysseyPanelTitle("Track preview");Place(right,trackTitle_,26);
+        auto plotRow=Grid(1);Place(right,plotRow,0);
+        preview_=gcnew GenerationCurvePreview();preview_->Margin=System::Windows::Forms::Padding(0);
+        Place(plotRow,preview_,0);
+        auto fit=ActionButton("Fit",60);fit->CompactHeight=true;fit->MinimumSize=Drawing::Size(50,24);fit->Height=24;
+        fit->Anchor=AnchorStyles::Bottom|AnchorStyles::Right;fit->Location=Point(preview_->Width-fit->Width-2,preview_->Height-25);
+        fit->Click+=gcnew EventHandler(this,&AnimationGenerationForm::FitTrack);tips_->SetToolTip(fit,"Show the whole clip.");
+        preview_->Controls->Add(fit);
+        auto footer=Grid(5);footer->Padding=System::Windows::Forms::Padding(0,6,0,0);
+        main->Controls->Add(footer,0,1);main->SetColumnSpan(footer,2);
+        for each(int width in gcnew array<int>{108,82,0,88,132})
+            footer->ColumnStyles->Add(gcnew ColumnStyle(width?SizeType::Absolute:SizeType::Percent,width?(float)width:100.f));
+        Row(footer,34);
+        auto reset=ActionButton("Defaults",100);reset->Click+=gcnew EventHandler(this,&AnimationGenerationForm::Reset);
+        tips_->SetToolTip(reset,"Use the default articulation settings.");footer->Controls->Add(reset,0,0);
+        revert_=ActionButton("Revert",74);revert_->Click+=gcnew EventHandler(this,&AnimationGenerationForm::Reset);
+        tips_->SetToolTip(revert_,"Restore the settings you opened with.");footer->Controls->Add(revert_,1,0);
+        auto note=Line("Use Create Animation to apply saved settings.");note->TextAlign=ContentAlignment::MiddleCenter;
+        footer->Controls->Add(note,2,0);
+        auto cancel=ActionButton("Cancel",80);cancel->DialogResult=System::Windows::Forms::DialogResult::Cancel;
+        footer->Controls->Add(cancel,3,0);CancelButton=cancel;
+        auto save=ActionButton("Save settings",124);save->Primary=true;save->DialogResult=System::Windows::Forms::DialogResult::OK;
+        footer->Controls->Add(save,4,0);AcceptButton=save;
+        worker_=gcnew BackgroundWorker();worker_->DoWork+=gcnew DoWorkEventHandler(this,&AnimationGenerationForm::Sample);
+        worker_->RunWorkerCompleted+=gcnew RunWorkerCompletedEventHandler(this,&AnimationGenerationForm::Sampled);
+        debounce_=gcnew System::Windows::Forms::Timer();debounce_->Interval=80;
+        debounce_->Tick+=gcnew EventHandler(this,&AnimationGenerationForm::StartPreview);
+        OdysseyThemeManager::Apply(this);ResumeLayout(true);ready_=true;Changed(nullptr,EventArgs::Empty);
     }
-    CurveGenerationSettings^ AnimationGenerationForm::Settings::get(){auto s=sourceSettings_->Copy();s->ReductionTolerance=Decimal::ToDouble(reduction_->Value);s->SetTransition(editor_->Settings);return s;}
-    void AnimationGenerationForm::Changed(Object^,EventArgs^){if(!ready_)return;++revision_;pending_=true;state_->Text="Updating preview...";debounce_->Stop();debounce_->Start();}
-    void AnimationGenerationForm::StartPreview(Object^,EventArgs^)
-    {
-        debounce_->Stop();if(closed_||!pending_||worker_->IsBusy)return;pending_=false;FacialCurve^ source=nullptr;if(track_->SelectedIndex<tracks_->Count)source=FacialAnimationGenerator::Copy(tracks_[track_->SelectedIndex]);
-        UI::OdysseyUiDispatcher::StartWorker(worker_,gcnew array<Object^>{revision_,Interpolation,Settings,source,phonemes_,Anticipation,FrameRate});
+    CurveGenerationSettings^ AnimationGenerationForm::Settings::get(){
+        auto s=originalSettings_->Copy();s->ReductionTolerance=Decimal::ToDouble(reduction_->Value);
+        s->SetTransition(editor_->Settings);return s;
     }
-    void AnimationGenerationForm::Sample(Object^,DoWorkEventArgs^ e)
-    {
-        auto args=safe_cast<array<Object^>^>(e->Argument);auto mode=safe_cast<FacialInterpolation>(args[1]);auto settings=safe_cast<CurveGenerationSettings^>(args[2]);auto source=safe_cast<FacialCurve^>(args[3]);
-        auto transition=gcnew FacialCurve();auto first=gcnew FacialKey();auto last=gcnew FacialKey();last->Time=1;last->Value=1;transition->Keys->Add(first);transition->Keys->Add(last);FacialAnimationGenerator::ConfigureCurve(transition,mode,settings);
-        if(source==nullptr){source=FacialAnimationGenerator::Copy(transition);auto end=gcnew FacialKey();end->Time=2;source->Keys->Add(end);}
-        auto proposed=FacialAnimationGenerator::Copy(source);auto phones=safe_cast<PhonemeResource^>(args[4]);
-        if(phones!=nullptr&&!source->Manual&&!source->Locked){auto generated=FacialAnimationGenerator::Generate(phones,safe_cast<int>(args[6]),1.0,nullptr,safe_cast<double>(args[5]),mode,settings);bool found=false;for each(auto curve in generated->Curves)if(curve->Channel==source->Channel){proposed=curve;found=true;break;}if(!found)FacialAnimationGenerator::ConfigureCurve(proposed,mode,settings);}else FacialAnimationGenerator::ConfigureCurve(proposed,mode,settings);
-        double duration=source->Keys->Count>0?Math::Max(.001,source->Keys[source->Keys->Count-1]->Time):1;
-        if(proposed->Keys->Count>0)duration=Math::Max(duration,proposed->Keys[proposed->Keys->Count-1]->Time);
-        auto a=gcnew array<double>(600);auto b=gcnew array<double>(600);auto c=gcnew array<double>(600);for(int i=0;i<600;++i){double t=i/599.0;a[i]=transition->Evaluate(t);b[i]=proposed->Evaluate(t*duration);c[i]=source->Evaluate(t*duration);}
-        e->Result=gcnew array<Object^>{args[0],a,b,c,source->Keys->Count,proposed->Keys->Count,duration,source->Manual||source->Locked};
+    void AnimationGenerationForm::ToggleSeries(Object^ sender,EventArgs^){
+        if(!current_->Checked&&!proposed_->Checked){
+            (sender==current_?proposed_:current_)->Checked=true;
+        }
+        preview_->ShowSeries(current_->Checked,proposed_->Checked);
     }
-    void AnimationGenerationForm::Sampled(Object^,RunWorkerCompletedEventArgs^ e)
-    {
-        if(closed_||IsDisposed)return;if(e->Error!=nullptr)state_->Text="Preview failed: "+e->Error->Message;else{auto r=safe_cast<array<Object^>^>(e->Result);if(safe_cast<int>(r[0])==revision_){preview_->Transition=safe_cast<array<double>^>(r[1]);preview_->Source=safe_cast<array<double>^>(r[2]);preview_->Original=safe_cast<array<double>^>(r[3]);preview_->Caption=String::Format("{0}  /  0–{1:F2} s",track_->Text,r[6]);state_->Text=String::Format("{0} → {1} source keys{2}",r[4],r[5],safe_cast<bool>(r[7])?"  •  manual / locked track preserved":"");preview_->Invalidate();}}StartPreview(nullptr,EventArgs::Empty);
+    void AnimationGenerationForm::FitTrack(Object^,EventArgs^){preview_->Fit();}
+    void AnimationGenerationForm::Changed(Object^ sender,EventArgs^){
+        if(!ready_)return;
+        ++revision_;pending_=true;
+        auto mode=Interpolation;graphTitle_->Detail=editor_->Settings->CustomBezier&&mode==FacialInterpolation::Bezier?"Custom":mode.ToString();
+        revert_->Enabled=FrameRate!=originalRate_||Anticipation!=originalLead_||Interpolation!=originalMode_||!Settings->Matches(originalSettings_);
+        if(sender==track_||preview_->Transition==nullptr){
+            trackTitle_->Text=track_->Text;trackTitle_->Detail="";currentCount_->Text="";proposedCount_->Text="";
+            preview_->Visible=false;
+        }
+        state_->Text="Updating preview...";debounce_->Stop();debounce_->Start();
     }
-    void AnimationGenerationForm::Reset(Object^,EventArgs^){ready_=false;sourceSettings_=gcnew CurveGenerationSettings();lead_->Value=80;rate_->SelectedIndex=0;editor_->Bind(sourceSettings_->Transition(FacialInterpolation::AutoClamped));reduction_->Value=Decimal(.0025);ready_=true;Changed(nullptr,EventArgs::Empty);}
+    void AnimationGenerationForm::StartPreview(Object^,EventArgs^){
+        debounce_->Stop();if(closed_||!pending_||worker_->IsBusy)return;
+        pending_=false;running_=revision_;FacialCurve^ source=nullptr;
+        if(track_->SelectedIndex>=0&&track_->SelectedIndex<tracks_->Count)source=tracks_[track_->SelectedIndex];
+        OdysseyUiDispatcher::StartWorker(worker_,gcnew array<Object^>{revision_,Interpolation,Settings,source,phonemes_,Anticipation,FrameRate});
+    }
+    void AnimationGenerationForm::Sample(Object^,DoWorkEventArgs^ e){
+        auto args=safe_cast<array<Object^>^>(e->Argument);
+        auto mode=safe_cast<FacialInterpolation>(args[1]);auto settings=safe_cast<CurveGenerationSettings^>(args[2]);
+        auto source=safe_cast<FacialCurve^>(args[3]);auto phones=safe_cast<PhonemeResource^>(args[4]);
+        auto transition=gcnew FacialCurve();auto first=gcnew FacialKey();auto last=gcnew FacialKey();last->Time=1;last->Value=1;
+        transition->Keys->Add(first);transition->Keys->Add(last);
+        if(source==nullptr){
+            source=FacialAnimationGenerator::Copy(transition);auto end=gcnew FacialKey();end->Time=2;source->Keys->Add(end);
+            for each(auto k in source->Keys)k->Interpolation=FacialInterpolation::Linear;
+        }
+        FacialAnimationGenerator::ConfigureCurve(transition,mode,settings);
+        FacialCurve^ proposed=nullptr;
+        if(phones!=nullptr&&!source->Manual&&!source->Locked){
+            auto generated=FacialAnimationGenerator::Generate(phones,safe_cast<int>(args[6]),1.0,nullptr,safe_cast<double>(args[5]),mode,settings);
+            for each(auto curve in generated->Curves)if(curve->Channel==source->Channel){proposed=curve;break;}
+        }
+        if(proposed==nullptr){
+            proposed=FacialAnimationGenerator::Copy(source);
+            FacialAnimationGenerator::ConfigureCurve(proposed,mode,settings);
+        }
+        double duration=.001;
+        for each(auto c in gcnew array<FacialCurve^>{source,proposed})
+            if(c->Keys->Count>0)duration=Math::Max(duration,c->Keys[c->Keys->Count-1]->Time);
+        auto samples=gcnew array<double>(600);
+        for(int i=0;i<samples->Length;++i)samples[i]=transition->Evaluate(i/599.0);
+        e->Result=gcnew array<Object^>{samples,source,proposed,duration};
+    }
+    void AnimationGenerationForm::Sampled(Object^,RunWorkerCompletedEventArgs^ e){
+        if(closed_||IsDisposed)return;
+        if(running_==revision_){
+            if(e->Error!=nullptr){preview_->Visible=false;state_->Text="Preview failed";tips_->SetToolTip(state_,e->Error->Message);}
+            else{
+                auto r=safe_cast<array<Object^>^>(e->Result);auto current=safe_cast<FacialCurve^>(r[1]);auto next=safe_cast<FacialCurve^>(r[2]);
+                preview_->Transition=safe_cast<array<double>^>(r[0]);
+                preview_->SetCurves(current,next,safe_cast<double>(r[3]));preview_->Visible=true;
+                trackTitle_->Detail=String::Format("{0:F2} s",r[3]);
+                int before=current->Keys->Count,after=next->Keys->Count;
+                currentCount_->Text=String::Format("{0:N0} keys",before);
+                proposedCount_->Text=String::Format("{0:N0} keys",after);
+                state_->Text=current->Manual||current->Locked?"Manual or locked track preserved":
+                    tracks_->Count==0?"Sample only":after==before?"Same key count":
+                    String::Format("{0:N0} {1} keys",Math::Abs(after-before),after>before?"more":"fewer");
+                tips_->SetToolTip(state_,"Only generated tracks can change.");
+            }
+        }
+        if(!debounce_->Enabled)StartPreview(nullptr,EventArgs::Empty);
+    }
+    void AnimationGenerationForm::Reset(Object^ sender,EventArgs^){
+        bool revert=sender==revert_;auto s=revert?originalSettings_:gcnew CurveGenerationSettings();
+        ready_=false;
+        try{
+            lead_->Value=Decimal(revert?originalLead_*1000:80.);rate_->SelectedIndex=revert&&originalRate_==30?1:0;
+            editor_->Bind(s->Transition(revert?originalMode_:FacialInterpolation::AutoClamped));
+            reduction_->Value=Decimal(s->ReductionTolerance);
+        }finally{ready_=true;}
+        Changed(nullptr,EventArgs::Empty);
+    }
+    void AnimationGenerationForm::OnShown(EventArgs^ e){
+        Form::OnShown(e);
+        // Native spin edits reset to their preferred height during handle creation.
+        for each(auto field in gcnew array<NumericUpDown^>{lead_,reduction_})
+            field->Height=field->Parent->ClientSize.Height;
+    }
     void AnimationGenerationForm::OnFormClosed(FormClosedEventArgs^ e){closed_=true;debounce_->Stop();Form::OnFormClosed(e);}
-    AnimationGenerationForm::~AnimationGenerationForm(){closed_=true;if(debounce_!=nullptr){debounce_->Stop();delete debounce_;debounce_=nullptr;}}
+    AnimationGenerationForm::~AnimationGenerationForm(){
+        closed_=true;if(debounce_!=nullptr){debounce_->Stop();delete debounce_;debounce_=nullptr;}
+        delete tips_;if(worker_!=nullptr&&!worker_->IsBusy)delete worker_;
+    }
 }}

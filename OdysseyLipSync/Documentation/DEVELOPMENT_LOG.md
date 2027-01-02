@@ -2622,3 +2622,19 @@ Validation/deployment:
 - Added draggable handles, point and tangent selection, numeric weights and slopes, Add point and Remove point buttons, double-click insertion, right-click editing, Delete and Escape. Edits switch to Custom. Source, vowel and consonant editors share a local preset library while each project stores its active curves independently.
 - Smooth vowel starts (engine) is off by default. Turning it on restores the previous SmoothStep phrase opening without changing the selected curve. Create animation applies the settings to generated tracks.
 - Verified assembly, product and file 1.9.5.0 and SDK 1.4.3.0 plus About and status. Passed 5,145 authoring, 5,520 editor and speech, 482 character panel and 220 combo assertions. Captures and logs are in Build/Diagnostics/Curves195.
+
+## 2027-01-02 - LipSync 1.9.6 - Animation Generation workspace
+
+- Incremented the final component from 1.9.5 to 1.9.6 for a single location for Facial Articulation. The SDK and Unreal plugin are unchanged.
+- Removed the duplicate sidebar section. Animation > Generation settings remains available for production and untitled scenes. Speech Editor retains vowel and consonant editing. Its edits preserve the bound source settings.
+- Grouped timing, fitting, interpolation and track comparison into a compact window with the shared panel titles and short tooltips. Defaults and Revert preserve the speech envelopes and the vowel entry preference. Saving settings remains separate from Create Animation.
+- Added normalized transition labels, a seconds scale, independent current and proposed visibility, key counts, hover values, Ctrl+wheel zoom, middle-button pan and Fit. The comparison caches visible samples and includes actual source keys between pixels to retain short peaks.
+- Verified assembly, file and product 1.9.6.0, About and status at 1.9.6, and SDK 1.4.3. Passed 5,156 authoring, 5,520 editor and speech, and 450 character panel assertions. A diagnostic Vitiate recording showed 1,176 current and 1,185 proposed jawOpen keys over 52.36 seconds. Checked minimum size, light and dark versions under Build/Diagnostics/Generation196.
+
+## 2027-01-02 - LipSync 1.9.7 - Speech Editor and Unreal Export artwork
+
+- Incremented the final component from 1.9.6 to 1.9.7 for the compact Speech Editor and the supplied Unreal Export ribbon icon. SDK and Unreal plugin versions are unchanged.
+- Matched Animation Generation's 1000 x 616 layout, panel titles, media controls and short tooltips. Moved viseme audition beside the source and combined the two envelope graphs. Speech curves can show an overview, all channels or one track.
+- Synchronized zoom, middle-button pan, playback following and range selection across audio, phonemes and visemes. The header identifies the current word, sound and mouth shape. Small intervals remain readable as shaded regions until zoomed in.
+- Open recorded sounds by default when available. The footer distinguishes Apply speech, Apply sample and Apply timings. Pending timing edits prevent stale preview application. The timing grid opens at the playhead, displays milliseconds and preserves untouched timing precision and flags.
+- Verified file, assembly and product 1.9.7.0, About and status 1.9.7, SDK 1.4.3 and matching source and deployed Unreal Export PNGs. Passed 5,536 editor and speech, 450 character panel and 220 field assertions. Used diagnostic copies of Vitiate's recording and WAV to inspect the 8.10 s TH in both themes and at minimum size. Evidence is in Build/Diagnostics/Speech197.

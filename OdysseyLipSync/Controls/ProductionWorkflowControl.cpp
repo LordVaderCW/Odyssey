@@ -249,8 +249,13 @@ protected:
             if((transcriptDirty_||dialogueDirty_) && command!="transcript") SavePendingEdits();
             if(command=="timing")
             {
-                if(production_==nullptr) throw gcnew InvalidOperationException("Open a production workspace first.");
-                auto dialog=gcnew Forms::AnimationGenerationForm(production_->Manifest,session_->Animation,session_->SelectedLine==nullptr?nullptr:session_->SelectedLine->Phonemes);
+                auto manifest=production_==nullptr?gcnew Application::ProductionManifest():production_->Manifest;
+                if(production_==nullptr){
+                    auto current=session_->CaptureGenerationSettings();
+                    manifest->FramesPerSecond=current->FramesPerSecond;manifest->AnticipationSeconds=current->AnticipationSeconds;
+                    manifest->GenerationInterpolation=current->Interpolation;manifest->GenerationSettings=current->Settings;
+                }
+                auto dialog=gcnew Forms::AnimationGenerationForm(manifest,session_->Animation,session_->SelectedLine==nullptr?nullptr:session_->SelectedLine->Phonemes);
                 try { if(dialog->ShowDialog(this)==DialogResult::OK) {
                     auto next=gcnew Application::GenerationEditState();next->FramesPerSecond=dialog->FrameRate;next->AnticipationSeconds=dialog->Anticipation;next->Interpolation=dialog->Interpolation;next->Settings=dialog->Settings;QueueGeneration(next,true);
                 }} finally { delete dialog; }return;
@@ -674,7 +679,7 @@ protected:
     }
 
     void ProductionWorkflowControl::ExecuteCommand(String^ command){auto button=gcnew OdysseyLipSync::UI::OdysseyButton();button->Tag=command;try{Command(button,EventArgs::Empty);}finally{delete button;}}
-    bool ProductionWorkflowControl::CanCommand(String^ command){if(command=="advanced")return false;if(IsBusy||projectLoading_)return command=="cancel";if(command=="new"||command=="open"||command=="script")return true;if(command=="audio"||command=="timing")return production_!=nullptr;if(command=="play"||command=="pause"||command=="stop")return session_->Audio!=nullptr||session_->Animation!=nullptr;if(command=="listen"||command=="load"||command=="lip"||command=="remove")return production_!=nullptr&&Selected()!=nullptr;return production_!=nullptr&&Selected()!=nullptr&&character_->SelectedIndex>0;}
+    bool ProductionWorkflowControl::CanCommand(String^ command){if(command=="advanced")return false;if(IsBusy||projectLoading_)return command=="cancel";if(command=="new"||command=="open"||command=="script")return true;if(command=="timing")return true;if(command=="audio")return production_!=nullptr;if(command=="play"||command=="pause"||command=="stop")return session_->Audio!=nullptr||session_->Animation!=nullptr;if(command=="listen"||command=="load"||command=="lip"||command=="remove")return production_!=nullptr&&Selected()!=nullptr;return production_!=nullptr&&Selected()!=nullptr&&character_->SelectedIndex>0;}
     void ProductionWorkflowControl::BuildProfessionalShell(){
         Controls->Remove(legacyLayout_);auto root=gcnew OdysseyLipSync::UI::OdysseyTableLayoutPanel();root->Dock=DockStyle::Fill;root->ColumnCount=1;root->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Percent,100));root->RowCount=4;root->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,30));root->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,72));root->RowStyles->Add(gcnew RowStyle(SizeType::Percent,100));root->RowStyles->Add(gcnew RowStyle(SizeType::Absolute,72));root->Padding=System::Windows::Forms::Padding(6,6,6,0);Controls->Add(root);
         auto documents=gcnew OdysseyLipSync::UI::OdysseyPanel();documents->Dock=DockStyle::Fill;documents->Tag="panel-shell";for each(TabPage^ page in tabs_->TabPages)page->Padding=System::Windows::Forms::Padding(4,6,4,4);tabs_->TabPages[0]->Controls->Clear();tabs_->TabPages[0]->Controls->Add(OdysseyLipSync::UI::OdysseyScrollHost::Wrap(script_));

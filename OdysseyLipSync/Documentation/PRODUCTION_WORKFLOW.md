@@ -107,7 +107,10 @@ paragraph during playback or scrubbing. Disable it to browse independently.
 
 ### Editing source curves and playback
 
-**Generation settings** selects source interpolation before **Create animation**
+**Animation > Generation settings** opens the only Facial articulation panel.
+Here you can compare the current and proposed curves, adjust the speech lead
+and frame rate, and edit the source transition. **Save settings** stores the
+settings. **Create animation**
 bakes the rig controls. AutoClamped is the default; Linear, Constant (hold),
 SmoothStep, Cubic, EaseIn, EaseOut, EaseInOut and weighted Bezier are also available.
 The generator reduces redundant source keys with a 0.0025 linear fitting tolerance,

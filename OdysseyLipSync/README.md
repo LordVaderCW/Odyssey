@@ -206,8 +206,16 @@ distinct presents observed through DXGI.
 
 ## Editing interpolation
 
-Open **Facial Articulation** for the source transition, or the **Vowel curve**
-and **Consonant curve** sections of the Speech Editor for phoneme envelopes.
+Use **Animation > Generation settings** to open Animation Generation.
+Facial articulation, source interpolation and track comparison share this
+window. The Speech Editor contains the vowel and consonant curves.
+
+Choose a track to compare **Current** and **Proposed** keys. Hover over
+the lower graph to read both values at a time. Use **Ctrl + wheel** to
+zoom, middle-drag to pan, and **Fit** to see the full clip. **Defaults**
+resets the source controls. **Revert** restores the values from when the
+window opened. Both preserve your vowel and consonant settings.
+
 Choose a mode as a starting point. Drag a circular handle or edit its weight
 and slope to switch to **Custom**. The fields show the selected interior
 point's handles. Click the background to edit the two endpoint handles.

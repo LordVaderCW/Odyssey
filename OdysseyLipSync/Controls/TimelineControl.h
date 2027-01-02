@@ -17,6 +17,7 @@ namespace OdysseyLipSync { namespace Controls {
         property double SelectionEnd;
         property Odyssey::Classes::Systems::Dialogue::Phonetics::PhonemeResource^ PreviewPhonemes {Odyssey::Classes::Systems::Dialogue::Phonetics::PhonemeResource^ get(){return previewPhones_;}void set(Odyssey::Classes::Systems::Dialogue::Phonetics::PhonemeResource^ value){previewPhones_=value;dirtyPlot_=true;Invalidate();}}
         event EventHandler^ ViewportChanged;
+        event EventHandler^ SelectionChanged;
         property double ViewZoom {double get(){return view_==nullptr?zoom_:session_->Duration/view_->Span;}}
         property double ViewOffset {double get(){return view_==nullptr?offset_:view_->Offset;}}
         void SetViewport(double zoom,double offset){if(view_!=nullptr){view_->Set(offset,session_->Duration/Math::Max(1.,zoom));return;}zoom_=Math::Max(1.0,Math::Min(256.0,zoom));offset_=Math::Max(0.0,Math::Min(session_->Duration-session_->Duration/zoom_,offset));dirtyPlot_=true;Invalidate();}
@@ -57,7 +58,7 @@ namespace OdysseyLipSync { namespace Controls {
         void DrawPlot(Graphics^ g);
         Rectangle OverlayBounds(bool counter);
         void DrawPlaybackOverlay(Graphics^ g);
-        bool HasAudioRuler(){return waveform_&&Compact&&PlaybackOverlay;}
+        bool HasAudioRuler(){return waveform_&&Compact&&(PlaybackOverlay||view_!=nullptr);}
         int PlotTop();
         double zoom_, offset_,plotDuration_;
         array<float>^ peaks_;

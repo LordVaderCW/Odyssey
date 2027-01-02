@@ -44,7 +44,7 @@ void InterpolationPreview::PointAction(Object^ sender,EventArgs^){
     InsertAt(x,Curve->Evaluate(x));
 }
 Rectangle InterpolationPreview::Plot(){
-    return Rectangle(22,11,Math::Max(1,Width-34),Math::Max(1,Height-OdysseyThemeManager::Scale(this,47)));
+    return Rectangle(22,11,Math::Max(1,Width-34),Math::Max(1,Height-OdysseyThemeManager::Scale(this,ShowTimeScale?66:47)));
 }
 PointF InterpolationPreview::Pixel(double x,double y){
     auto p=Plot();return PointF((float)(p.Left+x*p.Width),(float)(p.Bottom-Unit(y)*p.Height));
@@ -92,6 +92,13 @@ void InterpolationPreview::OnPaint(PaintEventArgs^ e){
     }
     TextRenderer::DrawText(g,"1",Font,Point(0,plot.Top-9),p->Muted);
     TextRenderer::DrawText(g,"0",Font,Point(0,plot.Bottom-9),p->Muted);
+    if(ShowTimeScale){
+        for(int i=0;i<=4;++i){
+            int x=plot.Left+i*plot.Width/4;
+            auto flags=TextFormatFlags::HorizontalCenter|TextFormatFlags::SingleLine;
+            TextRenderer::DrawText(g,(i*25).ToString()+"%",Font,Rectangle(Math::Max(0,Math::Min(Width-52,x-26)),plot.Bottom+5,52,24),p->Muted,flags);
+        }
+    }
     if(selected_>0&&selected_<n-1&&Width-remove_->Right>=106){
         auto k=Curve->Keys[selected_];
         auto hint=String::Format("{0:0.000} / {1:0.000}",k->Time,k->Value);
@@ -269,7 +276,7 @@ SpeechCurveEditor::SpeechCurveEditor(bool source){
             names_->DropDown+=gcnew EventHandler(this,&SpeechCurveEditor::LoadNames);
             names_->SelectedIndexChanged+=gcnew EventHandler(this,&SpeechCurveEditor::PresetSelected);
             names_->SelectionChangeCommitted+=gcnew EventHandler(this,&SpeechCurveEditor::PresetSelected);
-            tips_->SetToolTip(names_,"Choose a saved curve or type a name to save this shape.");
+            tips_->SetToolTip(names_,"Choose a curve or type a new name.");
             for(int j=0;j<2;++j){
                 row->ColumnStyles->Add(gcnew ColumnStyle(SizeType::Absolute,28));
                 auto b=gcnew OdysseyButton();b->CompactSquare=true;b->MinimumSize=Drawing::Size(24,24);b->Size=Drawing::Size(24,24);
@@ -288,13 +295,15 @@ SpeechCurveEditor::SpeechCurveEditor(bool source){
         auto field=gcnew OdysseyPanel();field->Dock=DockStyle::Fill;field->Margin=System::Windows::Forms::Padding(3,2,3,2);
         n->Width=82;n->Height=OdysseyThemeManager::Scale(this,OdysseyControlSettings::Current->FieldHeight);
         n->Dock=DockStyle::Right;n->AccessibleName=labels[i];handles_[i]=n;
+        auto explanation=gcnew array<String^>{"How far the left handle reaches.","How far the right handle reaches.","How steeply the curve arrives.","How steeply the curve leaves."};
+        tips_->SetToolTip(n,explanation[i]);tips_->SetToolTip(label,explanation[i]);
         field->Controls->Add(n);grid->Controls->Add(field,1,i+2);
         n->ValueChanged+=gcnew EventHandler(this,&SpeechCurveEditor::Edited);
     }
     preview_=gcnew InterpolationPreview();preview_->Dock=DockStyle::Fill;grid->Controls->Add(preview_,0,6);grid->SetColumnSpan(preview_,2);
     preview_->Edited+=gcnew EventHandler(this,&SpeechCurveEditor::Edited);
     preview_->SelectionChanged+=gcnew EventHandler(this,&SpeechCurveEditor::DisplayHandles);
-    tips_->SetToolTip(preview_,"Drag circles for tangents or squares for points. Double-click to add, Delete to remove, Esc to cancel.");
+    tips_->SetToolTip(preview_,"Drag squares to move points and circles to bend the curve.");
     LoadNames(nullptr,EventArgs::Empty);Bind(gcnew SpeechCurveSettings());
 }
 SpeechCurveEditor::~SpeechCurveEditor(){delete tips_;}

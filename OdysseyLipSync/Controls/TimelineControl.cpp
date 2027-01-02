@@ -69,15 +69,15 @@ namespace OdysseyLipSync { namespace Controls {
             view_->ZoomBy(this,x,factor);return;
         }
         zoom_=Math::Max(1.0,Math::Min(256.0,zoom_*factor));offset_=Math::Max(0.0,Math::Min(session_->Duration-session_->Duration/zoom_,session_->Position-session_->Duration/zoom_*.25));dirtyPlot_=true;Invalidate();ViewportChanged(this,EventArgs::Empty);}
-    void TimelineControl::LoopRange(Object^,EventArgs^){if(SelectionEnd<=SelectionStart)return;session_->LoopStart=SelectionStart;session_->LoopEnd=SelectionEnd;session_->LoopSelection=true;session_->LoopPlayback=true;Invalidate();}
-    void TimelineControl::ClearRange(Object^,EventArgs^){SelectionStart=0;SelectionEnd=0;session_->LoopSelection=false;Invalidate();}
+    void TimelineControl::LoopRange(Object^,EventArgs^){if(SelectionEnd<=SelectionStart)return;session_->LoopStart=SelectionStart;session_->LoopEnd=SelectionEnd;session_->LoopSelection=true;session_->LoopPlayback=true;Invalidate();SelectionChanged(this,EventArgs::Empty);}
+    void TimelineControl::ClearRange(Object^,EventArgs^){SelectionStart=0;SelectionEnd=0;session_->LoopSelection=false;Invalidate();SelectionChanged(this,EventArgs::Empty);}
     double TimelineControl::TimeAt(int x) { if(view_!=nullptr)return Math::Max(view_->Start,Math::Min(view_->End,view_->Time(this,x)));return Math::Max(0.0, Math::Min(session_->Duration, offset_ + x * session_->Duration / (Math::Max(1, ClientSize.Width) * zoom_))); }
     int TimelineControl::PlotTop(){return Compact?TimelineRuler::HeightFor(this):2*Font->Height+12;}
     void TimelineControl::DrawPlot(Graphics^ g)
     {
         g->Clear(AnimationPlotColors::Background); int width = ClientSize.Width, height = ClientSize.Height; if (width <= 0 || height <= 0) return;
         auto phones=previewPhones_!=nullptr?previewPhones_:session_->SelectedLine==nullptr?nullptr:session_->SelectedLine->Phonemes;
-        double span = session_->Duration / zoom_, scale = width / span;
+        double span = session_->Duration / zoom_;
         Pen^ grid = gcnew Pen(AnimationPlotColors::Grid); Pen^ wave = gcnew Pen(waveform_?AnimationPlotColors::Waveform:Text=="Visemes"?AnimationPlotColors::Track(1):AnimationPlotColors::Primary);
         SolidBrush^ text = gcnew SolidBrush(AnimationPlotColors::Text);
         TimelineRuler^ ruler=nullptr;
@@ -86,7 +86,10 @@ namespace OdysseyLipSync { namespace Controls {
             const int top=PlotTop();
             if(!Compact)g->DrawString(Text, Font, text, 7.0f, 4.0f);
             if(HasAudioRuler())ruler=gcnew TimelineRuler(this,g);
-            if(view_!=nullptr)ruler->DrawScale(this,session_,view_,true);
+            if(view_!=nullptr){
+                if(ruler!=nullptr)ruler->DrawScale(this,session_,view_,true);
+                else if(Compact)g->DrawString(Text,Font,text,6.f,1.f);
+            }
             else{
                 String^ longest=String::Format("{0:F2}",offset_+span);
                 float labelWidth=ruler!=nullptr?(float)ruler->Measure(longest):g->MeasureString(longest,Font).Width;
@@ -126,13 +129,23 @@ namespace OdysseyLipSync { namespace Controls {
             }
             else if (!waveform_ && phones != nullptr)
             {
-                for each (auto phone in phones->Items)
+                auto tint=gcnew SolidBrush(Color::FromArgb(46,wave->Color));
+                try{for each (auto phone in phones->Items)
                 {
-                    float x = static_cast<float>((phone->Start - offset_) * scale), w = static_cast<float>((phone->End - phone->Start) * scale);
+                    float x=PixelAt(phone->Start),w=PixelAt(phone->End)-x;
                     if (x + w < 0 || x > width) continue;
+                    if(Compact&&w<Font->Height){
+                        if(phone->Symbol!="SIL")g->FillRectangle(tint,x,(float)(top+3),Math::Max(1.f,w),(float)Math::Max(1,height-top-9));
+                        continue;
+                    }
                     g->DrawRectangle(wave, x, static_cast<float>(top+3), w, Math::Max(1.0f, static_cast<float>(height-top-9)));
-                    g->DrawString(Text == "Visemes" ? profile_->Resolve(phone->Symbol) : phone->Symbol, Font, text, x + 2, static_cast<float>(top+6));
-                }
+                    // Only label intervals with enough space. At full zoom a clip can have hundreds.
+                    if(w>Font->Height){
+                        String^ symbol=Text=="Visemes"?profile_->Resolve(phone->Symbol):phone->Symbol;
+                        if(w>=g->MeasureString(symbol,Font).Width+2)
+                            g->DrawString(symbol,Font,text,x+2,static_cast<float>(top+6));
+                    }
+                }}finally{delete tint;}
             }
             else if(height-top>=Font->Height&&width>16)
             {
@@ -142,7 +155,7 @@ namespace OdysseyLipSync { namespace Controls {
                     TextFormatFlags::SingleLine|TextFormatFlags::VerticalCenter|TextFormatFlags::EndEllipsis|TextFormatFlags::NoPrefix|TextFormatFlags::NoPadding);
             }
             if(waveform_&&session_->Matches!=nullptr)for each(auto line in session_->Matches->Matches){float x=PixelAt(line->Start);if(x>=0&&x<width){g->DrawLine(UI::OdysseyDrawing::Pen(AnimationPlotColors::Grid),x,36.0f,x,static_cast<float>(height));}}
-            if(waveform_&&ViewZoom>=4&&session_->SelectedLine!=nullptr&&session_->SelectedLine->Phonemes!=nullptr)for each(auto phone in session_->SelectedLine->Phonemes->Items){float x=PixelAt(phone->Start);if(x>=0&&x<width){g->DrawLine(UI::OdysseyDrawing::Pen(AnimationPlotColors::Grid),x,static_cast<float>(height-12),x,static_cast<float>(height));}}
+            if(waveform_&&ViewZoom>=4&&phones!=nullptr)for each(auto phone in phones->Items){float x=PixelAt(phone->Start);if(x>=0&&x<width){g->DrawLine(UI::OdysseyDrawing::Pen(AnimationPlotColors::Grid),x,static_cast<float>(height-12),x,static_cast<float>(height));}}
             if(session_->SelectedLine!=nullptr)for each(auto marker in session_->SelectedLine->Markers){float x=PixelAt(marker->Time);if(x>=0&&x<width){g->DrawLine(UI::OdysseyDrawing::Pen(AnimationPlotColors::Primary),x,40.0f,x,static_cast<float>(height));g->DrawString(marker->Name,Font,UI::OdysseyDrawing::Brush(AnimationPlotColors::Primary),x+3,40.0f);}}
         }
         finally { delete ruler; delete text; delete wave; delete grid; }
@@ -196,12 +209,12 @@ namespace OdysseyLipSync { namespace Controls {
         if(view_!=nullptr&&e->Button==System::Windows::Forms::MouseButtons::Middle){
             view_->BeginPan(e->X);panning_=true;Capture=true;Cursor=Cursors::Hand;return;
         }
-        if(e->Button==System::Windows::Forms::MouseButtons::Left){scrubbing_=true;selecting_=(ModifierKeys&Keys::Shift)==Keys::Shift;Capture=true;if(selecting_){SelectionStart=TimeAt(e->X);SelectionEnd=SelectionStart;}else session_->Seek(TimeAt(e->X));}
+        if(e->Button==System::Windows::Forms::MouseButtons::Left){scrubbing_=true;selecting_=(ModifierKeys&Keys::Shift)==Keys::Shift;Capture=true;if(selecting_){SelectionStart=TimeAt(e->X);SelectionEnd=SelectionStart;Invalidate();SelectionChanged(this,EventArgs::Empty);}else session_->Seek(TimeAt(e->X));}
     }
     void TimelineControl::OnMouseMove(MouseEventArgs^ e)
     {
         Control::OnMouseMove(e);if(panning_){view_->Pan(this,e->X);return;}if(!scrubbing_||!Capture)return;
-        if(selecting_){SelectionEnd=Math::Max(SelectionStart,TimeAt(e->X));Invalidate();}else session_->Seek(TimeAt(e->X));
+        if(selecting_){SelectionEnd=Math::Max(SelectionStart,TimeAt(e->X));Invalidate();SelectionChanged(this,EventArgs::Empty);}else session_->Seek(TimeAt(e->X));
     }
     void TimelineControl::OnMouseUp(MouseEventArgs^ e){Control::OnMouseUp(e);scrubbing_=false;Capture=false;}
     void TimelineControl::OnMouseCaptureChanged(EventArgs^ e){
