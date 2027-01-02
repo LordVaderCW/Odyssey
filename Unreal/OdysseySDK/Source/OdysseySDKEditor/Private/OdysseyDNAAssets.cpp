@@ -105,7 +105,7 @@ bool UOdysseyDNAExpressionProfile::Apply(FOdysseyFacePoseLibrary& P,FOdysseySpee
     P.AnimatedBlinks=AnimatedBlinks;P.HeadMotion=MoveTemp(NextHead);P.HeadWeight=HeadWeight;P.HeadEnabled=HeadEnabled;P.AutoHeadMotion=AutoHeadMotion;
     P.BlendMode=EOdysseyFaceBlendMode(BlendMode);P.ProtectSpeech=ProtectSpeech;P.SpeechProtection=SpeechProtection;P.FollowSpeech=FollowSpeech;P.Loop=Loop;
     P.OriginalInterpolation=OriginalInterpolation;P.KeyInterpolation=Keys;P.DefaultBlinks=DefaultBlinks;Speech=Transitions;
-    P.Active=ExpressionActive;P.UpdateDuration();P.Seek(FollowSpeech?Seconds:0,Seconds);P.SetPlaying(P.Active,Seconds);P.Status=TEXT("Expression profile: ")+ProfileName;
+    P.Active=ExpressionActive;P.UpdateDuration();P.Seek(FollowSpeech?Seconds:0,Seconds);P.SetPlaying(P.Active,Seconds);P.Status=ProfileName.IsEmpty()?FString():TEXT("Expression profile: ")+ProfileName;
     Error=P.Status;return true;
 }
 bool OdysseyDNAAssets::ValidName(const FString& Name,FString& Error)

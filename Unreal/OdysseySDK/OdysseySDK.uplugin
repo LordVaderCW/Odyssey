@@ -1,7 +1,7 @@
 {
   "FileVersion": 3,
-  "Version": 12,
-  "VersionName": "0.4.4",
+  "Version": 14,
+  "VersionName": "0.4.6",
   "FriendlyName": "Odyssey SDK",
   "Description": "Odyssey SDK editor tools and asynchronous Blueprint access. Uses the C# Odyssey host.",
   "Category": "Game Data",

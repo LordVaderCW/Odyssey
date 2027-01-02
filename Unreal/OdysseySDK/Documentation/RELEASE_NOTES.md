@@ -30,3 +30,22 @@ Final build/deployment record:
 - Use a bounded session-local shared-memory channel when both applications support it. Retain JSON file transport for older peers and periodic snapshots for diagnostics. Publish once per available preview tick with one asynchronous file write in flight. Stop republishing stale desktop poses. The status file now counts shaded draws and busy feedback ticks.
 - Sample the active pose layer's clock once for the graph, preserving independent loops while LipSync is paused. Corrected the pose browser's first include for UnrealBuildTool.
 - Verified the 0.4.4 editor module in the UE 5.6 FacePreviewHost and confirmed a matching LipSync status. Shaded draws averaged 59.77 and 59.91 per second during two linked Vitiate speech-only runs. A 40% authored turn round-tripped at 40%. The idle chain moved with an independent clock and held the parked playhead when linked.
+
+## 0.4.5 - 2027-01-02
+
+- Incremented the final component from 0.4.4 to 0.4.5 and the numeric plugin version from 12 to 13 for the OdysseyDNA workspace redesign.
+- Performance groups source, follow, speech protection, head and neck motion, layer strength and outgoing data. The layer ruler uses the expression clock. The adjacent readout follows LipSync or the selected take.
+- Takes contains recording and playback. Graph is the single Blueprint manager with parameter overrides, curve monitoring and baking. Tools opens the existing specialist panels and capture inputs.
+- The native docking layout is saved independently. Choose **Project & layout > Use previous layout** to reopen the previous arrangement. Reset affects the current layout only. Existing Animation Suite and Blueprint Graph Manager commands remain supported.
+- Kept the original toolbox, capture, reset, transport and viewport artwork. Stats toggles the viewport overlay. Camera and Inspect jump to the relevant controls. Character Design retains its existing controls and layout.
+- The original viewport statistics overlay is on by default. Verified both the active and idle stream indicators and the shaded and split layouts in the UE 5.6 preview host.
+- Odyssey.DNA.DockableToolboxes passed. Linked Vitiate playback with Directions off confirmed plugin 0.4.5 in the LipSync status, 251 face controls and 21 motion values. An initial run failed the desktop strip cache identity check. The repeat passed at 59.80 desktop presents/s over 45 seconds and 59.99 shaded Unreal draws/s over 44.29 seconds. No changes to the desktop cache were made.
+
+## 0.4.6 - 2027-01-02
+
+- Incremented the final component from 0.4.5 to 0.4.6 and the numeric plugin version from 13 to 14 for the Lighting & Camera and Expression Control redesign.
+- Lighting and Camera open together. Adjust values by slider or numeric entry. Native high-intensity lights use logarithmic sliders. All eight shots and lens choices are in Framing, with separate shaded and inspection angles, linking, speech close-ups, guides, bars and the 30 fps option. Mesh detail and bone weights remain under Inspection.
+- Expression, blend, curve and tuning profiles use the same Apply and Save rows. Edit layer weights alongside exact values. Choose a region in LipSync tuning to work with one curve at a time. Each of the nine regions retains separate strength, response, shape and Bezier handles.
+- Kept existing tab identifiers, automation group names, icon resources and viewport statistics. No changes to the speech evaluator, recording or Live Link capture pipeline.
+- Crowded native tabs use compact captions, including Scene and Face, with the full names available on hover and in Project & layout.
+- All ten targeted UE 5.6 automation tests passed, including lighting environments, scene settings, cameras, expression profiles, blends, tuning and native docking. The LipSync status matched the 0.4.6 plugin descriptor. Linked Vitiate playback with Directions off passed at 59.87 desktop presents/s and 59.94 Unreal returns/s over 45 seconds. The first run had a paused motion layer. A subsequent run hit the intermittent desktop keyframe backdrop assertion before the final pass. Desktop cache behavior was unchanged.

@@ -9,7 +9,7 @@ class SDockTab;
 class SOdysseyToolboxWorkspace : public SCompoundWidget
 {
 public:
-    enum { Character=0, Lighting=1, Animation=2, Expression=3, GraphManager=4, Viewports=5, Count=6 };
+    enum { Character=0, Lighting=1, Animation=2, Expression=3, GraphManager=4, Takes=5, Tools=6, Viewports=7, Count=8 };
     SLATE_BEGIN_ARGS(SOdysseyToolboxWorkspace){} SLATE_END_ARGS()
     void Construct(const FArguments&,TSharedRef<SDockTab> Owner,const TArray<TSharedRef<SWidget>>& Bodies,const FString& LayoutConfig=GEditorLayoutIni);
     virtual ~SOdysseyToolboxWorkspace();
@@ -19,6 +19,9 @@ public:
     bool IsOpen(int32 Index) const;
     bool IsFloating(int32 Index) const;
     void ResetLayout();
+    void SwitchLayout();
+    bool IsClassic() const {return Classic;}
+    static const TCHAR* LegacyLabel(int32 Index);
     static const TCHAR* Label(int32 Index);
     static FName TabId(int32 Index);
 private:
@@ -26,6 +29,10 @@ private:
     TSharedPtr<SBox> Hosts[Count];
     TWeakPtr<SDockTab> OwnerTab;
     FString Config;
-    static TSharedRef<FTabManager::FLayout> DefaultLayout();
+    bool Classic=false;
+    TSharedRef<FTabManager::FLayout> DefaultLayout() const;
+    void Restore(bool Reset);
+    void Rebuild(bool Reset);
+    void RegisterTool(int32 Index);
     TSharedRef<SDockTab> Spawn(const FSpawnTabArgs&,int32 Index);
 };

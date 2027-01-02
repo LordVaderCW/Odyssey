@@ -1,5 +1,6 @@
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 #include "SOdysseySpeechBlend.h"
+#include "OdysseyDNAWorkbench.h"
 #include "Widgets/SLeafWidget.h"
 #include "Rendering/DrawElements.h"
 #include "Widgets/Input/SButton.h"
@@ -34,11 +35,9 @@ namespace
 }
 TSharedRef<SWidget> SOdysseySpeechBlend::Number(const TCHAR* Label,float FOdysseySpeechBlend::*Member,float Max)
 {
-    return SNew(SHorizontalBox)
-        +SHorizontalBox::Slot().VAlign(VAlign_Center).Padding(6,2)[SNew(STextBlock).Text(FText::FromString(Label))]
-        +SHorizontalBox::Slot().AutoWidth().Padding(4,2)[SNew(SBox).WidthOverride(90)[SNew(SSpinBox<float>).MinValue(0).MaxValue(Max).Delta(Max>1?5.f:.05f).MaxFractionalDigits(2)
-            .Value_Lambda([this,Member]{return Settings.Get()->*Member;})
-            .OnValueChanged_Lambda([this,Member,Max](float Value){if(FMath::IsFinite(Value)){Settings.Get()->*Member=FMath::Clamp(Value,0.f,Max);OnChanged.ExecuteIfBound();}})]];
+    return OdysseyDNAWorkbench::Adjust(Label,Max>1?TEXT("Set the transition length in milliseconds."):TEXT("Drag or enter a value from 0 to 1."),0,Max,Max>1?5.f:.05f,
+        TAttribute<float>::CreateLambda([this,Member]{return Settings.Get()->*Member;}),
+        FOnFloatValueChanged::CreateLambda([this,Member](float V){Settings.Get()->*Member=V;OnChanged.ExecuteIfBound();}));
 }
 void SOdysseySpeechBlend::Construct(const FArguments&,TSharedRef<FOdysseySpeechBlend> Model,FSimpleDelegate Changed,FSimpleDelegate Save)
 {
@@ -55,11 +54,17 @@ void SOdysseySpeechBlend::Construct(const FArguments&,TSharedRef<FOdysseySpeechB
             +SVerticalBox::Slot().AutoHeight()[Number(TEXT("Handle 2 time"),&FOdysseySpeechBlend::BezierX2,1)]
             +SVerticalBox::Slot().AutoHeight()[Number(TEXT("Handle 2 value"),&FOdysseySpeechBlend::BezierY2,1)]]
         +SVerticalBox::Slot().AutoHeight()[SNew(SEaseGraph,Model)]
-        +SVerticalBox::Slot().AutoHeight().Padding(6,2)[SNew(STextBlock).ColorAndOpacity(FLinearColor(.1f,.8f,1.f)).Text(FText::FromString(TEXT("Cyan: phoneme transition")))]
-        +SVerticalBox::Slot().AutoHeight().Padding(6,2)[SNew(STextBlock).ColorAndOpacity(FLinearColor(1.f,.65f,.1f)).Text(FText::FromString(TEXT("Amber: word transition")))]
-        +SVerticalBox::Slot().AutoHeight().Padding(6,2)[SNew(STextBlock).ColorAndOpacity(FLinearColor(.9f,.35f,.8f)).Text(FText::FromString(TEXT("Pink: blend strength envelope (phoneme)")))]
-        +SVerticalBox::Slot().AutoHeight().Padding(6,2)[SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]{return FText::FromString(FString::Printf(TEXT("Time: -%.0f to +%.0f ms, boundary at centre. Values: 0 to 1. Durations and strength: Blends > Speech blending."),FMath::Max(40.f,FMath::Max(Settings->PhonemeMs,Settings->WordMs))/2,FMath::Max(40.f,FMath::Max(Settings->PhonemeMs,Settings->WordMs))/2));})]
-        +SVerticalBox::Slot().AutoHeight().Padding(6,3)[SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Preview layer before expressions. Silence, lip contact and authored tracks stay protected. Source animation exports are unchanged.")))]];
+        +SVerticalBox::Slot().AutoHeight().Padding(4,2)[SNew(SHorizontalBox)
+            +SHorizontalBox::Slot()[SNew(STextBlock).ColorAndOpacity(FLinearColor(.1f,.8f,1.f)).Text(FText::FromString(TEXT("Phoneme")))]
+            +SHorizontalBox::Slot()[SNew(STextBlock).ColorAndOpacity(FLinearColor(1.f,.65f,.1f)).Text(FText::FromString(TEXT("Word")))]
+            +SHorizontalBox::Slot()[SNew(STextBlock).ColorAndOpacity(FLinearColor(.9f,.35f,.8f)).Text(FText::FromString(TEXT("Strength")))
+                .ToolTipText(FText::FromString(TEXT("Phoneme blend strength over time.")))]]
+        +SVerticalBox::Slot().AutoHeight().Padding(4,2)[SNew(STextBlock).AutoWrapText(true).ColorAndOpacity(OdysseyDNAWorkbench::Muted)
+            .ToolTipText(FText::FromString(TEXT("Adjust timing in Blends > Speech blending. Preview preserves silence, contacts and authored keys.")))
+            .Text_Lambda([this]{
+                const float Half=FMath::Max(40.f,FMath::Max(Settings->PhonemeMs,Settings->WordMs))/2;
+                return FText::FromString(FString::Printf(TEXT("-%.0f to +%.0f ms   /   Boundary at 0   /   Values 0 to 1"),Half,Half));
+            })]];
 }
 
 TSharedRef<SWidget> SOdysseySpeechBlend::BlendingControls()
@@ -67,8 +72,8 @@ TSharedRef<SWidget> SOdysseySpeechBlend::BlendingControls()
     return SNew(SVerticalBox)
         +SVerticalBox::Slot().AutoHeight().Padding(6,3)[SNew(SCheckBox).IsChecked_Lambda([this]{return Settings->Enabled?ECheckBoxState::Checked:ECheckBoxState::Unchecked;})
             .OnCheckStateChanged_Lambda([this](ECheckBoxState Value){Settings->Enabled=Value==ECheckBoxState::Checked;OnChanged.ExecuteIfBound();})[SNew(STextBlock).Text(FText::FromString(TEXT("Blend speech transitions")))]]
-        +SVerticalBox::Slot().AutoHeight()[Number(TEXT("Phoneme blend (ms)"),&FOdysseySpeechBlend::PhonemeMs,400)]
-        +SVerticalBox::Slot().AutoHeight()[Number(TEXT("Word blend (ms)"),&FOdysseySpeechBlend::WordMs,400)]
+        +SVerticalBox::Slot().AutoHeight()[Number(TEXT("Phoneme (ms)"),&FOdysseySpeechBlend::PhonemeMs,400)]
+        +SVerticalBox::Slot().AutoHeight()[Number(TEXT("Word (ms)"),&FOdysseySpeechBlend::WordMs,400)]
         +SVerticalBox::Slot().AutoHeight()[Number(TEXT("Blend amount"),&FOdysseySpeechBlend::Strength,1)]
         +SVerticalBox::Slot().AutoHeight().Padding(4)[SNew(SHorizontalBox)
             +SHorizontalBox::Slot()[SNew(SButton).Text(FText::FromString(TEXT("Reset blending"))).OnClicked_Lambda([this]{*Settings=FOdysseySpeechBlend();OnChanged.ExecuteIfBound();return FReply::Handled();})]

@@ -51,7 +51,7 @@ struct FOdysseyFaceFeedback
     }
 
     static FString Write(const FString& Session,const FString& Stream,int64 Sequence,double EngineSeconds,double PlaybackSeconds,
-        const FString& Character,const FString& Pose,const TMap<FName,float>& Controls,bool ShowSubtitles=true,double SubtitleRevision=0, double SourceSequence=-1, TSharedPtr<FJsonObject> Head=nullptr)
+        const FString& Character,const FString& Pose,const TMap<FName,float>& Controls,bool ShowSubtitles=true,double SubtitleRevision=0, double SourceSequence=-1, TSharedPtr<FJsonObject> Head=nullptr,int32* CurveCount=nullptr)
     {
         if(Session.IsEmpty()||Controls.IsEmpty()||Controls.Num()>512)return FString();
         auto Root=MakeShared<FJsonObject>();Root->SetStringField(TEXT("Format"),TEXT("odyssey.face-feedback"));Root->SetNumberField(TEXT("Version"),1);
@@ -63,6 +63,7 @@ struct FOdysseyFaceFeedback
         Root->SetBoolField(TEXT("ShowSubtitles"),ShowSubtitles);Root->SetNumberField(TEXT("SubtitleRevision"),SubtitleRevision);
         const auto Plugin=IPluginManager::Get().FindPlugin(TEXT("OdysseySDK"));if(Plugin.IsValid())Root->SetStringField(TEXT("PluginVersion"),Plugin->GetDescriptor().VersionName);
         for(const auto& Pair:Controls)if(Pair.Key.ToString().StartsWith(TEXT("CTRL_expressions_"))&&FMath::IsFinite(Pair.Value))Values->SetNumberField(Pair.Key.ToString(),Pair.Value);
+        if(CurveCount)*CurveCount=Values->Values.Num();
         Root->SetObjectField(TEXT("Curves"),Values);FString Json;FJsonSerializer::Serialize(Root,TJsonWriterFactory<TCHAR,TCondensedJsonPrintPolicy<TCHAR>>::Create(&Json));
         return FTCHARToUTF8(*Json).Length()<=65536?Json:FString();
     }

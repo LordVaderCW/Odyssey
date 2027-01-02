@@ -20,9 +20,10 @@ bool FOdysseyToolboxTest::RunTest(const FString&)
         Replacement.Add(SNew(STextBlock).Text(FText::FromString(TEXT("New character"))));
     }
     TSharedPtr<SOdysseyToolboxWorkspace> Workspace=SNew(SOdysseyToolboxWorkspace,Owner,Bodies,FString());
-    TestTrue(TEXT("Animation Suite opens by default"),Workspace->IsOpen(SOdysseyToolboxWorkspace::Animation));
+    TestTrue(TEXT("Performance opens by default"),Workspace->IsOpen(SOdysseyToolboxWorkspace::Animation));
     TestTrue(TEXT("Combined viewport tab opens by default"),Workspace->IsOpen(SOdysseyToolboxWorkspace::Viewports));
-    TestFalse(TEXT("Graph manager opens only when requested"),Workspace->IsOpen(SOdysseyToolboxWorkspace::GraphManager));
+    for(int32 I:{SOdysseyToolboxWorkspace::Takes,SOdysseyToolboxWorkspace::GraphManager,SOdysseyToolboxWorkspace::Tools})
+        TestTrue(TEXT("Task tabs open by default"),Workspace->IsOpen(I));
     TArray<TSharedPtr<SDockTab>> Tabs;
     for(int32 I=0;I<SOdysseyToolboxWorkspace::Count;++I)
     {
@@ -49,7 +50,7 @@ bool FOdysseyToolboxTest::RunTest(const FString&)
     TestTrue(TEXT("Reopened viewport tab retains its combined character content"),Reopened->GetContent()->GetChildren()->GetChildAt(0)==Replacement[SOdysseyToolboxWorkspace::Viewports]);
     Workspace->ResetLayout();
     TestTrue(TEXT("Reset restores the combined viewport tab"),Workspace->IsOpen(SOdysseyToolboxWorkspace::Viewports));
-    TestTrue(TEXT("Reset restores Animation Suite"),Workspace->IsOpen(SOdysseyToolboxWorkspace::Animation));
+    TestTrue(TEXT("Reset restores Performance"),Workspace->IsOpen(SOdysseyToolboxWorkspace::Animation));
     TestFalse(TEXT("Reset closes other tools without losing content"),Workspace->IsOpen(SOdysseyToolboxWorkspace::Character));
     Workspace.Reset();
 
@@ -64,6 +65,10 @@ bool FOdysseyToolboxTest::RunTest(const FString&)
     Workspace=SNew(SOdysseyToolboxWorkspace,Owner,Replacement,LayoutFile);
     TestTrue(TEXT("Saved layout restores the open character toolbox"),Workspace->IsOpen(SOdysseyToolboxWorkspace::Character));
     TestTrue(TEXT("Saved layout restores the graph manager"),Workspace->IsOpen(SOdysseyToolboxWorkspace::GraphManager));
+    Workspace->SwitchLayout();
+    TestTrue(TEXT("Classic docking is independent"),Workspace->IsClassic()&&!Workspace->IsOpen(SOdysseyToolboxWorkspace::Character));
+    Workspace->SwitchLayout();
+    TestTrue(TEXT("Switching back restores custom tabs"),!Workspace->IsClassic()&&Workspace->IsOpen(SOdysseyToolboxWorkspace::Character));
     Workspace->Close(SOdysseyToolboxWorkspace::GraphManager);
     TestFalse(TEXT("Graph manager closes independently"),Workspace->IsOpen(SOdysseyToolboxWorkspace::GraphManager));
     TestTrue(TEXT("Closing graph manager preserves character toolbox"),Workspace->IsOpen(SOdysseyToolboxWorkspace::Character));

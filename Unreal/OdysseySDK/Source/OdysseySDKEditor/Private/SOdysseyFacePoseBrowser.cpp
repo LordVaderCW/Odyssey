@@ -1,6 +1,8 @@
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 #include "SOdysseyFacePoseBrowser.h"
 #include "OdysseyDNAIcons.h"
+#include "OdysseyDNAWorkbench.h"
+#include "Widgets/Input/SSlider.h"
 #include "Widgets/Views/STableRow.h"
 #include "Widgets/Text/STextBlock.h"
 #include "Widgets/Input/SSearchBox.h"
@@ -95,36 +97,72 @@ TSharedRef<SWidget> SOdysseyFacePoseBrowser::EditingControls()
     for(const TCHAR* Name:{TEXT("Eyes"),TEXT("Eyebrows"),TEXT("Eyelids"),TEXT("Ears")})
     {
         const FString Region(Name);
-        Regional->AddSlot().AutoHeight().Padding(0,2)[SNew(SHorizontalBox)
-            +SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[SNew(STextBlock).AutoWrapText(true).Text_Lambda([this,Region]{const auto& Layer=Model->Regions.FindChecked(Region);return FText::FromString(Region+TEXT(": ")+(Layer.Name.IsEmpty()?TEXT("None"):Layer.Name));})]
-            +SHorizontalBox::Slot().AutoWidth()[SNew(SButton).Text(FText::FromString(TEXT("Clear"))).IsEnabled_Lambda([this,Region]{return Model->Regions.FindChecked(Region).Duration>0;})
-                .OnClicked_Lambda([this,Region]{Model->ClearRegion(Region);OnChanged.ExecuteIfBound();return FReply::Handled();})]];
+        Regional->AddSlot().AutoHeight().Padding(0,2)[OdysseyDNAWorkbench::Field(Name,OdysseyDNAWorkbench::ActionRow(
+            SNew(STextBlock).OverflowPolicy(ETextOverflowPolicy::Ellipsis)
+                .ToolTipText_Lambda([this,Region]{return FText::FromString(Model->Regions.FindChecked(Region).Name);})
+                .Text_Lambda([this,Region]{
+                    const auto& Layer=Model->Regions.FindChecked(Region);
+                    return FText::FromString(Layer.Name.IsEmpty()?FString(TEXT("None")):Layer.Name);
+                }),
+            SNew(SButton).HAlign(HAlign_Center).Text(FText::FromString(TEXT("Clear")))
+                .ToolTipText(FText::FromString(TEXT("Remove this regional loop.")))
+                .IsEnabled_Lambda([this,Region]{return Model->Regions.FindChecked(Region).Duration>0;})
+                .OnClicked_Lambda([this,Region]{Model->ClearRegion(Region);OnChanged.ExecuteIfBound();return FReply::Handled();})))];
     }
     return SNew(SVerticalBox)
         +SVerticalBox::Slot().AutoHeight()[Regional]
-        +SVerticalBox::Slot().AutoHeight().Padding(4)[SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]{return FText::FromString(Model->Status);})]
+        +SVerticalBox::Slot().AutoHeight().Padding(4)[SNew(STextBlock).AutoWrapText(true)
+            .Visibility_Lambda([this]{return Model->Status.IsEmpty()?EVisibility::Collapsed:EVisibility::Visible;})
+            .Text_Lambda([this]{return FText::FromString(Model->Status);})]
         +SVerticalBox::Slot().AutoHeight().Padding(4)[SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]{return FText::FromString(TEXT("Head: ")+Model->HeadMotion.Status);})];
 }
 
-TSharedRef<SWidget> SOdysseyFacePoseBrowser::AnimationControls()
+TSharedRef<SWidget> SOdysseyFacePoseBrowser::PlaybackControls(TAttribute<FText> FollowLabel)
 {
+    using namespace OdysseyDNAWorkbench;
     return SNew(SVerticalBox)
-        +SVerticalBox::Slot().AutoHeight()[SNew(SCheckBox).CheckBoxContentUsesAutoWidth(false).IsChecked_Lambda([this]{return Model->HeadEnabled?ECheckBoxState::Checked:ECheckBoxState::Unchecked;})
-            .OnCheckStateChanged_Lambda([this](ECheckBoxState Value){Model->HeadEnabled=Value==ECheckBoxState::Checked;OnChanged.ExecuteIfBound();})[SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Use Head Motion?")))]]
-        +SVerticalBox::Slot().AutoHeight()[SNew(SCheckBox).CheckBoxContentUsesAutoWidth(false).IsChecked_Lambda([this]{return Model->AutoHeadMotion?ECheckBoxState::Checked:ECheckBoxState::Unchecked;})
-            .OnCheckStateChanged_Lambda([this](ECheckBoxState Value){Model->AutoHeadMotion=Value==ECheckBoxState::Checked;})
-            [SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Use Matching Head Motion Loop?")))]]
-        +SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left)[SNew(SButton).ToolTipText(FText::FromString(TEXT("Reset Headmotion.")))
-            .OnClicked_Lambda([this]{Model->ClearHead();OnChanged.ExecuteIfBound();return FReply::Handled();})[OdysseyDNAIcons::Content(TEXT("ResetHead"))]]
-        +SVerticalBox::Slot().AutoHeight()[SNew(SCheckBox).CheckBoxContentUsesAutoWidth(false).IsChecked_Lambda([this]{return Model->ProtectSpeech?ECheckBoxState::Checked:ECheckBoxState::Unchecked;})
-            .OnCheckStateChanged_Lambda([this](ECheckBoxState Value){Model->ProtectSpeech=Value==ECheckBoxState::Checked;OnChanged.ExecuteIfBound();})
-            [SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Limit Speech Influence?")))]]
-        +SVerticalBox::Slot().AutoHeight()[SNew(SCheckBox).CheckBoxContentUsesAutoWidth(false).IsChecked_Lambda([this]{return Model->FollowSpeech?ECheckBoxState::Checked:ECheckBoxState::Unchecked;})
-            .OnCheckStateChanged_Lambda([this](ECheckBoxState Value){Model->SetFollowSpeech(Value==ECheckBoxState::Checked,Seconds());})
-            .ToolTipText(FText::FromString(TEXT("Synchronize immediately to the audio timeline, including seeks and restarts. Turn off for independent pose playback.")))
-            [SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Link LipSync Time?")))]]
-        +SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Left).Padding(0,4)[SNew(SButton).ToolTipText(FText::FromString(TEXT("Clear All")))
-            .OnClicked_Lambda([this]{Model->Clear();OnChanged.ExecuteIfBound();return FReply::Handled();})[OdysseyDNAIcons::Content(TEXT("ClearLayers"))]];
+        +SVerticalBox::Slot().AutoHeight()[Toggle(FollowLabel,TEXT("Keep the loop in step with playback and seeks."),
+            TAttribute<bool>::CreateLambda([this]{return Model->FollowSpeech;}),
+            FOnCheckStateChanged::CreateLambda([this](ECheckBoxState V){Model->SetFollowSpeech(V==ECheckBoxState::Checked,Seconds());}))]
+        +SVerticalBox::Slot().AutoHeight()[Toggle(TEXT("Protect speech"),TEXT("Keep expressions from moving the mouth over speech."),
+            TAttribute<bool>::CreateLambda([this]{return Model->ProtectSpeech;}),
+            FOnCheckStateChanged::CreateLambda([this](ECheckBoxState V){Model->ProtectSpeech=V==ECheckBoxState::Checked;OnChanged.ExecuteIfBound();}))];
+}
+
+TSharedRef<SWidget> SOdysseyFacePoseBrowser::MotionControls(FOnClicked ChooseLoop)
+{
+    using namespace OdysseyDNAWorkbench;
+    return SNew(SVerticalBox)
+        +SVerticalBox::Slot().AutoHeight()[Toggle(TEXT("Head & neck"),TEXT("Apply the selected head motion layer."),
+            TAttribute<bool>::CreateLambda([this]{return Model->HeadEnabled;}),
+            FOnCheckStateChanged::CreateLambda([this](ECheckBoxState V){Model->HeadEnabled=V==ECheckBoxState::Checked;OnChanged.ExecuteIfBound();}))]
+        +SVerticalBox::Slot().AutoHeight()[Toggle(TEXT("Match loops automatically"),TEXT("Load matching head motion when choosing a loop."),
+            TAttribute<bool>::CreateLambda([this]{return Model->AutoHeadMotion;}),
+            FOnCheckStateChanged::CreateLambda([this](ECheckBoxState V){Model->AutoHeadMotion=V==ECheckBoxState::Checked;}))]
+        +SVerticalBox::Slot().AutoHeight().Padding(0,3)[Row(TEXT("Layer"),SNew(SButton)
+            .ToolTipText(FText::FromString(TEXT("Choose a motion layer from Loops."))).OnClicked(ChooseLoop)
+            [SNew(STextBlock).OverflowPolicy(ETextOverflowPolicy::Ellipsis).Text_Lambda([this]{return FText::FromString(
+                Model->HeadMotion.Name.IsEmpty()?FString(TEXT("Choose loop...")):Model->HeadMotion.Name);})])]
+        +SVerticalBox::Slot().AutoHeight()[Row(TEXT("Layer strength"),SNew(STextBlock).ColorAndOpacity(Accent)
+            .Text_Lambda([this]{return FText::AsPercent(Model->HeadWeight); }))]
+        +SVerticalBox::Slot().AutoHeight().Padding(0,2,0,6)[SNew(SSlider).SliderHandleColor(Accent)
+            .IsEnabled_Lambda([this]{return Model->HeadEnabled;})
+            .ToolTipText(FText::FromString(TEXT("Scale the head and neck layer.")))
+            .Value_Lambda([this]{return Model->HeadWeight;})
+            .OnValueChanged_Lambda([this](float Value){Model->HeadWeight=Value;OnChanged.ExecuteIfBound();})]
+        +SVerticalBox::Slot().AutoHeight()[SNew(SHorizontalBox)
+            +SHorizontalBox::Slot().FillWidth(1).Padding(0,0,3,0)[SNew(SButton).HAlign(HAlign_Center)
+                .ContentPadding(2).ToolTipText(FText::FromString(TEXT("Remove only the head motion layer.")))
+                .OnClicked_Lambda([this]{Model->ClearHead();OnChanged.ExecuteIfBound();return FReply::Handled();})
+                [SNew(SHorizontalBox)
+                    +SHorizontalBox::Slot().AutoWidth()[OdysseyDNAIcons::Content(TEXT("ResetHead"))]
+                    +SHorizontalBox::Slot().AutoWidth().Padding(5,0).VAlign(VAlign_Center)[SNew(STextBlock).Text(FText::FromString(TEXT("Clear motion")))]]]
+            +SHorizontalBox::Slot().FillWidth(1)[SNew(SButton).HAlign(HAlign_Center)
+                .ContentPadding(2).ToolTipText(FText::FromString(TEXT("Remove poses, loops and head motion.")))
+                .OnClicked_Lambda([this]{Model->Clear();OnChanged.ExecuteIfBound();return FReply::Handled();})
+                [SNew(SHorizontalBox)
+                    +SHorizontalBox::Slot().AutoWidth()[OdysseyDNAIcons::Content(TEXT("ClearLayers"))]
+                    +SHorizontalBox::Slot().AutoWidth().Padding(5,0).VAlign(VAlign_Center)[SNew(STextBlock).Text(FText::FromString(TEXT("Clear layers")))]]]];
 }
 
 TSharedRef<SWidget> SOdysseyFacePoseBrowser::RegionalBlendingControls()
@@ -133,29 +171,24 @@ TSharedRef<SWidget> SOdysseyFacePoseBrowser::RegionalBlendingControls()
     for(const TCHAR* Name:{TEXT("Eyes"),TEXT("Eyebrows"),TEXT("Eyelids"),TEXT("Ears")})
     {
         const FString Region(Name);
-        Regional->AddSlot().AutoHeight()[SNew(SHorizontalBox)
-            +SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[SNew(STextBlock).Text(FText::FromString(Region+TEXT(" loop weight")))]
-            +SHorizontalBox::Slot().AutoWidth()[SNew(SBox).WidthOverride(90)[SNew(SSpinBox<float>).MinValue(0).MaxValue(1).Delta(.05f)
-                .ToolTipText(FText::FromString(TEXT("0 uses the underlying expression; 1 uses the selected regional loop. Dialogue and other regions keep their own weights.")))
-                .Value_Lambda([this,Region]{return Model->Regions.FindChecked(Region).Weight;})
-                .OnValueChanged_Lambda([this,Region](float Value){if(FMath::IsFinite(Value)){Model->Regions.FindChecked(Region).Weight=FMath::Clamp(Value,0.f,1.f);OnChanged.ExecuteIfBound();}})]]];
+        Regional->AddSlot().AutoHeight()[OdysseyDNAWorkbench::Adjust(Name,TEXT("Set the strength of this regional loop."),0,1,.05f,
+            TAttribute<float>::CreateLambda([this,Region]{return Model->Regions.FindChecked(Region).Weight;}),
+            FOnFloatValueChanged::CreateLambda([this,Region](float V){Model->Regions.FindChecked(Region).Weight=V;OnChanged.ExecuteIfBound();}))];
     }
     return Regional;
 }
 
 TSharedRef<SWidget> SOdysseyFacePoseBrowser::BlendingControls()
 {
-    auto Weight=[this](const TCHAR* Label,float FOdysseyFacePoseLibrary::*Member){return SNew(SHorizontalBox)
-        +SHorizontalBox::Slot().VAlign(VAlign_Center)[SNew(STextBlock).Text(FText::FromString(Label))]
-        +SHorizontalBox::Slot().AutoWidth()[SNew(SBox).WidthOverride(90)[SNew(SSpinBox<float>).MinValue(0).MaxValue(1).Delta(.05f)
-            .Value_Lambda([this,Member]{return Model.Get()->*Member;}).OnValueChanged_Lambda([this,Member](float V){if(FMath::IsFinite(V)){Model.Get()->*Member=FMath::Clamp(V,0.f,1.f);OnChanged.ExecuteIfBound();}})]];};
+    auto Weight=[this](const TCHAR* Label,const TCHAR* Hint,float FOdysseyFacePoseLibrary::*Member){
+        return OdysseyDNAWorkbench::Adjust(Label,Hint,0,1,.05f,
+            TAttribute<float>::CreateLambda([this,Member]{return Model.Get()->*Member;}),
+            FOnFloatValueChanged::CreateLambda([this,Member](float V){Model.Get()->*Member=V;OnChanged.ExecuteIfBound();}));
+    };
     return SNew(SVerticalBox)
-        +SVerticalBox::Slot().AutoHeight()[Weight(TEXT("Pose weight"),&FOdysseyFacePoseLibrary::PoseIntensity)]
-        +SVerticalBox::Slot().AutoHeight()[Weight(TEXT("Head motion weight"),&FOdysseyFacePoseLibrary::HeadWeight)]
-        +SVerticalBox::Slot().AutoHeight()[SNew(SHorizontalBox)
-            +SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)[SNew(STextBlock).Text(FText::FromString(TEXT("Loop / legacy expression weight")))]
-            +SHorizontalBox::Slot().AutoWidth()[SNew(SBox).WidthOverride(90)[SNew(SSpinBox<float>).MinValue(0).MaxValue(1).Delta(.05f).Value_Lambda([this]{return Model->Intensity;})
-                .OnValueChanged_Lambda([this](float Value){Model->Intensity=Value;OnChanged.ExecuteIfBound();})]]]
+        +SVerticalBox::Slot().AutoHeight()[Weight(TEXT("Pose"),TEXT("Scale the selected pose."),&FOdysseyFacePoseLibrary::PoseIntensity)]
+        +SVerticalBox::Slot().AutoHeight()[Weight(TEXT("Head & neck"),TEXT("Scale the motion layer shown in Performance."),&FOdysseyFacePoseLibrary::HeadWeight)]
+        +SVerticalBox::Slot().AutoHeight()[Weight(TEXT("Loop"),TEXT("Scale the loop or legacy expression."),&FOdysseyFacePoseLibrary::Intensity)]
         +SVerticalBox::Slot().AutoHeight().Padding(0,4)[SNew(SHorizontalBox)
             +SHorizontalBox::Slot().VAlign(VAlign_Center)[SNew(STextBlock).Text(FText::FromString(TEXT("Expression blend"))) ]
             +SHorizontalBox::Slot().AutoWidth()[SNew(SBox).WidthOverride(110)[SNew(SComboBox<TSharedPtr<FString>>).OptionsSource(&BlendModes)
@@ -165,8 +198,8 @@ TSharedRef<SWidget> SOdysseyFacePoseBrowser::BlendingControls()
         +SVerticalBox::Slot().AutoHeight().Padding(0,2)[SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]
             {return FText::FromString(Model->BlendMode==EOdysseyFaceBlendMode::Add?TEXT("Speech + expression x weight (clamped)"):
                 Model->BlendMode==EOdysseyFaceBlendMode::Multiply?TEXT("Speech x (1 - weight + expression x weight)"):TEXT("Speech x (1 - weight) + expression x weight"));})]
-        +SVerticalBox::Slot().AutoHeight()[Weight(TEXT("Speech protection strength"),&FOdysseyFacePoseLibrary::SpeechProtection)]
-        +SVerticalBox::Slot().AutoHeight().Padding(4)[SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Protection 1 keeps speech mouth controls exact; 0 allows the full expression layer. Enabled by Limit Speech Influence? in Animation Suite.")))];
+        +SVerticalBox::Slot().AutoHeight()[Weight(TEXT("Protection"),TEXT("At 1, speech keeps full control of the mouth."),&FOdysseyFacePoseLibrary::SpeechProtection)]
+        +SVerticalBox::Slot().AutoHeight().Padding(4)[SNew(STextBlock).AutoWrapText(true).ColorAndOpacity(OdysseyDNAWorkbench::Muted).Text_Lambda([this]{return FText::FromString(Model->ProtectSpeech?TEXT("Speech protection on"):TEXT("Enable Protect speech in Performance."));})];
 }
 
 TSharedRef<SWidget> SOdysseyFacePoseBrowser::CurveControls()
@@ -186,7 +219,7 @@ TSharedRef<SWidget> SOdysseyFacePoseBrowser::CurveControls()
             +SVerticalBox::Slot().AutoHeight()[Handle(TEXT("Handle 1 value"),&FOdysseySpeechBlend::BezierY1)]
             +SVerticalBox::Slot().AutoHeight()[Handle(TEXT("Handle 2 time"),&FOdysseySpeechBlend::BezierX2)]
             +SVerticalBox::Slot().AutoHeight()[Handle(TEXT("Handle 2 value"),&FOdysseySpeechBlend::BezierY2)]]
-        +SVerticalBox::Slot().AutoHeight().Padding(4)[SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Interpolation between expression-loop keys in this preview. Original keys preserves the asset's authored tangents. Imported animation assets are unchanged.")))];
+        +SVerticalBox::Slot().AutoHeight().Padding(4)[SNew(STextBlock).AutoWrapText(true).Text(FText::FromString(TEXT("Preview only. Choose Original keys to keep the saved tangents.")))];
 }
 
 TSharedRef<SWidget> SOdysseyFacePoseBrowser::SelectionControls()

@@ -8,6 +8,7 @@
 #include "Widgets/Text/STextBlock.h"
 #include "Widgets/Layout/SBox.h"
 #include "OdysseyIncomingTuning.h"
+#include "OdysseyDNAWorkbench.h"
 class SOdysseyIncomingGraph : public SLeafWidget
 {
 public:
@@ -34,10 +35,10 @@ public:
         Model=InModel;Region=MoveTemp(InRegion);Changed=InChanged;
         for(const TCHAR* Shape:{TEXT("Linear"),TEXT("SmoothStep"),TEXT("SmootherStep"),TEXT("Ease"),TEXT("Ease In"),TEXT("Ease Out"),TEXT("Ease In Out"),TEXT("Bezier"),TEXT("Step")})Shapes.Add(MakeShared<FString>(Shape));
         auto Box=SNew(SVerticalBox);
-        Box->AddSlot().AutoHeight().Padding(2)[SNew(SComboBox<TSharedPtr<FString>>).OptionsSource(&Shapes)
+        Box->AddSlot().AutoHeight().Padding(0,3)[OdysseyDNAWorkbench::Field(TEXT("Curve"),SNew(SComboBox<TSharedPtr<FString>>).OptionsSource(&Shapes)
             .OnGenerateWidget_Lambda([](TSharedPtr<FString> V){return SNew(STextBlock).Text(FText::FromString(*V));})
             .OnSelectionChanged_Lambda([this](TSharedPtr<FString> V,ESelectInfo::Type){if(V){Model->Regions[Region].Curve.Shape=*V;Changed.ExecuteIfBound();}})
-            [SNew(STextBlock).Text_Lambda([this]{return FText::FromString(Model->Regions[Region].Curve.Shape);})]];
+            [SNew(STextBlock).Text_Lambda([this]{return FText::FromString(Model->Regions[Region].Curve.Shape);})])];
         auto Handles=SNew(SVerticalBox).Visibility_Lambda([this]{return Model->Regions[Region].Curve.Shape==TEXT("Bezier")?EVisibility::Visible:EVisibility::Collapsed;});
         Handles->AddSlot().AutoHeight()[Handle(TEXT("Handle 1 time"),&FOdysseySpeechBlend::BezierX1)];
         Handles->AddSlot().AutoHeight()[Handle(TEXT("Handle 1 value"),&FOdysseySpeechBlend::BezierY1)];
@@ -50,10 +51,8 @@ private:
     FOdysseyIncomingTuning* Model=nullptr;FString Region;FSimpleDelegate Changed;TArray<TSharedPtr<FString>> Shapes;
     TSharedRef<SWidget> Handle(const TCHAR* Label,float FOdysseySpeechBlend::*Member)
     {
-        return SNew(SHorizontalBox)
-            +SHorizontalBox::Slot().VAlign(VAlign_Center).Padding(6,2)[SNew(STextBlock).Text(FText::FromString(Label))]
-            +SHorizontalBox::Slot().AutoWidth().Padding(4,2)[SNew(SBox).WidthOverride(90)[SNew(SSpinBox<float>).MinValue(0).MaxValue(1).Delta(.05f)
-                .Value_Lambda([this,Member]{return Model->Regions[Region].Curve.*Member;})
-                .OnValueChanged_Lambda([this,Member](float V){if(FMath::IsFinite(V)){Model->Regions[Region].Curve.*Member=FMath::Clamp(V,0.f,1.f);Changed.ExecuteIfBound();}})]];
+        return OdysseyDNAWorkbench::Adjust(Label,TEXT("Set the normalized Bezier handle position."),0,1,.05f,
+            TAttribute<float>::CreateLambda([this,Member]{return Model->Regions[Region].Curve.*Member;}),
+            FOnFloatValueChanged::CreateLambda([this,Member](float V){Model->Regions[Region].Curve.*Member=V;Changed.ExecuteIfBound();}));
     }
 };
