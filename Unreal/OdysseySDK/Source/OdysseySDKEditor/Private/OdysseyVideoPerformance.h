@@ -8,6 +8,7 @@
 
 class UMetaHumanLocalLiveLinkSubjectSettings;
 class UTexture2D;
+class FOdysseyCameraCapture;
 namespace OdysseyVideoCodec { class FAudioPlayback; }
 class FMetaHumanLocalLiveLinkSource;
 struct FOdysseyVideoPerformanceState;
@@ -32,6 +33,7 @@ public:
     bool Overlay=true;
     bool PlayAudio=true;
     bool AudioPlaying() const;
+    void Synchronize(FOdysseyCameraCapture& Capture,uint64 ViewportDraws);
     double AudioSeconds() const;
     void SetAudioEnabled(bool Enabled);
     FSlateBrush PreviewBrush;

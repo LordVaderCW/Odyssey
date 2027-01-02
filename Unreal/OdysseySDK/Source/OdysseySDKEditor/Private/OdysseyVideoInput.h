@@ -35,6 +35,8 @@ struct FOdysseyVideoInputConfig
     // Seconds consumed by Unreal's audio mixer relative to the scene in point.
     // Only present for real-time playback. A negative value uses wall time.
     TSharedPtr<TAtomic<double>> AudioClock;
+    // Keep a small lead for the solver and Live Link's game-thread handoff.
+    static constexpr double LookAhead=.2;
     bool Validate(FString& Error) const;
     bool CropPixels(FIntPoint Size,FIntRect& Rect) const;
     static FIntPoint OutputSize(FIntPoint Size);

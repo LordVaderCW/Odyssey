@@ -5,6 +5,7 @@
 #include "HAL/FileManager.h"
 #include "../OdysseyVideoInput.h"
 #include "../OdysseyVideoPerformance.h"
+#include "../OdysseyVideoTimeline.h"
 #include "../OdysseyVideoCodec.h"
 #include "HAL/PlatformProcess.h"
 #include "Widgets/Input/SCheckBox.h"
@@ -184,5 +185,41 @@ bool FOdysseyVideoDecodeTest::RunTest(const FString&)
     Config.InSeconds=10;Config.OutSeconds=11;
     TestFalse(TEXT("Empty scene fails visibly"),FOdysseyVideoInput::Run(Config,[]{return false;},[](FOdysseyVideoInputFrame&&){},Error));
     TestTrue(TEXT("Decoder releases file handles"),IFileManager::Get().Delete(*File,true,true));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOdysseyAudioPoseTest,"Odyssey.DNA.VideoPerformance.AudioPose",EAutomationTestFlags::EditorContext|EAutomationTestFlags::EngineFilter)
+bool FOdysseyAudioPoseTest::RunTest(const FString&)
+{
+    FOdysseyVideoTimeline Timeline;
+    FOdysseyCameraCapture Input,Output;
+    const FName Jaw(TEXT("CTRL_expressions_jawOpen"));
+    Input.Ready=true;Input.Head.RotationValid=true;Input.Head.PositionValid=true;
+    Input.SampleSeconds=5.;Input.Values.Add(Jaw,0.f);
+    Timeline.Push(Input);Timeline.Push(Input);
+    TestEqual(TEXT("Repeated Live Link samples are ignored"),Timeline.Poses.Num(),1);
+    Input.SampleSeconds+=1./30;Input.Values[Jaw]=1.f;
+    Input.Head.Rotation=FQuat(FVector::UpVector,PI/3);
+    Input.Head.Translation=FVector(0,2,0);
+    Timeline.Push(Input);
+    TestFalse(TEXT("No pre-roll pose before the in point"),Timeline.Sample(4.95,Output));
+    TestTrue(TEXT("Scene-relative half frame"),Timeline.Sample(5.+1./60,Output));
+    TestEqual(TEXT("Jaw interpolation"),Output.Values.FindRef(Jaw),.5f,.0001f);
+    TestEqual(TEXT("Head translation"),Output.Head.Translation.Y,1.,.0001);
+    TestEqual(TEXT("Shortest arc rotation"),Output.Head.Rotation.GetAngle(),double(PI)/6,.0001);
+    Input.SampleSeconds=6.;Timeline.Push(Input);
+    TestFalse(TEXT("Never blend across a tracking dropout"),Timeline.Sample(5.5,Output));
+    FOdysseyVideoClock Clock;
+    double Previous=0,MaxError=0;
+    for(int32 I=0;I<600;++I)
+    {
+        const double Seconds=I/60.;
+        const double Mixed=FMath::RoundToDouble(Seconds*48000/1024)*1024/48000;
+        const double Current=Clock.Update(123.+Seconds,Mixed);
+        MaxError=FMath::Max(MaxError,FMath::Abs(Current-Mixed));
+        if(I>0&&Current<=Previous){AddError(TEXT("Playback repeated or reversed"));break;}
+        Previous=Current;
+    }
+    TestTrue(TEXT("Within one display frame of mixer blocks"),MaxError<1./60.);
     return true;
 }

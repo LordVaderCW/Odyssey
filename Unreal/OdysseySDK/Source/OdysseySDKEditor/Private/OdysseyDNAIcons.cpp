@@ -4,6 +4,8 @@
 #include "Styling/SlateStyle.h"
 #include "Styling/SlateStyleRegistry.h"
 #include "Brushes/SlateImageBrush.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
+#include "Widgets/Layout/SBorder.h"
 
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Layout/SBox.h"
@@ -120,14 +122,20 @@ namespace OdysseyDNAIcons
     {
         return FSlateColor(Active?FLinearColor(.06f,.32f,.65f):FLinearColor(.18f,.18f,.18f));
     }
+    // Both original wordmarks use navy lettering on transparent pixels.
+    static TSharedRef<SWidget> Wordmark(const TCHAR* Brush,const TCHAR* Hint,float Width,float Height)
+    {
+        static const FSlateRoundedBoxBrush Background(FLinearColor(.88f,.93f,.96f),5.f);
+        return SNew(SBorder).BorderImage(&Background).Padding(FMargin(4,0))
+            [SNew(SBox).WidthOverride(Width).HeightOverride(Height)
+                [SNew(SImage).Image(Style->GetBrush(Brush)).ToolTipText(FText::FromString(Hint))]];
+    }
     TSharedRef<SWidget> DnaLogo(float Height)
     {
-        return SNew(SBox).WidthOverride(Height*1080.f/256.f).HeightOverride(Height)
-            [SNew(SImage).Image(Style->GetBrush(TEXT("DNALogo"))).ToolTipText(FText::FromString(TEXT("Odyssey DNA")))];
+        return Wordmark(TEXT("DNALogo"),TEXT("Odyssey DNA"),Height*1080.f/256.f,Height);
     }
     TSharedRef<SWidget> SdkLogo(float Height)
     {
-        return SNew(SBox).WidthOverride(Height*985.f/193.f).HeightOverride(Height)
-            [SNew(SImage).Image(Style->GetBrush(TEXT("SDKLogo"))).ToolTipText(FText::FromString(TEXT("Odyssey SDK")))];
+        return Wordmark(TEXT("SDKLogo"),TEXT("Odyssey SDK"),Height*985.f/193.f,Height);
     }
 }

@@ -545,7 +545,7 @@ namespace
         {
             using namespace OdysseyDNAWorkbench;
             return Panel(SNew(SHorizontalBox)
-                +SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0,0,12,0)[OdysseyDNAIcons::DnaLogo(22.f)]
+                +SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0,0,12,0)[OdysseyDNAIcons::DnaLogo(44.f)]
                 +SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0,0,10,0)[SNew(SButton).ContentPadding(2)
                     .ToolTipText_Lambda([this]{return FText::FromString(ToolboxExpanded?TEXT("Hide panels"):TEXT("Restore panels"));})
                     .OnClicked_Lambda([this]{SetToolboxExpanded(!ToolboxExpanded);return FReply::Handled();})
@@ -1882,7 +1882,10 @@ namespace
                 }
                 else Status=TEXT("Rejected malformed frame; holding previous pose.");
             }
-            if(FrameChanged||PreviewAnimation||PoseLibrary->Active||(Model->Appearance->DefaultBlinks&&PoseLibrary->DefaultBlinkDuration>0))ApplyPose();
+            // Camera polling below must come before rig evaluation. Evaluate the
+            // combined layers only once when both streams update on this tick.
+            const bool LayersChanged=FrameChanged||PreviewAnimation||PoseLibrary->Active||
+                (Model->Appearance->DefaultBlinks&&PoseLibrary->DefaultBlinkDuration>0);
             const FString PoseCommand=FrameFile+TEXT(".pose.json");
             if(IFileManager::Get().FileExists(*PoseCommand))
             {
@@ -1971,7 +1974,8 @@ namespace
             const bool WasCameraReady=CameraCapture.Ready;CameraCapture.Poll(Model->SupportedControls);
             if(!DesktopPerformance->Subject.IsNone()&&CameraCapture.Subject==DesktopPerformance->Subject&&!DesktopPerformance->Tracking())
             {CameraCapture.Ready=false;CameraCapture.Values.Empty();CameraCapture.Head=FOdysseyCameraHeadPose();CameraCapture.Status=DesktopPerformance->LiveStatus();}
-            if(!VideoPerformance->Subject.IsNone()&&CameraCapture.Subject==VideoPerformance->Subject&&!VideoPerformance->Tracking())
+            if(VideoPerformance->Config.AudioClock)VideoPerformance->Synchronize(CameraCapture,Shaded->Camera->TotalDraws);
+            else if(!VideoPerformance->Subject.IsNone()&&CameraCapture.Subject==VideoPerformance->Subject&&!VideoPerformance->Tracking())
             {CameraCapture.Ready=false;CameraCapture.Values.Empty();CameraCapture.Head=FOdysseyCameraHeadPose();CameraCapture.Status=VideoPerformance->LiveStatus();}
             if(VideoTakeArmed&&CameraCapture.Subject==VideoPerformance->Subject&&CameraCapture.Ready
                 &&(!CameraCapture.SelectedValues().IsEmpty()||CameraCapture.HasHeadRotation()||CameraCapture.HasHeadPosition()))
@@ -1979,7 +1983,7 @@ namespace
                 VideoTakeArmed=false;CameraRecordingRotation=CameraCapture.HasHeadRotation();CameraRecordingPosition=CameraCapture.HasHeadPosition();
                 CameraRecorder.Start(Model->Mesh->GetSkeleton(),Model->AssetPath);
             }
-            if(CameraCapture.Ready||WasCameraReady||(AnimationGraph->Enabled&&!(FrameChanged||PreviewAnimation||PoseLibrary->Active||(Model->Appearance->DefaultBlinks&&PoseLibrary->DefaultBlinkDuration>0))))ApplyPose();
+            if(CameraCapture.Ready||WasCameraReady||LayersChanged||AnimationGraph->Enabled)ApplyPose();
             if(CameraRecorder.Recording){
                 if(!CameraCapture.Ready||(CameraRecordingRotation&&!CameraCapture.HasHeadRotation())||(CameraRecordingPosition&&!CameraCapture.HasHeadPosition())){CameraRecorder.Stop();CameraRecorder.Status=TEXT("Camera face or head tracking stopped; partial take retained.");}
                 else CameraRecorder.Append(CameraCapture.Subject==VideoPerformance->Subject?CameraCapture.SampleSeconds:FPlatformTime::Seconds(),Model->AssetPath,CameraCapture.SelectedValues(),CameraCapture.SelectedHead(Model->Mesh->GetRefSkeleton()));

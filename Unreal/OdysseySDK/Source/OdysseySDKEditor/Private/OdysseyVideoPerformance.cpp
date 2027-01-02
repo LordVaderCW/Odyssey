@@ -1,6 +1,9 @@
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 #include "OdysseyVideoPerformance.h"
 #include "OdysseyVideoCodec.h"
+#include "OdysseyVideoTimeline.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "OdysseyDNAIcons.h"
 #include "OdysseyCaptureSubject.h"
 #include "Engine/AssetManager.h"
@@ -44,6 +47,47 @@ struct FOdysseyVideoPerformanceState
     TAtomic<bool> Neutral{false},InputDone{false};
     FOdysseyVideoInputFrame Next;
     TSharedPtr<UE::MetaHuman::Pipeline::FHyprsenseRealtimeNode> Solver;
+    // The game thread owns all presentation state. Position is the solver cursor.
+    struct FMonitorFrame
+    {
+        double Time;
+        bool Found;
+        FIntPoint Size;
+        TArray<uint8> Pixels;
+    };
+    TArray<FMonitorFrame> Monitor;
+    FOdysseyVideoTimeline Timeline;
+    FOdysseyVideoClock Clock;
+    double First=0,Duration=0,Presented=0,FirstResult=0;
+    bool PlaybackStarted=false,PresentedFace=false;
+
+    struct FMeasurement
+    {
+        double Start=0,PreviousTime=0,Seconds=0,LastSource=-1,Error=0,PeakError=0;
+        int32 Samples=0,Changes=0;
+        uint64 FirstDraw=0,Draws=0;
+        TArray<double> Intervals;
+        TMap<FName,float> Previous;
+        void Add(double Now,uint64 Draw,const FOdysseyCameraCapture& Pose,double Target)
+        {
+            if(!Start){Start=Now;FirstDraw=Draw;PreviousTime=Now;}
+            else Intervals.Add(1000*(Now-PreviousTime));
+            PreviousTime=Now;Seconds=Now-Start;Draws=Draw-FirstDraw;
+            if(!Pose.Ready)return;
+            const double Offset=FMath::Abs(Pose.SampleSeconds-Target)*1000;
+            Error+=Offset;PeakError=FMath::Max(PeakError,Offset);++Samples;
+            if(LastSource>=0&&Pose.SampleSeconds>LastSource&&!Previous.OrderIndependentCompareEqual(Pose.Values))++Changes;
+            LastSource=Pose.SampleSeconds;Previous=Pose.Values;
+        }
+        void Report()
+        {
+            if(Seconds<=0||Intervals.IsEmpty()||!Samples)return;
+            Intervals.Sort();
+            UE_LOG(LogTemp,Display,TEXT("Odyssey video playback %.3f s: %.2f viewport draws/s, %.2f changed facial poses/s, %.2f ms p95 tick, %.2f ms mean absolute pose/mixer offset, %.2f ms peak, %d/%d tracked"),
+                Seconds,Draws/Seconds,Changes/Seconds,Intervals[FMath::FloorToInt(.95f*(Intervals.Num()-1))],Error/Samples,PeakError,Samples,Intervals.Num()+1);
+        }
+    } Metrics;
+    bool Measure=false;
     double Started=0;
     int32 Processed=0,Tracked=0;
     const TCHAR* Kind=nullptr;
@@ -136,7 +180,7 @@ namespace OdysseyVideoPerformancePrivate
                 {
                     {
                         FScopeLock Lock(&State->Mutex);
-                        if(Config.Kind==EOdysseyVideoInput::Display||Config.AudioClock||State->Next.BGRA.IsEmpty())
+                        if(Config.Kind==EOdysseyVideoInput::Display||State->Next.BGRA.IsEmpty())
                         {
                             State->Next=MoveTemp(Frame);
                             return;
@@ -215,6 +259,10 @@ bool FOdysseyVideoPerformance::Start()
     SetOverlay(Overlay);
     if(Config.Kind==EOdysseyVideoInput::File&&Info.HasAudio&&PlayAudio)
     {
+        State->First=FMath::CeilToDouble(Config.InSeconds*Info.Rate.AsDecimal()-1.e-7)/Info.Rate.AsDecimal();
+        State->Presented=State->First;
+        State->Duration=(Config.OutSeconds>0?FMath::Min(Config.OutSeconds,Info.Duration):Info.Duration)-State->First;
+        State->Measure=FParse::Param(FCommandLine::Get(),TEXT("OdysseyCaptureTest"));
         Config.AudioClock=MakeShared<TAtomic<double>>(-1.);
         Audio=MakeShared<OdysseyVideoCodec::FAudioPlayback>();
         if(!Audio->Start(Config,Info))
@@ -240,9 +288,10 @@ bool FOdysseyVideoPerformance::Start()
 void FOdysseyVideoPerformance::Stop()
 {
     if(PreviewState)PreviewState->Cancelled.Store(true);PreviewState.Reset();
+    if(State){PreviewSeconds=Position();State->Metrics.Report();}
     Audio.Reset();Config.AudioClock.Reset();
     if(Settings.IsValid())Settings->UpdateDelegate.RemoveAll(this);Settings.Reset();
-    if(State){PreviewSeconds=State->Position.Load();State->Cancelled.Store(true);}
+    if(State)State->Cancelled.Store(true);
     // Stop the sampler before releasing its source; RemoveSource may be deferred by Live Link.
     if(Source)Source->RequestSourceShutdown();
     if(SourceGuid.IsValid())if(auto* Client=OdysseyVideoPerformancePrivate::Client())Client->RemoveSource(SourceGuid);
@@ -258,7 +307,7 @@ bool FOdysseyVideoPerformance::Running() const
     return SourceGuid.IsValid()&&Client&&Client->GetSourceSettings(SourceGuid)!=nullptr;
 }
 bool FOdysseyVideoPerformance::Tracking() const{return Running()&&FaceTracked&&FPlatformTime::Seconds()-LastTracked<=.5;}
-double FOdysseyVideoPerformance::Position() const{return State?State->Position.Load():PreviewSeconds;}
+double FOdysseyVideoPerformance::Position() const{return State?(Audio?State->Presented:State->Position.Load()):PreviewSeconds;}
 void FOdysseyVideoPerformance::OpenFile(const FString& File)
 {
     if(Running())return;
@@ -316,12 +365,52 @@ void FOdysseyVideoPerformance::Tick()
     }
     if(!SourceGuid.IsValid())return;
     if(!Running()){Stop();Status=TEXT("Video source was removed. Start tracking to reconnect.");return;}
-    if(Audio&&State)Audio->Tick(State->Processed>0);
+    if(Audio&&State)
+    {
+        const double Now=FPlatformTime::Seconds();
+        const double Ahead=State->Position.Load()-State->First;
+        if(!State->PlaybackStarted&&State->Processed>0&&
+            (Ahead>=FOdysseyVideoInputConfig::LookAhead-.04||State->FinishedAt.Load()>0||Now-State->FirstResult>.32))
+            State->PlaybackStarted=true;
+        Audio->Tick(State->PlaybackStarted);
+        if(State->PlaybackStarted)
+        {
+            const double Time=State->Clock.Update(Now,AudioSeconds());
+            const double Target=State->First+FMath::Min(Time,State->Duration);
+            State->Presented=Target;
+            auto& Pending=State->Monitor;
+            int32 Count=0;
+            while(Count<Pending.Num()&&Pending[Count].Time<=Target+.0001)++Count;
+            if(Count)
+            {
+                const auto& Frame=Pending[Count-1];
+                State->PresentedFace=Frame.Found;
+                if(!Frame.Pixels.IsEmpty())UpdatePreview(Frame.Size,Frame.Pixels);
+                Pending.RemoveAt(0,Count,EAllowShrinking::No);
+            }
+        }
+    }
     // Keep the last result available to Live Link until it has been polled.
     if(State&&State->FinishedAt.Load()>0&&FPlatformTime::Seconds()-State->FinishedAt.Load()>.5)
     {
         const FString Message=State->Message();Stop();Status=Message;
     }
+}
+void FOdysseyVideoPerformance::Synchronize(FOdysseyCameraCapture& Capture,uint64 ViewportDraws)
+{
+    if(!Audio||!State||!Capture.Enabled||Capture.Subject!=Subject)return;
+    State->Timeline.Push(Capture);
+    const double Target=State->Presented;
+    Capture.Ready=State->PresentedFace&&State->Timeline.Sample(Target,Capture);
+    if(!Capture.Ready)
+    {
+        Capture.Values.Reset();Capture.Head=FOdysseyCameraHeadPose();
+        Capture.Status=State->PlaybackStarted?TEXT("Waiting for face tracking."):TEXT("Preparing video playback...");
+    }
+    else State->Presented=Capture.SampleSeconds;
+    const double Mixed=AudioSeconds();
+    if(State->Measure&&Mixed>.5&&Mixed<State->Duration-.3&&State->Metrics.Intervals.Num()<36000)
+        State->Metrics.Add(FPlatformTime::Seconds(),ViewportDraws,Capture,State->First+Mixed);
 }
 bool FOdysseyVideoPerformance::CalibrateHead()
 {
@@ -359,6 +448,22 @@ void FOdysseyVideoPerformance::Update(TSharedPtr<UE::MetaHuman::Pipeline::FPipel
     TrackingStatus=FaceTracked?TEXT("Tracking face"):TEXT("No usable face. Reframe or crop closer to one performer.");
     if(Data->HasData<float>(TEXT("RealtimeMonoSolver.Confidence Out")))
         TrackingStatus+=FString::Printf(TEXT(" | confidence %.2f"),Data->GetData<float>(TEXT("RealtimeMonoSolver.Confidence Out")));
+    if(Audio)
+    {
+        if(State->FirstResult==0)State->FirstResult=Now;
+        auto& Frames=State->Monitor;
+        if(Frames.Num()==16)Frames.RemoveAt(0,1,EAllowShrinking::No);
+        auto& Frame=Frames.AddDefaulted_GetRef();
+        Frame.Time=Data->GetData<FQualifiedFrameTime>(TEXT("OdysseyInput.Time")).AsSeconds();
+        Frame.Found=FaceTracked;
+        const FString Pin=TEXT("RealtimeMonoSolver.Debug UE Image Out");
+        if(Data->HasData<FUEImageDataType>(Pin))
+        {
+            const auto& Image=Data->GetData<FUEImageDataType>(Pin);
+            Frame.Size=FIntPoint(Image.Width,Image.Height);Frame.Pixels=Image.Data;
+        }
+        return;
+    }
     if(Now-LastPreview<1./24.)return;
     LastPreview=Now;
     const FString ImagePin=TEXT("RealtimeMonoSolver.Debug UE Image Out");

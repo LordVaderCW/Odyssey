@@ -176,9 +176,9 @@ namespace OdysseyVideoCodec
         FIntRect Crop;if(!Config.CropPixels(Info.Size,Crop)){Error=TEXT("The video crop is too small.");return false;}
         const bool Realtime=Config.AudioClock.IsValid();
         FIntPoint Size=FOdysseyVideoInputConfig::OutputSize(Crop.Size());
-        if(Realtime&&FMath::Max(Size.X,Size.Y)>960)
+        if(Realtime&&FMath::Max(Size.X,Size.Y)>720)
         {
-            const double Scale=960./FMath::Max(Size.X,Size.Y);
+            const double Scale=720./FMath::Max(Size.X,Size.Y);
             Size={FMath::Max(1,FMath::RoundToInt32(Size.X*Scale)),FMath::Max(1,FMath::RoundToInt32(Size.Y*Scale))};
         }
         const int32 Bytes=Size.X*Size.Y*4;
@@ -200,17 +200,23 @@ namespace OdysseyVideoCodec
             {
                 const double Seconds=StartSeconds+Frame/FPS;if(Seconds>=End-1.e-8)return true;
                 if(Frame==0)WallStart=FPlatformTime::Seconds();
-                // Use the samples actually consumed by Unreal. Until the mixer starts
-                // (or if the device goes away) fall back to the decoder's wall clock.
+                // Decode ahead of playback. The renderer holds results until their
+                // source time. A negative clock means the audio device went away.
                 while(!Cancelled())
                 {
                     const double Clock=Realtime?Config.AudioClock->Load():-1.;
                     const double Now=FPlatformTime::Seconds();
-                    if(Clock>=0)WallStart=Now-Clock;
+                    if(Clock>=0)WallStart=Now-Clock-FOdysseyVideoInputConfig::LookAhead;
                     if(Now-WallStart+1.e-6>=Frame/FPS)break;
                     FPlatformProcess::Sleep(.002f);
                 }
                 if(Cancelled())break;
+                if(Realtime&&Config.AudioClock->Load()>Frame/FPS+1./FPS)
+                {
+                    Buffer.RemoveAt(0,Bytes,EAllowShrinking::No);
+                    ++Frame;
+                    continue;
+                }
                 FOdysseyVideoInputFrame Image;Image.Size=Size;Image.SourceSeconds=Seconds;Image.Rate=Info.Rate;Image.BGRA.Append(Buffer.GetData(),Bytes);
                 for(int32 I=3;I<Bytes;I+=4)Image.BGRA[I]=255;
                 Buffer.RemoveAt(0,Bytes,EAllowShrinking::No);Emit(MoveTemp(Image));++Frame;
