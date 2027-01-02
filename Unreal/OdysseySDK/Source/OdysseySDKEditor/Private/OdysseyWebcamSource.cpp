@@ -14,7 +14,13 @@
 #include "IMediaEventSink.h"
 #include "ILiveLinkClient.h"
 #include "ILiveLinkSource.h"
-#include "LiveLinkSourceFactory.h"
+#include "OdysseyCaptureSubject.h"
+#include "Editor.h"
+#include "Async/TaskGraphInterfaces.h"
+#include "MetaHumanLocalLiveLinkSource.h"
+#include "MetaHumanVideoLiveLinkSourceSettings.h"
+// UE 5.6 exports the camera implementation but keeps the declaration here.
+#include "MetaHumanLocalLiveLinkSource/Private/MetaHumanVideoLiveLinkSubject.h"
 #include "Features/IModularFeatures.h"
 #include "MetaHumanVideoLiveLinkSubjectSettings.h"
 #include "Widgets/Input/SButton.h"
@@ -25,6 +31,24 @@
 
 namespace
 {
+    class FOdysseyWebcamLiveSource final : public FMetaHumanLocalLiveLinkSource
+    {
+        using FCamera=TOdysseyCaptureSubject<FMetaHumanVideoLiveLinkSubject>;
+        TWeakPtr<FCamera> Camera;
+    public:
+        void DrainForExit(){if(auto Active=Camera.Pin())Active->DrainForExit();}
+        ~FOdysseyWebcamLiveSource() override{RequestSourceShutdown();}
+        FText GetSourceType() const override{return FText::FromString(TEXT("Odyssey webcam"));}
+        TSubclassOf<ULiveLinkSourceSettings> GetSettingsClass() const override{return UMetaHumanVideoLiveLinkSourceSettings::StaticClass();}
+        TSharedPtr<FMetaHumanLocalLiveLinkSubject> CreateSubject(const FName& Name,UMetaHumanLocalLiveLinkSubjectSettings* SettingsIn) override
+        {
+            auto* Video=CastChecked<UMetaHumanVideoLiveLinkSubjectSettings>(SettingsIn);
+            auto NewCamera=MakeShared<FCamera>(LiveLinkClient,SourceGuid,Name,Video);
+            Camera=NewCamera;
+            return FCamera::Protect<FCamera>(NewCamera,Video);
+        }
+    };
+
     ILiveLinkClient* LiveClient()
     {
         return IModularFeatures::Get().IsModularFeatureAvailable(ILiveLinkClient::ModularFeatureName)
@@ -42,8 +66,38 @@ double FOdysseyWebcamFormat::Preference() const
     // Prefer 1080p/30; avoid silently choosing a costly 4K/60 mode on a capture workstation.
     return FMath::Abs(double(FPS)-30)*10000+FMath::Abs(Size.X-1920)+FMath::Abs(Size.Y-1080)+(Type==TEXT("NV12")?0:1);
 }
-FOdysseyWebcamSource::FOdysseyWebcamSource(){PreviewBrush.DrawAs=ESlateBrushDrawType::Image;PreviewBrush.ImageSize=FVector2D(640,360);}
-FOdysseyWebcamSource::~FOdysseyWebcamSource(){Stop();}
+FOdysseyWebcamSource::FOdysseyWebcamSource()
+{
+    PreviewBrush.DrawAs=ESlateBrushDrawType::Image;PreviewBrush.ImageSize=FVector2D(640,360);
+    // Normal window close, then a fallback for RequestEngineExit without a window close.
+    FEditorDelegates::OnShutdownPostPackagesSaved.AddRaw(this,&FOdysseyWebcamSource::ShutdownForExit);
+    FEditorDelegates::OnEditorPreExit.AddRaw(this,&FOdysseyWebcamSource::ShutdownForExit);
+}
+FOdysseyWebcamSource::~FOdysseyWebcamSource()
+{
+    FEditorDelegates::OnShutdownPostPackagesSaved.RemoveAll(this);
+    FEditorDelegates::OnEditorPreExit.RemoveAll(this);
+    Stop();
+}
+void FOdysseyWebcamSource::ShutdownForExit()
+{
+    if(!VideoSource&&!Probe.IsValid())return;
+    UE_LOG(LogTemp,Display,TEXT("Odyssey capture: closing webcam before editor shutdown"));
+    auto Closing=StaticCastSharedPtr<FOdysseyWebcamLiveSource>(VideoSource);
+    Stop(); // also closes an in-progress media probe
+    if(Closing)
+    {
+        Closing->DrainForExit();
+        // RemoveSource only marks the source for the next Live Link tick.
+        if(auto* Client=LiveClient())Client->ForceTick();
+        Closing.Reset();
+    }
+    // Epic's video subject posts WMF Close to the game thread on destruction.
+    auto& Tasks=FTaskGraphInterface::Get();
+    if(!Tasks.IsThreadProcessingTasks(ENamedThreads::GameThread))
+        Tasks.ProcessThreadUntilIdle(ENamedThreads::GameThread);
+    UE_LOG(LogTemp,Display,TEXT("Odyssey capture: webcam shutdown complete"));
+}
 void FOdysseyWebcamSource::RefreshDevices()
 {
     if(Running()||Probing)return;
@@ -93,6 +147,7 @@ void FOdysseyWebcamSource::MediaEvent(EMediaEvent Event)
 void FOdysseyWebcamSource::Tick()
 {
     if(Probing&&FPlatformTime::Seconds()-ProbeStarted>8){CancelProbe();Status=TEXT("Webcam format discovery timed out. Check permissions or another app using the camera, then reselect it.");}
+    if(ProcessingEnded){const FString Reason=ProcessingStatus;Stop();Status=Reason;return;}
     if(SourceGuid.IsValid()&&!Running()){Stop();Status=TEXT("Webcam source was removed from Live Link. Start webcam to reconnect.");}
 }
 bool FOdysseyWebcamSource::CanStart() const{return !Running()&&!Probing&&Device&&Format&&Devices.Contains(Device)&&Formats.Contains(Format)&&Format->Supported();}
@@ -102,11 +157,12 @@ bool FOdysseyWebcamSource::Start()
     if(ObservedSettings.IsValid())ObservedSettings->UpdateDelegate.RemoveAll(this);
     ObservedSettings.Reset();
     CancelProbe();FModuleManager::Get().LoadModule(TEXT("LiveLink"));FModuleManager::Get().LoadModule(TEXT("MetaHumanLocalLiveLinkSource"));
-    auto* Client=LiveClient();auto* FactoryClass=LoadClass<ULiveLinkSourceFactory>(nullptr,TEXT("/Script/MetaHumanLocalLiveLinkSource.MetaHumanVideoLiveLinkSourceFactory"));
-    auto VideoSource=FactoryClass?FactoryClass->GetDefaultObject<ULiveLinkSourceFactory>()->CreateSource(FString()):nullptr;
-    if(!Client||!VideoSource){Status=TEXT("MetaHuman video source is unavailable. Enable MetaHuman Live Link and restart Unreal.");return false;}
+    auto* Client=LiveClient();
+    if(!Client){Status=TEXT("MetaHuman Live Link is unavailable.");return false;}
+    StartTime=FPlatformTime::Seconds();LastPreview=0;Processed=Tracked=0;
+    VideoSource=MakeShared<FOdysseyWebcamLiveSource>();
     SourceGuid=Client->AddSource(VideoSource);
-    if(!SourceGuid.IsValid()){Status=TEXT("Could not create the MetaHuman video source.");return false;}
+    if(!SourceGuid.IsValid()){VideoSource.Reset();Status=TEXT("Could not create the MetaHuman video source.");return false;}
     Subject=FName(*(TEXT("Odyssey Webcam - ")+Device->Name+TEXT(" - ")+SourceGuid.ToString(EGuidFormats::Digits).Left(8)));
     TStrongObjectPtr<UMetaHumanVideoLiveLinkSubjectSettings> SubjectSettings(NewObject<UMetaHumanVideoLiveLinkSubjectSettings>());
     auto& Params=SubjectSettings->MediaSourceCreateParams;Params.VideoName=Device->Name;Params.VideoURL=Device->URL;
@@ -124,8 +180,14 @@ void FOdysseyWebcamSource::Stop()
 {
     if(ObservedSettings.IsValid())ObservedSettings->UpdateDelegate.RemoveAll(this);
     ObservedSettings.Reset();ProcessingStatus.Empty();PreviewBrush.SetResourceObject(nullptr);PreviewTexture.Reset();
-    CancelProbe();if(SourceGuid.IsValid())if(auto* Client=LiveClient())Client->RemoveSource(SourceGuid);
-    SourceGuid.Invalidate();Subject=NAME_None;Status=TEXT("Camera stopped.");
+    CancelProbe();ProcessingEnded=false;
+    if(VideoSource)
+    {
+        VideoSource->RequestSourceShutdown();
+        UE_LOG(LogTemp,Display,TEXT("Odyssey capture webcam stopped: frames=%d tracked=%d"),Processed,Tracked);
+    }
+    if(SourceGuid.IsValid())if(auto* Client=LiveClient())Client->RemoveSource(SourceGuid);
+    VideoSource.Reset();SourceGuid.Invalidate();Subject=NAME_None;Status=TEXT("Camera stopped.");
 }
 bool FOdysseyWebcamSource::Running() const
 {
@@ -157,14 +219,17 @@ void FOdysseyWebcamSource::ProcessingUpdate(TSharedPtr<UE::MetaHuman::Pipeline::
     const auto Exit=Data->GetExitStatus();
     if(Exit!=EPipelineExitStatus::Unknown)
     {
-        ProcessingFPS=0;
+        ProcessingEnded=true;ProcessingFPS=0;
         ProcessingStatus=(Exit==EPipelineExitStatus::Ok||Exit==EPipelineExitStatus::Aborted)?TEXT("Processing stopped.")
             :TEXT("Processing error: ")+Data->GetErrorNodeMessage();
         return;
     }
+    const double Now=FPlatformTime::Seconds();
+    if(++Processed==1)UE_LOG(LogTemp,Display,TEXT("Odyssey capture webcam first result %.3f s"),Now-StartTime);
     const FString ImagePin=TEXT("RealtimeMonoSolver.Debug UE Image Out");
-    if(Data->HasData<FUEImageDataType>(ImagePin))
+    if(Now-LastPreview>=1./24.&&Data->HasData<FUEImageDataType>(ImagePin))
     {
+        LastPreview=Now;
         const auto& Image=Data->GetData<FUEImageDataType>(ImagePin);
         if(Image.Width>0&&Image.Height>0&&Image.Width<=4096&&Image.Height<=4096&&Image.Data.Num()==int64(Image.Width)*Image.Height*4)
         {
@@ -181,7 +246,6 @@ void FOdysseyWebcamSource::ProcessingUpdate(TSharedPtr<UE::MetaHuman::Pipeline::
             }
         }
     }
-    const double Now=FPlatformTime::Seconds();
     if(RateFrames==0)RateStarted=Now;
     ++RateFrames;
     if(Now-RateStarted>=2){ProcessingFPS=(RateFrames-1)/(Now-RateStarted);RateFrames=0;}
@@ -190,7 +254,9 @@ void FOdysseyWebcamSource::ProcessingUpdate(TSharedPtr<UE::MetaHuman::Pipeline::
     {
         switch(static_cast<EHyprsenseRealtimeNodeState>(Data->GetData<int32>(StatePin)))
         {
-            case EHyprsenseRealtimeNodeState::OK:ProcessingStatus=TEXT("Tracking face.");break;
+            case EHyprsenseRealtimeNodeState::OK:
+                if(++Tracked==1)UE_LOG(LogTemp,Display,TEXT("Odyssey capture webcam first face %.3f s"),Now-StartTime);
+                ProcessingStatus=TEXT("Tracking face.");break;
             case EHyprsenseRealtimeNodeState::NoFace:ProcessingStatus=TEXT("No face detected. Face the camera.");break;
             case EHyprsenseRealtimeNodeState::SubjectTooFar:ProcessingStatus=TEXT("Move closer to the camera.");break;
             default:ProcessingStatus=TEXT("Waiting for face tracking.");break;

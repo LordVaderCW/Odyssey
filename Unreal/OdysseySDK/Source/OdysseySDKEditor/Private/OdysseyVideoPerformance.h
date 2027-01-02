@@ -6,8 +6,9 @@
 #include "Widgets/SCompoundWidget.h"
 #include "Styling/SlateBrush.h"
 
-class UMetaHumanVideoBaseLiveLinkSubjectSettings;
+class UMetaHumanLocalLiveLinkSubjectSettings;
 class UTexture2D;
+namespace OdysseyVideoCodec { class FAudioPlayback; }
 class FMetaHumanLocalLiveLinkSource;
 struct FOdysseyVideoPerformanceState;
 struct FOdysseyVideoPreviewState;
@@ -24,10 +25,15 @@ public:
     FString Status=TEXT("Select a capture source.");
     bool InputEnabled=true;
     FOdysseyVideoInfo Info;
+    void PrepareSolver();
     void OpenFile(const FString& File);
     void SeekPreview(double Seconds);
     bool PreviewLoading() const;
     bool Overlay=true;
+    bool PlayAudio=true;
+    bool AudioPlaying() const;
+    double AudioSeconds() const;
+    void SetAudioEnabled(bool Enabled);
     FSlateBrush PreviewBrush;
     bool Start();
     void Stop();
@@ -44,10 +50,12 @@ private:
     TSharedPtr<FMetaHumanLocalLiveLinkSource> Source;
     TSharedPtr<FOdysseyVideoPerformanceState> State;
     TSharedPtr<FOdysseyVideoPreviewState> PreviewState;
+    TSharedPtr<OdysseyVideoCodec::FAudioPlayback> Audio;
     double PreviewSeconds=0;
-    TWeakObjectPtr<UMetaHumanVideoBaseLiveLinkSubjectSettings> Settings;
+    TWeakObjectPtr<UMetaHumanLocalLiveLinkSubjectSettings> Settings;
     TStrongObjectPtr<UTexture2D> Texture;
-    double LastTracked=0;
+    TSharedPtr<struct FStreamableHandle> ModelAssets;
+    double LastTracked=0,LastPreview=0;
     bool FaceTracked=false;
     FString TrackingStatus;
     void Update(TSharedPtr<UE::MetaHuman::Pipeline::FPipelineData> Data);

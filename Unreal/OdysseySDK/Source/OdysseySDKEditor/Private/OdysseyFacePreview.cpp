@@ -17,6 +17,8 @@
 #include "Widgets/Input/SComboButton.h"
 #include "OdysseyCameraCapture.h"
 #include "OdysseyWebcamSource.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "OdysseyVideoPerformance.h"
 #include "Animation/AnimSequence.h"
 #include "Widgets/Layout/SWrapBox.h"
@@ -1734,6 +1736,39 @@ namespace
                     else if(Action==TEXT("webcamFormat")&&!CameraRecorder.Recording&&!VideoTakeArmed&&!Webcam->Running()&&!Webcam->Probing){double Track=0,Format=0;if(Root->TryGetNumberField(TEXT("Track"),Track)&&Root->TryGetNumberField(TEXT("Format"),Format))for(const auto& Option:Webcam->Formats)if(Option->Track==Track&&Option->Format==Format){Webcam->Format=Option;break;}}
                     else if(Action==TEXT("webcamStart")&&!CameraRecorder.Recording&&!VideoTakeArmed){if(Webcam->Start())WebcamStarted(Webcam->Subject);}
                     else if(Action==TEXT("webcamStop")){FName Subject=Webcam->Subject;Webcam->Stop();WebcamStopped(Subject);}
+                    else if(FParse::Param(FCommandLine::Get(),TEXT("OdysseyCaptureTest"))&&!CameraRecorder.Recording&&!VideoTakeArmed
+                        &&(Action.StartsWith(TEXT("testDesktop"))||Action.StartsWith(TEXT("testVideo"))))
+                    {
+                        const bool Desktop=Action.StartsWith(TEXT("testDesktop"));
+                        auto Input=Desktop?DesktopPerformance:VideoPerformance;
+                        if(Action==TEXT("testVideoMute"))Input->SetAudioEnabled(false);
+                        else if(Action==TEXT("testVideoUnmute"))Input->SetAudioEnabled(true);
+                        else if(Action.EndsWith(TEXT("Stop")))
+                        {
+                            const FName Prior=Input->Subject;
+                            Input->Stop();WebcamStopped(Prior);
+                        }
+                        else if(!Input->Running())
+                        {
+                            if(Action==TEXT("testDesktopSelect"))
+                            {
+                                for(const auto& Display:FOdysseyVideoInput::Displays())if(Display->Device==Name)
+                                {
+                                    Input->Config.DisplayDevice=Name;Input->PrepareSolver();break;
+                                }
+                            }
+                            else if(Action==TEXT("testVideoOpen"))Input->OpenFile(Name);
+                            else if(Action==TEXT("testDesktopStart")||Action==TEXT("testVideoStart"))
+                            {
+                                if(!Desktop)
+                                {
+                                    Root->TryGetNumberField(TEXT("In"),Input->Config.InSeconds);
+                                    Root->TryGetNumberField(TEXT("Out"),Input->Config.OutSeconds);
+                                }
+                                if(Input->Start())WebcamStarted(Input->Subject);
+                            }
+                        }
+                    }
                     else if(Action==TEXT("webcamCalibrate"))Webcam->CalibrateHead();
                     else if(Action==TEXT("saveCharacter")){CharacterName=Name;SaveCharacterAsset();}
                     else if(Action==TEXT("applyCharacter")){if(ApplyCharacterAsset(Path))return;}
@@ -1926,7 +1961,9 @@ namespace
                     FFileHelper::SaveArrayToFile(Png,*(FrameFile+TEXT(".png")));
                 }
             }
+            const FName PreviousWebcam=Webcam->Subject;
             Webcam->Tick();
+            if(!PreviousWebcam.IsNone()&&!Webcam->Running())WebcamStopped(PreviousWebcam);
             const FName DesktopSubject=DesktopPerformance->Subject;DesktopPerformance->Tick();
             if(!DesktopSubject.IsNone()&&!DesktopPerformance->Running())WebcamStopped(DesktopSubject);
             const FName VideoSubject=VideoPerformance->Subject;VideoPerformance->Tick();
@@ -2027,6 +2064,10 @@ namespace
                 Reply->SetBoolField(TEXT("DesktopCaptureRunning"),DesktopPerformance->Running());Reply->SetStringField(TEXT("DesktopCaptureStatus"),DesktopPerformance->LiveStatus());
                 Reply->SetBoolField(TEXT("VideoRunning"),VideoPerformance->Running());Reply->SetBoolField(TEXT("VideoTrackingReady"),VideoPerformance->Tracking());
                 Reply->SetStringField(TEXT("VideoStatus"),VideoPerformance->LiveStatus());Reply->SetStringField(TEXT("VideoSubject"),VideoPerformance->Subject.ToString());
+                Reply->SetBoolField(TEXT("VideoHasAudio"),VideoPerformance->Info.HasAudio);
+                Reply->SetBoolField(TEXT("VideoAudioEnabled"),VideoPerformance->PlayAudio);
+                Reply->SetBoolField(TEXT("VideoAudioPlaying"),VideoPerformance->AudioPlaying());
+                Reply->SetNumberField(TEXT("VideoAudioSeconds"),VideoPerformance->AudioSeconds());
                 Reply->SetNumberField(TEXT("VideoPosition"),VideoPerformance->Position());Reply->SetBoolField(TEXT("VideoTakeArmed"),VideoTakeArmed);
                 Reply->SetStringField(TEXT("CameraStatus"),CameraCapture.Status);Reply->SetBoolField(TEXT("CameraHeadRotationReady"),CameraCapture.Head.RotationValid);Reply->SetBoolField(TEXT("CameraHeadPositionReady"),CameraCapture.Head.PositionValid);
                 TArray<TSharedPtr<FJsonValue>> Devices,Formats;

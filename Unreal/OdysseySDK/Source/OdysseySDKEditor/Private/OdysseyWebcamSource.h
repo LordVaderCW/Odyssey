@@ -6,6 +6,7 @@
 #include "Styling/SlateBrush.h"
 template<typename OptionType> class SComboBox;
 class UMediaPlayer;
+class ILiveLinkSource;
 class UTexture2D;
 enum class EMediaEvent;
 class UMetaHumanVideoLiveLinkSubjectSettings;
@@ -51,6 +52,10 @@ public:
 private:
     TStrongObjectPtr<UMediaPlayer> Probe;
     TStrongObjectPtr<UTexture2D> PreviewTexture;
+    TSharedPtr<ILiveLinkSource> VideoSource;
+    bool ProcessingEnded=false;
+    double StartTime=0,LastPreview=0;
+    int32 Processed=0,Tracked=0;
     FGuid SourceGuid;
     double ProbeStarted=0;
     TWeakObjectPtr<UMetaHumanVideoLiveLinkSubjectSettings> ObservedSettings;
@@ -58,6 +63,7 @@ private:
     double RateStarted=0,LastDropped=0;
     int32 RateFrames=0;
     double ProcessingFPS=0;
+    void ShutdownForExit();
     void MediaEvent(EMediaEvent Event);
     void ProcessingUpdate(TSharedPtr<UE::MetaHuman::Pipeline::FPipelineData> Data);
     UMetaHumanVideoLiveLinkSubjectSettings* Settings() const;

@@ -1,10 +1,14 @@
 // Copyright (C) 2026 LordVaderCW. SPDX-License-Identifier: GPL-3.0-only
 #include "OdysseyVideoPerformance.h"
+#include "OdysseyVideoCodec.h"
 #include "OdysseyDNAIcons.h"
+#include "OdysseyCaptureSubject.h"
+#include "Engine/AssetManager.h"
+#include "Engine/StreamableManager.h"
 #include "Async/Async.h"
 #include "MetaHumanLocalLiveLinkSource.h"
-#include "MetaHumanVideoBaseLiveLinkSubject.h"
-#include "MetaHumanVideoBaseLiveLinkSubjectSettings.h"
+#include "MetaHumanMediaSamplerLiveLinkSubject.h"
+#include "Nodes/HyprsenseRealtimeNode.h"
 #include "Features/IModularFeatures.h"
 #include "Engine/Texture2D.h"
 #include "TextureResource.h"
@@ -37,7 +41,12 @@ struct FOdysseyVideoPreviewState
 struct FOdysseyVideoPerformanceState
 {
     TAtomic<bool> Cancelled{false};
-    TAtomic<bool> Pending{false};
+    TAtomic<bool> Neutral{false},InputDone{false};
+    FOdysseyVideoInputFrame Next;
+    TSharedPtr<UE::MetaHuman::Pipeline::FHyprsenseRealtimeNode> Solver;
+    double Started=0;
+    int32 Processed=0,Tracked=0;
+    const TCHAR* Kind=nullptr;
     TAtomic<double> Position{0},FinishedAt{0};
     FCriticalSection Mutex;
     FString Result;
@@ -55,32 +64,100 @@ namespace OdysseyVideoPerformancePrivate
         return IModularFeatures::Get().IsModularFeatureAvailable(ILiveLinkClient::ModularFeatureName)
             ?&IModularFeatures::Get().GetModularFeature<ILiveLinkClient>(ILiveLinkClient::ModularFeatureName):nullptr;
     }
-    class FSubject : public FMetaHumanVideoBaseLiveLinkSubject
+    // UE can ask for another image before delivering the preceding result,
+    // especially in its single-thread fallback. Free the slot when the node
+    // takes ownership of the pixels, independently of the solver callback.
+    class FInputNode final : public UE::MetaHuman::Pipeline::FNode
+    {
+        TSharedPtr<FOdysseyVideoPerformanceState> State;
+    public:
+        explicit FInputNode(TSharedPtr<FOdysseyVideoPerformanceState> InState)
+            :FNode(TEXT("OdysseyInput"),TEXT("OdysseyInput")),State(InState)
+        {
+            using namespace UE::MetaHuman::Pipeline;
+            Pins.Add(FPin(TEXT("Image"),EPinDirection::Output,EPinType::UE_Image));
+            Pins.Add(FPin(TEXT("Neutral"),EPinDirection::Output,EPinType::Bool));
+            Pins.Add(FPin(TEXT("Time"),EPinDirection::Output,EPinType::QualifiedFrameTime));
+        }
+        bool Process(const TSharedPtr<UE::MetaHuman::Pipeline::FPipelineData>& Data) override
+        {
+            using namespace UE::MetaHuman::Pipeline;
+            FOdysseyVideoInputFrame Frame;
+            while(!State->Cancelled.Load()&&!*bAbort)
+            {
+                {
+                    FScopeLock Lock(&State->Mutex);
+                    if(!State->Next.BGRA.IsEmpty()){Frame=MoveTemp(State->Next);break;}
+                    if(State->InputDone.Load())return false; // normal EOF drains the graph
+                }
+                FPlatformProcess::Sleep(.001f);
+            }
+            if(Frame.BGRA.IsEmpty())return false;
+            FUEImageDataType Image;
+            Image.Width=Frame.Size.X;Image.Height=Frame.Size.Y;Image.Data=MoveTemp(Frame.BGRA);
+            Data->SetData<FUEImageDataType>(Pins[0],MoveTemp(Image));
+            Data->SetData<bool>(Pins[1],State->Neutral.Exchange(false));
+            const FQualifiedFrameTime Time(FFrameTime::FromDecimal(Frame.SourceSeconds*Frame.Rate.AsDecimal()),Frame.Rate);
+            Data->SetData<FQualifiedFrameTime>(Pins[2],Time);
+            return true;
+        }
+    };
+
+    using FGuardedVideo=TOdysseyCaptureSubject<FMetaHumanMediaSamplerLiveLinkSubject>;
+    class FSubject final : public FGuardedVideo
     {
     public:
-        FSubject(ILiveLinkClient* Client,FGuid Guid,FName Name,UMetaHumanVideoBaseLiveLinkSubjectSettings* Settings,
+        FSubject(ILiveLinkClient* Client,FGuid Guid,FName Name,UMetaHumanLocalLiveLinkSubjectSettings* Settings,
             const FOdysseyVideoInputConfig& InConfig,TSharedPtr<FOdysseyVideoPerformanceState> InState)
-            :FMetaHumanVideoBaseLiveLinkSubject(Client,Guid,Name,Settings),Config(InConfig),State(InState){}
+            :FGuardedVideo(Client,Guid,Name,Settings),Config(InConfig),State(InState)
+        {
+            const auto Input=MakeShared<FInputNode>(State);
+            Pipeline.AddNode(Input);
+            Pipeline.AddNode(State->Solver);
+            Pipeline.MakeConnection(Input,State->Solver);
+        }
         ~FSubject() override{Stop();}
-        void Stop() override{State->Cancelled.Store(true);FMetaHumanMediaSamplerLiveLinkSubject::Stop();}
+        void Stop() override{State->Cancelled.Store(true);FGuardedVideo::Stop();}
     protected:
         void MediaSamplerMain() override
         {
             FString Error;
-            const bool Success=FOdysseyVideoInput::Run(Config,[this]{return State->Cancelled.Load();},[this](FOdysseyVideoInputFrame&& Frame)
+            bool First=true;
+            const bool Success=FOdysseyVideoInput::Run(Config,[this]{return State->Cancelled.Load();},[this,&First](FOdysseyVideoInputFrame&& Frame)
             {
-                State->Position.Store(Frame.SourceSeconds);
-                // Keep at most one image in the solver. A slow GPU must never grow a video queue.
-                if(State->Pending.Exchange(true))return;
-                FVideoSample Sample;Sample.Width=Frame.Size.X;Sample.Height=Frame.Size.Y;Sample.Data=MoveTemp(Frame.BGRA);
-                Sample.Time=FQualifiedFrameTime(FFrameTime::FromDecimal(Frame.SourceSeconds*Frame.Rate.AsDecimal()),Frame.Rate);
-                Sample.TimeSource=ETimeSource::Media;AddVideoSample(MoveTemp(Sample));
+                if(First)
+                {
+                    UE_LOG(LogTemp,Display,TEXT("Odyssey capture %s first input %.3f s"),State->Kind,FPlatformTime::Seconds()-State->Started);
+                    First=false;
+                }
+                // Latest image wins for a live display. Files wait for the slot
+                // instead of skipping source frames when the GPU falls behind.
+                while(!State->Cancelled.Load())
+                {
+                    {
+                        FScopeLock Lock(&State->Mutex);
+                        if(Config.Kind==EOdysseyVideoInput::Display||Config.AudioClock||State->Next.BGRA.IsEmpty())
+                        {
+                            State->Next=MoveTemp(Frame);
+                            return;
+                        }
+                    }
+                    FPlatformProcess::Sleep(.001f);
+                }
             },Error);
-            State->Finish(Success?TEXT("Video scene finished."):Error);
+            if(!Success)State->Finish(Error);
+            State->InputDone.Store(true);
         }
         void ExtractPipelineData(TSharedPtr<UE::MetaHuman::Pipeline::FPipelineData> Data) override
         {
-            FMetaHumanVideoBaseLiveLinkSubject::ExtractPipelineData(Data);State->Pending.Store(false);
+            Animation=Data->MoveData<FFrameAnimationData>(TEXT("RealtimeMonoSolver.Animation Out"));
+            SceneTime=Data->GetData<FQualifiedFrameTime>(TEXT("OdysseyInput.Time"));
+            State->Position.Store(SceneTime.AsSeconds());
+            HeadPoseMode=1;
+            HeadControlSwitch=1.f;
+            bIsNeutralFrame=Data->GetData<bool>(TEXT("OdysseyInput.Neutral"));
+            if(bIsNeutralFrame&&Data->GetData<float>(TEXT("RealtimeMonoSolver.Confidence Out"))<=.5f)
+                State->Neutral.Store(true);
         }
     private:
         FOdysseyVideoInputConfig Config;
@@ -90,6 +167,7 @@ namespace OdysseyVideoPerformancePrivate
     {
     public:
         FSource(const FOdysseyVideoInputConfig& InConfig,TSharedPtr<FOdysseyVideoPerformanceState> InState):Config(InConfig),State(InState){}
+        ~FSource() override{RequestSourceShutdown();}
         FText GetSourceType() const override{return FText::FromString(TEXT("Odyssey video performance"));}
         void InitializeSettings(ULiveLinkSourceSettings* SourceSettings) override
         {
@@ -99,7 +177,7 @@ namespace OdysseyVideoPerformancePrivate
     protected:
         TSharedPtr<FMetaHumanLocalLiveLinkSubject> CreateSubject(const FName& Name,UMetaHumanLocalLiveLinkSubjectSettings* SubjectSettings) override
         {
-            return MakeShared<FSubject>(LiveLinkClient,SourceGuid,Name,CastChecked<UMetaHumanVideoBaseLiveLinkSubjectSettings>(SubjectSettings),Config,State);
+            return FSubject::Protect<FSubject>(MakeShared<FSubject>(LiveLinkClient,SourceGuid,Name,SubjectSettings,Config,State),SubjectSettings);
         }
     private:
         FOdysseyVideoInputConfig Config;
@@ -109,39 +187,67 @@ namespace OdysseyVideoPerformancePrivate
 
 FOdysseyVideoPerformance::FOdysseyVideoPerformance(){PreviewBrush.DrawAs=ESlateBrushDrawType::Image;PreviewBrush.ImageSize=FVector2D(640,360);}
 FOdysseyVideoPerformance::~FOdysseyVideoPerformance(){Stop();}
+void FOdysseyVideoPerformance::PrepareSolver()
+{
+    // Warm the UE 5.6 mono solver's assets without creating a subject or opening an input.
+    if(ModelAssets.IsValid()||!UAssetManager::IsInitialized())return;
+    TArray<FSoftObjectPath> Paths={
+        FSoftObjectPath(TEXT("/MetaHumanCoreTech/GenericTracker/FaceDetector.FaceDetector")),
+        FSoftObjectPath(TEXT("/MetaHumanCoreTech/RealtimeMono/landmark_tracker_v0_6.landmark_tracker_v0_6")),
+        FSoftObjectPath(TEXT("/MetaHumanCoreTech/RealtimeMono/generic_rig_solver_v0_5_pt_onnx_fp16.generic_rig_solver_v0_5_pt_onnx_fp16"))};
+    ModelAssets=UAssetManager::GetStreamableManager().RequestAsyncLoad(Paths);
+}
 bool FOdysseyVideoPerformance::Start()
 {
     if(Running())return false;
     if(!InputEnabled){Status=TEXT("Capture source is disabled.");return false;}
+    const double Started=FPlatformTime::Seconds();
     if(!Config.Validate(Status))return false;
     Stop();FModuleManager::Get().LoadModule(TEXT("LiveLink"));
     auto* Client=OdysseyVideoPerformancePrivate::Client();
     if(!Client){Status=TEXT("Live Link is unavailable.");return false;}
     State=MakeShared<FOdysseyVideoPerformanceState>();
+    State->Started=Started;State->Kind=Config.Kind==EOdysseyVideoInput::File?TEXT("file"):TEXT("desktop");
+    LastPreview=0;
+    State->Solver=MakeShared<UE::MetaHuman::Pipeline::FHyprsenseRealtimeNode>(TEXT("RealtimeMonoSolver"));
+    if(!State->Solver->LoadModels()){Stop();Status=TEXT("Could not load MetaHuman tracking models.");return false;}
+    State->Solver->SetHeadStabilization(true);
+    SetOverlay(Overlay);
+    if(Config.Kind==EOdysseyVideoInput::File&&Info.HasAudio&&PlayAudio)
+    {
+        Config.AudioClock=MakeShared<TAtomic<double>>(-1.);
+        Audio=MakeShared<OdysseyVideoCodec::FAudioPlayback>();
+        if(!Audio->Start(Config,Info))
+        {
+            Audio.Reset();Config.AudioClock.Reset();
+            UE_LOG(LogTemp,Warning,TEXT("Odyssey: no audio device or decoder. Solving video without sound."));
+        }
+    }
     Source=MakeShared<OdysseyVideoPerformancePrivate::FSource>(Config,State);
     SourceGuid=Client->AddSource(Source);
     if(!SourceGuid.IsValid()){Stop();Status=TEXT("Could not create the video source.");return false;}
     Subject=FName(*(TEXT("Odyssey Video - ")+SourceGuid.ToString(EGuidFormats::Digits).Left(8)));
-    TStrongObjectPtr<UMetaHumanVideoBaseLiveLinkSubjectSettings> NewSettings(NewObject<UMetaHumanVideoBaseLiveLinkSubjectSettings>());
-    NewSettings->bHeadOrientation=true;NewSettings->bHeadTranslation=true;NewSettings->bHeadStabilization=true;
-    NewSettings->MonitorImage=Overlay?EHyprsenseRealtimeNodeDebugImage::Trackers:EHyprsenseRealtimeNodeDebugImage::Input;
+    TStrongObjectPtr<UMetaHumanLocalLiveLinkSubjectSettings> NewSettings(NewObject<UMetaHumanLocalLiveLinkSubjectSettings>());
     NewSettings->Setup();
     FLiveLinkSubjectPreset Preset;Preset.Key={SourceGuid,Subject};Preset.Role=NewSettings->Role;Preset.Settings=NewSettings.Get();Preset.bEnabled=true;
     if(!Client->CreateSubject(Preset)){Stop();Status=TEXT("Could not create the video tracking subject.");return false;}
-    Settings=Cast<UMetaHumanVideoBaseLiveLinkSubjectSettings>(Client->GetSubjectSettings(Preset.Key));
+    Settings=Cast<UMetaHumanLocalLiveLinkSubjectSettings>(Client->GetSubjectSettings(Preset.Key));
     if(Settings.IsValid())Settings->UpdateDelegate.AddRaw(this,&FOdysseyVideoPerformance::Update);
     Status=Config.Kind==EOdysseyVideoInput::Display?TEXT("Display tracking: ")+Config.DisplayDevice:TEXT("Local video: ")+Config.File;
+    UE_LOG(LogTemp,Display,TEXT("Odyssey capture %s source created %.3f s"),State->Kind,FPlatformTime::Seconds()-Started);
     TrackingStatus=TEXT("Starting face solver...");return true;
 }
 void FOdysseyVideoPerformance::Stop()
 {
     if(PreviewState)PreviewState->Cancelled.Store(true);PreviewState.Reset();
+    Audio.Reset();Config.AudioClock.Reset();
     if(Settings.IsValid())Settings->UpdateDelegate.RemoveAll(this);Settings.Reset();
     if(State){PreviewSeconds=State->Position.Load();State->Cancelled.Store(true);}
     // Stop the sampler before releasing its source; RemoveSource may be deferred by Live Link.
     if(Source)Source->RequestSourceShutdown();
     if(SourceGuid.IsValid())if(auto* Client=OdysseyVideoPerformancePrivate::Client())Client->RemoveSource(SourceGuid);
     Source.Reset();SourceGuid.Invalidate();Subject=NAME_None;
+    if(State)UE_LOG(LogTemp,Display,TEXT("Odyssey capture %s stopped: frames=%d tracked=%d position=%.4f"),State->Kind,State->Processed,State->Tracked,PreviewSeconds);
     State.Reset();
     FaceTracked=false;LastTracked=0;PreviewBrush.SetResourceObject(nullptr);Texture.Reset();
     Status=TEXT("Video tracking stopped.");TrackingStatus.Empty();
@@ -156,7 +262,7 @@ double FOdysseyVideoPerformance::Position() const{return State?State->Position.L
 void FOdysseyVideoPerformance::OpenFile(const FString& File)
 {
     if(Running())return;
-    Config.File=File;Config.InSeconds=Config.OutSeconds=0;Info=FOdysseyVideoInfo();
+    PrepareSolver();Config.File=File;Config.InSeconds=Config.OutSeconds=0;Info=FOdysseyVideoInfo();
     PreviewBrush.SetResourceObject(nullptr);Texture.Reset();SeekPreview(0);
 }
 bool FOdysseyVideoPerformance::PreviewLoading() const{return PreviewState.IsValid();}
@@ -179,9 +285,23 @@ void FOdysseyVideoPerformance::SeekPreview(double Seconds)
         Job->Ready.Store(true);
     });
 }
+bool FOdysseyVideoPerformance::AudioPlaying() const{return Audio&&Audio->Playing();}
+double FOdysseyVideoPerformance::AudioSeconds() const{return Config.AudioClock?Config.AudioClock->Load():-1.;}
+void FOdysseyVideoPerformance::SetAudioEnabled(bool Enabled)
+{
+    PlayAudio=Enabled;
+    if(Audio)Audio->Mute(!Enabled);
+}
 FString FOdysseyVideoPerformance::LiveStatus() const
 {
-    return Status+(Running()?FString::Printf(TEXT("\n%s | %.2f s"),*TrackingStatus,Position()):TEXT(""));
+    FString Result=Status;
+    if(Running())
+    {
+        Result+=FString::Printf(TEXT("\n%s | %.2f s"),*TrackingStatus,Position());
+        if(Audio&&!Audio->Status.IsEmpty())Result+=TEXT("\n")+Audio->Status;
+        else if(Config.Kind==EOdysseyVideoInput::File&&PlayAudio&&Info.HasAudio&&!Audio)Result+=TEXT("\nVideo audio unavailable.");
+    }
+    return Result;
 }
 void FOdysseyVideoPerformance::Tick()
 {
@@ -196,25 +316,21 @@ void FOdysseyVideoPerformance::Tick()
     }
     if(!SourceGuid.IsValid())return;
     if(!Running()){Stop();Status=TEXT("Video source was removed. Start tracking to reconnect.");return;}
-    // Allow the final queued frame to reach the solver before releasing the source.
-    if(State&&State->FinishedAt.Load()>0&&FPlatformTime::Seconds()-State->FinishedAt.Load()>.5
-        &&(!State->Pending.Load()||FPlatformTime::Seconds()-State->FinishedAt.Load()>5))
+    if(Audio&&State)Audio->Tick(State->Processed>0);
+    // Keep the last result available to Live Link until it has been polled.
+    if(State&&State->FinishedAt.Load()>0&&FPlatformTime::Seconds()-State->FinishedAt.Load()>.5)
     {
         const FString Message=State->Message();Stop();Status=Message;
     }
 }
 bool FOdysseyVideoPerformance::CalibrateHead()
 {
-    if(Settings.IsValid()&&Tracking()){Settings->CaptureNeutralHeadTranslation();return true;}return false;
+    if(State&&Settings.IsValid()&&Tracking()){State->Neutral.Store(true);Settings->CaptureNeutralHeadTranslation();return true;}return false;
 }
 void FOdysseyVideoPerformance::SetOverlay(bool Enabled)
 {
     Overlay=Enabled;
-    if(Settings.IsValid()&&Settings->Subject)
-    {
-        Settings->MonitorImage=Enabled?EHyprsenseRealtimeNodeDebugImage::Trackers:EHyprsenseRealtimeNodeDebugImage::Input;
-        static_cast<FMetaHumanVideoBaseLiveLinkSubject*>(Settings->Subject)->SetMonitorImage(Settings->MonitorImage);
-    }
+    if(State&&State->Solver)State->Solver->SetDebugImage(Enabled?EHyprsenseRealtimeNodeDebugImage::Trackers:EHyprsenseRealtimeNodeDebugImage::Input);
 }
 void FOdysseyVideoPerformance::Update(TSharedPtr<UE::MetaHuman::Pipeline::FPipelineData> Data)
 {
@@ -222,15 +338,29 @@ void FOdysseyVideoPerformance::Update(TSharedPtr<UE::MetaHuman::Pipeline::FPipel
     if(!Data)return;
     if(Data->GetExitStatus()!=EPipelineExitStatus::Unknown)
     {
+        if(Data->GetExitStatus()==EPipelineExitStatus::Ok)
+        {
+            if(State)State->Finish(TEXT("Video scene finished."));
+            return;
+        }
         FaceTracked=false;TrackingStatus=TEXT("Solver stopped: ")+Data->GetErrorNodeMessage();
         if(State){State->Cancelled.Store(true);State->Finish(TrackingStatus,true);}return;
     }
     FaceTracked=Data->HasData<int32>(TEXT("RealtimeMonoSolver.State Out"))
         &&Data->GetData<int32>(TEXT("RealtimeMonoSolver.State Out"))==int32(EHyprsenseRealtimeNodeState::OK);
-    if(FaceTracked)LastTracked=FPlatformTime::Seconds();
+    const double Now=FPlatformTime::Seconds();
+    if(!State)return;
+    if(++State->Processed==1)UE_LOG(LogTemp,Display,TEXT("Odyssey capture %s first result %.3f s"),State->Kind,Now-State->Started);
+    if(FaceTracked)
+    {
+        LastTracked=Now;
+        if(++State->Tracked==1)UE_LOG(LogTemp,Display,TEXT("Odyssey capture %s first face %.3f s"),State->Kind,Now-State->Started);
+    }
     TrackingStatus=FaceTracked?TEXT("Tracking face"):TEXT("No usable face. Reframe or crop closer to one performer.");
     if(Data->HasData<float>(TEXT("RealtimeMonoSolver.Confidence Out")))
         TrackingStatus+=FString::Printf(TEXT(" | confidence %.2f"),Data->GetData<float>(TEXT("RealtimeMonoSolver.Confidence Out")));
+    if(Now-LastPreview<1./24.)return;
+    LastPreview=Now;
     const FString ImagePin=TEXT("RealtimeMonoSolver.Debug UE Image Out");
     if(!Data->HasData<FUEImageDataType>(ImagePin))return;
     const auto& Image=Data->GetData<FUEImageDataType>(ImagePin);
@@ -273,7 +403,7 @@ void SOdysseyVideoPerformanceControls::Construct(const FArguments& Args)
         Row->AddSlot().FillWidth(1)[SAssignNew(Picker,SComboBox<TSharedPtr<FOdysseyVideoDisplay>>).OptionsSource(&Displays)
             .IsEnabled_Lambda([this,Editable]{return Editable()&&Source->InputEnabled;})
             .OnGenerateWidget_Lambda([](auto Item){return SNew(STextBlock).Text(FText::FromString(Item->Label));})
-            .OnSelectionChanged_Lambda([this](auto Item,ESelectInfo::Type){if(Item)Source->Config.DisplayDevice=Item->Device;})
+            .OnSelectionChanged_Lambda([this](auto Item,ESelectInfo::Type){if(Item){Source->Config.DisplayDevice=Item->Device;Source->PrepareSolver();}})
             [SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]
             {
                 for(const auto& Item:Displays)if(Item->Device==Source->Config.DisplayDevice)return FText::FromString(Item->Label);
@@ -301,6 +431,12 @@ void SOdysseyVideoPerformanceControls::Construct(const FArguments& Args)
         [SNew(SImage).Visibility_Lambda([this]{return Source->PreviewBrush.GetResourceObject()?EVisibility::Visible:EVisibility::Hidden;}).Image(&Source->PreviewBrush).DesiredSizeOverride_Lambda([this]()->TOptional<FVector2D>{return FVector2D(Source->PreviewBrush.ImageSize);})]]]];
     if(IsFile)
     {
+        Body->AddSlot().AutoHeight().Padding(3)[SNew(SCheckBox)
+            .ToolTipText(FText::FromString(TEXT("Play at normal speed with sound. Turn off before starting to solve every frame silently.")))
+            .IsEnabled_Lambda([this]{return Source->Info.HasAudio&&(!Source->Running()||Source->Config.AudioClock.IsValid());})
+            .IsChecked_Lambda([this]{return Source->PlayAudio&&Source->Info.HasAudio?ECheckBoxState::Checked:ECheckBoxState::Unchecked;})
+            .OnCheckStateChanged_Lambda([this](ECheckBoxState Value){Source->SetAudioEnabled(Value==ECheckBoxState::Checked);})
+            [SNew(STextBlock).Text_Lambda([this]{return FText::FromString(Source->Info.Duration>0&&!Source->Info.HasAudio?TEXT("No audio track"):TEXT("Play video audio"));})]];
         Body->AddSlot().AutoHeight().Padding(3)[SNew(STextBlock).Text_Lambda([this]
         {
             return FText::FromString(FString::Printf(TEXT("%s / %s   |   %.3f fps"),*OdysseyVideoTimecode::Format(Source->Position(),Source->Info.Rate),

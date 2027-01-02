@@ -16,6 +16,7 @@ struct FOdysseyVideoInfo
     FIntPoint Size=FIntPoint::ZeroValue;
     FFrameRate Rate=FFrameRate(30,1);
     double Duration=0;
+    bool HasAudio=false;
 };
 
 namespace OdysseyVideoTimecode
@@ -31,6 +32,9 @@ struct FOdysseyVideoInputConfig
     FString DisplayDevice, File;
     FBox2D Crop=FBox2D(FVector2D(0,0),FVector2D(1,1));
     double InSeconds=0,OutSeconds=0; // zero out point means end of file
+    // Seconds consumed by Unreal's audio mixer relative to the scene in point.
+    // Only present for real-time playback. A negative value uses wall time.
+    TSharedPtr<TAtomic<double>> AudioClock;
     bool Validate(FString& Error) const;
     bool CropPixels(FIntPoint Size,FIntRect& Rect) const;
     static FIntPoint OutputSize(FIntPoint Size);

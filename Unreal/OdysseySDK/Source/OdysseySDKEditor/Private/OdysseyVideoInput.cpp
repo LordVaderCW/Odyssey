@@ -31,6 +31,20 @@ FIntPoint FOdysseyVideoInputConfig::OutputSize(FIntPoint Size)
     const double Scale=FMath::Min(1.,1280./FMath::Max(Size.X,Size.Y));
     return {FMath::Max(1,FMath::RoundToInt32(Size.X*Scale)),FMath::Max(1,FMath::RoundToInt32(Size.Y*Scale))};
 }
+#if PLATFORM_WINDOWS
+namespace OdysseyVideoInputPrivate
+{
+    // Friendly names and display topology are only needed for the picker.
+    bool DisplayBounds(const FString& Device,FIntRect& Bounds)
+    {
+        DEVMODEW Mode={};Mode.dmSize=sizeof(Mode);
+        if(Device.IsEmpty()||!EnumDisplaySettingsW(*Device,ENUM_CURRENT_SETTINGS,&Mode))return false;
+        const int32 X=Mode.dmPosition.x,Y=Mode.dmPosition.y;
+        Bounds=FIntRect(X,Y,X+int32(Mode.dmPelsWidth),Y+int32(Mode.dmPelsHeight));
+        return Bounds.Width()>0&&Bounds.Height()>0;
+    }
+}
+#endif
 bool FOdysseyVideoInputConfig::Validate(FString& Error) const
 {
     Error.Empty();FIntRect Rect;
@@ -40,7 +54,9 @@ bool FOdysseyVideoInputConfig::Validate(FString& Error) const
     {Error=TEXT("Scene out must follow scene in, or be zero for the end of the file (maximum 24 hours).");return false;}
     if(Kind==EOdysseyVideoInput::Display)
     {
-        for(const auto& Display:FOdysseyVideoInput::Displays())if(Display->Device==DisplayDevice)return true;
+#if PLATFORM_WINDOWS
+        if(OdysseyVideoInputPrivate::DisplayBounds(DisplayDevice,Rect))return true;
+#endif
         Error=TEXT("Select an available display, then Start tracking.");return false;
     }
     if(FPaths::IsRelative(File)||File.Contains(TEXT("://"))||!IFileManager::Get().FileExists(*File))
@@ -96,7 +112,7 @@ namespace OdysseyVideoInputPrivate
             BITMAPINFO Info={};Info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);Info.bmiHeader.biWidth=Size.X;
             Info.bmiHeader.biHeight=-Size.Y;Info.bmiHeader.biPlanes=1;Info.bmiHeader.biBitCount=32;Info.bmiHeader.biCompression=BI_RGB;
             Bitmap=CreateDIBSection(Screen,&Info,DIB_RGB_COLORS,&Pixels,nullptr,0);
-            if(Bitmap){Previous=SelectObject(Memory,Bitmap);if(!Previous||Previous==HGDI_ERROR)Pixels=nullptr;SetStretchBltMode(Memory,HALFTONE);}
+            if(Bitmap){Previous=SelectObject(Memory,Bitmap);if(!Previous||Previous==HGDI_ERROR)Pixels=nullptr;SetStretchBltMode(Memory,COLORONCOLOR);}
         }
         ~FDesktopFrame(){if(Previous&&Previous!=HGDI_ERROR)SelectObject(Memory,Previous);if(Bitmap)DeleteObject(Bitmap);if(Memory)DeleteDC(Memory);if(Screen)ReleaseDC(nullptr,Screen);}
     };
@@ -108,20 +124,19 @@ namespace OdysseyVideoInputPrivate
     bool Display(const FOdysseyVideoInputConfig& Config,TFunctionRef<bool()> Cancelled,TFunctionRef<void(FOdysseyVideoInputFrame&&)> Emit,FString& Error)
     {
         FIntRect Bounds(0,0,0,0);
-        for(const auto& Item:FOdysseyVideoInput::Displays())if(Item->Device==Config.DisplayDevice)Bounds=Item->Bounds;
+        if(!DisplayBounds(Config.DisplayDevice,Bounds)){Error=TEXT("Display disconnected.");return false;}
         FIntRect Crop;if(!Config.CropPixels(Bounds.Size(),Crop)){Error=TEXT("Display crop is too small (minimum 64 x 64).");return false;}
         const FIntPoint Size=FOdysseyVideoInputConfig::OutputSize(Crop.Size());
         FDesktopFrame Capture(Size);
         if(!Capture.Pixels||!Capture.Memory){Error=TEXT("Windows could not open the selected display for capture.");return false;}
-        double Next=FPlatformTime::Seconds(),Start=Next,Check=0;
+        double Next=FPlatformTime::Seconds(),Start=Next,Check=Start+1;
         while(WaitUntil(Next,Cancelled))
         {
             const double Now=FPlatformTime::Seconds();
             if(Now>=Check)
             {
-                bool Found=false;
-                for(const auto& Item:FOdysseyVideoInput::Displays())if(Item->Device==Config.DisplayDevice&&Item->Bounds==Bounds)Found=true;
-                if(!Found){Error=TEXT("Display disconnected or its layout changed. Reselect the display.");return false;}Check=Now+1;
+                FIntRect Current;
+                if(!DisplayBounds(Config.DisplayDevice,Current)||Current!=Bounds){Error=TEXT("Display disconnected or its layout changed. Reselect the display.");return false;}Check=Now+1;
             }
             if(!StretchBlt(Capture.Memory,0,0,Size.X,Size.Y,Capture.Screen,Bounds.Min.X+Crop.Min.X,Bounds.Min.Y+Crop.Min.Y,Crop.Width(),Crop.Height(),SRCCOPY|CAPTUREBLT))
             {Error=TEXT("Display capture failed.");return false;}
