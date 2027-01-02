@@ -36,10 +36,14 @@ struct FOdysseyVideoTimeline
     static constexpr double MaxGap=.125;
     void Push(const FOdysseyCameraCapture& Source)
     {
-        if(!Source.Ready||!FMath::IsFinite(Source.SampleSeconds))return;
-        if(!Poses.IsEmpty()&&Source.SampleSeconds<=Poses.Last().Time)return;
+        Push(Source,Source.SampleSeconds);
+    }
+    void Push(const FOdysseyCameraCapture& Source,double Time)
+    {
+        if(!Source.Ready||!FMath::IsFinite(Time))return;
+        if(!Poses.IsEmpty()&&Time<=Poses.Last().Time)return;
         if(Poses.Num()==32)Poses.RemoveAt(0,1,EAllowShrinking::No);
-        Poses.Add(FPose{Source.SampleSeconds,Source.Values,Source.Head});
+        Poses.Add(FPose{Time,Source.Values,Source.Head});
     }
 
     bool Sample(double Time,FOdysseyCameraCapture& Out)

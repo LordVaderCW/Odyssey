@@ -51,6 +51,7 @@ void FOdysseyCameraCapture::Poll(const TSet<FName>& Supported)
     if(!Static||!Data||!FMath::IsFinite(Age)||Age>.5||Age<-.5||!Extract(*Static,*Data,Supported,Values)){Status=TEXT("No fresh MetaHuman facial data.");return;}
     Head=ExtractHead(*Static,*Data);
     SampleSeconds=Data->MetaData.SceneTime.AsSeconds();
+    SourceWorldSeconds=Data->WorldTime.GetSourceTime();
     Ready=true;Status=FString::Printf(TEXT("Live: %s (%d facial controls). Head rotation: %s; position: %s."),*Subject.ToString(),Values.Num(),Head.RotationValid?TEXT("available"):TEXT("unavailable"),Head.PositionValid?TEXT("available"):TEXT("unavailable"));
 }
 TMap<FName,float> FOdysseyCameraCapture::SelectedValues() const
@@ -111,6 +112,49 @@ void FOdysseyCameraCapture::ApplyHead(TMap<FName,FOdysseyHeadMotionDelta>& Motio
         CurrentParent=(Delta&&FOdysseyHeadMotion::IsHeadBone(Skeleton.GetBoneName(Index))?FOdysseyHeadMotion::Apply(Local,Local,*Delta,1):Local)*CurrentParent;
     }
     const FTransform ReferenceHead=Ref*ReferenceParent;
+    // Solve the two neck links and the head from this one sample. Leaving a separate
+    // idle layer on the neck while translating just the skull can shear the seam.
+    const FName Lower(TEXT("neck_01")),Upper(TEXT("neck_02"));
+    if(DriveNeck&&HasHeadRotation()&&Chain.Num()>=2&&Skeleton.GetBoneName(Chain[0])==Upper&&Skeleton.GetBoneName(Chain[1])==Lower)
+    {
+        const auto& LowerRef=Skeleton.GetRefBonePose()[Chain[1]];
+        const auto& UpperRef=Skeleton.GetRefBonePose()[Chain[0]];
+        const FTransform Base=UpperRef.Inverse()*ReferenceParent;
+        const FVector First=ReferenceParent.GetLocation()-Base.GetLocation();
+        const FVector Second=ReferenceHead.GetLocation()-ReferenceParent.GetLocation();
+        const FVector Rest=First+Second;
+        if(Rest.SizeSquared()>UE_SMALL_NUMBER)
+        {
+            // Give the lower neck a small share of the turn, then the upper neck.
+            // A captured lean swings both links as a unit. Fixed bone lengths prevent
+            // camera depth changes from pulling the skull away from the shoulders.
+            FQuat LowerTurn=FQuat::Slerp(FQuat::Identity,Head.Rotation,.18).GetNormalized();
+            FQuat UpperTurn=FQuat::Slerp(FQuat::Identity,Head.Rotation,.42).GetNormalized();
+            if(HasHeadPosition())
+            {
+                const FVector Aim=Rest+Head.Translation.GetClampedToMaxSize(Rest.Size()*.45);
+                const FVector Tip=LowerTurn.RotateVector(First)+UpperTurn.RotateVector(Second);
+                const FQuat Swing=FQuat::FindBetweenVectors(Tip,Aim);
+                LowerTurn=Swing*LowerTurn;
+                UpperTurn=Swing*UpperTurn;
+            }
+            const FQuat LowerBasis=Base.GetRotation(),UpperBasis=ReferenceParent.GetRotation();
+            const FQuat OldHead=(CurrentParent.GetRotation()*Ref.GetRotation()*Motion.FindRef(TEXT("head")).Rotation).GetNormalized();
+            auto& A=Motion.FindOrAdd(Lower);
+            A.Rotation=FQuat::Slerp(A.Rotation,LowerBasis.Inverse()*LowerTurn*LowerBasis,Weight).GetNormalized();
+            if(HasHeadPosition())A.Translation*=1.-Weight;
+            const FQuat LowerPose=LowerBasis*A.Rotation;
+            auto& B=Motion.FindOrAdd(Upper);
+            B.Rotation=FQuat::Slerp(B.Rotation,UpperBasis.Inverse()*LowerTurn.Inverse()*UpperTurn*UpperBasis,Weight).GetNormalized();
+            if(HasHeadPosition())B.Translation*=1.-Weight;
+            const FQuat UpperPose=LowerPose*UpperRef.GetRotation()*B.Rotation;
+            const FQuat Target=FQuat::Slerp(OldHead,Head.Rotation*ReferenceHead.GetRotation(),Weight);
+            auto& Skull=Motion.FindOrAdd(TEXT("head"));
+            Skull.Rotation=(Ref.GetRotation().Inverse()*UpperPose.Inverse()*Target).GetNormalized();
+            if(HasHeadPosition())Skull.Translation*=1.-Weight;
+            return;
+        }
+    }
     auto& Result=Motion.FindOrAdd(TEXT("head"));
     if(HasHeadRotation())
     {

@@ -24,6 +24,13 @@ struct FOdysseyWebcamFormat
     double Preference() const;
 };
 
+struct FOdysseyWebcamProfile
+{
+    FString Label;
+    TSharedPtr<FOdysseyWebcamFormat> Format;
+    int32 Exposure=0;
+};
+
 /** Owns only the local video source created here. Enumeration never opens a device; format probing opens video only. */
 class FOdysseyWebcamSource
 {
@@ -32,11 +39,16 @@ public:
     ~FOdysseyWebcamSource();
     TArray<TSharedPtr<FOdysseyWebcamDevice>> Devices;
     TArray<TSharedPtr<FOdysseyWebcamFormat>> Formats;
+    TArray<TSharedPtr<FOdysseyWebcamProfile>> Profiles;
+    void BuildProfiles();
+    void SelectProfile(const TSharedPtr<FOdysseyWebcamProfile>& Profile);
+    FString ProfileLabel() const;
     TSharedPtr<FOdysseyWebcamDevice> Device;
     TSharedPtr<FOdysseyWebcamFormat> Format;
     FString Status=TEXT("Select a camera device.");
     FSlateBrush PreviewBrush;
     bool Probing=false;
+    int32 Exposure=0; // 0 leaves device settings alone.
     FName Subject;
     void RefreshDevices();
     void SelectDevice(TSharedPtr<FOdysseyWebcamDevice> Value);
@@ -46,6 +58,7 @@ public:
     bool Start();
     void Stop();
     bool Running() const;
+    bool Tracking() const{return LastTracked>0&&FPlatformTime::Seconds()-LastTracked<=.5;}
     bool CalibrateHead();
     FString LiveStatus() const;
     FGuid SourceId() const{return SourceGuid;}
@@ -54,7 +67,7 @@ private:
     TStrongObjectPtr<UTexture2D> PreviewTexture;
     TSharedPtr<ILiveLinkSource> VideoSource;
     bool ProcessingEnded=false;
-    double StartTime=0,LastPreview=0;
+    double StartTime=0,LastTracked=0;
     int32 Processed=0,Tracked=0;
     FGuid SourceGuid;
     double ProbeStarted=0;
@@ -63,6 +76,10 @@ private:
     double RateStarted=0,LastDropped=0;
     int32 RateFrames=0;
     double ProcessingFPS=0;
+    FString ExposureURL;
+    int32 SavedExposure=0,SavedMode=0;
+    bool ApplyExposure();
+    bool RestoreExposure();
     void ShutdownForExit();
     void MediaEvent(EMediaEvent Event);
     void ProcessingUpdate(TSharedPtr<UE::MetaHuman::Pipeline::FPipelineData> Data);
@@ -82,5 +99,6 @@ public:
     void Construct(const FArguments& Args);
 private:
     TSharedPtr<FOdysseyWebcamSource> Source;
+    TSharedPtr<SComboBox<TSharedPtr<FOdysseyWebcamProfile>>> ProfilePicker;
     TSharedPtr<SComboBox<TSharedPtr<FOdysseyWebcamFormat>>> FormatPicker;
 };

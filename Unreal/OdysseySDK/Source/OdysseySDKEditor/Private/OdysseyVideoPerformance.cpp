@@ -464,7 +464,7 @@ void FOdysseyVideoPerformance::Update(TSharedPtr<UE::MetaHuman::Pipeline::FPipel
         }
         return;
     }
-    if(Now-LastPreview<1./24.)return;
+    if(Config.Kind!=EOdysseyVideoInput::Display&&Now-LastPreview<1./24.)return;
     LastPreview=Now;
     const FString ImagePin=TEXT("RealtimeMonoSolver.Debug UE Image Out");
     if(!Data->HasData<FUEImageDataType>(ImagePin))return;

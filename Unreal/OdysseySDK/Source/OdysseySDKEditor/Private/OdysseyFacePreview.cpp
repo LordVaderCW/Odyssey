@@ -16,6 +16,7 @@
 #include "OdysseyDNAWorkbench.h"
 #include "Widgets/Input/SComboButton.h"
 #include "OdysseyCameraCapture.h"
+#include "OdysseyLiveTimeline.h"
 #include "OdysseyWebcamSource.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -365,7 +366,8 @@ namespace
                 }
                 else {Controls=OriginalControls;Head=OriginalHead;}
             }
-            Model->Apply(Controls,Head,1);Inspector->Synchronize(Model->Face);
+            Model->Apply(Controls,Head,1);
+            if(ViewLayout!=1)Inspector->Synchronize(Model->Face);
             ReturnedControls=Controls;
             // Publish neutral values too, so ending a pose cannot leave a captured control held.
             for(const FName Name:Model->SupportedControls)if(!ReturnedControls.Contains(Name))ReturnedControls.Add(Name,0.f);
@@ -636,6 +638,7 @@ namespace
         void SetViewLayout(int32 Value)
         {
             if(Value<0||Value>2||!ViewsHost||!ShadedPanel||!WirePanel)return;
+            if(ViewLayout==1&&Value!=1&&Model.IsValid()&&Model->Face)Inspector->Synchronize(Model->Face);
             ViewLayout=Value;ViewsHost->SetContent(SNullWidget::NullWidget);
             if(Value==0)ViewsHost->SetContent(SNew(SSplitter)+SSplitter::Slot().Value(.5f)[ShadedPanel.ToSharedRef()]+SSplitter::Slot().Value(.5f)[WirePanel.ToSharedRef()]);
             else ViewsHost->SetContent((Value==1?ShadedPanel:WirePanel).ToSharedRef());
@@ -693,11 +696,45 @@ namespace
                 +SVerticalBox::Slot().AutoHeight().Padding(3)[SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]{const FString& Message=CharacterStatus;return FText::FromString(Message.IsEmpty()?(TEXT("Saved in Content / OdysseyDNA / Characters. Expression profiles stay independent.")):Message);})];
         }
         FOdysseyCameraCapture CameraCapture;
+        FOdysseyLiveTimeline LiveTimeline;
+        FOdysseyLiveMeasurement LiveMeasurement;
+        bool SmoothLiveMotion=true;
+        bool FollowCapturedHead=true;
+        void UpdateNeckMode()
+        {
+            const FName Name=CameraCapture.Subject;
+            CameraCapture.DriveNeck=FollowCapturedHead&&!Name.IsNone()&&
+                (Name==DesktopPerformance->Subject||Name==Webcam->Subject||Name==VideoPerformance->Subject);
+        }
+        int32 LiveResolution=100;
+        double LiveResolutionCheck=0;
+        void UpdateLiveResolution(bool Active,double Now)
+        {
+            // Reserve GPU time for the solver only when the shaded preview falls behind.
+            // This leaves the camera feed, character LOD, recorded controls and project untouched.
+            const bool Adaptive=Active&&SmoothLiveMotion&&ViewLayout!=2&&Settings.TargetFPS==60;
+            int32 Percent=LiveResolution;
+            if(!Adaptive){Percent=100;LiveResolutionCheck=0;}
+            else if(!LiveResolutionCheck)LiveResolutionCheck=Now+1.;
+            else if(Now>=LiveResolutionCheck)
+            {
+                LiveResolutionCheck=Now+1.;
+                const double Rate=Shaded->Camera->FPS;
+                if(Rate>0&&Rate<58)Percent=FMath::Max(65,Percent-10);
+            }
+            if(Percent!=LiveResolution)
+            {
+                LiveResolution=Percent;
+                Shaded->Camera->SetPreviewScreenPercentage(Percent);
+                if(MeasureLive)UE_LOG(LogTemp,Display,TEXT("Odyssey live shaded resolution %d%%"),Percent);
+            }
+        }
+        const bool MeasureLive=FParse::Param(FCommandLine::Get(),TEXT("OdysseyCaptureTest"));
         TSharedPtr<FOdysseyWebcamSource> Webcam=MakeShared<FOdysseyWebcamSource>();
         TSharedPtr<FOdysseyVideoPerformance> VideoPerformance=MakeShared<FOdysseyVideoPerformance>();
         TSharedPtr<FOdysseyVideoPerformance> DesktopPerformance=MakeShared<FOdysseyVideoPerformance>();
-        void WebcamStarted(FName Name){CameraCapture.Subject=Name;CameraCapture.Enabled=true;RefreshCameraSubjects();CameraCapture.Poll(Model->SupportedControls);ApplyPose();}
-        void WebcamStopped(FName Name){if(CameraCapture.Subject==Name){if(VideoTakeArmed)CameraRecorder.Status=TEXT("Video stopped before usable selected tracking; no new take was recorded.");VideoTakeArmed=false;if(CameraRecorder.Recording)CameraRecorder.Stop();CameraCapture.Enabled=false;CameraCapture.Poll(Model->SupportedControls);ApplyPose();}}
+        void WebcamStarted(FName Name){CameraCapture.Subject=Name;UpdateNeckMode();CameraCapture.Enabled=true;RefreshCameraSubjects();CameraCapture.Poll(Model->SupportedControls);ApplyPose();}
+        void WebcamStopped(FName Name){if(CameraCapture.Subject==Name){LiveTimeline={};LiveMeasurement.Finish();if(VideoTakeArmed)CameraRecorder.Status=TEXT("Video stopped before usable selected tracking; no new take was recorded.");VideoTakeArmed=false;if(CameraRecorder.Recording)CameraRecorder.Stop();CameraCapture.Enabled=false;CameraCapture.Poll(Model->SupportedControls);ApplyPose();}}
         FOdysseyFaceRecorder CameraRecorder;
         bool VideoTakeArmed=false;
         bool CameraRecordingRotation=false,CameraRecordingPosition=false;
@@ -718,7 +755,7 @@ namespace
             Box->AddSlot().AutoHeight().Padding(3)[SAssignNew(CameraSubjectPicker,SComboBox<TSharedPtr<FName>>).OptionsSource(&CameraSubjects).IsEnabled_Lambda([this]{return !CameraRecorder.Recording&&!VideoTakeArmed;})
                 .OnComboBoxOpening_Lambda([this]{RefreshCameraSubjects();})
                 .OnGenerateWidget_Lambda([](TSharedPtr<FName> Name){return SNew(STextBlock).Text(FText::FromName(*Name));})
-                .OnSelectionChanged_Lambda([this](TSharedPtr<FName> Name,ESelectInfo::Type){if(Name){CameraCapture.Subject=*Name;CameraCapture.Poll(Model->SupportedControls);ApplyPose();}})
+                .OnSelectionChanged_Lambda([this](TSharedPtr<FName> Name,ESelectInfo::Type){if(Name){CameraCapture.Subject=*Name;UpdateNeckMode();CameraCapture.Poll(Model->SupportedControls);ApplyPose();}})
                 [SNew(STextBlock).Text_Lambda([this]{return CameraCapture.Subject.IsNone()?FText::FromString(TEXT("Select camera subject")):FText::FromName(CameraCapture.Subject);})]];
             Box->AddSlot().AutoHeight().Padding(3)[SNew(STextBlock).AutoWrapText(true).Text_Lambda([this]{return FText::FromString(CameraCapture.Status);})];
             return Box;
@@ -738,6 +775,14 @@ namespace
                     }
                     CameraCapture.Poll(Model->SupportedControls);
                     ApplyPose();
+                }))];
+            Box->AddSlot().AutoHeight()[Toggle(TEXT("Smooth live motion"),TEXT("Blend live poses with a 67 ms buffer. Reduce preview resolution if needed for 60 fps."),
+                TAttribute<bool>::CreateLambda([this]{return SmoothLiveMotion;}),
+                FOnCheckStateChanged::CreateLambda([this](ECheckBoxState State){SmoothLiveMotion=State==ECheckBoxState::Checked;}))];
+            Box->AddSlot().AutoHeight()[Toggle(TEXT("Neck follows head"),TEXT("Move both neck joints with the captured head. Turn off to keep a separate neck animation."),
+                TAttribute<bool>::CreateLambda([this]{return FollowCapturedHead;}),
+                FOnCheckStateChanged::CreateLambda([this](ECheckBoxState State){
+                    if(!CameraRecorder.Recording){FollowCapturedHead=State==ECheckBoxState::Checked;UpdateNeckMode();ApplyPose();}
                 }))];
             Box->AddSlot().AutoHeight()[Adjust(TEXT("Camera mix"),TEXT("Scale the camera contribution."),0,1,.05f,
                 TAttribute<float>::CreateLambda([this]{return CameraCapture.Blend;}),
@@ -1733,6 +1778,11 @@ namespace
                     else if(Action==TEXT("bakeAnimationGraph")&&AnimationPlayback)AnimationGraph->BakeRecording(Model->Mesh.Get(),SpeechFrame.Character,*AnimationPlayback,*PoseLibrary,Name);
                     else if(Action==TEXT("webcamRefresh")&&!CameraRecorder.Recording&&!VideoTakeArmed)Webcam->RefreshDevices();
                     else if(Action==TEXT("webcamSelect")&&!CameraRecorder.Recording&&!VideoTakeArmed){for(const auto& Device:Webcam->Devices)if(Device->Name==Name){Webcam->SelectDevice(Device);break;}}
+                    else if(Action==TEXT("testWebcamProfile")&&MeasureLive&&!Webcam->Running()&&!CameraRecorder.Recording)
+                    {
+                        for(const auto& Profile:Webcam->Profiles)
+                            if(Profile->Label.StartsWith(Name+TEXT("  /"))){Webcam->SelectProfile(Profile);break;}
+                    }
                     else if(Action==TEXT("webcamFormat")&&!CameraRecorder.Recording&&!VideoTakeArmed&&!Webcam->Running()&&!Webcam->Probing){double Track=0,Format=0;if(Root->TryGetNumberField(TEXT("Track"),Track)&&Root->TryGetNumberField(TEXT("Format"),Format))for(const auto& Option:Webcam->Formats)if(Option->Track==Track&&Option->Format==Format){Webcam->Format=Option;break;}}
                     else if(Action==TEXT("webcamStart")&&!CameraRecorder.Recording&&!VideoTakeArmed){if(Webcam->Start())WebcamStarted(Webcam->Subject);}
                     else if(Action==TEXT("webcamStop")){FName Subject=Webcam->Subject;Webcam->Stop();WebcamStopped(Subject);}
@@ -1971,9 +2021,24 @@ namespace
             if(!DesktopSubject.IsNone()&&!DesktopPerformance->Running())WebcamStopped(DesktopSubject);
             const FName VideoSubject=VideoPerformance->Subject;VideoPerformance->Tick();
             if(!VideoSubject.IsNone()&&!VideoPerformance->Running())WebcamStopped(VideoSubject);
+            UpdateNeckMode();
             const bool WasCameraReady=CameraCapture.Ready;CameraCapture.Poll(Model->SupportedControls);
-            if(!DesktopPerformance->Subject.IsNone()&&CameraCapture.Subject==DesktopPerformance->Subject&&!DesktopPerformance->Tracking())
-            {CameraCapture.Ready=false;CameraCapture.Values.Empty();CameraCapture.Head=FOdysseyCameraHeadPose();CameraCapture.Status=DesktopPerformance->LiveStatus();}
+            const bool IsDesktop=CameraCapture.Enabled&&!DesktopPerformance->Subject.IsNone()&&CameraCapture.Subject==DesktopPerformance->Subject;
+            const bool IsWebcam=CameraCapture.Enabled&&!Webcam->Subject.IsNone()&&CameraCapture.Subject==Webcam->Subject;
+            if((IsDesktop&&!DesktopPerformance->Tracking())||(IsWebcam&&!Webcam->Tracking()))
+            {
+                CameraCapture.Ready=false;CameraCapture.Values.Reset();CameraCapture.Head={};
+                CameraCapture.Status=IsDesktop?DesktopPerformance->LiveStatus():Webcam->LiveStatus();
+            }
+            const double LiveNow=FPlatformTime::Seconds();
+            UpdateLiveResolution(IsDesktop||IsWebcam,LiveNow);
+            if((IsDesktop||IsWebcam)&&SmoothLiveMotion)LiveTimeline.Update(CameraCapture,LiveNow);
+            else if(!LiveTimeline.Subject.IsNone())LiveTimeline={};
+            if(MeasureLive)
+            {
+                if(IsDesktop||IsWebcam)LiveMeasurement.Add(LiveNow,Shaded->Camera->TotalDraws,CameraCapture);
+                else LiveMeasurement.Finish();
+            }
             if(VideoPerformance->Config.AudioClock)VideoPerformance->Synchronize(CameraCapture,Shaded->Camera->TotalDraws);
             else if(!VideoPerformance->Subject.IsNone()&&CameraCapture.Subject==VideoPerformance->Subject&&!VideoPerformance->Tracking())
             {CameraCapture.Ready=false;CameraCapture.Values.Empty();CameraCapture.Head=FOdysseyCameraHeadPose();CameraCapture.Status=VideoPerformance->LiveStatus();}

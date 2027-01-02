@@ -23,7 +23,7 @@ public class OdysseySDKEditor : ModuleRules
         });
         if (Target.Platform == UnrealTargetPlatform.Win64)
         {
-            PublicSystemLibraries.AddRange(new[] { "mfplat.lib", "mfreadwrite.lib", "mfuuid.lib", "ole32.lib", "gdi32.lib", "user32.lib" });
+            PublicSystemLibraries.AddRange(new[] { "mfplat.lib", "mfreadwrite.lib", "mfuuid.lib", "ole32.lib", "strmiids.lib", "dxgi.lib", "d3d11.lib", "gdi32.lib", "user32.lib" });
         }
     }
 }

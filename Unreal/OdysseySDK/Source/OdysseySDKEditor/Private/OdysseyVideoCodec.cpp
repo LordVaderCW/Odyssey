@@ -175,12 +175,7 @@ namespace OdysseyVideoCodec
         FOdysseyVideoInfo Info;if(!Probe(Config.File,Info,Error,Cancelled))return false;
         FIntRect Crop;if(!Config.CropPixels(Info.Size,Crop)){Error=TEXT("The video crop is too small.");return false;}
         const bool Realtime=Config.AudioClock.IsValid();
-        FIntPoint Size=FOdysseyVideoInputConfig::OutputSize(Crop.Size());
-        if(Realtime&&FMath::Max(Size.X,Size.Y)>720)
-        {
-            const double Scale=720./FMath::Max(Size.X,Size.Y);
-            Size={FMath::Max(1,FMath::RoundToInt32(Size.X*Scale)),FMath::Max(1,FMath::RoundToInt32(Size.Y*Scale))};
-        }
+        const FIntPoint Size=FOdysseyVideoInputConfig::OutputSize(Crop.Size(),Realtime?720:1280);
         const int32 Bytes=Size.X*Size.Y*4;
         const double SourceRate=Info.Rate.AsDecimal();
         const FFrameRate OutputRate=Realtime&&SourceRate>30?FFrameRate(30,1):Info.Rate;

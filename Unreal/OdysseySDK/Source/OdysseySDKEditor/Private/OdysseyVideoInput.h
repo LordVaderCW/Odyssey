@@ -39,7 +39,7 @@ struct FOdysseyVideoInputConfig
     static constexpr double LookAhead=.2;
     bool Validate(FString& Error) const;
     bool CropPixels(FIntPoint Size,FIntRect& Rect) const;
-    static FIntPoint OutputSize(FIntPoint Size);
+    static FIntPoint OutputSize(FIntPoint Size,int32 LongEdge=1280);
 };
 
 struct FOdysseyVideoInputFrame

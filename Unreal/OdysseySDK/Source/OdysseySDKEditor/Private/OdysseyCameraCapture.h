@@ -17,8 +17,10 @@ class FOdysseyCameraCapture
 {
 public:
     bool Enabled=false,Ready=false;
+    // Internal webcam, desktop and video sources provide a single component-space head target.
+    bool DriveNeck=false;
     float Blend=1;
-    double SampleSeconds=0;
+    double SampleSeconds=0,SourceWorldSeconds=0;
     FName Subject;
     FString Status=TEXT("No motion capture subject selected.");
     TSet<FString> Regions;

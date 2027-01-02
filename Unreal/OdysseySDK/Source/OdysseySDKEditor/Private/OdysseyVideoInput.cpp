@@ -8,6 +8,8 @@
 #if PLATFORM_WINDOWS
 #include "Windows/AllowWindowsPlatformTypes.h"
 #include "Windows/WindowsHWrapper.h"
+#include <d3d11.h>
+#include <dxgi1_2.h>
 #include <mfapi.h>
 #include <mfidl.h>
 #include <mfreadwrite.h>
@@ -25,10 +27,10 @@ bool FOdysseyVideoInputConfig::CropPixels(FIntPoint Size,FIntRect& Rect) const
         FMath::CeilToInt(Crop.Max.X*Size.X),FMath::CeilToInt(Crop.Max.Y*Size.Y));
     return Rect.Width()>=64&&Rect.Height()>=64;
 }
-FIntPoint FOdysseyVideoInputConfig::OutputSize(FIntPoint Size)
+FIntPoint FOdysseyVideoInputConfig::OutputSize(FIntPoint Size,int32 LongEdge)
 {
     if(Size.X<=0||Size.Y<=0)return FIntPoint::ZeroValue;
-    const double Scale=FMath::Min(1.,1280./FMath::Max(Size.X,Size.Y));
+    const double Scale=FMath::Min(1.,double(LongEdge)/FMath::Max(Size.X,Size.Y));
     return {FMath::Max(1,FMath::RoundToInt32(Size.X*Scale)),FMath::Max(1,FMath::RoundToInt32(Size.Y*Scale))};
 }
 #if PLATFORM_WINDOWS
@@ -103,6 +105,77 @@ namespace OdysseyVideoInputPrivate
         }
         return 1;
     }
+    // A dedicated device keeps readback off Unreal's render thread. Never acquire
+    // a neighbouring output if the selected display is removed or reconfigured.
+    struct FDesktopDuplication
+    {
+        Microsoft::WRL::ComPtr<ID3D11Device> Device;
+        Microsoft::WRL::ComPtr<ID3D11DeviceContext> Context;
+        Microsoft::WRL::ComPtr<IDXGIOutputDuplication> Output;
+        Microsoft::WRL::ComPtr<ID3D11Texture2D> Readback;
+        TArray<int32> Columns,Rows;
+        TArray<uint8> LastImage;
+        D3D11_BOX Box{};
+
+        bool Open(const FString& Name,const FIntRect& Bounds,const FIntRect& Crop,FIntPoint Size)
+        {
+            using Microsoft::WRL::ComPtr;
+            ComPtr<IDXGIFactory1> Factory;
+            if(FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&Factory))))return false;
+            ComPtr<IDXGIAdapter1> Adapter;
+            for(UINT A=0;Factory->EnumAdapters1(A,Adapter.ReleaseAndGetAddressOf())==S_OK;++A)
+            {
+                ComPtr<IDXGIOutput> Display;
+                for(UINT I=0;Adapter->EnumOutputs(I,Display.ReleaseAndGetAddressOf())==S_OK;++I)
+                {
+                    DXGI_OUTPUT_DESC Desc{};
+                    if(FAILED(Display->GetDesc(&Desc))||!Desc.AttachedToDesktop||Name!=Desc.DeviceName)continue;
+                    const RECT& R=Desc.DesktopCoordinates;
+                    if(Desc.Rotation!=DXGI_MODE_ROTATION_IDENTITY||FIntRect(R.left,R.top,R.right,R.bottom)!=Bounds)return false;
+                    ComPtr<IDXGIOutput1> Extended;
+                    if(FAILED(Display.As(&Extended))||FAILED(D3D11CreateDevice(Adapter.Get(),D3D_DRIVER_TYPE_UNKNOWN,nullptr,
+                        D3D11_CREATE_DEVICE_BGRA_SUPPORT,nullptr,0,D3D11_SDK_VERSION,&Device,nullptr,&Context))
+                        ||FAILED(Extended->DuplicateOutput(Device.Get(),&Output)))return false;
+                    D3D11_TEXTURE2D_DESC Texture{};
+                    Texture.Width=Crop.Width();Texture.Height=Crop.Height();Texture.MipLevels=Texture.ArraySize=1;
+                    Texture.Format=DXGI_FORMAT_B8G8R8A8_UNORM;Texture.SampleDesc.Count=1;
+                    Texture.Usage=D3D11_USAGE_STAGING;Texture.CPUAccessFlags=D3D11_CPU_ACCESS_READ;
+                    if(FAILED(Device->CreateTexture2D(&Texture,nullptr,&Readback)))return false;
+                    Box={UINT(Crop.Min.X),UINT(Crop.Min.Y),0,UINT(Crop.Max.X),UINT(Crop.Max.Y),1};
+                    for(int32 X=0;X<Size.X;++X)Columns.Add((2*X+1)*Crop.Width()/(2*Size.X));
+                    for(int32 Y=0;Y<Size.Y;++Y)Rows.Add((2*Y+1)*Crop.Height()/(2*Size.Y));
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        bool Read(TArray<uint8>& Pixels)
+        {
+            DXGI_OUTDUPL_FRAME_INFO Info{};
+            Microsoft::WRL::ComPtr<IDXGIResource> Resource;
+            const HRESULT Result=Output->AcquireNextFrame(4,&Info,&Resource);
+            // A static desktop produces no new frame. Keep the current face live.
+            if(Result==DXGI_ERROR_WAIT_TIMEOUT){Pixels=LastImage;return true;}
+            if(FAILED(Result))return false;
+            Microsoft::WRL::ComPtr<ID3D11Texture2D> Image;
+            const bool Valid=Resource&&SUCCEEDED(Resource.As(&Image));
+            if(Valid)Context->CopySubresourceRegion(Readback.Get(),0,0,0,0,Image.Get(),0,&Box);
+            if(FAILED(Output->ReleaseFrame())||!Valid)return false;
+            D3D11_MAPPED_SUBRESOURCE Data{};
+            if(FAILED(Context->Map(Readback.Get(),0,D3D11_MAP_READ,0,&Data)))return false;
+            LastImage.SetNumUninitialized(Columns.Num()*Rows.Num()*4);
+            uint8* Dest=LastImage.GetData();
+            for(int32 Y:Rows)
+            {
+                const uint8* Row=static_cast<const uint8*>(Data.pData)+Y*Data.RowPitch;
+                for(int32 X:Columns){FMemory::Memcpy(Dest,Row+4*X,4);Dest[3]=255;Dest+=4;}
+            }
+            Context->Unmap(Readback.Get(),0);
+            Pixels=LastImage;
+            return true;
+        }
+    };
     struct FDesktopFrame
     {
         HDC Screen=nullptr,Memory=nullptr;HBITMAP Bitmap=nullptr;HGDIOBJ Previous=nullptr;void* Pixels=nullptr;
@@ -126,9 +199,12 @@ namespace OdysseyVideoInputPrivate
         FIntRect Bounds(0,0,0,0);
         if(!DisplayBounds(Config.DisplayDevice,Bounds)){Error=TEXT("Display disconnected.");return false;}
         FIntRect Crop;if(!Config.CropPixels(Bounds.Size(),Crop)){Error=TEXT("Display crop is too small (minimum 64 x 64).");return false;}
-        const FIntPoint Size=FOdysseyVideoInputConfig::OutputSize(Crop.Size());
-        FDesktopFrame Capture(Size);
-        if(!Capture.Pixels||!Capture.Memory){Error=TEXT("Windows could not open the selected display for capture.");return false;}
+        const FIntPoint Size=FOdysseyVideoInputConfig::OutputSize(Crop.Size(),720);
+        auto Fast=MakeUnique<FDesktopDuplication>();
+        if(!Fast->Open(Config.DisplayDevice,Bounds,Crop,Size))Fast.Reset();
+        TUniquePtr<FDesktopFrame> Fallback;
+        UE_LOG(LogTemp,Display,TEXT("Odyssey desktop capture %s, %d x %d"),Fast?TEXT("DXGI"):TEXT("GDI"),Size.X,Size.Y);
+        constexpr double Interval=1./24.;
         double Next=FPlatformTime::Seconds(),Start=Next,Check=Start+1;
         while(WaitUntil(Next,Cancelled))
         {
@@ -138,13 +214,27 @@ namespace OdysseyVideoInputPrivate
                 FIntRect Current;
                 if(!DisplayBounds(Config.DisplayDevice,Current)||Current!=Bounds){Error=TEXT("Display disconnected or its layout changed. Reselect the display.");return false;}Check=Now+1;
             }
-            if(!StretchBlt(Capture.Memory,0,0,Size.X,Size.Y,Capture.Screen,Bounds.Min.X+Crop.Min.X,Bounds.Min.Y+Crop.Min.Y,Crop.Width(),Crop.Height(),SRCCOPY|CAPTUREBLT))
-            {Error=TEXT("Display capture failed.");return false;}
-            GdiFlush();
-            FOdysseyVideoInputFrame Result;Result.Size=Size;Result.SourceSeconds=Now-Start;Result.BGRA.SetNumUninitialized(Size.X*Size.Y*4);
-            FMemory::Memcpy(Result.BGRA.GetData(),Capture.Pixels,Result.BGRA.Num());
-            for(int32 I=3;I<Result.BGRA.Num();I+=4)Result.BGRA[I]=255;
-            Emit(MoveTemp(Result));Next=FMath::Max(Next+1./30.,FPlatformTime::Seconds());
+            FOdysseyVideoInputFrame Result;Result.Size=Size;Result.SourceSeconds=Now-Start;Result.Rate=FFrameRate(24,1);
+            if(Fast&&!Fast->Read(Result.BGRA))
+            {
+                Fast.Reset();
+                UE_LOG(LogTemp,Display,TEXT("Odyssey desktop duplication unavailable, switching to GDI"));
+            }
+            if(!Fast)
+            {
+                if(!Fallback)Fallback=MakeUnique<FDesktopFrame>(Size);
+                auto& Capture=*Fallback;
+                FIntRect Current;
+                if(!Capture.Pixels||!DisplayBounds(Config.DisplayDevice,Current)||Current!=Bounds||
+                    !StretchBlt(Capture.Memory,0,0,Size.X,Size.Y,Capture.Screen,Bounds.Min.X+Crop.Min.X,Bounds.Min.Y+Crop.Min.Y,Crop.Width(),Crop.Height(),SRCCOPY|CAPTUREBLT))
+                {Error=TEXT("Display capture failed. Reselect the display.");return false;}
+                GdiFlush();
+                Result.BGRA.SetNumUninitialized(Size.X*Size.Y*4);
+                FMemory::Memcpy(Result.BGRA.GetData(),Capture.Pixels,Result.BGRA.Num());
+                for(int32 I=3;I<Result.BGRA.Num();I+=4)Result.BGRA[I]=255;
+            }
+            if(!Result.BGRA.IsEmpty())Emit(MoveTemp(Result));
+            Next=FMath::Max(Next+Interval,FPlatformTime::Seconds());
         }
         return true;
     }

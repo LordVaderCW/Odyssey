@@ -85,6 +85,34 @@ bool FOdysseyCameraHeadTest::RunTest(const FString&)
         Frame.PropertyValues[2]=1;Frame.PropertyValues[3]=std::numeric_limits<float>::quiet_NaN();auto Bad=FOdysseyCameraCapture::ExtractHead(Static,Frame);TestFalse(TEXT("Nonfinite rotation rejected"),Bad.RotationValid);TestTrue(TEXT("Independent valid position retained"),Bad.PositionValid);
         Frame.PropertyValues.Pop();Bad=FOdysseyCameraCapture::ExtractHead(Static,Frame);TestFalse(TEXT("Incomplete packet rejected"),Bad.PositionValid);
     }
+    // Reverse direction without a settling frame. Both links must react on the
+    // same evaluation, even when a conflicting neck animation was active.
+    FOdysseyCameraCapture Live;
+    Live.Enabled=Live.Ready=Live.DriveNeck=Live.Head.RotationValid=Live.Head.PositionValid=true;
+    for(double Turn:{32.,-32.,0.})
+    {
+        Live.Head.Rotation=FRotator(0,Turn,0).Quaternion();
+        Live.Head.Translation=FVector(Turn*.18,0,0);
+        auto Take=Live.SelectedHead(Ref);
+        if(!TestEqual(TEXT("Capture supplies the whole neck chain"),Take.Num(),3))return false;
+        TMap<FName,FOdysseyHeadMotionDelta> Motion;
+        Motion.FindOrAdd(TEXT("neck_01")).Rotation=FRotator(3,13,0).Quaternion();
+        Motion.FindOrAdd(TEXT("head")).Translation=FVector(.1,.05,.03);
+        Live.ApplyHead(Motion,Ref);
+        Instance->HeadMotion=Motion;
+        Face->TickAnimation(1.f/60,false);Face->RefreshBoneTransforms();
+        const auto Pose=Face->GetBoneTransform(Index);
+        TestTrue(TEXT("Same-frame skull rotation"),Pose.GetRotation().Equals(Live.Head.Rotation*Neutral.GetRotation(),2.e-4));
+        for(const FName Bone:{FName(TEXT("neck_01")),FName(TEXT("neck_02")),FName(TEXT("head"))})
+        {
+            const auto& Local=Ref.GetRefBonePose()[Ref.FindBoneIndex(Bone)];
+            TestTrue(TEXT("Link keeps reference length"),Take[Bone].GetTranslation().Equals(Local.GetTranslation(),1.e-5));
+            TestTrue(TEXT("Preview and recorder agree"),FOdysseyHeadMotion::Apply(Local,Local,Motion[Bone],1).Equals(Take[Bone],1.e-5));
+            TestTrue(TEXT("Neck turns and releases without delay"),Motion[Bone].Rotation.Equals(FQuat::Identity,1.e-4)==(Turn==0));
+        }
+        if(Turn==0)TestTrue(TEXT("Neck resets in the same tick"),Pose.Equals(Neutral,2.e-3));
+        else TestTrue(TEXT("Head leans in the captured direction"),(Pose.GetLocation().X-Neutral.GetLocation().X)*Turn>0);
+    }
     Instance->HeadMotion.Empty();Face->TickAnimation(1.f/60,false);Face->RefreshBoneTransforms();TestTrue(TEXT("Capture release restores neutral without drift"),Face->GetBoneTransform(Index).Equals(Neutral,2.e-3));
     return true;
 }
